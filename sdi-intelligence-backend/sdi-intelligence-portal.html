@@ -2405,17 +2405,17 @@
           <text x="66" y="112" text-anchor="middle" font-size="10" fill="var(--ink-dim)">James / Admin</text>
           <rect x="118" y="94" width="72" height="28" rx="3" fill="var(--surface-2)" stroke="var(--line)"/>
           <text x="154" y="107" text-anchor="middle" font-size="9" fill="var(--ink-dim)">Estimating</text>
-          <text x="154" y="118" text-anchor="middle" font-size="8" fill="var(--ink-faint)">no login · not rolled out</text>
+          <text x="154" y="118" text-anchor="middle" font-size="8" fill="var(--ink-faint)">Entra sign-on · office network</text>
           <rect x="30" y="132" width="160" height="1" fill="var(--line)"/>
 
           <!-- ── SERVER ZONE ── -->
           <rect x="10" y="170" width="200" height="180" rx="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
-          <!-- Not a server. The engine and portal run on James Gray's laptop and will do through
-               testing, per the 2 September procedure and the 19 Aug status report. -->
-          <text x="110" y="190" text-anchor="middle" font-size="9" fill="var(--accent)" letter-spacing="2" font-weight="600">JAMES GRAY'S LAPTOP · NOT A SERVER</text>
+          <!-- The engine, both services and both runner slots run on the estimating laptop until the
+               SDI Intelligence server (Scan 3XS) is built; the server's own copy is updated by hand. -->
+          <text x="110" y="190" text-anchor="middle" font-size="9" fill="var(--accent)" letter-spacing="2" font-weight="600">ESTIMATING LAPTOP · SERVER IN BUILD</text>
           <rect x="26" y="198" width="168" height="50" rx="4" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1"/>
           <text x="110" y="218" text-anchor="middle" font-size="11" fill="var(--accent)" font-weight="700">FastAPI Backend</text>
-          <text x="110" y="233" text-anchor="middle" font-size="10" fill="var(--ink-dim)">app.py · port 8072</text>
+          <text x="110" y="233" text-anchor="middle" font-size="10" fill="var(--ink-dim)">app.py · ports 8071 + 8072</text>
           <text x="38" y="248" font-size="9" fill="var(--ink-faint)">/api/health · /api/files · /api/file · /api/db/ping</text>
 
           <rect x="26" y="258" width="76" height="40" rx="3" fill="var(--surface-2)" stroke="var(--line)"/>
@@ -2427,7 +2427,7 @@
           <text x="156" y="288" text-anchor="middle" font-size="10" fill="var(--ink-dim)">InVentry</text>
 
           <rect x="26" y="308" width="168" height="32" rx="3" fill="var(--bg-2)" stroke="var(--line)"/>
-          <text x="110" y="329" text-anchor="middle" font-size="10" fill="var(--ink-faint)">C:\ClaudeVision\src\ · Python 3.10 venv</text>
+          <text x="110" y="329" text-anchor="middle" font-size="10" fill="var(--ink-faint)">C:\ClaudeVision\src\ · two runner slots</text>
 
           <!-- ── FILE SHARES ── -->
           <rect x="250" y="170" width="175" height="180" rx="6" fill="var(--surface)" stroke="var(--line)"/>
@@ -2556,6 +2556,40 @@
            and the server both show whatever the repo holds after git pull, and the repo
            side is pinned to the code by test_the_knowledge_map_is_not_stale. Nothing here
            is typed into this page, so this page cannot go stale on its own. -->
+<h3 style="font-family:var(--disp);font-weight:700;font-size:17px;margin:32px 0 8px">Where it stands — 29 November 2026</h3>
+      <div class="panel reveal">
+        <p class="sub" style="margin-top:0">What the diagram above does not show, because it was drawn when one engine ran on one port.</p>
+        <table style="min-width:860px">
+          <tr><th>Part</th><th>Today</th></tr>
+          <tr><td><b>The grid</b></td><td>Two identical services (8071, 8072) and two runner slots, each its own checkout. One engine process per run; claims carry a lease; admission is by free memory; a runner on the wrong build is refused. The Wall shows every run live.</td></tr>
+          <tr><td><b>How work arrives</b></td><td>Six roads onto the same queue: the portal, the Live Enquiry watcher, the tracker runner, the concept batch, the Self-Running watcher, and the <b>pack planner</b> — which indexes a whole customer pack, plans one job per product and submits nothing a service already holds.</td></tr>
+          <tr><td><b>Release</b></td><td>A release record (build, verified time, each runner's build) is written when a release is confirmed loaded; batch drivers and the planner queue only against a current one, so a commit time is never taken for a go-live time.</td></tr>
+          <tr><td><b>Reruns</b></td><td>A scoped rerun names the products it replaces; every other workbook, record and issued figure is hashed before and checked after, and the earlier issue stays on file as the baseline.</td></tr>
+          <tr><td><b>Evidence</b></td><td>A component's own sheet outranks the pack's generic notes; a thickness that contradicts its own section is flagged, not chosen; a part with neither material nor labour cost is named as a cost addition, never shown as free.</td></tr>
+          <tr><td><b>Proof</b></td><td>About 11,000 tests, one per defect ever found, run on every push with every outbound socket blocked. 82 invariants refuse rather than guess.</td></tr>
+          <tr><td><b>Sign-on</b></td><td>Entra ID, built in (below). Two MCP servers exist on the CRM tracker side; the estimating engine itself is served over plain FastAPI routes.</td></tr>
+        </table>
+      </div>
+
+      <h3 style="font-family:var(--disp);font-weight:700;font-size:17px;margin:32px 0 8px">What is proposed next — and whether it helps the estimating itself</h3>
+      <div class="panel reveal" style="overflow-x:auto">
+        <p class="sub" style="margin-top:0">The estimates are right because of the evidence model and the tests; none of this changes that. The first group makes the engine quicker and safer to change; the second makes the service dependable when nobody is watching; the third keeps the documents true. The operations items are built with the SDI Intelligence server rather than bolted on after.</p>
+        <table style="min-width:900px">
+          <tr><th>#</th><th>Change</th><th>Why</th><th>Effect on estimating</th><th>When</th></tr>
+          <tr><td>1</td><td>Retire the 29 scratch and legacy modules in <code>src/</code> and the one-off portal fix scripts in the backend package</td><td>Dead paths mislead the next fix</td><td>Indirect — fewer false leads</td><td><span class="chip c-plan" style="font-size:10px">Proposed</span> one afternoon</td></tr>
+          <tr><td>2</td><td>Split the estimator by stage — resolve, read, identify, route, price, book — and break the 26 mutual imports as each stage comes out</td><td>An 18,000-line module with cycles means every rule has several possible homes</td><td><b>Direct</b> — each rule lands in one place, narrower tests, fewer regressions, new readers slot in without touching pricing</td><td><span class="chip c-plan" style="font-size:10px">Proposed</span> one stage a week, full suite as the gate</td></tr>
+          <tr><td>3</td><td>Lint and type baselines (ruff, mypy) that block only new errors</td><td>83% of functions are typed; nothing checks them</td><td><b>Direct</b>, small — a class of defects caught before a test is written for it</td><td><span class="chip c-plan" style="font-size:10px">Proposed</span> a day</td></tr>
+          <tr><td>4</td><td>Revive the change register, or formally replace it with the commit-and-test convention already in use</td><td>Last entry 24 September; two months of estimator decisions live only in commits and test docstrings</td><td>Indirect — a reviewer's decision stays findable</td><td><span class="chip c-plan" style="font-size:10px">Decision needed</span></td></tr>
+          <tr><td>5</td><td>Supervise services and runners on the server: at-logon tasks with restart-on-failure and <b>no timed sweep</b> (the 5-minute sweep has restarted a runner mid-job). The runner stays an interactive task, not a Windows service, because SolidWorks and Excel COM need a desktop</td><td>A job killed by its own supervisor is an abandoned run</td><td><b>Direct</b> — fewer abandoned runs, fewer re-queues</td><td><span class="chip c-prog" style="font-size:10px">With the server</span></td></tr>
+          <tr><td>6</td><td>Release on the server from a tag by the same script, with the build check; the server copy stops being updated by hand</td><td>Three deployments on three commits once cost an afternoon</td><td>Indirect — one build everywhere</td><td><span class="chip c-prog" style="font-size:10px">With the server</span></td></tr>
+          <tr><td>7</td><td>A health check and one alert route (e-mail is enough)</td><td>The Wall tells someone looking; nothing tells anyone at 2 a.m.</td><td>Indirect</td><td><span class="chip c-prog" style="font-size:10px">With the server</span></td></tr>
+          <tr><td>8</td><td>Queue database, submission journals, tracker ledgers and the session store on backed-up storage, restore rehearsed once</td><td>Filed results are safe on K; the state that drives them is on one disk</td><td>Indirect</td><td><span class="chip c-prog" style="font-size:10px">With the server</span></td></tr>
+          <tr><td>9</td><td>Secrets readable by the service account only, or in Windows credential storage</td><td>Keys sit in a hand-edited <code>.env</code></td><td>None</td><td><span class="chip c-prog" style="font-size:10px">With the server</span></td></tr>
+          <tr><td>10</td><td>A second person able to release</td><td>One SolidWorks licence is a known limit; one releaser is the larger one</td><td>Indirect</td><td><span class="chip c-plan" style="font-size:10px">Process</span></td></tr>
+          <tr><td>11</td><td>Refresh the Technical Reference and FAQ (30 August); add a guide page for the planner and the consolidated pack; put the shipped work and this list in Jira</td><td>The estimator guide is current; the reference pages are three months behind the engine</td><td>Indirect</td><td><span class="chip c-prog" style="font-size:10px">In hand</span></td></tr>
+        </table>
+      </div>
+
       <h3 style="font-family:var(--disp);font-weight:700;font-size:17px;margin:32px 0 8px">Where the prices and the logic live</h3>
       <div class="panel reveal" id="knowledge-map" style="overflow-x:auto;line-height:1.7">
         <span class="muted">Loading docs/KNOWLEDGE_SOURCES.md from the repo…</span>
@@ -2810,9 +2844,9 @@
       <div class="panel reveal" style="overflow-x:auto">
         <table style="min-width:900px">
           <tr><th>Process</th><th>What it is</th><th>Lifecycle</th><th>Why</th></tr>
-          <tr><td><b>Portal / API</b></td><td><code>app.py</code> — FastAPI, port 8072</td><td>Scheduled Task, restarted by <code>restart-service.ps1</code></td><td>Serves the pages, the file browser and <code>/api/estimate/*</code>. Never runs an estimate itself.</td></tr>
-          <tr><td><b>Estimate runner</b></td><td><code>sdi_estimate_runner.py</code> — task <b>“SDI Estimating Runner”</b></td><td><b>AtLogOn</b> + a 5-minute sweep, <b><code>-LogonType Interactive</code></b>. Polls the API every 5 s.</td><td><b>This is the whole reason it is not a Windows Service.</b> Services run in session 0, which has <b>no interactive desktop</b> — and SOLIDWORKS and Excel COM automation cannot attach without one. A service would look healthier and fail every job.</td></tr>
-          <tr><td><b>Estimating engine</b></td><td><code>C:\ClaudeVision\src\</code> — Python 3.10 venv</td><td>Spawned per claimed run</td><td>Does the reading, arbitration, pricing and workbook write.</td></tr>
+          <tr><td><b>Portal / API</b></td><td><code>app.py</code> — FastAPI, two identical services on <b>8071</b> and <b>8072</b>, so either can take a submission and both hear both runners</td><td>Scheduled Task, restarted by <code>restart-service.ps1</code></td><td>Serves the pages, the file browser and <code>/api/estimate/*</code>. Never runs an estimate itself.</td></tr>
+          <tr><td><b>Estimate runner</b></td><td><code>sdi_estimate_runner.py</code> — task <b>“SDI Estimating Runner”</b>, one per slot. Two slots on the laptop, each from its own checkout; a runner states its build at check-in and a service refuses one on the wrong build, with local edits, or with a conflicting twin</td><td><b>AtLogOn</b> + a 5-minute sweep, <b><code>-LogonType Interactive</code></b>. Polls the API every 5 s.</td><td><b>This is the whole reason it is not a Windows Service.</b> Services run in session 0, which has <b>no interactive desktop</b> — and SOLIDWORKS and Excel COM automation cannot attach without one. A service would look healthier and fail every job.</td></tr>
+          <tr><td><b>Estimating engine</b></td><td><code>C:\ClaudeVision\src\</code> — Python venv</td><td>One process per claimed run; its memory, Excel instance and any leak die with it</td><td>Does the reading, arbitration, pricing and workbook write.</td></tr>
         </table>
       </div>
       <div class="note reveal" style="margin-top:12px;animation-delay:.06s">
@@ -2879,23 +2913,27 @@
         which overstated it — the mechanism exists, it is not switched on.
       </div>
 
-      <div class="note reveal" style="margin-top:12px;animation-delay:.13s;border-color:rgba(232,84,79,.4);background:linear-gradient(180deg,rgba(232,84,79,.06),var(--surface))">
-        <h4 style="color:var(--fail)">⚠ No user authentication</h4>
-        <b>The portal has no user login today.</b> Anyone who can reach it gets everything on it — there is no
-        per-user role, no admin tier and nothing enforced by identity. Windows Authentication with AD group
-        control is a go-live gate (plan task due 21 August, unstarted).<br><br>
-        This is the reason the <b>Permissions</b> page was removed on 25 August. It showed a table of who could
-        view, run and administer, which read as a control that was in force. It was a picture of an intention.
-        Until Entra ID or Windows auth is in front of the portal, the honest statement is this one, and the
-        practical mitigation is that the tool is not rolled out beyond James Gray's machine during testing.
+      <div class="note reveal" style="margin-top:12px;animation-delay:.13s">
+        <h4>Sign-on — Entra ID is built in</h4>
+        The portal signs users in with <b>Microsoft Entra ID</b> (OpenID Connect authorization code with PKCE,
+        handled by MSAL). Tokens never reach the browser: the cookie carries a signed session id and nothing
+        else, and sessions live server-side in an encrypted SQLite store that survives a restart. The pages
+        redirect to the sign-in when no session is present. It switches on when the four settings are present
+        (<code>SDI_TENANT_ID</code>, <code>SDI_CLIENT_ID</code>, <code>SDI_CLIENT_SECRET</code>,
+        <code>SDI_SESSION_SECRET</code>); without them the portal runs open, which is the office-network
+        default on the laptop today.<br><br>
+        <b>What is not there yet:</b> roles. A signed-in user gets everything on the portal; there is no
+        admin tier and no estimator-only view enforced by group claim. The earlier <b>Permissions</b> page was
+        removed on 25 August for exactly that reason — it pictured a control that was not in force — and it
+        comes back only when a group claim gates something.
       </div>
       <div class="note reveal" style="margin-top:12px;animation-delay:.16s">
         <h4>To harden for wider access</h4>
         <ul style="margin:8px 0 0 16px;line-height:1.9">
           <li>Set <code>SDI_API_KEY</code> in <code>.env</code> (currently blank — gate is off)</li>
-          <li>Add Azure Entra ID SSO in front of the portal for user-level authentication</li>
+          <li>Entra ID SSO in front of the portal — <b>built</b>; switched on by the app-registration settings above</li>
           <li>Restrict <code>SDI_ALLOWED_ORIGINS</code> to the exact portal URL once hosted</li>
-          <li>Add Windows Authentication + AD group control — the go-live gate, currently unstarted</li>
+          <li>Group-based roles on top of the Entra sign-on (admin, estimator, read-only) — not started</li>
           <li>Move the service account to Windows auth (<code>SDI_DB_AUTH=windows</code>) to eliminate the SQL password from the env file</li>
           <li><b style="color:var(--fail)">Rotate the <code>AIBot</code> SQL password.</b> It was a literal in the source tree and was printed on this very diagram, so it is in the git history and cannot be un-published by deleting it. Rotation has to come first; removing it from files is the second step, not the fix.</li>
         </ul>
