@@ -5469,3 +5469,7 @@ James: "a system architecture behind a button on each of the estimating and live
   - Cause: the window had no console to type into (PowerShell ISE: earlier output showed `NativeCommandError`), so the hidden prompt waited unseen.
   - Fix: `--finance-passcode` now opens a small password window (typed twice) where there is no console, and keeps the hidden prompt in an ordinary PowerShell window. Cancelling changes nothing.
   - The hash stored by the first, clipboard version holds whatever was on the clipboard at the time, probably the copied command. The new run overwrites it.
+- **29 Nov, later – the passcode is now made up by the command and shown once.**
+  - The hidden typed prompt also hung in James's PowerShell, so nothing is typed any more.
+  - `--finance-passcode` makes up three words and two digits, prints them once, stores only the hash and replaces any earlier one.
+  - James writes it down and gives it to Finance in person or by phone.

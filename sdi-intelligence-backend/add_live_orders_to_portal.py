@@ -4,8 +4,8 @@ X3 added the same evening; Daily Sales & Invoice Report 29 Nov).
     python add_live_orders_to_portal.py                        # PREVIEW: shows what it would change, changes nothing
     python add_live_orders_to_portal.py --apply                # makes the changes (backs up first)
     python add_live_orders_to_portal.py --target <backend folder> --runs <SDI_X3_runs folder>
-    python add_live_orders_to_portal.py --finance-passcode    # Daily Sales: it ASKS for the passcode (typed twice,
-                                                              # nothing shows on screen); only a hash is stored
+    python add_live_orders_to_portal.py --finance-passcode    # Daily Sales: makes up a passcode and shows it ONCE
+                                                              # (write it down); only a hash is stored
     python add_live_orders_to_portal.py --sql-connection      # Daily Sales' Access build: copy the read-only SQL
                                                               # Server connection string first (from the clipboard)
 
@@ -206,46 +206,31 @@ def _clipboard(clear=False):
     return (r.stdout or "").strip()
 
 
-def _ask_passcode(getpass):
-    """Typed twice, hidden. In a normal PowerShell window: at the prompt. Where there is no console to type into
-    (PowerShell ISE - 29 Nov, the prompt waited unseen and looked hung): a small password window instead."""
-    if sys.stdin is not None and sys.stdin.isatty():
-        print("Choose the Finance passcode for the Daily Sales page: at least 8 characters. Nothing shows on the screen "
-              "as you type - that's normal. Press Enter after it.", flush=True)
-        return getpass.getpass("Type the Finance passcode: ").strip(), getpass.getpass("Type it again: ").strip()
-    print("A small window has opened (it may be behind this one): type the Finance passcode there.", flush=True)
-    try:
-        import tkinter as tk
-        from tkinter import simpledialog
-    except ImportError:
-        sys.exit("This window can't ask for a passcode. Open the ordinary 'Windows PowerShell' (not 'PowerShell ISE') "
-                 "as administrator and run the same command there. Nothing was changed.")
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes("-topmost", True)
-    title = "Daily Sales - Finance passcode"
-    value = simpledialog.askstring(title, "Choose the Finance passcode for the Daily Sales page\n(at least 8 characters):",
-                                   show="*", parent=root)
-    again = simpledialog.askstring(title, "Type it again:", show="*", parent=root) if value is not None else None
-    root.destroy()
-    if value is None or again is None:
-        sys.exit("Cancelled - nothing was changed.")
-    return value.strip(), again.strip()
+WORDS = ("amber apple arrow bakery banner beacon birch bridge cabin candle canyon castle cedar cherry cliff clover comet "
+         "copper coral cotton crane crystal daisy delta desert dolphin eagle ember falcon feather fern forest fossil "
+         "garden glacier granite harbour hazel heron island ivory jasmine jungle kettle lagoon lantern lemon lily "
+         "linen maple marble meadow mint mirror moss nectar oak ocean olive orchard otter palm parrot pebble pepper "
+         "pine planet plum quartz rabbit raven reef ribbon river robin saffron sage salmon shell silver spruce "
+         "stone summit swan thistle timber topaz tulip valley velvet violet walnut willow winter").split()
+
+
+def _new_passcode():
+    """29 Nov: typing a hidden passcode hung in James's PowerShell (twice), so the passcode is made up here and shown
+    once: three words and two digits - easy to read out to Finance, 100^3 x 100 possibilities, and the page locks for
+    a minute after five wrong tries."""
+    import secrets
+    return "-".join(secrets.SystemRandom().sample(WORDS, 3)) + f"-{secrets.randbelow(90) + 10}"
 
 
 def set_secret(env, what):
-    """--finance-passcode: asks for the passcode (typed twice, hidden - like a Windows password box; 29 Nov, James found
-    the clipboard confusing) and writes a salted PBKDF2 hash into DAILY_SALES_PASS_HASH (never the passcode).
+    """--finance-passcode: makes up a new passcode, shows it once, and writes a salted PBKDF2 hash of it into
+    DAILY_SALES_PASS_HASH (never the passcode). Running it again replaces the passcode (29 Nov: the clipboard was
+    confusing, and a hidden typed prompt hung in James's PowerShell, so nothing is typed).
     --sql-connection: the clipboard into SDI_SQL_CONN (read-only intent added if missing). .env backed up first."""
-    import getpass
     import hashlib
     import os
     if what == "passcode":
-        value, again = _ask_passcode(getpass)
-        if value != again:
-            sys.exit("The two didn't match - nothing was changed. Run the same command again.")
-        if len(value) < 8:
-            sys.exit("At least 8 characters, please - nothing was changed. Run the same command again.")
+        value = _new_passcode()
     else:
         value = _clipboard()
     if what == "passcode":
@@ -271,6 +256,10 @@ def set_secret(env, what):
     env.write_text(e, encoding="utf-8")
     if what != "passcode":
         _clipboard(clear=True)
+    if what == "passcode":
+        print("\n  The Finance passcode for the Daily Sales page is:\n\n      " + value + "\n\n"
+              "  Write it down now - it is not kept anywhere and won't be shown again (run this again for a new one).\n"
+              "  Give it to Finance in person or by phone - never by email, Teams or chat.\n")
     print(f"Stored {said} in {env} (backup .env.bak-{stamp})" + ("" if what == "passcode" else "; the clipboard is cleared")
           + ". Restart the SDIIntelligence service so the portal reads it.")
 
@@ -298,8 +287,8 @@ def main():
     ap.add_argument("--ds-config", default=r"C:\ProgramData\SDI\daily_sales.json",
                     help="Daily Sales' private settings: report lines, forecast, rebates, budget (finance only)")
     ap.add_argument("--finance-passcode", action="store_true",
-                    help="Daily Sales: store the Finance passcode - it asks for it (typed twice, hidden); only a hash "
-                         "is written to .env")
+                    help="Daily Sales: make up a new Finance passcode, show it once, store only its hash in .env "
+                         "(again = a new passcode)")
     ap.add_argument("--sql-connection", action="store_true",
                     help="Daily Sales: store the read-only SQL Server connection string (SDI_SQL_CONN) - copy it "
                          "first; read from the clipboard")
