@@ -5340,3 +5340,9 @@ James: "a system architecture behind a button on each of the estimating and live
 - **How it was found.** The new read-only check `x3_verify.py stock PACK8 SHEETMETAL11` on We are SDI showed both are in stock at S01A, status A (6.54 and 61.168 available), under ids `PACK8|S01A` and `SHEETMETAL11|S01A`.
 - **Fix (`x3_source.py`).** For stock, the part is what's before the `|`, and the site after it fills in a missing stock site. `x3_verify.py stock` now reports "CAN match it (part code before the |)".
 - **Deploy.** Pull and robocopy. Live Orders runs from `C:\SDI_X3\repo`, so there's **no installer and no restart**. Then a We are SDI **Regenerate**: the stock check line should now say most stock parts are on the order lines, and the red count should drop.
+- **Result (We are SDI, Regenerate 29 Nov 14:30):**
+  - **Stock check:** 658 parts in stock, **126 of them on the order lines** (it was 0). The warning has gone.
+  - **Works orders (22 to make):** **10 red, 1 amber, 11 green**. It was 20 / 2 / 0.
+  - **WO suggestions:** 7 (was 86).
+  - **POs to raise now:** 1, with 15 parts to order (was 87 and 132).
+  - The 10 left red still need checking one by one against a works order's material text. We are SDI has only 8 open PO lines, so many shortages may be real.
