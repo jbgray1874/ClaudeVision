@@ -5346,3 +5346,59 @@ James: "a system architecture behind a button on each of the estimating and live
   - **WO suggestions:** 7 (was 86).
   - **POs to raise now:** 1, with 15 parts to order (was 87 and 132).
   - The 10 left red still need checking one by one against a works order's material text. We are SDI has only 8 open PO lines, so many shortages may be real.
+
+### 29 Nov – Daily Sales & Invoice Report (REP-26, Jira SCRUM-348): reverse-engineered, rebuilt for Sage X3, Access numbers kept
+
+**James:** "We need to reverse engineer this s.sheet and create an equivalent in Sage X3… the invoice numbers and other numbers unique to key documents will get a new id in Sage X3, so we need to be able to save down the Access SupplyChain numbers which are the ones current on the s/sheet."
+
+- **What the spreadsheet is** (`Daily Sales & Invoice Report Automated.xlsx`, Finance). Four Power Query tabs read SQL Server `SDILive`, read-only:
+  - **OS Orders** ← `UDEF_AOI_OUTSTANDING_SALES_ORDERS_V2`. Sales Year/Month = the **customer date** (every row checked).
+  - **Invoiced** ← `UDEF_SALES_HISTORY_VIEW_V2`, `[Period year]='C' AND [Year]=2026`. NET Value = **Adjusted Nett**.
+  - **DNI** ← `UDEF_DNI`, Del Status `DNI`.
+  - **POR_TBL** ← `POR_TBL`, order date after 1 Jan 2026, plus a Delivery Status.
+  - The **Summary** adds these up by *Account Manager* label (`SUMIFS`, wildcards, no case), one row per report line:
+    - Loaded = open orders for the month + invoiced in the month;
+    - Invoiced; DNI;
+    - Total = invoiced − rebates; AM gross = invoiced + rebates;
+    - three months ahead and five headline figures.
+  - Forecast comes from the SharePoint forecast workbook. **Rebates are typed in daily by Finance (finance only).**
+  - Month end is a manual copy-and-paste-values into a history block.
+- **Rebuilt as code:** `sagex3/reports/daily_sales/daily_sales.py` (README in the same folder).
+  - **Proof: `prove` rebuilds the Summary from the workbook's own tabs and matches all 160 figures to the penny.** That covers the current month by line, the totals, cumulative outstanding, the months ahead and the headline.
+  - It found the rules the formulas don't say out loud:
+    - in the next calendar year Loaded is open orders only;
+    - Sales Forecast FY leaves out non-sales income.
+  - **Month end is automatic:** every run keeps that month's figures, so a closed month freezes itself.
+  - **Private settings, never in git:** report lines, criteria, forecast, rebates, budget and history live in `C:\ProgramData\SDI\daily_sales.json`. `config` reads them from today's spreadsheet.
+- **For Finance to confirm** (no figure changes today):
+  - F5 takes off a typed **112** (looks like a slip; the report leaves it out until confirmed);
+  - **2026 is typed into two queries** (must be edited every January; the rebuild takes the year as a setting);
+  - some "TB Check" cells point at odd cells;
+  - the forecast only refreshes with the SharePoint workbook open in Excel desktop.
+- **The X3 equivalent:** our own report, as Live Orders. It reads X3 through the read-only connection and writes the same workbook, with the Access number beside X3's.
+  - **OS Orders** (X3 sales order lines) and **POR_TBL** (X3 PO lines): built, from the data Live Orders already pulls.
+  - **Invoiced** (invoice lines) and **DNI** (delivery lines): their X3 node names are to confirm with `x3_api.py schema invoice deliver` on the server. Field names are never guessed.
+  - **Account Manager:** X3 has no such label. The Access save-down records each X3 customer's label through `migration.XREF_SAGE_BPC`; new X3 customers count as unassigned.
+- **Access numbers kept – three parts:**
+  1. **Save-down:** `daily_sales.py access --out <folder>` reads the four views (read-only, `daily_sales_access.sql`) and saves the report with every Access number: SO, invoice, customer PO, PO, WO and project. **Run now, and a final one on 31 Dec before the extract.**
+  2. **Legacy-number register:** `sagex3/migration/scripts/legacy_numbers.py build --run <run> --x3 <pull>`, run **straight after the go-live load**.
+     - Why it's needed: X3 numbers every migrated SO, PO and WO afresh (SOHNUM, POHNUM and MFGNUM are blank).
+     - It pairs each Access document with X3's on what both hold:
+       - sales orders: customer, order date, customer ref, lines and quantity;
+       - purchase orders: supplier, date, lines and quantity (then without the date, for re-dated old POs);
+       - works orders: product, quantity and start date (the MFG guide's *Access reference* tab).
+     - Open items go in as loaded: Document = the Access order number, Source document = the Access invoice number.
+     - Every pair says how it was made; anything unpaired is listed, never guessed.
+     - `find <number>` looks up either number.
+     - Tested on made-up data: identical twins pair in loading order, a re-dated PO pairs, a missing order is listed.
+  3. **The X3 report** shows Access SO / PO / Inv No beside X3's numbers, from the register.
+  - **Better, to ask Acuity (not assumed):** carry the Access number on each migrated document, e.g. the order header text `*71` (blank today) or a reference field. Q8 already asks this for WOs.
+- **Cut-over point for Claire / Charlotte:**
+  - The SO load carries *ordered less delivered*. So **anything delivered in Access but not invoiced by the cut-over has no delivery in X3 to invoice from**: invoice it in Access first, or list it and handle it by hand.
+  - The DNI tab is that list. It ties to the "last invoicing time on 31 Dec" question already asked.
+- **Next (server):**
+  1. `daily_sales_view_definitions.sql` in SSMS (read-only) – the three views' own code (OS Value currency, Account Manager source, Adjusted Nett).
+  2. `daily_sales.py prove` and `config` on the real spreadsheet.
+  3. `daily_sales.py access` – the first save-down.
+  4. `x3_api.py schema invoice deliver customer` – pin the X3 invoice and delivery nodes.
+  5. `legacy_numbers.py build` against the Run 3 folder and a We are SDI pull – the first real register.

@@ -1,0 +1,316 @@
+"""Access SupplyChain -> Sage X3 document numbers: the legacy-number register (29 Nov 2026).
+
+Why: X3 gives every migrated open sales order, purchase order and works order a NEW number - SOHNUM, POHNUM and
+MFGNUM are blank in the load files, so X3 numbers them. The Access numbers people know (on the Daily Sales &
+Invoice Report, on emails, on the shop floor) would be lost. Open customer and supplier items keep the number we
+load: Document (NUM) = the Access order number (+ -2, -3 when repeated), Source document (BPRVCR) = the Access
+invoice number - so those go into the register as loaded.
+
+How: straight after the go-live load, before anyone changes an order, pair each Access document in the run's
+extract with the X3 document the load created, on what both sides hold:
+    sales orders     customer, order date, customer order ref, number of lines and quantity
+    purchase orders  supplier, order date, number of lines and quantity (then without the date: old POs were
+                     re-dated to the order floor)
+    works orders     product, quantity to make and start date (from the MFG guide's 'Access reference' tab)
+Each pairing says how it was made. Where two documents are identical on every key, they pair in loading order
+(Access in file order, X3 by number) and say so. Anything not paired is listed, never guessed.
+
+Read-only: it reads the run folder and an X3 pull (the Live Orders exports); it writes only the register.
+
+    python legacy_numbers.py build --run <run folder> --x3 <X3 pull day folder> [--out <folder>]
+    python legacy_numbers.py find <number> [--register <csv>]
+
+The register (default C:\\ProgramData\\SDI\\legacy_numbers\\legacy_numbers.csv, or LEGACY_NUMBERS) holds account
+codes and document numbers - business data: keep it on the server, out of git.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import json
+import os
+import re
+import sys
+import unicodedata
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "rebuild"))
+REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
+COLS = ["Kind", "Access number", "X3 number", "Account", "Date", "Lines", "Quantity", "Access link", "How matched",
+        "Note"]
+KINDS = {"SO": "sales order", "PO": "purchase order", "WO": "works order", "INV": "customer invoice / credit (open)",
+         "PINV": "supplier invoice / credit (open)"}
+
+# extract_transactions.sql grids: the template's columns, then the REF_ columns (views_v2.sql)
+SOH = dict(account=3, date=4, ref=6, line=13, qty=17, access=20)
+POH = dict(account=3, date=2, line=6, qty=11, access=15)
+
+
+# ---------------------------------------------------------------------------------------------- helpers
+def ymd(v) -> str:
+    s = str(v or "").strip()
+    if re.fullmatch(r"\d{8}", s):
+        return s
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)", s)
+    if m:
+        return "".join(m.groups())
+    m = re.match(r"(\d\d)/(\d\d)/(\d{4})", s)
+    return f"{m.group(3)}{m.group(2)}{m.group(1)}" if m else s
+
+
+def q(v) -> float:
+    try:
+        return round(float(v), 3)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def code(v) -> str:
+    """An X3 reference read through GraphQL can come back as 'CODE|SITE' (stock, 28 Nov): keep the code."""
+    return str(v or "").split("|")[0].strip().upper()
+
+
+def ref(v) -> str:
+    """A customer order ref as the load file had it (Ethan's character rule, 30 characters), letters and digits
+    only - so the Access value and X3's compare whatever spacing survived."""
+    s = unicodedata.normalize("NFKD", str(v or ""))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch)).replace("&", " AND ").replace("/", "-")
+    s = " ".join(re.sub(r"[^A-Za-z0-9._\- ]", "", s).split())[:30]
+    return re.sub(r"[^A-Z0-9]", "", s.upper())
+
+
+def bare(n) -> str:
+    """'0000010016285' and 10016285 are the same Access order: compare without leading zeros or spaces."""
+    return str(n or "").strip().lstrip("0") or "0"
+
+
+def natural(n):
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", str(n))]
+
+
+def read_rows(path: Path):
+    if path.suffix == ".json":
+        rows = json.loads(path.read_text(encoding="utf-8-sig"))
+        return rows if isinstance(rows, list) else rows.get("rows", [])
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def x3_set(day: Path, name: str):
+    for ext in (".json", ".csv"):
+        p = day / f"{name}{ext}"
+        if p.exists():
+            return read_rows(p)
+    return None
+
+
+# ---------------------------------------------------------------------------------------------- the two sides
+def headers(lines, number, account, date, qty, ref_=None, extra=None):
+    """Lines -> one record per document: number, account, date, ref, lines, quantity, first position."""
+    docs = {}
+    for i, r in enumerate(lines):
+        n = number(r)
+        if not n:
+            continue
+        d = docs.setdefault(n, dict(number=n, account=account(r), date=date(r), ref=ref_(r) if ref_ else "",
+                                    lines=0, qty=0.0, pos=i, extra=extra(r) if extra else ""))
+        d["lines"] += 1
+        d["qty"] = round(d["qty"] + qty(r), 3)
+    return list(docs.values())
+
+
+def access_orders(run: Path):
+    from common import read_grids
+    f = next(iter(sorted(run.glob("**/extract/extract_transactions.txt"))), None) or \
+        next(iter(sorted(run.glob("**/extract_transactions.txt"))), None)
+    if not f:
+        sys.exit(f"No extract_transactions.txt under {run} - point --run at the migration run folder.")
+    g, _ = read_grids(f)
+    so = [r for r in g.get("SOH", []) if len(r) > SOH["access"] and r[SOH["line"]].strip().isdigit()]
+    po = [r for r in g.get("POH", []) if len(r) > POH["access"] and r[POH["line"]].strip().isdigit()]
+    s = headers(so, lambda r: r[SOH["access"]].strip(), lambda r: code(r[SOH["account"]]),
+                lambda r: ymd(r[SOH["date"]]), lambda r: q(r[SOH["qty"]]), lambda r: ref(r[SOH["ref"]]))
+    p = headers(po, lambda r: r[POH["access"]].strip(), lambda r: code(r[POH["account"]]),
+                lambda r: ymd(r[POH["date"]]), lambda r: q(r[POH["qty"]]))
+    return f, s, p
+
+
+def access_works_orders(run: Path):
+    """The MFG guide's 'Access reference' tab: one row per works order loaded, in loading order."""
+    from openpyxl import load_workbook
+    for f in sorted(run.glob("**/*MFG*.xlsx")):
+        wb = load_workbook(f, read_only=True, data_only=True)
+        if "Access reference" not in wb.sheetnames:
+            continue
+        it = wb["Access reference"].iter_rows(values_only=True)
+        head = [str(h or "").strip() for h in next(it)]
+        rows = [dict(zip(head, r)) for r in it if r and r[0]]
+        docs = [dict(number=str(r.get("Access works order") or "").strip(), account=code(r.get("X3 product")),
+                     date=ymd(r.get("Created")), ref="", lines=1, qty=q(r.get("To make")), pos=i,
+                     extra=str(r.get("Sales order") or "").strip()) for i, r in enumerate(rows)]
+        return f, [d for d in docs if d["number"]]
+    return None, []
+
+
+def access_open_items(run: Path, name: str):
+    """BICY / BISY guide: Document (B) = the X3 document number as loaded, Source document (N) = the Access
+    invoice / supplier reference. From Run 2 the build swaps them (runbook section 3): Document = the Access ORDER
+    number. Kept as loaded - X3 keeps a number we give it."""
+    from openpyxl import load_workbook
+    f = next(iter(sorted(run.glob(f"**/{name}_guide_MAPPED.xlsx"))), None)
+    if not f:
+        return None, []
+    ws = load_workbook(f, read_only=True, data_only=True)["Data with Headings"]
+    out = []
+    for r in ws.iter_rows(min_row=2, values_only=True):
+        if not r or not r[1]:
+            continue
+        out.append(dict(x3=str(r[1]).strip(), access=str(r[13] or "").strip(), account=code(r[2]),
+                        date=ymd(r[9] if len(r) > 9 else ""), qty=q(r[7] if len(r) > 7 else 0)))
+    return f, out
+
+
+def x3_documents(day: Path):
+    so = x3_set(day, "so_lines") or []
+    po = x3_set(day, "po_lines") or []
+    wo = x3_set(day, "wo_products") or []
+    g = lambda r, *ks: next((r[k] for k in ks if r.get(k) not in (None, "")), "")
+    s = headers(so, lambda r: str(g(r, "salesOrder.id", "salesOrder._id")),
+                lambda r: code(g(r, "soldToCustomer._id", "soldToCustomer.code")), lambda r: ymd(r.get("orderDate")),
+                lambda r: q(r.get("quantityInSalesUnitOrdered")), lambda r: ref(r.get("salesOrder.customerOrderReference")))
+    p = headers(po, lambda r: str(g(r, "purchaseOrder.id", "purchaseOrder._id")),
+                lambda r: code(g(r, "orderFromSupplier._id", "orderFromSupplier.code")),
+                lambda r: ymd(r.get("orderDate")), lambda r: q(r.get("quantityInPurchaseUnitOrdered")))
+    w = headers(wo, lambda r: str(g(r, "workOrder.number", "workOrder._id")), lambda r: code(r.get("product.code")),
+                lambda r: ymd(r.get("startDate")), lambda r: q(g(r, "expectedQuantity", "releaseQuantity")))
+    has_ref = any(r.get("salesOrder.customerOrderReference") not in (None, "") for r in so)
+    return dict(SO=s, PO=p, WO=w), dict(so=len(so), po=len(po), wo=len(wo), so_ref=has_ref)
+
+
+# ---------------------------------------------------------------------------------------------- matching
+def pair(access, x3, tiers):
+    """Pair on the strictest key first. A key held by the same number of documents on both sides pairs them (in
+    loading order if more than one); a key with different counts is left for the next, looser key."""
+    out, a_left, x_left = [], list(access), list(x3)
+    for how, key in tiers:
+        ai, xi = defaultdict(list), defaultdict(list)
+        for a in a_left:
+            ai[key(a)].append(a)
+        for x in x_left:
+            xi[key(x)].append(x)
+        ua, ux = set(), set()
+        for k, as_ in ai.items():
+            xs = xi.get(k, [])
+            if not xs or len(xs) != len(as_):
+                continue
+            for a, x in zip(sorted(as_, key=lambda d: d["pos"]), sorted(xs, key=lambda d: natural(d["number"]))):
+                out.append((a, x, how + ("" if len(as_) == 1 else f" - {len(as_)} identical, paired in loading order")))
+                ua.add(id(a))
+                ux.add(id(x))
+        a_left = [a for a in a_left if id(a) not in ua]
+        x_left = [x for x in x_left if id(x) not in ux]
+    return out, a_left, x_left
+
+
+TIERS = {
+    "SO": [("customer, order date, customer ref, lines and quantity",
+            lambda d: (d["account"], d["date"], d["ref"], d["lines"], d["qty"])),
+           ("customer, order date and customer ref", lambda d: (d["account"], d["date"], d["ref"])),
+           ("customer, order date, lines and quantity", lambda d: (d["account"], d["date"], d["lines"], d["qty"]))],
+    "PO": [("supplier, order date, lines and quantity", lambda d: (d["account"], d["date"], d["lines"], d["qty"])),
+           ("supplier, lines and quantity (order date moved by the load)",
+            lambda d: (d["account"], d["lines"], d["qty"])),
+           ("supplier and order date", lambda d: (d["account"], d["date"]))],
+    "WO": [("product, quantity to make and start date", lambda d: (d["account"], d["qty"], d["date"])),
+           ("product and quantity to make", lambda d: (d["account"], d["qty"])),
+           ("product and start date", lambda d: (d["account"], d["date"]))],
+}
+
+
+def build(run: Path, day: Path, out: Path):
+    xdocs, xinfo = x3_documents(day)
+    src, a_so, a_po = access_orders(run)
+    wsrc, a_wo = access_works_orders(run)
+    rows, unpaired, report = [], [], []
+    tiers = dict(TIERS)
+    if not xinfo["so_ref"]:     # X3 didn't send the customer order ref (an optional field, 25 Nov): don't key on it
+        tiers["SO"] = [t for t in TIERS["SO"] if "ref" not in t[0]]
+        report.append("X3's sales order lines came without the customer order ref - sales orders paired without it")
+    for kind, acc in (("SO", a_so), ("PO", a_po), ("WO", a_wo)):
+        got, a_left, x_left = pair(acc, xdocs[kind], tiers[kind])
+        for a, x, how in got:
+            rows.append({"Kind": kind, "Access number": a["number"], "X3 number": x["number"],
+                         "Account": a["account"], "Date": a["date"], "Lines": a["lines"], "Quantity": a["qty"],
+                         "Access link": a.get("extra", ""), "How matched": how, "Note": ""})
+        for a in a_left:
+            unpaired.append({"Kind": kind, "Access number": a["number"], "X3 number": "", "Account": a["account"],
+                             "Date": a["date"], "Lines": a["lines"], "Quantity": a["qty"],
+                             "Access link": a.get("extra", ""), "How matched": "",
+                             "Note": "not found in X3 - held back by the load, changed since, or not in this pull"})
+        report.append(f"{KINDS[kind]}s: {len(acc)} in the Access load, {len(got)} paired, {len(a_left)} not paired; "
+                      f"{len(x_left)} X3 documents with no Access partner (created in X3, or not loaded from Access)")
+    for name, kind in (("YA004BICY", "INV"), ("YA004BISY", "PINV")):
+        f, items = access_open_items(run, name)
+        for it in items:
+            rows.append({"Kind": kind, "Access number": it["access"], "X3 number": it["x3"], "Account": it["account"],
+                         "Date": it["date"], "Lines": 1, "Quantity": "", "Access link": it["x3"].split("-")[0],
+                         "How matched": "as loaded (X3 keeps the document number we give it)",
+                         "Note": "Document = the Access order number since Run 2; check one in X3"})
+        report.append(f"{KINDS[kind]}: {len(items)} as loaded" + ("" if f else f" - no {name} guide in the run"))
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / "legacy_numbers.csv", "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(fh, COLS)
+        w.writeheader()
+        w.writerows(rows)
+    with open(out / "legacy_numbers_not_paired.csv", "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(fh, COLS)
+        w.writeheader()
+        w.writerows(unpaired)
+    stamp = dt.datetime.now().isoformat(timespec="seconds")
+    (out / "legacy_numbers_log.txt").open("a", encoding="utf-8").write(
+        f"{stamp}  run {run}  X3 pull {day}\n" + "".join(f"   {r}\n" for r in report))
+    print(f"Access side: {src}" + (f" and {wsrc}" if wsrc else " (no MFG guide with an 'Access reference' tab)"))
+    print(f"X3 side: {day} (sales order lines {xinfo['so']}, purchase order lines {xinfo['po']}, "
+          f"works order products {xinfo['wo']})")
+    for r in report:
+        print("  " + r)
+    print(f"Register: {out / 'legacy_numbers.csv'} ({len(rows)} rows); not paired: "
+          f"{out / 'legacy_numbers_not_paired.csv'} ({len(unpaired)} rows)")
+    return 0
+
+
+def find(number: str, register: Path):
+    if not register.exists():
+        sys.exit(f"No register at {register} - build it first.")
+    n = bare(number)
+    hits = [r for r in read_rows(register) if n in (bare(r["Access number"]), bare(r["X3 number"]),
+                                                    bare(r["Access link"]))]
+    if not hits:
+        print(f"{number}: not in the register.")
+    for r in hits:
+        print(f"{KINDS.get(r['Kind'], r['Kind'])}: Access {r['Access number']}  ->  X3 {r['X3 number']}   "
+              f"account {r['Account']}, {r['Date']}, {r['How matched']}")
+    return 0 if hits else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Access -> X3 document number register (read-only)")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    b = sp.add_parser("build")
+    b.add_argument("--run", required=True, help="the migration run folder (with extract/extract_transactions.txt)")
+    b.add_argument("--x3", required=True, help="an X3 pull day folder with so_lines, po_lines, wo_products")
+    b.add_argument("--out", default=str(REGISTER.parent))
+    f = sp.add_parser("find")
+    f.add_argument("number")
+    f.add_argument("--register", default=str(REGISTER))
+    a = ap.parse_args(argv)
+    if a.cmd == "build":
+        return build(Path(a.run), Path(a.x3), Path(a.out))
+    return find(a.number, Path(a.register))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
