@@ -107,7 +107,33 @@ for works orders).
 **delivered in Access but not invoiced by the cut-over has no delivery in X3 to invoice from**. It must be invoiced
 in Access before the final extract, or listed and handled by hand in X3. The DNI tab is that list.
 
-## 4. How to run (server, blue admin PowerShell)
+## 4. In the portal – the Daily Sales section (29 Nov)
+
+The **Daily Sales** menu item sits under Estimate → X3. Its page (`daily_sales_page.html`) and endpoints
+(`sdi-intelligence-backend/daily_sales_routes.py`, `/api/daily-sales`) follow Estimate → X3:
+
+1. **Bring in the spreadsheet:**
+   - Drop today's workbook; the page checks the rebuild against it (160 figures, to the penny).
+   - Then either **build from it**, or **take its forecast, rebates and budget** into the private settings.
+2. **Build the report** from **Access (today)**, **SDI Mig** or **We are SDI**. Every report is kept and listed.
+3. **Look through it:**
+   - Summary, months ahead and past months (click one for its lines);
+   - the four data tabs, searched on the server (Invoiced runs to 13,000+ rows);
+   - the **Access numbers** lookup;
+   - **⬇ Download workbook**.
+
+The page also has 📖 **User guide**, with **Ask the guide**, and 🏗 **Architecture**: the shared page, which now covers
+Daily Sales.
+
+**Finance only.** The portal has one shared key and no per-person sign-in, so every figure also needs the **Finance
+passcode**:
+- The page asks for it and keeps it only in that browser tab.
+- The server keeps only a salted PBKDF2 hash, `DAILY_SALES_PASS_HASH`, written by
+  `add_live_orders_to_portal.py --finance-passcode` from the clipboard.
+- Five wrong tries lock it for a minute.
+- Reports and the dropped-in spreadsheets stay on the server (`DS_RUNS`), not on a shared drive.
+
+## 5. How to run (server, blue admin PowerShell)
 
 ```powershell
 & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\reports\daily_sales\daily_sales.py prove "<the spreadsheet>"

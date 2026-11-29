@@ -1,9 +1,13 @@
-"""Adds Live Orders and Estimate → X3 to a running SDI Intelligence portal. Written 20 Nov 2026 (Estimate → X3 added the
-same evening).
+"""Adds Live Orders, Estimate → X3 and Daily Sales to a running SDI Intelligence portal. Written 20 Nov 2026 (Estimate →
+X3 added the same evening; Daily Sales & Invoice Report 29 Nov).
 
     python add_live_orders_to_portal.py                        # PREVIEW: shows what it would change, changes nothing
     python add_live_orders_to_portal.py --apply                # makes the changes (backs up first)
     python add_live_orders_to_portal.py --target <backend folder> --runs <SDI_X3_runs folder>
+    python add_live_orders_to_portal.py --finance-passcode    # Daily Sales: copy the passcode first; it is read from
+                                                              # the clipboard, only a hash is stored, clipboard cleared
+    python add_live_orders_to_portal.py --sql-connection      # Daily Sales' Access build: copy the read-only SQL
+                                                              # Server connection string first (from the clipboard)
 
 Default target: C:\\ClaudeVision\\sdi-intelligence-backend (the folder the SDIIntelligence service runs). It only ADDS:
   1. live_orders_routes.py + live_orders_dashboard.html and estimating_routes.py + est_x3_page.html (+ guide_ask.py,
@@ -14,6 +18,9 @@ Default target: C:\\ClaudeVision\\sdi-intelligence-backend (the folder the SDIIn
      out, so the routings come from Sage X3): runs folder, Production's folder (network path), the
      repo's live_orders folder, the route file, the X3 API settings file and exports folder - full paths, because
      the service runs as a system account (no mapped drives, no home folder of yours)
+  5. Daily Sales (29 Nov): daily_sales_routes.py + daily_sales_page.html, its mount, menu item ("Daily Sales", under
+     Estimate → X3), page and label, and its settings in .env (DS_HOME, DS_RUNS, DS_PYTHON, DAILY_SALES_CONFIG).
+     FINANCE ONLY: its data needs the Finance passcode too (--finance-passcode); without one the page stays locked.
 Every changed file is backed up first as <name>.bak-<date time>. Safe to run twice: anything already there is skipped.
 Nothing else is touched. Restart the SDIIntelligence service afterwards so app.py is re-read.
 """
@@ -28,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 DASH = REPO / "sagex3" / "production" / "live_orders" / "live_orders_dashboard.html"
 EST_PAGE = REPO / "sagex3" / "estimating" / "est_x3_page.html"
+DS_PAGE = REPO / "sagex3" / "reports" / "daily_sales" / "daily_sales_page.html"
 
 MOUNT = ('# -- Live Orders (Sage X3 -> board -> dashboard), read-only --\n'
          'from live_orders_routes import router as live_orders_router\n'
@@ -52,6 +60,20 @@ EST_SECTION = ('    <section class="view" id="estx3">\n'
 EST_FRAME_JS = ('  // Estimate -> X3: the page calls /api/estimate-x3 with the portal key (after #, never sent to the server)\n'
                 '  (function(){const f=document.getElementById("est-frame");'
                 'if(f)f.src="/api/estimate-x3/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+DS_MOUNT = ('# -- Daily Sales & Invoice Report (Access / Sage X3, read-only; finance only: passcode) --\n'
+            'from daily_sales_routes import router as daily_sales_router\n'
+            'app.include_router(daily_sales_router)\n')
+DS_NAV = ('      <a data-view="dailysales"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="11" width="3" height="7"/>'
+          '<rect x="11" y="7" width="3" height="11"/><rect x="16" y="4" width="3" height="14"/></svg>Daily Sales</a>\n')
+DS_SECTION = ('    <section class="view" id="dailysales">\n'
+              '      <iframe id="ds-frame" title="Daily Sales and Invoice Report" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+DS_FRAME_JS = ('  // Daily Sales: the page calls /api/daily-sales with the portal key (after #, never sent to the server) and,\n'
+               '  // for any figure, the Finance passcode typed on the page itself\n'
+               '  (function(){const f=document.getElementById("ds-frame");'
+               'if(f)f.src="/api/daily-sales/page#key="+encodeURIComponent(API_KEY||"");})();\n')
 FRAME_JS = ('  // Live Orders: the dashboard reads /api/live-orders/latest with the portal key (after #, never sent to the server)\n'
             '  (function(){const f=document.getElementById("lo-frame");'
             'if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();\n')
@@ -66,7 +88,8 @@ def plan(target, runs, opts):
     for src, name in ((HERE / "live_orders_routes.py", "live_orders_routes.py"), (DASH, "live_orders_dashboard.html"),
                       (HERE / "estimating_routes.py", "estimating_routes.py"), (EST_PAGE, "est_x3_page.html"),
                       (HERE / "guide_ask.py", "guide_ask.py"),            # 25 Nov: "Ask the guide" on both pages
-                      (HERE / "system_architecture.html", "system_architecture.html")):   # 29 Nov: 🏗 Architecture
+                      (HERE / "system_architecture.html", "system_architecture.html"),    # 29 Nov: 🏗 Architecture
+                      (HERE / "daily_sales_routes.py", "daily_sales_routes.py"), (DS_PAGE, "daily_sales_page.html")):
         dst = target / name
         if not dst.exists() or dst.read_bytes() != src.read_bytes():
             changes.append((dst, None, src, f"copy {name}" + (" (update)" if dst.exists() else "")))
@@ -94,6 +117,18 @@ def plan(target, runs, opts):
             a2 = a[:i] + EST_MOUNT + "\n\n" + a[i:]
         changes = [c for c in changes if c[0] != app]          # one write of app.py with both
         changes.append((app, a2, None, "app.py: mount the Live Orders and / or Estimate -> X3 endpoints"))
+        a = a2
+    if "daily_sales_routes" not in a:                       # Daily Sales (29 Nov), after Estimate -> X3
+        anchor = "app.include_router(estimating_router)\n"
+        if anchor in a:
+            a2 = a.replace(anchor, anchor + "\n" + DS_MOUNT, 1)
+        else:
+            i = a.find('if __name__ == "__main__":')
+            if i < 0:
+                sys.exit("app.py: could not find where to add the Daily Sales lines - add them by hand:\n" + DS_MOUNT)
+            a2 = a[:i] + DS_MOUNT + "\n\n" + a[i:]
+        changes = [c for c in changes if c[0] != app]
+        changes.append((app, a2, None, "app.py: mount the Live Orders / Estimate -> X3 / Daily Sales endpoints"))
 
     p = page.read_text(encoding="utf-8")
     p2 = p
@@ -122,8 +157,16 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',estx3:'Estimate → X3',", 1)
     if 'getElementById("est-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", EST_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="dailysales"' not in p2:                  # Daily Sales, just under Estimate -> X3 (29 Nov)
+        p2 = p2.replace('<div class="grp">AI Services</div>', DS_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="dailysales"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', DS_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "dailysales:" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',dailysales:'Daily Sales',", 1)
+    if 'getElementById("ds-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", DS_FRAME_JS + "  function _hdr(){", 1)
     if p2 != p:
-        changes.append((page, p2, None, "portal page: Live Orders / Estimate -> X3 menu items, pages and labels"))
+        changes.append((page, p2, None, "portal page: Live Orders / Estimate -> X3 / Daily Sales menu items, pages and labels"))
 
     e = env.read_text(encoding="utf-8") if env.exists() else ""
     want = {"LIVE_ORDERS_RUNS": runs, "LIVE_ORDERS_SHARE": opts.share, "LIVE_ORDERS_SHARE_USER": opts.share_user,
@@ -132,7 +175,9 @@ def plan(target, runs, opts):
             "LIVE_ORDERS_PYTHON": sys.executable,          # the python you run this with (it has openpyxl)
             "EST_RUNS": opts.est_runs, "EST_HOME": str(REPO / "sagex3" / "estimating"), "EST_PYTHON": sys.executable,
             "EST_SHARE": opts.est_share, "EST_SHARE_USER": opts.est_share_user,
-            "X3_LOAD_CONFIG": opts.x3_load_config}       # Estimate -> X3's load into X3 (test company; 20 Nov night)
+            "X3_LOAD_CONFIG": opts.x3_load_config,       # Estimate -> X3's load into X3 (test company; 20 Nov night)
+            "DS_HOME": str(REPO / "sagex3" / "reports" / "daily_sales"), "DS_RUNS": opts.ds_runs,   # Daily Sales (29 Nov)
+            "DS_PYTHON": sys.executable, "DAILY_SALES_CONFIG": opts.ds_config}
     bad = [m for m in re.finditer(r"(?m)^LIVE_ORDERS_ROUTES=(.*)$", e)   # a route file that isn't there (e.g. a
            if not Path(m.group(1).strip().strip('"')).is_file()]            # placeholder pasted): comment it out
     if bad:
@@ -149,6 +194,51 @@ def plan(target, runs, opts):
         changes.append((env, e + ("" if e.endswith("\n") or not e else "\n") + block, None,
                         ".env: " + "; ".join(add)))
     return changes
+
+
+def _clipboard(clear=False):
+    """Windows clipboard via PowerShell - the secret is never typed on a command line or shown."""
+    import subprocess
+    if clear:
+        subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value ' '"], capture_output=True)
+        return ""
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"], capture_output=True, text=True)
+    return (r.stdout or "").strip()
+
+
+def set_secret(env, what):
+    """--finance-passcode: a salted PBKDF2 hash of the clipboard into DAILY_SALES_PASS_HASH (never the passcode).
+    --sql-connection: the clipboard into SDI_SQL_CONN (read-only intent added if missing). .env backed up first."""
+    import hashlib
+    import os
+    value = _clipboard()
+    if what == "passcode":
+        if len(value) < 8 or "\n" in value:
+            sys.exit("Copy the Finance passcode first (at least 8 characters, one line), then run this again. "
+                     "Nothing was changed.")
+        salt, rounds = os.urandom(16), 200000
+        digest = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), salt, rounds).hex()
+        line = f"DAILY_SALES_PASS_HASH=pbkdf2${rounds}${salt.hex()}${digest}"
+        key, said = "DAILY_SALES_PASS_HASH", "the Finance passcode (as a hash - the passcode itself is not kept)"
+    else:
+        if "driver=" not in value.lower() or "\n" in value:
+            sys.exit("Copy the SQL Server connection string first (one line, starting DRIVER=...), then run this "
+                     "again. Nothing was changed.")
+        if "applicationintent=readonly" not in value.replace(" ", "").lower():
+            value = value.rstrip(";") + ";ApplicationIntent=ReadOnly"
+        line, key, said = f"SDI_SQL_CONN={value}", "SDI_SQL_CONN", "the read-only SQL Server connection"
+    e = env.read_text(encoding="utf-8") if env.exists() else ""
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    if env.exists():
+        shutil.copy2(env, env.with_name(env.name + f".bak-{stamp}"))
+    if re.search(rf"(?m)^{key}=.*$", e):
+        e = re.sub(rf"(?m)^{key}=.*$", lambda m: line, e, count=1)
+    else:
+        e = e + ("" if e.endswith("\n") or not e else "\n") + f"# -- Daily Sales (add_live_orders_to_portal.py) --\n{line}\n"
+    env.write_text(e, encoding="utf-8")
+    _clipboard(clear=True)
+    print(f"Stored {said} in {env} (backup .env.bak-{stamp}); the clipboard is cleared. "
+          f"Restart the SDIIntelligence service so the portal reads it.")
 
 
 def main():
@@ -169,9 +259,21 @@ def main():
     ap.add_argument("--est-share-user", default=r"K:\Operations\Reporting\SageEstimates", help="the same folder as people see it")
     ap.add_argument("--x3-load-config", default=str(Path.home() / ".sdi" / "x3_load.json"),
                     help="the X3 WRITE settings for 'Load into Sage X3' (test company only; x3_load.py setup)")
+    ap.add_argument("--ds-runs", default=str(Path.home() / "SDI_X3_runs" / "daily_sales"),
+                    help="where Daily Sales keeps its reports and the spreadsheets dropped in (finance only)")
+    ap.add_argument("--ds-config", default=r"C:\ProgramData\SDI\daily_sales.json",
+                    help="Daily Sales' private settings: report lines, forecast, rebates, budget (finance only)")
+    ap.add_argument("--finance-passcode", action="store_true",
+                    help="Daily Sales: store the Finance passcode - copy it first; read from the clipboard, only a "
+                         "hash is written to .env, then the clipboard is cleared")
+    ap.add_argument("--sql-connection", action="store_true",
+                    help="Daily Sales: store the read-only SQL Server connection string (SDI_SQL_CONN) - copy it "
+                         "first; read from the clipboard")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
     target = Path(a.target)
+    if a.finance_passcode or a.sql_connection:
+        return set_secret(target / ".env", "passcode" if a.finance_passcode else "sql")
     for mod, why in (("openpyxl", "Live Orders and Estimate -> X3 will fail"),   # both run with THIS Python
                      ("xlrd", "Estimate -> X3 can't read old .xls estimates (.xlsx still works)")):
         try:
@@ -182,7 +284,7 @@ def main():
                   f'user folder, so it installs where the service can see it)')
     changes = plan(target, a.runs, a)
     if not changes:
-        print("Nothing to do - Live Orders and Estimate -> X3 are already in the portal.")
+        print("Nothing to do - Live Orders, Estimate -> X3 and Daily Sales are already in the portal.")
         return
     print(("APPLYING" if a.apply else "PREVIEW (nothing changed - add --apply to make these changes)") + f" in {target}:")
     for f, _, _, desc in changes:

@@ -282,12 +282,20 @@ def build(run: Path, day: Path, out: Path):
     return 0
 
 
-def find(number: str, register: Path):
+def find(number: str, register: Path, as_json=False):
     if not register.exists():
+        if as_json:
+            print(json.dumps(dict(ok=False, error=f"No register yet ({register}) - it is built straight after the "
+                                                  f"go-live load")))
+            return 1
         sys.exit(f"No register at {register} - build it first.")
     n = bare(number)
     hits = [r for r in read_rows(register) if n in (bare(r["Access number"]), bare(r["X3 number"]),
                                                     bare(r["Access link"]))]
+    if as_json:
+        print(json.dumps(dict(ok=True, number=number, hits=[dict(r, kind=KINDS.get(r["Kind"], r["Kind"]))
+                                                           for r in hits[:50]])))
+        return 0
     if not hits:
         print(f"{number}: not in the register.")
     for r in hits:
@@ -306,10 +314,11 @@ def main(argv=None):
     f = sp.add_parser("find")
     f.add_argument("number")
     f.add_argument("--register", default=str(REGISTER))
+    f.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         return build(Path(a.run), Path(a.x3), Path(a.out))
-    return find(a.number, Path(a.register))
+    return find(a.number, Path(a.register), a.json)
 
 
 if __name__ == "__main__":

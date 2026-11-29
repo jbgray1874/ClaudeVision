@@ -5413,3 +5413,51 @@ James: "a system architecture behind a button on each of the estimating and live
   - No customer names or figures are in it.
   - **Email to Finance drafted in the chat**, for James to send.
   - Deploy check: the 16:28 pull said "Already up to date" and robocopy copied 0 files. Confirm the server has `sagex3\reports\daily_sales\daily_sales.py` before running anything.
+
+### 29 Nov, later – Daily Sales in the portal (REP-26, SCRUM-348)
+
+**James:** "add another section here for Daily Sales and Invoice Report, together with the architecture and the user guide - how it works ... a functionality rich marriage with the s/sheet in the same way we did with estimating."
+
+- **New portal section "Daily Sales"**, under Estimate → X3. Files:
+  - page `sagex3/reports/daily_sales/daily_sales_page.html`;
+  - endpoints `sdi-intelligence-backend/daily_sales_routes.py` (`/api/daily-sales`);
+  - added to the portal by `add_live_orders_to_portal.py`.
+- **The three steps, as Estimate → X3:**
+  1. **Bring in the spreadsheet:**
+     - drop today's workbook; the page checks the rebuild against it (**160 of 160 to the penny**, in about 4 seconds);
+     - then **Build from this spreadsheet**, or **Take its forecast, rebates and budget** into the private settings.
+  2. **Build** from Access (today; the save-down of the Access numbers), SDI Mig or We are SDI. The newest X3 pull per environment is found automatically.
+  3. **Look through it:**
+     - Summary, Months ahead, Past months (click a month for its lines);
+     - OS Orders / Invoiced / DNI / POR_TBL, searched on the server (all 13,286 invoice lines; "CRN" finds 283);
+     - **Access numbers** lookup (the register), and **⬇ Download workbook**.
+  - Also: **Status** tiles (settings, Access connection, newest X3 pulls, register) and **Reports built** (every report kept).
+- **User guide** (side panel, with Ask the guide) and **🏗 Architecture**. The shared architecture page now covers Daily Sales:
+  - overview, parts, environments and safety;
+  - a 10-step diagram, "Daily Sales, from the passcode to the report".
+- **Finance only.** The portal has one shared key and no per-person sign-in, so every figure also needs the **Finance passcode**:
+  - the server keeps only a salted PBKDF2 hash (`DAILY_SALES_PASS_HASH`);
+  - `add_live_orders_to_portal.py --finance-passcode` reads it from the clipboard and then clears the clipboard;
+  - five wrong tries lock the page for a minute;
+  - reports and dropped-in spreadsheets stay on the server (`DS_RUNS`), not on a shared drive.
+- **Access build in the portal** needs:
+  - `SDI_SQL_CONN`, read-only; stored from the clipboard by `--sql-connection`;
+  - pyodbc in the portal's Python.
+  - Its Status tile says if either is missing.
+- **Engine changes (`daily_sales.py`):**
+  - `--json` on every command, and a JSON copy of each report beside its workbook;
+  - `sheet` builds from a spreadsheet's own tabs; `status` gives counts only;
+  - `x3 --env mig|uat` finds the newest pull itself;
+  - the Summary is read on its own, so the check takes 4 s instead of about 60 s. The proof is unchanged: 160 of 160.
+- `legacy_numbers.py find --json` for the page.
+- **Tested here end to end:** a local server with the real endpoints, driving the page in a browser.
+  - Passcode wrong and right; status; drop and check; build from the spreadsheet; every tab; search; lookup; Ask the guide; architecture.
+  - Dark mode; a phone in light mode (no sideways scroll).
+  - The headline's Sales Forecast FY is exactly 112 above the spreadsheet's (the typed 112 left out, as intended).
+- **Deploy (server):**
+  1. pull and robocopy;
+  2. installer `--apply`;
+  3. `--finance-passcode` (James copies the passcode first);
+  4. optionally `--sql-connection`;
+  5. restart SDIIntelligence (route code and `.env` changed);
+  6. on the page: drop the spreadsheet, **Take its forecast, rebates and budget**, then **Build**.

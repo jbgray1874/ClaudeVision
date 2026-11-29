@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Sales</title>
+<!--
+  SDI Intelligence - Daily Sales & Invoice Report (29 Nov 2026). Finance's daily sales spreadsheet, rebuilt as code
+  (sagex3/reports/daily_sales/daily_sales.py): check the rebuild against today's spreadsheet, take its settings, build
+  the report from Access (the save-down of the Access document numbers), from Sage X3 (SDI Mig / We are SDI) or from the
+  spreadsheet's own tabs, look through it, and turn an Access number into the X3 one. FINANCE ONLY: every figure needs
+  the Finance passcode as well as the portal key. Read-only to Access and Sage X3.
+  In the portal: /api/daily-sales/page#key=<key> (the key after # never reaches the server).
+-->
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1500px;margin:0 auto;padding:0 18px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.brand{color:var(--y);font-weight:800;font-size:13px}h1{margin:2px 0;font-size:28px;letter-spacing:-.3px}.sub{color:#cfd1ce;font-size:13px;max-width:900px}
+main{padding:18px 0 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh);margin-bottom:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 2px}.note{margin:0 0 10px;color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}@media (max-width:980px){.grid{grid-template-columns:1fr}}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;background:var(--soft);cursor:pointer}
+#drop.on{border-color:var(--y);background:var(--ab)}#drop b{font-size:16px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);width:100%}
+button{cursor:pointer;width:auto}button:disabled{opacity:.55;cursor:wait}
+.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800;padding:9px 18px}
+.fast{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+:root[data-theme="dark"] .fast{background:#3a3b3a;border-color:#4a4b4a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fast{background:#3a3b3a;border-color:#4a4b4a}}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.banner{border-radius:12px;padding:12px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.banner.ok{background:var(--gb);color:var(--g)}.banner.no{background:var(--rb);color:var(--r)}.banner.inf{background:var(--soft);color:var(--t);border:1px solid var(--line)}
+.banner b{font-size:18px}.banner span{min-width:0;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}.tile b{display:block;font-size:19px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+.tile.warn{border-color:var(--a)}.tile.bad{border-color:var(--r)}.tile.good{border-color:var(--g)}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin:6px 0 10px}
+nav.tabs button{border:0;background:transparent;padding:7px 13px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button.on{background:var(--ink);color:#fff}
+:root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
+.tbl{overflow:auto;max-height:600px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#282928;color:var(--y);font-weight:600;font-size:12px;z-index:1;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sum td{font-weight:800;background:var(--soft)}tr.sub2 td{color:var(--muted);font-style:italic}
+.neg{color:var(--r)}
+.muted{color:var(--muted)}.hide{display:none!important}.err{color:var(--r);font-weight:600}.ok{color:var(--g);font-weight:700}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;font-weight:700;padding:8px 14px;border-radius:8px}.ghost:hover{border-color:var(--y)}
+.ghost+.ghost{margin-left:8px}
+.srcsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden;margin-right:8px;vertical-align:middle;flex-wrap:wrap}
+.srcsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px;width:auto}
+.srcsw button.on{background:var(--y);color:#1c1c1c}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}@media (max-width:700px){.steps{grid-template-columns:1fr}}
+.stp{position:relative;border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 52px;background:var(--soft);min-height:58px}
+.stp b{position:absolute;left:12px;top:12px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--t);font-size:15px}
+.stp span{display:block;font-weight:800}.stp small{display:block;color:var(--muted);font-size:12px}
+.stp.on{border-color:var(--y);background:color-mix(in srgb,var(--y) 14%,var(--card))}.stp.on b{background:var(--y);color:#1c1c1c}
+.stp.done b{background:var(--g);color:#fff}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--y);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}@keyframes s{to{transform:rotate(360deg)}}
+#rlist tr[data-n]{cursor:pointer}#rlist tr.cur td{background:var(--ab)}
+.tag{border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap}.tag.g{background:var(--gb);color:var(--g)}.tag.r{background:var(--rb);color:var(--r)}.tag.a{background:var(--ab);color:var(--a)}.tag.m{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.bar input{width:auto;min-width:240px;flex:1}
+#lockcard{max-width:520px;margin:30px auto}#lockcard .row{display:flex;gap:8px;margin-top:10px}#lockcard input{flex:1}
+ul.notes{margin:6px 0 0 18px;padding:0}ul.notes li{margin:2px 0}
+tr.hist{cursor:pointer}tr.hist td:first-child::before{content:"▸ ";color:var(--muted)}tr.hist.open td:first-child::before{content:"▾ "}
+/* user guide: a panel from the right (as Estimate -> X3) */
+details.guide{line-height:1.55}details.guide h3{font-size:14px;margin:14px 0 4px}
+details.guide p,details.guide li{font-size:13.5px}details.guide ol,details.guide ul{margin:4px 0 8px 20px;padding:0}
+details.guide table{font-size:12.5px}details.guide th{position:static}
+details#guide{position:fixed;top:0;right:0;height:100vh;width:min(580px,94vw);margin:0;border-radius:0;border-width:0 0 0 1px;z-index:60;
+  overflow:auto;box-shadow:-12px 0 32px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .25s ease;visibility:hidden;padding:0 18px 24px}
+details#guide[open]{transform:none;visibility:visible}
+details#guide>summary{position:sticky;top:0;z-index:2;list-style:none;margin:0 -18px 8px;padding:14px 18px;background:var(--ink);color:#fff;border-bottom:3px solid var(--y);font-size:16px;font-weight:800;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+details#guide>summary::-webkit-details-marker{display:none}details#guide>summary::after{content:"✕ Close";font-size:12px;font-weight:700;color:var(--y)}
+#gscrim{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:55;display:none}body.gopen #gscrim{display:block}
+.ask{border-left:4px solid var(--y);background:var(--soft);border-radius:10px;padding:12px 14px;margin:10px 0 6px}
+.ask .row{display:flex;gap:8px;margin-top:8px}.ask input{flex:1}
+.qa{margin-top:10px}.qa .q{font-weight:700}.qa .q::before{content:"You: ";color:var(--muted);font-weight:600}
+.qa .a{margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.qa .a p{margin:4px 0}
+.qa .gs{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}.qa .gs>b{display:block;margin-bottom:2px}
+a.lk{color:var(--m);cursor:pointer;font-weight:600}
+/* the shared System architecture page in a panel */
+#archscrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#archp{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#archp .archbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#archp .archbar #archx{margin-left:auto;background:var(--soft);color:var(--t);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+#archp iframe{flex:1;border:0;width:100%;background:var(--bg)}
+</style>
+</head>
+<body>
+<header><div class="w hd"><div><div class="brand">we.are.sdi · Finance</div><h1>Daily Sales &amp; Invoice Report</h1>
+<div class="sub">Finance's daily sales by account manager - loaded, invoiced, delivered not invoiced, rebates, forecast and budget - rebuilt from the spreadsheet so it runs on Access today and on Sage X3 after go-live, keeping the Access document numbers. <b>Finance only.</b></div></div>
+<div><span class="srcsw" id="srcsw" title="Where the report reads its data from"><button data-src="access">Access (today)</button><button data-src="mig">SDI Mig (test)</button><button data-src="uat">We are SDI (UAT)</button></span><button class="ghost" id="ugbtn" title="How to use this page and how every figure is worked out">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Access, Sage X3 and how they connect">🏗 Architecture</button><button class="ghost hide" id="lockbtn" title="Lock the page again (the passcode is forgotten in this tab)">🔒 Lock</button></div></div></header>
+<main class="w">
+<div id="archscrim" class="hide" title="Close"></div>
+<div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders, Estimate → X3 and Daily Sales</span><button id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
+<div id="gscrim" title="Close the user guide"></div>
+<details class="card guide" id="guide"><summary>📖 User guide - Daily Sales &amp; Invoice Report</summary>
+  <div class="ask" id="ask"><b>💬 Ask the guide</b> <span class="muted">- e.g. "how is Loaded worked out?", "what happens at month end?", "how do I find the X3 number for an old order?"</span>
+    <div class="row"><input id="askq" placeholder="Type a question and press Enter" maxlength="600"><button class="y" id="askgo">Ask</button></div><div id="asklog"></div></div>
+  <h3>What this page is</h3>
+  <p>The Daily Sales &amp; Invoice Report is Finance's daily view of sales by account manager: what is loaded on open orders, what is invoiced, what is delivered but not yet invoiced, rebates, and how the year is going against forecast and budget. Until now it was a spreadsheet refreshed by hand from Access. This page runs the same report as code: checked against the spreadsheet to the penny (160 of 160 figures), it can be built from <b>Access</b> today and from <b>Sage X3</b> after go-live, and it keeps the old Access document numbers.</p>
+  <h3>Finance only - the passcode</h3>
+  <p>The report shows sales by customer and the <b>estimated customer rebates, which are finance only</b>. The portal has no sign-in per person, so this page asks for the <b>Finance passcode</b> as well. It is checked on the server, which keeps only a scrambled (hashed) copy, never the passcode itself. Five wrong tries lock the page for a minute. <b>🔒 Lock</b> forgets the passcode in this browser tab; closing the tab does the same.</p>
+  <h3>The three steps</h3>
+  <ol>
+    <li><b>Bring in the spreadsheet</b> (optional). Drop today's <i>Daily Sales &amp; Invoice Report Automated.xlsx</i> on the box. The page checks the rebuild against the figures Excel saved in it and says how many are the same to the penny. Then you can <b>Build from this spreadsheet</b> (the same report, rebuilt from its own tabs) or <b>Take its forecast, rebates and budget</b> into the report's settings.</li>
+    <li><b>Build the report.</b> Pick the source at the top - <b>Access (today)</b>, <b>SDI Mig (test)</b> or <b>We are SDI (UAT)</b> - and press <b>Build</b>. It takes seconds to a couple of minutes. Every report is kept and listed under <b>Reports built</b>.</li>
+    <li><b>Look through it.</b> The tabs show the Summary, the months ahead, the closed months, the four data tabs (searchable) and the Access numbers. <b>⬇ Download workbook</b> gives the same report as an Excel file.</li>
+  </ol>
+  <h3>Where the data comes from</h3>
+  <table><tr><th>Source</th><th>What it reads</th></tr>
+    <tr><td>Access (today)</td><td>The four Access views the spreadsheet reads, read-only: open sales order lines, this year's invoices, delivered-not-invoiced lines and purchase order lines. This is also the <b>save-down of the Access numbers</b>.</td></tr>
+    <tr><td>SDI Mig / We are SDI</td><td>Sage X3's newest pull (the one Live Orders makes): open sales order lines and purchase order lines. Invoices and deliveries follow once their X3 data is added - until then those tabs are empty and the report says so.</td></tr>
+    <tr><td>The spreadsheet</td><td>A spreadsheet you dropped in: its own four tabs, forecast, rebates and history.</td></tr></table>
+  <h3>How the Summary is worked out</h3>
+  <p>One row per <b>report line</b> (an account manager, or a key account under one). Each figure adds up the rows whose <b>Account Manager</b> label matches that line - capitals or not, and a label ending in * takes every label starting that way, exactly as the spreadsheet's SUMIFS do. The <b>reporting month</b> is this month from its first working day (Monday to Friday), otherwise last month.</p>
+  <table><tr><th>Column</th><th>How it is worked out</th></tr>
+    <tr><td>Forecast (frozen)</td><td>From the settings (taken from the spreadsheet; the forecast workbook on SharePoint)</td></tr>
+    <tr><td>Loaded</td><td>Open orders due this month (by customer date) <b>plus</b> this month's invoices</td></tr>
+    <tr><td>Est. rebates</td><td>Typed in by Finance; held in the private settings. Finance only</td></tr>
+    <tr><td>Invoiced</td><td>This month's invoices, credits and journals (net value)</td></tr>
+    <tr><td>DNI</td><td>Delivered, not yet invoiced, with a delivery month of this month</td></tr>
+    <tr><td>Total sales</td><td>Invoiced less rebates</td></tr>
+    <tr><td>AM gross</td><td>Invoiced plus rebates</td></tr>
+    <tr><td>SDI Non Sales Income</td><td>Invoice lines labelled EXCLUDE; in Invoiced, Total and AM gross only</td></tr>
+    <tr><td>Cumulative outstanding</td><td>Shown negative: open order lines already delivered with a customer date up to this month, and all DNI</td></tr></table>
+  <h3>Months ahead and the headline</h3>
+  <p><b>Months ahead</b> show forecast, loaded, estimated rebates and loaded less rebates for the next three months. In the next calendar year, loaded is open orders only (the invoices are this year's). The <b>headline</b> tiles: <b>Total Sales YTD</b> (closed months' total sales plus this month's), <b>Sales Loaded YTD</b> (loaded less rebates), <b>Sales Forecast FY</b> (closed months' AM gross less non-sales income, plus this month's and the rest of the year's forecast), <b>Sales Loaded FY</b> (loaded YTD plus the year's months ahead less rebates) and <b>Loaded Vs Budget FY</b>.</p>
+  <h3>Month end - automatic</h3>
+  <p>In the spreadsheet, someone had to copy each closed month and paste it as values into the history before the first working day of the next month. Here every build keeps that month's figures, so <b>a closed month freezes itself</b> and appears under <b>Past months</b>. Access, SDI Mig and We are SDI each keep their own months, so they never mix.</p>
+  <h3>The data tabs</h3>
+  <p><b>OS Orders</b>, <b>Invoiced</b>, <b>DNI</b> and <b>POR_TBL</b> have the spreadsheet's own columns. Type in the search box - a customer, an order, invoice or part number, several words - and the server looks through the whole tab (Invoiced runs to 13,000+ rows); the first 300 matches are shown with the full count. On a Sage X3 report each tab also shows the <b>old Access number</b> beside X3's.</p>
+  <h3>Access numbers</h3>
+  <p>Sage X3 gives every migrated open sales order, purchase order and works order a <b>new number</b>. Open customer and supplier invoices keep the number loaded. To keep the old numbers usable: (1) building from <b>Access</b> saves every Access number as it stands - run it now and a final time on 31 December; (2) straight after the go-live load a <b>register</b> pairs each Access document with its new X3 number; (3) the <b>Access numbers</b> tab looks a number up either way. Until the register is built the lookup says so.</p>
+  <h3>Things for Finance to confirm</h3>
+  <ul><li>The spreadsheet's <i>Sales Forecast FY</i> formula takes off a typed <b>112</b>. The check includes it; the report leaves it out until Finance says what it is for.</li>
+    <li>The year 2026 is typed into two of the spreadsheet's queries; here it is a setting.</li>
+    <li>Anything delivered in Access but not invoiced by cut-over has no delivery in Sage X3 to invoice from. The DNI tab is that list.</li></ul>
+  <h3>Questions</h3>
+  <p><b>Why do the X3 figures differ from Access?</b> In test, Sage X3 holds the migrated open orders plus whatever testers have entered, and its invoices are not read yet. Compare like with like: open orders against OS Orders.<br>
+  <b>Why is a report line 0 on an X3 report?</b> X3 has no Account Manager label. The Access build records each customer's label against their X3 code; until it has run once, every X3 customer counts as unassigned.<br>
+  <b>Where are the reports kept?</b> On the portal server, with the dropped-in spreadsheets, behind the passcode - not on a shared drive, because of the rebates.</p>
+  <h3>Setting it up (James, on the server)</h3>
+  <ol><li>The portal installer adds this page, its menu item and its settings: <code>add_live_orders_to_portal.py --apply</code>.</li>
+    <li>The Finance passcode: copy it, then run the installer with <code>--finance-passcode</code>; it reads the clipboard and stores only a hash in the portal's .env. Restart the SDIIntelligence service.</li>
+    <li>The Access build needs the read-only SQL Server connection (SDI_SQL_CONN) and pyodbc in the portal's Python.</li>
+    <li>Drop today's spreadsheet and press <b>Take its forecast, rebates and budget</b> once, so the report has its settings.</li></ol>
+  <p class="muted">How it is built, and how it connects to Access and Sage X3: <a class="lk" data-arch>🏗 System architecture</a>.</p>
+</details>
+
+<section id="lockcard" class="card">
+  <h2>🔒 Finance only</h2>
+  <p class="note">This report shows sales by customer and the estimated customer rebates. Type the Finance passcode to open it. It is kept only in this browser tab.</p>
+  <div class="row"><input id="pass" type="password" autocomplete="off" placeholder="Finance passcode"><button class="y" id="unlock">Open</button></div>
+  <p id="lockmsg" class="err"></p>
+</section>
+
+<div id="app" class="hide">
+  <div class="grid">
+    <section class="card">
+      <div class="steps"><div class="stp on" id="st1"><b>1</b><span>Bring in the spreadsheet</span><small>check it, take its settings</small></div>
+        <div class="stp" id="st2"><b>2</b><span>Build the report</span><small>Access, SDI Mig or We are SDI</small></div>
+        <div class="stp" id="st3"><b>3</b><span>Look through it</span><small>Summary, tabs, Access numbers</small></div></div>
+      <div id="drop" tabindex="0"><b>Drop today's Daily Sales spreadsheet here</b><div class="muted">.xlsx - or click to choose it. Optional: the report builds without it.</div><input type="file" id="file" accept=".xlsx,.xlsm" class="hide"></div>
+      <div id="chk"></div>
+      <div class="btnrow"><button class="y" id="buildbtn">Build from Access</button><span id="buildnote" class="muted"></span></div>
+    </section>
+    <section class="card">
+      <h2>Status</h2><p class="note">What the report has to work with. Counts only.</p>
+      <div class="tiles" id="stat"><div class="tile"><b><span class="spin"></span></b><span>Reading…</span></div></div>
+      <h2 style="margin-top:6px">Reports built</h2><p class="note" id="rnote"></p>
+      <div class="tbl" style="max-height:330px"><table id="rlist"></table></div>
+    </section>
+  </div>
+  <section class="card hide" id="result">
+    <div id="rban"></div>
+    <div class="tiles" id="heads"></div>
+    <nav class="tabs" id="tabs"><button data-t="sum" class="on">Summary</button><button data-t="ahead">Months ahead</button><button data-t="past">Past months</button><button data-t="OS Orders">OS Orders</button><button data-t="Invoiced">Invoiced</button><button data-t="DNI">DNI</button><button data-t="POR_TBL">POR_TBL</button><button data-t="num">Access numbers</button></nav>
+    <div id="view"></div>
+  </section>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let fin='';try{fin=sessionStorage.getItem('sdiFin')||''}catch(e){}
+const API='/api/daily-sales';
+const HD=(f=fin)=>({...(key?{'X-SDI-Key':key}:{}),...(f?{'X-SDI-Finance':f}:{})});
+const SRCL={access:'Access',mig:'SDI Mig',uat:'We are SDI'};
+let SRC='access';try{SRC=localStorage.getItem('dsSrc')||'access'}catch(e){}if(!SRCL[SRC])SRC='access';
+let R=null,tab='sum',UP='';
+function api(path,opt={},f){return fetch(API+path,{...opt,headers:{...HD(f),...(opt.headers||{})}}).then(r=>r.json().catch(()=>({detail:r.statusText})).then(j=>{if(!r.ok){const e=new Error(j.detail||('error '+r.status));e.status=r.status;throw e}return j}))}
+function guard(e){if(e&&e.status===403&&/passcode/i.test(e.message)){lock(e.message);return true}return false}
+const gbp=v=>{const n=Number(v)||0;const s='£'+Math.abs(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});return n<0?`<span class="neg">-${s}</span>`:s};
+const big=v=>{const n=Number(v)||0;const s='£'+Math.round(Math.abs(n)).toLocaleString('en-GB');return n<0?`<span class="neg">-${s}</span>`:s};
+const when=s=>{const m=String(s||'').match(/(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/);return m?`${m[3]}/${m[2]} ${m[4]}:${m[5]}`:(s||'')};
+const monthName=k=>{const m=String(k).match(/^(\d{4})-(\d\d)$/);return m?['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][+m[2]-1]+' '+m[1].slice(2):k};
+
+// ------------------------------------------------ the lock
+function lock(msg){fin='';try{sessionStorage.removeItem('sdiFin')}catch(e){}$('#app').classList.add('hide');$('#lockcard').classList.remove('hide');$('#lockbtn').classList.add('hide');$('#lockmsg').textContent=msg||'';$('#pass').value='';$('#pass').focus()}
+function opened(){$('#lockcard').classList.add('hide');$('#app').classList.remove('hide');$('#lockbtn').classList.remove('hide');loadStatus();loadReports()}
+function unlock(){const p=$('#pass').value;if(!p)return;$('#unlock').disabled=true;$('#lockmsg').textContent='';
+  api('/unlock',{method:'POST'},p).then(()=>{fin=p;try{sessionStorage.setItem('sdiFin',p)}catch(e){}opened()}).catch(e=>{$('#lockmsg').textContent=e.message}).finally(()=>{$('#unlock').disabled=false})}
+$('#unlock').onclick=unlock;$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});
+$('#lockbtn').onclick=()=>lock('Locked. Type the passcode to open it again.');
+
+// ------------------------------------------------ source switch
+function showSrc(){$$('#srcsw button').forEach(b=>b.classList.toggle('on',b.dataset.src===SRC));$('#buildbtn').textContent='Build from '+SRCL[SRC];
+  $('#buildnote').textContent=SRC==='access'?'Reads Access read-only - this is also the save-down of the Access numbers.':'Reads Sage X3\'s newest pull for '+SRCL[SRC]+' (read-only).'}
+$('#srcsw').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;SRC=b.dataset.src;try{localStorage.setItem('dsSrc',SRC)}catch(x){}showSrc()});
+
+// ------------------------------------------------ status and reports
+function tile(v,l,c=''){return `<div class="tile ${c}"><b>${v}</b><span>${l}</span></div>`}
+function loadStatus(){return api('/status').then(s=>{const st=s.settings||{},a=s.access||{},x=s.x3||{},g=s.register||{};
+  $('#stat').innerHTML=
+    (st.exists?tile(`${st.lines} lines`,`Settings: forecast ${(st.forecast_months||[]).length} months, rebates ${(st.rebate_months||[]).length}, closed months ${(st.history_months||[]).length}`,'good')
+              :tile('Not set up','Settings: drop today\'s spreadsheet, then take its settings','warn'))+
+    tile(a.connection&&a.pyodbc?'Ready':'Not set up','Access (read-only)'+(a.connection&&a.pyodbc?'':a.connection?' - pyodbc missing':' - no SQL connection on the server'),a.connection&&a.pyodbc?'good':'warn')+
+    tile(esc((x.mig||{}).day||'No pull'),'Sage X3 SDI Mig - newest pull',(x.mig||{}).day?'':'warn')+
+    tile(esc((x.uat||{}).day||'No pull'),'Sage X3 We are SDI - newest pull',(x.uat||{}).day?'':'warn')+
+    tile(g.exists?`${(g.rows||0).toLocaleString('en-GB')}`:'Not yet','Access → X3 numbers register'+(g.exists?'':' (built after the go-live load)'),g.exists?'good':'')
+  }).catch(e=>{if(!guard(e))$('#stat').innerHTML=`<p class="err">${esc(e.message)}</p>`})}
+function loadReports(){return api('/reports').then(h=>{const L=h.reports||[];
+  $('#rnote').textContent=L.length?`${L.length} kept on the server. Click one to open it.`:'None yet - build one.';
+  $('#rlist').innerHTML=L.length?'<tr><th>Built</th><th>Source</th><th>Month</th><th class="n">Order lines</th><th class="n">Invoice lines</th></tr>'+L.map(r=>`<tr data-n="${esc(r.name)}"><td>${esc(when(r.built))}</td><td>${esc(r.source||'')}</td><td>${esc(r.month||'')}</td><td class="n">${((r.rows||{})['OS Orders']||0).toLocaleString('en-GB')}</td><td class="n">${((r.rows||{}).Invoiced||0).toLocaleString('en-GB')}</td></tr>`).join(''):'';
+  markList()}).catch(e=>{if(!guard(e))$('#rnote').textContent=e.message})}
+function markList(){$$('#rlist tr[data-n]').forEach(t=>t.classList.toggle('cur',!!R&&t.dataset.n===R.name))}
+$('#rlist').addEventListener('click',e=>{const t=e.target.closest('tr[data-n]');if(!t)return;api('/report/'+encodeURIComponent(t.dataset.n)).then(j=>{show(j);$('#result').scrollIntoView({behavior:'smooth'})}).catch(x=>{if(!guard(x))alert(x.message)})});
+
+// ------------------------------------------------ 1. the spreadsheet
+const drop=$('#drop'),fileIn=$('#file');
+drop.onclick=()=>fileIn.click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileIn.click()}};
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)check(f)});fileIn.onchange=()=>{if(fileIn.files[0])check(fileIn.files[0]);fileIn.value=''};
+function check(f){if(!/\.(xlsx|xlsm)$/i.test(f.name)){$('#chk').innerHTML='<p class="err">The Daily Sales report is an .xlsx workbook.</p>';return}
+  $('#chk').innerHTML=`<p><span class="spin"></span> Checking <b>${esc(f.name)}</b> against the rebuild…</p>`;
+  api('/check?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f}).then(c=>{UP=c.upload||'';
+    if(c.error){$('#chk').innerHTML=`<div class="banner no"><b>Not checked</b><span>${esc(c.error)}</span></div>`;return}
+    const d=c.different||[],ok=!d.length;$('#st1').classList.add('done');
+    $('#chk').innerHTML=`<div class="banner ${ok?'ok':'no'}" style="margin-top:12px"><b>${ok?'THE SAME TO THE PENNY':d.length+' DIFFERENT'}</b><span>${esc(f.name)}: ${c.checked} figures checked (${esc(c.month)}), ${c.same} the same${ok?'':', '+d.length+' different'}.</span></div>`+
+      (d.length?`<div class="tbl" style="max-height:240px"><table><tr><th>Figure</th><th class="n">Rebuild</th><th class="n">Spreadsheet</th><th class="n">Difference</th></tr>${d.map(x=>`<tr><td>${esc(x.where)}</td><td class="n">${gbp(x.ours)}</td><td class="n">${gbp(x.spreadsheet)}</td><td class="n">${gbp(x.difference)}</td></tr>`).join('')}</table></div>`:'')+
+      `<p class="note" style="margin-top:8px">${esc(c.note||'')}</p><div class="btnrow"><button class="fast" id="frombook">Build from this spreadsheet</button><button id="takeset">Take its forecast, rebates and budget</button></div><div id="setmsg"></div>`;
+    $('#frombook').onclick=()=>build('sheet');
+    $('#takeset').onclick=()=>{if(!confirm('Take the report lines, forecast, rebates, budget and closed months from this spreadsheet into the report\'s settings? Months it doesn\'t have are kept.'))return;
+      $('#takeset').disabled=true;api('/settings?upload='+encodeURIComponent(UP),{method:'POST'}).then(s=>{$('#setmsg').innerHTML=`<p class="ok">Settings taken: ${s.lines} report lines, forecast ${s.forecast_months} months, rebates ${s.rebate_months}, closed months ${s.history_months}.</p>`;loadStatus()}).catch(e=>{if(!guard(e))$('#setmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}).finally(()=>{$('#takeset').disabled=false})}
+  }).catch(e=>{if(!guard(e))$('#chk').innerHTML=`<p class="err">${esc(e.message)}</p>`})}
+
+// ------------------------------------------------ 2. build
+function build(src){const b=$('#buildbtn'),fb=$('#frombook');b.disabled=true;if(fb)fb.disabled=true;
+  $('#buildnote').innerHTML=`<span class="spin"></span> Building from ${esc(src==='sheet'?'the spreadsheet':SRCL[src])}… this can take a minute or two.`;
+  api(`/build?source=${src}`+(src==='sheet'?'&upload='+encodeURIComponent(UP):''),{method:'POST'}).then(j=>{$('#st2').classList.add('done');show(j);loadReports();$('#result').scrollIntoView({behavior:'smooth'})})
+    .catch(e=>{if(!guard(e))$('#buildnote').innerHTML=`<span class="err">${esc(e.message)}</span>`}).finally(()=>{b.disabled=false;if(fb)fb.disabled=false;if(!$('#buildnote .err'))showSrc()})}
+$('#buildbtn').onclick=()=>build(SRC);
+
+// ------------------------------------------------ 3. the report
+function show(j){R=j;tab='sum';$$('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='sum'));$('#result').classList.remove('hide');$('#st3').classList.add('done');markList();
+  const n=j.notes||[];
+  $('#rban').innerHTML=`<div class="banner inf"><b>${esc(j.month)}</b><span>${esc(j.source)} · built ${esc(when(j.built))} · <a class="lk" id="dlx">⬇ Download workbook</a></span></div>`+
+    (n.length?`<div class="banner no" style="display:block"><b style="font-size:14px">Notes</b><ul class="notes">${n.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'');
+  $('#dlx').onclick=download;
+  const h=j.headline||{};$('#heads').innerHTML=Object.keys(h).map(k=>tile(big(h[k]),esc(k))).join('');render()}
+function download(){fetch(`${API}/report/${encodeURIComponent(R.name)}/file`,{headers:HD()}).then(r=>{if(!r.ok)throw new Error('error '+r.status);return r.blob()}).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=R.name+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}).catch(e=>alert(e.message))}
+function tr(cells,cls=''){return `<tr class="${cls}">${cells.join('')}</tr>`}
+const td=(v,n)=>`<td${n?' class="n"':''}>${v}</td>`;
+function sumTable(b){const K=['forecast','loaded','rebates','invoiced','dni','total','gross'];
+  const head='<tr><th>Report line</th><th class="n">Forecast (frozen)</th><th class="n">Loaded</th><th class="n">Est. rebates</th><th class="n">Invoiced</th><th class="n">DNI</th><th class="n">Total sales</th><th class="n">AM gross</th></tr>';
+  const rows=(b.rows||[]).map(r=>tr([td(esc(r.label))].concat(K.map(k=>td(r.non_sales&&!['invoiced','total','gross'].includes(k)?'':gbp(r[k]),1)))));
+  const t=b.total||{},c=b.cumulative||{};
+  rows.push(tr([td('Total SDI')].concat(K.map(k=>td(gbp(t[k]),1))),'sum'));
+  if(b.cumulative)rows.push(tr([td('Cumulative outstanding Invoicing &amp; DNI'),td('',1),td('',1),td('',1),td(gbp(c.invoiced),1),td(gbp(c.dni),1),td(gbp(c.total),1),td('',1)],'sub2'));
+  return `<div class="tbl" style="max-height:none"><table>${head}${rows.join('')}</table></div>`}
+function render(){const j=R,v=$('#view');if(!j)return;
+  if(tab==='sum'){v.innerHTML=`<p class="note">${esc(j.month)} - the reporting month. Each line adds up the rows whose Account Manager label matches it, as the spreadsheet does.</p>`+sumTable(j.current||{});return}
+  if(tab==='ahead'){v.innerHTML=(j.ahead||[]).map(b=>`<h2 style="margin:10px 0 6px">${esc(b.label)}</h2><div class="tbl" style="max-height:none"><table><tr><th>Report line</th><th class="n">Forecast</th><th class="n">Loaded</th><th class="n">Est. rebates</th><th class="n">Less rebates</th></tr>${(b.rows||[]).concat([{label:'Total SDI',...b.total,_t:1}]).map(r=>tr([td(esc(r.label)),td(gbp(r.forecast),1),td(gbp(r.loaded),1),td(gbp(r.rebates),1),td(gbp(r.less_rebate),1)],r._t?'sum':'')).join('')}</table></div>`).join('')||'<p class="muted">No months ahead.</p>';return}
+  if(tab==='past'){const H=j.history||{},ks=Object.keys(H).sort().reverse();
+    v.innerHTML=ks.length?`<p class="note">Closed months, frozen at each month end. Click a month for its lines.</p><div class="tbl" style="max-height:none"><table><tr><th>Month</th><th class="n">Forecast</th><th class="n">Loaded</th><th class="n">Rebates</th><th class="n">Invoiced</th><th class="n">DNI</th><th class="n">Total sales</th><th class="n">AM gross</th></tr>${ks.map(k=>{const t=H[k].total||{};return tr([td(esc(H[k].label||monthName(k)))].concat(['forecast','loaded','rebates','invoiced','dni','total','gross'].map(x=>td(gbp(t[x]),1))),'hist" data-k="'+esc(k))}).join('')}</table></div><div id="histlines"></div>`:'<p class="muted">No closed months yet. They are kept from the first build onwards (and taken from the spreadsheet\'s history).</p>';
+    return}
+  if(tab==='num'){const c=j.access_numbers||{};const tot=Object.values(c).reduce((a,b)=>a+b,0);
+    v.innerHTML=`<p class="note">Sage X3 gives every migrated open sales order, purchase order and works order a new number. Type an Access number (or an X3 one) to find the other. ${tot?`This report carries the old Access number on ${tot.toLocaleString('en-GB')} rows.`:'On an Access build the numbers ARE the Access numbers - that build is their save-down.'}</p>
+      <div class="bar"><input id="numq" placeholder="e.g. a sales order, purchase order, works order or invoice number"><button class="y" id="numgo">Find</button></div><div id="numres"></div>`;
+    const go=()=>{const q=$('#numq').value.trim();if(!q)return;$('#numres').innerHTML='<p><span class="spin"></span> Looking…</p>';
+      api('/find?number='+encodeURIComponent(q)).then(r=>{if(!r.ok){$('#numres').innerHTML=`<p class="muted">${esc(r.error)}</p>`;return}const H=r.hits||[];
+        $('#numres').innerHTML=H.length?`<div class="tbl"><table><tr><th>Document</th><th>Access number</th><th>Sage X3 number</th><th>Account</th><th>Date</th><th>How it was paired</th></tr>${H.map(x=>tr([td(esc(x.kind)),td('<b>'+esc(x['Access number'])+'</b>'),td('<b>'+esc(x['X3 number'])+'</b>'),td(esc(x.Account)),td(esc(x.Date)),td(esc(x['How matched']))])).join('')}</table></div>`:`<p class="muted">${esc(q)} isn't in the register.</p>`})
+        .catch(e=>{if(!guard(e))$('#numres').innerHTML=`<p class="err">${esc(e.message)}</p>`})};
+    $('#numgo').onclick=go;$('#numq').addEventListener('keydown',e=>{if(e.key==='Enter')go()});return}
+  // a data tab, searched on the server
+  const T=tab;v.innerHTML=`<div class="bar"><input id="tq" placeholder="Search ${esc(T)} - a customer, order, invoice or part number; several words narrow it"><button class="y" id="tgo">Search</button><span id="tcount" class="muted"></span></div><div id="trows"><p><span class="spin"></span> Reading…</p></div>`;
+  const load=()=>{const q=$('#tq').value.trim();$('#tcount').innerHTML='<span class="spin"></span>';
+    api(`/report/${encodeURIComponent(R.name)}/rows?tab=${encodeURIComponent(T)}&q=${encodeURIComponent(q)}&limit=300`).then(r=>{if(tab!==T)return;
+      $('#tcount').textContent=`${r.matched.toLocaleString('en-GB')} row${r.matched==1?'':'s'}${q?' match':''}${r.matched>r.shown?` - the first ${r.shown} shown`:''}`;
+      const num=r.head.map((h,i)=>r.rows.length&&r.rows.every(x=>x[i]===''||typeof x[i]==='number'));
+      $('#trows').innerHTML=r.rows.length?`<div class="tbl"><table><tr>${r.head.map((h,i)=>`<th${num[i]?' class="n"':''}>${esc(h)}</th>`).join('')}</tr>${r.rows.map(x=>tr(x.map((c,i)=>td(typeof c==='number'?(Math.abs(c)>=1000||!Number.isInteger(c)?c.toLocaleString('en-GB',{maximumFractionDigits:2}):c):esc(c),num[i])))).join('')}</table></div>`:'<p class="muted">Nothing matches.</p>'})
+      .catch(e=>{if(!guard(e))$('#trows').innerHTML=`<p class="err">${esc(e.message)}</p>`})};
+  $('#tgo').onclick=load;$('#tq').addEventListener('keydown',e=>{if(e.key==='Enter')load()});load()}
+$('#view').addEventListener('click',e=>{const t=e.target.closest('tr.hist');if(!t||!R)return;const k=t.dataset.k,h=(R.history||{})[k];
+  const open=!t.classList.contains('open');$$('#view tr.hist').forEach(x=>x.classList.remove('open'));
+  $('#histlines').innerHTML=open&&h?`<h2 style="margin:12px 0 6px">${esc(h.label||monthName(k))}</h2>`+sumTable({rows:h.rows||[],total:h.total||{}}):'';if(open)t.classList.add('open')});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;tab=b.dataset.t;$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));render()});
+
+// ------------------------------------------------ the user guide, Ask the guide, the architecture
+const ARCHURL=API+'/architecture';let ARCHP=[];
+function archOpen(){const f=$('#archf'),th=document.documentElement.dataset.theme;if(!f.getAttribute('src'))f.src=ARCHURL+(th?'?theme='+th:'');$('#archp').classList.remove('hide');$('#archscrim').classList.remove('hide')}
+function archClose(){$('#archp').classList.add('hide');$('#archscrim').classList.add('hide')}
+$('#archbtn').onclick=archOpen;document.addEventListener('click',e=>{if(e.target.closest('[data-arch]')){e.preventDefault();archOpen()}});$('#archx').onclick=archClose;$('#archscrim').onclick=archClose;
+fetch(ARCHURL).then(r=>r.ok?r.text():'').then(t=>{const m=t&&new DOMParser().parseFromString(t,'text/html').querySelector('main');if(!m)return;
+  const out=[];let c={h:'System architecture - in one line',n:[]};
+  [...m.children].forEach(el=>{if(el.tagName==='H1'||el.classList.contains('brand'))return;if(el.tagName==='H2'){if(c.n.length)out.push(c);c={h:'System architecture - '+el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);ARCHP=out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}).catch(()=>{});
+const ASKH=[],STOPW=new Set('a an and are as at be can do does for from get have how i if in is it me my of on or so that the then this to was we what when where which who why will with you your'.split(' '));
+function guideParts(){const out=[];let c={h:'User guide',n:[]};
+  [...$('#guide').children].forEach(el=>{if(el.id==='ask'||el.tagName==='SUMMARY')return;if(el.tagName==='H3'){if(c.n.length)out.push(c);c={h:el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);return out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()})).concat(ARCHP)}
+function bestParts(q){const ws=(q.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(x=>!STOPW.has(x)&&x.length>1).map(x=>x.length>5&&/ing$/.test(x)?x.slice(0,-3):x.length>3&&/[^s]s$/.test(x)?x.slice(0,-1):x);
+  const n=(t,x)=>(t.match(new RegExp('\\b'+x.replace(/[^a-z0-9]/g,'')+'(s|es|d|ed|ing)?\\b','g'))||[]).length;
+  const P=guideParts().filter(s=>s.h!=='User guide'),wt=x=>Math.log(1+P.length/Math.max(1,P.filter(s=>n(s.t,x)).length));
+  return P.map(s=>({s,k:ws.reduce((a,x)=>a+wt(x)*((n(s.h.toLowerCase(),x)?3:0)+Math.min(3,n(s.t,x))),0)})).filter(x=>x.k>0).sort((a,b)=>b.k-a.k).slice(0,2).map(x=>x.s)}
+function fmtA(t){return t.split(/\n{2,}/).map(p=>`<p>${esc(p).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}</p>`).join('')}
+function askGuide(){const q=$('#askq').value.trim();if(!q)return;$('#askq').value='';
+  const box=document.createElement('div');box.className='qa';box.innerHTML=`<div class="q">${esc(q)}</div><div class="a"><span class="muted">Looking in the guide…</span></div>`;$('#asklog').appendChild(box);
+  const show_=r=>{const a=box.querySelector('.a');if(r&&r.answer){a.innerHTML=fmtA(r.answer);ASKH.push({q,a:r.answer});return}
+    const S=bestParts(q);a.innerHTML=`<span class="muted">${esc((r&&r.why)||'From the guide:')}</span>`+(S.length?S.map(s=>`<div class="gs"><b>${esc(s.h)}</b>${s.html}</div>`).join(''):'<p>Nothing in the guide matches that - try other words, or ask James Gray.</p>')};
+  $('#askgo').disabled=true;
+  fetch(API+'/ask',{method:'POST',headers:{...HD(''),'Content-Type':'application/json'},body:JSON.stringify({q,history:ASKH.slice(-4)})})
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(show_)
+    .catch(e=>show_({why:`The chat couldn't answer (${e.message}) - from the guide:`})).finally(()=>{$('#askgo').disabled=false;$('#askq').focus()})}
+$('#askgo').onclick=askGuide;$('#askq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askGuide()}});
+const G=$('#guide');G.addEventListener('toggle',()=>document.body.classList.toggle('gopen',G.open));
+$('#ugbtn').onclick=()=>{G.open=!G.open;if(G.open)G.scrollTop=0};$('#gscrim').onclick=()=>{G.open=false};
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#archp').classList.contains('hide'))archClose();else if(G.open)G.open=false});
+try{if(new URLSearchParams(location.search).get('view')==='guide')$('#ugbtn').onclick()}catch(e){}
+
+showSrc();
+if(fin)api('/unlock',{method:'POST'}).then(opened).catch(e=>lock(e.status===403?'':e.message));else lock('');
+</script>
+</body>
+</html>

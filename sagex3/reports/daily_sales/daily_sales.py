@@ -271,13 +271,40 @@ def read_workbook(path):
     return data
 
 
+_GRIDS = {}
+
+
+def summary_grid(path, values):
+    """The Summary tab as {(row, col): cell} - formulas (values=False) or Excel's saved results (values=True).
+    Read-only and the Summary tab only: the data tabs (20,000+ rows) are never parsed for this, so it takes seconds."""
+    k = (str(Path(path).resolve()), Path(path).stat().st_mtime, values)
+    if k not in _GRIDS:
+        from openpyxl import load_workbook
+        wb = load_workbook(path, data_only=values, read_only=True)
+        g = {}
+        for row in wb["Summary"].iter_rows():
+            for c in row:
+                if getattr(c, "value", None) is not None:
+                    g[(c.row, c.column)] = c.value
+        wb.close()
+        _GRIDS[k] = g
+    return _GRIDS[k]
+
+
+class _Grid:
+    def __init__(self, g):
+        self.g, self.max_row = g, max((r for r, _ in g), default=0)
+
+    def __call__(self, r, c):
+        return self.g.get((r, c))
+
+
 def config_from_workbook(path):
     """Report lines and their criteria, forecast, rebates, budget and history from today's spreadsheet."""
-    from openpyxl import load_workbook
-    wf = load_workbook(path, data_only=False)["Summary"]
-    wv = load_workbook(path, data_only=True)["Summary"]
-    v = lambda r, c: wv.cell(r, c).value
-    f = lambda r, c: wf.cell(r, c).value
+    f, v = _Grid(summary_grid(path, False)), _Grid(summary_grid(path, True))
+
+    class wf:                                            # the few places below that ask for the sheet's size
+        max_row = f.max_row
     conf = dict(budget_fy=num(v(1, 10)), lines=[], non_sales=None, forecast={}, rebates={}, history={},
                 source=f"{Path(path).name} (read {dt.date.today().isoformat()})")
     blocks = []
@@ -327,21 +354,20 @@ def config_from_workbook(path):
 
 
 def prove(path, conf_path=None):
-    """Rebuild the Summary from the workbook's own tabs and compare with the figures Excel saved, to the penny."""
-    from openpyxl import load_workbook
-    conf = json.loads(Path(conf_path).read_text()) if conf_path else config_from_workbook(path)[0]
-    _, blocks = config_from_workbook(path)
+    """Rebuild the Summary from the workbook's own tabs and compare with the figures Excel saved, to the penny.
+    Returns {checked, same, different: [...], month, note}."""
+    own, blocks = config_from_workbook(path)
+    conf = json.loads(Path(conf_path).read_text()) if conf_path else own
     data = read_workbook(path)
-    wv = load_workbook(path, data_only=True)["Summary"]
-    v = lambda r, c: wv.cell(r, c).value
+    v = _Grid(summary_grid(path, True))
     checked, bad = 0, []
 
     def cmp(where, ours, theirs):
         nonlocal checked
         checked += 1
         if abs(num(ours) - num(theirs)) >= 0.005:
-            bad.append(f"{where}: ours {num(ours):,.2f}  spreadsheet {num(theirs):,.2f}  "
-                       f"difference {num(ours) - num(theirs):,.2f}")
+            bad.append(dict(where=where, ours=round(num(ours), 2), spreadsheet=round(num(theirs), 2),
+                            difference=round(num(ours) - num(theirs), 2)))
 
     for r0, kind in blocks:
         ym = month_of(v(r0, 2))
@@ -370,16 +396,22 @@ def prove(path, conf_path=None):
     cur = next((month_of(v(r0, 2)) for r0, k in blocks if k == "current"), None)
     if cur:   # the headline, on the month the spreadsheet was saved in
         rep = build(data, conf, today=dt.date(cur[0], cur[1], 28), typed_112=True)
-        print("Note: the spreadsheet's 'Sales Forecast FY' (F5) also takes off a typed 112. The proof includes it; "
-              "the report itself does not, until Finance confirms what it is for.")
         for i, k in enumerate(["Total Sales YTD", "Sales Loaded YTD", "Sales Forecast FY", "Sales Loaded FY",
                                "Loaded Vs Budget FY"], start=3):
             cmp(f"headline {k}", rep["headline"][k], v(i, 6))
-    print(f"Checked {checked} figures against the spreadsheet's saved values: "
-          f"{checked - len(bad)} the same to the penny, {len(bad)} different.")
-    for b_ in bad:
-        print("  DIFFERENT -", b_)
-    return 0 if not bad else 1
+    return dict(checked=checked, same=checked - len(bad), different=bad,
+                month=label_of(*cur) if cur else "", rows={t: len(r) for t, r in data.items()},
+                note="The spreadsheet's 'Sales Forecast FY' (F5) also takes off a typed 112. The check includes it; "
+                     "the report itself leaves it out until Finance confirms what it is for.")
+
+
+def print_proof(res):
+    print("Note: " + res["note"])
+    print(f"Checked {res['checked']} figures against the spreadsheet's saved values ({res['month']}): "
+          f"{res['same']} the same to the penny, {len(res['different'])} different.")
+    for b_ in res["different"]:
+        print(f"  DIFFERENT - {b_['where']}: ours {b_['ours']:,.2f}  spreadsheet {b_['spreadsheet']:,.2f}  "
+              f"difference {b_['difference']:,.2f}")
 
 
 # ---------------------------------------------------------------------------------------------- Access (read-only)
@@ -595,6 +627,14 @@ def write_report(rep, data, path, source, notes=()):
         t.auto_filter.ref = f"A1:{get_column_letter(len(allc))}{max(t.max_row, 1)}"
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
+    side = dict(file=Path(path).name, source=source, built=dt.datetime.now().isoformat(timespec="seconds"),
+                month=rep["month"], headline=rep["headline"], current=rep["current"], ahead=rep["ahead"],
+                history={k: dict(label=h.get("label", k), total=h.get("total", {}), rows=h.get("rows", []))
+                         for k, h in rep["history"].items()},
+                rows={t: len(data.get(t, [])) for t in TABS}, notes=list(notes),
+                access_numbers={t: sum(1 for x in data.get(t, []) for c in ACCESS_COLS.get(t, []) if x.get(c))
+                                for t in TABS})
+    Path(path).with_suffix(".json").write_text(json.dumps(side, indent=1, default=str), encoding="utf-8")
     return path
 
 
@@ -607,28 +647,96 @@ def load_conf(path=None):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+ENV_LABEL = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
+
+
+def x3_day(env):
+    """The newest day's X3 pull for an environment (the Live Orders exports: x3_api.exports_root) that has the sales
+    order lines - or None."""
+    try:
+        sys.path.insert(0, str(HERE.parent.parent / "integration" / "x3_api"))
+        from x3_api import exports_root
+        root = exports_root(env)
+    except Exception:                                   # noqa: BLE001 - x3_api not there: the default folders
+        base = Path(os.environ.get("X3_EXPORT_DIR", Path.home() / "SDI_X3_exports"))
+        root = base if env == "mig" else base.with_name(f"{base.name}_UAT")
+    if not root.exists():
+        return None
+    days = sorted((d for d in root.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name)
+                   and any((d / f"so_lines{e}").exists() for e in (".json", ".csv"))), reverse=True)
+    return days[0] if days else None
+
+
+def status(conf_path=None, register=None):
+    """What the portal page shows before anything is run: counts only, never a figure."""
+    p = Path(conf_path) if conf_path else CONFIG
+    out = dict(settings=dict(path=str(p), exists=p.exists()))
+    if p.exists():
+        try:
+            c = json.loads(p.read_text(encoding="utf-8"))
+            out["settings"].update(lines=len(c.get("lines", [])), forecast_months=sorted(c.get("forecast", {})),
+                                   rebate_months=sorted(c.get("rebates", {})), history_months=sorted(c.get("history", {})),
+                                   x3_customers=len(c.get("x3_customer_labels", {})), budget=bool(c.get("budget_fy")),
+                                   source=c.get("source", ""))
+        except ValueError as e:
+            out["settings"]["error"] = f"the settings file can't be read: {e}"
+    try:
+        import pyodbc  # noqa: F401
+        has_odbc = True
+    except ImportError:
+        has_odbc = False
+    out["access"] = dict(connection=bool(os.environ.get("SDI_SQL_CONN")), pyodbc=has_odbc)
+    out["x3"] = {e: (lambda d: dict(day=d.name if d else None))(x3_day(e)) for e in ENV_LABEL}
+    reg = Path(register) if register else Path(os.environ.get(
+        "LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
+    n = 0
+    if reg.exists():
+        with open(reg, encoding="utf-8-sig") as f:
+            n = max(0, sum(1 for _ in f) - 1)
+    out["register"] = dict(path=str(reg), exists=reg.exists(), rows=n)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Daily Sales & Invoice Report (Access today, Sage X3 after go-live)")
+    ap.add_argument("--json", action="store_true", help="print the result as JSON (for the portal page)")
     sp = ap.add_subparsers(dest="cmd", required=True)
-    p = sp.add_parser("prove")
+    p = sp.add_parser("prove", help="check the rebuild against a spreadsheet's own saved figures")
     p.add_argument("workbook")
     p.add_argument("--config")
-    c = sp.add_parser("config")
+    c = sp.add_parser("config", help="take the report lines, forecast, rebates, budget and history from a spreadsheet")
     c.add_argument("workbook")
     c.add_argument("--out", default=str(CONFIG))
-    a = sp.add_parser("access")
+    w = sp.add_parser("sheet", help="build the report from a spreadsheet's own data tabs")
+    w.add_argument("workbook")
+    w.add_argument("--out", required=True)
+    a = sp.add_parser("access", help="build from Access (read-only) - the save-down of the Access numbers")
     a.add_argument("--out", required=True)
     a.add_argument("--year", type=int, default=dt.date.today().year)
     a.add_argument("--config")
-    x = sp.add_parser("x3")
-    x.add_argument("--exports", required=True, help="a day's X3 pull folder (the Live Orders exports)")
+    x = sp.add_parser("x3", help="build from the newest X3 pull of an environment")
+    x.add_argument("--env", choices=sorted(ENV_LABEL), default="mig")
+    x.add_argument("--exports", help="a day's X3 pull folder; default the newest for --env")
     x.add_argument("--out", required=True)
     x.add_argument("--register", help="legacy_numbers.csv (Access -> X3 numbers)")
     x.add_argument("--config")
-    x.add_argument("--env", default="", help="label only: SDI Mig / We are SDI")
+    st = sp.add_parser("status", help="settings, connections and the register - counts only")
+    st.add_argument("--config")
+    st.add_argument("--register")
     a_ = ap.parse_args(argv)
+    say = (lambda d, text: print(json.dumps(d, default=str))) if a_.json else (lambda d, text: print(text))
+
+    if a_.cmd == "status":
+        s_ = status(a_.config, a_.register)
+        say(s_, json.dumps(s_, indent=1, default=str))
+        return 0
     if a_.cmd == "prove":
-        return prove(a_.workbook, a_.config)
+        res = prove(a_.workbook, a_.config)
+        if a_.json:
+            print(json.dumps(res, default=str))
+        else:
+            print_proof(res)
+        return 0 if not res["different"] else 1
     if a_.cmd == "config":
         conf, _ = config_from_workbook(a_.workbook)
         out = Path(a_.out)
@@ -636,15 +744,31 @@ def main(argv=None):
             old = json.loads(out.read_text(encoding="utf-8"))
             for k in ("forecast", "rebates", "history"):       # keep months typed in since; the workbook wins
                 conf[k] = {**old.get(k, {}), **conf[k]}
+            for k in ("x3_customer_labels", "x3_default_label"):   # recorded by the Access save-down: kept
+                if k in old:
+                    conf[k] = old[k]
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(conf, indent=1), encoding="utf-8")
-        print(f"Settings written to {out}: {len(conf['lines'])} report lines, "
-              f"{len(conf['forecast'])} months of forecast, {len(conf['rebates'])} of rebates, "
-              f"{len(conf['history'])} closed months. FINANCE ONLY - keep it out of git, Jira and email.")
+        res = dict(ok=True, path=str(out), lines=len(conf["lines"]), forecast_months=len(conf["forecast"]),
+                   rebate_months=len(conf["rebates"]), history_months=len(conf["history"]))
+        say(res, f"Settings written to {out}: {res['lines']} report lines, {res['forecast_months']} months of "
+                 f"forecast, {res['rebate_months']} of rebates, {res['history_months']} closed months. FINANCE ONLY - "
+                 f"keep it out of git, Jira and email.")
+        return 0
+    out = Path(a_.out)
+    stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    if a_.cmd == "sheet":       # the spreadsheet's own tabs, forecast, rebates and history: the same report, rebuilt
+        conf, blocks = config_from_workbook(a_.workbook)
+        data = read_workbook(a_.workbook)
+        v = _Grid(summary_grid(a_.workbook, True))
+        cur = next((month_of(v(r0, 2)) for r0, k in blocks if k == "current"), None)
+        rep = build(data, conf, today=dt.date(cur[0], cur[1], 28) if cur else None)
+        shown = re.sub(r"^\d{8}-\d{6}_", "", Path(a_.workbook).name)      # the portal keeps uploads as <stamp>_<name>
+        f = write_report(rep, data, out / f"Daily_Sales_Spreadsheet_{stamp}.xlsx", f"the spreadsheet {shown} (its own tabs)")
+        res = dict(ok=True, file=f.name, json=f.with_suffix(".json").name, rows={t: len(data.get(t, [])) for t in TABS})
+        say(res, f"Saved {f}")
         return 0
     conf = load_conf(a_.config)
-    out = Path(a_.out)
-    stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M")
     if a_.cmd == "access":
         data = read_access(a_.year)
         labels = customer_labels(data)
@@ -655,24 +779,34 @@ def main(argv=None):
         rep = build(data, conf)
         snapshot(rep, out / "months_access")
         f = write_report(rep, data, out / f"Daily_Sales_Access_{stamp}.xlsx", "Access SupplyChain (SDILive, read-only)")
-        print(f"Saved {f}: OS Orders {len(data['OS Orders'])}, Invoiced {len(data['Invoiced'])}, "
-              f"DNI {len(data['DNI'])}, POR {len(data['POR_TBL'])} rows - the Access numbers as they stand today.")
+        res = dict(ok=True, file=f.name, json=f.with_suffix(".json").name, rows={t: len(data.get(t, [])) for t in TABS},
+                   x3_customers=len(labels))
+        say(res, f"Saved {f}: OS Orders {len(data['OS Orders'])}, Invoiced {len(data['Invoiced'])}, "
+                 f"DNI {len(data['DNI'])}, POR {len(data['POR_TBL'])} rows - the Access numbers as they stand today.")
         return 0
+    day = Path(a_.exports) if a_.exports else x3_day(a_.env)
+    if not day or not day.exists():
+        msg = f"No X3 pull with sales order lines for {ENV_LABEL[a_.env]} yet - run Live Orders' Regenerate first"
+        if a_.json:
+            print(json.dumps(dict(ok=False, error=msg)))
+            return 1
+        sys.exit(msg)
     reps = conf.get("x3_customer_labels", {})
-    data, notes = read_x3(Path(a_.exports), read_register(a_.register), reps,
+    data, notes = read_x3(day, read_register(a_.register or os.environ.get("LEGACY_NUMBERS")), reps,
                           conf.get("x3_default_label", "OTHER - UNASSIGNED"))
+    notes.insert(0, f"X3 pull of {day.name}")
     if reps == {}:
         notes.append("no X3 customer -> report line labels in the settings yet: run the Access save-down once "
                      "('access'), which records them; until then every X3 customer counts as unassigned")
-    folder = out / "months_x3"
+    folder = out / f"months_x3_{a_.env}"
     conf["history"] = history_from(folder, conf)
     rep = build(data, conf)
     snapshot(rep, folder)
-    f = write_report(rep, data, out / f"Daily_Sales_X3_{(a_.env or 'X3').replace(' ', '')}_{stamp}.xlsx",
-                     f"Sage X3 {a_.env}".strip(), notes)
-    print(f"Saved {f}")
-    for n in notes:
-        print("  note:", n)
+    f = write_report(rep, data, out / f"Daily_Sales_X3_{a_.env.upper()}_{stamp}.xlsx",
+                     f"Sage X3 - {ENV_LABEL[a_.env]}", notes)
+    res = dict(ok=True, file=f.name, json=f.with_suffix(".json").name, rows={t: len(data.get(t, [])) for t in TABS},
+               notes=notes)
+    say(res, f"Saved {f}" + "".join(f"\n  note: {n}" for n in notes))
     return 0
 
 
