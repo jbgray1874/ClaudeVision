@@ -40,7 +40,7 @@ The user guide:
 
 def text_of(html_fragment):
     """Readable text of a piece of the page: headings and list items on their own lines, tags dropped."""
-    s = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", html_fragment)
+    s = re.sub(r"(?is)<(script|style|svg)\b.*?</\1>", " ", html_fragment)   # diagrams: their steps are written out below them
     s = re.sub(r"(?i)<br\s*/?>|</(p|li|h\d|tr|div|ol|ul|table|summary)>", "\n", s)
     s = re.sub(r"(?i)<(h\d)[^>]*>", "\n## ", s)
     s = re.sub(r"(?i)<li[^>]*>", "\n- ", s)

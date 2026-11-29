@@ -5313,3 +5313,13 @@ James: "a system architecture behind a button on each of the estimating and live
   - The technical words in the diagram link to their explanations.
   - Ask the guide answers from it too.
   - Deploy: pull, robocopy, installer `--apply`. **No restart needed**: it's a page only.
+- **29 Nov, later – diagrams and command-line checks** (James: "we also need a diagram. visuals are important… Diagramise the flow of one estimate being saved… same for the live orders"; and "can we run from the command line the connection tests and that the boms, routes and products are loaded or were there already? … we don't have direct access").
+  - **Two step-by-step diagrams on the architecture page.** Each is a sequence with numbered steps, colour-coded: reads X3 green, writes to X3 amber, files blue.
+    - **One estimate saved:** Pre-check, files saved, Publish, X3 read, then product, BOM and route through their templates, then re-read, log, and IN SAGE X3.
+    - **Live Orders:** 05:30 overnight read, Regenerate, read works orders, stock and orders, build the board, notes, workbook, the board, and a note typed.
+    - They work in light and dark mode and scroll inside their box on a phone.
+  - **`sagex3/integration/x3_api/x3_verify.py`** gives read-only checks from PowerShell, through the portal's own connections:
+    - `connections`: the Live Orders read connection, the Estimate loader connection, and the import web service (pool and AOWSIMPORT);
+    - `part <PART>`: what X3 holds now for the product, its product-sites, BOM lines and route operations;
+    - `files <folder or .txt>`: an estimate's product, BOM and route files compared with X3, as IN X3 / THE SAME / DIFFERENT (with each difference) / NOT IN X3.
+  - `x3_soap.py import` now gives a plain message when a load file isn't found, instead of a Python error.
