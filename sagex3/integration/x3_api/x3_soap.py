@@ -392,6 +392,9 @@ def do_import(a):
     if not a.pool:
         print(f"STOP: no SOAP pool for {c.get('endpoint')} (x3_soap.POOLS)")
         return 1
+    if not Path(a.file).exists():
+        print(f"File not found: {a.file}\n(the load files are in the part's saved folder in K:\\Operations\\Reporting\\SageEstimates)")
+        return 1
     lines = file_lines(a.file)
     P = prepare(c, a.template, lines, keep_numbers=a.keep_numbers)
     what = P["what"]
