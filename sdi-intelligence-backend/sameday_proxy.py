@@ -26,6 +26,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 import auth
+import access
 
 PREFIX = "/sameday"
 UPSTREAM = os.getenv("SDI_SAMEDAY_UPSTREAM", "http://127.0.0.1:5020").strip().rstrip("/")
@@ -120,6 +121,10 @@ def headers_out(request: Request, user: dict | None) -> dict:
     h["X-Forwarded-Proto"] = "https" if is_public(request) else request.url.scheme
     if user and user.get("kind") == "user" and (user.get("email") or user.get("name")):
         h["X-SDI-User"] = str(user.get("email") or user.get("name"))[:120]   # who, for SameDay's own records
+        roles = [role for role in ("account_manager", "customer_service", "design")
+                 if access.may_use("SDI_LIVE_" + role.upper() + "_OIDS", user)]
+        if len(roles) == 1:
+            h["X-SDI-Briefing-Role"] = roles[0]
     return h
 
 
