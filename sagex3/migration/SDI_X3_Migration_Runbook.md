@@ -5323,3 +5323,12 @@ James: "a system architecture behind a button on each of the estimating and live
     - `part <PART>`: what X3 holds now for the product, its product-sites, BOM lines and route operations;
     - `files <folder or .txt>`: an estimate's product, BOM and route files compared with X3, as IN X3 / THE SAME / DIFFERENT (with each difference) / NOT IN X3.
   - `x3_soap.py import` now gives a plain message when a load file isn't found, instead of a Python error.
+- **29 Nov, later – checks run on the server (read-only):**
+  - **`connections`: all OK** – Live Orders read connection, Estimate loader, import web service (pool SDIEST). The Live Orders line needs `X3_API_CONFIG = C:\ProgramData\SDI\x3_api.json` in a PowerShell window; fixed in the script.
+  - **`part`:** the test part's product is in X3 (FGML, product-site S01A). Its route has 9 operations numbered 5…45, in minutes.
+  - **`files`** (the 18 Nov estimate files): **ROUTE THE SAME as X3** (9 operations), which confirms route reading, numbering and units. **BOM** differs as expected.
+  - **Decision (James): leave X3 as it is for now and concentrate on code.**
+    - The one test part's BOM in We are SDI **stays as the first import left it**: UPCSTICKER001, PALLET1 and POWDER248 twice; PRINT12539-04-06, MAGNET21 and PACK8 missing.
+    - It's **known test damage, to put right before UAT sign-off**: by hand, or delete lines 50/60/80 and run `--update`. X3's original is saved in `C:\ProgramData\SDI\x3_before_update`.
+    - That part is not used for further BOM tests; new tests use a fresh test part.
+    - **Still to prove with a real write:** creating a new product, BOM and route through Publish; adding lines on an update; a route update.
