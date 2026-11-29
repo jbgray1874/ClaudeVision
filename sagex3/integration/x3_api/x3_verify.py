@@ -50,8 +50,15 @@ def _try_read(c):
 def connections(a):
     print(f"Sage X3 connections - {x3_api.ENVS[a.env]['label']} ({x3_api.ENVS[a.env]['endpoint']}). Read-only checks.\n")
     results = []
-    # 1. Live Orders: the read-only connection
+    # 1. Live Orders: the read-only connection. The portal keeps its settings next to the loader's
+    #    (C:\ProgramData\SDI\x3_api.json, set by X3_API_CONFIG in the portal's .env); a PowerShell window doesn't
+    #    have that variable, so look there too (29 Nov: the check looked in the admin's own folder and said FAIL).
     try:
+        if not os.environ.get("X3_API_CONFIG") and not x3_api.CONF.exists():
+            alt = x3_load.CONF.parent / "x3_api.json"
+            if alt.exists():
+                x3_api.CONF = alt
+        print(f"  (Live Orders settings: {x3_api.CONF})")
         c = x3_api.for_env(x3_api.load_conf(), a.env)
         ok, why = _try_read(c)
         print(f"  {_ok(ok)}  Live Orders connection (read-only), as {c.get('user')}: {why}")
