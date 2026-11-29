@@ -129,9 +129,20 @@ async def ask_guide(request: Request, x_sdi_key: str | None = Header(default=Non
         html_ = PAGE.read_text(encoding="utf-8") if PAGE.exists() else ""
         _guide_cache.update(m=m, text=guide_ask.text_of(guide_ask.section(html_, '<details class="card guide" id="guide">',
                                                                           "</details>")))
-    return await asyncio.to_thread(guide_ask.ask, body.get("q"), body.get("history"), _guide_cache["text"],
+    return await asyncio.to_thread(guide_ask.ask, body.get("q"), body.get("history"),
+                                   guide_ask.with_architecture(_guide_cache["text"]),
                                    "Estimate → X3 - turns a saved estimate into Sage X3 product / BOM / route import "
                                    "files and a write-up, and can load them into X3")
+
+
+@router.get("/architecture", response_class=HTMLResponse)
+def architecture():
+    """29 Nov: the System architecture page, shared with Live Orders (the 🏗 Architecture button)."""
+    import guide_ask
+    f = Path(guide_ask.ARCHITECTURE)
+    if not f.exists():
+        raise HTTPException(status_code=404, detail=f"System architecture page not found: {f}")
+    return FileResponse(f, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/page", response_class=HTMLResponse)

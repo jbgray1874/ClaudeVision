@@ -105,13 +105,23 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
 .envsw button.on{background:var(--y);color:#1c1c1c}.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}
 .envb.uat{background:#7fd39a}#x3rep pre{white-space:pre-wrap;font-size:12px;margin:6px 0 0;overflow-wrap:anywhere}#x3rep.warn{border-color:var(--a)}
 .pill{display:inline-block;padding:1px 7px;border-radius:99px;background:var(--soft);border:1px solid var(--line);font-size:11px;margin:1px 2px 1px 0}
+
+/* 29 Nov (James): the System architecture behind a button - the same page on Live Orders and Estimate -> X3 */
+#archscrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#archp{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#archp .archbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#archp .archbar #archx{margin-left:auto;background:var(--soft);color:var(--t);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+#archp iframe{flex:1;border:0;width:100%;background:var(--bg)}
 </style>
 </head>
 <body>
+<div id="archscrim" class="hide" title="Close"></div>
+<div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders and Estimate → X3</span><button class="ghost" id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
+
 <header><div class="w hd">
   <div><div class="brand">we.are.sdi · Production</div><h1>Live Orders</h1><div class="sub"><span id="asat">No data loaded</span><span id="envb" class="envb hide"></span><span id="viewing"></span></div></div>
   <div class="bar" style="margin:0" id="filebar"><label class="sub" for="file">Data file</label><input type="file" id="file" accept=".json,application/json"></div>
-  <div class="bar hide" style="margin:0" id="portalbar"><span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><span id="rstat"></span><span class="zoom" title="Make everything smaller to see more (remembered on this PC)"><button id="zout" aria-label="Zoom out">−</button><span id="zval">100%</span><button id="zin" aria-label="Zoom in">+</button></span><button id="fullbtn" class="ghost" title="Use the whole screen (opens Live Orders in its own tab)">⛶ Full screen</button><button id="ugbtn" class="ghost" title="How to use Live Orders">📖 User guide</button><button id="wbbtn" class="ghost" title="Every Live Orders spreadsheet in Production's folder">📂 Workbooks</button><button id="regen" class="y" title="Pull fresh data from Sage X3, build, and save a new workbook">↻ Regenerate</button></div>
+  <div class="bar hide" style="margin:0" id="portalbar"><span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><span id="rstat"></span><span class="zoom" title="Make everything smaller to see more (remembered on this PC)"><button id="zout" aria-label="Zoom out">−</button><span id="zval">100%</span><button id="zin" aria-label="Zoom in">+</button></span><button id="fullbtn" class="ghost" title="Use the whole screen (opens Live Orders in its own tab)">⛶ Full screen</button><button id="ugbtn" class="ghost" title="How to use Live Orders">📖 User guide</button><button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect (the same for Estimate → X3)">🏗 Architecture</button><button id="wbbtn" class="ghost" title="Every Live Orders spreadsheet in Production's folder">📂 Workbooks</button><button id="regen" class="y" title="Pull fresh data from Sage X3, build, and save a new workbook">↻ Regenerate</button></div>
 </div></header>
 <nav class="tabs hide" id="tabs"><div class="w">
   <button data-v="ov" class="on">Overview</button><button data-v="lo">Live Orders</button><button data-v="ld">Work-centre load</button>
@@ -201,6 +211,7 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
 
   <section class="view" id="v-ug"><div class="card guide">
     <h2>User guide</h2><p class="note">Live Orders in the SDI Intelligence portal - for Production, Purchasing and Customer Services. Written 20 Nov 2026, updated 25 Nov (notes typed here, Simon's and Dave's changes).</p>
+    <p>🏗 <a href="#" data-arch>System architecture</a> - how this page, the portal server and Sage X3 fit together, and how it's kept safe (the same page for Live Orders and Estimate → X3; also the 🏗 Architecture button at the top).</p>
     <div class="ask" id="ask"><b>💬 Ask the guide</b> <span class="muted">- e.g. "how do I add a note?", "why is a works order red?", "where is the workbook saved?"</span>
       <div id="asklog"></div>
       <div class="bar" style="margin:8px 0 0"><input id="askq" placeholder="Type a question and press Enter" maxlength="600" style="flex:1;min-width:220px"><button id="askgo" class="y">Ask</button></div>
@@ -623,10 +634,20 @@ $('#files').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)ret
 // ---------------------------------------------------------------- Ask the guide (25 Nov, James: "like a chat bot")
 // Claude answers from this guide (POST /api/live-orders/ask, guide_ask.py); if Claude isn't available, the guide
 // sections that best match the question are shown instead - the box always answers.
+// 29 Nov: 🏗 Architecture - the shared System architecture page in a panel; Ask the guide searches it too
+const ARCHURL='/api/live-orders/architecture';let ARCHP=[];
+function archOpen(){const f=$('#archf'),th=document.documentElement.dataset.theme;if(!f.getAttribute('src'))f.src=ARCHURL+(th?'?theme='+th:'');$('#archp').classList.remove('hide');$('#archscrim').classList.remove('hide')}
+function archClose(){$('#archp').classList.add('hide');$('#archscrim').classList.add('hide')}
+$('#archbtn').onclick=archOpen;document.addEventListener('click',e=>{if(e.target.closest('[data-arch]')){e.preventDefault();archOpen()}});$('#archx').onclick=archClose;$('#archscrim').onclick=archClose;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#archp').classList.contains('hide'))archClose()});
+fetch(ARCHURL).then(r=>r.ok?r.text():'').then(t=>{const m=t&&new DOMParser().parseFromString(t,'text/html').querySelector('main');if(!m)return;
+  const out=[];let c={h:'System architecture - in one line',n:[]};
+  [...m.children].forEach(el=>{if(el.tagName==='H1'||el.classList.contains('brand'))return;if(el.tagName==='H2'){if(c.n.length)out.push(c);c={h:'System architecture - '+el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);ARCHP=out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}).catch(()=>{});
 const ASKH=[],STOPW=new Set('a an and are as at be can do does for from get have how i if in is it me my of on or so that the then this to was we what when where which who why will with you your'.split(' '));
 function guideParts(){const out=[];let c={h:'User guide',n:[]};
   [...$('#v-ug .guide').children].forEach(el=>{if(el.id==='ask'||el.tagName==='H2')return;if(el.tagName==='H3'){if(c.n.length)out.push(c);c={h:el.textContent,n:[]}}else c.n.push(el)});
-  if(c.n.length)out.push(c);return out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}
+  if(c.n.length)out.push(c);return out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()})).concat(ARCHP)}
 function bestParts(q){const ws=(q.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(x=>!STOPW.has(x)&&x.length>1).map(x=>x.length>5&&/ing$/.test(x)?x.slice(0,-3):x.length>3&&/[^s]s$/.test(x)?x.slice(0,-1):x);
   // whole words only ("red" not in "ordered"); a word in the heading counts most, then how often it's used (up to 3)
   const n=(t,x)=>(t.match(new RegExp('\\b'+x.replace(/[^a-z0-9]/g,'')+'(s|es|d|ed|ing)?\\b','g'))||[]).length;

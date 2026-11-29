@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>System architecture</title>
+<!-- 29 Nov 2026 (James): "a system architecture behind a button on each of the estimating and live orders page ...
+     If they are overlapping and they need to be combined ... that is fine. I assume the architecture is simple".
+     One page, shared by both: served at /api/live-orders/architecture and /api/estimate-x3/architecture, opened
+     from the 🏗 Architecture button, and read by "Ask the guide" on both pages. No secrets, IDs or customer names here. -->
+<style>
+:root{--y:#F5D947;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--m:#3b6ea8;--mb:#e6eef8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;
+  --card:#1c1d1c;--soft:#222322;--g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--m:#7fa9dc;--mb:#18243a}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--m:#7fa9dc;--mb:#18243a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.5 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 40px}
+.brand{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:22px;margin:2px 0 4px}h2{font-size:17px;margin:26px 0 8px}h3{font-size:15px;margin:18px 0 6px}
+p{margin:6px 0}.muted{color:var(--muted)}
+.lead{font-size:15px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--y);border-radius:8px;padding:12px 14px}
+/* the diagram: three columns on a wide screen, stacked on a phone */
+.dia{display:grid;grid-template-columns:1fr 34px 1.5fr 34px 1.5fr;gap:6px;align-items:stretch;margin:12px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.box h4{margin:0 0 6px;font-size:14px}.box ul{margin:0;padding-left:18px}.box li{margin:2px 0}
+.box.u{border-top:4px solid var(--muted)}.box.p{border-top:4px solid var(--y)}.box.x{border-top:4px solid var(--g)}
+.arr{display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--muted)}
+.sub{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0}
+.sub b{display:block}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;margin-left:4px;vertical-align:1px}
+.tag.r{background:var(--gb);color:var(--g)}.tag.w{background:var(--ab);color:var(--a)}.tag.o{background:var(--mb);color:var(--m)}
+.side{margin-top:8px;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 12px}
+@media (max-width:760px){.dia{grid-template-columns:1fr}.arr{transform:rotate(90deg);height:24px}}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-size:13px}
+.tw{overflow-x:auto}
+ol.flow{padding-left:20px}ol.flow li{margin:3px 0}
+code{font-family:Consolas,monospace;font-size:12.5px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body><main>
+<div class="brand">we.are.sdi · SDI Intelligence</div>
+<h1>System architecture</h1>
+<p class="muted">Live Orders and Estimate → Sage X3 share one design, so this page is the same on both. Updated 29 Nov 2026.</p>
+
+<p class="lead"><b>In one line:</b> one small web application on SDI's own server sits between the people using it and Sage X3.
+<b>Live Orders only reads Sage X3.</b> <b>Estimate → X3</b> reads X3 to check, then writes new products, BOMs and routes into X3 through
+<b>X3's own import templates</b> - the same ones used when importing by hand. Sage X3 stays the system of record.</p>
+
+<h2>How it fits together</h2>
+<div class="dia" role="img" aria-label="People use the SDI Intelligence portal in a browser; the portal runs on SDI's server SDI-APP01 and reads from, and for Estimating writes to, Sage X3 in the Sage cloud.">
+  <div class="box u"><h4>People</h4>
+    <ul><li>Production</li><li>Purchasing</li><li>Customer Services</li><li>Estimating</li></ul>
+    <p class="muted" style="margin-top:8px">In a web browser, in the <b>SDI Intelligence portal</b>. Nothing to install.</p></div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box p"><h4>SDI Intelligence portal</h4>
+    <p class="muted" style="margin:0 0 4px">SDI's server <b>SDI-APP01</b> · Windows service <b>SDIIntelligence</b></p>
+    <div class="sub"><b>Live Orders</b>Builds the works-order board and workbook: material status, hours per work centre, PO suggestions, late POs, order lookup, data checks. Notes typed on the page.</div>
+    <div class="sub"><b>Estimate → X3</b>Reads estimate sheets, checks them, writes the three import files and a write-up, and publishes them into X3.</div>
+    <div class="sub"><b>Ask the guide</b>Answers questions from the user guides and this page.</div>
+    <p class="muted" style="margin:6px 0 0">Keeps: saved estimates in <code>K:\Operations\Reporting\SageEstimates</code>; Live Orders workbooks in Production's folder; settings and logs in <code>C:\ProgramData\SDI</code> (private).</p></div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box x"><h4>Sage X3 <span class="muted" style="font-weight:400">(Sage cloud)</span></h4>
+    <div class="sub"><b>Reading <span class="tag r">read-only</span></b>X3's API (GraphQL), with a read-only connection. Used by Live Orders, and by Estimate → X3 to check what X3 already has.</div>
+    <div class="sub"><b>Writing <span class="tag w">Estimating only</span></b>X3's import web service (<code>AOWSIMPORT</code>, pool <code>SDIEST</code>) runs X3's import templates: <code>ZSDIITM</code> product, <code>YA004BOMP</code> BOM, <code>ZSDIROU2</code> route. Its own connection, "SDI Estimate loader".</div>
+    <p class="muted" style="margin:6px 0 0">Environments: <b>SDI Mig</b> (test), <b>We are SDI</b> (UAT), <b>live</b> from go-live.</p></div>
+</div>
+<div class="side"><span class="tag o">optional</span> <b>Claude (Anthropic)</b> - only for "Ask the guide": it is sent the question and the guide text, never estimates, orders or X3 data. Switched off until a key is added; until then the box shows the matching guide sections.</div>
+
+<h2>The parts</h2>
+<div class="tw"><table>
+<tr><th>Part</th><th>What it does</th><th>Where it runs</th></tr>
+<tr><td>Portal pages</td><td>The Live Orders and Estimate → X3 screens, user guides, this page</td><td>Any PC's browser</td></tr>
+<tr><td>SDIIntelligence service</td><td>The small web application behind the pages (Python): serves them and runs the jobs below, one at a time</td><td>SDI-APP01</td></tr>
+<tr><td>Live Orders builder</td><td>Reads X3; works out each works order's material status (BOM through every level against stock and open POs), hours per work centre by week, PO suggestions and the daily lists; writes the page data and the workbook</td><td>SDI-APP01</td></tr>
+<tr><td>Estimate converter</td><td>Reads an estimate sheet; checks every line against X3's products and work centres; writes the product, BOM and route import files and the write-up workbook</td><td>SDI-APP01</td></tr>
+<tr><td>X3 loader</td><td>Plans a publish (what X3 has, what would change), sends the files through X3's import templates, re-reads X3 to confirm, logs it</td><td>SDI-APP01</td></tr>
+<tr><td>Sage X3</td><td>The system of record: products, BOMs, routes, works orders, stock, orders</td><td>Sage cloud</td></tr>
+</table></div>
+
+<h2>How Live Orders works</h2>
+<ol class="flow">
+<li><b>↻ Regenerate</b> (or the overnight run) reads Sage X3: open works orders and their materials, stock, open purchase and sales order lines. Products, BOMs and routes are refreshed <b>overnight at 05:30</b>, so the day's runs are quicker.</li>
+<li>The builder works out the board: material status (red / amber / green), hours per work centre by week, PO suggestions, late POs, order lookup and data checks.</li>
+<li>The page shows it and a workbook is saved in Production's folder. Notes typed on the page are kept on the server, with who and when, and go into every workbook.</li>
+<li><b>Nothing is written to Sage X3.</b></li>
+</ol>
+
+<h2>How Estimate → X3 works</h2>
+<ol class="flow">
+<li><b>Pre-check:</b> the estimate sheet is read and checked against X3's product list and work centres. READY runs are saved in the SageEstimates folder with the three import files and the write-up.</li>
+<li><b>Publish - plan:</b> the loader reads X3: is the product there? Is there a BOM / route for it, and is it the same as the estimate?</li>
+<li><b>Publish - send:</b> in order, product → BOM → route, each through X3's own import template. A product X3 already has is left as it is. A BOM or route X3 already has, but different, is changed only if <b>update</b> is ticked - every change is listed first and X3's version is saved before.</li>
+<li><b>Confirm and log:</b> X3 is read again to check it matches; the result is kept with the run and in the log.</li>
+</ol>
+
+<h2>Safety built in</h2>
+<ul>
+<li><b>Two separate connections to X3</b>: a read-only one, and the Estimating one that can import. Their keys are kept only on the server (<code>C:\ProgramData\SDI</code>), never in code, email or chat.</li>
+<li><b>Test environments only</b> for now (SDI Mig, We are SDI) - the code refuses anything else. Live needs a deliberate change and sign-off.</li>
+<li><b>Never deletes</b> anything in X3. <b>Never changes a product.</b> A BOM or route changes only when update is ticked, after the changes are shown; a BOM keeps X3's line numbers for the components it already has.</li>
+<li><b>X3's own import templates</b> do the writing, so X3 applies the same checks as an import by hand.</li>
+<li><b>One publish at a time</b>, typed confirmation (PUBLISH or the part code), and a log of who, when, what and X3's answer.</li>
+<li>NOT READY estimates are never published.</li>
+</ul>
+
+<h2>Environments</h2>
+<div class="tw"><table>
+<tr><th></th><th>SDI Mig (test)</th><th>We are SDI (UAT)</th><th>Live</th></tr>
+<tr><td>Live Orders</td><td>Reads it</td><td>Reads it</td><td>From go-live</td></tr>
+<tr><td>Estimate → X3 publish</td><td>Product through the API; BOM and route imported by hand</td><td>Product, BOM and route through the import templates (pool SDIEST)</td><td>Not yet: needs the same set-up there, a dedicated X3 user for the connection, and sign-off</td></tr>
+</table></div>
+
+<h2>Why it's kept simple - and when we'd change it</h2>
+<p>It's deliberately small: <b>one server, a few users, short jobs, and Sage X3 holds all the business data</b>. There's no separate database, queue or extra servers to look after, and nothing customised inside X3 beyond setting up the import web service. If the portal is down, nobody is stopped: X3 is used as normal and estimates can be imported by hand.</p>
+<p>A bigger design isn't needed now. We'd revisit it only if:</p>
+<ul>
+<li><b>Go-live:</b> the same design, pointed at live - with its own import web service set-up, a dedicated X3 user and sign-off.</li>
+<li><b>Many people publishing at once:</b> publishes already run one at a time; a queue would only matter at much higher volumes.</li>
+<li><b>It becomes business-critical</b> (people can't work without it): then a standby server and monitoring.</li>
+<li><b>A later Sage X3 version</b> creates BOMs and routes through its API: the loader could switch to that; the pages stay the same.</li>
+</ul>
+
+<h2>Looking after it</h2>
+<ul>
+<li><b>Changes</b> go out in four steps: get the latest code, copy it to SDI-APP01, run the installer, and restart the SDIIntelligence service when the server code changes.</li>
+<li><b>Logs:</b> each publish is kept with its run and in <code>C:\ProgramData\SDI\x3_load_history.jsonl</code>; X3's previous BOM / route before an update in <code>C:\ProgramData\SDI\x3_before_update</code>.</li>
+<li><b>Where things are written down:</b> the migration runbook and the Jira project hold every change and decision.</li>
+</ul>
+</main>
+<script>
+// the page that opened this one passes its light / dark choice (?theme=light|dark)
+try{const t=new URLSearchParams(location.search).get('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}
+</script>
+</body>
+</html>

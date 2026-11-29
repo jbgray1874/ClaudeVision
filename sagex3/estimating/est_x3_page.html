@@ -104,13 +104,22 @@ details#guide>summary::-webkit-details-marker{display:none}details#guide>summary
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.btnrow button{font-weight:700}
 .fast{background:var(--ink);color:#fff;border-color:var(--ink)}.fast:disabled{opacity:.5}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--y);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}@keyframes s{to{transform:rotate(360deg)}}
+
+/* 29 Nov (James): the System architecture behind a button - the same page on Live Orders and Estimate -> X3 */
+#archscrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#archp{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#archp .archbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#archp .archbar #archx{margin-left:auto;background:var(--soft);color:var(--t);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+#archp iframe{flex:1;border:0;width:100%;background:var(--bg)}
 </style>
 </head>
 <body>
 <header><div class="w hd" style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap"><div><div class="brand">we.are.sdi · Estimating</div><h1>Estimate → Sage X3</h1>
 <div class="sub">Add one or several estimates, pre-check them against Sage X3's own product list, look through each one's product, BOM and route, then publish the READY ones to Sage X3 (test environments). Every run is kept; READY ones are saved in <b id="savedto">K:\Operations\Reporting\SageEstimates</b>.</div></div>
-<div><span class="envsw" id="envsw" title="Which Sage X3 environment the estimate is checked against and loaded into"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><button class="ghost" id="svbtn" title="Every estimate saved in the SageEstimates folder">📂 Saved estimates</button><button class="ghost" id="ugbtn" title="How to use this page">📖 User guide</button></div></div></header>
+<div><span class="envsw" id="envsw" title="Which Sage X3 environment the estimate is checked against and loaded into"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><button class="ghost" id="svbtn" title="Every estimate saved in the SageEstimates folder">📂 Saved estimates</button><button class="ghost" id="ugbtn" title="How to use this page">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Sage X3 and how they connect (the same for Live Orders)">🏗 Architecture</button></div></div></header>
 <main class="w">
+<div id="archscrim" class="hide" title="Close"></div>
+<div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders and Estimate → X3</span><button class="ghost" id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
   <div id="gscrim" title="Close the user guide"></div>
   <details class="card guide" id="guide"><summary>📖 User guide - Estimate → Sage X3</summary>
     <div class="ask" id="ask"><b>💬 Ask the guide</b> <span class="muted">- e.g. "what does NOT READY mean?", "how do I load it into X3?", "where are the files saved?"</span>
@@ -119,6 +128,7 @@ details#guide>summary::-webkit-details-marker{display:none}details#guide>summary
       <p class="note" style="margin:4px 0 0">Answers come from this guide only - Claude doesn't see the estimate or the X3 files. Please don't type customer or supplier details in the question.</p></div>
     <h3>What it does</h3>
     <p>Turns a saved estimate into the three <b>Sage X3 import files</b> - the product (ZSDIITM), its bill of materials (YA00408BOM) and its route (ZSDIROU2) - and a <b>write-up workbook</b> that shows every line of the estimate, where it lands in X3 and how each quantity and run time is worked out. Every line is checked against <b>Sage X3's own product list</b> and work centres first. A READY estimate can then be <b>loaded into Sage X3</b> from this page (step 7) - into the test environments only: <b>We are SDI (UAT)</b> or <b>SDI Mig</b>, never live.</p>
+    <p>🏗 <a href="#" data-arch>System architecture</a> - how this page, the portal server and Sage X3 fit together, and how it's kept safe (the same page for Live Orders and Estimate → X3; also the 🏗 Architecture button at the top).</p>
     <h3>Steps</h3>
     <ol><li><b>Choose the Sage X3 environment</b> (top right): <b>We are SDI (UAT)</b> - where you test - or <b>SDI Mig (test)</b>. The estimate is checked against that environment's product list, its saved folder is tagged <i>_UAT_</i> or <i>_MIG_</i>, and "Load into Sage X3" puts it back into that same environment. The choice is shared with Live Orders.</li>
       <li><b>Add the estimates</b>: drop <b>one or several</b> in the box (or click to choose them) - the .xls or .xlsx exactly as the estimator saved them. Both the estimators' template and Dave's IMPORT layout are read. They go on a list; ✕ takes one off.</li>
@@ -156,7 +166,7 @@ details#guide>summary::-webkit-details-marker{display:none}details#guide>summary
       <div id="qwrap" class="hide" style="margin-top:12px"><div class="tbl" style="max-height:340px"><table id="queue"></table></div></div>
       <div class="btnrow"><button class="y" id="go" disabled>① Pre-check</button><button id="pub" disabled title="Load the READY estimates into Sage X3">② Publish to Sage X3</button>
         <button class="fast" id="fast" disabled title="Pre-check, then publish every READY one straight away - no stop to review">⚡ Check and publish in one go</button><a class="lk hide" id="qclear">Clear the list</a></div>
-      <label class="muted" style="display:inline-flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer" title="When Sage X3 already has a BOM or route for the part and the estimate is different (an estimate changed and re-saved): change X3's to match. Products are never changed, nothing is deleted, and X3's previous version is kept."><input type="checkbox" id="upd"> Also <b>update</b> Sage X3 where it already has a <b>different</b> BOM or route (a re-saved estimate)</label>
+      <label class="muted" style="display:inline-flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer" title="When Sage X3 already has a BOM or route for the part and the estimate is different (an estimate changed and re-saved): change X3's to match. Products are never changed, nothing is deleted, and X3's previous version is kept."><input type="checkbox" id="upd" style="width:auto;margin:0;flex:none"><span>Also <b>update</b> Sage X3 where it already has a <b>different</b> BOM or route (a re-saved estimate)</span></label>
       <div class="prog hide" id="prog"><i></i></div><p id="stat" class="muted" style="margin:8px 0 0"></p>
     </div>
     <div class="card"><h2>Earlier runs - every estimator's</h2><p class="note" id="histnote">Every run is kept: click one to see it again.</p>
@@ -192,7 +202,18 @@ const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const g=(v,p=6)=>{if(v===null||v===undefined||v==='')return '';const n=Number(v);return isNaN(n)?v:String(+n.toFixed(p))};
 let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
 const HD=()=>key?{'X-SDI-Key':key}:{};
-const API='/api/estimate-x3';let FILE=null,R=null,tab='ex';
+const API='/api/estimate-x3';
+// 29 Nov: 🏗 Architecture - the shared System architecture page in a panel; Ask the guide searches it too
+const ARCHURL='/api/estimate-x3/architecture';let ARCHP=[];
+function archOpen(){const f=$('#archf'),th=document.documentElement.dataset.theme;if(!f.getAttribute('src'))f.src=ARCHURL+(th?'?theme='+th:'');$('#archp').classList.remove('hide');$('#archscrim').classList.remove('hide')}
+function archClose(){$('#archp').classList.add('hide');$('#archscrim').classList.add('hide')}
+$('#archbtn').onclick=archOpen;document.addEventListener('click',e=>{if(e.target.closest('[data-arch]')){e.preventDefault();archOpen()}});$('#archx').onclick=archClose;$('#archscrim').onclick=archClose;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#archp').classList.contains('hide'))archClose()});
+fetch(ARCHURL).then(r=>r.ok?r.text():'').then(t=>{const m=t&&new DOMParser().parseFromString(t,'text/html').querySelector('main');if(!m)return;
+  const out=[];let c={h:'System architecture - in one line',n:[]};
+  [...m.children].forEach(el=>{if(el.tagName==='H1'||el.classList.contains('brand'))return;if(el.tagName==='H2'){if(c.n.length)out.push(c);c={h:'System architecture - '+el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);ARCHP=out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}).catch(()=>{});
+let FILE=null,R=null,tab='ex';
 // The X3 environment (22 Nov): SDI Mig (test) or We are SDI (the users' UAT). Shared with the Live Orders page.
 const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};let ENV='mig';
 try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q]){ENV=q;localStorage.setItem('sdiX3Env',q)}}catch(e){}   // ?env=uat in a link picks the environment (23 Nov)
@@ -322,7 +343,7 @@ $('#order').addEventListener('click',e=>{const a=e.target.closest('a[data-cp]');
 const ASKH=[],STOPW=new Set('a an and are as at be can do does for from get have how i if in is it me my of on or so that the then this to was we what when where which who why will with you your'.split(' '));
 function guideParts(){const out=[];let c={h:'User guide',n:[]};
   [...$('#guide').children].forEach(el=>{if(el.id==='ask'||el.tagName==='SUMMARY')return;if(el.tagName==='H3'){if(c.n.length)out.push(c);c={h:el.textContent,n:[]}}else c.n.push(el)});
-  if(c.n.length)out.push(c);return out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}
+  if(c.n.length)out.push(c);return out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()})).concat(ARCHP)}
 function bestParts(q){const ws=(q.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(x=>!STOPW.has(x)&&x.length>1).map(x=>x.length>5&&/ing$/.test(x)?x.slice(0,-3):x.length>3&&/[^s]s$/.test(x)?x.slice(0,-1):x);
   // whole words only ("red" not in "ordered"); a word in the heading counts most, then how often it's used (up to 3)
   const n=(t,x)=>(t.match(new RegExp('\\b'+x.replace(/[^a-z0-9]/g,'')+'(s|es|d|ed|ing)?\\b','g'))||[]).length;
@@ -428,7 +449,7 @@ let X3S={},PLAN=null;
 function x3Status(env){return X3S[env]?Promise.resolve(X3S[env]):fetch(`${API}/x3/status?env=${env}`,{headers:HD()}).then(r=>r.json()).then(j=>X3S[env]=j).catch(()=>({setup:false,problem:'the portal couldn\'t say'}))}
 function x3Box(j){const bx=$('#x3box');bx.classList.remove('hide');PLAN=null;const je=envOf(j);
   bx.innerHTML=`<h3>Load into Sage X3 - ${esc(ENVS[je])} ${etag(je)}</h3><p class="note">This estimate was checked against <b>${esc(ENVS[je])}</b>'s product list, so it loads back into ${esc(ENVS[je])}.${je!==ENV?` <span class="err">(The switch at the top says ${esc(ENVS[ENV])}: to load it there, run the estimate again with that selected.)</span>`:''}</p><p class="note" id="x3st"><span class="spin"></span> checking the connection…</p>
-    <div class="row" style="margin-top:4px"><button id="x3plan">1. Check against Sage X3</button><button class="y" id="x3load" disabled>2. Load into Sage X3</button><label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="x3upd"> update X3 if it has a different BOM / route</label><span id="x3msg" class="muted"></span></div>
+    <div class="row" style="margin-top:4px"><button id="x3plan">1. Check against Sage X3</button><button class="y" id="x3load" disabled>2. Load into Sage X3</button><label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="x3upd" style="width:auto;margin:0;flex:none"><span>update X3 if it has a different BOM / route</span></label><span id="x3msg" class="muted"></span></div>
     <div id="x3out"></div>`;
   if(j.x3_load)$('#x3out').innerHTML=loadResult(j.x3_load,true);
   x3Status(je).then(st=>{const el=$('#x3st');if(!el)return;

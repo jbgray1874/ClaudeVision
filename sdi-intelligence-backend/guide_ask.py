@@ -58,6 +58,29 @@ def section(page_html, start_marker, end_marker):
     return page_html[i:j if j > 0 else None]
 
 
+ARCHITECTURE = os.getenv("SDI_ARCHITECTURE") or os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                            "system_architecture.html")
+_arch = {}
+
+
+def architecture_text():
+    """29 Nov: the System architecture page (shared by Live Orders and Estimate -> X3) as text, so Ask the guide
+    answers questions about it too. Empty if the page isn't there."""
+    try:
+        m = os.path.getmtime(ARCHITECTURE)
+    except OSError:
+        return ""
+    if _arch.get("m") != m:
+        with open(ARCHITECTURE, encoding="utf-8") as f:
+            _arch.update(m=m, text=text_of(section(f.read(), "<main>", "</main>")))
+    return _arch["text"]
+
+
+def with_architecture(guide):
+    a = architecture_text()
+    return guide + ("\n\n## System architecture (the 🏗 Architecture button)\n" + a if a else "")
+
+
 def ask(question, history, guide, page):
     """{'answer': text, 'source': 'claude'} or {'answer': None, 'source': 'guide', 'why': ...} (the page then shows the
     best-matching guide sections)."""

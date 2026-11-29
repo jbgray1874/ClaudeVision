@@ -464,8 +464,18 @@ def ask_guide(body: dict = Body(...), x_sdi_key: str | None = Header(default=Non
     Claude sees only the guide text; with no Claude the page shows the matching guide sections."""
     _check_key(x_sdi_key)
     import guide_ask
-    return guide_ask.ask(body.get("q"), body.get("history"), _guide_text(),
+    return guide_ask.ask(body.get("q"), body.get("history"), guide_ask.with_architecture(_guide_text()),
                          "Live Orders - Production's board of open works orders, built from Sage X3 (read-only)")
+
+
+@router.get("/architecture", response_class=HTMLResponse)
+def architecture():
+    """29 Nov: the System architecture page, shared with Estimate -> X3 (the 🏗 Architecture button)."""
+    import guide_ask
+    f = Path(guide_ask.ARCHITECTURE)
+    if not f.exists():
+        raise HTTPException(status_code=404, detail=f"System architecture page not found: {f}")
+    return FileResponse(f, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/dashboard", response_class=HTMLResponse)

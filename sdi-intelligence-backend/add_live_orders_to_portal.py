@@ -65,7 +65,8 @@ def plan(target, runs, opts):
     changes = []                                    # (file, new text or None for a copy, source, description)
     for src, name in ((HERE / "live_orders_routes.py", "live_orders_routes.py"), (DASH, "live_orders_dashboard.html"),
                       (HERE / "estimating_routes.py", "estimating_routes.py"), (EST_PAGE, "est_x3_page.html"),
-                      (HERE / "guide_ask.py", "guide_ask.py")):          # 25 Nov: "Ask the guide" on both pages
+                      (HERE / "guide_ask.py", "guide_ask.py"),            # 25 Nov: "Ask the guide" on both pages
+                      (HERE / "system_architecture.html", "system_architecture.html")):   # 29 Nov: 🏗 Architecture
         dst = target / name
         if not dst.exists() or dst.read_bytes() != src.read_bytes():
             changes.append((dst, None, src, f"copy {name}" + (" (update)" if dst.exists() else "")))
