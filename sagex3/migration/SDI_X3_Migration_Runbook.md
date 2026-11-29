@@ -5402,3 +5402,14 @@ James: "a system architecture behind a button on each of the estimating and live
   3. `daily_sales.py access` – the first save-down.
   4. `x3_api.py schema invoice deliver customer` – pin the X3 invoice and delivery nodes.
   5. `legacy_numbers.py build` against the Run 3 folder and a We are SDI pull – the first real register.
+- **29 Nov, later – written up for Finance (James: "we need it documented and an e-mail… the s.sheet explained").**
+  - **Document:** *Daily Sales & Invoice Report – how it works, and its Sage X3 rebuild* (a Claude Doc, private until James shares it). It covers:
+    - the data tabs and a data-flow diagram;
+    - every Summary column and headline;
+    - the daily and month-end routine, today and rebuilt;
+    - the five points for Finance;
+    - the four open questions about the Access views;
+    - the X3 version, the Access-number plan, the delivered-not-invoiced cut-over point, and next steps.
+  - No customer names or figures are in it.
+  - **Email to Finance drafted in the chat**, for James to send.
+  - Deploy check: the 16:28 pull said "Already up to date" and robocopy copied 0 files. Confirm the server has `sagex3\reports\daily_sales\daily_sales.py` before running anything.
