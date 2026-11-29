@@ -226,6 +226,16 @@ def to_extract(folder, out_path, conf_path=HERE / "x3_columns.json", check=False
         why, seen = collections.Counter(), collections.Counter()
         recs, used, missing = convert(rows, spec, why, seen)
         n0 = len(recs)
+        if spec["grid"] == "SMR":
+            # 29 Nov: X3 sends the stock's part as the product-site id "PACK8|S01A" (part | site) - the stock record's
+            # product link is the product-site - so nothing matched the part codes on the BOMs and orders, every
+            # component showed 0 in stock and most works orders went RED. The part is what's before the |.
+            for r in recs:
+                v = str(r.get("ITMREF") or "")
+                if "|" in v:
+                    r["ITMREF"], site = v.split("|", 1)[0], v.split("|", 1)[1]
+                    if not r.get("STOFCY"):
+                        r["STOFCY"] = site
         if spec["grid"] == "WOR":
             recs = [r for r in recs if r.get("works_order")]
         if spec["grid"] == "SOH" or spec["grid"] == "POH":

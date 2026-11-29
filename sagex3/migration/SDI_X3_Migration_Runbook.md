@@ -5332,3 +5332,11 @@ James: "a system architecture behind a button on each of the estimating and live
     - It's **known test damage, to put right before UAT sign-off**: by hand, or delete lines 50/60/80 and run `--update`. X3's original is saved in `C:\ProgramData\SDI\x3_before_update`.
     - That part is not used for further BOM tests; new tests use a fresh test part.
     - **Still to prove with a real write:** creating a new product, BOM and route through Publish; adding lines on an update; a route update.
+
+### 29 Nov – "Most orders red" in Live Orders: found and fixed
+
+- **Cause.** X3's stock record names its part as the **product-site id `PART|SITE`**, e.g. `PACK8|S01A`. The stock record's product link is the product-site, and its part code can't be read there.
+  - Live Orders compared `PACK8|S01A` with the BOM's and the orders' `PACK8`, so it found **0 stock for every component**. That made most works orders RED.
+- **How it was found.** The new read-only check `x3_verify.py stock PACK8 SHEETMETAL11` on We are SDI showed both are in stock at S01A, status A (6.54 and 61.168 available), under ids `PACK8|S01A` and `SHEETMETAL11|S01A`.
+- **Fix (`x3_source.py`).** For stock, the part is what's before the `|`, and the site after it fills in a missing stock site. `x3_verify.py stock` now reports "CAN match it (part code before the |)".
+- **Deploy.** Pull and robocopy. Live Orders runs from `C:\SDI_X3\repo`, so there's **no installer and no restart**. Then a We are SDI **Regenerate**: the stock check line should now say most stock parts are on the order lines, and the red count should drop.

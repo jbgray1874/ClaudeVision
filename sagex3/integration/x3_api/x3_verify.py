@@ -221,11 +221,13 @@ def stock(a):
             q[3] += 1
         ids = sorted({(r.get("product") or {}).get("_id") for r in mine} - {None})
         codes = sorted({(r.get("product") or {}).get("code") for r in mine} - {None})
-        match = (code in codes) if has_code else (code in ids)
+        # Live Orders takes the part before a "|" (X3 sends the product-site id "PART|SITE"; fixed 29 Nov)
+        match = (code in codes) if has_code else any(str(i).split("|")[0] == code for i in ids)
         print(f"{code}: {len(mine)} stock line(s). Part code as X3 sends it: "
               + (f"code {', '.join(codes)}; " if has_code else "(code not readable here) ")
               + f"internal id {', '.join(map(str, ids)) or '-'} -> Live Orders "
-              + ("CAN match it" if match else "CAN'T match it (it would see 0 stock)"))
+              + ("CAN match it" + (" (part code before the |)" if any("|" in str(i) for i in ids) else "") if match
+                 else "CAN'T match it (it would see 0 stock)"))
         for (site, sta), (q, al, av, n) in sorted(tot.items(), key=lambda x: str(x[0])):
             kept = sta in ("A", "", None)
             print(f"     site {site}  status {sta or '-'}: {q:g} in stock, {al:g} allocated, {av:g} available ({n} line(s))"
