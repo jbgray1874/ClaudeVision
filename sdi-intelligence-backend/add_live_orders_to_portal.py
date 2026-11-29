@@ -206,6 +206,33 @@ def _clipboard(clear=False):
     return (r.stdout or "").strip()
 
 
+def _ask_passcode(getpass):
+    """Typed twice, hidden. In a normal PowerShell window: at the prompt. Where there is no console to type into
+    (PowerShell ISE - 29 Nov, the prompt waited unseen and looked hung): a small password window instead."""
+    if sys.stdin is not None and sys.stdin.isatty():
+        print("Choose the Finance passcode for the Daily Sales page: at least 8 characters. Nothing shows on the screen "
+              "as you type - that's normal. Press Enter after it.", flush=True)
+        return getpass.getpass("Type the Finance passcode: ").strip(), getpass.getpass("Type it again: ").strip()
+    print("A small window has opened (it may be behind this one): type the Finance passcode there.", flush=True)
+    try:
+        import tkinter as tk
+        from tkinter import simpledialog
+    except ImportError:
+        sys.exit("This window can't ask for a passcode. Open the ordinary 'Windows PowerShell' (not 'PowerShell ISE') "
+                 "as administrator and run the same command there. Nothing was changed.")
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    title = "Daily Sales - Finance passcode"
+    value = simpledialog.askstring(title, "Choose the Finance passcode for the Daily Sales page\n(at least 8 characters):",
+                                   show="*", parent=root)
+    again = simpledialog.askstring(title, "Type it again:", show="*", parent=root) if value is not None else None
+    root.destroy()
+    if value is None or again is None:
+        sys.exit("Cancelled - nothing was changed.")
+    return value.strip(), again.strip()
+
+
 def set_secret(env, what):
     """--finance-passcode: asks for the passcode (typed twice, hidden - like a Windows password box; 29 Nov, James found
     the clipboard confusing) and writes a salted PBKDF2 hash into DAILY_SALES_PASS_HASH (never the passcode).
@@ -214,10 +241,7 @@ def set_secret(env, what):
     import hashlib
     import os
     if what == "passcode":
-        print("Choose the Finance passcode for the Daily Sales page: at least 8 characters. Nothing shows on the screen "
-              "as you type - that's normal. Press Enter after it.")
-        value = getpass.getpass("Type the Finance passcode: ").strip()
-        again = getpass.getpass("Type it again: ").strip()
+        value, again = _ask_passcode(getpass)
         if value != again:
             sys.exit("The two didn't match - nothing was changed. Run the same command again.")
         if len(value) < 8:

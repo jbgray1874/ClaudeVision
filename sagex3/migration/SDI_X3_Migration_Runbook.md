@@ -5465,3 +5465,7 @@ James: "a system architecture behind a button on each of the estimating and live
   - `--finance-passcode` now asks for the passcode twice, hidden, as a Windows password box does. It refuses a mismatch or fewer than 8 characters, then stores only the hash.
   - The first passcode must not be used: it is in the server's PowerShell history.
   - `--sql-connection` still reads the clipboard, because connection strings are long.
+- **29 Nov, later – the passcode prompt "hung".**
+  - Cause: the window had no console to type into (PowerShell ISE: earlier output showed `NativeCommandError`), so the hidden prompt waited unseen.
+  - Fix: `--finance-passcode` now opens a small password window (typed twice) where there is no console, and keeps the hidden prompt in an ordinary PowerShell window. Cancelling changes nothing.
+  - The hash stored by the first, clipboard version holds whatever was on the clipboard at the time, probably the copied command. The new run overwrites it.
