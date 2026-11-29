@@ -1,0 +1,69 @@
+{
+  "title": "Using Monday2Friday",
+  "intro": "Monday2Friday is the account and delivery workspace in SDI Intelligence. Each team has its own workspace, built from where that team already keeps its work. During a pilot the team keeps updating its own tracker, and Monday2Friday reads it; what you add here (freezes, reasons, variations, answers) is saved in Monday2Friday.",
+  "sections": [
+    {"id": "start", "title": "Getting in", "body": [
+      "- On the SDI network, open the SDI Intelligence portal and choose SDI Monday2Friday, or go straight to /m2f.",
+      "- Sign in with your SDI Microsoft account if asked. Anything you change is recorded under your name.",
+      "- If you belong to more than one team, choose your workspace from the list at the top left. You only see the workspaces you have been given.",
+      "- The As of month at the top sets \"this month\" for every screen. It starts at the current month; change it to look back or ahead."
+    ]},
+    {"id": "screens", "title": "The screens", "body": [
+      "Each workspace switches on the screens its team uses, so your menu may not show all of these.",
+      "- Director dashboard: this month, next month and the full year, split by status; forecast by account, with groups such as Boots shown with their divisions; and projects with forecast at risk this month or next, with their next step.",
+      "- Weekly review: the live forecast compared with a forecast freeze, showing what moved, by how much, why, and who acts next, plus open variations.",
+      "- Variations: every change to agreed scope, with sell value, margin, CPA impact, approval status and PO.",
+      "- Accounts: every account with its owner, live projects and forecast, plus brand contacts and next steps.",
+      "- AM workspace: an AM's own forecast, what moved on their projects, what is at risk, and their live projects.",
+      "- PM overview: a PM's live projects, at-risk and billing-soon first, with stage, next step and PO.",
+      "- All projects: search every project by name, PO or next step, and filter by account.",
+      "- Open questions: decisions only the workspace owner can make, each with what the source shows.",
+      "- Settings and data: where the workspace reads its data, how closely it matches the source's own totals, and who owns what.",
+      "- Some workspaces also link to other SDI tools, such as SDI Estimating, from the same menu.",
+      "Click any project, anywhere, to open its panel: details, forecast month by month with its status and where it came from, anything flagged on import, its variations, and every other column the source holds for it."
+    ]},
+    {"id": "status", "title": "Forecast statuses and colours", "body": [
+      "Each forecast amount has a status. In a tracker workbook the status comes from the cell's colour and the legend at the top of the tab.",
+      "Unclassified means the colour isn't on that tab's legend, or there is no legend. The workspace owner is asked what those colours mean under Open questions; until then they are shown, never guessed.",
+      "A workspace can rename statuses once its owner agrees: for the Boots account team, Confirmed becomes PO received and TBC becomes Awaiting PO when Kayleigh confirms it."
+    ]},
+    {"id": "week", "title": "A typical week", "body": [
+      "- Monday, the account director: open Weekly review and freeze the forecast, for example \"Forecast freeze 1 Dec\". That is the baseline for the week.",
+      "- During the week, AMs and PMs: keep the source up to date as now, and log any change to agreed scope in Variations as it comes up.",
+      "- Before the review, AMs: open your AM workspace. Anything that moved on your projects since the freeze is listed; add the reason and next action on Weekly review.",
+      "- At the review, the account director: Weekly review shows the change in this month, next month and the year, each movement with its reason and owner, and open variations."
+    ]},
+    {"id": "review", "title": "Weekly review in detail", "body": [
+      "- Freeze forecast now takes a copy of every project's monthly forecast and status. Give it a name you'll recognise. You can freeze as often as you like and choose which freeze to compare with.",
+      "- Each movement is described in plain words, for example \"£20,000 moved from Mar 2027 to Apr 2027\", \"£500 added in May 2027\" or \"Mar 2027 TBC to Confirmed\".",
+      "- Type the reason, the next action and the owner, then Save on that row. They stay attached to that freeze.",
+      "- A project deleted from the source after the freeze still shows, marked \"no longer in the source\", so nothing disappears silently."
+    ]},
+    {"id": "variations", "title": "Variations", "body": [
+      "Log every change to an agreed scope: additional artwork, extra install nights, an extra prototype. Pick the project from the list so the variation is linked to it and shows on the project's panel. Fill in what you know; sell, margin and PO can be added later with Edit.",
+      "- To price: costs are needed before it can go to the client.",
+      "- Awaiting PO: priced and agreed, chasing the client's PO.",
+      "- Decision needed: someone has to decide, whether the client, the account director or the PM.",
+      "- Approved or Rejected: closed, and it drops off the weekly review."
+    ]},
+    {"id": "questions", "title": "Open questions", "body": [
+      "Before a team's tracker moves fully into the system, a few things need the owner's decision: what colours mean, which hidden rows are live, who owns each account, which budget is right. Each question shows what the source contains, so it can be answered without opening the spreadsheet. Pick an option where there is one, add notes, and save. The badge in the menu counts the questions still open."
+    ]},
+    {"id": "settings", "title": "Settings and data", "body": [
+      "- Source: which file or system the workspace reads and when it last changed. A tracker on the shared drive is re-read automatically whenever it is saved. Where the workspace allows it, a copy can be loaded for testing; the newer of the two is used.",
+      "- Does it match? Each monthly total on the tracker's totals sheet next to Monday2Friday's figure. \"Matches\" means to the penny; any difference is explained.",
+      "- Account owners: the AM for each account. A division inherits its group's owner unless set. This drives the AM workspace.",
+      "- People: join different spellings of the same person, and set each person's deputy for holiday cover."
+    ]},
+    {"id": "help", "title": "Getting help", "body": [
+      "Search the questions below, or ask your own in plain words. Answers come only from this guide and its FAQs; if the answer isn't covered, it says so and your question is passed to the Monday2Friday admins so the guide can be improved. Mark each answer as helpful or not; that is what tells the admins what to fix."
+    ]},
+    {"id": "new-team", "title": "Bringing a new team on (admins)", "body": [
+      "A team is a workspace definition, not new code: one file saying where the team's data is, which screens it uses, who may open it, what its statuses mean and what its owner must decide.",
+      "- Copy an existing workspace file, give it a new id and name, and point its connector at the team's tracker, or at an MCP server for a system such as Sage X3 or SharePoint.",
+      "- Put the file in the folder named by M2F_WORKSPACES_DIR on the server, then use Reload workspaces in Settings, or restart the service.",
+      "- Set who may open it with its access allow list, using emails or an @domain.",
+      "- The Architecture page has the full reference."
+    ]}
+  ]
+}

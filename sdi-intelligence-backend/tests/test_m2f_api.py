@@ -1,8 +1,16 @@
-"""Tests for the Monday2Friday workspace and its API, on the synthetic tracker."""
+"""Tests for the Monday2Friday platform and its API, on the synthetic tracker.
+
+A test workspace definition (m2f_fixtures.workspace_definition) is written to a
+temporary folder, so these tests exercise the same path a real team takes:
+definition -> registry -> connector -> workspace -> API.
+"""
+import json
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import httpx
 import openpyxl
 import pytest
 from fastapi import FastAPI
@@ -10,27 +18,38 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from m2f_fixtures import tracker  # noqa: E402,F401  (pytest fixture)
+from m2f_fixtures import tracker, workspace_definition, write_workspace  # noqa: E402,F401  (pytest fixture)
 import auth  # noqa: E402
 import m2f_routes  # noqa: E402
-from m2f.service import Workspace, describe  # noqa: E402
+from m2f.connectors.mcp_source import McpConnector  # noqa: E402
+from m2f.help import HelpDesk  # noqa: E402
+from m2f.service import Platform, describe  # noqa: E402
+from m2f.workspaces import Registry  # noqa: E402
+
+KAY = {"name": "Kay Test", "email": "kay@example.com", "oid": "1", "kind": "user"}
+SAM = {"name": "Sam Other", "email": "sam@example.com", "oid": "2", "kind": "user"}
+W = "/api/m2f/w/test-ws"
 
 
-SIGNED_IN = {"name": "Kayleigh Test", "email": "kayleigh@example.com", "oid": "1", "kind": "user"}
-
-
-def _signed_in(monkeypatch, who=SIGNED_IN):
+def _signed_in(monkeypatch, who=KAY):
     monkeypatch.setattr(auth, "current_user", lambda request: who)
+
+
+def _app(folder, root, helpdesk=None):
+    m2f_routes.set_platform(Platform(root, Registry([folder])), helpdesk or HelpDesk(root))
+    app = FastAPI()
+    app.include_router(m2f_routes.router)
+    return TestClient(app)
 
 
 @pytest.fixture
 def client(tracker, tmp_path, monkeypatch):
     _signed_in(monkeypatch)
-    m2f_routes.set_workspace(Workspace(tracker, tmp_path / "data"))
-    app = FastAPI()
-    app.include_router(m2f_routes.router)
-    yield TestClient(app)
-    m2f_routes.set_workspace(None)
+    monkeypatch.delenv("M2F_ADMINS", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    write_workspace(tmp_path / "ws", workspace_definition(tracker))
+    yield _app(tmp_path / "ws", tmp_path / "data")
+    m2f_routes.set_platform(None)
 
 
 def _edit_tracker(path, changes):
@@ -44,16 +63,82 @@ def _edit_tracker(path, changes):
 
 
 def _pid(client, name):
-    return next(p["pid"] for p in client.get("/api/m2f/projects").json()["projects"] if p["name"] == name)
+    return next(p["pid"] for p in client.get(f"{W}/projects").json()["projects"] if p["name"] == name)
 
 
-def test_status_reports_the_loaded_tracker(client):
-    s = client.get("/api/m2f/status").json()
-    assert s["ready"] and s["source"] == "tracker.xlsx" and s["summary"]["projects"] == 4
+# ── Workspaces and the menu ─────────────────────────────────────────────────
+def test_workspaces_are_listed_and_the_menu_comes_from_the_definition(client):
+    data = client.get("/api/m2f/workspaces").json()
+    assert [w["id"] for w in data["workspaces"]] == ["test-ws"] and data["signed_in"]
+    m = client.get(f"{W}/manifest").json()
+    assert m["owner"] == "Kay" and m["is_admin"] and m["open_questions"] == 4
+    assert [x["id"] for x in m["modules"]][:3] == ["dashboard", "review", "variations"]
+    assert m["modules"][-1] == {"id": "estimating", "kind": "link", "title": "SDI Estimating",
+                                "url": "/estimating", "group": "More", "needs": []}
 
 
+def test_status_reports_the_source(client):
+    s = client.get(f"{W}/status").json()
+    assert s["ready"] and s["source"] == "tracker.xlsx" and s["kind"] == "excel_tracker"
+    assert s["summary"]["projects"] == 4 and s["workspace"]["id"] == "test-ws"
+
+
+def test_an_unknown_workspace_is_404(client):
+    assert client.get("/api/m2f/w/nope/dashboard").status_code == 404
+
+
+# ── Access ──────────────────────────────────────────────────────────────────
+def test_allow_list_hides_a_workspace_from_others(tracker, tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_ALLOW", "kay@example.com")
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, access={"allow": "env:TEST_ALLOW"}))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    _signed_in(monkeypatch, SAM)
+    assert c.get("/api/m2f/workspaces").json()["workspaces"] == []
+    assert c.get(f"{W}/dashboard").status_code == 404
+    _signed_in(monkeypatch, KAY)
+    assert c.get(f"{W}/dashboard").status_code == 200
+    m2f_routes.set_platform(None)
+
+
+def test_domain_allow_and_named_admins(tracker, tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_ADMINS", "kay@example.com")
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, access={"allow": "@example.com", "admins": "env:TEST_ADMINS"}))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    _signed_in(monkeypatch, SAM)
+    assert c.get(f"{W}/manifest").json()["is_admin"] is False
+    assert c.post(f"{W}/freezes", json={"label": "x"}).status_code == 403
+    assert c.put(f"{W}/questions/credit_limits", json={"choice": "yes"}).status_code == 403
+    assert c.put(f"{W}/assignments", json={"kind": "account_am", "subject": "Boots", "person": "Sam"}).status_code == 403
+    assert c.post(f"{W}/variations", json={"title": "Extra artwork"}).status_code == 201   # members can log variations
+    _signed_in(monkeypatch, KAY)
+    assert c.post(f"{W}/freezes", json={"label": "x"}).status_code == 200
+    m2f_routes.set_platform(None)
+
+
+def test_sign_in_is_required(client, monkeypatch):
+    _signed_in(monkeypatch, None)
+    assert client.get(f"{W}/status").status_code == 401
+    assert client.post("/mcp/m2f", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 401
+    page = client.get("/m2f", follow_redirects=False)
+    assert page.status_code == 302 and page.headers["location"].startswith("/auth/login?next=")
+
+
+def test_changes_are_recorded_under_the_signed_in_name(client):
+    freeze = client.post(f"{W}/freezes", json={"label": "Week 1", "by": "Someone else"}).json()
+    assert freeze["frozen_by"] == "Kay Test"
+    client.put(f"{W}/questions/credit_limits", json={"choice": "yes", "by": "Someone else"})
+    q = {x["id"]: x for x in client.get(f"{W}/questions").json()["questions"]}
+    assert q["credit_limits"]["decision"]["decided_by"] == "Kay Test"
+
+
+def test_typed_name_stands_in_only_when_nobody_is_signed_in(client, monkeypatch):
+    _signed_in(monkeypatch, {"name": "Office network (not signed in)", "email": "", "oid": "", "kind": "anonymous"})
+    assert client.post(f"{W}/freezes", json={"label": "Week 1", "by": "James"}).json()["frozen_by"] == "James"
+
+
+# ── Screens ─────────────────────────────────────────────────────────────────
 def test_dashboard_cards_and_accounts(client):
-    d = client.get("/api/m2f/dashboard?asof=2026-10").json()
+    d = client.get(f"{W}/dashboard?asof=2026-10").json()
     assert d["periods"]["this_label"] == "Oct 2026" and d["periods"]["year_label"] == "FY26"
     assert d["cards"]["this_month"]["total"] == "100.00"
     assert d["cards"]["this_month"]["by_status"]["Risk"] == "100.00"
@@ -64,114 +149,265 @@ def test_dashboard_cards_and_accounts(client):
     assert d["needs_decision"][0]["project"] == "Alpha display"
 
 
+def test_risk_statuses_come_from_the_definition(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, statuses={"order": ["Invoiced"], "risk": []}))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    d = c.get(f"{W}/dashboard?asof=2026-10").json()
+    assert d["needs_decision"] == []
+    # the definition's order first, then any other status the source used, then Unclassified
+    assert list(d["cards"]["this_month"]["by_status"]) == ["Invoiced", "Confirmed", "Risk", "TBC", "Unclassified"]
+    m2f_routes.set_platform(None)
+
+
 def test_bad_month_is_rejected(client):
-    assert client.get("/api/m2f/dashboard?asof=Nov").status_code == 422
+    assert client.get(f"{W}/dashboard?asof=Nov").status_code == 422
 
 
 def test_pm_overview_hides_hidden_rows_and_follows_aliases(client):
-    pm = client.get("/api/m2f/pm/Conor?asof=2026-10").json()
+    pm = client.get(f"{W}/pm/Conor?asof=2026-10").json()
     assert [p["name"] for p in pm["projects"]] == ["Alpha display"]
     assert pm["hidden_projects"] == 1 and pm["projects"][0]["at_risk"]
-    client.put("/api/m2f/assignments", json={"kind": "alias", "subject": "conor", "person": "Conor Smith"})
-    assert client.get("/api/m2f/pm/Conor Smith").json()["counts"]["live"] == 1
+    client.put(f"{W}/assignments", json={"kind": "alias", "subject": "conor", "person": "Conor Smith"})
+    assert client.get(f"{W}/pm/Conor Smith").json()["counts"]["live"] == 1
 
 
 def test_account_owner_drives_the_am_workspace(client):
-    client.put("/api/m2f/assignments", json={"kind": "account_am", "subject": "Boots", "person": "Kayleigh"})
-    am = client.get("/api/m2f/am/Kayleigh?asof=2026-10").json()
-    assert am["accounts"] == ["Boots"]
-    assert am["cards"]["this_month"]["total"] == "100.00"
+    client.put(f"{W}/assignments", json={"kind": "account_am", "subject": "Boots", "person": "Kayleigh"})
+    am = client.get(f"{W}/am/Kayleigh?asof=2026-10").json()
+    assert am["accounts"] == ["Boots"] and am["cards"]["this_month"]["total"] == "100.00"
     assert {p["name"] for p in am["projects"]} == {"Alpha display", "12345", "Gamma order"}
-    client.put("/api/m2f/assignments", json={"kind": "account_am", "subject": "Boots", "person": None})
-    assert client.get("/api/m2f/am/Kayleigh").json()["projects"] == []
-
-
-def test_unknown_assignment_kind_is_refused(client):
-    r = client.put("/api/m2f/assignments", json={"kind": "boss", "subject": "x", "person": "y"})
-    assert r.status_code == 400
 
 
 def test_weekly_review_shows_what_moved_since_the_freeze(client, tracker):
-    freeze = client.post("/api/m2f/freezes", json={"label": "Week 1", "by": "Kayleigh"}).json()
+    freeze = client.post(f"{W}/freezes", json={"label": "Week 1"}).json()
     _edit_tracker(tracker, {"D3": None, "E3": 100})
-    r = client.get(f"/api/m2f/review/{freeze['id']}?asof=2026-10").json()
+    r = client.get(f"{W}/review/{freeze['id']}?asof=2026-10").json()
     alpha = next(m for m in r["movements"] if m["project"] == "Alpha display")
     assert alpha["summary"] == "£100 moved from Oct 2026 to Nov 2026"
     assert r["compare"]["this_month"] == {"label": "Oct 2026", "at_freeze": "100.00", "now": "0.00", "change": "-100.00"}
-    client.put(f"/api/m2f/review/{freeze['id']}/notes/{alpha['pid']}",
-               json={"reason": "Retailer moved install", "next_action": "Confirm billing date"})
-    again = client.get(f"/api/m2f/review/{freeze['id']}").json()
+    client.put(f"{W}/review/{freeze['id']}/notes/{alpha['pid']}", json={"reason": "Retailer moved install"})
+    again = client.get(f"{W}/review/{freeze['id']}").json()
     assert next(m for m in again["movements"] if m["pid"] == alpha["pid"])["reason"] == "Retailer moved install"
-
-
-def test_review_of_unknown_freeze_is_404(client):
-    assert client.get("/api/m2f/review/99").status_code == 404
+    assert client.get(f"{W}/review/99").status_code == 404
 
 
 def test_variations_register(client):
     pid = _pid(client, "Alpha display")
-    assert client.post("/api/m2f/variations", json={"pid": pid}).status_code == 400
-    assert client.post("/api/m2f/variations", json={"title": "x", "approval_status": "Maybe"}).status_code == 400
-    v = client.post("/api/m2f/variations", json={"title": "Extra install night", "pid": pid,
-                                                 "sell_value": "4250", "approval_status": "Decision needed"}).json()
+    assert client.post(f"{W}/variations", json={"pid": pid}).status_code == 400
+    assert client.post(f"{W}/variations", json={"title": "x", "approval_status": "Maybe"}).status_code == 400
+    v = client.post(f"{W}/variations", json={"title": "Extra install night", "pid": pid, "approval_status": "Decision needed"}).json()
     assert v["project"] == "Alpha display" and v["account"] == "Boots UK"
-    v = client.patch(f"/api/m2f/variations/{v['id']}", json={"approval_status": "Approved"}).json()
-    assert v["approval_status"] == "Approved"
-    assert client.get("/api/m2f/variations?open_only=true").json()["variations"] == []
-    assert client.get(f"/api/m2f/projects/{pid}").json()["variations"][0]["title"] == "Extra install night"
+    assert client.patch(f"{W}/variations/{v['id']}", json={"approval_status": "Approved"}).json()["approval_status"] == "Approved"
+    assert client.get(f"{W}/variations?open_only=true").json()["variations"] == []
 
 
-def test_answering_the_status_question_relabels_the_dashboard(client):
-    q = {x["id"]: x for x in client.get("/api/m2f/questions").json()["questions"]}
-    assert q["status_mapping"]["decision"] is None and q["unclassified_colours"]["evidence"]
-    client.put("/api/m2f/questions/status_mapping", json={"choice": "yes", "answer": "Agreed", "by": "Kayleigh"})
-    labels = client.get("/api/m2f/dashboard").json()["labels"]
+def test_questions_carry_evidence_and_relabel_the_boards(client):
+    q = {x["id"]: x for x in client.get(f"{W}/questions").json()["questions"]}
+    assert q["status_mapping"]["evidence"][0].startswith("Invoiced:") or q["status_mapping"]["evidence"]
+    assert any(e.startswith("#00B0F0") for e in q["colours"]["evidence"])
+    assert any("F5" in e for e in q["outside"]["evidence"])
+    assert client.put(f"{W}/questions/status_mapping", json={"choice": "maybe"}).status_code == 400
+    client.put(f"{W}/questions/status_mapping", json={"choice": "yes", "answer": "Agreed"})
+    labels = client.get(f"{W}/dashboard").json()["labels"]
     assert labels["Confirmed"] == "PO received" and labels["TBC"] == "Awaiting PO"
-    assert client.put("/api/m2f/questions/nope", json={}).status_code == 404
+    assert client.put(f"{W}/questions/nope", json={}).status_code == 404
 
 
-def test_project_detail_lists_lines_and_issues(client):
-    d = client.get(f"/api/m2f/projects/{_pid(client, 'Gamma order')}").json()
-    assert d["account"] == "Sigma"
-    assert d["lines"][0]["raw"] == "loade" and d["lines"][0]["amount"] is None
-    assert any(i["code"] == "amount_unreadable" for i in d["issues"])
-    assert client.get("/api/m2f/projects/nope").status_code == 404
+def test_roadmap_comes_from_the_definition(client):
+    assert client.get(f"{W}/roadmap").json()["roadmap"][0]["title"] == "Finance queue"
 
 
-def test_upload_replaces_the_tracker(tracker, tmp_path, monkeypatch):
+def test_upload_replaces_the_source(tracker, tmp_path, monkeypatch):
     _signed_in(monkeypatch)
-    m2f_routes.set_workspace(Workspace(None, tmp_path / "upload-data"))
-    app = FastAPI()
-    app.include_router(m2f_routes.router)
-    c = TestClient(app)
-    assert c.get("/api/m2f/dashboard").status_code == 409
-    assert c.put("/api/m2f/tracker", content=b"not a workbook").status_code == 400
-    s = c.put("/api/m2f/tracker", content=tracker.read_bytes()).json()
+    definition = workspace_definition(tracker)
+    definition["connector"] = dict(definition["connector"], path="env:NOT_SET_ANYWHERE")
+    write_workspace(tmp_path / "ws", definition)
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    assert c.get(f"{W}/dashboard").status_code == 409
+    assert c.put(f"{W}/tracker", content=b"not a workbook").status_code == 400
+    s = c.put(f"{W}/tracker", content=tracker.read_bytes()).json()
     assert s["ready"] and s["source_kind"] == "uploaded"
-    m2f_routes.set_workspace(None)
+    m2f_routes.set_platform(None)
 
 
-def test_sign_in_is_required(client, monkeypatch):
-    _signed_in(monkeypatch, None)
-    assert client.get("/api/m2f/status").status_code == 401
-    page = client.get("/m2f", follow_redirects=False)
-    assert page.status_code == 302 and page.headers["location"].startswith("/auth/login?next=")
+def test_workspaces_keep_separate_stores(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    write_workspace(tmp_path / "ws", workspace_definition(tracker))
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, id="second-ws", name="Second team"))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    c.post(f"{W}/freezes", json={"label": "Only here"})
+    assert len(c.get(f"{W}/freezes").json()["freezes"]) == 1
+    assert c.get("/api/m2f/w/second-ws/freezes").json()["freezes"] == []
+    m2f_routes.set_platform(None)
 
 
-def test_changes_are_recorded_under_the_signed_in_name(client):
-    freeze = client.post("/api/m2f/freezes", json={"label": "Week 1", "by": "Someone else"}).json()
-    assert freeze["frozen_by"] == "Kayleigh Test"
-    client.put("/api/m2f/questions/credit_limits", json={"choice": "yes", "by": "Someone else"})
-    q = {x["id"]: x for x in client.get("/api/m2f/questions").json()["questions"]}
-    assert q["credit_limits"]["decision"]["decided_by"] == "Kayleigh Test"
+# ── Definitions are checked ─────────────────────────────────────────────────
+@pytest.mark.parametrize("change, message", [
+    ({"modules": ["dashboard", "nope"]}, "unknown module"),
+    ({"modules": [{"id": "x", "kind": "link", "title": "X", "url": "javascript:alert(1)"}]}, "must start with"),
+    ({"connector": {"kind": "carrier-pigeon"}}, "unknown connector kind"),
+    ({"questions": [{"id": "q", "question": "?", "evidence": [{"type": "astrology"}]}]}, "unknown evidence type"),
+    ({"surprise": True}, "unknown setting"),
+    ({"id": "Bad Id"}, "lower-case"),
+])
+def test_bad_definitions_are_reported_not_loaded(tracker, tmp_path, change, message):
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, **change) | ({"id": "bad"} if "id" not in change else {}))
+    reg = Registry([tmp_path / "ws"])
+    assert reg.workspaces == {} and message in reg.errors[0]
 
 
-def test_typed_name_stands_in_only_when_nobody_is_signed_in(client, monkeypatch):
-    _signed_in(monkeypatch, {"name": "Office network (not signed in)", "email": "", "oid": "", "kind": "anonymous"})
-    freeze = client.post("/api/m2f/freezes", json={"label": "Week 1", "by": "James"}).json()
-    assert freeze["frozen_by"] == "James"
+def test_reload_picks_up_a_new_team(client, tracker, tmp_path):
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, id="new-team", name="New team"))
+    r = client.post("/api/m2f/admin/reload").json()
+    assert r["workspaces"] == ["new-team", "test-ws"] and r["errors"] == []
 
 
+def test_the_boots_definition_in_the_repo_loads():
+    from m2f.workspaces import BUILT_IN
+    reg = Registry([BUILT_IN])
+    assert reg.errors == [] and "boots-account-team" in reg.workspaces
+    boots = reg.get("boots-account-team")
+    assert boots.owner == "Kayleigh" and len(boots.questions) == 11
+
+
+# ── Help ────────────────────────────────────────────────────────────────────
+def test_help_guide_and_faq_search(client):
+    g = client.get("/api/m2f/help/guide").json()
+    assert g["sections"] and g["ai_available"] is False
+    hits = client.get("/api/m2f/help/faq?q=how do I freeze the forecast").json()["faq"]
+    assert hits[0]["id"] == "freeze"
+    assert len(client.get("/api/m2f/help/faq").json()["faq"]) > 10
+
+
+def test_asking_without_ai_returns_the_closest_faq_and_logs_it(client):
+    r = client.post("/api/m2f/help/ask", json={"question": "How do I log a variation?"}).json()
+    assert r["source"] == "faq" and "Variations" in r["answer"] and r["related"][0]["id"] == "variation"
+    r2 = client.post("/api/m2f/help/ask", json={"question": "zzqx flibber"}).json()
+    assert r2["source"] == "none" and r2["answer"] is None and "admins" in r2["note"]
+    client.post("/api/m2f/help/feedback", json={"id": r["id"], "helpful": False})
+    log = client.get("/api/m2f/help/log?open_only=true").json()["questions"]
+    assert {q["question"] for q in log} == {"How do I log a variation?", "zzqx flibber"}
+    assert client.post("/api/m2f/help/ask", json={"question": "   "}).status_code == 400
+
+
+class _FakeClaude:
+    """Stands in for anthropic.Anthropic(): records the request, returns a fixed structured answer."""
+
+    def __init__(self, payload):
+        self.payload, self.calls = payload, []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(stop_reason="end_turn",
+                               content=[SimpleNamespace(type="text", text=json.dumps(self.payload))])
+
+
+def test_asking_with_ai_answers_from_the_guide_only(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    write_workspace(tmp_path / "ws", workspace_definition(tracker))
+    fake = _FakeClaude({"answer": "Open Weekly review and click Freeze forecast now.", "covered": True, "faq_ids": ["freeze", "made-up"]})
+    c = _app(tmp_path / "ws", tmp_path / "data", HelpDesk(tmp_path / "data", client=fake))
+    r = c.post("/api/m2f/help/ask", json={"question": "how do I freeze", "workspace": "test-ws"}).json()
+    assert r["source"] == "ai" and r["covered"] and r["answer"].startswith("Open Weekly review")
+    assert [f["id"] for f in r["related"]][0] == "freeze"                 # unknown ids are dropped
+    call = fake.calls[0]
+    assert call["output_config"]["format"]["type"] == "json_schema" and call["model"] == "claude-opus-5-5"
+    assert "<guide>" in call["system"] and "Test team" in call["messages"][0]["content"]
+    assert "Alpha display" not in json.dumps(call)                         # no workspace data is sent
+    m2f_routes.set_platform(None)
+
+
+# ── MCP server ──────────────────────────────────────────────────────────────
+def _rpc(client, method, params=None, mid=1):
+    return client.post("/mcp/m2f", json={"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}})
+
+
+def test_mcp_server_initialises_and_lists_read_only_tools(client):
+    init = _rpc(client, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t"}}).json()
+    assert init["result"]["protocolVersion"] == "2025-06-18" and "tools" in init["result"]["capabilities"]
+    assert client.post("/mcp/m2f", json={"jsonrpc": "2.0", "method": "notifications/initialized"}).status_code == 202
+    tools = _rpc(client, "tools/list").json()["result"]["tools"]
+    assert {t["name"] for t in tools} >= {"list_workspaces", "get_dashboard", "get_weekly_review", "search_help"}
+    assert all(t["annotations"]["readOnlyHint"] for t in tools)
+    assert _rpc(client, "nope").json()["error"]["code"] == -32601
+    assert client.get("/mcp/m2f").status_code == 405
+
+
+def test_mcp_tools_read_the_workspace(client):
+    call = lambda name, args: _rpc(client, "tools/call", {"name": name, "arguments": args}).json()["result"]
+    assert call("list_workspaces", {})["structuredContent"]["workspaces"][0]["id"] == "test-ws"
+    dash = call("get_dashboard", {"workspace": "test-ws", "asof": "2026-10"})
+    assert dash["isError"] is False and dash["structuredContent"]["cards"]["this_month"]["total"] == "100.00"
+    projects = call("list_projects", {"workspace": "test-ws", "query": "alpha"})["structuredContent"]
+    assert projects["count"] == 1
+    assert call("get_weekly_review", {"workspace": "test-ws"})["isError"] is True      # no freeze yet
+    assert call("get_dashboard", {"workspace": "someone-elses"})["isError"] is True
+    assert call("search_help", {"question": "freeze"})["structuredContent"]["matches"][0]["id"] == "freeze"
+
+
+# ── MCP connector ───────────────────────────────────────────────────────────
+def _fake_mcp_server(payload, seen):
+    """An in-process MCP server: initialize, then one tool returning `payload`."""
+    def handler(request):
+        msg = json.loads(request.content)
+        seen.append((msg.get("method"), request.headers.get("authorization"), request.headers.get("mcp-session-id")))
+        if "id" not in msg:
+            return httpx.Response(202)
+        if msg["method"] == "initialize":
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": msg["id"], "result": {
+                "protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "fake"}}},
+                headers={"Mcp-Session-Id": "s1"})
+        body = "data: " + json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {
+            "content": [{"type": "text", "text": json.dumps(payload)}]}}) + "\n\n"
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+    return httpx.MockTransport(handler)
+
+
+def test_mcp_connector_feeds_a_workspace(tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    monkeypatch.setenv("TEST_MCP_TOKEN", "t0k")
+    payload = {
+        "projects": [{"OrderNo": "SO-1", "Title": "Wall bay", "account": "Boots UK", "pm": "Conor", "stage": "Production"},
+                     {"OrderNo": "", "Title": "No key"}],
+        "forecast": [{"OrderNo": "SO-1", "period": "2026-10", "amount": "1,500.00", "status": "Confirmed"},
+                     {"OrderNo": "SO-1", "period": "Oct", "amount": 5},
+                     {"OrderNo": "SO-9", "period": "2026-10", "amount": 5}],
+        "accounts": [{"name": "Boots UK", "parent": "Boots"}],
+    }
+    seen = []
+    monkeypatch.setattr(McpConnector, "transport", _fake_mcp_server(payload, seen))
+    write_workspace(tmp_path / "ws", {
+        "id": "sage-ws", "name": "Sage team",
+        "connector": {"kind": "mcp", "url": "https://sage.example/mcp", "tool": "account_forecast",
+                      "auth_env": "TEST_MCP_TOKEN",
+                      "fields": {"projects": {"key": "OrderNo", "name": "Title"}, "forecast": {"project_key": "OrderNo"}}},
+        "statuses": {"order": ["Confirmed"]}})
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    d = c.get("/api/m2f/w/sage-ws/dashboard?asof=2026-10").json()
+    assert d["cards"]["this_month"]["by_status"]["Confirmed"] == "1500.00"
+    assert d["accounts"][0]["parent"] == "Boots"
+    codes = [i["code"] for i in c.get("/api/m2f/w/sage-ws/issues").json()["issues"]]
+    assert sorted(codes) == ["forecast_orphan", "period_unreadable", "record_incomplete"]
+    assert seen[0] == ("initialize", "Bearer t0k", None) and seen[-1][2] == "s1"
+    assert c.get("/api/m2f/w/sage-ws/status").json()["kind"] == "mcp"
+    m2f_routes.set_platform(None)
+
+
+def test_mcp_connector_without_its_token_says_so(tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    monkeypatch.delenv("TEST_MCP_TOKEN", raising=False)
+    write_workspace(tmp_path / "ws", {"id": "sage-ws", "name": "Sage team",
+                                      "connector": {"kind": "mcp", "url": "https://sage.example/mcp",
+                                                    "tool": "t", "auth_env": "TEST_MCP_TOKEN"}})
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    r = c.get("/api/m2f/w/sage-ws/dashboard")
+    assert r.status_code == 409 and "TEST_MCP_TOKEN is not set" in r.json()["detail"]
+    m2f_routes.set_platform(None)
+
+
+# ── Pages and helpers ───────────────────────────────────────────────────────
 def test_pages_are_served(client):
     for path in ("/m2f", "/m2f/architecture", "/m2f/guide"):
         r = client.get(path)

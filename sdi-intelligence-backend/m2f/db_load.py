@@ -89,6 +89,7 @@ def load_staging(conn, result: TrackerImport, imported_by: str | None = None) ->
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Load the account tracker into Monday2Friday staging.")
     ap.add_argument("workbook", nargs="?")
+    ap.add_argument("--workspace", default="boots-account-team", help="workspace whose tracker profile to use")
     ap.add_argument("--schema", action="store_true", help="create or update the m2f tables first")
     args = ap.parse_args(argv)
     if not args.schema and not args.workbook:
@@ -97,7 +98,9 @@ def main(argv=None):
     if args.schema:
         print(f"Applied {apply_schema(conn)} schema batches.")
     if args.workbook:
-        result = import_tracker(args.workbook)
+        from m2f.workspaces import load_registry
+        profile = load_registry().get(args.workspace).connector.get("profile")
+        result = import_tracker(args.workbook, profile)
         batch_id = load_staging(conn, result, imported_by=getpass.getuser())
         print(json.dumps({"batch_id": batch_id, **summarise(result)}, indent=2, default=str))
     return 0

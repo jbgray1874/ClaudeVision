@@ -1,5 +1,12 @@
 """
-Read the account director's tracker workbook into Monday2Friday records.
+Read a team's tracker workbook (projects down the rows, months across) into
+Monday2Friday records. Used by the excel_tracker connector.
+
+Nothing about any one team is written here: tab names, the status words on the
+colour legend, the totals sheet, sub-account labels and team-specific column
+names all come from a TrackerProfile, which a workspace definition supplies
+(see m2f/workspaces/*.json). With no profile, project tabs are found by their
+header and everything else is left unclassified rather than assumed.
 
 Nothing is guessed. Where the workbook does not say something unambiguously,
 the record keeps the raw value and an ImportIssue says what needs a decision.
@@ -10,13 +17,13 @@ the record keeps the raw value and an ImportIssue says what needs a decision.
     and legend colours are compared as the colour Excel shows (theme colours
     resolved through the workbook theme), so a theme green and the same RGB
     green are one status. A colour that is not on the legend stays unclassified.
-  * Sub-accounts (BUK, Sigma, BOPS, Hearingcare) come from the row ranges the
-    "Forcasting Total" sheet itself sums for each of them.
-  * reconcile() re-adds every monthly total the tracker reports and says where
-    our figure differs and why.
+  * Sub-accounts come from the row ranges the profile's totals sheet itself
+    sums for each sub-account label.
+  * reconcile() re-adds every monthly total the totals sheet reports and says
+    where our figure differs and why.
 
 Usage:
-  python -m m2f.tracker_import <tracker.xlsx> --out <folder>
+  python -m m2f.tracker_import <tracker.xlsx> [--workspace <id>] --out <folder>
 """
 from __future__ import annotations
 
@@ -36,8 +43,6 @@ import openpyxl
 from openpyxl.styles.colors import COLOR_INDEX
 from openpyxl.utils import column_index_from_string, get_column_letter, range_boundaries
 
-STATUSES = ("Risk", "TBC", "Confirmed", "Invoiced")
-
 MONTH_WORDS = {
     "JAN": 1, "JANUARY": 1, "FEB": 2, "FEBRUARY": 2, "MAR": 3, "MARCH": 3,
     "APR": 4, "APRIL": 4, "MAY": 5, "JUN": 6, "JUNE": 6, "JUL": 7, "JULY": 7,
@@ -46,43 +51,18 @@ MONTH_WORDS = {
 }
 _MONTH_LABEL = re.compile(r"([A-Za-z]+)\.?\s*(?:FY\s*(\d{2}))?")
 
-# A tab's "FY27" means calendar 2027 (Jan FY27 = January 2027). The tracker's
-# own "Forcasting Total" sheet labels Oct-Dec before "Jan FY26" as "FY 25",
-# and reconcile() checks every label against the columns its formulas read.
+# "FY27" is read as calendar 2027 (Jan FY27 = January 2027) unless a profile
+# says otherwise; reconcile() checks every totals-sheet label against the
+# columns its formulas read, so a wrong assumption shows up as a mismatch.
 FY_CENTURY = 2000
 
-LIVE_TABS = {
-    # normalised tab title: (review key prefix, segment, default account or None = use Client column)
-    "current -boots": ("BUK", "Boots UK", "Boots UK"),
-    "current opticians v2": ("BOP", "Boots Opticians", "Boots Opticians"),
-    "hearingcare": ("BHC", "Boots Hearingcare", "Boots Hearingcare"),
-    "beauty brands - projects": ("BTY", "Beauty", None),
-    "luxury brands - projects (2)": ("LUX", "Luxury", None),
-}
-ARCHIVE_TABS = {
-    "complete": "completed work, kept in the source workbook",
-    "didn't go ahead": "lost or cancelled work, kept in the source workbook",
-    "costs and po's": "cost build-ups, kept in the source workbook",
-}
-BRANDS_TAB = "brands - accounts"
-TOTALS_TAB = "forcasting total"
-
-BOOTS_GROUP = "Boots"
-SUB_ACCOUNT_LABELS = {
-    "BUK": "Boots UK",
-    "SIGMA": "Sigma",
-    "BOPS": "Boots Opticians",
-    "HEARINGCARE": "Boots Hearingcare",
-}
-
+# Column headers most SDI trackers share. A profile adds its own ("fields").
 FIELD_EXACT = {
     "project": "name", "pm": "pm", "am": "am", "client": "client",
     "dwg no.": "drawing", "sales order": "sales_order", "project code": "project_code",
-    "status": "stage_text", "contact": "contact", "next key steps": "next_step",
-    "sdi notes": "sdi_notes", "boots notes": "client_notes", "technial notes": "technical_notes",
-    "brief date": "brief_date", "job type": "job_type", "boots code": "client_code",
-    "boots unit codes": "client_unit_codes", "qty": "qty", "delivery date": "delivery_date",
-    "delivery details": "delivery_details", "margin %": "margin_pct",
+    "status": "stage_text", "contact": "contact", "next key steps": "next_step", "next step": "next_step",
+    "sdi notes": "sdi_notes", "brief date": "brief_date", "job type": "job_type", "qty": "qty",
+    "delivery date": "delivery_date", "delivery details": "delivery_details", "margin %": "margin_pct",
     "po": "po_ref", "po number": "po_ref", "po value": "po_value",
 }
 FIELD_PREFIX = (
@@ -96,6 +76,57 @@ FIELD_PREFIX = (
     ("inhouse / outsou", "sourcing"),
 )
 _AM_TODO = re.compile(r"^(?:\w+ )?to do$")
+
+
+@dataclass
+class TrackerProfile:
+    """Everything about one team's workbook. Built from a workspace's connector "profile"."""
+    status_words: tuple = ()          # legend words, e.g. ("Risk", "TBC", "Confirmed", "Invoiced")
+    name_header: str = "project"      # the column that names a project
+    tabs: list | None = None          # [{"sheet", "key", "segment", "account" | "account_from"}]; None = auto-detect
+    archive_sheets: dict = field(default_factory=dict)   # sheet -> why it is not imported
+    brands_sheet: str | None = None
+    brands_name_header: str = "brand"
+    totals_sheet: str | None = None
+    sub_accounts: dict = field(default_factory=dict)     # totals-sheet label -> account name
+    groups: dict = field(default_factory=dict)           # parent account -> [child accounts]
+    fields: dict = field(default_factory=dict)           # extra "header": "field" mappings
+    fy_century: int = FY_CENTURY
+
+    @classmethod
+    def from_dict(cls, d: dict | None) -> "TrackerProfile":
+        d = dict(d or {})
+        known = set(cls.__dataclass_fields__)
+        unknown = set(d) - known
+        if unknown:
+            raise ValueError(f"unknown tracker profile setting(s): {', '.join(sorted(unknown))}")
+        if "status_words" in d:
+            d["status_words"] = tuple(d["status_words"])
+        for tab in d.get("tabs") or []:
+            if "sheet" not in tab or "key" not in tab:
+                raise ValueError("every tab needs a 'sheet' and a 'key'")
+        return cls(**d)
+
+    def field_for(self, header) -> str | None:
+        h = norm(header)
+        extra = {norm(k): v for k, v in self.fields.items()}
+        if h in extra:
+            return extra[h]
+        if h in FIELD_EXACT:
+            return FIELD_EXACT[h]
+        for prefix, name in FIELD_PREFIX:
+            if h.startswith(prefix):
+                return name
+        if _AM_TODO.match(h):
+            return "am_todo"
+        return None
+
+    def parent_of(self, account: str) -> str | None:
+        return next((g for g, kids in self.groups.items() if account in kids), None)
+
+    def is_sheet(self, title: str, name: str | None) -> bool:
+        return bool(name) and norm(title) == norm(name)
+
 
 _MONEY = re.compile(r"^£?\s*-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -163,14 +194,14 @@ def norm(text) -> str:
     return re.sub(r"\s+", " ", str(text)).strip().lower()
 
 
-def parse_month_label(text) -> tuple[int, int | None] | None:
+def parse_month_label(text, century: int = FY_CENTURY) -> tuple[int, int | None] | None:
     """'JAN FY27' -> (1, 2027); 'OCT' -> (10, None); 'Oct FY 25' -> (10, 2025)."""
     if text is None:
         return None
     m = _MONTH_LABEL.fullmatch(str(text).strip())
     if not m or m.group(1).upper() not in MONTH_WORDS:
         return None
-    fy = FY_CENTURY + int(m.group(2)) if m.group(2) else None
+    fy = century + int(m.group(2)) if m.group(2) else None
     return MONTH_WORDS[m.group(1).upper()], fy
 
 
@@ -290,26 +321,19 @@ def _find_header_row(ws, key: str, scan: int = 6) -> int | None:
     return None
 
 
-def _field_for(header: str) -> str | None:
-    h = norm(header)
-    if h in FIELD_EXACT:
-        return FIELD_EXACT[h]
-    for prefix, name in FIELD_PREFIX:
-        if h.startswith(prefix):
-            return name
-    if _AM_TODO.match(h):
-        return "am_todo"
-    return None
-
-
 # ── Sub-account bands from the tracker's own totals sheet ───────────────────
-def sub_account_bands(wb_formulas, result: TrackerImport) -> dict[str, list[tuple[int, int, str]]]:
-    """{tab title: [(first_row, last_row, account)]} from 'Forcasting Total' label/total pairs."""
+def sub_account_bands(wb_formulas, result: TrackerImport, profile: TrackerProfile) -> dict[str, list[tuple[int, int, str]]]:
+    """{tab title: [(first_row, last_row, account)]} from the totals sheet's label/total pairs."""
     bands: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
-    totals = next((ws for ws in wb_formulas.worksheets if norm(ws.title) == TOTALS_TAB), None)
-    if totals is None:
-        result.issue("no_totals_sheet", "check", "No 'Forcasting Total' sheet, so sub-accounts cannot be derived.")
+    if not profile.totals_sheet:
         return bands
+    totals = next((ws for ws in wb_formulas.worksheets if profile.is_sheet(ws.title, profile.totals_sheet)), None)
+    if totals is None:
+        result.issue("no_totals_sheet", "check",
+                     f"No '{profile.totals_sheet}' sheet, so sub-accounts and totals cannot be checked.")
+        return bands
+    labels = {norm(k).upper(): v for k, v in profile.sub_accounts.items()}
+    TOTALS_TAB = totals.title
     for row in totals.iter_rows():
         for cell in row:
             m = _SINGLE_REF.match(str(cell.value)) if isinstance(cell.value, str) else None
@@ -317,7 +341,7 @@ def sub_account_bands(wb_formulas, result: TrackerImport) -> dict[str, list[tupl
                 continue
             label = next((totals.cell(cell.row, c).value for c in range(cell.column - 1, 0, -1)
                           if isinstance(totals.cell(cell.row, c).value, str)), None)
-            account = SUB_ACCOUNT_LABELS.get(norm(label).upper()) if label else None
+            account = labels.get(norm(label).upper()) if label else None
             if not account:
                 continue
             tab, col, r = m.group(1), m.group(2), int(m.group(3))
@@ -354,10 +378,13 @@ def sub_account_bands(wb_formulas, result: TrackerImport) -> dict[str, list[tupl
 
 
 # ── Live project tabs ───────────────────────────────────────────────────────
-def _read_project_tab(ws_v, ws_f, prefix, segment, default_account, bands, palette, result: TrackerImport):
-    header_row = _find_header_row(ws_v, "project")
+def _read_project_tab(ws_v, ws_f, rule: dict, bands, palette, result: TrackerImport, profile: TrackerProfile):
+    prefix, segment = rule["key"], rule.get("segment") or ws_v.title.strip()
+    default_account = None if rule.get("account_from") else (rule.get("account") or segment)
+    account_field = rule.get("account_from")
+    header_row = _find_header_row(ws_v, norm(profile.name_header))
     if header_row is None:
-        result.issue("no_header", "check", "Could not find a 'Project' column header.", tab=ws_v.title)
+        result.issue("no_header", "check", f"Could not find a '{profile.name_header}' column header.", tab=ws_v.title)
         return
 
     # Legend: status words above the header row, keyed by the colour Excel shows.
@@ -366,7 +393,7 @@ def _read_project_tab(ws_v, ws_f, prefix, segment, default_account, bands, palet
         for c in range(1, ws_v.max_column + 1):
             cell = ws_v.cell(r, c)
             word = norm(cell.value) if cell.value is not None else ""
-            status = next((s for s in STATUSES if s.lower() == word), None)
+            status = next((s for s in profile.status_words if s.lower() == word), None)
             if not status:
                 continue
             colour = shown_fill(cell, palette)
@@ -376,12 +403,13 @@ def _read_project_tab(ws_v, ws_f, prefix, segment, default_account, bands, palet
                              tab=ws_v.title, cell=cell.coordinate)
             legend[colour] = status
     if not legend:
-        result.issue("no_legend", "check", "No Risk/TBC/Confirmed/Invoiced legend above the headers.", tab=ws_v.title)
+        words = "/".join(profile.status_words) or "status"
+        result.issue("no_legend", "check", f"No {words} colour legend above the headers.", tab=ws_v.title)
 
     headers = {c: ws_v.cell(header_row, c).value for c in range(1, ws_v.max_column + 1)}
     month_cols = []
     for c, h in headers.items():
-        parsed = parse_month_label(h)
+        parsed = parse_month_label(h, profile.fy_century)
         if parsed:
             month_cols.append((c, parsed[0], parsed[1]))
     periods, problems = resolve_periods(month_cols)
@@ -392,7 +420,7 @@ def _read_project_tab(ws_v, ws_f, prefix, segment, default_account, bands, palet
                      "No month header has a year, so this tab's forecast cannot be dated.", tab=ws_v.title)
     month_set = {c for c, _, _ in month_cols}
 
-    name_col = next(c for c, h in headers.items() if h is not None and norm(h) == "project")
+    name_col = next(c for c, h in headers.items() if h is not None and norm(h) == norm(profile.name_header))
     unnamed_with_values, numeric_names = [], []
     for r in range(header_row + 1, ws_v.max_row + 1):
         name = ws_v.cell(r, name_col).value
@@ -413,7 +441,7 @@ def _read_project_tab(ws_v, ws_f, prefix, segment, default_account, bands, palet
             v = ws_v.cell(r, c).value
             if v is None or (isinstance(v, str) and not v.strip()):
                 continue
-            f = _field_for(h) if h is not None else None
+            f = profile.field_for(h) if h is not None else None
             if f:
                 fields[f] = _jsonable(v)
             else:
@@ -431,11 +459,11 @@ def _read_project_tab(ws_v, ws_f, prefix, segment, default_account, bands, palet
                                  f"Row {r} sits outside the rows the totals sheet assigns to a sub-account.",
                                  tab=ws_v.title, cell=f"A{r}", review_key=key)
         else:
-            account = str(fields.get("client", "")).strip()
+            account = str(fields.get(account_field, "")).strip()
             if not account:
                 account = segment
-                result.issue("no_client", "decision", "Brand project has no client.", tab=ws_v.title,
-                             cell=f"A{r}", review_key=key)
+                result.issue("no_client", "decision", f"Project has no {account_field}, so its account is unknown.",
+                             tab=ws_v.title, cell=f"A{r}", review_key=key)
 
         result.projects.append(Project(key, ws_v.title, r, hidden, segment, account, str(name).strip(), fields, extra))
 
@@ -482,20 +510,21 @@ def _read_project_tab(ws_v, ws_f, prefix, segment, default_account, bands, palet
 
 
 # ── Brands and accounts tab ─────────────────────────────────────────────────
-def _read_brands(ws, result: TrackerImport, include_sensitive: bool):
-    header_row = _find_header_row(ws, "brand")
+def _read_brands(ws, result: TrackerImport, include_sensitive: bool, profile: TrackerProfile):
+    key = norm(profile.brands_name_header)
+    header_row = _find_header_row(ws, key)
     if header_row is None:
-        result.issue("no_header", "check", "Could not find a 'Brand' column header.", tab=ws.title)
+        result.issue("no_header", "check", f"Could not find a '{profile.brands_name_header}' column header.", tab=ws.title)
         return
     headers = {c: norm(ws.cell(header_row, c).value) for c in range(1, ws.max_column + 1)
                if ws.cell(header_row, c).value is not None}
     for r in range(header_row + 1, ws.max_row + 1):
         row = {h: ws.cell(r, c).value for c, h in headers.items()}
-        if not row.get("brand") or not str(row["brand"]).strip():
+        if not row.get(key) or not str(row[key]).strip():
             continue
-        record = {"source_row": r, "brand": str(row["brand"]).strip()}
+        record = {"source_row": r, "brand": str(row[key]).strip()}
         for h, v in row.items():
-            if v is None or h == "brand":
+            if v is None or h == key:
                 continue
             if h.startswith("credit limit"):
                 record["has_credit_limit"] = True
@@ -533,12 +562,15 @@ def _collect_people(result: TrackerImport):
 
 
 # ── Reconciliation against the tracker's own monthly totals ─────────────────
-def reconcile(wb_values, wb_formulas, result: TrackerImport):
-    """Re-add every month total on 'Forcasting Total' from our forecast lines,
+def reconcile(wb_values, wb_formulas, result: TrackerImport, profile: TrackerProfile):
+    """Re-add every month total on the totals sheet from our forecast lines,
     and check each tab's monthly total row for values it leaves out."""
-    totals_f = next((ws for ws in wb_formulas.worksheets if norm(ws.title) == TOTALS_TAB), None)
+    if not profile.totals_sheet:
+        return
+    totals_f = next((ws for ws in wb_formulas.worksheets if profile.is_sheet(ws.title, profile.totals_sheet)), None)
     if totals_f is None:
         return
+    TOTALS_TAB = totals_f.title
     totals_v = wb_values[totals_f.title]
     sheets = {norm(ws.title): ws for ws in wb_formulas.worksheets}
 
@@ -565,7 +597,7 @@ def reconcile(wb_values, wb_formulas, result: TrackerImport):
             label_cell = totals_f.cell(trow, 1)
             if isinstance(label_cell.value, str) and norm(label_cell.value).startswith("total"):
                 break
-            label = parse_month_label(label_cell.value)
+            label = parse_month_label(label_cell.value, profile.fy_century)
             if not label or not label[1]:
                 continue
             label_text = str(label_cell.value).strip()
@@ -635,7 +667,39 @@ def reconcile(wb_values, wb_formulas, result: TrackerImport):
 
 
 # ── Entry point ─────────────────────────────────────────────────────────────
-def import_tracker(path: str | Path, include_sensitive: bool = False) -> TrackerImport:
+def _initials(title: str, taken: set) -> str:
+    base = (re.sub(r"[^A-Za-z0-9]", "", title).upper() or "TAB")[:3]
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}{n}", n + 1
+    taken.add(key)
+    return key
+
+
+def _tab_rules(wb_v, profile: TrackerProfile, result: TrackerImport) -> dict[str, dict]:
+    """{sheet title: tab rule} for every project tab, from the profile or found by header."""
+    special = {norm(x) for x in (profile.brands_sheet, profile.totals_sheet) if x}
+    special |= {norm(x) for x in profile.archive_sheets}
+    rules = {}
+    if profile.tabs is not None:
+        wanted = {norm(t["sheet"]): t for t in profile.tabs}
+        for ws in wb_v.worksheets:
+            if norm(ws.title) in wanted:
+                rules[ws.title] = wanted.pop(norm(ws.title))
+        for missing in wanted.values():
+            result.issue("tab_missing", "check", f"The workspace expects a '{missing['sheet']}' tab, which isn't in this workbook.")
+        return rules
+    taken: set = set()
+    for ws in wb_v.worksheets:
+        if norm(ws.title) not in special and _find_header_row(ws, norm(profile.name_header)):
+            rules[ws.title] = {"sheet": ws.title, "key": _initials(ws.title, taken), "segment": ws.title.strip()}
+    return rules
+
+
+def import_tracker(path: str | Path, profile: TrackerProfile | dict | None = None,
+                   include_sensitive: bool = False) -> TrackerImport:
+    if not isinstance(profile, TrackerProfile):
+        profile = TrackerProfile.from_dict(profile)
     path = Path(path)
     wb_v = openpyxl.load_workbook(path, data_only=True)
     wb_f = openpyxl.load_workbook(path, data_only=False)
@@ -643,31 +707,35 @@ def import_tracker(path: str | Path, include_sensitive: bool = False) -> Tracker
     result = TrackerImport(source=path.name)
     if not palette:
         result.issue("no_theme", "info", "Workbook has no theme, so theme colours cannot be resolved.")
-    bands = sub_account_bands(wb_f, result)
+    if not profile.status_words:
+        result.issue("no_status_words", "check",
+                     "The workspace names no legend status words, so every forecast cell stays unclassified.")
+    bands = sub_account_bands(wb_f, result, profile)
+    rules = _tab_rules(wb_v, profile, result)
+    archive = {norm(k): v for k, v in profile.archive_sheets.items()}
 
     for ws in wb_v.worksheets:
         t = norm(ws.title)
-        if t in LIVE_TABS:
-            prefix, segment, default_account = LIVE_TABS[t]
-            _read_project_tab(ws, wb_f[ws.title], prefix, segment, default_account, bands, palette, result)
-        elif t == BRANDS_TAB:
-            _read_brands(ws, result, include_sensitive)
-        elif t in ARCHIVE_TABS:
-            result.skipped_tabs[ws.title] = ARCHIVE_TABS[t]
-        elif t != TOTALS_TAB:
-            result.skipped_tabs[ws.title] = "not a recognised tracker tab"
-            result.issue("unknown_tab", "check", "Tab not recognised, so it was not imported.", tab=ws.title)
+        if ws.title in rules:
+            _read_project_tab(ws, wb_f[ws.title], rules[ws.title], bands, palette, result, profile)
+        elif profile.is_sheet(ws.title, profile.brands_sheet):
+            _read_brands(ws, result, include_sensitive, profile)
+        elif t in archive:
+            result.skipped_tabs[ws.title] = archive[t]
+        elif not profile.is_sheet(ws.title, profile.totals_sheet):
+            result.skipped_tabs[ws.title] = "not a project tab in this workspace"
+            if profile.tabs is not None:
+                result.issue("unknown_tab", "check", "Tab not recognised, so it was not imported.", tab=ws.title)
 
     accounts = {}
     for p in result.projects:
-        parent = BOOTS_GROUP if p.account in SUB_ACCOUNT_LABELS.values() else None
-        accounts.setdefault(p.account, {"name": p.account, "parent": parent, "segment": p.segment})
-    if any(a["parent"] == BOOTS_GROUP for a in accounts.values()):
-        accounts[BOOTS_GROUP] = {"name": BOOTS_GROUP, "parent": None, "segment": "Boots"}
+        accounts.setdefault(p.account, {"name": p.account, "parent": profile.parent_of(p.account), "segment": p.segment})
+    for parent in {a["parent"] for a in accounts.values() if a["parent"]}:
+        accounts.setdefault(parent, {"name": parent, "parent": None, "segment": parent})
     result.accounts = sorted(accounts.values(), key=lambda a: (a["parent"] or "", a["name"]))
 
     _collect_people(result)
-    reconcile(wb_v, wb_f, result)
+    reconcile(wb_v, wb_f, result, profile)
     return result
 
 
@@ -714,10 +782,18 @@ def write_outputs(result: TrackerImport, out: Path) -> dict:
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Import the account tracker into Monday2Friday records.")
     ap.add_argument("workbook")
+    ap.add_argument("--workspace", help="workspace id whose excel_tracker profile to use")
+    ap.add_argument("--profile", help="path to a JSON tracker profile")
     ap.add_argument("--out", default="output/m2f")
     ap.add_argument("--include-sensitive", action="store_true", help="also export credit limits")
     args = ap.parse_args(argv)
-    result = import_tracker(args.workbook, include_sensitive=args.include_sensitive)
+    profile = None
+    if args.profile:
+        profile = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+    elif args.workspace:
+        from m2f.workspaces import load_registry
+        profile = load_registry().get(args.workspace).connector.get("profile")
+    result = import_tracker(args.workbook, profile, include_sensitive=args.include_sensitive)
     summary = write_outputs(result, Path(args.out))
     print(json.dumps(summary, indent=2))
     return 0

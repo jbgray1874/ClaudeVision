@@ -1,14 +1,18 @@
 """
-Monday2Friday workspace: the live picture the screens read.
+Monday2Friday runtime: one Workspace per team, built from its definition.
 
-During the pilot the account tracker stays the source of truth: the workspace
-re-reads it whenever the file changes, so people keep working in Excel while
-they test. What the tracker cannot hold lives in a small pilot store (SQLite):
-forecast freezes, movement notes, variations, Kayleigh's answers to the open
-questions, and who owns which account.
+A Workspace reads its source through a connector (see m2f/connectors) and
+re-reads it whenever the connector's fingerprint changes, so a team keeps
+working in its own system while the screens stay current. What the source can't
+hold lives in the workspace's own pilot store (SQLite): forecast freezes,
+movement notes, variations, answers to the open questions, and owners.
 
-Projects are identified by tab and name, never by row, because rows shift
-whenever someone inserts one.
+Nothing here knows about any one team. Status names, which statuses count as
+at risk, the open questions and their evidence, and the roadmap all come from
+the workspace definition (m2f/workspaces/*.json).
+
+Projects are identified by source key prefix and name, never by row, because
+rows shift whenever someone inserts one.
 """
 from __future__ import annotations
 
@@ -20,12 +24,14 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from m2f.tracker_import import STATUSES, TrackerImport, import_tracker, norm, summarise
+from m2f import connectors
+from m2f.connectors import ConnectorError
+from m2f.tracker_import import TrackerImport, norm, summarise
+from m2f.workspaces import Registry, WorkspaceDef, load_registry
 
 ZERO = Decimal("0")
 MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-STATUS_ORDER = list(STATUSES) + ["Unclassified"]
-PROPOSED_LABELS = {"Invoiced": "Invoiced", "Confirmed": "PO received", "TBC": "Awaiting PO", "Risk": "At risk"}
+UNCLASSIFIED = "Unclassified"
 
 PILOT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS freeze (
@@ -100,49 +106,43 @@ class PilotStore:
 
 
 class Workspace:
-    def __init__(self, tracker_path: str | Path | None, data_dir: str | Path):
-        self.data_dir = Path(data_dir)
-        self.tracker_path = Path(tracker_path) if tracker_path else None
+    def __init__(self, definition: WorkspaceDef, data_root: str | Path):
+        self.definition = definition
+        self.data_dir = Path(data_root) / definition.id
+        self.connector = connectors.create(definition.connector, self.data_dir)
         self.store = PilotStore(self.data_dir / "m2f_pilot.sqlite")
         self._lock = threading.Lock()
-        self._mtime = None
+        self._fingerprint = None
         self.result: TrackerImport | None = None
         self.loaded_at: str | None = None
         self.error: str | None = None
         self.projects: dict[str, dict] = {}
         self.lines: list[dict] = []
+        self.issue_count: Counter = Counter()
 
-    # ── Loading the tracker ─────────────────────────────────────────────────
-    def uploaded_path(self) -> Path:
-        return self.data_dir / "uploaded_tracker.xlsx"
-
-    def source_path(self) -> Path | None:
-        """The configured tracker, or the most recently uploaded copy if newer."""
-        candidates = [p for p in (self.tracker_path, self.uploaded_path()) if p and p.exists()]
-        return max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
-
+    # ── Loading the source ──────────────────────────────────────────────────
     def refresh(self, force: bool = False) -> None:
-        path = self.source_path()
-        if path is None:
-            self.error = "No tracker yet: set M2F_TRACKER_PATH or load one from Settings."
+        try:
+            fingerprint = self.connector.fingerprint()
+        except ConnectorError as exc:
+            self.error = str(exc)
             return
-        mtime = path.stat().st_mtime
         with self._lock:
-            if not force and self.result is not None and (path, mtime) == self._mtime:
+            if not force and self.result is not None and fingerprint == self._fingerprint:
                 return
             try:
-                result = import_tracker(path)
-            except Exception as exc:  # noqa: BLE001 - shown on the status panel
-                self.error = f"Could not read {path.name}: {exc}"
+                result = self.connector.load()
+            except ConnectorError as exc:
+                self.error = str(exc)
                 return
             self._index(result)
-            self.result, self._mtime, self.loaded_at, self.error = result, (path, mtime), now(), None
+            self.result, self._fingerprint, self.loaded_at, self.error = result, fingerprint, now(), None
 
     def save_upload(self, data: bytes) -> None:
-        if not data.startswith(b"PK"):
-            raise ValueError("That file is not an .xlsx workbook.")
-        self.uploaded_path().parent.mkdir(parents=True, exist_ok=True)
-        self.uploaded_path().write_bytes(data)
+        try:
+            self.connector.save_upload(data)
+        except ConnectorError as exc:
+            raise ValueError(str(exc)) from exc
         self.refresh(force=True)
 
     def _index(self, result: TrackerImport) -> None:
@@ -245,18 +245,32 @@ class Workspace:
         return sorted(found.values(), key=lambda x: x["name"].lower())
 
     # ── Status labels follow Kayleigh's answer on the status mapping ─────────
+    def status_order(self) -> list[str]:
+        """The workspace's statuses in display order, then any others the source used, then Unclassified."""
+        order = list(self.definition.statuses.get("order") or getattr(getattr(self.connector, "profile", None), "status_words", ()) or [])
+        seen = sorted({l["status"] for l in self.lines if l["status"]} - set(order))
+        return order + seen + [UNCLASSIFIED]
+
+    def risk_statuses(self) -> set[str]:
+        return set(self.definition.statuses.get("risk") or [])
+
     def status_labels(self) -> dict[str, str]:
-        d = self.decisions_recorded().get("status_mapping")
-        labels = dict(PROPOSED_LABELS) if d and d.get("choice") == "yes" else {s: s for s in STATUSES}
-        labels["Unclassified"] = "Unclassified"
+        """Status names as the boards show them. A workspace can propose new names that
+        switch on once its owner answers the named question "yes"."""
+        cfg = self.definition.statuses
+        labels = {s: s for s in self.status_order()}
+        qid = cfg.get("labels_question")
+        d = self.decisions_recorded().get(qid) if qid else None
+        if d and d.get("choice") == "yes":
+            labels.update(cfg.get("labels_if_yes") or {})
         return labels
 
     # ── Forecast figures ────────────────────────────────────────────────────
     def _bucket(self, lines) -> dict:
-        by_status = {s: ZERO for s in STATUS_ORDER}
+        by_status = {s: ZERO for s in self.status_order()}
         for line in lines:
             if line["amount"] is not None:
-                by_status[line["status"] or "Unclassified"] += line["amount"]
+                by_status[line["status"] or UNCLASSIFIED] = by_status.get(line["status"] or UNCLASSIFIED, ZERO) + line["amount"]
         return {"total": money(sum(by_status.values(), ZERO)),
                 "by_status": {s: money(v) for s, v in by_status.items()}}
 
@@ -295,9 +309,10 @@ class Workspace:
 
     def at_risk(self, lines: list[dict], per: dict, limit: int = 12) -> list[dict]:
         a = self.assignments()
+        risky = self.risk_statuses()
         risk = defaultdict(lambda: defaultdict(Decimal))
         for line in lines:
-            if line["status"] == "Risk" and line["amount"] and line["period"] in (per["this"], per["next"]):
+            if line["status"] in risky and line["amount"] and line["period"] in (per["this"], per["next"]):
                 risk[line["pid"]][line["period"]] += line["amount"]
         out = []
         for pid, by_period in risk.items():
@@ -378,7 +393,7 @@ class Workspace:
 
     # ── Forecast freeze and the weekly review ───────────────────────────────
     def freeze(self, label: str, by: str | None) -> dict:
-        source = self.source_path().name if self.source_path() else None
+        source = self.connector.describe().get("source")
         fid = self.store.write("INSERT INTO freeze (label, frozen_at, frozen_by, source) VALUES (?, ?, ?, ?)",
                                (label.strip() or f"Freeze {date.today():%d %b %Y}", now(), by, source))
         grouped = defaultdict(lambda: [ZERO, None])
@@ -499,8 +514,11 @@ class Workspace:
         return {d["question_id"]: d for d in self.store.query("SELECT * FROM decision")}
 
     def record_decision(self, qid: str, choice: str | None, answer: str | None, by: str | None) -> None:
-        if qid not in {q["id"] for q in QUESTIONS}:
+        q = next((q for q in self.definition.questions if q["id"] == qid), None)
+        if q is None:
             raise KeyError(qid)
+        if choice and q.get("choices") and choice not in q["choices"]:
+            raise ValueError(f"choice must be one of {', '.join(q['choices'])}")
         self.store.write("INSERT INTO decision (question_id, choice, answer, decided_by, decided_at) VALUES "
                          "(?, ?, ?, ?, ?) ON CONFLICT(question_id) DO UPDATE SET choice = excluded.choice, "
                          "answer = excluded.answer, decided_by = excluded.decided_by, decided_at = excluded.decided_at",
@@ -508,58 +526,72 @@ class Workspace:
 
     def questions(self) -> list[dict]:
         recorded = self.decisions_recorded()
-        evidence = self._evidence()
-        return [{**q, "evidence": evidence.get(q["id"], []), "decision": recorded.get(q["id"])} for q in QUESTIONS]
+        out = []
+        for q in self.definition.questions:
+            evidence = [line for spec in q.get("evidence") or [] for line in self._evidence(spec)]
+            out.append({**{k: v for k, v in q.items() if k != "evidence"}, "evidence": evidence,
+                        "decision": recorded.get(q["id"])})
+        return out
 
-    def _evidence(self) -> dict[str, list[str]]:
-        r = self.result
-        issues = defaultdict(list)
-        for i in r.issues:
-            issues[i.code].append(i)
-        by_status = defaultdict(Decimal)
-        for line in self.lines:
-            if line["amount"] is not None:
-                by_status[line["status"] or "Unclassified"] += line["amount"]
-        hidden = [p for p in self.projects.values() if p["hidden"]]
-        hidden_value = sum((l["amount"] for l in self.lines if l["amount"] and self.projects[l["pid"]]["hidden"]), ZERO)
-        with_am = sum(1 for p in self.projects.values() if p["am_raw"])
-        people = {p["key"]: p for p in r.people}
-        unclassified = defaultdict(lambda: [0, ZERO, set()])
-        for line in self.lines:
-            if line["status"] is None and line["amount"] is not None:
-                u = unclassified[line["fill"]]
-                u[0] += 1
-                u[1] += line["amount"]
-                u[2].add(self.projects[line["pid"]]["tab"])
-        return {
-            "status_mapping": [f"{s}: £{by_status[s]:,.2f}" for s in STATUS_ORDER if by_status.get(s)],
-            "hidden_rows": [f"{len(hidden)} of {len(self.projects)} projects are hidden in the tracker.",
-                            f"They carry £{hidden_value:,.2f} of forecast across all months."],
-            "am_ownership": [f"Only {with_am} of {len(self.projects)} projects name an AM."]
-                            + [f"'{k.upper()}' appears as {', '.join(v['roles'])} on {v['projects']} projects."
-                               for k, v in people.items() if len(k) <= 3],
-            "chloe": [f"'{p['key'].title()}' is named as {', '.join(p['roles'])} on {p['projects']} projects."
-                      for p in r.people if p["key"].startswith("chloe")],
-            "fy27_budget": [i.message for i in issues["account_total_misses_months"]],
-            "outside_totals": [i.message for i in issues["value_outside_total"]],
-            "numeric_names": [i.message for i in issues["name_is_number"]],
-            "unclassified_colours": [f"#{fill}: {n} cells, £{amt:,.2f} ({', '.join(sorted(tabs))})"
-                                     for fill, (n, amt, tabs) in sorted(unclassified.items(), key=lambda kv: -kv[1][1])],
-            "unreadable_amounts": [f"{i.tab.strip()} {i.cell}: {i.message}" for i in issues["amount_unreadable"]]
-                                  + [f"{i.tab.strip()} {i.cell}: {i.message}" for i in issues["amount_typed_as_text"]],
-            "sub_accounts": [f"{len(issues['sub_account_unconfirmed'])} Boots rows sit outside the BUK and Sigma ranges: "
-                             + ", ".join(i.cell for i in issues["sub_account_unconfirmed"])] if issues["sub_account_unconfirmed"] else [],
-        }
+    def _evidence(self, spec: dict) -> list[str]:
+        """What the source shows, for one evidence spec in a workspace question."""
+        kind, r = spec["type"], self.result
+        if kind == "status_totals":
+            by_status = defaultdict(Decimal)
+            for line in self.lines:
+                if line["amount"] is not None:
+                    by_status[line["status"] or UNCLASSIFIED] += line["amount"]
+            return [f"{s}: £{by_status[s]:,.2f}" for s in self.status_order() if by_status.get(s)]
+        if kind == "unclassified_colours":
+            groups = defaultdict(lambda: [0, ZERO, set()])
+            for line in self.lines:
+                if line["status"] is None and line["amount"] is not None:
+                    g = groups[line["fill"]]
+                    g[0] += 1
+                    g[1] += line["amount"]
+                    g[2].add(self.projects[line["pid"]]["tab"])
+            return [f"#{fill}: {n} cells, £{amt:,.2f} ({', '.join(sorted(tabs))})" if fill != "none"
+                    else f"No colour: {n} cells, £{amt:,.2f} ({', '.join(sorted(tabs))})"
+                    for fill, (n, amt, tabs) in sorted(groups.items(), key=lambda kv: -kv[1][1])]
+        if kind == "hidden_rows":
+            hidden = [p for p in self.projects.values() if p["hidden"]]
+            value = sum((l["amount"] for l in self.lines if l["amount"] and self.projects[l["pid"]]["hidden"]), ZERO)
+            return [f"{len(hidden)} of {len(self.projects)} projects are hidden in the source.",
+                    f"They carry £{value:,.2f} of forecast across all months."]
+        if kind == "owner_coverage":
+            with_am = sum(1 for p in self.projects.values() if p["am_raw"])
+            return [f"Only {with_am} of {len(self.projects)} projects name an AM." if with_am < len(self.projects)
+                    else "Every project names an AM."] + [
+                f"'{p['key'].upper()}' appears as {', '.join(p['roles'])} on {p['projects']} projects."
+                for p in r.people if len(p["key"]) <= 3]
+        if kind == "people":
+            match = norm(spec.get("match", ""))
+            return [f"'{p['key'].title()}' is named as {', '.join(p['roles'])} on {p['projects']} projects."
+                    for p in r.people if match and p["key"].startswith(match)]
+        codes = set(spec.get("codes") or [])
+        hits = [i for i in r.issues if i.code in codes]
+        if kind == "issue_cells":
+            return [f"{len(hits)} rows: " + ", ".join(f"{i.tab.strip()} {i.cell}" for i in hits)] if hits else []
+        return [f"{i.tab.strip()} {i.cell}: {i.message}" if spec.get("with_cell") else i.message for i in hits]
+
+    def roadmap(self) -> list[dict]:
+        return self.definition.roadmap
+
+    def manifest(self, user: dict) -> dict:
+        """What the page needs to draw this workspace for this person."""
+        d = self.definition
+        open_q = sum(1 for q in self.questions() if not q["decision"]) if self.ready() else None
+        return {**d.summary(), "modules": d.module_list(), "is_admin": d.is_admin(user),
+                "open_questions": open_q, "has_questions": bool(d.questions),
+                "upload_allowed": self.connector.supports_upload}
 
     # ── Status for the settings panel ───────────────────────────────────────
     def status(self) -> dict:
         self.refresh()
-        path = self.source_path()
         return {
+            "workspace": self.definition.summary(),
             "ready": self.result is not None, "error": self.error, "loaded_at": self.loaded_at,
-            "source": path.name if path else None,
-            "source_kind": None if not path else ("uploaded" if path == self.uploaded_path() else "configured"),
-            "source_modified": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds") if path else None,
+            **self.connector.describe(),
             "summary": summarise(self.result) if self.result else None,
             "reconciliation": self.result.reconciliation if self.result else [],
             "store": str(self.store.path), "freezes": len(self.freezes()),
@@ -587,41 +619,27 @@ def describe(changes: list[dict]) -> str:
     return "; ".join(parts)
 
 
-QUESTIONS = [
-    {"id": "status_mapping", "topic": "Forecast status",
-     "question": "Does Confirmed mean PO received, and TBC mean Awaiting PO?",
-     "why": "Your dashboards split each month into Invoiced, PO received, Awaiting PO and At risk. "
-            "The tracker's colours say Invoiced, Confirmed, TBC and Risk.",
-     "choices": ["yes", "no"]},
-    {"id": "unclassified_colours", "topic": "Forecast status",
-     "question": "What do the colours that aren't on the legend mean?",
-     "why": "These forecast cells have a colour the tab's legend doesn't list, so they count as Unclassified."},
-    {"id": "hidden_rows", "topic": "Projects",
-     "question": "Which hidden rows are archive, and which are still live?",
-     "why": "Hidden rows still count in the tracker's totals. Live projects appear in the AM and PM workspaces."},
-    {"id": "am_ownership", "topic": "People",
-     "question": "Who owns each account, and who are the initials in the PM and AM columns?",
-     "why": "The AM workspace, morning brief, capacity and cover all start from who owns what. "
-            "Owners can be set in Settings once agreed."},
-    {"id": "chloe", "topic": "People",
-     "question": "Is the Chloe in the PM column the Beauty AM, or a different person?",
-     "why": "One name in two roles changes both the PM overview and the AM workspace."},
-    {"id": "fy27_budget", "topic": "Budget",
-     "question": "Which FY27 budget is right: the monthly plan on the Forcasting Total sheet, or the split by account?",
-     "why": "The dashboard compares forecast with budget, and the tracker's FY27 account totals don't add up."},
-    {"id": "outside_totals", "topic": "Totals",
-     "question": "Should these values count? They sit outside the range their tab's total adds up.",
-     "why": "Including or excluding them changes the monthly totals."},
-    {"id": "numeric_names", "topic": "Projects",
-     "question": "What should the Sigma lines be called? They are named only by an order number.",
-     "why": "People need to recognise a project on the boards and in their morning brief."},
-    {"id": "sub_accounts", "topic": "Accounts",
-     "question": "Are these Boots rows Boots UK or Sigma?",
-     "why": "They sit outside the row ranges the totals sheet uses for each."},
-    {"id": "unreadable_amounts", "topic": "Totals",
-     "question": "What are these amounts meant to be?",
-     "why": "They are typed as text, so either the tracker's totals leave them out or they can't be read at all."},
-    {"id": "credit_limits", "topic": "Accounts",
-     "question": "Can credit limits come live from Sage X3 instead of being copied across?",
-     "why": "They'd stay current, and only people with access to Sage would see them.", "choices": ["yes", "no"]},
-]
+class Platform:
+    """Every team's workspace, built lazily from the registry of definitions."""
+
+    def __init__(self, data_root: str | Path, registry: Registry | None = None):
+        self.data_root = Path(data_root)
+        self.registry = registry or load_registry()
+        self._workspaces: dict[str, Workspace] = {}
+        self._lock = threading.Lock()
+
+    def workspace(self, wid: str) -> Workspace:
+        definition = self.registry.get(wid)            # KeyError for an unknown id
+        with self._lock:
+            ws = self._workspaces.get(wid)
+            if ws is None or ws.definition is not definition:
+                ws = Workspace(definition, self.data_root)
+                self._workspaces[wid] = ws
+            return ws
+
+    def reload(self) -> dict:
+        self.registry.reload()
+        with self._lock:
+            self._workspaces = {k: v for k, v in self._workspaces.items()
+                                if self.registry.workspaces.get(k) is v.definition}
+        return {"workspaces": sorted(self.registry.workspaces), "errors": self.registry.errors}
