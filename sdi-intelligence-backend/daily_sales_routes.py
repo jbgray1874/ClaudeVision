@@ -11,7 +11,7 @@ Mount in app.py (add_live_orders_to_portal.py does it, next to Estimate -> X3):
 FINANCE ONLY. The report shows sales by customer and the estimated customer rebates (finance only). The portal has one
 shared key and no per-person sign-in, so every endpoint that returns figures also needs the Finance passcode in the
 X-SDI-Finance header. The server keeps only a salted PBKDF2 hash of it (DAILY_SALES_PASS_HASH in .env, written by
-add_live_orders_to_portal.py --finance-passcode, which reads the passcode from the clipboard). With no passcode set up,
+add_live_orders_to_portal.py --finance-passcode, which asks for it, hidden, twice). With no passcode set up,
 the data endpoints refuse. Five wrong passcodes in a row lock them for a minute.
 
 Nothing here writes to Access or Sage X3: daily_sales.py reads Access read-only (SDI_SQL_CONN, ApplicationIntent=

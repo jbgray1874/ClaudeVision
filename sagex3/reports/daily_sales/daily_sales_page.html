@@ -156,7 +156,7 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
   <b>Where are the reports kept?</b> On the portal server, with the dropped-in spreadsheets, behind the passcode - not on a shared drive, because of the rebates.</p>
   <h3>Setting it up (James, on the server)</h3>
   <ol><li>The portal installer adds this page, its menu item and its settings: <code>add_live_orders_to_portal.py --apply</code>.</li>
-    <li>The Finance passcode: copy it, then run the installer with <code>--finance-passcode</code>; it reads the clipboard and stores only a hash in the portal's .env. Restart the SDIIntelligence service.</li>
+    <li>The Finance passcode: run the installer with <code>--finance-passcode</code>; it asks for the passcode twice (nothing shows as you type) and stores only a hash in the portal's .env. Restart the SDIIntelligence service.</li>
     <li>The Access build needs the read-only SQL Server connection (SDI_SQL_CONN) and pyodbc in the portal's Python.</li>
     <li>Drop today's spreadsheet and press <b>Take its forecast, rebates and budget</b> once, so the report has its settings.</li></ol>
   <p class="muted">How it is built, and how it connects to Access and Sage X3: <a class="lk" data-arch>🏗 System architecture</a>.</p>

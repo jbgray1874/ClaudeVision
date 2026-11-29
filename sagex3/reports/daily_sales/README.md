@@ -129,7 +129,7 @@ Daily Sales.
 passcode**:
 - The page asks for it and keeps it only in that browser tab.
 - The server keeps only a salted PBKDF2 hash, `DAILY_SALES_PASS_HASH`, written by
-  `add_live_orders_to_portal.py --finance-passcode` from the clipboard.
+  `add_live_orders_to_portal.py --finance-passcode`, which asks for it (typed twice, hidden).
 - Five wrong tries lock it for a minute.
 - Reports and the dropped-in spreadsheets stay on the server (`DS_RUNS`), not on a shared drive.
 

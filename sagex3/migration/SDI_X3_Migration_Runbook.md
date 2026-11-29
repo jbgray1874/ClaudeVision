@@ -5461,3 +5461,7 @@ James: "a system architecture behind a button on each of the estimating and live
   4. optionally `--sql-connection`;
   5. restart SDIIntelligence (route code and `.env` changed);
   6. on the page: drop the spreadsheet, **Take its forecast, rebates and budget**, then **Build**.
+- **29 Nov, later – the Finance passcode is now typed at a prompt.** James found the clipboard step confusing ("means nothing"). He also typed his first choice straight onto the command line, where PowerShell rejected it but kept it in its history.
+  - `--finance-passcode` now asks for the passcode twice, hidden, as a Windows password box does. It refuses a mismatch or fewer than 8 characters, then stores only the hash.
+  - The first passcode must not be used: it is in the server's PowerShell history.
+  - `--sql-connection` still reads the clipboard, because connection strings are long.

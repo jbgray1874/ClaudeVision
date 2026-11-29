@@ -4,8 +4,8 @@ X3 added the same evening; Daily Sales & Invoice Report 29 Nov).
     python add_live_orders_to_portal.py                        # PREVIEW: shows what it would change, changes nothing
     python add_live_orders_to_portal.py --apply                # makes the changes (backs up first)
     python add_live_orders_to_portal.py --target <backend folder> --runs <SDI_X3_runs folder>
-    python add_live_orders_to_portal.py --finance-passcode    # Daily Sales: copy the passcode first; it is read from
-                                                              # the clipboard, only a hash is stored, clipboard cleared
+    python add_live_orders_to_portal.py --finance-passcode    # Daily Sales: it ASKS for the passcode (typed twice,
+                                                              # nothing shows on screen); only a hash is stored
     python add_live_orders_to_portal.py --sql-connection      # Daily Sales' Access build: copy the read-only SQL
                                                               # Server connection string first (from the clipboard)
 
@@ -207,15 +207,24 @@ def _clipboard(clear=False):
 
 
 def set_secret(env, what):
-    """--finance-passcode: a salted PBKDF2 hash of the clipboard into DAILY_SALES_PASS_HASH (never the passcode).
+    """--finance-passcode: asks for the passcode (typed twice, hidden - like a Windows password box; 29 Nov, James found
+    the clipboard confusing) and writes a salted PBKDF2 hash into DAILY_SALES_PASS_HASH (never the passcode).
     --sql-connection: the clipboard into SDI_SQL_CONN (read-only intent added if missing). .env backed up first."""
+    import getpass
     import hashlib
     import os
-    value = _clipboard()
     if what == "passcode":
-        if len(value) < 8 or "\n" in value:
-            sys.exit("Copy the Finance passcode first (at least 8 characters, one line), then run this again. "
-                     "Nothing was changed.")
+        print("Choose the Finance passcode for the Daily Sales page: at least 8 characters. Nothing shows on the screen "
+              "as you type - that's normal. Press Enter after it.")
+        value = getpass.getpass("Type the Finance passcode: ").strip()
+        again = getpass.getpass("Type it again: ").strip()
+        if value != again:
+            sys.exit("The two didn't match - nothing was changed. Run the same command again.")
+        if len(value) < 8:
+            sys.exit("At least 8 characters, please - nothing was changed. Run the same command again.")
+    else:
+        value = _clipboard()
+    if what == "passcode":
         salt, rounds = os.urandom(16), 200000
         digest = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), salt, rounds).hex()
         line = f"DAILY_SALES_PASS_HASH=pbkdf2${rounds}${salt.hex()}${digest}"
@@ -236,9 +245,10 @@ def set_secret(env, what):
     else:
         e = e + ("" if e.endswith("\n") or not e else "\n") + f"# -- Daily Sales (add_live_orders_to_portal.py) --\n{line}\n"
     env.write_text(e, encoding="utf-8")
-    _clipboard(clear=True)
-    print(f"Stored {said} in {env} (backup .env.bak-{stamp}); the clipboard is cleared. "
-          f"Restart the SDIIntelligence service so the portal reads it.")
+    if what != "passcode":
+        _clipboard(clear=True)
+    print(f"Stored {said} in {env} (backup .env.bak-{stamp})" + ("" if what == "passcode" else "; the clipboard is cleared")
+          + ". Restart the SDIIntelligence service so the portal reads it.")
 
 
 def main():
@@ -264,8 +274,8 @@ def main():
     ap.add_argument("--ds-config", default=r"C:\ProgramData\SDI\daily_sales.json",
                     help="Daily Sales' private settings: report lines, forecast, rebates, budget (finance only)")
     ap.add_argument("--finance-passcode", action="store_true",
-                    help="Daily Sales: store the Finance passcode - copy it first; read from the clipboard, only a "
-                         "hash is written to .env, then the clipboard is cleared")
+                    help="Daily Sales: store the Finance passcode - it asks for it (typed twice, hidden); only a hash "
+                         "is written to .env")
     ap.add_argument("--sql-connection", action="store_true",
                     help="Daily Sales: store the read-only SQL Server connection string (SDI_SQL_CONN) - copy it "
                          "first; read from the clipboard")
