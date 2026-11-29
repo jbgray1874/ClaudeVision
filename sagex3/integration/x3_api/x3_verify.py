@@ -10,6 +10,9 @@ the same connections the portal uses. Nothing here writes anything to X3.
     python x3_verify.py part <PART> [--env uat]
         What X3 holds for one part now: the product, its product-sites, its BOM lines, its route operations.
     python x3_verify.py files <part code | folder | .txt files> [--env uat]
+    python x3_verify.py stock <PART> [<PART> ...] [--env uat]
+        X3's stock for these parts by site and status (in stock / allocated / available), and whether Live Orders can
+        match the stock to the part code - for "why is this works order RED?".
         For an estimate's load files (an Estimate run or saved folder, or the .txt files themselves): is each of the
         product, BOM and route in X3, and is it the same as the file? - "loaded / already there / different / missing".
 
@@ -175,6 +178,63 @@ def latest_saved(code, env):
     return None, 0
 
 
+STOCK_SELS = ["stockSite { code } product { code _id } lot location { code } status { code } quantityInStockUnit "
+              "allocatedQuantity availableQuantity",
+              "stockSite { code } product { _id } lot location { code } status { code } quantityInStockUnit "
+              "allocatedQuantity availableQuantity"]
+
+
+def stock(a):
+    """29 Nov ("most orders red"): what X3's stock holds for these parts - and whether Live Orders can match it.
+    Live Orders keeps status A (or blank) and needs the stock's part code to equal the code on the BOM / order lines."""
+    c = x3_load.guard(x3_api.for_env(x3_load.load_conf(), a.env))
+    print(f"Sage X3 stock ({x3_api.ENVS[a.env]['label']}) - read-only\n")
+    worst = 0
+    for code in a.parts:
+        rows, sel_used = None, None
+        for sel in STOCK_SELS:
+            rows = _rows(c, ["x3StockData", "stock"], ["{{product: {{code: '{c}'}}}}", "{{product: '{c}'}}",
+                                                      "{{product: {{_id: '{c}'}}}}"], sel, code)
+            if rows is not None:
+                sel_used = sel
+                break
+        if rows is None:
+            print(f"{code}: couldn't read X3's stock")
+            worst = 2
+            continue
+        has_code = "code _id" in sel_used
+        # X3 filtered on the part, so the rows are its stock; where the part code itself can be read, check it
+        mine = [r for r in rows if (r.get("product") or {}).get("code") == code] if has_code else rows
+        if not mine:
+            print(f"{code}: NO STOCK in X3" + (f" ({len(rows)} line(s) came back for other parts)" if rows else ""))
+            worst = max(worst, 1)
+            continue
+        tot = {}
+        for r in mine:
+            k = ((r.get("stockSite") or {}).get("code"), (r.get("status") or {}).get("code"))
+            q = tot.setdefault(k, [0.0, 0.0, 0.0, 0])
+            for i, f in enumerate(("quantityInStockUnit", "allocatedQuantity", "availableQuantity")):
+                try:
+                    q[i] += float(r.get(f) or 0)
+                except (TypeError, ValueError):
+                    pass
+            q[3] += 1
+        ids = sorted({(r.get("product") or {}).get("_id") for r in mine} - {None})
+        codes = sorted({(r.get("product") or {}).get("code") for r in mine} - {None})
+        match = (code in codes) if has_code else (code in ids)
+        print(f"{code}: {len(mine)} stock line(s). Part code as X3 sends it: "
+              + (f"code {', '.join(codes)}; " if has_code else "(code not readable here) ")
+              + f"internal id {', '.join(map(str, ids)) or '-'} -> Live Orders "
+              + ("CAN match it" if match else "CAN'T match it (it would see 0 stock)"))
+        for (site, sta), (q, al, av, n) in sorted(tot.items(), key=lambda x: str(x[0])):
+            kept = sta in ("A", "", None)
+            print(f"     site {site}  status {sta or '-'}: {q:g} in stock, {al:g} allocated, {av:g} available ({n} line(s))"
+                  + ("" if kept else "  <- not status A: Live Orders doesn't count it"))
+        worst = max(worst, 0 if match else 1)
+    print("\nNothing was sent to X3.")
+    return worst
+
+
 def _find_files(items, env="uat"):
     """{template: path} from a folder (an Estimate run / saved folder), the .txt files themselves, or a part code
     (then the newest saved folder for it in SageEstimates, for this environment)."""
@@ -242,16 +302,18 @@ def files(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("connections", "part", "files"):
+    for name in ("connections", "part", "files", "stock"):
         s = sub.add_parser(name)
         s.add_argument("--env", choices=sorted(x3_api.ENVS), default="uat", help="mig = SDI Mig, uat = We are SDI")
         if name == "part":
             s.add_argument("part", help="the part code")
+        if name == "stock":
+            s.add_argument("parts", nargs="+", help="part codes - e.g. components of a works order that shows RED")
         if name == "files":
             s.add_argument("items", nargs="+", help="a part code (its newest saved folder), an Estimate run / saved folder, "
                                                     "or the .txt load files")
     a = ap.parse_args(argv)
-    return {"connections": connections, "part": part, "files": files}[a.cmd](a)
+    return {"connections": connections, "part": part, "files": files, "stock": stock}[a.cmd](a)
 
 
 if __name__ == "__main__":
