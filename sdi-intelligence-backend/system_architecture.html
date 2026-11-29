@@ -39,13 +39,18 @@ th,td{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid
 th{background:var(--soft);font-size:13px}
 .tw{overflow-x:auto}
 ol.flow{padding-left:20px}ol.flow li{margin:3px 0}
+dl.gl{margin:6px 0 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 14px}
+dl.gl dt{font-weight:700;margin-top:10px;scroll-margin-top:12px}dl.gl dd{margin:2px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+dl.gl dd:last-child{border-bottom:0}dl.gl dt:target{background:var(--ab);border-radius:4px;padding:0 4px}
+a.t{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}a.t:hover{color:var(--m)}
 code{font-family:Consolas,monospace;font-size:12.5px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 </style>
 </head>
 <body><main>
 <div class="brand">we.are.sdi · SDI Intelligence</div>
 <h1>System architecture</h1>
-<p class="muted">Live Orders and Estimate → Sage X3 share one design, so this page is the same on both. Updated 29 Nov 2026.</p>
+<p class="muted">Live Orders and Estimate → Sage X3 share one design, so this page is the same on both. Updated 29 Nov 2026.
+New to the terms? Every <a class="t" href="#words">underlined word</a> is explained in plain English under <a href="#words">Words explained</a>.</p>
 
 <p class="lead"><b>In one line:</b> one small web application on SDI's own server sits between the people using it and Sage X3.
 <b>Live Orders only reads Sage X3.</b> <b>Estimate → X3</b> reads X3 to check, then writes new products, BOMs and routes into X3 through
@@ -58,18 +63,18 @@ code{font-family:Consolas,monospace;font-size:12.5px;background:var(--soft);bord
     <p class="muted" style="margin-top:8px">In a web browser, in the <b>SDI Intelligence portal</b>. Nothing to install.</p></div>
   <div class="arr" aria-hidden="true">→</div>
   <div class="box p"><h4>SDI Intelligence portal</h4>
-    <p class="muted" style="margin:0 0 4px">SDI's server <b>SDI-APP01</b> · Windows service <b>SDIIntelligence</b></p>
+    <p class="muted" style="margin:0 0 4px">SDI's <a class="t" href="#g-server">server</a> <b>SDI-APP01</b> · <a class="t" href="#g-service">Windows service</a> <b>SDIIntelligence</b></p>
     <div class="sub"><b>Live Orders</b>Builds the works-order board and workbook: material status, hours per work centre, PO suggestions, late POs, order lookup, data checks. Notes typed on the page.</div>
     <div class="sub"><b>Estimate → X3</b>Reads estimate sheets, checks them, writes the three import files and a write-up, and publishes them into X3.</div>
     <div class="sub"><b>Ask the guide</b>Answers questions from the user guides and this page.</div>
     <p class="muted" style="margin:6px 0 0">Keeps: saved estimates in <code>K:\Operations\Reporting\SageEstimates</code>; Live Orders workbooks in Production's folder; settings and logs in <code>C:\ProgramData\SDI</code> (private).</p></div>
   <div class="arr" aria-hidden="true">→</div>
   <div class="box x"><h4>Sage X3 <span class="muted" style="font-weight:400">(Sage cloud)</span></h4>
-    <div class="sub"><b>Reading <span class="tag r">read-only</span></b>X3's API (GraphQL), with a read-only connection. Used by Live Orders, and by Estimate → X3 to check what X3 already has.</div>
-    <div class="sub"><b>Writing <span class="tag w">Estimating only</span></b>X3's import web service (<code>AOWSIMPORT</code>, pool <code>SDIEST</code>) runs X3's import templates: <code>ZSDIITM</code> product, <code>YA004BOMP</code> BOM, <code>ZSDIROU2</code> route. Its own connection, "SDI Estimate loader".</div>
-    <p class="muted" style="margin:6px 0 0">Environments: <b>SDI Mig</b> (test), <b>We are SDI</b> (UAT), <b>live</b> from go-live.</p></div>
+    <div class="sub"><b>Reading <span class="tag r">read-only</span></b>X3's <a class="t" href="#g-api">API</a> (<a class="t" href="#g-graphql">GraphQL</a>), with a read-only <a class="t" href="#g-conn">connection</a>. Used by Live Orders, and by Estimate → X3 to check what X3 already has.</div>
+    <div class="sub"><b>Writing <span class="tag w">Estimating only</span></b>X3's import <a class="t" href="#g-ws">web service</a> (<a class="t" href="#g-aows"><code>AOWSIMPORT</code></a>, <a class="t" href="#g-pool">pool</a> <code>SDIEST</code>, over <a class="t" href="#g-soap">SOAP</a>) runs X3's <a class="t" href="#g-tpl">import templates</a>: <code>ZSDIITM</code> product, <code>YA004BOMP</code> BOM, <code>ZSDIROU2</code> route. Its own <a class="t" href="#g-conn">connection</a>, "SDI Estimate loader".</div>
+    <p class="muted" style="margin:6px 0 0"><a class="t" href="#g-env">Environments</a>: <b>SDI Mig</b> (test), <b>We are SDI</b> (<a class="t" href="#g-uat">UAT</a>), <b>live</b> from go-live.</p></div>
 </div>
-<div class="side"><span class="tag o">optional</span> <b>Claude (Anthropic)</b> - only for "Ask the guide": it is sent the question and the guide text, never estimates, orders or X3 data. Switched off until a key is added; until then the box shows the matching guide sections.</div>
+<div class="side"><span class="tag o">optional</span> <b><a class="t" href="#g-claude">Claude</a> (Anthropic)</b> - only for "Ask the guide": it is sent the question and the guide text, never estimates, orders or X3 data. Switched off until a key is added; until then the box shows the matching guide sections.</div>
 
 <h2>The parts</h2>
 <div class="tw"><table>
@@ -124,6 +129,78 @@ code{font-family:Consolas,monospace;font-size:12.5px;background:var(--soft);bord
 <li><b>It becomes business-critical</b> (people can't work without it): then a standby server and monitoring.</li>
 <li><b>A later Sage X3 version</b> creates BOMs and routes through its API: the loader could switch to that; the pages stay the same.</li>
 </ul>
+
+
+<h2 id="words">Words explained - connecting to Sage X3</h2>
+<p class="muted">Plain English for the technical words on this page. The <a href="#g-api">API</a> and <a href="#g-soap">SOAP</a> entries are the two ways the portal talks to Sage X3.</p>
+<dl class="gl">
+<dt id="g-api">API (Application Programming Interface)</dt>
+<dd>A way for one program to talk to another directly, instead of a person clicking through screens. Think of it as a service hatch: the portal hands X3 a request in an agreed format, and X3 hands back data or an answer. Sage X3 has more than one kind of API; the portal uses two of them (GraphQL and SOAP, below).</dd>
+<dt id="g-graphql">GraphQL</dt>
+<dd>X3's modern API, used here for <b>reading</b>. The portal asks for exactly the records and fields it needs ("open works orders, with these columns") and X3 sends just those back. Live Orders uses it for everything it shows; Estimate → X3 uses it to check what X3 already has (does this product exist? what's on its BOM?). In this version of X3 it can't create BOMs or routes, which is why writing uses SOAP.</dd>
+<dt id="g-soap">SOAP</dt>
+<dd>An older, standard way for programs to call each other over the web, still built into Sage X3. Requests and answers are sent as structured text (XML). X3's standard import service only works this way, so the portal uses SOAP for <b>writing</b> - and only to run imports.</dd>
+<dt id="g-ws">Web service</dt>
+<dd>A function that X3 makes available to other programs over the network, so they can run it without a person at a screen. X3 comes with standard ones; each has to be <i>published</i> (switched on) in each X3 folder before it can be used.</dd>
+<dt id="g-aows">AOWSIMPORT</dt>
+<dd>Sage's standard X3 web service that <b>runs an import template on the file it is sent</b> - exactly what a person does with Usage → Imports, but done by the portal. Published in We are SDI on 26 Nov 2026.</dd>
+<dt id="g-pool">SOAP pool (SDIEST)</dt>
+<dd>A small set of X3 sessions that X3 keeps open, ready to run web-service requests (like a till that's kept open so customers don't wait). <b>SDIEST</b> is ours: one session, for We are SDI, running as user SDIJG, started automatically. Set up in Administration → Web services → Classic SOAP pools configuration.</dd>
+<dt id="g-conn">Connection (connected application)</dt>
+<dd>The "key card" X3 issues to a program: it says which program is calling and which X3 user it acts as, and X3 can switch it off at any time. There are two: a <b>read-only</b> one for Live Orders, and <b>"SDI Estimate loader"</b> for Estimating, which can import. Their secret keys are kept only on the server (C:\ProgramData\SDI) - never in code, email or chat. Each request uses a short-lived pass (a <i>token</i>) made from the key, valid for a few minutes.</dd>
+<dt id="g-tpl">Import template (ZSDIITM, YA004BOMP, ZSDIROU2)</dt>
+<dd>X3's own definition of a file layout and which fields it fills - the same templates used to load the migration data and to import estimates by hand. <b>ZSDIITM</b> creates products, <b>YA004BOMP</b> bills of materials (BOMs), <b>ZSDIROU2</b> routes. Because X3's templates do the writing, X3 applies all its usual checks. (YA00408BOM is just the name of the BOM file; the template is YA004BOMP.)</dd>
+<dt id="g-loadfile">Load file (.txt)</dt>
+<dd>The product, BOM and route files the Estimate converter writes for each part, in exactly the layout the templates expect (fields separated by ;). They're kept in the part's saved folder, so they can still be imported by hand if needed.</dd>
+</dl>
+
+<h2>Words explained - Sage X3 environments</h2>
+<dl class="gl">
+<dt id="g-env">Environment (folder / endpoint)</dt>
+<dd>A separate copy of SDI's data inside Sage X3. <b>SDI Mig</b> is the migration test copy, <b>We are SDI</b> is where users test (UAT), and <b>live</b> is the real one from go-live. X3 calls the copy a <i>folder</i>, and the address the portal uses for it an <i>endpoint</i>. Set-up such as the SOAP pool and published web services is per environment.</dd>
+<dt id="g-uat">UAT (User Acceptance Testing)</dt>
+<dd>The stage where the people who'll use a system try it with realistic data before it goes live. We are SDI is the UAT environment.</dd>
+<dt id="g-trn">Training site</dt>
+<dd>The Sage cloud site that holds SDI Mig and We are SDI today. The portal's code refuses anything else until a deliberate change for go-live.</dd>
+</dl>
+
+<h2>Words explained - SDI's side</h2>
+<dl class="gl">
+<dt id="g-portal">SDI Intelligence portal</dt>
+<dd>SDI's own web pages for its tools (Live Orders, Estimate → X3 and others). Opened in a normal browser - nothing to install on a PC.</dd>
+<dt id="g-server">Server (SDI-APP01)</dt>
+<dd>SDI's own Windows computer that runs the portal for everyone. The data it keeps (saved estimates, workbooks, notes, logs) stays on SDI's network.</dd>
+<dt id="g-service">Windows service (SDIIntelligence)</dt>
+<dd>A program that runs in the background on the server all the time, starting by itself when the server starts. It serves the pages and runs the jobs. After a code change it's restarted so the new code is used.</dd>
+<dt id="g-python">Python</dt>
+<dd>The programming language the portal's tools are written in.</dd>
+<dt id="g-dry">Check / dry run</dt>
+<dd>Reads X3 and shows what <i>would</i> happen - nothing is sent. "1. Check against Sage X3" and the Publish plan are dry runs.</dd>
+<dt id="g-update">Update</dt>
+<dd>Changing a BOM or route X3 already has so it matches a re-saved estimate. Only when the tick is ticked, after every change is listed; X3's previous version is saved first; nothing is deleted; products are never changed.</dd>
+<dt id="g-log">Log</dt>
+<dd>The record of every publish: who, when, what was sent and X3's answer - kept with the run and on the server.</dd>
+<dt id="g-regen">Regenerate / overnight refresh</dt>
+<dd>Regenerate rebuilds Live Orders from X3 now. Overnight (05:30) the slower-changing data - products, BOMs, routes - is refreshed so the day's runs are quick.</dd>
+</dl>
+
+<h2>Words explained - business terms and AI</h2>
+<dl class="gl">
+<dt id="g-sor">System of record</dt>
+<dd>The one place the official data lives. For products, BOMs, routes, works orders, stock and orders that's Sage X3; the portal only reads it, or writes through X3's own templates.</dd>
+<dt id="g-bom">BOM (bill of materials)</dt>
+<dd>The list of components and quantities needed to make one of a product.</dd>
+<dt id="g-route">Route</dt>
+<dd>The operations to make a product, in order: which work centre, set-up time and run time per unit.</dd>
+<dt id="g-wc">Work centre</dt>
+<dd>A department or machine group in X3 where operations are done (laser, joinery, assembly…). Route hours are added up per work centre.</dd>
+<dt id="g-ps">Product-site</dt>
+<dd>A product's settings for one site (factory) in X3. Works orders and routes need it as well as the product itself.</dd>
+<dt id="g-wo">Works order</dt>
+<dd>An instruction to make a quantity of a product by a date. Live Orders shows the open ones.</dd>
+<dt id="g-claude">Claude (Anthropic) and the API key</dt>
+<dd>Claude is an AI assistant made by Anthropic. "Ask the guide" can use it to answer questions in plain English from the user guides and this page - it is sent only the question and the guide text. It needs an Anthropic <i>API key</i> (a secret that lets the portal use Claude), added on the server; until then the box shows the matching guide sections instead.</dd>
+</dl>
 
 <h2>Looking after it</h2>
 <ul>

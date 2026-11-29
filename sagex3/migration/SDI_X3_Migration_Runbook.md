@@ -5308,3 +5308,8 @@ James: "a system architecture behind a button on each of the estimating and live
   - Revisit at go-live (same design pointed at live), for many people publishing at once (publishes already run one at a time), if it becomes business-critical (standby server and monitoring), or for a later X3 version with BOM and route create in its API.
 - **Also:** the Estimate page's "update" ticks are laid out properly.
 - **Deploy:** pull, robocopy, the installer `--apply` (it now copies `system_architecture.html`), then restart SDIIntelligence (route code changed).
+- **29 Nov, later – "Words explained" added to the architecture page** (James: "explain what soap API, etc. all mean so that it's completely comprehended").
+  - It explains, in plain English: API, GraphQL, SOAP, web service, AOWSIMPORT, SOAP pool (SDIEST), connection and token, import template, load file, environment (folder / endpoint), UAT, training site, portal, server, Windows service, Python, dry run, update, log, Regenerate / overnight refresh, system of record, BOM, route, work centre, product-site, works order, and Claude with its API key.
+  - The technical words in the diagram link to their explanations.
+  - Ask the guide answers from it too.
+  - Deploy: pull, robocopy, installer `--apply`. **No restart needed**: it's a page only.
