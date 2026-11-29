@@ -9,7 +9,7 @@ the same connections the portal uses. Nothing here writes anything to X3.
         loader connection, and the import web service (SOAP pool + AOWSIMPORT).
     python x3_verify.py part <PART> [--env uat]
         What X3 holds for one part now: the product, its product-sites, its BOM lines, its route operations.
-    python x3_verify.py files <folder or .txt files> [--env uat]
+    python x3_verify.py files <part code | folder | .txt files> [--env uat]
         For an estimate's load files (an Estimate run or saved folder, or the .txt files themselves): is each of the
         product, BOM and route in X3, and is it the same as the file? - "loaded / already there / different / missing".
 
@@ -18,6 +18,8 @@ Test environments only, like the loader. Nothing secret is printed.
 """
 import argparse
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -145,11 +147,41 @@ def part(a):
     return 0
 
 
-def _find_files(items):
-    """{template: path} from a folder (an Estimate run / saved folder) or the .txt files themselves."""
+SAVED_ROOTS = [os.getenv("EST_SHARE", r"\\sdi-dc01\shareddata$\Shared\Operations\Reporting\SageEstimates"),
+               os.getenv("EST_SHARE_USER", r"K:\Operations\Reporting\SageEstimates")]
+
+
+def latest_saved(code, env):
+    """The newest saved folder for a part in SageEstimates: <part>_<MIG|UAT>_<date>_<time> (est_run.publish)."""
+    stem = re.sub(r"[^\w\-]+", "_", code)
+    tag = x3_api.ENVS[env]["tag"]
+    for root in SAVED_ROOTS:
+        r = Path(root)
+        try:
+            if not r.is_dir():
+                continue
+            hits = [d for d in r.iterdir() if d.is_dir() and d.name.upper().startswith(f"{stem}_{tag}_".upper())]
+        except OSError:
+            continue
+        if hits:
+            return max(hits, key=lambda d: d.name), len(hits)
+    return None, 0
+
+
+def _find_files(items, env="uat"):
+    """{template: path} from a folder (an Estimate run / saved folder), the .txt files themselves, or a part code
+    (then the newest saved folder for it in SageEstimates, for this environment)."""
     paths = []
     for it in items:
         p = Path(it)
+        if not p.exists() and not p.suffix and not any(ch in it for ch in "\\/:"):
+            d, n = latest_saved(it, env)
+            if d:
+                print(f"Part {it}: newest of {n} saved folder(s) for {x3_api.ENVS[env]['label']}: {d}\n")
+                p = d
+            else:
+                print(f"Part {it}: no saved folder for {x3_api.ENVS[env]['label']} in {' or '.join(SAVED_ROOTS)}")
+                continue
         paths += sorted(p.glob("*.txt")) if p.is_dir() else [p]
     out = {}
     for p in paths:
@@ -161,7 +193,7 @@ def _find_files(items):
 
 def files(a):
     c = x3_load.guard(x3_api.for_env(x3_load.load_conf(), a.env))
-    found, missing = _find_files(a.items)
+    found, missing = _find_files(a.items, a.env)
     for m in missing:
         print(f"Not found: {m}  (the files are in the part's saved folder in K:\\Operations\\Reporting\\SageEstimates)")
     if not found:
@@ -209,7 +241,8 @@ def main(argv=None):
         if name == "part":
             s.add_argument("part", help="the part code")
         if name == "files":
-            s.add_argument("items", nargs="+", help="an Estimate run / saved folder, or the .txt load files")
+            s.add_argument("items", nargs="+", help="a part code (its newest saved folder), an Estimate run / saved folder, "
+                                                    "or the .txt load files")
     a = ap.parse_args(argv)
     return {"connections": connections, "part": part, "files": files}[a.cmd](a)
 
