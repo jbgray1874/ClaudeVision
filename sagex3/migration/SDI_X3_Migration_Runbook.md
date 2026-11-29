@@ -5284,3 +5284,27 @@ James: "we can't really offer a manual solution… what else can we do to auto i
   - the first route import and update (check whether set-up and run times compare in the same unit);
   - test what X3 does with a line removed from an estimate (it's reported and not removed, by design);
   - Sage support's answer on GraphQL BOM creation is no longer needed for this.
+
+### 29 Nov – System architecture behind a button (Live Orders and Estimate → X3)
+
+James: "a system architecture behind a button on each of the estimating and live orders page… If they are overlapping and they need to be combined… that is fine… I assume the architecture is simple". Also: "We have a user guide which the user can ask questions of. We need the system architecture on there too".
+
+- **One shared page, `sdi-intelligence-backend/system_architecture.html`.** The two tools share one design, so there is one page.
+  - It's served at `/api/live-orders/architecture` and `/api/estimate-x3/architecture`.
+  - It opens in a side panel from the **🏗 Architecture** button on both pages, and from a link inside each user guide.
+- **Ask the guide reads it** on both pages: Claude's guide text (`guide_ask.with_architecture`) and the page's own guide search when Claude is off.
+- **Contents:**
+  - the one-line summary;
+  - a diagram: people → the portal on SDI-APP01 → Sage X3, with reading and writing shown separately, plus Claude as optional;
+  - the parts;
+  - how each tool works;
+  - safety;
+  - environments;
+  - "why it's kept simple and when we'd change it";
+  - looking after it.
+  - It holds no secrets, client IDs or customer names.
+- **Decision: no more complex architecture is needed now.**
+  - The reasons: one server, a few users, short jobs, and X3 holds the data. If the portal is down, nobody is stopped.
+  - Revisit at go-live (same design pointed at live), for many people publishing at once (publishes already run one at a time), if it becomes business-critical (standby server and monitoring), or for a later X3 version with BOM and route create in its API.
+- **Also:** the Estimate page's "update" ticks are laid out properly.
+- **Deploy:** pull, robocopy, the installer `--apply` (it now copies `system_architecture.html`), then restart SDIIntelligence (route code changed).
