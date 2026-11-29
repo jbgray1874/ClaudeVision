@@ -109,9 +109,27 @@ def _sc(action: str, name: str = "SDISameDay") -> None:
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
+def check_jobs(server: Path, candidate: Path) -> Optional[str]:
+    """29 Nov 2026 (SDI Live proposal 3): SDI Live's own checks on a new job list before it goes live - known jobs still
+    there with their names, no fewer rows, no older, and the server's own known searches (refresh_index.py). None = it
+    passed, or this SDI Live is too old to have the checks; otherwise what failed."""
+    script = server / "brief_lite" / "refresh_index.py"
+    py = server / ".venv-gpu" / "Scripts" / "python.exe"
+    if not script.exists() or not py.exists():
+        return None
+    try:
+        r = subprocess.run([str(py), str(script), "--check-jobs", str(candidate)], capture_output=True, text=True,
+                           cwd=str(script.parent), timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"the job-list check couldn't run ({type(exc).__name__})"
+    if r.returncode == 0:
+        return None
+    return ((r.stdout or "").strip().splitlines() or ["the job-list check failed"])[-1][-400:]
+
+
 def refresh(server: Path, k_dir: Path, get: Callable, service: Callable, sc: Callable = _sc,
             free: Callable = free_gb, settle_s: float = 10, wait_s: float = 360, poll_s: float = 10,
-            now: Optional[datetime] = None) -> dict:
+            now: Optional[datetime] = None, check: Callable = check_jobs) -> dict:
     """Bring a new build from K: to the server, if there is one. Returns what was found and done - never raises."""
     now = now or datetime.now()
     rep = {"k_build": "", "server_build": "", "action": "none", "detail": "", "pictures_on": None, "jobs": None}
@@ -176,6 +194,14 @@ def refresh(server: Path, k_dir: Path, get: Callable, service: Callable, sc: Cal
             p.unlink(missing_ok=True)
         rep.update(action="failed", detail=f"the copies didn't check out ({got_pics:,} pictures, {got_rows:,} job-list "
                                            f"rows, {n:,} expected) - not one build, nothing swapped")
+        return rep
+
+    problem = check(server, in_db)
+    if problem:
+        for p in (in_npz, in_db):
+            p.unlink(missing_ok=True)
+        rep.update(action="failed", detail=f"the new job list failed SDI Live's checks ({problem}) - nothing swapped, "
+                                           "the current one keeps serving")
         return rep
 
     # Keep what is there now; only the newest automatic backups are kept.

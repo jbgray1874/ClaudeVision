@@ -96,6 +96,19 @@ class RefreshTests(unittest.TestCase):
         self.assertEqual(SI.rows_in(kept[0] / "projects.db"), 5)      # the old job list kept
         self.assertFalse(list(self.server.root.rglob("*.incoming")))
 
+    def test_a_job_list_that_fails_sdi_lives_checks_swaps_nothing(self):
+        """29 Nov 2026: SDI Live's own known-job checks run on the copy before the swap."""
+        make_build(self.k, 6, 6, NEW)
+        before = SI.rows_in(self.server.root / "brief_lite" / "projects.db")
+        rep = SI.refresh(self.server.root, self.k, get=self.server.get, service=self.server.service, sc=self.server.sc,
+                         free=lambda p: 100.0, settle_s=0, wait_s=2, poll_s=0.01, now=datetime(2026, 11, 12, 6, 0),
+                         check=lambda server, db: "job 12148 is in the live index but missing from the new one")
+        self.assertEqual(rep["action"], "failed")
+        self.assertIn("failed SDI Live's checks (job 12148", rep["detail"])
+        self.assertEqual(self.server.calls, [])                       # SameDay never stopped
+        self.assertEqual(SI.rows_in(self.server.root / "brief_lite" / "projects.db"), before)
+        self.assertFalse(list(self.server.root.rglob("*.incoming")))
+
     def test_only_the_index_and_its_job_list_never_the_thumbnails(self):
         make_build(self.k, 6, 6, NEW)
         (self.k / "all_img_thumbs").mkdir()
