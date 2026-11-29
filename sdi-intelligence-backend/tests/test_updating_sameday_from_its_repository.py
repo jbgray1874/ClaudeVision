@@ -119,8 +119,18 @@ class ItProvesItRunsTheNewCodeTests(unittest.TestCase):
         self.assertIn('$Version = "http://${Server}:5020/api/version"', BODY)
         self.assertIn("if ($now -eq $want) { break }", BODY)
 
-    def test_the_laptops_copy_is_always_exactly_the_branch(self):
-        self.assertIn('RunGit @("reset", "-q", "--hard", "origin/$Branch")', BODY)
+    def test_the_laptops_copy_matches_the_branch_or_verified_commit(self):
+        steps = [
+            '$pin = "origin/$Branch"',
+            'if ($Commit) {',
+            'RunGit @("cat-file", "-e", "$Commit^{commit}")',
+            'RunGit @("merge-base", "--is-ancestor", $Commit, "origin/$Branch")',
+            '$pin = $Commit',
+            'RunGit @("checkout", "-q", "-B", $Branch, $pin)',
+            'RunGit @("reset", "-q", "--hard", $pin)',
+        ]
+        positions = [BODY.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
         self.assertIn("exists and is not this script's", BODY)
         self.assertIn("belongs to another repository", BODY)
 
