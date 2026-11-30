@@ -5789,3 +5789,15 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - The coverage comes from `sagex3/tracker/report_coverage.json`, which the builder merges into the REP rows. The Excel export for Acuity adds "Our tools cover it?" and "Still missing".
   - **Deploy:** pull, robocopy, installer `--apply`, restart.
 - **30 Nov, 17:36 – deployed:** installer `--apply` (tracker_routes.py, tracker_page.html, the Reports menu entry) and restart. On the portal now: Live Orders, Estimate → X3, Commercial Invoices, Daily Sales, Reports, Tracker.
+- **30 Nov, 17:45 – Production's feedback on Live Orders (LO-12, SCRUM-370; commit cfc66fa4).**
+  - **Rachael, WO Suggestions:**
+    - **done:** an SO loaded column (the order's date in X3); "Suggested start" is now **"Live order date"** (page and workbook); a **Drawing** column on the page;
+    - **fixed:** the dashboard's single "no BOM / no route" tile counted works orders only, so it read 0 while the suggestions had red lines. There are now two tiles, one for works orders and one for suggestions;
+    - **to do:** comments on suggestions (LO-11, SCRUM-368);
+    - **to check:** initials of who loaded the order. The X3 "created by" field isn't pulled; check its name in X3's schema on the server before adding it, because an unknown field name would break the pull;
+    - **to ask:** what "OS" in Shops means (outsourced / subcontract operations?).
+  - **Dave:**
+    - show the drawing revision on WO Suggestions;
+    - **red when the Sage revision ≠ the revision of the drawing in the production folder**, on WO Suggestions and the Live Orders tab. Needs the folder's path and how the revision shows in the file name.
+    - A suggestion has no works order, so its revision is the product's current version, which still needs pulling.
+  - Tracker rebuilt: 159 items.
