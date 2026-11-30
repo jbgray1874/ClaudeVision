@@ -310,7 +310,7 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
     # ---------- WO Suggestions
     ws = wb.create_sheet("WO Suggestions", 2)
     ws.sheet_properties.tabColor = "1E8E3E"
-    sh = ["Part code", "Description", "Order No", "MRP Qty", "Metal", "Joinery", "Acrylics", "WO Suggested date",
+    sh = ["Part code", "Description", "Order No", "MRP Qty", "Metal", "Joinery", "Acrylics", "Live order date",
           "SO Due Date", "BOM", "Route", "SO Qty", "Drawing No", "SO Created", "Cus Code", "Flag"]
     _banner(ws, "WO Suggestions", f"sales-order lines for made parts with no works order or stock to cover them · "
                                   f"red = no BOM or no route · lines due over {stale_days} days ago are on Checks", len(sh))
