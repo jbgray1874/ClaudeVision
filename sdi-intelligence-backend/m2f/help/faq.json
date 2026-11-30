@@ -27,7 +27,7 @@
         "excel",
         "upload"
       ],
-      "a": "An admin opens Settings and data, chooses the team's .xlsx under Import a spreadsheet, and clicks Import. Import again whenever you want to refresh it; everything entered in Monday2Friday is kept."
+      "a": "An admin opens Settings and data, chooses the team's .xlsx under Import a spreadsheet, and clicks Import. Import again whenever you want to refresh it, until Monday2Friday becomes the master; everything entered in Monday2Friday is kept."
     },
     {
       "id": "export",
@@ -39,6 +39,65 @@
         "download"
       ],
       "a": "Yes. Click Export to Excel at the top of any screen. The workbook has every project and its months, the forecast lines, variations, what moved since the last freeze, the open questions and answers, and anything flagged on import."
+    },
+    {
+      "id": "master",
+      "q": "Can we stop using the spreadsheet?",
+      "tags": [
+        "master",
+        "spreadsheet",
+        "edit"
+      ],
+      "a": "Yes. An admin imports the latest spreadsheet, then clicks Make Monday2Friday the master in Settings and data. From then on projects and forecasts are added and changed here, every change is recorded, and Export to Excel gives a spreadsheet whenever you need one."
+    },
+    {
+      "id": "edit-forecast",
+      "q": "How do I change a forecast amount or its status?",
+      "tags": [
+        "edit",
+        "forecast",
+        "status"
+      ],
+      "a": "Click the project, then type the new amount for that month or choose a new status. It saves as soon as you leave the box. Clear the amount to remove the month, or use the Add month row for a new one. This works once Monday2Friday is the master."
+    },
+    {
+      "id": "add-project",
+      "q": "How do I add a new project?",
+      "tags": [
+        "edit",
+        "project",
+        "new"
+      ],
+      "a": "On All projects, click Add project, give it a name and an account (and anything else you know), then click Add project. Its panel opens so you can add its forecast month by month."
+    },
+    {
+      "id": "history",
+      "q": "Can I see who changed a number?",
+      "tags": [
+        "history",
+        "audit",
+        "changes"
+      ],
+      "a": "Yes. Each project's panel has a History list, Settings and data shows Recent changes across the workspace, and Export to Excel has the full Change history: when, who, what, what it was and what it is now."
+    },
+    {
+      "id": "cant-edit",
+      "q": "Why can't I edit a project?",
+      "tags": [
+        "edit",
+        "master"
+      ],
+      "a": "The workspace still shows the imported spreadsheet, so changes belong in the spreadsheet. An admin makes Monday2Friday the master in Settings and data, and then everyone with access can edit here."
+    },
+    {
+      "id": "numbers-vs-totals",
+      "q": "Why is a month higher than the tracker's Forecasting Total?",
+      "tags": [
+        "totals",
+        "numbers",
+        "reconcile"
+      ],
+      "a": "Monday2Friday adds up every forecast cell on every project tab. The tracker's totals sheet leaves some out in some months: tabs its formulas don't include (such as Hearingcare or Beauty and Luxury), cells outside its total ranges, amounts typed as text, and months where the total is a typed number rather than a formula. Settings and data compares the months the totals sheet adds up with a formula."
     },
     {
       "id": "no-workspace",
@@ -74,7 +133,7 @@
         "tracker",
         "refresh"
       ],
-      "a": "Monday2Friday shows the last spreadsheet imported. Ask an admin to import the updated one from Settings and data; freezes, notes, variations and answers are kept."
+      "a": "Until Monday2Friday is the master, it shows the last spreadsheet imported: ask an admin to import the updated one. Once it is the master, the spreadsheet is no longer read; make the change in Monday2Friday instead."
     },
     {
       "id": "unclassified",
@@ -172,7 +231,7 @@
         "hidden",
         "projects"
       ],
-      "a": "Rows hidden in the tracker are left out of the AM, PM and project lists, but still counted in totals. Tick \"include hidden rows\" on All projects to see them. Which hidden rows are still live is one of the open questions."
+      "a": "Projects hidden in the tracker, or hidden in Monday2Friday, are left out of the AM, PM and project lists but still counted in totals. Tick \"include hidden\" on All projects to see them."
     },
     {
       "id": "who-sees",

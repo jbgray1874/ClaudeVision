@@ -18,8 +18,16 @@ One workspace (everything below is /api/m2f/w/{wid}/...):
     GET  manifest | status | dashboard | am/{name} | pm/{name} | projects | projects/{pid}
          accounts | people | freezes | review/{freeze_id} | variations | questions | issues | roadmap
          export.xlsx (everything the workspace holds, as a spreadsheet)
-    PUT  tracker (body = .xlsx: import a spreadsheet) | assignments | review/{freeze_id}/notes/{pid} | questions/{qid}
+    PUT  tracker (body = .xlsx: import a spreadsheet; ?replace=true once Monday2Friday is the master)
+         assignments | review/{freeze_id}/notes/{pid} | questions/{qid}
     POST freezes | variations          PATCH variations/{vid}
+
+  Monday2Friday as the master (the system of record, instead of the spreadsheet):
+    POST adopt (admins)                 make the data on screen the master
+    POST projects                       add a project
+    PATCH projects/{pid}                edit a project's details
+    PUT  projects/{pid}/forecast        {period: "2026-04", amount, status}; an empty amount removes it
+    GET  history | projects/{pid}/history   who changed what, when
 
 Help:
     GET  /api/m2f/help/guide | /api/m2f/help/faq?q=&w=
@@ -48,7 +56,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 import auth
 from m2f import mcp_server
 from m2f.help import HelpDesk
-from m2f.service import Platform, Workspace
+from m2f.service import NotMaster, Platform, Workspace
 from m2f.workspaces import _env_list
 
 router = APIRouter(tags=["monday2friday"])
@@ -174,7 +182,7 @@ def status(wid: str, user: dict = Who):
 
 
 @router.put("/api/m2f/w/{wid}/tracker")
-async def upload_tracker(wid: str, request: Request, user: dict = Who):
+async def upload_tracker(wid: str, request: Request, replace: bool = False, by: str = "", user: dict = Who):
     ws = _ws(wid, user, ready=False, admin=True)
     data = await request.body()
     if not data:
@@ -182,7 +190,9 @@ async def upload_tracker(wid: str, request: Request, user: dict = Who):
     if len(data) > _MAX_UPLOAD:
         raise HTTPException(status_code=413, detail="Tracker is larger than 25 MB.")
     try:
-        ws.save_upload(data)
+        ws.save_upload(data, replace=replace, by=_by(user, {"by": by[:120]}))
+    except NotMaster as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     if ws.error:
@@ -216,6 +226,55 @@ def project(wid: str, pid: str, user: dict = Who):
     if detail is None:
         raise HTTPException(status_code=404, detail="Project not found")
     return detail
+
+
+# ── Monday2Friday as the master ──────────────────────────────────────────────
+def _edit(call):
+    try:
+        return call()
+    except NotMaster as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/api/m2f/w/{wid}/adopt")
+def adopt(wid: str, payload: dict = Body(default={}), user: dict = Who):
+    ws = _ws(wid, user, admin=True)
+    if payload.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="Send {\"confirm\": true} to make Monday2Friday the master.")
+    return _edit(lambda: ws.adopt(_by(user, payload)))
+
+
+@router.post("/api/m2f/w/{wid}/projects", status_code=201)
+def add_project(wid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user)
+    return _edit(lambda: ws.create_project(payload, _by(user, payload)))
+
+
+@router.patch("/api/m2f/w/{wid}/projects/{pid}")
+def edit_project(wid: str, pid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user)
+    return _edit(lambda: ws.update_project(pid, payload, _by(user, payload)))
+
+
+@router.put("/api/m2f/w/{wid}/projects/{pid}/forecast")
+def edit_forecast(wid: str, pid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user)
+    return _edit(lambda: ws.set_forecast(pid, str(payload.get("period") or ""), payload.get("amount"),
+                                         payload.get("status"), _by(user, payload)))
+
+
+@router.get("/api/m2f/w/{wid}/history")
+def history(wid: str, limit: int = Query(default=200, ge=1, le=5000), user: dict = Who):
+    return {"history": _ws(wid, user, ready=False).history(limit=limit)}
+
+
+@router.get("/api/m2f/w/{wid}/projects/{pid}/history")
+def project_history(wid: str, pid: str, user: dict = Who):
+    return {"history": _ws(wid, user, ready=False).history(pid)}
 
 
 @router.get("/api/m2f/w/{wid}/accounts")

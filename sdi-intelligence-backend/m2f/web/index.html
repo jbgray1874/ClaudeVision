@@ -107,6 +107,10 @@
   .form .full{grid-column:1/-1}
   .toast{position:fixed;bottom:18px;right:18px;background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--accent);padding:10px 14px;border-radius:var(--r);z-index:30;font-size:13px;display:none;max-width:420px}
   .soon{opacity:.55}
+  .ed input.amt{width:130px;text-align:right;font-family:var(--mono)}
+  .ed select{min-width:130px}
+  .saved{outline:1px solid var(--ok)!important}
+  .master{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#000;background:var(--ok);border-radius:3px;padding:1px 6px;margin-left:6px;vertical-align:2px}
   .card td input{width:100%;min-width:0}
   .card table{table-layout:auto}
   .wspick{padding:10px 14px 4px}
@@ -166,6 +170,8 @@
   const isAdmin = () => !!(state.manifest && state.manifest.is_admin);
   const owner = () => (state.manifest && state.manifest.owner) || "";
   const questionsTitle = () => owner() ? "Questions for " + owner() : "Open questions";
+  const isMaster = () => !!(state.manifest && state.manifest.mode === "master");
+  const when = t => esc(String(t || "").replace("T", " ").slice(0, 16));
 
   function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 3500); }
 
@@ -209,7 +215,7 @@
     return items.map(r => `<div class="item click" data-pid="${esc(r.pid)}" style="cursor:pointer">
       <span class="amt">${short(r.amount)} · ${esc(r.months.join(", "))}</span>
       <div class="t">${esc(r.project)}</div><div class="muted">${esc(r.account)}${r.am ? " · AM " + esc(r.am) : ""}${r.pms.length ? " · PM " + people(r.pms) : ""}</div>
-      <div class="act wrap">${r.next_step ? esc(r.next_step) : "No next step recorded in the tracker"}</div></div>`).join("");
+      <div class="act wrap">${r.next_step ? esc(r.next_step) : "No next step recorded"}</div></div>`).join("");
   }
 
   function projectTable(rows, opts = {}) {
@@ -251,11 +257,11 @@
     });
     const fz = d.latest_freeze;
     el.innerHTML = `<h1>Forecast and project risks</h1>
-      <p class="sub">What's landing this month, what's coming next and where the year is heading, straight from the team's source.</p>
+      <p class="sub">What's landing this month, what's coming next and where the year is heading${isMaster() ? ". Every figure is the forecast entered in Monday2Friday; click a project to change it." : ", from the spreadsheet last imported."}</p>
       ${cardsRow(d.cards)}
       <div class="grid2"><div class="card"><h2>Forecast by account</h2>
         <table><thead><tr><th>Account</th><th class="num">${esc(d.periods.this_label)}</th><th class="num">${esc(d.periods.next_label)}</th><th class="num">${esc(d.periods.year_label)}</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty">No forecast in these months.</td></tr>'}</tbody></table>
-        <p class="muted" style="margin-top:10px">Includes rows hidden in the tracker, as the tracker's own totals do.</p></div>
+        <p class="muted" style="margin-top:10px">Includes projects hidden from the lists, as the tracker's own totals did.</p></div>
       <div class="card"><h2>Needs a decision</h2><p class="muted">Forecast marked ${esc(label("Risk"))} in ${esc(d.periods.this_label)} or ${esc(d.periods.next_label)}.</p>
         ${riskList(d.needs_decision, "Nothing marked at risk in these two months.")}
         <div class="row" style="margin-top:12px"><a class="btn ghost small" data-go="review">${fz ? "Open weekly review" : "Freeze the forecast to start weekly reviews"}</a></div></div></div>`;
@@ -283,7 +289,7 @@
 
   views.pm = async el => {
     await loadPeople();
-    el.innerHTML = `<h1>My projects</h1><p class="sub">The jobs a PM runs, at-risk and billing-soon first. Taken from the PM column of the tracker; hidden rows are left out.</p>
+    el.innerHTML = `<h1>My projects</h1><p class="sub">The jobs a PM runs, at-risk and billing-soon first. Taken from the PM on each project; hidden projects are left out.</p>
       <div class="row" style="margin-bottom:16px"><span class="muted">PM</span>${personPicker("pmPick", "pm", store.get("m2f_pm"))}</div><div id="pmBody"></div>`;
     $("pmPick").onchange = () => { store.set("m2f_pm", $("pmPick").value); renderPm(); };
     renderPm();
@@ -293,22 +299,23 @@
     if (!name) { body.innerHTML = `<div class="notice">Choose a PM above.</div>`; return; }
     const d = await api(withAsof("/api/m2f/pm/" + encodeURIComponent(name)));
     const k = (t, v, n) => `<div class="card kpi"><div class="lab">${t}</div><div class="big">${v}</div><div class="note">${n}</div></div>`;
-    body.innerHTML = `<div class="grid4">${k("Live projects", d.counts.live, "Visible in the tracker")}${k("At risk", d.counts.at_risk, "Forecast marked " + esc(label("Risk")))}${k("Billing soon", d.counts.billing_soon, esc(d.periods.this_label) + " or " + esc(d.periods.next_label))}${k("No next step", d.counts.no_next_step, "Next key steps is blank")}</div>
+    body.innerHTML = `<div class="grid4">${k("Live projects", d.counts.live, "Not hidden")}${k("At risk", d.counts.at_risk, "Forecast marked " + esc(label("Risk")))}${k("Billing soon", d.counts.billing_soon, esc(d.periods.this_label) + " or " + esc(d.periods.next_label))}${k("No next step", d.counts.no_next_step, "Next step is blank")}</div>
       <div class="card">${projectTable(d.projects, {pm: true})}${d.hidden_projects ? `<p class="muted" style="margin-top:8px">${d.hidden_projects} more are hidden in the tracker.</p>` : ""}</div>`;
   }
 
   views.projects = async el => {
     const rows = await loadProjects(true);
-    el.innerHTML = `<h1>All projects</h1><p class="sub">Every project row in the live tracker tabs. Click a project to see its forecast by month, what the import flagged, and its variations.</p>
-      <div class="row" style="margin-bottom:14px"><input id="pq" placeholder="Search name, PO, next step…" style="flex:1;min-width:220px">
+    el.innerHTML = `<h1>All projects</h1><p class="sub">${isMaster() ? "Every project in this workspace. Click one to change its details and its forecast month by month; every change is logged with who made it." : "Every project row in the imported spreadsheet. Click a project to see its forecast by month, what the import flagged, and its variations."}</p>
+      <div class="row" style="margin-bottom:14px">${isMaster() ? '<button class="btn" id="addProj">Add project</button>' : ""}<input id="pq" placeholder="Search name, PO, next step…" style="flex:1;min-width:220px">
       <select id="pa"><option value="">All accounts</option>${[...new Set(rows.map(r => r.account))].sort().map(a => `<option>${esc(a)}</option>`).join("")}</select>
-      <label class="muted"><input type="checkbox" id="ph"> include hidden rows</label></div><div class="card" id="plist"></div>`;
+      <label class="muted"><input type="checkbox" id="ph"> include hidden</label></div><div class="card" id="plist"></div>`;
     const draw = () => {
       const q = $("pq").value.toLowerCase(), a = $("pa").value, h = $("ph").checked;
       const list = rows.filter(r => (h || !r.hidden) && (!a || r.account === a) && (!q || [r.name, r.po_ref, r.next_step, r.stage, r.sales_order].join(" ").toLowerCase().includes(q)));
       $("plist").innerHTML = `<p class="muted" style="margin-bottom:8px">${list.length} of ${rows.length} projects</p>` + projectTable(list.slice(0, 300)) + (list.length > 300 ? `<p class="muted">Showing the first 300; search to narrow.</p>` : "");
     };
     ["pq", "pa", "ph"].forEach(i => $(i).oninput = draw); draw();
+    if ($("addProj")) $("addProj").onclick = () => newProject().catch(e => toast(e.message));
   };
 
   views.review = async el => {
@@ -418,8 +425,10 @@
 
   views.settings = async el => {
     const s = await api("/api/m2f/status");
-    let ppl = {people: [], assignments: {account_am: {}, alias: {}, deputy: {}}}, accounts = [];
+    let ppl = {people: [], assignments: {account_am: {}, alias: {}, deputy: {}}}, accounts = [], changes = [];
     if (s.ready) { ppl = await api("/api/m2f/people"); accounts = (await api("/api/m2f/accounts")).accounts; }
+    const m = s.master;
+    if (m) changes = (await api("/api/m2f/history?limit=40")).history;
     const recon = (s.reconciliation || []).map(r => { const d = num(r.difference); return `<tr><td>${esc(r.label)}</td><td class="num">${r.reported === null ? "—" : gbp(r.reported)}</td><td class="num">${gbp(r.ours)}</td><td class="num" style="color:${Math.abs(d) < .005 ? "var(--ok)" : "var(--warn)"}">${r.difference === undefined ? "—" : Math.abs(d) < .005 ? "matches" : signed(d)}</td><td class="muted">${esc([...new Set(r.parts.filter(p => p.problem).map(p => p.problem))].join("; "))}</td></tr>`; }).join("");
     const names = ppl.people.map(p => p.name);
     const dl = `<datalist id="names">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
@@ -427,22 +436,41 @@
     const raw = s.summary ? Object.keys(ppl.assignments.alias || {}) : [];
     const spellings = [...new Set(ppl.people.map(p => p.name).concat(raw))];
     const aliasRows = spellings.map(n => `<tr><td>${esc(n)}</td><td><input list="names" data-kind="alias" data-subject="${esc(n.toLowerCase())}" value="${esc(ppl.assignments.alias[n.toLowerCase()] || "")}" placeholder="same person as…"></td><td><input list="names" data-kind="deputy" data-subject="${esc(n)}" value="${esc(ppl.assignments.deputy[n] || "")}" placeholder="deputy"></td></tr>`).join("");
-    el.innerHTML = `<h1>Settings and data</h1><p class="sub">Where this workspace gets its data, how closely it matches the source's own totals, and who owns what.</p>
+    const changeRows = changes.map(h => `<tr${h.pid ? ` class="click" data-pid="${esc(h.pid)}"` : ""}><td class="dim">${when(h.at)}</td><td>${esc(h.by || "")}</td><td><b>${esc(h.project || "Workspace")}</b></td><td>${esc(h.field === "workspace" ? "" : h.field)}</td><td class="dim">${esc(h.old || "")}</td><td>${esc(h.new || "")}</td></tr>`).join("");
+    const masterCard = m
+      ? `<div class="card"><h2>Recent changes</h2><p class="muted" style="margin-bottom:8px">Every change made in Monday2Friday, newest first. The full history is in Export to Excel.</p>
+          <table><thead><tr><th>When</th><th>Who</th><th>Project</th><th>What</th><th>Was</th><th>Now</th></tr></thead><tbody>${changeRows || '<tr><td colspan="6" class="empty">No changes yet.</td></tr>'}</tbody></table></div>`
+      : s.ready ? `<div class="card" style="border-color:rgba(95,208,138,.45)"><h2>Make Monday2Friday the master</h2>
+          <p>Today the screens show the spreadsheet last imported, and nothing about a project can be changed here. Once Monday2Friday is the master, the team works in it instead of the spreadsheet:</p>
+          <ul style="margin:8px 0 8px 20px" class="dim"><li>add projects, and change their details, forecast and status month by month, on screen;</li>
+          <li>every change is recorded with who made it and when;</li><li>freezes, notes, variations, answers and owners carry straight over;</li>
+          <li>Export to Excel still gives the whole workspace as a spreadsheet at any time;</li><li>a later import only replaces the data if an admin ticks Replace, and the store is backed up first.</li></ul>
+          <p class="dim">Do this when the team stops updating the spreadsheet. Import its latest version first.</p>
+          ${isAdmin() ? `<div class="row" style="margin-top:10px"><label class="muted"><input type="checkbox" id="adoptOk"> The team will update Monday2Friday from now on, not the spreadsheet</label><button class="btn" id="adoptBtn">Make Monday2Friday the master</button></div>` : `<p class="muted">Only this workspace's admins can do this.</p>`}</div>` : "";
+    el.innerHTML = `<h1>Settings and data</h1><p class="sub">Where this workspace's data lives, how it matched the spreadsheet's own totals, and who owns what.</p>
       ${s.error ? `<div class="notice bad">${esc(s.error)}</div>` : ""}
-      <div class="grid2"><div class="card"><h2>Source</h2><div class="kv">
+      <div class="grid2"><div class="card"><h2>Data${m ? '<span class="master">Master</span>' : ""}</h2><div class="kv">
         <div>Workspace</div><div>${esc(s.workspace.name)} <span class="tag">${esc(s.workspace.connector)}</span></div>
-        <div>Source</div><div>${esc(s.source || "none")} ${s.source_kind ? `<span class="tag">${esc(s.source_kind)}</span>` : ""}</div>
-        ${s.source_modified ? `<div>Last changed</div><div>${esc(s.source_modified.replace("T", " ").slice(0, 16))}</div>` : ""}
-        <div>Read by Monday2Friday</div><div>${esc((s.loaded_at || "").replace("T", " ").slice(0, 16))}</div>
+        ${m ? `<div>Where the data lives</div><div>Monday2Friday is the master. Projects and forecasts are changed here.</div>
+        <div>Master since</div><div>${when(m.adopted_at)}${m.adopted_by ? " by " + esc(m.adopted_by) : ""}</div>
+        <div>Taken over from</div><div>${esc(m.adopted_from || "an import")}</div>
+        <div>Changes since</div><div>${m.changes}${m.last_change ? ", last " + when(m.last_change) : ""}</div>`
+        : `<div>Source</div><div>${esc(s.source || "none")} ${s.source_kind ? `<span class="tag">${esc(s.source_kind)}</span>` : ""}</div>
+        ${s.source_modified ? `<div>Last changed</div><div>${when(s.source_modified)}</div>` : ""}
+        <div>Read by Monday2Friday</div><div>${when(s.loaded_at)}</div>`}
         ${s.summary ? `<div>Projects</div><div>${s.summary.projects} (${s.summary.projects_hidden} hidden)</div>
         <div>Forecast cells</div><div>${s.summary.forecast_cells}, ${s.summary.forecast_cells_classified} with a legend status</div>
         <div>Flagged by the import</div><div>${Object.values(s.summary.issues_by_code).reduce((a, b) => a + b, 0)} items, see ${esc(questionsTitle())}</div>` : ""}
         <div>Pilot store</div><div class="muted" style="word-break:break-all">${esc(s.store)}</div></div>
-        ${s.upload_allowed && isAdmin() ? `<h2 style="margin-top:14px">Import a spreadsheet</h2><div class="row"><input type="file" id="up" accept=".xlsx"><button class="btn" id="upBtn">Import</button></div>
-        <p class="muted" style="margin-top:8px">Monday2Friday keeps the spreadsheet you import until the next import. Freezes, notes, variations, answers and owners stay in Monday2Friday across imports. To take everything out again, use Export to Excel at the top.</p>` : ""}</div>
-      <div class="card"><h2>You</h2>${signedIn() ? `<div class="kv"><div>Signed in as</div><div>${esc(state.me.name)}<div class="muted">${esc(state.me.email || "")}</div></div></div><p class="muted">Freezes, notes, variations and answers are recorded under this name.</p><div class="row" style="margin-top:8px"><a class="btn small ghost" href="/auth/logout">Sign out</a></div>`
-          : `<div class="kv"><div>Your name</div><div><input id="me" value="${esc(user())}" placeholder="Shown on freezes, notes and answers"></div></div><button class="btn small ghost" id="meSave">Save name</button><p class="muted" style="margin-top:8px">${esc((state.me && state.me.name) || "Not signed in")}: changes are recorded under the name you type here.</p>`}</div></div>
-      <div class="card"><h2>Does it match the tracker?</h2><p class="muted" style="margin-bottom:8px">Each monthly total on the tracker's own totals sheet, re-added from the imported lines.</p>
+        ${s.upload_allowed && isAdmin() ? (m
+          ? `<h2 style="margin-top:14px">Replace from a spreadsheet</h2><p class="muted" style="margin-bottom:8px">Only if the team has gone back to the spreadsheet. This replaces every project and forecast with the spreadsheet's, including changes made here since ${when(m.adopted_at)}. Freezes, notes, variations, answers and owners are kept, and the store is backed up first.</p>
+             <div class="row"><input type="file" id="up" accept=".xlsx"><label class="muted"><input type="checkbox" id="upReplace"> Replace</label><button class="btn ghost" id="upBtn">Replace from spreadsheet</button></div>`
+          : `<h2 style="margin-top:14px">Import a spreadsheet</h2><div class="row"><input type="file" id="up" accept=".xlsx"><button class="btn" id="upBtn">Import</button></div>
+             <p class="muted" style="margin-top:8px">Monday2Friday keeps the spreadsheet you import until the next import. Freezes, notes, variations, answers and owners stay in Monday2Friday across imports. To take everything out again, use Export to Excel at the top.</p>`) : ""}</div>
+      <div class="card"><h2>You</h2>${signedIn() ? `<div class="kv"><div>Signed in as</div><div>${esc(state.me.name)}<div class="muted">${esc(state.me.email || "")}</div></div></div><p class="muted">Freezes, notes, variations, answers and edits are recorded under this name.</p><div class="row" style="margin-top:8px"><a class="btn small ghost" href="/auth/logout">Sign out</a></div>`
+          : `<div class="kv"><div>Your name</div><div><input id="me" value="${esc(user())}" placeholder="Shown on every change you make"></div></div><button class="btn small ghost" id="meSave">Save name</button><p class="muted" style="margin-top:8px">${esc((state.me && state.me.name) || "Not signed in")}: changes are recorded under the name you type here.</p>`}</div></div>
+      ${masterCard}
+      <div class="card"><h2>${m ? "How the imported spreadsheet matched its own totals" : "Does it match the tracker?"}</h2><p class="muted" style="margin-bottom:8px">Each monthly total on the tracker's own totals sheet, re-added from the imported lines${m ? ", as it was when Monday2Friday became the master" : ""}. Months the totals sheet doesn't add up with a formula over the same tabs aren't listed.</p>
         <table><thead><tr><th>Month</th><th class="num">Tracker says</th><th class="num">Monday2Friday</th><th class="num">Difference</th><th>Notes</th></tr></thead><tbody>${recon || '<tr><td colspan="5" class="empty">No totals sheet found.</td></tr>'}</tbody></table></div>
       ${dl}<div class="grid2"><div class="card"><h2>Account owners</h2><p class="muted" style="margin-bottom:8px">The AM for each account. A division inherits the group's owner unless set.</p><table><tbody>${ownerRows}</tbody></table></div>
       <div class="card"><h2>People</h2><p class="muted" style="margin-bottom:8px">Names as the source spells them. Join spellings of the same person, and set each person's deputy for cover.</p><table><thead><tr><th>In the source</th><th>Same person as</th><th>Deputy</th></tr></thead><tbody>${aliasRows}</tbody></table></div></div>
@@ -452,9 +480,20 @@
     renderAdminBox();
     if ($("upBtn")) $("upBtn").onclick = async () => {
       const f = $("up").files[0]; if (!f) { toast("Choose the .xlsx spreadsheet first."); return; }
+      const replace = !!($("upReplace") && $("upReplace").checked);
+      if (m && !replace) { toast("Tick Replace first. This replaces everything entered since Monday2Friday became the master."); return; }
+      if (m && !confirm("Replace every project and forecast with this spreadsheet? Changes made in Monday2Friday since " + m.adopted_at.slice(0, 10) + " are replaced (a backup is kept).")) return;
       $("upBtn").disabled = true;
-      try { await api("/api/m2f/tracker", {method: "PUT", body: await f.arrayBuffer(), headers: {"Content-Type": "application/octet-stream"}}); toast("Spreadsheet imported."); state.projects = null; views.settings(el); updateBadge(); }
+      const q = (replace ? "?replace=true&" : "?") + "by=" + encodeURIComponent(needUser() || "");
+      try { await api("/api/m2f/tracker" + q, {method: "PUT", body: await f.arrayBuffer(), headers: {"Content-Type": "application/octet-stream"}}); toast(m ? "Replaced from the spreadsheet." : "Spreadsheet imported."); state.projects = null; views.settings(el); updateBadge(); }
       catch (e) { toast(e.message); $("upBtn").disabled = false; }
+    };
+    if ($("adoptBtn")) $("adoptBtn").onclick = async () => {
+      if (!$("adoptOk").checked) { toast("Tick the box first: the team updates Monday2Friday from now on."); return; }
+      const by = needUser(); $("adoptBtn").disabled = true;
+      try { await api("/api/m2f/adopt", {method: "POST", json: {confirm: true, by}}); toast("Monday2Friday is now the master. Projects and forecasts are edited here.");
+            state.manifest = await api("/api/m2f/manifest"); state.projects = null; drawNav(); views.settings(el); }
+      catch (e) { toast(e.message); $("adoptBtn").disabled = false; }
     };
     if ($("meSave")) $("meSave").onclick = () => { store.set(USER, $("me").value.trim()); toast("Name saved in this browser."); };
     el.querySelectorAll("input[data-kind]").forEach(inp => inp.onchange = async () => {
@@ -489,25 +528,137 @@
   };
 
   // ── Project drawer ───────────────────────────────────────────────────────
+  // Read-only while the workspace reads a spreadsheet; once Monday2Friday is the
+  // master, the same drawer edits the project's details and its forecast month by month.
+  const FIELDS = [["name", "Name", "name"], ["account", "Account", "account"], ["pm", "PM", "pm_raw"], ["am", "AM on this project", "am_raw"],
+    ["stage", "Stage", "stage"], ["contact", "Contact", "contact"], ["po_ref", "PO", "po_ref"], ["sales_order", "Sales order", "sales_order"],
+    ["project_code", "Project code", "project_code"], ["sell_value", "Sell value (£)", "sell_value"],
+    ["next_step", "Next step", "next_step", "full"], ["am_todo", "To do", "am_todo", "full"], ["client_todo", "Client to do", "client_todo", "full"],
+    ["notes", "Notes", "notes", "full"]];
+  let drawerDirty = false;
+
+  async function accountNames() {
+    if (!state.accountNames) state.accountNames = (await api("/api/m2f/accounts")).accounts.map(a => a.account);
+    return state.accountNames;
+  }
+
+  function detailsForm(p, names) {
+    const val = k => p[k] === null || p[k] === undefined ? "" : String(p[k]);
+    return `<datalist id="accdl">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist><div class="form">${FIELDS.map(([api, lab, key, full]) =>
+      `<label class="${full ? "full" : ""}">${esc(lab)}${full ? `<textarea data-f="${api}" rows="2">${esc(val(key))}</textarea>`
+        : `<input data-f="${api}" value="${esc(val(key))}" ${api === "account" ? 'list="accdl"' : ""}${api === "sell_value" ? ' inputmode="decimal"' : ""}>`}</label>`).join("")}
+      <label class="full" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" data-f="hidden" ${p.hidden ? "checked" : ""}> Hide from the AM, PM and project lists (still counted in totals)</label></div>`;
+  }
+
+  function formValues(root) {
+    const out = {};
+    root.querySelectorAll("[data-f]").forEach(i => out[i.dataset.f] = i.type === "checkbox" ? i.checked : i.value.trim());
+    return out;
+  }
+
+  async function newProject() {
+    const names = await accountNames();
+    $("drawerPanel").innerHTML = `<div class="row"><span class="crumb">New project</span><span style="flex:1"></span><button class="btn ghost small" id="dClose">Close</button></div>
+      <h1 style="margin:8px 0 12px">Add a project</h1><div id="newForm">${detailsForm({hidden: false}, names)}</div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="newSave">Add project</button><span class="muted">Add its forecast month by month once it is created.</span></div>`;
+    $("drawer").classList.add("open");
+    $("dClose").onclick = closeDrawer;
+    $("newSave").onclick = async () => {
+      const body = Object.fromEntries(Object.entries(formValues($("newForm"))).filter(([k, v]) => v !== "" && v !== false));
+      if (!body.name || !body.account) { toast("A project needs a name and an account."); return; }
+      body.by = needUser();
+      try { const p = await api("/api/m2f/projects", {method: "POST", json: body}); drawerDirty = true; state.accountNames = null; toast("Project added."); openProject(p.pid); }
+      catch (e) { toast(e.message); }
+    };
+  }
+
+  function forecastRows(p) {
+    // One row per month: the import can hold more than one cell for a month.
+    const by = {};
+    p.lines.forEach(l => {
+      const k = l.period || "";
+      const r = by[k] = by[k] || {period: l.period, label: l.period_label || "undated", amount: 0, any: false, raw: [], status: null, cells: [], fill: l.fill};
+      if (l.amount !== null) { r.amount += num(l.amount); r.any = true; if (!r.status) r.status = l.status; } else r.raw.push(l.raw);
+      if (l.cell) r.cells.push(l.cell);
+    });
+    return Object.values(by).sort((a, b) => (a.period || "").localeCompare(b.period || ""));
+  }
+
   async function openProject(pid) {
     const p = await api("/api/m2f/projects/" + encodeURIComponent(pid));
-    const lines = p.lines.map(l => `<tr><td>${esc(l.period_label || "undated")}</td><td class="num">${l.amount === null ? `<span style="color:var(--warn)">${esc(l.raw)}</span>` : gbp(l.amount)}</td><td>${l.status ? `<span class="tag ${esc(l.status)}">${esc(label(l.status))}</span>` : `<span class="tag"><span class="swatch" style="background:#${esc(l.fill)}"></span>unclassified</span>`}</td><td class="muted">${esc(l.cell)}</td></tr>`).join("");
-    const f = p.fields, kv = [["Account", p.account + (p.parent ? " (" + p.parent + ")" : "")], ["AM", p.am], ["PM", (p.pms || []).join(", ")], ["Stage", p.stage], ["Contact", p.contact], ["Next step", p.next_step],
-      ["PO", p.po_ref], ["Sales order", p.sales_order], ["Project code", p.project_code], ["Sell value", f.sell_value ? gbp(f.sell_value) : null], ["Margin", f.margin_pct], ["To do", p.am_todo], ["Client to do", p.client_todo],
-      ["In the tracker", `${p.tab}, row ${p.row}${p.hidden ? " (hidden)" : ""}`]].filter(x => x[1] !== null && x[1] !== undefined && x[1] !== "");
+    const ed = p.editable, rows = forecastRows(p);
+    const opts = cur => `<option value="">${esc(label("Unclassified"))}</option>` + p.statuses.map(s => `<option value="${esc(s)}" ${s === cur ? "selected" : ""}>${esc(label(s))}</option>`).join("");
+    const statusTag = r => r.status ? `<span class="tag ${esc(r.status)}">${esc(label(r.status))}</span>` : `<span class="tag"><span class="swatch" style="background:#${esc(r.fill || "none")}"></span>unclassified</span>`;
+    const amountText = r => r.any ? gbp(r.amount) + (r.raw.length ? ` <span style="color:var(--warn)">+ ${esc(r.raw.join(", "))}</span>` : "") : `<span style="color:var(--warn)">${esc(r.raw.join(", "))}</span>`;
+    const lines = rows.map(r => ed && r.period
+      ? `<tr data-period="${esc(r.period)}"><td>${esc(r.label)}</td><td class="num"><input class="amt" value="${r.any ? r.amount.toFixed(2) : esc(r.raw.join(" "))}" inputmode="decimal" aria-label="Amount for ${esc(r.label)}"></td><td><select class="st" aria-label="Status for ${esc(r.label)}">${opts(r.status)}</select></td><td class="muted">${esc(r.cells.join(", "))}</td></tr>`
+      : `<tr><td>${esc(r.label)}</td><td class="num">${amountText(r)}</td><td>${statusTag(r)}</td><td class="muted">${esc(r.cells.join(", "))}</td></tr>`).join("");
+    const total = rows.reduce((t, r) => t + r.amount, 0);
+    const f = p.fields || {}, kv = [["Account", p.account + (p.parent ? " (" + p.parent + ")" : "")], ["AM", p.am], ["PM", (p.pms || []).join(", ")], ["Stage", p.stage], ["Contact", p.contact], ["Next step", p.next_step],
+      ["PO", p.po_ref], ["Sales order", p.sales_order], ["Project code", p.project_code], ["Sell value", p.sell_value || f.sell_value ? gbp(p.sell_value || f.sell_value) : null], ["Margin", f.margin_pct], ["To do", p.am_todo], ["Client to do", p.client_todo], ["Notes", p.notes],
+      ["Came from", p.row ? `${p.tab}, row ${p.row}${p.hidden ? " (hidden)" : ""}` : p.tab], ["Last changed", p.updated_at ? when(p.updated_at) + (p.updated_by ? " by " + p.updated_by : "") : null]]
+      .filter(x => x[1] !== null && x[1] !== undefined && x[1] !== "");
     const extra = Object.entries(p.extra || {});
-    $("drawerPanel").innerHTML = `<div class="row"><span class="crumb">${esc(p.account)}</span><span style="flex:1"></span><button class="btn ghost small" id="dClose">Close</button></div>
+    const hist = (p.history || []).map(h => `<tr><td class="dim">${when(h.at)}</td><td>${esc(h.by || "")}</td><td>${esc(h.field)}</td><td class="dim">${esc(h.old || "")}</td><td>${esc(h.new || "")}</td></tr>`).join("");
+    const nextMonth = asof() || new Date().toISOString().slice(0, 7);
+    $("drawerPanel").innerHTML = `<div class="row"><span class="crumb">${esc(p.account)}</span><span style="flex:1"></span>${ed ? '<button class="btn ghost small" id="dEdit">Edit details</button>' : ""}<button class="btn ghost small" id="dClose">Close</button></div>
       <h1 style="margin:8px 0 4px">${esc(p.name)}</h1>
-      <div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}</div><div class="wrap">${esc(v)}</div>`).join("")}</div>
-      <h2>Forecast by month</h2><table><thead><tr><th>Month</th><th class="num">Amount</th><th>Status</th><th>Cell</th></tr></thead><tbody>${lines || '<tr><td colspan="4" class="empty">No forecast on this project.</td></tr>'}</tbody></table>
+      <div id="dView"><div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}</div><div class="wrap">${esc(v)}</div>`).join("")}</div></div>
+      <div id="dForm" style="display:none;margin:12px 0 18px"></div>
+      <div class="row"><h2 style="margin:0">Forecast by month</h2><span style="flex:1"></span><span class="muted">Total ${gbp(total)}</span></div>
+      ${ed ? `<p class="muted" style="margin:4px 0 8px">Change an amount or status and it saves straight away. Clear an amount to remove that month.</p>` : `<p class="muted" style="margin:4px 0 8px">${isMaster() ? "" : "Shown as imported. Once an admin makes Monday2Friday the master (Settings and data), the forecast is changed here."}</p>`}
+      <table class="${ed ? "ed" : ""}"><thead><tr><th>Month</th><th class="num">Amount</th><th>Status</th><th>${ed ? "Came from" : "Cell"}</th></tr></thead><tbody id="dLines">${lines || '<tr><td colspan="4" class="empty">No forecast on this project.</td></tr>'}</tbody>
+      ${ed ? `<tfoot><tr id="dAdd"><td><input type="month" id="nPeriod" value="${esc(nextMonth)}" aria-label="Month to add"></td><td class="num"><input class="amt" id="nAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount to add"></td><td><select id="nSt" aria-label="Status to add">${opts("")}</select></td><td><button class="btn small" id="nAdd">Add month</button></td></tr></tfoot>` : ""}</table>
       ${p.issues.length ? `<h2 style="margin-top:18px">Flagged by the import</h2>${p.issues.map(i => `<div class="item"><span class="tag ${i.severity === "decision" ? "fail" : "warn"}">${esc(i.severity)}</span> ${esc(i.message)} <span class="muted">${esc(i.cell)}</span></div>`).join("")}` : ""}
       <h2 style="margin-top:18px">Variations</h2>${variationTable(p.variations, true)}
-      ${extra.length ? `<details style="margin-top:14px"><summary>Every other column in the tracker (${extra.length})</summary><div class="kv">${extra.map(([k, v]) => `<div>${esc(k)}</div><div class="wrap">${esc(v)}</div>`).join("")}</div></details>` : ""}`;
+      ${ed ? `<h2 style="margin-top:18px">History</h2>${hist ? `<table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Was</th><th>Now</th></tr></thead><tbody>${hist}</tbody></table>` : '<div class="empty">No changes since Monday2Friday became the master.</div>'}` : ""}
+      ${extra.length ? `<details style="margin-top:14px"><summary>Every other column in the spreadsheet (${extra.length})</summary><div class="kv">${extra.map(([k, v]) => `<div>${esc(k)}</div><div class="wrap">${esc(v)}</div>`).join("")}</div></details>` : ""}`;
     $("drawer").classList.add("open");
-    $("dClose").onclick = () => $("drawer").classList.remove("open");
+    $("dClose").onclick = closeDrawer;
+    if (!ed) return;
+
+    const put = async (period, amount, status) => {
+      const r = await api("/api/m2f/projects/" + encodeURIComponent(pid) + "/forecast", {method: "PUT", json: {period, amount, status, by: needUser()}});
+      drawerDirty = true; return r;
+    };
+    $("dLines").querySelectorAll("tr[data-period]").forEach(tr => {
+      const save = async () => {
+        const amt = tr.querySelector(".amt"), st = tr.querySelector(".st");
+        try { await put(tr.dataset.period, amt.value.trim(), st.value); toast(amt.value.trim() ? "Saved." : "Month removed."); openProject(pid); }
+        catch (e) { toast(e.message); amt.focus(); }
+      };
+      tr.querySelector(".amt").onchange = save;
+      tr.querySelector(".st").onchange = save;
+    });
+    $("nAdd").onclick = async () => {
+      const period = $("nPeriod").value, amount = $("nAmt").value.trim();
+      if (!period || !amount) { toast("Choose a month and type an amount."); return; }
+      if (rows.some(r => r.period === period) && !confirm(`${period} already has a forecast. Replace it?`)) return;
+      try { await put(period, amount, $("nSt").value); toast("Month added."); openProject(pid); } catch (e) { toast(e.message); }
+    };
+    $("dEdit").onclick = async () => {
+      const names = await accountNames();
+      $("dView").style.display = "none"; $("dEdit").style.display = "none";
+      $("dForm").style.display = "block";
+      $("dForm").innerHTML = detailsForm(p, names) + `<div class="row" style="margin-top:12px"><button class="btn" id="dSave">Save details</button><button class="btn ghost" id="dCancel">Cancel</button></div>`;
+      const start = formValues($("dForm"));
+      $("dCancel").onclick = () => openProject(pid);
+      $("dSave").onclick = async () => {
+        const now = formValues($("dForm")), body = {};
+        Object.keys(now).forEach(k => { if (now[k] !== start[k]) body[k] = now[k]; });
+        if (!Object.keys(body).length) { openProject(pid); return; }
+        body.by = needUser();
+        try { await api("/api/m2f/projects/" + encodeURIComponent(pid), {method: "PATCH", json: body}); drawerDirty = true; state.accountNames = null; toast("Details saved."); openProject(pid); }
+        catch (e) { toast(e.message); }
+      };
+    };
   }
-  $("drawer").onclick = e => { if (e.target.id === "drawer") $("drawer").classList.remove("open"); };
-  document.addEventListener("keydown", e => { if (e.key === "Escape") $("drawer").classList.remove("open"); });
+  function closeDrawer() {
+    $("drawer").classList.remove("open");
+    if (drawerDirty) { drawerDirty = false; state.projects = null; show(state.view); }
+  }
+  $("drawer").onclick = e => { if (e.target.id === "drawer") closeDrawer(); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $("drawer").classList.contains("open")) closeDrawer(); });
 
   // ── Navigation ───────────────────────────────────────────────────────────
   function moduleById(id) { return (state.manifest ? state.manifest.modules : []).find(m => m.id === id); }
@@ -527,7 +678,8 @@
     nav.innerHTML = html;
     $("helpBtn").href = "/m2f/guide" + (state.wid ? "?w=" + encodeURIComponent(state.wid) : "");
     setExportLink();
-    $("wsNote").textContent = state.manifest ? `${state.manifest.status === "pilot" ? "Pilot" : "Live"} · reads ${state.manifest.connector === "excel_tracker" ? "a tracker workbook" : "an " + state.manifest.connector + " source"}.` : "";
+    $("wsNote").textContent = !state.manifest ? "" : `${state.manifest.status === "pilot" ? "Pilot" : "Live"} · ` + (isMaster() ? "Monday2Friday is the master."
+      : `reads ${state.manifest.connector === "excel_tracker" ? "an imported spreadsheet" : "an " + state.manifest.connector + " source"}.`);
   }
 
   function setExportLink() {
@@ -561,7 +713,7 @@
   }
 
   async function openWorkspace(wid, view) {
-    state.wid = wid; state.projects = null; state.people = [];
+    state.wid = wid; state.projects = null; state.people = []; state.accountNames = null;
     store.set("m2f_workspace", wid);
     state.manifest = await api("/api/m2f/manifest");
     $("wsPick").value = wid;

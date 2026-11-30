@@ -1,6 +1,6 @@
 {
   "title": "Using Monday2Friday",
-  "intro": "Monday2Friday is the account and delivery workspace in SDI Intelligence. Each team has its own workspace. Its projects and forecast come in by importing the team's spreadsheet, and everything can go back out with Export to Excel. What you add here (freezes, reasons, variations, answers, owners) is saved in Monday2Friday and kept across imports.",
+  "intro": "Monday2Friday is the account and delivery workspace in SDI Intelligence. Each team has its own workspace. A team starts by importing its spreadsheet; once an admin makes Monday2Friday the master, the team adds and edits projects and forecasts here instead, every change is recorded, and Export to Excel gives everything back as a spreadsheet at any time.",
   "sections": [
     {
       "id": "start",
@@ -31,6 +31,22 @@
       ]
     },
     {
+      "id": "editing",
+      "title": "Working here instead of the spreadsheet",
+      "body": [
+        "A workspace starts by showing the spreadsheet last imported. While it does, nothing about a project can be changed here: change the spreadsheet and import it again.",
+        "When the team is ready to stop updating the spreadsheet, an admin imports its latest version, opens Settings and data and clicks Make Monday2Friday the master. From then on the team works here:",
+        "- Change a forecast: click the project, then type the new amount for a month or choose its status. It saves as soon as you leave the box. Clear the amount to remove that month.",
+        "- Add a month: on the last row of the forecast, choose the month, type the amount, pick the status and click Add month.",
+        "- Change details: click Edit details on the project, change the name, account, PM, AM, stage, next step, PO and the rest, then Save details.",
+        "- Add a project: on All projects, click Add project, give it a name and an account, then add its forecast.",
+        "- Hide a project: tick Hide in its details. It leaves the AM, PM and project lists but still counts in totals, as hidden rows did in the tracker.",
+        "Every change is recorded with who made it and when, on the project's History and under Recent changes in Settings and data. Export to Excel includes the full Change history.",
+        "Freezes, notes, variations, answers and owners carry straight over, and the weekly review compares the freeze with what has been entered here.",
+        "After that, importing a spreadsheet replaces every project and forecast, so Settings asks an admin to tick Replace first, and the store is backed up before it happens."
+      ]
+    },
+    {
       "id": "status",
       "title": "Forecast statuses and colours",
       "body": [
@@ -44,7 +60,7 @@
       "title": "A typical week",
       "body": [
         "- Monday, the account director: open Weekly review and freeze the forecast, for example \"Forecast freeze 1 Dec\". That is the baseline for the week.",
-        "- During the week, AMs and PMs: keep the source up to date as now, and log any change to agreed scope in Variations as it comes up.",
+        "- During the week, AMs and PMs: keep each project's forecast and next step up to date (in Monday2Friday once it is the master, otherwise in the spreadsheet), and log any change to agreed scope in Variations as it comes up.",
         "- Before the review, AMs: open your AM workspace. Anything that moved on your projects since the freeze is listed; add the reason and next action on Weekly review.",
         "- At the review, the account director: Weekly review shows the change in this month, next month and the year, each movement with its reason and owner, and open variations."
       ]
@@ -81,11 +97,13 @@
       "id": "settings",
       "title": "Settings and data",
       "body": [
-        "- Import a spreadsheet: an admin chooses the team's .xlsx and clicks Import. Monday2Friday keeps it until the next import; freezes, notes, variations, answers and owners stay across imports.",
+        "- Import a spreadsheet: an admin chooses the team's .xlsx and clicks Import. Until Monday2Friday is the master, it shows the spreadsheet last imported; freezes, notes, variations, answers and owners are kept across imports. Once it is the master, an import replaces everything and needs Replace ticked.",
+        "- Make Monday2Friday the master: switches the workspace from showing the spreadsheet to being where the team keeps its projects and forecast. See Working here instead of the spreadsheet.",
         "- Export to Excel, at the top of every screen: a workbook with every project and its months, the forecast lines, variations, what moved since the last freeze, the open questions and their answers, and anything flagged on import.",
         "- Does it match? Each monthly total on the spreadsheet's totals sheet next to Monday2Friday's figure. \"Matches\" means to the penny; any difference is explained.",
         "- Account owners: the AM for each account. A division inherits its group's owner unless set. This drives the AM workspace.",
-        "- People: join different spellings of the same person, and set each person's deputy for holiday cover."
+        "- People: join different spellings of the same person, and set each person's deputy for holiday cover.",
+        "- Recent changes: once Monday2Friday is the master, every change made here, newest first, with who made it."
       ]
     },
     {

@@ -456,3 +456,119 @@ def test_import_only_workspace_asks_for_a_spreadsheet(tracker, tmp_path, monkeyp
     assert c.put(f"{W}/tracker", content=tracker.read_bytes()).json()["ready"]
     assert c.get(f"{W}/dashboard?asof=2026-10").json()["cards"]["this_month"]["total"] == "100.00"
     m2f_routes.set_platform(None)
+
+
+# ── Monday2Friday as the master ─────────────────────────────────────────────
+def _adopt(client):
+    r = client.post(f"{W}/adopt", json={"confirm": True})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_nothing_is_edited_until_monday2friday_is_the_master(client):
+    pid = _pid(client, "Alpha display")
+    assert client.get(f"{W}/manifest").json()["mode"] == "source"
+    assert client.patch(f"{W}/projects/{pid}", json={"next_step": "x"}).status_code == 409
+    assert client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "amount": 5}).status_code == 409
+    assert client.post(f"{W}/adopt", json={}).status_code == 400          # needs confirm
+
+
+def test_adopting_keeps_every_figure_and_everything_already_entered(client, tracker):
+    freeze = client.post(f"{W}/freezes", json={"label": "Week 1"}).json()
+    before = client.get(f"{W}/dashboard?asof=2026-10").json()
+    pid = _pid(client, "Alpha display")
+    client.post(f"{W}/variations", json={"title": "Extra night", "pid": pid})
+    info = _adopt(client)
+    assert info["adopted_by"] == "Kay Test" and info["adopted_from"] == "tracker.xlsx"
+    assert client.get(f"{W}/dashboard?asof=2026-10").json() == before
+    m = client.get(f"{W}/manifest").json()
+    assert m["mode"] == "master" and m["can_edit"]
+    s = client.get(f"{W}/status").json()
+    assert s["mode"] == "master" and s["summary"]["projects"] == 4 and s["reconciliation"]
+    assert client.get(f"{W}/review/{freeze['id']}").json()["movements"] == []
+    assert client.get(f"{W}/projects/{pid}").json()["variations"][0]["title"] == "Extra night"
+    # the spreadsheet changing no longer changes the screens
+    _edit_tracker(tracker, {"D3": None, "E3": 100})
+    assert client.get(f"{W}/dashboard?asof=2026-10").json()["cards"]["this_month"]["total"] == "100.00"
+    assert client.post(f"{W}/adopt", json={"confirm": True}).status_code == 400   # already the master
+    assert list((tracker.parent / "data" / "test-ws" / "backups").glob("*before-adopt.sqlite"))
+
+
+def test_forecast_is_edited_on_screen_and_the_review_sees_it(client):
+    freeze = client.post(f"{W}/freezes", json={"label": "Week 1"}).json()
+    _adopt(client)
+    pid = _pid(client, "Alpha display")
+    bad = client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-13", "amount": "1"})
+    assert bad.status_code == 400
+    assert client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "amount": "abc"}).status_code == 400
+    assert client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "amount": 1, "status": "Maybe"}).status_code == 400
+    # move Oct's £100 at risk into Nov, confirmed
+    client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "amount": ""})
+    p = client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-11", "amount": "£1,000", "status": "Confirmed"}).json()
+    assert {(l["period"], l["amount"], l["status"]) for l in p["lines"]} >= {("2026-11", "1000.00", "Confirmed")}
+    assert "2026-10" not in {l["period"] for l in p["lines"]}
+    d = client.get(f"{W}/dashboard?asof=2026-10").json()
+    assert d["cards"]["this_month"]["total"] == "0.00" and d["cards"]["next_month"]["by_status"]["Confirmed"] == "1000.00"
+    r = client.get(f"{W}/review/{freeze['id']}?asof=2026-10").json()
+    alpha = next(m for m in r["movements"] if m["pid"] == pid)
+    assert alpha["summary"] == "£100 removed from Oct 2026; £1,000 added in Nov 2026"
+    h = client.get(f"{W}/projects/{pid}/history").json()["history"]
+    assert [x["field"] for x in h] == ["Forecast Nov 2026", "Forecast Oct 2026"]
+    assert h[1] == {**h[1], "old": "£100.00 Risk", "new": "removed", "by": "Kay Test"}
+
+
+def test_projects_are_added_and_edited_with_a_history(client):
+    _adopt(client)
+    assert client.post(f"{W}/projects", json={"name": "No account"}).status_code == 400
+    new = client.post(f"{W}/projects", json={"name": "Window refresh", "account": "Sigma", "pm": "Chloe M",
+                                             "next_step": "Survey 3 stores", "by": "ignored"}).json()
+    assert new["pid"] == "M2F:window-refresh" and new["parent"] == "Boots" and new["editable"]
+    client.put(f"{W}/projects/{new['pid']}/forecast", json={"period": "2026-12", "amount": 2500, "status": "TBC"})
+    rows = {p["name"]: p for p in client.get(f"{W}/projects").json()["projects"]}
+    assert rows["Window refresh"]["forecast_total"] == "2500.00" and rows["Window refresh"]["pms"] == ["Chloe M"]
+    pid = _pid(client, "Alpha display")
+    e = client.patch(f"{W}/projects/{pid}", json={"name": "Alpha display", "next_step": "Chase PO", "hidden": False,
+                                                 "po_ref": "4100000001"}).json()
+    assert e["next_step"] == "Chase PO"
+    assert [x["field"] for x in e["history"]] == ["Next step"]       # unchanged fields aren't logged
+    assert client.patch(f"{W}/projects/{pid}", json={"name": ""}).status_code == 400
+    assert client.patch(f"{W}/projects/nope", json={"stage": "x"}).status_code == 404
+    renamed = client.patch(f"{W}/projects/{pid}", json={"name": "Alpha display v2", "account": "New brand"}).json()
+    assert renamed["pid"] == pid and renamed["parent"] is None
+    assert "New brand" in {a["account"] for a in client.get(f"{W}/accounts").json()["accounts"]}
+    assert client.get(f"{W}/history").json()["history"][0]["project"] == "Alpha display v2"
+
+
+def test_an_import_after_adoption_replaces_only_when_confirmed(client, tracker):
+    _adopt(client)
+    pid = _pid(client, "Alpha display")
+    client.patch(f"{W}/projects/{pid}", json={"next_step": "Entered in Monday2Friday"})
+    r = client.put(f"{W}/tracker", content=tracker.read_bytes())
+    assert r.status_code == 409 and "Replace" in r.json()["detail"]
+    assert client.get(f"{W}/projects/{pid}").json()["next_step"] == "Entered in Monday2Friday"
+    r = client.put(f"{W}/tracker?replace=true", content=tracker.read_bytes())
+    assert r.status_code == 200 and r.json()["mode"] == "master"
+    assert client.get(f"{W}/projects/{pid}").json()["next_step"] is None
+    assert "Replaced from an imported spreadsheet" in client.get(f"{W}/history").json()["history"][0]["new"]
+    assert list((tracker.parent / "data" / "test-ws" / "backups").glob("*before-replace.sqlite"))
+
+
+def test_export_after_adoption_has_the_change_history(client):
+    import io
+    _adopt(client)
+    pid = _pid(client, "Alpha display")
+    client.patch(f"{W}/projects/{pid}", json={"stage": "On site"})
+    wb = openpyxl.load_workbook(io.BytesIO(client.get(f"{W}/export.xlsx").content))
+    assert wb.sheetnames[-1] == "Change history"
+    rows = list(wb["Change history"].iter_rows(min_row=2, values_only=True))
+    assert rows[0][1:] == ("Kay Test", "Alpha display", "Stage", None, "On site")
+    assert dict(wb["About"].iter_rows(values_only=True))["Source"].startswith("Monday2Friday (the master since")
+
+
+def test_only_admins_adopt(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch, SAM)
+    monkeypatch.setenv("TEST_ADMINS", "kay@example.com")
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, access={"allow": "@example.com", "admins": "env:TEST_ADMINS"}))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    assert c.post(f"{W}/adopt", json={"confirm": True}).status_code == 403
+    m2f_routes.set_platform(None)

@@ -13,20 +13,32 @@ the workspace definition (m2f/workspaces/*.json).
 
 Projects are identified by source key prefix and name, never by row, because
 rows shift whenever someone inserts one.
+
+A workspace runs in one of two modes:
+  * source: the screens read the team's source (a spreadsheet import, an MCP
+    system) and change when it changes. Nothing about a project is edited here.
+  * master: an admin has adopted the data, and Monday2Friday becomes the system of
+    record. Projects and their monthly forecast are added and edited on screen,
+    every change is logged with who and when, and a spreadsheet import replaces
+    the data only when an admin confirms it (after a backup of the store).
 """
 from __future__ import annotations
 
+import json
 import re
+import shutil
 import sqlite3
 import threading
 from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from m2f import connectors
 from m2f.connectors import ConnectorError
-from m2f.tracker_import import TrackerImport, norm, summarise
+from dataclasses import asdict
+
+from m2f.tracker_import import ImportIssue, TrackerImport, norm, summarise
 from m2f.workspaces import Registry, WorkspaceDef, load_registry
 
 ZERO = Decimal("0")
@@ -54,11 +66,40 @@ CREATE TABLE IF NOT EXISTS decision (
 CREATE TABLE IF NOT EXISTS assignment (
     kind TEXT NOT NULL, subject TEXT NOT NULL, person TEXT NOT NULL,
     updated_at TEXT NOT NULL, updated_by TEXT, PRIMARY KEY (kind, subject));
+CREATE TABLE IF NOT EXISTS master_meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS master_project (
+    pid TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT,
+    updated_at TEXT NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS master_line (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, pid TEXT NOT NULL, period TEXT, amount TEXT, status TEXT,
+    cell TEXT, raw TEXT, fill TEXT);
+CREATE INDEX IF NOT EXISTS master_line_pid ON master_line (pid, period);
+CREATE TABLE IF NOT EXISTS change_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT, pid TEXT, project TEXT,
+    field TEXT NOT NULL, old TEXT, new TEXT);
 """
 VARIATION_STATUSES = ("To price", "Awaiting PO", "Decision needed", "Approved", "Rejected")
 VARIATION_FIELDS = ("pid", "title", "sell_value", "margin_pct", "cpa_impact", "approval_status",
                     "po_ref", "owner", "next_action", "due_date")
 ASSIGNMENT_KINDS = ("account_am", "project_am", "alias", "deputy")
+# Project fields people edit on screen once Monday2Friday is the master: API name -> stored key.
+PROJECT_FIELDS = {
+    "name": "name", "account": "account", "segment": "segment", "pm": "pm_raw", "am": "am_raw",
+    "stage": "stage", "next_step": "next_step", "contact": "contact", "po_ref": "po_ref",
+    "sales_order": "sales_order", "project_code": "project_code", "sell_value": "sell_value",
+    "am_todo": "am_todo", "client_todo": "client_todo", "notes": "notes", "hidden": "hidden",
+}
+FIELD_LABELS = {
+    "name": "Name", "account": "Account", "segment": "Segment", "pm_raw": "PM", "am_raw": "AM",
+    "stage": "Stage", "next_step": "Next step", "contact": "Contact", "po_ref": "PO",
+    "sales_order": "Sales order", "project_code": "Project code", "sell_value": "Sell value",
+    "am_todo": "To do", "client_todo": "Client to do", "notes": "Notes", "hidden": "Hidden from lists",
+}
+_PERIOD = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+class NotMaster(Exception):
+    """Editing needs the workspace to be the master (see Workspace.adopt)."""
 
 
 def now() -> str:
@@ -104,6 +145,26 @@ class PilotStore:
             cur = self._db.executemany(sql, params) if many else self._db.execute(sql, params)
             return cur.lastrowid
 
+    def transaction(self, steps) -> None:
+        """Run several (sql, params, many) writes as one: all of them land or none do."""
+        with self._lock, self._db:
+            for sql, params, many in steps:
+                (self._db.executemany if many else self._db.execute)(sql, params)
+
+    def backup(self, folder: Path, tag: str) -> Path:
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"{self.path.stem}-{datetime.now():%Y%m%d-%H%M%S}-{tag}.sqlite"
+        with self._lock:
+            dest = sqlite3.connect(target)
+            try:
+                self._db.backup(dest)
+            finally:
+                dest.close()
+        return target
+
+    def meta(self) -> dict:
+        return {r["key"]: r["value"] for r in self.query("SELECT key, value FROM master_meta")}
+
 
 class Workspace:
     def __init__(self, definition: WorkspaceDef, data_root: str | Path):
@@ -121,7 +182,15 @@ class Workspace:
         self.issue_count: Counter = Counter()
 
     # ── Loading the source ──────────────────────────────────────────────────
+    def is_master(self) -> bool:
+        return "adopted_at" in self.store.meta()
+
     def refresh(self, force: bool = False) -> None:
+        if self.is_master():
+            if force or self.result is None:
+                with self._lock:
+                    self._load_master()
+            return
         try:
             fingerprint = self.connector.fingerprint()
         except ConnectorError as exc:
@@ -138,12 +207,237 @@ class Workspace:
             self._index(result)
             self.result, self._fingerprint, self.loaded_at, self.error = result, fingerprint, now(), None
 
-    def save_upload(self, data: bytes) -> None:
+    def save_upload(self, data: bytes, replace: bool = False, by: str | None = None) -> None:
+        """Import a spreadsheet. Once Monday2Friday is the master, an import replaces the
+        data only when replace is set, and the store is backed up first."""
+        master = self.is_master()
+        if master and not replace:
+            raise NotMaster("Monday2Friday is the master for this workspace, so an import would replace "
+                            "what people have entered here. Tick 'Replace' to do it anyway; the current "
+                            "data is backed up first.")
         try:
             self.connector.save_upload(data)
         except ConnectorError as exc:
             raise ValueError(str(exc)) from exc
-        self.refresh(force=True)
+        if not master:
+            self.refresh(force=True)
+            return
+        try:
+            result = self.connector.load()
+        except ConnectorError as exc:
+            raise ValueError(str(exc)) from exc
+        self.store.backup(self.data_dir / "backups", "before-replace")
+        with self._lock:
+            self._index(result)
+            self.result = result
+            self._write_master(by, "Replaced from an imported spreadsheet", self.connector.describe())
+
+    # ── Monday2Friday as the master ─────────────────────────────────────────
+    def adopt(self, by: str | None) -> dict:
+        """Make the data on screen the system of record. Project ids don't change, so freezes,
+        notes, variations and owners carry straight over."""
+        if self.is_master():
+            raise ValueError("Monday2Friday is already the master for this workspace.")
+        self.refresh()
+        if self.result is None:
+            raise ValueError(self.error or "Import a spreadsheet first, then make Monday2Friday the master.")
+        self.store.backup(self.data_dir / "backups", "before-adopt")
+        with self._lock:
+            self._write_master(by, "Monday2Friday became the master", self.connector.describe())
+        return self.master_info()
+
+    def _write_master(self, by: str | None, what: str, src: dict) -> None:
+        r, at = self.result, now()
+        snapshot = {"source": r.source, "accounts": r.accounts, "brands": r.brands, "people": r.people,
+                    "reconciliation": r.reconciliation, "issues": [asdict(i) for i in r.issues],
+                    "skipped_tabs": r.skipped_tabs}
+        meta = {"adopted_at": at, "adopted_by": by, "adopted_from": src.get("source"),
+                "adopted_source_modified": src.get("source_modified"),
+                "snapshot": json.dumps(snapshot, default=str)}
+        self.store.transaction([
+            ("DELETE FROM master_project", (), False),
+            ("DELETE FROM master_line", (), False),
+            ("INSERT INTO master_project (pid, data, created_at, created_by, updated_at, updated_by) "
+             "VALUES (?, ?, ?, ?, ?, ?)",
+             [(pid, json.dumps({k: v for k, v in p.items() if k != "pid"}, default=str), at, by, at, by)
+              for pid, p in self.projects.items()], True),
+            ("INSERT INTO master_line (pid, period, amount, status, cell, raw, fill) VALUES (?, ?, ?, ?, ?, ?, ?)",
+             [(l["pid"], l["period"], str(l["amount"]) if l["amount"] is not None else None, l["status"],
+               l["cell"], l["raw"], l["fill"]) for l in self.lines], True),
+            ("INSERT INTO master_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+             [(k, v) for k, v in meta.items()], True),
+            ("INSERT INTO change_log (at, by, pid, project, field, old, new) VALUES (?, ?, NULL, NULL, ?, NULL, ?)",
+             (at, by, "workspace", f"{what}: {len(self.projects)} projects, {len(self.lines)} forecast cells "
+                                   f"from {src.get('source') or 'the source'}"), False),
+        ])
+        self._load_master()
+
+    def _load_master(self) -> None:
+        meta = self.store.meta()
+        snap = json.loads(meta.get("snapshot") or "{}")
+        result = TrackerImport(source=snap.get("source") or "Monday2Friday",
+                               accounts=snap.get("accounts") or [], brands=snap.get("brands") or [],
+                               people=snap.get("people") or [], reconciliation=snap.get("reconciliation") or [],
+                               issues=[ImportIssue(**i) for i in snap.get("issues") or []],
+                               skipped_tabs=snap.get("skipped_tabs") or {})
+        projects = {}
+        for row in self.store.query("SELECT * FROM master_project"):
+            p = json.loads(row["data"])
+            p.update(pid=row["pid"], created_at=row["created_at"], created_by=row["created_by"],
+                     updated_at=row["updated_at"], updated_by=row["updated_by"])
+            p.setdefault("fields", {})
+            p.setdefault("extra", {})
+            projects[row["pid"]] = p
+        self.projects = projects
+        self.lines = [{"id": l["id"], "pid": l["pid"], "period": l["period"], "cell": l["cell"], "status": l["status"],
+                       "amount": Decimal(l["amount"]) if l["amount"] is not None else None, "raw": l["raw"],
+                       "fill": l["fill"] or "none"}
+                      for l in self.store.query("SELECT * FROM master_line ORDER BY id") if l["pid"] in projects]
+        by_key = {(p.get("tab"), p.get("key")): pid for pid, p in projects.items()}
+        self.issue_count = Counter(by_key.get((i.tab.strip(), i.review_key)) for i in result.issues if i.review_key)
+        self.result, self.loaded_at, self.error, self._fingerprint = result, now(), None, "master"
+
+    def master_info(self) -> dict | None:
+        meta = self.store.meta()
+        if "adopted_at" not in meta:
+            return None
+        changes = self.store.query("SELECT COUNT(*) AS n, MAX(at) AS last FROM change_log WHERE pid IS NOT NULL")[0]
+        return {"adopted_at": meta["adopted_at"], "adopted_by": meta.get("adopted_by"),
+                "adopted_from": meta.get("adopted_from"), "changes": changes["n"], "last_change": changes["last"]}
+
+    def _require_master(self) -> None:
+        if not self.is_master():
+            raise NotMaster("This workspace still reads its spreadsheet. An admin makes Monday2Friday the master "
+                            "in Settings and data, and then projects and forecasts are edited here.")
+        self.refresh()
+
+    def _log(self, steps: list, at: str, by, pid, project, field, old, new) -> None:
+        steps.append(("INSERT INTO change_log (at, by, pid, project, field, old, new) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (at, by, pid, project, field, old, new), False))
+
+    def _clean_project(self, data: dict) -> dict:
+        out = {}
+        for api_name, key in PROJECT_FIELDS.items():
+            if api_name not in data:
+                continue
+            v = data[api_name]
+            if key == "hidden":
+                out[key] = bool(v)
+            elif key == "sell_value":
+                out[key] = str(parse_amount(v)) if v not in (None, "") else None
+            else:
+                v = str(v).strip() if v is not None else ""
+                out[key] = v or None
+        if "name" in out and not out["name"]:
+            raise ValueError("A project needs a name.")
+        if "account" in out and not out["account"]:
+            raise ValueError("A project needs an account.")
+        return out
+
+    def _parent_of(self, account: str) -> str | None:
+        return next((a["parent"] for a in self.result.accounts if a["name"] == account), None)
+
+    def _remember_account(self, account: str, steps: list) -> None:
+        if any(a["name"] == account for a in self.result.accounts):
+            return
+        snap = json.loads(self.store.meta().get("snapshot") or "{}")
+        snap.setdefault("accounts", []).append({"name": account, "parent": None})
+        steps.append(("UPDATE master_meta SET value = ? WHERE key = 'snapshot'", (json.dumps(snap, default=str),), False))
+
+    def create_project(self, data: dict, by: str | None) -> dict:
+        self._require_master()
+        clean = self._clean_project(data)
+        if not clean.get("name") or not clean.get("account"):
+            raise ValueError("A new project needs a name and an account.")
+        base = f"M2F:{slug(clean['name'])}"
+        pid, n = base, 1
+        while pid in self.projects:
+            n += 1
+            pid = f"{base}~{n}"
+        at = now()
+        project = {"key": pid, "tab": "Monday2Friday", "row": None, "hidden": False,
+                   "segment": clean.get("segment") or clean["account"], "parent": self._parent_of(clean["account"]),
+                   "fields": {}, "extra": {}, **{k: None for k in PROJECT_FIELDS.values() if k != "hidden"}}
+        project.update({k: v for k, v in clean.items() if v is not None})
+        project["segment"] = project.get("segment") or clean["account"]
+        with self._lock:
+            steps = [("INSERT INTO master_project (pid, data, created_at, created_by, updated_at, updated_by) "
+                      "VALUES (?, ?, ?, ?, ?, ?)", (pid, json.dumps(project, default=str), at, by, at, by), False)]
+            self._remember_account(clean["account"], steps)
+            self._log(steps, at, by, pid, clean["name"], "created", None, f"Added in {clean['account']}")
+            self.store.transaction(steps)
+            self._load_master()
+        return self.project_detail(pid)
+
+    def update_project(self, pid: str, data: dict, by: str | None) -> dict:
+        self._require_master()
+        if pid not in self.projects:
+            raise KeyError(pid)
+        clean = self._clean_project(data)
+        at = now()
+        with self._lock:
+            current = self.projects[pid]
+            stored = {k: v for k, v in current.items()
+                      if k not in ("pid", "created_at", "created_by", "updated_at", "updated_by")}
+            steps = []
+            for key, value in clean.items():
+                old = current.get(key)
+                if _same(key, old, value):
+                    continue
+                stored[key] = value
+                self._log(steps, at, by, pid, clean.get("name") or current["name"], FIELD_LABELS[key],
+                          _show(old), _show(value))
+            if not steps:
+                return self.project_detail(pid)
+            if "account" in clean:
+                stored["parent"] = self._parent_of(clean["account"])
+                self._remember_account(clean["account"], steps)
+            steps.insert(0, ("UPDATE master_project SET data = ?, updated_at = ?, updated_by = ? WHERE pid = ?",
+                             (json.dumps(stored, default=str), at, by, pid), False))
+            self.store.transaction(steps)
+            self._load_master()
+        return self.project_detail(pid)
+
+    def set_forecast(self, pid: str, period: str, amount, status: str | None, by: str | None) -> dict:
+        """One project's forecast for one month: the amount and its status. An empty amount removes it."""
+        self._require_master()
+        if pid not in self.projects:
+            raise KeyError(pid)
+        if not _PERIOD.match(period or ""):
+            raise ValueError("The month must look like 2026-04.")
+        value = parse_amount(amount) if amount not in (None, "") else None
+        status = (status or "").strip() or None
+        allowed = [s for s in self.status_order() if s != UNCLASSIFIED]
+        if status and status not in allowed:
+            raise ValueError(f"Status must be one of {', '.join(allowed)}.")
+        at = now()
+        with self._lock:
+            old_lines = [l for l in self.lines if l["pid"] == pid and l["period"] == period]
+            old_amt = sum((l["amount"] for l in old_lines if l["amount"] is not None), ZERO)
+            old_status = next((l["status"] for l in old_lines if l["amount"] is not None), None)
+            old = f"£{old_amt:,.2f} {old_status or UNCLASSIFIED}" if old_lines else None
+            new = f"£{value:,.2f} {status or UNCLASSIFIED}" if value is not None else None
+            if old == new and len(old_lines) <= 1:
+                return self.project_detail(pid)
+            steps = [("DELETE FROM master_line WHERE pid = ? AND period = ?", (pid, period), False)]
+            if value is not None:
+                steps.append(("INSERT INTO master_line (pid, period, amount, status, cell, raw, fill) "
+                              "VALUES (?, ?, ?, ?, 'Monday2Friday', ?, 'none')",
+                              (pid, period, str(value), status, str(value)), False))
+            steps.append(("UPDATE master_project SET updated_at = ?, updated_by = ? WHERE pid = ?", (at, by, pid), False))
+            self._log(steps, at, by, pid, self.projects[pid]["name"], f"Forecast {month_label(period)}",
+                      old, new or "removed")
+            self.store.transaction(steps)
+            self._load_master()
+        return self.project_detail(pid)
+
+    def history(self, pid: str | None = None, limit: int = 200) -> list[dict]:
+        if pid:
+            return self.store.query("SELECT * FROM change_log WHERE pid = ? ORDER BY id DESC LIMIT ?", (pid, limit))
+        return self.store.query("SELECT * FROM change_log ORDER BY id DESC LIMIT ?", (limit,))
+
+    def source_label(self) -> str | None:
+        return "Monday2Friday" if self.is_master() else self.connector.describe().get("source")
 
     def _index(self, result: TrackerImport) -> None:
         parents = {a["name"]: a["parent"] for a in result.accounts}
@@ -370,10 +664,13 @@ class Workspace:
         lines = sorted((l for l in self.lines if l["pid"] == pid), key=lambda l: l["period"] or "")
         issues = [vars(i) for i in self.result.issues if i.review_key == p["key"] and i.tab.strip() == p["tab"]]
         variations = self.store.query("SELECT * FROM variation WHERE pid = ? ORDER BY id DESC", (pid,))
+        master = self.is_master()
         return {**p, "pms": self.pms_of(p, a["alias"]), "am": self.am_of(p, a),
                 "lines": [{**l, "amount": money(l["amount"]) if l["amount"] is not None else None,
                            "period_label": month_label(l["period"]) if l["period"] else None} for l in lines],
-                "issues": issues, "variations": variations}
+                "issues": issues, "variations": variations, "editable": master,
+                "statuses": [s for s in self.status_order() if s != UNCLASSIFIED],
+                "history": self.history(pid, 50) if master else []}
 
     def accounts(self, asof: str | None = None) -> dict:
         per = self.periods(asof)
@@ -393,7 +690,7 @@ class Workspace:
 
     # ── Forecast freeze and the weekly review ───────────────────────────────
     def freeze(self, label: str, by: str | None) -> dict:
-        source = self.connector.describe().get("source")
+        source = self.source_label()
         fid = self.store.write("INSERT INTO freeze (label, frozen_at, frozen_by, source) VALUES (?, ?, ?, ?)",
                                (label.strip() or f"Freeze {date.today():%d %b %Y}", now(), by, source))
         grouped = defaultdict(lambda: [ZERO, None])
@@ -583,7 +880,8 @@ class Workspace:
         open_q = sum(1 for q in self.questions() if not q["decision"]) if self.ready() else None
         return {**d.summary(), "modules": d.module_list(), "is_admin": d.is_admin(user),
                 "open_questions": open_q, "has_questions": bool(d.questions),
-                "upload_allowed": self.connector.supports_upload}
+                "upload_allowed": self.connector.supports_upload,
+                "mode": "master" if self.is_master() else "source", "can_edit": self.is_master()}
 
     # ── Export to Excel ─────────────────────────────────────────────────────
     def export_workbook(self, exported_by: str | None = None, asof: str | None = None) -> bytes:
@@ -655,9 +953,16 @@ class Workspace:
                 (q["decision"] or {}).get("decided_by"), (q["decision"] or {}).get("decided_at")] for q in self.questions()])
         sheet("Flagged on import", ["Severity", "What", "Tab", "Cell", "Code"],
               [[i.severity, i.message, i.tab.strip(), i.cell, i.code] for i in self.result.issues])
+        if self.is_master():
+            sheet("Change history", ["When", "Who", "Project", "What", "Was", "Now"],
+                  [[h["at"], h["by"], h["project"], h["field"], h["old"], h["new"]] for h in self.history(limit=100000)])
         about = wb.active
         about.title = "About"
         src = self.connector.describe()
+        info = self.master_info()
+        if info:
+            src = {"source": f"Monday2Friday (the master since {info['adopted_at'][:10]}, adopted from "
+                             f"{info['adopted_from'] or 'an import'})", "source_modified": info["last_change"]}
         for row in (["Workspace", self.definition.name], ["Exported at", now()], ["Exported by", exported_by],
                     ["Source", src.get("source")], ["Source last changed", src.get("source_modified")],
                     ["Projects", len(self.projects)], ["Forecast lines", len(self.lines)],
@@ -671,15 +976,56 @@ class Workspace:
     # ── Status for the settings panel ───────────────────────────────────────
     def status(self) -> dict:
         self.refresh()
+        info = self.master_info()
         return {
             "workspace": self.definition.summary(),
             "ready": self.result is not None, "error": self.error, "loaded_at": self.loaded_at,
             **self.connector.describe(),
-            "summary": summarise(self.result) if self.result else None,
+            "mode": "master" if info else "source", "master": info,
+            "summary": (self._summary() if info else summarise(self.result)) if self.result else None,
             "reconciliation": self.result.reconciliation if self.result else [],
             "store": str(self.store.path), "freezes": len(self.freezes()),
             "variations": len(self.variations()), "decisions": len(self.decisions_recorded()),
         }
+
+    def _summary(self) -> dict:
+        """The figures the settings panel shows, from what Monday2Friday now holds."""
+        return {"source": "Monday2Friday", "projects": len(self.projects),
+                "projects_hidden": sum(1 for p in self.projects.values() if p.get("hidden")),
+                "forecast_cells": len(self.lines),
+                "forecast_cells_classified": sum(1 for l in self.lines if l["status"]),
+                "issues_by_code": dict(Counter(i.code for i in self.result.issues))}
+
+
+def parse_amount(v) -> Decimal:
+    """A forecast or sell amount as typed: "£12,500", "12500.5" or "-300"."""
+    text = str(v).replace("£", "").replace(",", "").strip()
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        raise ValueError(f"'{v}' isn't an amount. Type a number such as 12500 or 12,500.00.")
+    if not value.is_finite() or abs(value) >= Decimal("1e12"):
+        raise ValueError(f"'{v}' isn't an amount.")
+    return value.quantize(Decimal("0.01"))
+
+
+def _same(key: str, old, new) -> bool:
+    if key == "hidden":
+        return bool(old) == bool(new)
+    if key == "sell_value" and old not in (None, "") and new is not None:
+        try:
+            return parse_amount(old) == Decimal(new)
+        except ValueError:
+            return False
+    return _show(old) == _show(new)
+
+
+def _show(v):
+    if v is None or v == "":
+        return None
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    return str(v)
 
 
 def _text(v):

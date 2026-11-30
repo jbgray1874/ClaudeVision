@@ -42,7 +42,7 @@
   <div class="top"><span class="crumb">Monday2Friday / Architecture</span><span class="sp"></span><a class="btn" href="/m2f">Open Monday2Friday</a><a class="btn" href="/m2f/guide">User guide</a></div>
   <h1>How Monday2Friday is built, and how to extend it</h1>
   <p class="lead">Monday2Friday is one platform with a workspace per team. Nothing in the code belongs to any one team: a team is a definition file naming its data source, its screens, its people and its open questions. New data sources plug in as connectors, including any system with an MCP server, and Monday2Friday is itself an MCP server, so agents can read what it holds.</p>
-  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#data">Data and storage</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
+  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#data">Data and storage</a><a href="#master">Source or master</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
 
   <h2 id="principles">Principles</h2>
   <ul>
@@ -51,7 +51,7 @@
     <li><b>Never guess.</b> Sources are read as they are. Anything ambiguous is shown raw and raised as an issue or an open question, never filled in.</li>
     <li><b>Prove it against the source.</b> A tracker connector re-adds the tracker's own totals and shows where and why they differ.</li>
     <li><b>Same identity everywhere.</b> Microsoft Entra sign-in for people, the shared key only for machines while it's allowed, and the same rules for the app, the API and MCP.</li>
-    <li><b>Spreadsheets in and out, not as the system.</b> A team's spreadsheet comes in by import, and everything goes back out with Export to Excel. What people add in Monday2Friday stays across imports. A live link to a file is optional, not required.</li>
+    <li><b>Spreadsheets in and out, not as the system.</b> A team's spreadsheet comes in by import, and everything goes back out with Export to Excel. Once an admin makes Monday2Friday the master, projects and forecasts are edited on screen and every change is logged; a later import replaces the data only when confirmed, after a backup.</li>
   </ul>
 
   <h2 id="layers">Layers</h2>
@@ -188,12 +188,21 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
 
   <h2 id="data">Data and storage</h2>
   <table><thead><tr><th>Where</th><th>What</th></tr></thead><tbody>
-    <tr><td>The team's source</td><td>Projects, forecast and statuses, read by the connector. During a pilot it is the system of record.</td></tr>
-    <tr><td><code>M2F_DATA_DIR/&lt;workspace id&gt;/m2f_pilot.sqlite</code></td><td>Freezes and their copies of the forecast, movement notes, variations, answers, owners, name spellings and deputies.</td></tr>
+    <tr><td>The team's source</td><td>Projects, forecast and statuses, read by the connector, while the workspace is in source mode.</td></tr>
+    <tr><td><code>M2F_DATA_DIR/&lt;workspace id&gt;/m2f_pilot.sqlite</code></td><td>Freezes and their copies of the forecast, movement notes, variations, answers, owners, name spellings and deputies. In master mode also the projects (<code>master_project</code>), their monthly forecast (<code>master_line</code>), what the import said when adopted (<code>master_meta</code>) and every change (<code>change_log</code>).</td></tr>
+    <tr><td><code>M2F_DATA_DIR/&lt;workspace id&gt;/backups/</code></td><td>A copy of the store taken before adopting and before any replace-from-spreadsheet.</td></tr>
     <tr><td><code>M2F_DATA_DIR/_help.sqlite</code></td><td>Help questions, answers, coverage and feedback.</td></tr>
     <tr><td>SDILive <code>m2f</code> schema</td><td>Where a team's records move when it stops using its tracker (<code>m2f/schema_m2f.sql</code>, <code>m2f/db_load.py</code>), with the pilot store carried across.</td></tr>
   </tbody></table>
   <p>Projects are identified by their source key prefix and name, never by row, because inserting a row in a tracker moves every row below it.</p>
+
+  <h2 id="master">Source or master</h2>
+  <p>Every workspace is in one of two modes, shown in Settings and data.</p>
+  <table><thead><tr><th>Mode</th><th>Where projects and forecast live</th><th>What people can change</th></tr></thead><tbody>
+    <tr><td><b>Source</b> (the start)</td><td>The connector's source: the spreadsheet last imported, or an MCP system.</td><td>Freezes, reasons, variations, answers and owners. Project data is changed in the source.</td></tr>
+    <tr><td><b>Master</b></td><td>The workspace store. Adopting copies every project and forecast cell across with the same project ids, so freezes, notes, variations and owners carry over untouched.</td><td>Everything: add projects, edit details, set each month's amount and status. Each change is a <code>change_log</code> row (when, who, project, field, was, now).</td></tr>
+  </tbody></table>
+  <p>Adopting is an admin action (<code>POST adopt</code> with <code>{"confirm": true}</code>). After it, <code>PUT tracker</code> returns 409 unless <code>?replace=true</code>, which backs up the store and re-adopts from the new file. Writes go through one transaction each and the in-memory index is rebuilt after every write.</p>
 
   <h2 id="config">Settings (.env)</h2>
   <table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
@@ -214,6 +223,8 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
     <tr><td><code>GET/POST variations</code> · <code>PATCH variations/{id}</code></td><td>Variations register</td></tr>
     <tr><td><code>GET people</code> · <code>PUT assignments</code> · <code>PUT tracker</code> · <code>GET export.xlsx</code></td><td>Owners, spellings, deputies · import a spreadsheet · export everything to Excel</td></tr>
     <tr><td><code>GET questions</code> · <code>PUT questions/{id}</code> · <code>GET issues</code></td><td>Open questions and everything the import flagged</td></tr>
+    <tr><td><code>POST adopt</code> · <code>POST projects</code> · <code>PATCH projects/{pid}</code> · <code>PUT projects/{pid}/forecast</code></td><td>Make Monday2Friday the master (admins) · add a project · edit its details · set one month's amount and status (empty amount removes it)</td></tr>
+    <tr><td><code>GET history</code> · <code>GET projects/{pid}/history</code> · <code>PUT tracker?replace=true</code></td><td>Who changed what and when · replace everything from a spreadsheet after adopting (admins; backed up first)</td></tr>
     <tr><td><code>GET /api/m2f/help/guide</code> · <code>faq?q=</code> · <code>POST ask</code> · <code>POST feedback</code> · <code>GET log</code></td><td>Help</td></tr>
     <tr><td><code>POST /mcp/m2f</code></td><td>MCP tools</td></tr>
   </tbody></table>
