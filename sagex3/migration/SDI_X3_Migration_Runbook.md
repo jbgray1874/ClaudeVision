@@ -5473,3 +5473,18 @@ James: "a system architecture behind a button on each of the estimating and live
   - The hidden typed prompt also hung in James's PowerShell, so nothing is typed any more.
   - `--finance-passcode` makes up three words and two digits, prints them once, stores only the hash and replaces any earlier one.
   - James writes it down and gives it to Finance in person or by phone.
+
+### 30 Nov – Dave's first Estimate → X3 publish: two problems found and fixed
+
+**Dave's screenshot (30 Nov 11:31):** in Load into Sage X3, "Can't load yet: the product (ZSDIITM): the load file (..._ZSDIITM.txt) isn't in C:\ProgramData\SDI\Estimating\<run>". The BOM and the route said "nothing in the estimate for this".
+
+1. **Loader bug: fixed (`x3_load.py`).**
+   - Cause: `est_run.py` writes the load files in the run's `out\` folder, but the SOAP publish looked only at the top of the run folder. A saved folder (SageEstimates) keeps them at the top, which is why earlier tests from Saved estimates worked.
+   - Effect: every publish straight after Pre-check would have stopped the same way.
+   - Fix: `_run_file()` looks in the folder, then in its `out\`. Tested: all three files found.
+2. **Dave's estimate read no materials and no labour, yet came back READY.**
+   - His workbook is a longer layout (tabs Estimate, Labour, Material Price Break, Route Import; labour around rows 110–140). The converter reads the template's fixed rows (materials 11–58, labour 63–102), so it found nothing.
+   - **Fixed for safety (`est_to_x3.py`):** nothing read from both blocks is now a **STOP** (NOT READY, with the reason). Either block empty alone is a WARN.
+   - Tested: a blank-layout estimate gives NOT READY with 1 STOP. The sample gift-card estimate still reads 6 BOM lines and 9 operations.
+   - **Still to do:** teach the converter Dave's layout. This needs his estimate file, from the run's `in\` folder on the server.
+- **Deploy:** pull and robocopy. Estimating runs from `C:\SDI_X3\repo`, so there's no installer and no restart.

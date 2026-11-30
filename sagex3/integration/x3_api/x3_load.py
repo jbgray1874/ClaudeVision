@@ -726,6 +726,16 @@ def _save_log(run_dir, run, log):
 SOAP_WORDS = {"create": "import", "update": "update"}
 
 
+def _run_file(run_dir, fname):
+    """A run's load file: est_run.py writes them in the run's out\\ folder; a saved folder (SageEstimates) has them at
+    the top. 30 Nov: Dave's publish straight after Pre-check looked only at the top and said the product file
+    "isn't in" the run - every publish of a fresh run would have; Saved estimates worked."""
+    for d in (Path(run_dir), Path(run_dir) / "out"):
+        if fname and (d / fname).exists():
+            return d / fname
+    return None
+
+
 def _plan_soap(run_dir, run, c, pool, out, update, keep):
     """Where the endpoint has a Classic SOAP pool (We are SDI: SDIEST), the product, BOM and route go through X3's own
     import templates (ZSDIITM, YA004BOMP, ZSDIROU2) with the run's load files - the same as Usage -> Imports by hand.
@@ -745,12 +755,13 @@ def _plan_soap(run_dir, run, c, pool, out, update, keep):
             rec.update(action="none", why="nothing in the estimate for this")
             continue
         fname = next((f for f in run.get("load_files") or [] if f.endswith(f"_{stem}.txt")), None)
-        if not fname or not (Path(run_dir) / fname).exists():
-            rec["why"] = f"the load file (..._{stem}.txt) isn't in {run_dir}"
+        fpath = _run_file(run_dir, fname)
+        if not fpath:
+            rec["why"] = f"the load file (..._{stem}.txt) isn't in {run_dir} or its out folder"
             stop(f"{WHAT[what]}: {rec['why']}")
             continue
         try:
-            P = x3_soap.prepare(c, tpl, x3_soap.file_lines(Path(run_dir) / fname), product_coming=product_coming)
+            P = x3_soap.prepare(c, tpl, x3_soap.file_lines(fpath), product_coming=product_coming)
         except (SystemExit, OSError, UnicodeDecodeError) as e:
             rec["why"] = f"couldn't read X3 or the file: {e}"
             stop(f"{WHAT[what]}: {rec['why']}")
@@ -758,7 +769,7 @@ def _plan_soap(run_dir, run, c, pool, out, update, keep):
         rec.update(file=fname, lines=len(P["lines"]), diff=P["diff"],
                    notes=P["notes"] + [f"not in the estimate: {g} - left in X3 as it is" for g in P["gone"]])
         if keep is not None:
-            keep[what] = (P, Path(run_dir) / fname)
+            keep[what] = (P, fpath)
         n = len(P["lines"])
         if P["action"] == "stop":
             rec["why"] = "; ".join(P["stops"])

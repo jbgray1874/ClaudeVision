@@ -290,6 +290,16 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
 
     for c in pre:
         check(*c)
+    # 30 Nov: Dave's estimate (a longer layout: labour around rows 110-140) read no material and no labour lines,
+    # yet came back READY with only a product to load. Nothing read is a STOP, with the reason, never READY.
+    if not bom and not ops:
+        check("STOP", "Materials / labour", "Nothing was read from the materials or the labour blocks",
+              "the estimate's rows aren't where this page expects them (a longer or changed layout?) - send the "
+              "estimate to James Gray; nothing can be published from it")
+    elif not ops:
+        check("WARN", "Labour", "No labour lines were read - the route will be empty", "check the labour block")
+    elif not bom:
+        check("WARN", "Materials", "No material lines were read - the BOM will be empty", "check the materials blocks")
     if head["layout"] != "IMPORT":
         check("INFO", "A63 / D5", f"Parent = the part code in the labour block ({head['labour_parent'] or '(blank)'})",
               f"drawing {head['drawing_full']} rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
