@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programme tracker</title>
+<!--
+  SDI Intelligence - Sage X3 programme tracker (PM-01, Jira SCRUM-363). 30 Nov 2026.
+  Every Sage X3 item - Jira, reports, Customer Services' questions, the Run 5 fixes - in one list. Type the status,
+  priority, owner, next action, answer and notes (kept on the server with who and when); export the Excel copy for
+  Acuity (finance-only items left out); import their edited copy and take in the changes you agree with.
+  Calls /api/tracker with the portal key (after #, never sent to the server in a URL).
+-->
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--mb:#e6eef8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1a2635;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1a2635;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1600px;margin:0 auto;padding:0 18px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.brand{color:var(--y);font-weight:800;font-size:13px}h1{margin:2px 0;font-size:28px;letter-spacing:-.3px}.sub{color:#cfd1ce;font-size:13px;max-width:960px}
+main{padding:18px 0 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh);margin-bottom:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 2px}.note{margin:0 0 10px;color:var(--muted);font-size:12px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+input,select,button,textarea{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);width:100%}
+textarea{min-height:70px;resize:vertical}
+button{cursor:pointer;width:auto}button:disabled{opacity:.55;cursor:wait}
+.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
+.dk{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+:root[data-theme="dark"] .dk{background:#3a3b3a;border-color:#4a4b4a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dk{background:#3a3b3a;border-color:#4a4b4a}}
+.bar{display:grid;grid-template-columns:minmax(200px,2fr) repeat(4,minmax(130px,1fr));gap:10px;align-items:end}
+@media (max-width:900px){.bar{grid-template-columns:1fr 1fr}}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);cursor:pointer;min-width:0}
+.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+.tile.on{outline:2px solid var(--y)}
+.tbl{overflow:auto;max-height:calc(100vh - 360px);min-height:300px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#282928;color:var(--y);font-weight:600;font-size:12px;z-index:1;white-space:nowrap;cursor:pointer}
+tbody tr{cursor:pointer}tbody tr:hover td{background:var(--soft)}
+td.t{min-width:280px;max-width:520px}td.k{white-space:nowrap}td.x{max-width:300px;color:var(--muted);font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
+.s-done,.s-answered{background:var(--gb);color:var(--g)}.s-prog,.s-review{background:var(--mb);color:var(--m)}
+.s-todo,.s-open{background:var(--soft);color:var(--muted);border:1px solid var(--line)}.s-blocked{background:var(--rb);color:var(--r)}
+.p1{background:var(--rb);color:var(--r)}.p2{background:var(--ab);color:var(--a)}.p3{background:var(--soft);color:var(--muted)}
+.fin{background:var(--ab);color:var(--a)}
+a{color:var(--m)}.muted{color:var(--muted)}.hide{display:none!important}.err{color:var(--r);font-weight:600}.ok{color:var(--g);font-weight:700}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--card);border-left:4px solid var(--y);z-index:21;
+  overflow:auto;padding:18px;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+.panel h3{margin:0 0 4px;font-size:18px}.panel .f{margin-top:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hist{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
+.imp td{font-size:12px}.imp .old{color:var(--r);text-decoration:line-through}.imp .new{color:var(--g)}
+nav.tabs{display:flex;gap:4px;margin:0 0 10px;flex-wrap:wrap}
+nav.tabs button{border:0;background:transparent;padding:7px 13px;border-radius:99px;font-weight:600;color:var(--muted)}
+nav.tabs button.on{background:var(--ink);color:#fff}
+:root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
+details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px 0 0 18px;padding:0}
+</style>
+</head>
+<body>
+<header><div class="w hd">
+  <div><div class="brand">we.are.sdi · Sage X3 programme</div><h1>Programme tracker</h1>
+    <div class="sub">Every Sage X3 item in one list: Jira, reports, Customer Services' questions and the data-migration fixes.
+      Type the status, next action and answers here. <b>Export</b> the Excel copy for Acuity, then <b>import</b> their edited copy and take in the changes.</div></div>
+  <div style="min-width:220px"><label for="me" style="color:#cfd1ce">Your name (kept with each change)</label><input id="me" placeholder="e.g. James"></div>
+</div></header>
+<main><div class="w">
+  <div class="tiles" id="tiles"></div>
+  <div class="card">
+    <nav class="tabs" id="tabs"><button data-t="list" class="on">Items</button><button data-t="imp">Import Acuity's copy</button><button data-t="chg">Changes</button><button data-t="help">How it works</button></nav>
+    <section id="v-list">
+      <div class="bar">
+        <div><label for="q">Search</label><input id="q" placeholder="Ref, Jira key, words in the item or answer"></div>
+        <div><label for="fg">Group</label><select id="fg"><option value="">All groups</option></select></div>
+        <div><label for="fs">Status</label><select id="fs"><option value="">Any status</option><option value="open">Not done</option><option value="done">Done / answered</option></select></div>
+        <div><label for="fp">Priority</label><select id="fp"><option value="">Any priority</option><option>P1</option><option>P2</option><option>P3</option><option value="-">Not set</option></select></div>
+        <div><label for="fo">Owner</label><select id="fo"><option value="">Anyone</option></select></div>
+      </div>
+      <div class="btnrow">
+        <button class="y" id="xa">⬇ Export for Acuity (Excel)</button>
+        <button class="dk" id="xs">⬇ Export SDI copy</button>
+        <button id="add">＋ New item</button>
+        <span class="muted" id="cnt"></span>
+      </div>
+      <div class="tbl" style="margin-top:12px"><table><thead><tr>
+        <th data-s="ref">Ref</th><th data-s="jira">Jira</th><th data-s="group">Group</th><th data-s="title">Item</th><th data-s="status">Status</th>
+        <th data-s="priority">Priority</th><th data-s="owner">Owner</th><th data-s="next_action">Next action</th><th data-s="answer">Answer / update</th><th data-s="changed_at">Last change</th>
+      </tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <section id="v-imp" class="hide">
+      <p class="note">Drop the copy Acuity sent back (the Excel file exported from here). The page lists every change in it. Nothing is taken in until you press <b>Take in the ticked changes</b>.</p>
+      <input type="file" id="impf" accept=".xlsx">
+      <div id="impres" style="margin-top:12px"></div>
+    </section>
+    <section id="v-chg" class="hide">
+      <div class="btnrow" style="margin-top:0"><button class="dk" id="chx">⬇ Download changes (Excel)</button><span class="muted">Everything typed or imported, newest first, for bringing back into Jira.</span></div>
+      <div class="tbl" style="margin-top:12px"><table><thead><tr><th>When</th><th>Who</th><th>Ref</th><th>Jira</th><th>Field</th><th>Was</th><th>Now</th></tr></thead><tbody id="chrows"></tbody></table></div>
+    </section>
+    <section id="v-help" class="hide">
+      <details class="guide" open><summary>How it works</summary><ol>
+        <li><b>The list</b> holds every Sage X3 item: the Jira items (data migration, reports, Live Orders, estimating, Customer Services, integrations), each of Customer Services' 54 Sage questions, and Ethan's Run 5 fixes. It's rebuilt from Jira when James updates it.</li>
+        <li><b>Click an item</b> to change its status, priority, owner, next action, answer or notes. Type your name at the top first: every change keeps who and when, and the history shows under the item.</li>
+        <li><b>Export for Acuity</b> gives Marc / Ethan an Excel copy. They type in the yellow columns, add new items as rows with no ID, and send it back. The finance-only rebate items are left out of their copy (they're in the SDI copy).</li>
+        <li><b>Import Acuity's copy</b>: drop the file. Each change is listed (was / now), ticked. Untick any you don't agree with, then take them in.</li>
+        <li><b>Changes</b> lists everything typed or imported. James downloads it to bring Jira up to date.</li>
+        <li>Priority: <b>P1</b> needed for go-live (4 Jan 2027), <b>P2</b> define or resolve before go-live, <b>P3</b> after go-live.</li>
+        <li>Nothing here changes Jira, Access or Sage X3.</li>
+      </ol></details>
+      <p class="note" id="built"></p>
+    </section>
+  </div>
+</div></main>
+<div id="scrim" class="hide"></div>
+<div class="panel hide" id="panel"></div>
+<script>
+let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
+const API='/api/tracker',HD=()=>key?{'X-SDI-Key':key}:{},$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LBL={status:'Status',priority:'Priority',owner:'Owner',next_action:'Next action',answer:'Answer / update',notes:'Notes'};
+const STATUSES=['To Do','In Progress','In Review','Done','Open','Answered','Blocked'];
+let D=null,ITEMS=[],SORT=['group',1],TILE='';
+try{$('#me').value=localStorage.getItem('trackerMe')||''}catch(e){}
+$('#me').addEventListener('change',()=>{try{localStorage.setItem('trackerMe',$('#me').value.trim())}catch(e){}});
+const me=()=>$('#me').value.trim();
+const done=s=>/^(done|answered)$/i.test(s||'');
+function stCls(s){s=(s||'').toLowerCase();return s==='done'?'s-done':s==='answered'?'s-answered':s.includes('progress')?'s-prog':s.includes('review')?'s-review':s==='blocked'?'s-blocked':s==='open'?'s-open':'s-todo'}
+async function api(path,opt={}){const r=await fetch(API+path,{...opt,headers:{...HD(),...(opt.headers||{})}});
+  if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r}
+async function load(){try{D=await (await api('/items')).json();ITEMS=D.items;fill();render()}catch(e){$('#rows').innerHTML=`<tr><td colspan="10" class="err">${esc(e.message)}</td></tr>`}}
+function fill(){const gs=[...new Set(ITEMS.map(i=>i.group))].sort(),os=[...new Set(ITEMS.map(i=>i.owner).filter(Boolean))].sort();
+  const keep=(sel,list,first)=>{const v=sel.value;sel.innerHTML=first+list.map(x=>`<option>${esc(x)}</option>`).join('');sel.value=v};
+  keep($('#fg'),gs,'<option value="">All groups</option>');keep($('#fo'),os,'<option value="">Anyone</option>');
+  $('#built').textContent=`Items built from Jira ${String(D.built||'').slice(0,16).replace('T',' ')}; sources: ${(D.sources||[]).join(', ')}.`;
+  const open=ITEMS.filter(i=>!done(i.status)),T=[['','All items',ITEMS.length],['open','Not done',open.length],
+    ['p1','P1 - needed for go-live',open.filter(i=>i.priority==='P1').length],
+    ['q','Customer Services questions open',open.filter(i=>i.kind==='Question').length],
+    ['r5','Run 5 fixes to do',open.filter(i=>i.group.startsWith('Data migration - Run 5')).length],
+    ['rep','Reports not done',open.filter(i=>i.group==='Reports').length],
+    ['new','New (not in Jira yet)',ITEMS.filter(i=>i.kind==='New').length]];
+  $('#tiles').innerHTML=T.map(t=>`<div class="tile${TILE===t[0]?' on':''}" data-k="${t[0]}"><b>${t[2]}</b><span>${esc(t[1])}</span></div>`).join('');
+  $$('#tiles .tile').forEach(x=>x.onclick=()=>{TILE=x.dataset.k;fill();render()})}
+function shown(){const q=$('#q').value.trim().toLowerCase(),g=$('#fg').value,s=$('#fs').value,p=$('#fp').value,o=$('#fo').value;
+  return ITEMS.filter(i=>(!g||i.group===g)&&(!o||i.owner===o)&&(!p||(p==='-'?!i.priority:i.priority===p))
+    &&(!s||(s==='done'?done(i.status):!done(i.status)))
+    &&(!TILE||(TILE==='open'&&!done(i.status))||(TILE==='p1'&&i.priority==='P1'&&!done(i.status))||(TILE==='q'&&i.kind==='Question'&&!done(i.status))
+       ||(TILE==='r5'&&i.group.startsWith('Data migration - Run 5')&&!done(i.status))||(TILE==='rep'&&i.group==='Reports'&&!done(i.status))||(TILE==='new'&&i.kind==='New'))
+    &&(!q||[i.ref,i.jira,i.id,i.title,i.answer,i.next_action,i.notes,i.area,i.owner].join(' ').toLowerCase().includes(q)))
+  .sort((a,b)=>{const k=SORT[0];return (String(a[k]||'').localeCompare(String(b[k]||''),undefined,{numeric:true})||String(a.ref||a.id).localeCompare(String(b.ref||b.id),undefined,{numeric:true}))*SORT[1]})}
+function render(){const L=shown();$('#cnt').textContent=`${L.length} of ${ITEMS.length} shown`;
+  $('#rows').innerHTML=L.map(i=>`<tr data-id="${esc(i.id)}"><td><b>${esc(i.ref||i.id)}</b></td>
+    <td class="k">${i.jira?`<a href="${esc((D.jira_url||'')+i.jira)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(i.jira)}</a>`:'<span class="muted">-</span>'}</td>
+    <td>${esc(i.group)}${i.area?`<br><span class="muted">${esc(i.area)}</span>`:''}</td>
+    <td class="t">${esc(i.title)}${i.finance_only?' <span class="pill fin">finance only - not in Acuity\'s copy</span>':''}</td>
+    <td><span class="pill ${stCls(i.status)}">${esc(i.status||'-')}</span></td>
+    <td>${i.priority?`<span class="pill ${esc(i.priority.toLowerCase())}">${esc(i.priority)}</span>`:''}</td>
+    <td>${esc(i.owner)}</td><td class="x">${esc(i.next_action)}</td><td class="x">${esc((i.answer||'').slice(0,220))}${(i.answer||'').length>220?'…':''}</td>
+    <td class="x">${esc(i.changed)}</td></tr>`).join('')||'<tr><td colspan="10" class="muted">Nothing matches.</td></tr>';
+  $$('#rows tr[data-id]').forEach(r=>r.onclick=()=>openItem(r.dataset.id))}
+['#q','#fg','#fs','#fp','#fo'].forEach(s=>$(s).addEventListener('input',()=>{TILE='';fill();render()}));
+$$('th[data-s]').forEach(h=>h.onclick=()=>{SORT=[h.dataset.s,SORT[0]===h.dataset.s?-SORT[1]:1];render()});
+function closeP(){$('#panel').classList.add('hide');$('#scrim').classList.add('hide')}
+$('#scrim').onclick=closeP;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeP()});
+async function openItem(id,msg){const i=ITEMS.find(x=>x.id===id);if(!i)return;let hist=[];
+  try{hist=(await (await api('/changes')).json()).changes.filter(c=>c.id===id)}catch(e){}
+  const sel=(f,opts)=>`<select id="e_${f}">${['',...opts].map(o=>`<option${(i[f]||'')===o?' selected':''}>${esc(o)}</option>`).join('')}${i[f]&&!opts.includes(i[f])?`<option selected>${esc(i[f])}</option>`:''}</select>`;
+  $('#panel').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px"><div><div class="muted">${esc(i.group)}${i.area?' · '+esc(i.area):''}</div>
+    <h3>${esc(i.ref||i.id)}</h3></div><button onclick="closeP()">✕ Close</button></div>
+    <p style="margin:6px 0">${esc(i.title)}</p>
+    <p class="muted" style="margin:0">${i.jira?`Jira <a href="${esc((D.jira_url||'')+i.jira)}" target="_blank" rel="noopener">${esc(i.jira)}</a>`:'Not in Jira yet'}${i.raised_by?` · raised by ${esc(i.raised_by)} ${esc(i.raised)}`:''}${i.finance_only?' · <b>finance only</b>: left out of Acuity\'s copy':''}</p>
+    <div class="two f"><div><label>Status</label>${sel('status',STATUSES)}</div><div><label>Priority</label>${sel('priority',['P1','P2','P3'])}</div></div>
+    <div class="f"><label>Owner</label><input id="e_owner" value="${esc(i.owner)}" placeholder="e.g. SDI - James, Acuity - Marc"></div>
+    <div class="f"><label>Next action</label><textarea id="e_next_action">${esc(i.next_action)}</textarea></div>
+    <div class="f"><label>Answer / update</label><textarea id="e_answer" style="min-height:110px">${esc(i.answer)}</textarea></div>
+    <div class="f"><label>Notes</label><textarea id="e_notes">${esc(i.notes)}</textarea></div>
+    <div class="btnrow"><button class="y" id="save">Save</button><span id="smsg" class="muted">${msg?`<span class="ok">${esc(msg)}</span>`:''}</span></div>
+    <div class="hist"><b>History</b>${hist.length?'<ul style="margin:4px 0 0 16px;padding:0">'+hist.map(c=>`<li>${esc(c.at.slice(0,16).replace('T',' '))} · ${esc(c.by)}: ${esc(LBL[c.field]||c.field)} → ${esc(String(c.new).slice(0,160))}</li>`).join('')+'</ul>':' - none yet'}</div>`;
+  $('#panel').classList.remove('hide');$('#scrim').classList.remove('hide');
+  $('#save').onclick=async()=>{if(!me()){$('#smsg').innerHTML='<span class="err">Type your name at the top first.</span>';$('#me').focus();return}
+    $('#save').disabled=true;let n=0;
+    try{for(const f of Object.keys(LBL)){const el=$('#e_'+f);const v=(el.value||'').trim();if(v!==(i[f]||'').trim()){await api('/edit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,field:f,value:v,by:me()})});n++}}
+      $('#smsg').innerHTML=`<span class="ok">${n?`Saved (${n} change${n>1?'s':''})`:'Nothing changed'}</span>`;await load();if(n)openItem(id,`Saved (${n} change${n>1?'s':''})`)}
+    catch(e){$('#smsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}finally{const b=$('#save');if(b)b.disabled=false}}}
+$('#add').onclick=()=>{$('#panel').innerHTML=`<div style="display:flex;justify-content:space-between"><h3>New item</h3><button onclick="closeP()">✕ Close</button></div>
+  <p class="muted">For something raised in a meeting or an email that isn't in Jira yet. James adds it to Jira later.</p>
+  <div class="f"><label>Item</label><textarea id="n_t"></textarea></div>
+  <div class="two f"><div><label>Group</label><select id="n_g">${[...new Set(ITEMS.map(i=>i.group))].sort().map(g=>`<option>${esc(g)}</option>`).join('')}</select></div><div><label>Priority</label><select id="n_p"><option></option><option>P1</option><option>P2</option><option>P3</option></select></div></div>
+  <div class="f"><label>Owner</label><input id="n_o"></div><div class="btnrow"><button class="y" id="n_s">Add</button><span id="n_m"></span></div>`;
+  $('#panel').classList.remove('hide');$('#scrim').classList.remove('hide');
+  $('#n_s').onclick=async()=>{if(!me()){$('#n_m').innerHTML='<span class="err">Type your name at the top first.</span>';return}
+    try{const r=await (await api('/new',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:$('#n_t').value,group:$('#n_g').value,priority:$('#n_p').value,owner:$('#n_o').value,by:me()})})).json();
+      closeP();await load();openItem(r.id)}catch(e){$('#n_m').innerHTML=`<span class="err">${esc(e.message)}</span>`}}};
+async function download(path,fallback){try{const r=await api(path);const b=await r.blob();const cd=r.headers.get('Content-Disposition')||'';
+  const m=cd.match(/filename="([^"]+)"/);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=m?m[1]:fallback;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){alert(e.message)}}
+$('#xa').onclick=()=>download('/export?audience=acuity','tracker_Acuity.xlsx');
+$('#xs').onclick=()=>download('/export?audience=sdi','tracker_SDI.xlsx');
+$('#chx').onclick=()=>download('/changes?xlsx=1','tracker_changes.xlsx');
+$$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['list','imp','chg','help'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==b.dataset.t));if(b.dataset.t==='chg')loadChanges()});
+async function loadChanges(){try{const d=await (await api('/changes')).json();
+  $('#chrows').innerHTML=d.changes.map(c=>`<tr><td>${esc(c.at.slice(0,16).replace('T',' '))}</td><td>${esc(c.by)}</td><td>${esc(c.ref||c.id)}</td><td>${esc(c.jira)}</td><td>${esc(LBL[c.field]||c.field)}</td><td class="x">${esc(String(c.old).slice(0,200))}</td><td class="x">${esc(String(c.new).slice(0,200))}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">No changes yet.</td></tr>'}
+  catch(e){$('#chrows').innerHTML=`<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`}}
+let IMP=null;
+$('#impf').onchange=async()=>{const f=$('#impf').files[0];if(!f)return;$('#impres').innerHTML='<span class="muted">Reading…</span>';
+  try{IMP=await (await api('/import?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()})).json();showImp()}
+  catch(e){$('#impres').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
+function showImp(){const c=IMP.changes;
+  $('#impres').innerHTML=`<p><b>${esc(IMP.name)}</b>: ${IMP.rows} rows, <b>${c.length} change${c.length===1?'':'s'}</b>${IMP.unknown.length?`; ${IMP.unknown.length} ID(s) not found here (${esc(IMP.unknown.slice(0,8).join(', '))})`:''}.</p>`+
+  (c.length?`<div class="tbl imp" style="max-height:480px"><table><thead><tr><th><input type="checkbox" id="all" checked style="width:auto"></th><th>Ref</th><th>Item</th><th>Field</th><th>Was</th><th>Now</th></tr></thead><tbody>${c.map((x,n)=>`<tr><td><input type="checkbox" class="tk" data-n="${n}" checked style="width:auto"></td>
+   <td><b>${esc(x.ref||'new')}</b></td><td>${esc(x.title||'')}</td><td>${esc(x.kind==='new'?'New item':x.label)}</td><td class="old">${esc(String(x.old).slice(0,240))}</td><td class="new">${esc(String(x.new).slice(0,240))}</td></tr>`).join('')}</tbody></table></div>
+   <div class="btnrow"><button class="y" id="take">Take in the ticked changes</button><span id="tmsg"></span></div>`:'<p class="muted">Nothing in it differs from the tracker.</p>');
+  const all=$('#all');if(all)all.onchange=()=>$$('.tk').forEach(t=>t.checked=all.checked);
+  const tk=$('#take');if(tk)tk.onclick=async()=>{if(!me()){$('#tmsg').innerHTML='<span class="err">Type your name at the top first.</span>';return}
+    const take=$$('.tk').filter(t=>t.checked).map(t=>+t.dataset.n);
+    try{const r=await (await api('/import/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:IMP.token,take,by:me()})})).json();
+      $('#impres').innerHTML=`<p class="ok">Taken in: ${r.taken} change${r.taken===1?'':'s'}. They show on the items and under Changes.</p>`;$('#impf').value='';await load()}
+    catch(e){$('#tmsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}}}
+load();
+</script>
+</body>
+</html>

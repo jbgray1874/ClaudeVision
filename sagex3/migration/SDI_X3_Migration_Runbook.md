@@ -5670,3 +5670,37 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
 - The two rebate items (REP-22, REP-23) stay in Jira and in SDI's view but are left out of Acuity's copy (finance only). They are **not** done: REP-22 is in progress, REP-23 to do.
 
 **8. The report guides** (Debbie's 9 pages, Simon / Sam / Ewa's 25 pages, sent 16 Nov) are being checked against Live Orders and Estimate → X3, to update them.
+- **30 Nov, late afternoon – Jira items and the Tracker page.**
+  - **New Jira items:**
+
+    | Key | Ref | What |
+    |---|---|---|
+    | SCRUM-362 | MIG-R5 | Run 5 fixes and regenerated templates |
+    | SCRUM-363 | PM-01 | Tracker page |
+    | SCRUM-364 | CS-11 | Customer Services' 54 questions |
+    | SCRUM-365 | CS-12 | Selina's DNI / OSOD feedback |
+    | SCRUM-366 | REP-27 | Commercial invoice for several sales orders / picks |
+    | SCRUM-367 | LO-10 | Prototype Live Orders |
+    | SCRUM-368 | LO-11 | Agreed action on no-BOM / no-route flags and suggestions |
+
+    Comments went on SCRUM-210 (standard costs at every level) and SCRUM-233 (REP-14 drives LO-10).
+  - **The Tracker page (portal menu: Tracker, under Daily Sales):**
+    - **157 items:** 100 Jira items (SCRUM-341, estimating performance, left out), 54 Customer Services questions and 9 Run 5 rows (CS-11 and MIG-R5 are among the Jira items).
+    - **Typing:** status, priority, owner, next action, answer and notes, with who and when.
+    - **Export:** Acuity's copy leaves out REP-22 / REP-23 (finance only, not done); the SDI copy has everything.
+    - **Import:** Acuity's edited copy, with every change listed (was / now) and ticked before it's taken in.
+    - **Changes:** a list and an Excel download, for bringing Jira up to date.
+  - **Files:**
+    - `sagex3/tracker/` holds `build_tracker.py`, `tracker_items.json`, `tracker_page.html` and the README;
+    - `sdi-intelligence-backend/tracker_routes.py`;
+    - the installer adds the mount, menu, page, label and `.env` (TRACKER_ITEMS, TRACKER_RUNS).
+  - **Customer names:** they're scrubbed from titles using a **private patterns file** (`--names`, kept in the scratchpad, not git). Without it the build STOPs, so a wiped scratchpad can't leak names. Re-create the file from the Jira titles if it's lost.
+  - **Tested locally (FastAPI + browser):**
+    - filters and tiles;
+    - an edit with its history;
+    - the Acuity export (no finance rows; yellow columns);
+    - an edited copy imported: 3 changes and 1 new item taken in;
+    - the changes list and download;
+    - phone width with no sideways scroll; no script errors.
+  - The installer was tested on a stand-in portal: it adds the Tracker, and a second run does nothing.
+  - **Deploy:** pull, robocopy, installer `--apply`, restart.
