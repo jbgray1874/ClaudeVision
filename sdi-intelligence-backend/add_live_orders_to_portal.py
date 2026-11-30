@@ -21,8 +21,9 @@ Default target: C:\\ClaudeVision\\sdi-intelligence-backend (the folder the SDIIn
   5. Daily Sales (29 Nov): daily_sales_routes.py + daily_sales_page.html, its mount, menu item ("Daily Sales", under
      Estimate → X3), page and label, and its settings in .env (DS_HOME, DS_RUNS, DS_PYTHON, DAILY_SALES_CONFIG).
      FINANCE ONLY: its data needs the Finance passcode too (--finance-passcode); without one the page stays locked.
-  6. Tracker (30 Nov): tracker_routes.py + tracker_page.html, its mount, menu item ("Tracker", under Daily Sales),
-     page and label, and TRACKER_ITEMS / TRACKER_RUNS in .env. The item list comes with the repo copy (robocopy).
+  6. Tracker (30 Nov): tracker_routes.py + tracker_export.py + tracker_page.html, its mount, menu item ("Tracker",
+     under Daily Sales), page and label, and TRACKER_ITEMS / TRACKER_RUNS in .env. The item list comes with the repo
+     copy (robocopy).
   7. Commercial Invoices (30 Nov): commercial_invoice_routes.py + commercial_invoice_page.html, its mount, menu item
      (under Estimate -> X3), page and label, and CI_HOME / CI_RUNS / CI_SETTINGS in .env.
 Every changed file is backed up first as <name>.bak-<date time>. Safe to run twice: anything already there is skipped.
@@ -132,6 +133,7 @@ def plan(target, runs, opts):
                       (HERE / "system_architecture.html", "system_architecture.html"),    # 29 Nov: 🏗 Architecture
                       (HERE / "daily_sales_routes.py", "daily_sales_routes.py"), (DS_PAGE, "daily_sales_page.html"),
                       (HERE / "tracker_routes.py", "tracker_routes.py"), (TR_PAGE, "tracker_page.html"),    # 30 Nov
+                      (HERE / "tracker_export.py", "tracker_export.py"),  # 30 Nov: Excel + web page exports
                       (HERE / "commercial_invoice_routes.py", "commercial_invoice_routes.py"),
                       (CI_PAGE, "commercial_invoice_page.html")):
         dst = target / name

@@ -17,7 +17,9 @@ Endpoints (X-SDI-Key on all but the page):
     GET  /api/tracker/items                    the items, with what was typed on top
     POST /api/tracker/edit                     {id, field, value, by}
     POST /api/tracker/new                      {title, group, ..., by}: an item that isn't in Jira yet
-    GET  /api/tracker/export?for=acuity|sdi    the Excel copy (Acuity's leaves out the finance-only items)
+    GET  /api/tracker/export?audience=acuity|sdi&format=xlsx|html
+                                               the Excel copy (Summary, Tracker, Reports, Read me) or a read-only web
+                                               page (tracker_export.py, 30 Nov); Acuity's leaves out finance-only items
     POST /api/tracker/import?name=             body = an edited copy: the changes it holds, not yet taken in
     POST /api/tracker/import/apply             {token, take: [n, ...], by}: take those changes in
     GET  /api/tracker/changes?since=           every change typed or imported (?xlsx=1 for Excel)
@@ -224,30 +226,24 @@ def _xlsx(rows, cols, title, readme, yellow=()):
 
 
 @router.get("/export")
-def export(x_sdi_key: str = Header(default=""), audience: str = "acuity"):
+def export(x_sdi_key: str = Header(default=""), audience: str = "acuity", format: str = "xlsx"):
     _check_key(x_sdi_key)
     doc, its = _merged()
     if audience != "sdi":
         its = [i for i in its if not i.get("finance_only")]
-    its.sort(key=lambda i: (i["group"], i.get("ref") or i["id"]))
+    import tracker_export as tx                                # 30 Nov: the presentable copies
+    its.sort(key=lambda i: (tx.group_key(i["group"]), i.get("ref") or i["id"]))
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M")
-    readme = [
-        "SDI - Sage X3 programme tracker" + (" (copy for Acuity)" if audience != "sdi" else " (SDI copy)"),
-        f"Exported {stamp.replace('_', ' ')}. Items built from Jira {str(doc.get('built', ''))[:16].replace('T', ' ')}.",
-        "",
-        "How to use it:",
-        "  1. Type in the YELLOW columns only: Status, Priority, Owner, Next action, Answer / update, Notes.",
-        "  2. Leave the ID column as it is - it is how your changes are matched back to each item.",
-        "  3. A new item: add a row at the bottom with the ID left blank and the Item filled in.",
-        "  4. Save the file and send it back. SDI imports it into the tracker page, sees each change, and takes them in.",
-        "",
-        "Priority: P1 = needed for go-live (4 Jan 2027); P2 = define or resolve before go-live; P3 = after go-live.",
-        "Status: To Do, In Progress, In Review, Done, Open, Answered, Blocked.",
-    ]
-    data = _xlsx(its, COLS, "Tracker", readme, yellow=EDITABLE)
-    name = f"SDI_SageX3_tracker_{'Acuity' if audience != 'sdi' else 'SDI'}_{stamp}.xlsx"
+    who = "Acuity" if audience != "sdi" else "SDI"
+    if format == "html":
+        page = tx.report_html(its, audience, doc.get("built"), doc.get("jira_url", ""))
+        return Response(page.encode("utf-8"), media_type="text/html; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="SDI_SageX3_tracker_{who}_{stamp}.html"',
+                                 "Cache-Control": "no-store"})
+    data = tx.report_xlsx(its, COLS, EDITABLE, audience, doc.get("built"), doc.get("jira_url", ""))
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+                    headers={"Content-Disposition": f'attachment; filename="SDI_SageX3_tracker_{who}_{stamp}.xlsx"',
+                             "Cache-Control": "no-store"})
 
 
 @router.post("/import")

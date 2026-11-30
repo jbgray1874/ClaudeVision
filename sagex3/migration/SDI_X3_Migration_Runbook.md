@@ -5793,7 +5793,7 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - **Rachael, WO Suggestions:**
     - **done:** an SO loaded column (the order's date in X3); "Suggested start" is now **"Live order date"** (page and workbook); a **Drawing** column on the page;
     - **fixed:** the dashboard's single "no BOM / no route" tile counted works orders only, so it read 0 while the suggestions had red lines. There are now two tiles, one for works orders and one for suggestions;
-    - **to do:** comments on suggestions (LO-11, SCRUM-368);
+    - **built 21:30 (below):** comments on suggestions (LO-11, SCRUM-368);
     - **to check:** initials of who loaded the order. The X3 "created by" field isn't pulled; check its name in X3's schema on the server before adding it, because an unknown field name would break the pull;
     - **to ask:** what "OS" in Shops means (outsourced / subcontract operations?).
   - **Dave:**
@@ -5810,3 +5810,23 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - Checked from the PC (read-only) with `Select-String` on `\\10.0.0.5\c$\ClaudeVision\sdi-intelligence-backend\live_orders_dashboard.html`: it holds "Live order date".
   - No restart is needed: the page is read from disk on every request, and app.py and the routes haven't changed since the 17:36 restart.
   - Next: Ctrl + F5, then Regenerate (it builds the SO loaded / Drawing data).
+- **30 Nov, 21:30 – comments on WO Suggestions built (LO-11, SCRUM-368; commit a69a9640).** Rachael: a way to mark suggestions that shouldn't be raised.
+  - A **✎ Comments** column on the WO Suggestions tab. Click the cell, type, press Enter.
+  - It works like the works orders' notes:
+    - shared with everyone, and keeps who and when;
+    - kept by the portal in `notes.json` under `SUG|<sales order>|<part>`, so it stays with the line after each Regenerate;
+    - written to a new **Comments** column on the workbook's WO Suggestions sheet.
+  - Typed in the portal only. A comment typed in the workbook isn't read back.
+  - Tested locally: a comment typed in the browser survives a reload and a Regenerate, and reaches the workbook.
+- **30 Nov, 21:35 – the Tracker exports, made presentable (PM-01, SCRUM-363).** James: "make the issues tracker exportable to an html page and a pretty and super professional s/sheet".
+  - On the Tracker page: choose **who the copy is for** (Acuity, or the SDI copy with every item), then **⬇ Excel** or **⬇ Web page (HTML)**.
+  - **Excel**, four sheets:
+    - **Summary:** headline tiles, progress by area, report coverage, how to use the copy;
+    - **Tracker:** the sheet Acuity types in, with yellow editable columns, colours by status / priority / coverage, Status and Priority drop-downs, Jira links, and print set-up (A3 landscape);
+    - **Reports;**
+    - **Read me**, with a colour key.
+  - The Tracker sheet keeps its header in row 1, so **Import** works as before. Tested: an edited copy brings back its status change, answer and new row.
+  - **Web page:** one read-only file that opens in any browser, with no internet needed. It has the headline figures, progress by area, the reports, and every item by area, with search, area and status filters and "hide done". It prints on A4 landscape.
+  - Finance-only items stay out of both Acuity copies (tested).
+  - New file `sdi-intelligence-backend/tracker_export.py`; the installer now copies it.
+- **Deploy for both** (PC window: pull, robocopy; server window: `--apply`, then restart, because `live_orders_routes.py` and `tracker_routes.py` changed).

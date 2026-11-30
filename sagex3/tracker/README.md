@@ -13,9 +13,17 @@ together.
 2. **Update an item:** click it and change the status, priority, owner, next action, answer or notes.
    - Type your name at the top first.
    - Every change keeps who and when, and its history shows under the item.
-3. **Export for Acuity:**
-   - It's an Excel copy, and Marc / Ethan type in the yellow columns. New items are rows with a blank ID.
-   - The finance-only rebate items (REP-22, REP-23) are **left out** of Acuity's copy. They are not done; they're in
+3. **Export:** choose who the copy is for (Acuity, or the SDI copy with every item), then:
+   - **⬇ Excel**, with four sheets:
+     - **Summary:** headline figures, progress by area, report coverage, how to use the copy.
+     - **Tracker:** the sheet Marc / Ethan type in. Only the yellow columns are for typing, and Status and Priority
+       have drop-down lists. A new item is a row with a blank ID. Its header stays in row 1, so Import reads it.
+     - **Reports:** each report from the guides, with its coverage.
+     - **Read me:** how to use the copy and what the colours mean.
+   - **⬇ Web page (HTML):** a read-only report that opens in any browser, with search and filters.
+     - It has the headline figures, progress by area, the reports, and every item by area.
+     - It prints on A4 landscape.
+   - The finance-only rebate items (REP-22, REP-23) are **left out** of Acuity's copies. They are not done; they're in
      the SDI copy and in Jira.
 4. **Import Acuity's copy:** each change is listed (was / now) and ticked. Untick any you don't agree with, then take
    them in.
@@ -32,6 +40,7 @@ Nothing here changes Jira, Access or Sage X3.
 | `tracker_items.json` | The item list, in git. It reaches the server with the repo copy (robocopy). |
 | `tracker_page.html` | The page (copied into the portal by `add_live_orders_to_portal.py`). |
 | `sdi-intelligence-backend/tracker_routes.py` | `/api/tracker`: items, edit, new, export, import, changes (portal key). |
+| `sdi-intelligence-backend/tracker_export.py` | The two exports: the Excel workbook and the web page (`/export?audience=acuity\|sdi&format=xlsx\|html`). |
 | Server: `TRACKER_RUNS` (`%USERPROFILE%\SDI_X3_runs\tracker`) | `edits.json` (what was typed, newest per item and field) and `changes.jsonl` (every change). |
 
 **Rebuilding the list:** Claude pulls the Sage X3 items from Jira, then runs:

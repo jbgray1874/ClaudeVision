@@ -73,7 +73,7 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
 <header><div class="w hd">
   <div><div class="brand">we.are.sdi · Sage X3 programme</div><h1>Programme tracker</h1>
     <div class="sub">Every Sage X3 item in one list: Jira, reports, Customer Services' questions and the data-migration fixes.
-      Type the status, next action and answers here. <b>Export</b> the Excel copy for Acuity, then <b>import</b> their edited copy and take in the changes.</div></div>
+      Type the status, next action and answers here. <b>Export</b> an Excel copy or a web page, then <b>import</b> Acuity's edited Excel copy and take in the changes.</div></div>
   <div style="min-width:220px"><label for="me" style="color:#cfd1ce">Your name (kept with each change)</label><input id="me" placeholder="e.g. James"></div>
 </div></header>
 <main><div class="w">
@@ -89,8 +89,9 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
         <div><label for="fo">Owner</label><select id="fo"><option value="">Anyone</option></select></div>
       </div>
       <div class="btnrow">
-        <button class="y" id="xa">⬇ Export for Acuity (Excel)</button>
-        <button class="dk" id="xs">⬇ Export SDI copy</button>
+        <select id="xaud" style="width:auto" title="Who the copy is for" aria-label="Copy for"><option value="acuity">Copy for Acuity (finance-only items left out)</option><option value="sdi">SDI copy (every item)</option></select>
+        <button class="y" id="xa" title="Summary, the Tracker sheet to type in and send back, Reports and Read me">⬇ Excel</button>
+        <button class="dk" id="xs" title="A read-only report page: headline figures, progress by area, reports and every item - opens in any browser and prints on A4 landscape">⬇ Web page (HTML)</button>
         <button id="add">＋ New item</button>
         <span class="muted" id="cnt"></span>
       </div>
@@ -118,7 +119,7 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
       <details class="guide" open><summary>How it works</summary><ol>
         <li><b>The list</b> holds every Sage X3 item: the Jira items (data migration, reports, Live Orders, estimating, Customer Services, integrations), each of Customer Services' 54 Sage questions, and Ethan's Run 5 fixes. It's rebuilt from Jira when James updates it.</li>
         <li><b>Click an item</b> to change its status, priority, owner, next action, answer or notes. Type your name at the top first: every change keeps who and when, and the history shows under the item.</li>
-        <li><b>Export for Acuity</b> gives Marc / Ethan an Excel copy. They type in the yellow columns, add new items as rows with no ID, and send it back. The finance-only rebate items are left out of their copy (they're in the SDI copy).</li>
+        <li><b>Export</b>: choose who the copy is for, then <b>⬇ Excel</b> or <b>⬇ Web page</b>. The Excel copy has a Summary sheet, the Tracker sheet (Marc / Ethan type in the yellow columns, add new items as rows with no ID, and send it back), Reports and Read me. The web page is a read-only report - headline figures, progress by area, the reports and every item, with search - that opens in any browser and prints on A4 landscape. The finance-only rebate items are left out of Acuity's copies (they're in the SDI copy).</li>
         <li><b>Import Acuity's copy</b>: drop the file. Each change is listed (was / now), ticked. Untick any you don't agree with, then take them in.</li>
         <li><b>Changes</b> lists everything typed or imported. James downloads it to bring Jira up to date.</li>
         <li>Priority: <b>P1</b> needed for go-live (4 Jan 2027), <b>P2</b> define or resolve before go-live, <b>P3</b> after go-live.</li>
@@ -212,8 +213,8 @@ $('#add').onclick=()=>{$('#panel').innerHTML=`<div style="display:flex;justify-c
 async function download(path,fallback){try{const r=await api(path);const b=await r.blob();const cd=r.headers.get('Content-Disposition')||'';
   const m=cd.match(/filename="([^"]+)"/);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=m?m[1]:fallback;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){alert(e.message)}}
-$('#xa').onclick=()=>download('/export?audience=acuity','tracker_Acuity.xlsx');
-$('#xs').onclick=()=>download('/export?audience=sdi','tracker_SDI.xlsx');
+$('#xa').onclick=()=>download(`/export?audience=${$('#xaud').value}&format=xlsx`,'tracker.xlsx');
+$('#xs').onclick=()=>download(`/export?audience=${$('#xaud').value}&format=html`,'tracker.html');
 $('#chx').onclick=()=>download('/changes?xlsx=1','tracker_changes.xlsx');
 $$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
   ['list','rep','imp','chg','help'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==b.dataset.t));if(b.dataset.t==='chg')loadChanges();if(b.dataset.t==='rep')renderRep()});
