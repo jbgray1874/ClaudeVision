@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commercial Invoices</title>
+<!--
+  SDI Intelligence - Commercial Invoices (REP-27, Jira SCRUM-366). 30 Nov 2026.
+  One commercial invoice for several sales orders / pick notes: type pick note numbers one by one or as ranges,
+  fill the shipment details, check the lines, then print (or save as PDF) and keep the Excel copy.
+  Calls /api/commercial-invoice with the portal key (after #, never sent to the server in a URL).
+-->
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1500px;margin:0 auto;padding:0 18px}
+.hd{padding-top:18px;padding-bottom:14px}
+.brand{color:var(--y);font-weight:800;font-size:13px}h1{margin:2px 0;font-size:28px;letter-spacing:-.3px}.sub{color:#cfd1ce;font-size:13px;max-width:980px}
+main{padding:18px 0 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh);margin-bottom:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 2px;display:flex;gap:8px;align-items:center}.note{margin:0 0 10px;color:var(--muted);font-size:12px}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--y);color:#1c1c1c;font-size:12px;font-weight:800}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}@media (max-width:980px){.grid{grid-template-columns:1fr}}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.f3,.f2{grid-template-columns:1fr}}
+label{font-size:12px;color:var(--muted);display:block;margin:8px 0 3px}
+input,select,button,textarea{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);width:100%}
+textarea{resize:vertical;min-height:62px}
+button{cursor:pointer;width:auto}button:disabled{opacity:.55;cursor:wait}
+.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800;padding:9px 18px}
+.dk{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+:root[data-theme="dark"] .dk{background:#3a3b3a;border-color:#4a4b4a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dk{background:#3a3b3a;border-color:#4a4b4a}}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;max-height:120px;overflow:auto}
+.chip{background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:1px 9px;font-size:12px;font-variant-numeric:tabular-nums}
+.chip.miss{background:var(--rb);color:var(--r);border-color:transparent}.chip.ok{background:var(--gb);color:var(--g);border-color:transparent}
+.tbl{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 7px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#282928;color:var(--y);font-weight:600;font-size:12px;z-index:1;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{padding:3px 6px;font-size:12px;min-width:80px}td input.n{text-align:right;width:90px}
+tr.sum td{font-weight:800;background:var(--soft)}
+.checks{margin:10px 0 0;padding:0;list-style:none}.checks li{padding:5px 10px;border-radius:8px;margin-top:4px;font-size:13px}
+.checks .STOP{background:var(--rb);color:var(--r);font-weight:700}.checks .WARN{background:var(--ab);color:var(--a)}
+.muted{color:var(--muted)}.hide{display:none!important}.err{color:var(--r);font-weight:600}.ok{color:var(--g);font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.tile b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+/* the invoice document - the same on screen and on paper */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+#docwrap{position:fixed;inset:20px;z-index:21;overflow:auto;background:#d9d9d4;border-radius:12px;padding:16px}
+#docbar{position:sticky;top:0;display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px;z-index:2}
+.doc{background:#fff;color:#111;max-width:1120px;margin:0 auto;padding:34px 38px;font:12px/1.35 Arial,Helvetica,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.18)}
+.doc h1{font-size:26px;margin:0;letter-spacing:.5px}.doc .top{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #F5D947;padding-bottom:10px}
+.doc .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}.doc .kv b{font-weight:700}
+.doc .addr{display:grid;grid-template-columns:1fr 1fr 1fr 0.9fr;gap:14px;margin:14px 0}.doc .addr h4{margin:0 0 3px;font-size:11px;text-transform:uppercase;color:#555}
+.doc .addr div{white-space:pre-line}.doc table{font-size:11px}.doc th{background:#222;color:#fff;position:static;font-size:10.5px;white-space:normal}
+.doc td,.doc th{border:1px solid #bbb;padding:4px 5px}.doc .desc{color:#444;font-size:10.5px}.doc .tot td{font-weight:700;background:#f3f3ef}
+.doc .stmt{white-space:pre-line;margin-top:14px;font-size:10.5px;border-top:1px solid #ccc;padding-top:8px}
+.doc .sig{margin-top:6px}.doc .sig span{display:inline-block;min-width:220px;border-bottom:1px solid #333}
+@media print{body{background:#fff}body>*:not(#docwrap){display:none!important}#docwrap{position:static;inset:auto;padding:0;background:#fff;overflow:visible}
+  #docbar{display:none}.doc{box-shadow:none;padding:0;max-width:none}@page{size:A4 landscape;margin:12mm}}
+</style>
+</head>
+<body>
+<header><div class="w hd"><div class="brand">we.are.sdi · Shipping</div><h1>Commercial Invoices</h1>
+  <div class="sub">One commercial invoice for several sales orders and pick notes. Type the pick notes (one by one, or ranges such as 40015360-40015365),
+    fill the shipment details, check the lines, then <b>print or save as PDF</b> and keep the Excel copy. Nothing here changes Access or Sage X3.</div></div></header>
+<main><div class="w">
+  <div class="grid">
+    <div class="card">
+      <h2><span class="num">1</span>Pick notes</h2>
+      <p class="note">One per line, or separated by commas. A range: <b>40015360-40015365</b>.</p>
+      <textarea id="picks" rows="5" placeholder="40015356&#10;40015360-40015365"></textarea>
+      <div class="chips" id="chips"></div>
+      <div class="f2"><div><label for="src">Read from</label><select id="src"><option value="access">Access SupplyChain</option><option value="demo">Demo (made-up lines)</option></select></div>
+        <div style="align-self:end"><button class="y" id="find" style="width:100%">Find the lines</button></div></div>
+      <p class="note" id="srcnote" style="margin-top:8px"></p>
+      <div id="findmsg"></div>
+    </div>
+    <div class="card">
+      <h2><span class="num">2</span>Shipment details</h2>
+      <div class="f3">
+        <div><label for="invoice_no">Invoice no</label><input id="invoice_no" placeholder="the first pick note"></div>
+        <div><label for="collection_date">Collection date</label><input id="collection_date" type="date"></div>
+        <div><label for="raised_by">Raised by</label><input id="raised_by" list="rbl"><datalist id="rbl"></datalist></div>
+        <div><label for="pallets">Number of pallets</label><input id="pallets" type="number" step="0.01" min="0" value="0"></div>
+        <div><label for="pallet_kg">Pallet weight (kg each)</label><input id="pallet_kg" type="number" step="0.1" min="0"></div>
+        <div><label for="shipped_by">Shipped by</label><input id="shipped_by" list="sbl"><datalist id="sbl"></datalist></div>
+        <div><label for="incoterms">Incoterms</label><select id="incoterms"></select></div>
+        <div><label for="eori">EORI</label><input id="eori"></div>
+        <div><label for="materials">Materials used</label><input id="materials"></div>
+      </div>
+      <div class="f3">
+        <div><label for="delivery_address">Delivery address</label><textarea id="delivery_address" rows="5"></textarea></div>
+        <div><label for="invoice_address">Invoice address</label><textarea id="invoice_address" rows="5"></textarea></div>
+        <div><label for="consignee">Consignee</label><textarea id="consignee" rows="5"></textarea></div>
+      </div>
+      <div class="f2"><div><label for="reason">Reason for sale</label><input id="reason"></div><div></div></div>
+      <label for="statement">Customs statement and bank details (printed at the foot; remembered per customer)</label>
+      <textarea id="statement" rows="4"></textarea>
+    </div>
+  </div>
+  <div class="card">
+    <h2><span class="num">3</span>Lines</h2>
+    <p class="note">Fill any missing commodity code, country of origin, weight or value here; it's used on this invoice only. Untick a line to leave it off.</p>
+    <div class="tiles" id="tiles"></div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th></th><th>Pick</th><th>SDI SO</th><th>Customer PO</th><th>Part / description</th><th>Commodity code</th><th>Origin</th>
+      <th class="n">Qty</th><th class="n">Weight per (kg)</th><th class="n">Total kg</th><th>Cur</th><th class="n">Unit value</th><th class="n">Sub-total</th></tr></thead><tbody id="rows"><tr><td colspan="13" class="muted">Find the pick notes first.</td></tr></tbody></table></div>
+    <ul class="checks" id="checks"></ul>
+    <div class="btnrow"><button class="dk" id="prev" disabled>👁 Preview / print</button><button class="y" id="make" disabled>Make the invoice (keep it + Excel)</button><span id="makemsg"></span></div>
+  </div>
+  <div class="card">
+    <h2>Invoices made</h2><p class="note">Every invoice made here, newest first. Open one to print it again or download its Excel.</p>
+    <div class="tbl" style="max-height:340px"><table><thead><tr><th>Made</th><th>Invoice no</th><th>Customer</th><th>Pick notes</th><th>Sales orders</th><th class="n">Lines</th><th class="n">Value</th><th>Raised by</th><th></th></tr></thead><tbody id="hist"></tbody></table></div>
+  </div>
+</div></main>
+<div id="scrim" class="hide"></div>
+<div id="docwrap" class="hide"><div id="docbar"><button class="y" onclick="window.print()">🖨 Print / save as PDF</button><button id="docx" class="dk hide">⬇ Excel</button><button onclick="closeDoc()">✕ Close</button></div><div class="doc" id="doc"></div></div>
+<script>
+let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
+const API='/api/commercial-invoice',$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n2=v=>Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const HDR=['invoice_no','collection_date','raised_by','pallets','pallet_kg','shipped_by','incoterms','eori','materials','delivery_address','invoice_address','consignee','reason','statement'];
+let S=null,L=[],FOUND=null,PICKS=[];
+async function api(p,o={}){const r=await fetch(API+p,{...o,headers:{...(key?{'X-SDI-Key':key}:{}),...(o.body&&typeof o.body==='string'?{'Content-Type':'application/json'}:{}),...(o.headers||{})}});
+  if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r}
+function parsePicks(t){const out=new Set(),bad=[];for(const p of String(t||'').split(/[,;\s]+/).filter(Boolean)){const m=p.match(/^(\d{1,12})(?:-|–|to)(\d{1,12})$/)||p.match(/^(\d{1,12})$/);
+  if(!m){bad.push(p);continue}let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];if(b-a>499){bad.push(p+' (over 500)');continue}for(let i=a;i<=b;i++)out.add(i)}return{picks:[...out].sort((x,y)=>x-y),bad}}
+function chips(){const {picks,bad}=parsePicks($('#picks').value);PICKS=picks;
+  $('#chips').innerHTML=picks.slice(0,200).map(p=>`<span class="chip${FOUND?(FOUND.includes(p)?' ok':' miss'):''}">${p}</span>`).join('')+(picks.length>200?`<span class="chip">+${picks.length-200} more</span>`:'')+
+    bad.map(b=>`<span class="chip miss">✕ ${esc(b)}</span>`).join('');
+  if(!$('#invoice_no').dataset.typed)$('#invoice_no').value=picks[0]||''}
+$('#picks').addEventListener('input',()=>{FOUND=null;chips()});$('#invoice_no').addEventListener('input',e=>e.target.dataset.typed=1);
+async function loadSettings(){try{S=await (await api('/settings')).json()}catch(e){$('#srcnote').innerHTML=`<span class="err">${esc(e.message)}</span>`;return}
+  $('#incoterms').innerHTML=S.incoterms.map(i=>`<option>${i}</option>`).join('');
+  $('#rbl').innerHTML=S.raised_by.map(x=>`<option value="${esc(x)}">`).join('');$('#sbl').innerHTML=S.shipped_by.map(x=>`<option value="${esc(x)}">`).join('');
+  const d=S.defaults;for(const k of ['consignee','pallet_kg','materials','reason','statement'])if(!$('#'+k).value)$('#'+k).value=d[k]??'';
+  if(!$('#incoterms').dataset.set){$('#incoterms').value=d.incoterms||'DDP';$('#incoterms').dataset.set=1}
+  if(!$('#collection_date').value)$('#collection_date').value=new Date().toISOString().slice(0,10);
+  try{const me=localStorage.getItem('ciRaisedBy');if(me&&!$('#raised_by').value)$('#raised_by').value=me}catch(e){}
+  const s=S.sources;$('#srcnote').innerHTML=s.access?'Access is connected (read-only).':
+    `<span class="err">Access isn't connected yet</span>: ${!s.access_query?'the Access report\'s query is still to come (find_commercial_invoice_query.sql)':''}${!s.access_query&&!s.access_conn?' and ':''}${!s.access_conn?'the read-only SQL connection isn\'t set up on the server':''}. Use <b>Demo</b> to try the screen.`;
+  if(!s.access)$('#src').value='demo'}
+$('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='<p class="err">Type at least one pick note number.</p>';return}
+  $('#find').disabled=true;$('#findmsg').innerHTML='<p class="muted">Reading…</p>';
+  try{const d=await (await api('/lines',{method:'POST',body:JSON.stringify({picks:$('#picks').value,source:$('#src').value})})).json();
+    L=d.lines.map(l=>({...l,use:true}));FOUND=d.found;chips();
+    $('#findmsg').innerHTML=`<p class="${d.missing.length?'err':'ok'}">${d.found.length} of ${d.picks.length} pick notes found, ${L.length} lines${d.missing.length?` - not found: ${d.missing.slice(0,12).join(', ')}${d.missing.length>12?'…':''}`:''}.</p>`;
+    const f=L[0]||{};if(f.delivery_address)$('#delivery_address').value=f.delivery_address;if(f.invoice_address)$('#invoice_address').value=f.invoice_address;
+    const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','materials','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
+    if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, materials, reason and statement - check them.</p>`;
+    render()}catch(e){$('#findmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}finally{$('#find').disabled=false}};
+function header(){const h={};for(const k of HDR)h[k]=$('#'+k).value;h.picks=PICKS;return h}
+function used(){return L.filter(l=>l.use)}
+function render(){const tw=[0],tv={},sos=new Set(),cks=[];let q=0;
+  $('#rows').innerHTML=L.map((l,i)=>{const w=(+l.qty||0)*(+l.weight_per||0),v=(+l.qty||0)*(+l.unit_value||0);if(l.use){tw[0]+=w;q+=+l.qty||0;tv[l.currency||'']=(tv[l.currency||'']||0)+v;sos.add(l.so)}
+    return `<tr${l.use?'':' style="opacity:.45"'}><td><input type="checkbox" data-i="${i}" data-f="use" ${l.use?'checked':''} style="width:auto"></td><td>${esc(l.pick)}</td><td>${esc(l.so)}</td><td>${esc(l.customer_po)}</td>
+      <td><b>${esc(l.part)}</b><br><span class="muted">${esc(l.description)}</span></td>
+      <td><input data-i="${i}" data-f="commodity" value="${esc(l.commodity||'')}"${l.commodity?'':' style="border-color:var(--a)"'}></td>
+      <td><input data-i="${i}" data-f="origin" value="${esc(l.origin||'')}"${l.origin?'':' style="border-color:var(--a)"'}></td>
+      <td class="n">${n2(l.qty).replace(/\.00$/,'')}</td><td class="n"><input class="n" data-i="${i}" data-f="weight_per" value="${esc(l.weight_per??'')}"></td><td class="n">${n2(w)}</td>
+      <td>${esc(l.currency)}</td><td class="n"><input class="n" data-i="${i}" data-f="unit_value" value="${esc(l.unit_value??'')}"></td><td class="n">${n2(v)}</td></tr>`}).join('')
+    +(L.length?`<tr class="sum"><td colspan="7">Totals (${used().length} lines)</td><td class="n">${n2(q).replace(/\.00$/,'')}</td><td></td><td class="n">${n2(tw[0])}</td><td colspan="3" class="n">${Object.entries(tv).map(([c,v])=>esc(c)+' '+n2(v)).join(' · ')}</td></tr>`:'<tr><td colspan="13" class="muted">No lines.</td></tr>');
+  $$('#rows input').forEach(x=>x.onchange=()=>{const l=L[+x.dataset.i];l[x.dataset.f]=x.type==='checkbox'?x.checked:x.value;render()});
+  const U=used(),custs=new Set(U.map(l=>l.customer)),dels=new Set(U.map(l=>(l.delivery_address||'').trim()).filter(Boolean)),curs=new Set(U.map(l=>l.currency).filter(Boolean));
+  if(L.length&&!U.length)cks.push(['STOP','Every line is unticked']);if(custs.size>1)cks.push(['STOP','The pick notes are for more than one customer: '+[...custs].join(', ')]);
+  if(dels.size>1)cks.push(['WARN',`${dels.size} different delivery addresses - one invoice normally goes to one address`]);if(curs.size>1)cks.push(['WARN','More than one currency: '+[...curs].join(', ')]);
+  const miss=k=>U.filter(l=>!String(l[k]??'').trim()||(['weight_per','unit_value'].includes(k)&&!(+l[k]))).length;
+  for(const [k,t] of [['commodity','commodity code'],['origin','country of origin'],['weight_per','weight'],['unit_value','unit value']]){const m=miss(k);if(m)cks.push(['WARN',`${m} line${m>1?'s':''} with no ${t}`])}
+  if(L.length&&!$('#eori').value.trim())cks.push(['WARN','No EORI number']);
+  $('#checks').innerHTML=cks.map(c=>`<li class="${c[0]}">${c[0]==='STOP'?'Stop: ':''}${esc(c[1])}</li>`).join('');
+  const pal=+$('#pallets').value||0,pkg=+$('#pallet_kg').value||0;
+  $('#tiles').innerHTML=L.length?[[PICKS.length,'pick notes'],[sos.size,'sales orders'],[U.length,'lines'],[n2(tw[0])+' kg','net weight'],[n2(tw[0]+pal*pkg)+' kg','gross weight ('+pal+' pallets)'],
+    [Object.entries(tv).map(([c,v])=>c+' '+n2(v)).join(' · ')||'-','value']].map(t=>`<div class="tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join(''):'';
+  const stop=cks.some(c=>c[0]==='STOP');$('#prev').disabled=!U.length||stop;$('#make').disabled=!U.length||stop}
+['#pallets','#pallet_kg','#eori'].forEach(s=>$(s).addEventListener('input',()=>L.length&&render()));
+function docHtml(inv){const tv=inv.total_value||{};
+  return `<div class="top"><div><h1>COMMERCIAL INVOICE</h1><div style="margin-top:6px" class="kv"><b>Invoice No:</b><span>${esc(inv.invoice_no)}</span><b>Customer:</b><span>${esc(inv.customer_name||inv.customer)}</span>
+    <b>Pick notes:</b><span>${esc((inv.picks||[]).join(', '))}</span><b>Sales orders:</b><span>${esc((inv.sales_orders||[]).join(', '))}</span></div>
+    <div class="sig"><b>Raised by:</b> ${esc(inv.raised_by)} &nbsp; <b>Signature:</b> <span>&nbsp;</span></div></div>
+    <div class="kv" style="align-content:start"><b>Collection Date:</b><span>${esc(String(inv.collection_date||'').split('-').reverse().join('/'))}</span><b>Number of Pallets:</b><span>${n2(inv.pallets)}</span>
+    <b>Total Gross Weight (KG):</b><span>${n2(inv.gross_weight)}</span><b>Shipped by:</b><span>${esc(inv.shipped_by)}</span></div></div>
+    <div class="addr"><div><h4>Delivery Address</h4><div>${esc(inv.delivery_address)}</div></div><div><h4>Invoice Address</h4><div>${esc(inv.invoice_address)}</div></div>
+    <div><h4>Consignee</h4><div>${esc(inv.consignee)}</div></div><div class="kv" style="align-content:start"><b>Incoterms:</b><span>${esc(inv.incoterms)}</span><b>Materials Used:</b><span>${esc(inv.materials)}</span>
+    <b>Reason for Sale:</b><span>${esc(inv.reason)}</span><b>EORI:</b><span>${esc(inv.eori)}</span></div></div>
+    <table><thead><tr><th>Customer PO</th><th>Part</th><th>Commodity Code</th><th>CPC Code</th><th>Country of Origin</th><th>Del Qty</th><th>Weight per</th><th>Total Weight</th><th>Currency</th><th>Unit Value</th><th>Sub Total Value</th></tr></thead><tbody>
+    ${(inv.lines||[]).map(l=>`<tr><td>${esc(l.customer_po)}</td><td><b>${esc(l.part)}</b><div class="desc">${esc(l.description)}</div><div class="desc">SDI SO no: ${esc(l.so)}</div></td><td>${esc(l.commodity)}</td><td>${esc(l.cpc)}</td>
+      <td>${esc(l.origin)}</td><td class="n">${n2(l.qty).replace(/\.00$/,'')}</td><td class="n">${n2(l.weight_per)}</td><td class="n">${n2(l.total_weight)}</td><td>${esc(l.currency)}</td><td class="n">${n2(l.unit_value)}</td><td class="n">${n2(l.sub_total)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="5">Totals</td><td class="n">${n2(inv.total_qty).replace(/\.00$/,'')}</td><td></td><td class="n">${n2(inv.net_weight)}</td><td colspan="3" class="n">${Object.entries(tv).map(([c,v])=>esc(c)+' '+n2(v)).join(' · ')}</td></tr></tbody></table>
+    ${inv.statement?`<div class="stmt">${esc(inv.statement)}</div>`:''}`}
+function localInv(){const h=header(),U=used(),pal=+h.pallets||0,pkg=+h.pallet_kg||0,tv={};let w=0,q=0;
+  const lines=U.map(l=>{const tw=(+l.qty||0)*(+l.weight_per||0),st=(+l.qty||0)*(+l.unit_value||0);w+=tw;q+=+l.qty||0;tv[l.currency||'']=(tv[l.currency||'']||0)+st;return{...l,cpc:l.cpc||(S&&S.defaults.cpc)||'',total_weight:tw,sub_total:st}});
+  return{...h,customer:U[0]&&U[0].customer,customer_name:U[0]&&U[0].customer_name,picks:PICKS,sales_orders:[...new Set(U.map(l=>String(l.so)))].sort(),lines,net_weight:w,gross_weight:w+pal*pkg,total_qty:q,total_value:tv,pallets:pal}}
+function openDoc(inv,name){$('#doc').innerHTML=docHtml(inv);$('#docwrap').classList.remove('hide');$('#scrim').classList.remove('hide');
+  const x=$('#docx');x.classList.toggle('hide',!name);x.onclick=()=>download(name)}
+function closeDoc(){$('#docwrap').classList.add('hide');$('#scrim').classList.add('hide')}
+$('#scrim').onclick=closeDoc;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDoc()});
+$('#prev').onclick=()=>openDoc(localInv());
+$('#make').onclick=async()=>{const h=header();if(!h.raised_by.trim()){$('#makemsg').innerHTML='<span class="err">Type who raised it (Raised by).</span>';return}
+  try{localStorage.setItem('ciRaisedBy',h.raised_by.trim())}catch(e){}
+  $('#make').disabled=true;try{const d=await (await api('/make',{method:'POST',body:JSON.stringify({...h,lines:used()})})).json();
+    $('#makemsg').innerHTML=`<span class="ok">Made: ${esc(d.invoice.invoice_no)} - kept with its Excel.</span>`;openDoc(d.invoice,d.name);loadHist();loadSettings()}
+  catch(e){$('#makemsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}finally{$('#make').disabled=false}};
+async function download(name){try{const r=await api('/invoice/'+encodeURIComponent(name)+'/file');const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){alert(e.message)}}
+async function loadHist(){try{const d=await (await api('/invoices')).json();
+  $('#hist').innerHTML=d.invoices.map(v=>`<tr><td>${esc(String(v.made||'').slice(0,16).replace('T',' '))}</td><td><b>${esc(v.invoice_no)}</b></td><td>${esc(v.customer)}</td><td>${esc((v.picks||[]).slice(0,6).join(', '))}${(v.picks||[]).length>6?'…':''}</td>
+    <td>${esc((v.sales_orders||[]).slice(0,5).join(', '))}${(v.sales_orders||[]).length>5?'…':''}</td><td class="n">${v.lines}</td><td class="n">${Object.entries(v.total_value||{}).map(([c,x])=>esc(c)+' '+n2(x)).join(' · ')}</td><td>${esc(v.raised_by)}</td>
+    <td><button data-n="${esc(v.name)}" class="op">Open</button></td></tr>`).join('')||'<tr><td colspan="9" class="muted">None yet.</td></tr>';
+  $$('#hist .op').forEach(b=>b.onclick=async()=>{try{const inv=await (await api('/invoice/'+encodeURIComponent(b.dataset.n))).json();openDoc(inv,b.dataset.n)}catch(e){alert(e.message)}})}
+  catch(e){$('#hist').innerHTML=`<tr><td colspan="9" class="err">${esc(e.message)}</td></tr>`}}
+loadSettings();loadHist();chips();
+</script>
+</body>
+</html>

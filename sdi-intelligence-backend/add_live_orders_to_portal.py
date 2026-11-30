@@ -23,6 +23,8 @@ Default target: C:\\ClaudeVision\\sdi-intelligence-backend (the folder the SDIIn
      FINANCE ONLY: its data needs the Finance passcode too (--finance-passcode); without one the page stays locked.
   6. Tracker (30 Nov): tracker_routes.py + tracker_page.html, its mount, menu item ("Tracker", under Daily Sales),
      page and label, and TRACKER_ITEMS / TRACKER_RUNS in .env. The item list comes with the repo copy (robocopy).
+  7. Commercial Invoices (30 Nov): commercial_invoice_routes.py + commercial_invoice_page.html, its mount, menu item
+     (under Estimate -> X3), page and label, and CI_HOME / CI_RUNS / CI_SETTINGS in .env.
 Every changed file is backed up first as <name>.bak-<date time>. Safe to run twice: anything already there is skipped.
 Nothing else is touched. Restart the SDIIntelligence service afterwards so app.py is re-read.
 """
@@ -39,6 +41,7 @@ DASH = REPO / "sagex3" / "production" / "live_orders" / "live_orders_dashboard.h
 EST_PAGE = REPO / "sagex3" / "estimating" / "est_x3_page.html"
 DS_PAGE = REPO / "sagex3" / "reports" / "daily_sales" / "daily_sales_page.html"
 TR_PAGE = REPO / "sagex3" / "tracker" / "tracker_page.html"
+CI_PAGE = REPO / "sagex3" / "reports" / "commercial_invoice" / "commercial_invoice_page.html"
 
 MOUNT = ('# -- Live Orders (Sage X3 -> board -> dashboard), read-only --\n'
          'from live_orders_routes import router as live_orders_router\n'
@@ -90,6 +93,19 @@ TR_SECTION = ('    <section class="view" id="tracker">\n'
 TR_FRAME_JS = ('  // Tracker: the page calls /api/tracker with the portal key (after #, never sent to the server)\n'
                '  (function(){const f=document.getElementById("tr-frame");'
                'if(f)f.src="/api/tracker/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+CI_MOUNT = ('# -- Commercial Invoices (several sales orders / pick notes on one; read-only) --\n'
+            'from commercial_invoice_routes import router as commercial_invoice_router\n'
+            'app.include_router(commercial_invoice_router)\n')
+CI_NAV = ('      <a data-view="comminv"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><rect x="1" y="6" width="15" height="11" rx="1"/><path d="M16 10h4l3 3v4h-7"/>'
+          '<circle cx="6" cy="18.5" r="1.8"/><circle cx="18" cy="18.5" r="1.8"/></svg>Commercial Invoices</a>\n')
+CI_SECTION = ('    <section class="view" id="comminv">\n'
+              '      <iframe id="ci-frame" title="Commercial Invoices" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+CI_FRAME_JS = ('  // Commercial Invoices: the page calls /api/commercial-invoice with the portal key (after #)\n'
+               '  (function(){const f=document.getElementById("ci-frame");'
+               'if(f)f.src="/api/commercial-invoice/page#key="+encodeURIComponent(API_KEY||"");})();\n')
 FRAME_JS = ('  // Live Orders: the dashboard reads /api/live-orders/latest with the portal key (after #, never sent to the server)\n'
             '  (function(){const f=document.getElementById("lo-frame");'
             'if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();\n')
@@ -106,7 +122,9 @@ def plan(target, runs, opts):
                       (HERE / "guide_ask.py", "guide_ask.py"),            # 25 Nov: "Ask the guide" on both pages
                       (HERE / "system_architecture.html", "system_architecture.html"),    # 29 Nov: 🏗 Architecture
                       (HERE / "daily_sales_routes.py", "daily_sales_routes.py"), (DS_PAGE, "daily_sales_page.html"),
-                      (HERE / "tracker_routes.py", "tracker_routes.py"), (TR_PAGE, "tracker_page.html")):    # 30 Nov
+                      (HERE / "tracker_routes.py", "tracker_routes.py"), (TR_PAGE, "tracker_page.html"),    # 30 Nov
+                      (HERE / "commercial_invoice_routes.py", "commercial_invoice_routes.py"),
+                      (CI_PAGE, "commercial_invoice_page.html")):
         dst = target / name
         if not dst.exists() or dst.read_bytes() != src.read_bytes():
             changes.append((dst, None, src, f"copy {name}" + (" (update)" if dst.exists() else "")))
@@ -158,6 +176,18 @@ def plan(target, runs, opts):
             a2 = a[:i] + TR_MOUNT + "\n\n" + a[i:]
         changes = [c for c in changes if c[0] != app]
         changes.append((app, a2, None, "app.py: mount the Live Orders / Estimate -> X3 / Daily Sales / Tracker endpoints"))
+        a = a2
+    if "commercial_invoice_routes" not in a:                # Commercial Invoices (30 Nov), after the Tracker
+        anchor = "app.include_router(tracker_router)\n"
+        if anchor in a:
+            a2 = a.replace(anchor, anchor + "\n" + CI_MOUNT, 1)
+        else:
+            i = a.find('if __name__ == "__main__":')
+            if i < 0:
+                sys.exit("app.py: could not find where to add the Commercial Invoices lines - add them by hand:\n" + CI_MOUNT)
+            a2 = a[:i] + CI_MOUNT + "\n\n" + a[i:]
+        changes = [c for c in changes if c[0] != app]
+        changes.append((app, a2, None, "app.py: mount the portal endpoints (incl. Commercial Invoices)"))
 
     p = page.read_text(encoding="utf-8")
     p2 = p
@@ -202,8 +232,20 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',tracker:'Tracker',", 1)
     if 'getElementById("tr-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", TR_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="comminv"' not in p2:                     # Commercial Invoices, under Estimate -> X3 (30 Nov)
+        anchor = '<a data-view="dailysales">'
+        if anchor in p2:
+            p2 = p2.replace(anchor, CI_NAV.strip() + "\n      " + anchor, 1)
+        else:
+            p2 = p2.replace('<div class="grp">AI Services</div>', CI_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="comminv"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', CI_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "comminv:'Commercial Invoices'" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',comminv:'Commercial Invoices',", 1)
+    if 'getElementById("ci-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", CI_FRAME_JS + "  function _hdr(){", 1)
     if p2 != p:
-        changes.append((page, p2, None, "portal page: Live Orders / Estimate -> X3 / Daily Sales / Tracker menu items, pages and labels"))
+        changes.append((page, p2, None, "portal page: Live Orders / Estimate -> X3 / Commercial Invoices / Daily Sales / Tracker menu items, pages and labels"))
 
     e = env.read_text(encoding="utf-8") if env.exists() else ""
     want = {"LIVE_ORDERS_RUNS": runs, "LIVE_ORDERS_SHARE": opts.share, "LIVE_ORDERS_SHARE_USER": opts.share_user,
@@ -216,7 +258,10 @@ def plan(target, runs, opts):
             "DS_HOME": str(REPO / "sagex3" / "reports" / "daily_sales"), "DS_RUNS": opts.ds_runs,   # Daily Sales (29 Nov)
             "DS_PYTHON": sys.executable, "DAILY_SALES_CONFIG": opts.ds_config,
             "TRACKER_ITEMS": str(REPO / "sagex3" / "tracker" / "tracker_items.json"),   # Tracker (30 Nov)
-            "TRACKER_RUNS": str(Path.home() / "SDI_X3_runs" / "tracker")}
+            "TRACKER_RUNS": str(Path.home() / "SDI_X3_runs" / "tracker"),
+            "CI_HOME": str(REPO / "sagex3" / "reports" / "commercial_invoice"),     # Commercial Invoices (30 Nov)
+            "CI_RUNS": str(Path.home() / "SDI_X3_runs" / "commercial_invoice"),
+            "CI_SETTINGS": r"C:\ProgramData\SDI\commercial_invoice.json"}
     bad = [m for m in re.finditer(r"(?m)^LIVE_ORDERS_ROUTES=(.*)$", e)   # a route file that isn't there (e.g. a
            if not Path(m.group(1).strip().strip('"')).is_file()]            # placeholder pasted): comment it out
     if bad:
@@ -346,7 +391,7 @@ def main():
                   f'user folder, so it installs where the service can see it)')
     changes = plan(target, a.runs, a)
     if not changes:
-        print("Nothing to do - Live Orders, Estimate -> X3, Daily Sales and the Tracker are already in the portal.")
+        print("Nothing to do - Live Orders, Estimate -> X3, Commercial Invoices, Daily Sales and the Tracker are already in the portal.")
         return
     print(("APPLYING" if a.apply else "PREVIEW (nothing changed - add --apply to make these changes)") + f" in {target}:")
     for f, _, _, desc in changes:
