@@ -189,7 +189,8 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
     <div class="tbl" id="t9"></div></div></section>
 
   <section class="view" id="v-sg"><div class="card">
-    <h2>WO Suggestions</h2><p class="note">Sales-order lines for made parts that no works order or stock covers. Red = no BOM or no route. Lines due over 60 days ago are left out for Customer Services to close.</p>
+    <h2>WO Suggestions</h2><p class="note">Sales-order lines for made parts that no works order or stock covers. Red = no BOM or no route. Lines due over 60 days ago are left out for Customer Services to close.
+      <b>✎ Comments</b>: click the cell to type (for example "don't raise - customer is cancelling"); everyone sees it, with who and when, and it stays with the line after each Regenerate and goes into the workbook.</p>
     <div class="tbl" id="t4"></div></div></section>
 
   <section class="view" id="v-cu">
@@ -232,7 +233,7 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
       <tr><td>Shortages</td><td>Every bought-in component the open works orders need, against stock, on order and on works orders - what's short and which orders it holds up.</td><td>Purchasing</td></tr>
       <tr><td>PO Suggestions</td><td>Bought-in parts to order: how many, when they're needed, when to order by, and who they were bought from last, at what price. Read-only - you raise the order in Sage X3. See below.</td><td>Purchasing</td></tr>
       <tr><td>Late POs</td><td>Open purchase-order lines past their expected date (and those due this week), with the works orders waiting on each part. Pick a supplier for chase text to copy into an email.</td><td>Purchasing</td></tr>
-      <tr><td>WO Suggestions</td><td>Sales-order lines for made parts that no works order or stock covers. Red = no BOM or no route.</td><td>Production, Customer Services</td></tr>
+      <tr><td>WO Suggestions</td><td>Sales-order lines for made parts that no works order or stock covers. Red = no BOM or no route. A ✎ Comments column for "don't raise" and other notes, shared and kept.</td><td>Production, Customer Services</td></tr>
       <tr><td>Order lookup</td><td>Every open sales-order line: search by sales order, customer order reference, account or part to see the works orders making it, their status and due date.</td><td>Customer Services</td></tr>
       <tr><td>Customers</td><td>Works orders, red count, overdue and hours by account. Click an account to see its orders.</td><td>Customer Services</td></tr>
       <tr><td>Trends</td><td>Red / amber / green and hours across every saved run.</td><td>Managers</td></tr>
@@ -437,7 +438,7 @@ function weekly(rows){const out=[],wk0=monday(today),famOf={};(D.wcs||[]).forEac
 function noteCells(){if(!D)return;const by=Object.fromEntries(D.wos.map(w=>[w.wo,w]));
   $$('#t1 tr.main').forEach(tr=>{const w=by[tr.dataset.wo];if(!w)return;tr.querySelectorAll('td.ed').forEach(td=>{if(td.querySelector('textarea'))return;
     const c=nv(w,td.dataset.k);if(td.textContent!==c.v||(c.by&&!td.title.startsWith(c.by)))td.outerHTML=edCell(w,td.dataset.k)})})}
-function loadNotes(){if(!onPortal)return Promise.resolve();const pe=ENV;return fetch(U('/api/live-orders/notes'),{headers:HD()}).then(r=>r.ok?r.json():null).then(j=>{if(j&&pe===ENV){NOTES=j.notes||{};noteCells()}}).catch(()=>{})}
+function loadNotes(){if(!onPortal)return Promise.resolve();const pe=ENV;return fetch(U('/api/live-orders/notes'),{headers:HD()}).then(r=>r.ok?r.json():null).then(j=>{if(j&&pe===ENV){NOTES=j.notes||{};noteCells();sugNoteCells()}}).catch(()=>{})}
 function myName(){let n='';try{n=localStorage.getItem('sdiName')||''}catch(e){}
   if(!n){n=(prompt('Your name, so others can see who wrote each note (asked once on this PC):')||'').trim().slice(0,60);if(n)try{localStorage.setItem('sdiName',n)}catch(e){}}return n}
 function editNote(td){if(td.querySelector('textarea')||!canEdit())return;const wo=td.closest('tr').dataset.wo,k=td.dataset.k,w=D.wos.find(x=>x.wo===wo);if(!w)return;
@@ -532,9 +533,31 @@ function dcView(){if(!D.dchk){$('#t10').innerHTML=old('Data checks');$('#dcsum')
     :'<p class="muted" style="padding:10px">Nothing to fix here.</p>'}
 $('#dcsum').addEventListener('click',e=>{const b=e.target.closest('button[data-dck]');if(b){DCK=b.dataset.dck;dcView()}});$('#dq').oninput=dcView;
 $('#csv6').onclick=()=>csv(`Go_live_data_checks_${today}.csv`,['Check','Part / code','Description','Detail'],dcRows());
+// Comments on a suggestion (30 Nov, Rachael - LO-11): kept by the portal under "SUG|<sales order>|<part>", like the
+// works orders' notes - shared, who and when, merged into each Regenerate and the workbook's Comments column.
+const skey=s=>`SUG|${s[2]}|${s[0]}`;
+function sv(s){const p=(NOTES[skey(s)]||{}).comments,v=String(s[13]||''),built=(D&&D.built_at)||'';
+  if(p&&(p.at>built||p.v===v))return {v:p.v,by:p.by,at:p.at};return {v,by:'',at:''}}
+function sugCell(s){const c=sv(s),ro=!canEdit();
+  const tip=c.by?`${c.by}, ${fwhen(c.at)}`:ro?(onPortal?'Comments are typed on the latest run':'Comments are typed in the portal'):'Click to type - everyone sees it';
+  return `<td class="ed w${ro?' ro':''}" data-k="comments" title="${esc(tip)}">${esc(c.v)}</td>`}
+function sugNoteCells(){if(!D||!D.sug)return;$$('#t4 tr[data-i]').forEach(tr=>{const s=D.sug[+tr.dataset.i],td=tr.querySelector('td.ed');
+  if(!s||!td||td.querySelector('textarea'))return;const c=sv(s);if(td.textContent!==c.v||(c.by&&!td.title.startsWith(c.by)))td.outerHTML=sugCell(s)})}
+function editSug(td){if(td.querySelector('textarea')||!canEdit())return;const i=+td.closest('tr').dataset.i,s=D.sug[i];if(!s)return;const key=skey(s);
+  const old=sv(s).v,ta=document.createElement('textarea');ta.value=old;ta.maxLength=1000;td.textContent='';td.appendChild(ta);ta.focus();
+  let done=false;const cell=()=>{const tr=$(`#t4 tr[data-i="${i}"]`);return tr&&tr.querySelector('td.ed')};
+  const put=flash=>{const c=cell();if(!c)return;c.outerHTML=sugCell(s);const n=cell();if(n&&flash)n.classList.add('saved')};
+  const finish=save=>{if(done)return;done=true;const v=ta.value.trim();if(!save||v===old){put();return}
+    const by=myName();if(!by){put();return}
+    ta.disabled=true;fetch(U('/api/live-orders/notes'),{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({wo:key,key:'comments',value:v,by})})
+      .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{(NOTES[key]=NOTES[key]||{}).comments={v:j.v,by:j.by,at:j.at};put(true)})
+      .catch(e=>{alert('Not saved: '+e.message);put()})};
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finish(true)}else if(e.key==='Escape'){finish(false)}});
+  ta.addEventListener('blur',()=>finish(true))}
+$('#t4').addEventListener('click',e=>{const ed=e.target.closest('td.ed');if(ed)editSug(ed)});
 function sugView(){const S=D.sug||[];
-  $('#t4').innerHTML=S.length?`<table><thead><tr><th>Part</th><th>Drawing</th><th>Description</th><th>Sales order</th><th title="the date the sales order was created in Sage X3">SO loaded</th><th class="n">To make</th><th title="due date less the lead time (14 days)">Live order date</th><th>SO due</th><th>BOM</th><th>Route</th><th>Shops</th><th>Account</th></tr></thead><tbody>`+
-    S.map(s=>{const bad=!(s[5]&&s[6]);return `<tr style="${bad?'background:var(--rb)':''}"><td><b>${esc(s[0])}</b></td><td>${esc(s[11]||'')}</td><td class="wrap">${esc(s[1])}</td><td>${esc(s[2])}</td><td>${dd(s[12]||'')}</td><td class="n">${fmtN(s[3],0)}</td><td style="${s[8]&&s[8]<today?'color:var(--r);font-weight:700':''}">${dd(s[8])}</td><td>${dd(s[4])}</td><td>${s[5]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${s[6]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${dots(s[9])}</td><td>${esc(s[7])}</td></tr>`}).join('')+'</tbody></table>':'<p class="muted" style="padding:10px">No suggestions - every sales-order line for a made part is covered.</p>'}
+  $('#t4').innerHTML=S.length?`<table><thead><tr><th>Part</th><th>Drawing</th><th>Description</th><th>Sales order</th><th title="the date the sales order was created in Sage X3">SO loaded</th><th class="n">To make</th><th title="due date less the lead time (14 days)">Live order date</th><th>SO due</th><th>BOM</th><th>Route</th><th>Shops</th><th>Account</th><th class="ed" title="Click a cell to type - for example, don't raise this one">✎ Comments</th></tr></thead><tbody>`+
+    S.map((s,i)=>{const bad=!(s[5]&&s[6]);return `<tr data-i="${i}" style="${bad?'background:var(--rb)':''}"><td><b>${esc(s[0])}</b></td><td>${esc(s[11]||'')}</td><td class="wrap">${esc(s[1])}</td><td>${esc(s[2])}</td><td>${dd(s[12]||'')}</td><td class="n">${fmtN(s[3],0)}</td><td style="${s[8]&&s[8]<today?'color:var(--r);font-weight:700':''}">${dd(s[8])}</td><td>${dd(s[4])}</td><td>${s[5]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${s[6]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${dots(s[9])}</td><td>${esc(s[7])}</td>${sugCell(s)}</tr>`}).join('')+'</tbody></table>':'<p class="muted" style="padding:10px">No suggestions - every sales-order line for a made part is covered.</p>'}
 
 function custView(){const by={};D.wos.forEach(w=>{const a=w.ac||'(no sales order)';const c=by[a]||(by[a]={a,n:0,r:0,am:0,g:0,od:0,h:0,next:''});c.n++;c.h+=w.H;
     if(w.st==='RED')c.r++;else if(w.st==='AMBER')c.am++;else c.g++;if(w.due&&w.due<today)c.od++;if(w.due&&w.due>=today&&(!c.next||w.due<c.next))c.next=w.due});

@@ -466,6 +466,8 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
     for w in wos:
         w["carry"] = carried.get(w["wo"], {})
     meta["carried"] = sum(1 for w in wos if w["carry"])
+    for s in sug:                                      # a comment typed on the suggestion (30 Nov, LO-11)
+        s["comment"] = (carried.get(f"SUG|{s['so']}|{s['code']}") or {}).get("comments", "")
     write_xlsx(out / f"{name}.xlsx", meta, wos, wc_cols, wcnames, load, sug, checks, compare, po_sug, lists)
     write_html(out / f"{name}.html", meta, wos, wc_cols, wcnames, load, sug, compare, po_sug, lists)
     return dict(meta=meta, files=[f"{name}.xlsx", f"{name}.html", f"{name}.json"], compare=compare and compare["summary"], wos=wos, wcnames=wcnames)
@@ -644,7 +646,8 @@ def write_html(path, meta, wos, wc_cols, wcnames, load, sug, compare, po_sug=Non
                 load=[[k.isoformat(), {c: round(v, 1) for c, v in load[k].items()}] for k in sorted(k for k in load if k)],
                 sug=[[s["code"], s["des"], s["so"], s["mrp_qty"], s["due"].isoformat() if s["due"] else "", s["bom"], s["route"],
                       s["account"], s["start"].isoformat() if s["start"] else "", [f[:1] for f in s["families"]],
-                      s["so_qty"], s["drawing"], s["ordered"].isoformat() if s.get("ordered") else ""] for s in sug],
+                      s["so_qty"], s["drawing"], s["ordered"].isoformat() if s.get("ordered") else "",
+                      s.get("comment", "")] for s in sug],
                 # PO Suggestions (26 Nov): dates as ISO text, works orders listed
                 pos=[{**s, "needed_by": s["needed_by"].isoformat() if s["needed_by"] else "",
                       "order_by": s["order_by"].isoformat() if s["order_by"] else "",

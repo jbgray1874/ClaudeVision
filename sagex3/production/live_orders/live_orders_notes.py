@@ -71,6 +71,12 @@ def merge(book, runs, read_carry):
     info = dict(from_portal=0, from_workbook=0, both_changed=0, workbook=str(book or ""), store_entries=0)
     out = {}
     for wo in set(excel) | set(gen) | set(store):
+        if wo.startswith("SUG|"):                      # a WO suggestion's comment (30 Nov, LO-11): portal only
+            rec = {k: str((store[wo].get(k) or {}).get("v", "")).strip() for k in KEYS if store[wo].get(k)}
+            if any(rec.values()):
+                out[wo] = rec
+                info["store_entries"] += 1
+            continue
         rec = {}
         for k in KEYS:
             g = (gen.get(wo) or {}).get(k, "")

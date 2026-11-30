@@ -306,6 +306,8 @@ def regenerate_status(env: str = "mig", x_sdi_key: str | None = Header(default=N
 # Regenerate merges them with anything typed in the workbook (live_orders_notes.py) into the next workbook.
 NOTE_KEYS = ("comments", "prog", "tube", "mat", "notes")
 WO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/_.\-]{0,39}$")
+# 30 Nov (Rachael, LO-11): a comment on a WO suggestion - keyed by its sales order and part, so it stays with the line
+SUG_RE = re.compile(r"^SUG\|[^|<>\x00-\x1f]{1,40}\|[^|<>\x00-\x1f]{1,40}$")   # part codes can hold spaces, &, +
 _notes_lock = threading.Lock()
 
 
@@ -334,8 +336,8 @@ def notes_post(body: dict = Body(...), env: str = "mig", x_sdi_key: str | None =
     _env(env)
     wo, key = str(body.get("wo") or "").strip(), str(body.get("key") or "")
     value, by = str(body.get("value") or "").strip(), str(body.get("by") or "").strip()[:60]
-    if not WO_RE.match(wo):
-        raise HTTPException(status_code=400, detail="Not a works-order number")
+    if not (WO_RE.match(wo) or SUG_RE.match(wo)):
+        raise HTTPException(status_code=400, detail="Not a works-order number or a suggestion")
     if key not in NOTE_KEYS:
         raise HTTPException(status_code=400, detail=f"key is one of {', '.join(NOTE_KEYS)}")
     if len(value) > 1000:
