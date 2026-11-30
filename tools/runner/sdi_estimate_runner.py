@@ -855,6 +855,17 @@ def main() -> int:
           + ("the machine, SolidWorks, Excel and each job" if _by == "psutil"
              else "the machine's totals only (install psutil for each job's own use)") + "\n")
 
+    # THE SHARES THIS RUNNER WAITS FOR (JG, 30 Nov 2026): SDI_SHARE_ROOTS, or the drive map's two.
+    # None watched means the old behaviour exactly.
+    _share_watch = None
+    try:
+        from share_watch import ShareWatch, roots_from_env   # noqa: PLC0415
+        _roots = roots_from_env()
+        _share_watch = ShareWatch(_roots, what="the share") if _roots else None
+        print("share watch: " + (", ".join(_roots) if _roots else "none (SDI_SHARE_ROOTS empty or not Windows)"))
+    except Exception as exc:                                  # noqa: BLE001 — never fatal
+        print(f"share watch: not started ({type(exc).__name__}: {exc})")
+        _share_watch = None
     complained: Dict[str, Optional[str]] = {}
     consecutive = 0
     while True:
@@ -877,6 +888,23 @@ def main() -> int:
                                  engine_python, process_identity=_process):
             time.sleep(a.poll_seconds)
             continue
+        # NO JOB IS STARTED INTO A DEAD SHARE (JG, 30 Nov 2026). While a watched share is not
+        # answering, every slot holds, says so once, tells the Wall, and asks again next poll.
+        _held_by_share = share_hold(_share_watch)
+        if _held_by_share:
+            note_gate(a.slot, False, _held_by_share, kind="share")
+            report_gate(requests, servers, headers, runner_id, _process, _build)
+            complained["__share__"] = _say_once(
+                complained.get("__share__"), "share",
+                f"slot {a.slot}: {_held_by_share}",
+                "   no job is started into a dead share; checking again every poll. This carries "
+                "on by itself when the share is back.")
+            time.sleep(max(a.poll_seconds, 10.0))
+            continue
+        if complained.get("__share__"):
+            print(f"[{time.strftime('%H:%M:%S')}] the share is answering again; taking work.",
+                  flush=True)
+        complained["__share__"] = None
         # A SECOND OR THIRD RUN ON THIS DESKTOP (D-731) is claimed only while the machine has
         # the room for it. Slot 1, the machine's own runner, is never held back.
         _ok, _measured = slot_may_claim(a.slot)
@@ -1179,11 +1207,26 @@ def slot_may_claim(slot: int) -> Tuple[bool, str]:
 _GATE: Dict[str, Any] = {}
 
 
-def note_gate(slot: int, ok: bool, measured: str, at: Optional[float] = None) -> Dict[str, Any]:
+def note_gate(slot: int, ok: bool, measured: str, at: Optional[float] = None,
+              kind: str = "compute") -> Dict[str, Any]:
+    """`kind` names what held the slot: "compute" (memory or CPU) or "share" (a share that is
+    not answering, JG 30 Nov 2026), so the Wall says which."""
     _GATE.clear()
     _GATE.update({"slot": int(slot or 1), "ok": bool(ok), "measured": str(measured)[:300],
-                  "at": round(time.time() if at is None else at, 1)})
+                  "at": round(time.time() if at is None else at, 1), "kind": str(kind or "compute")})
     return dict(_GATE)
+
+
+def share_hold(watch) -> str:
+    """The reason this runner takes no work while a share is away, or "" when every share
+    answers (or none is watched). The check keeps its own since-when."""
+    if watch is None:
+        return ""
+    note = watch.note()
+    if note.get("ok"):
+        return ""
+    return (f"the share is not answering ({', '.join(note.get('missing') or [])}) "
+            f"since {note.get('since') or '?'}")
 
 
 def report_gate(requests, servers: List[str], headers: Dict[str, str], runner_id: str,

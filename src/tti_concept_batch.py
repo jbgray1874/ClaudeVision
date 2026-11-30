@@ -100,6 +100,13 @@ class Archive:
         if os.getenv('SDI_ESTIMATE_LOCAL_FIRST','').strip().lower() in {'1','true','yes','on'}:
             from durable_archive_mirror import Mirror
             self.mirror = Mirror(*self.roots,stop_file=stop_file)
+        # THE K SHARE GOING AWAY IS WAITED FOR, NOT FATAL (JG, 30 Nov 2026). A write to the shared
+        # root that fails while the share is not answering waits for the share and is written
+        # again; a failure with the share answering is the real error it always was.
+        self.watch = None
+        if not self.mirror:
+            from share_watch import ShareWatch
+            self.watch = ShareWatch([self.roots[1].parent],stop_file=stop_file,what='the K archive share')
 
     def sync_pending(self):
         if self.mirror:
@@ -111,12 +118,21 @@ class Archive:
             return self.mirror.put(relative,data,immutable)
         if Path(relative).is_absolute() or '..' in Path(relative).parts: raise ValueError('unsafe archive name')
         for root in self.roots:
-            path = root/relative
-            target = Path(winsafe(path))                 # the same file, long-path safe
-            if immutable and target.exists():
-                if target.read_bytes() != data: raise ValueError(f'archive conflict: {path}')
-            else: atomic(path,data)
-            if sha(target.read_bytes()) != sha(data): raise OSError('archive verification failed')
+            for attempt in (1,2):
+                try:
+                    self._write(root,relative,data,immutable); break
+                except OSError:
+                    shared=(root is self.roots[1]) and self.watch is not None
+                    if attempt==2 or not shared or not self.watch.missing(): raise
+                    if not self.watch.wait(): raise
+
+    def _write(self, root, relative, data, immutable):
+        path = root/relative
+        target = Path(winsafe(path))                 # the same file, long-path safe
+        if immutable and target.exists():
+            if target.read_bytes() != data: raise ValueError(f'archive conflict: {path}')
+        else: atomic(path,data)
+        if sha(target.read_bytes()) != sha(data): raise OSError('archive verification failed')
 
     def event(self, kind, **details):
         event = {'at':now(),'event':kind,**details}
@@ -723,7 +739,12 @@ def main(argv=None):
     from dotenv import load_dotenv
     load_dotenv(ROOT/'.env',override=False)
     local_first=os.getenv('SDI_ESTIMATE_LOCAL_FIRST','').strip().lower() in {'1','true','yes','on'}
-    if not local_first and not Path(a.shared_root).parent.is_dir(): raise OSError('shared parent is unavailable; connect VPN first')
+    if not local_first and not Path(a.shared_root).parent.is_dir():
+        # WAITED FOR, NOT REFUSED (JG, 30 Nov 2026): the VPN reconnects by itself; the batch
+        # starts when the share answers. The stop file is the one way to end the wait.
+        from share_watch import ShareWatch
+        if not ShareWatch([Path(a.shared_root).parent],stop_file=a.stop_file,what='the K share').wait():
+            raise OSError('shared parent is unavailable and the wait was stopped; nothing submitted')
     expected=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     if not expected.startswith(a.expected_build): raise RuntimeError('checkout is not the requested build')
     if subprocess.check_output(['git','status','--porcelain','--untracked-files=no'],cwd=ROOT,text=True).strip():

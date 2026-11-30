@@ -1357,8 +1357,15 @@ let serviceHost = "";
    that it's at least tried to check for compute resources on the second grid runner". Each check
    says when, what it measured, and whether it left room for a run or held the slot back. */
 function gateLine(g){
-  if(!g || (g.slot || 1) < 2) return "";
+  if(!g) return "";
   const when = g.at ? fmtClock(g.at) : "?";
+  if(g.kind === "share"){
+    // A SHARE THAT IS NOT ANSWERING IS SAID AS THAT (JG, 30 Nov 2026), for every slot: the runner
+    // starts no job into a dead share and carries on by itself when the share is back.
+    return `<div class="meta gate">Share check, slot ${esc(g.slot || 1)}, at <b>${when}</b>: `
+      + (g.ok ? "the shares answer, asking for work" : `<b>holding</b>, ${esc(g.measured || "a share is not answering")}; carries on by itself when it is back`) + "</div>";
+  }
+  if((g.slot || 1) < 2) return "";
   return `<div class="meta gate">Compute check, slot ${esc(g.slot)}, at <b>${when}</b>: ${esc(g.measured || "")} → `
     + (g.ok ? "<b>room for a run</b>, asking for work" : "<b>holding</b>, not the room for one more run") + "</div>";
 }

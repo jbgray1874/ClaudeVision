@@ -125,7 +125,8 @@ def test_a_held_slot_checks_in_with_its_compute_check(monkeypatch):
     assert [u for u, _ in sent] == ["http://localhost:8071/api/estimate/runner/heartbeat",
                                     "http://localhost:8072/api/estimate/runner/heartbeat"]
     assert sent[0][1]["gate"] == {"slot": 2, "ok": False, "at": 1000.0,
-                                  "measured": "2.1 GB free (needs 3); CPU 40% (limit 85%)"}
+                                  "measured": "2.1 GB free (needs 3); CPU 40% (limit 85%)",
+                                  "kind": "compute"}        # what held it (30 Nov 2026): compute or share
     src = (RUNNER_DIR / "sdi_estimate_runner.py").read_text(encoding="utf-8")
     assert '"gate": dict(_GATE) or None' in src, "and every claim carries the last check"
     assert "note_gate(a.slot, _ok, _measured)" in src

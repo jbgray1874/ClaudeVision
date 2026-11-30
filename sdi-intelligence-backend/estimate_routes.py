@@ -1070,7 +1070,10 @@ def _note_gate(runner: "Runner", gate: Any, now: float) -> None:
     try:
         runner.gate = {"slot": int(gate.get("slot") or 1), "ok": bool(gate.get("ok")),
                        "measured": str(gate.get("measured") or "")[:300],
-                       "at": float(gate.get("at") or now), "received_at": now}
+                       "at": float(gate.get("at") or now), "received_at": now,
+                       # WHAT HELD THE SLOT (JG, 30 Nov 2026): "compute" or "share", so the Wall
+                       # says a share that is not answering as that, not as a memory check.
+                       "kind": str(gate.get("kind") or "compute")[:20]}
     except (TypeError, ValueError):
         return
 

@@ -1527,10 +1527,15 @@ def run_batch(args: argparse.Namespace, portal: Any = None, status_path: Optiona
                 return
             _waiting(30)
 
+    # A ROW NEVER STARTS INTO A DEAD SHARE (JG, 30 Nov 2026): the shares are asked before each
+    # row, and a row waits for them rather than failing on its first copy.
+    from share_watch import ShareWatch, roots_from_env
+    _share = ShareWatch(roots_from_env(), what="the office shares")
     for r in data["rows"]:
         if _next and _sent >= _next:
             report["next"]["stopped_before_row"] = r["row"]
             break
+        _share.wait()
         # A ROW FOR A DRAWING STILL RUNNING WAITS FOR IT: its cost may be that run's break.
         if r.get("drawing") and any(x[1].get("drawing") == r["drawing"] for x in in_flight):
             _finish_one(r["drawing"])
@@ -2132,7 +2137,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         portal = ler.Portal(args.server, args.api_key, timeout=600)
     status = Path(args.status_file) if args.status_file else (ROOT / "output" / "tti" / "last_tti_run.json")
     try:
-        rep = run_batch(args, portal, status)
+        # A BATCH THE SHARE STOPPED RUNS AGAIN BY ITSELF (JG, 30 Nov 2026: "avoid missing hours of
+        # downtime due to simple disconnections"). An OSError while the share is away waits for
+        # the share and runs the batch again from its ledger, exactly as pasting the command
+        # again does; in-flight runs are collected, finished rows are not run twice. An OSError
+        # with the share answering is raised as it always was.
+        from share_watch import ShareWatch, roots_from_env, run_until_the_share_holds
+        _share = ShareWatch(roots_from_env(), what="the office shares")
+        rep = run_until_the_share_holds(lambda: run_batch(args, portal, status), _share)
     finally:
         if not args.dry_run:
             release_one_writer()

@@ -363,6 +363,8 @@ def runner_rag(runner: Mapping[str, Any], service_commit: str = "",
         return AMBER, f"on build {build[:7]}, the service is on {service_commit[:7]}"
     gate = runner.get("gate") or {}
     if gate and not gate.get("ok") and not runner.get("run_id"):
+        if str(gate.get("kind") or "") == "share":
+            return AMBER, f"holding: {gate.get('measured') or 'a share is not answering'}"
         return AMBER, f"holding: not the room for one more run ({gate.get('measured') or '?'})"
     held = runner.get("held") or {}
     if held.get("reason") and held.get("queued") and not runner.get("run_id"):

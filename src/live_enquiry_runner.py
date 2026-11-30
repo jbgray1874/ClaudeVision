@@ -2014,8 +2014,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not take_lock(s["ledger"]):
         raise SystemExit(f"Another Live Enquiry runner holds {_lock_path(s['ledger'])}. Stop it "
                          f"first; two would queue every job twice.")
+    # THE SHARES ARE WAITED FOR BEFORE A CYCLE (JG, 30 Nov 2026): a VPN that has dropped does
+    # not cost a failed cycle and a poll interval; the cycle starts when the share answers.
+    _share = None
+    try:
+        from share_watch import ShareWatch, roots_from_env
+        _roots = roots_from_env()
+        _share = ShareWatch(_roots, what="the office shares") if _roots else None
+    except Exception:                                             # noqa: BLE001
+        _share = None
     try:
         while True:
+            if _share is not None:
+                _share.wait()
             try:
                 _cycle(args, s, portal)
             except SystemExit:
