@@ -5597,3 +5597,7 @@ James: "a system architecture behind a button on each of the estimating and live
     - The page draws both cases, with no script errors.
   - **Next:** after the deploy, Dave loads DAVE1 again with the box ticked. The BOM now matches, so it's skipped; the route update is sent; the page shows what X3 says.
   - **Still to learn:** X3's message for status 0 on an update. It's in the run's `x3_load.json` and will now show on the page.
+- **30 Nov, 14:16 – Marc (Teams): does Live Orders cover the persistent notes request** (Acuity's list, row 25: revision, comments, programme and tube-required notes kept against the works order each week)?
+  - **James replied: yes.** Production's five notes columns are typed per works order (portal or spreadsheet), saved centrally with who and when, and carried forward at every refresh (`live_orders_notes.py`). The revision comes from the works order's product version in X3.
+  - So the X3 works-order user fields (asked for on 16 Nov, gaps 5–6) aren't needed for this, unless SDI wants the notes in X3 too. Waiting on Marc. Jira: SCRUM-241.
+- **30 Nov, 14:22 – deploy:** robocopy copied 4 files, and `--apply` copied `est_x3_page.html`. A restart is still needed; then Dave re-tests DAVE1.
