@@ -5526,3 +5526,16 @@ James: "a system architecture behind a button on each of the estimating and live
     - **not yet a replacement for the spreadsheet for Selina:** the page can check, and build from, a dropped-in spreadsheet today. Building from Access itself needs the read-only SQL connection;
     - the server's Python has no **pyodbc**: the install step was given to James. Then the ODBC driver list, then `--sql-connection`;
     - still open: whether the service account can read SDILive; the X3 invoice and delivery data nodes; Charlotte's OK before Selina tests (rebates are finance only).
+- **30 Nov – Estimate → X3 write-up for Marc** (James: "a write up of the functionality, including a non-coverage of new base materials … and how much we cover sub assemblies (phantoms)"). A Claude Doc, private until James shares it. It doesn't mention the portal's direct publish (James: don't raise the API work with Marc).
+  - **Covered:** the new part's product, its one-level BOM and route, and its standard cost (new part only). Base materials and sub-assemblies already in X3 become normal BOM lines (component type 1), as in the migration.
+  - **Not covered:**
+    - **new base materials:** the estimate STOPs ("not a product in X3"), and they're set up in X3 by hand first;
+    - **new sub-assemblies:** they need their own estimate first (product, BOM, route, cost), then the parent's estimate lists the code;
+    - **phantom marking:** the converter offers FGML or FGSL only, never PHANT, and BOM lines are always type 1.
+  - A sub-assembly built into the part but not listed separately is flattened into the parent's BOM and route: one level, the effect of a phantom.
+  - **Questions for Acuity:**
+    - the cost template code and the 2027 fiscal year;
+    - whether a new product needs a product-site record first;
+    - whether a phantom is held by category PHANT or by component type;
+    - whether new base materials should get product lines;
+    - whether re-importing a BOM or route replaces or adds.
