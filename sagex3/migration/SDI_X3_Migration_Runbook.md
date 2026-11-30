@@ -5726,3 +5726,22 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     1. Run `rebuild/sql/extract_products.sql`, `extract_routes.sql` and `sql/product_suppliers_v4.sql` (read-only, Results To File).
     2. Upload them with the Run 5 files Ethan loaded (YA004BPC / BPCDL .txt, ZSDIITM, YITC, YA004BPS).
     3. Claude runs `run.py` and the customer fix, and returns the full set.
+- **30 Nov, evening – Commercial Invoices screen built (REP-27, SCRUM-366; commit 719b8bb5).** James: "a new screen in SDI Intelligence next to Live Orders and Estimating … multi sales orders / picks … multi line individual pick note numbers and a range also … much better looking".
+  - **Portal menu:** Commercial Invoices, under Estimate → X3.
+  - **Pick notes** are typed one by one or as ranges (at most 500). The header follows the Access report's options and layout:
+    - invoice no, collection date, raised by, pallets and pallet weight;
+    - shipped by, Incoterms (DDP), EORI, materials, reason;
+    - the three addresses and the customs statement.
+  - **Lines** are editable where customs data is missing, and a line can be left off.
+  - **Checks:** stop on more than one customer; warn on several delivery addresses, mixed currencies, missing commodity code / origin / weight / value, or no EORI.
+  - **Output:** a print-ready invoice (A4 landscape, save as PDF) and an Excel copy, both kept under "Invoices made".
+  - **Gross weight** = lines + pallets × pallet weight. The sample: 6,127 + 33 × 25 = 6,952 kg, as Access.
+  - **Remembered per customer, in the private settings file (`C:\ProgramData\SDI\commercial_invoice.json`, not git):** the statement / bank lines (the sample's footer has SDI's bank details and a clearance agent per destination), EORI, shipped by, Incoterms, materials and reason.
+  - **Data:** a demo source now. The Access source waits for `find_commercial_invoice_query.sql` (James, SSMS) and the read-only SQL connection (as Daily Sales). The X3 source comes after go-live.
+  - **Tested locally (FastAPI + browser), on demo data:**
+    - 5 pick notes (single numbers and a range) gave 9 lines on 5 sales orders;
+    - edits and an unticked line were handled;
+    - checks, preview, the print layout and the Excel worked;
+    - the invoices-made list worked, and the customer's details came back on the next invoice;
+    - phone width with no sideways scroll; no script errors.
+  - **Deploy:** pull, robocopy, installer `--apply`, restart.
