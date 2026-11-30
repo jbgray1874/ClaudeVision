@@ -7,7 +7,8 @@
 <!--
   SDI Intelligence - Estimate → Sage X3 (20 Nov 2026). Upload an estimate (.xls / .xlsx); the portal runs the converter
   (sagex3/estimating/est_run.py) against the live X3 product list and returns the X3 import files - product (ZSDIITM,
-  always), BOM (YA00408BOM), route (ZSDIROU2) - and the write-up workbook. Every run is kept.
+  always), BOM (YA00408BOM), route (ZSDIROU2), and for a new part its standard cost (YITC, 30 Nov) - and the
+  write-up workbook. Every run is kept.
   20 Nov night: 📂 Saved estimates lists every folder in K:\Operations\Reporting\SageEstimates (open, preview, download); every
   file can be previewed here; READY runs can be loaded into Sage X3 - test company (SDI Mig) only, create-only,
   check first (x3_load.py).
@@ -127,16 +128,16 @@ details#guide>summary::-webkit-details-marker{display:none}details#guide>summary
       <div class="bar" style="margin:8px 0 0"><input id="askq" placeholder="Type a question and press Enter" maxlength="600" style="flex:1;min-width:220px"><button id="askgo" class="y">Ask</button></div>
       <p class="note" style="margin:4px 0 0">Answers come from this guide only - Claude doesn't see the estimate or the X3 files. Please don't type customer or supplier details in the question.</p></div>
     <h3>What it does</h3>
-    <p>Turns a saved estimate into the three <b>Sage X3 import files</b> - the product (ZSDIITM), its bill of materials (YA00408BOM) and its route (ZSDIROU2) - and a <b>write-up workbook</b> that shows every line of the estimate, where it lands in X3 and how each quantity and run time is worked out. Every line is checked against <b>Sage X3's own product list</b> and work centres first. A READY estimate can then be <b>loaded into Sage X3</b> from this page (step 7) - into the test environments only: <b>We are SDI (UAT)</b> or <b>SDI Mig</b>, never live.</p>
+    <p>Turns a saved estimate into the <b>Sage X3 import files</b> - the product (ZSDIITM), its bill of materials (YA00408BOM), its route (ZSDIROU2) and, for a new part, its <b>standard cost</b> (YITC: the estimate's unit cost, per unit) - and a <b>write-up workbook</b> that shows every line of the estimate, where it lands in X3 and how each quantity and run time is worked out. Every line is checked against <b>Sage X3's own product list</b> and work centres first. A READY estimate can then be <b>loaded into Sage X3</b> from this page (step 7) - into the test environments only: <b>We are SDI (UAT)</b> or <b>SDI Mig</b>, never live.</p>
     <p>🏗 <a href="#" data-arch>System architecture</a> - how this page, the portal server and Sage X3 fit together, and how it's kept safe (the same page for Live Orders and Estimate → X3; also the 🏗 Architecture button at the top).</p>
     <h3>Steps</h3>
     <ol><li><b>Choose the Sage X3 environment</b> (top right): <b>We are SDI (UAT)</b> - where you test - or <b>SDI Mig (test)</b>. The estimate is checked against that environment's product list, its saved folder is tagged <i>_UAT_</i> or <i>_MIG_</i>, and "Load into Sage X3" puts it back into that same environment. The choice is shared with Live Orders.</li>
-      <li><b>Add the estimates</b>: drop <b>one or several</b> in the box (or click to choose them) - the .xls or .xlsx exactly as the estimator saved them. Both the estimators' template and Dave's IMPORT layout are read. They go on a list; ✕ takes one off.</li>
+      <li><b>Add the estimates</b>: drop <b>one or several</b> in the box (or click to choose them) - the .xls or .xlsx exactly as the estimator saved them. The estimators' template, the compact estimate and Dave's IMPORT layout are all read. They go on a list; ✕ takes one off.</li>
       <li><b>Options</b> (leave them unless you know otherwise): <i>Category if the part is new</i> FGML (or FGSL); <i>Sheet steel material</i> CR4 unless the estimate says ZINTEC or Galvanised; <i>Part code</i> only to override the estimate's own code (e.g. a test part); <i>IMPORT layout only</i> where the revision goes.</li>
-      <li>Press <b>① Pre-check</b>. Each estimate is read and checked against Sage X3 - a few seconds each - and the list shows <b>READY</b> or <b>NOT READY</b>, the part code, and how many BOM lines and route operations it makes. Press <b>👁 View</b> on any of them to check it here: the <b>Product file</b>, <b>BOM file</b> and <b>Route file</b> tabs show exactly what goes into Sage X3, <b>Estimate → X3</b> shows where each line came from in the estimate, and <b>Checks</b> lists anything to fix.</li>
+      <li>Press <b>① Pre-check</b>. Each estimate is read and checked against Sage X3 - a few seconds each - and the list shows <b>READY</b> or <b>NOT READY</b>, the part code, and how many BOM lines and route operations it makes. Press <b>👁 View</b> on any of them to check it here: the <b>Product file</b>, <b>BOM file</b>, <b>Route file</b> and <b>Cost file</b> tabs show exactly what goes into Sage X3 (the Cost file only for a new part: a part X3 already has keeps its cost), <b>Estimate → X3</b> shows where each line came from in the estimate, and <b>Checks</b> lists anything to fix.</li>
       <li>Press <b>② Publish to Sage X3</b> to load every READY estimate on the list, and type PUBLISH to confirm. Or skip the review: <b>⚡ Check and publish in one go</b> pre-checks the list and publishes the READY ones straight away. Either way a NOT READY estimate is <b>never</b> published - it's missing something Sage X3 would refuse - so fix it and add it again. Publishing only goes into the test environments and creates what X3 hasn't got. If X3 already has a <b>different</b> BOM or route for the part (the estimate was changed and saved again), tick <b>Also update Sage X3</b> before publishing to change X3's to match - otherwise it's left as it is. A product is never changed, nothing is deleted, and X3's previous version is kept.</li>
       <li><b>READY TO LOAD</b> (green): every line checked. <b>NOT READY</b> (red): the <b>Checks</b> tab lists each <b>STOP</b> with the estimate cell to fix - fix it in the estimate, save, and run it again. <b>WARN</b> = have a look; <b>INFO</b> = for information.</li>
-      <li><b>Where the files go</b>: a READY run is saved in <b>K:\Operations\Reporting\SageEstimates</b>, in its own folder named by part, date and time (e.g. <i>XX-0000001_2026-11-20_2015</i>): the three .txt load files and the write-up. The page shows the folder, with <b>Copy path</b>. You can also download them here. A NOT READY run isn't saved there.</li>
+      <li><b>Where the files go</b>: a READY run is saved in <b>K:\Operations\Reporting\SageEstimates</b>, in its own folder named by part, date and time (e.g. <i>XX-0000001_2026-11-20_2015</i>): the .txt load files (four for a new part, with the cost file) and the write-up. The page shows the folder, with <b>Copy path</b>. You can also download them here. A NOT READY run isn't saved there.</li>
       <li><b>One at a time instead:</b> 👁 View an estimate, then use the <b>Load into Sage X3</b> box under it:
         <ol type="a"><li><b>Check against Sage X3</b> reads X3 (nothing is written) and lists what would be created: the product, the BOM, the route. Anything X3 already has, the same, shows as <b>ALREADY IN X3 - left as it is</b>. If X3 has a <b>different</b> BOM or route it shows <b>X3 HAS A DIFFERENT ONE</b> with each difference (line, component, quantity); tick <b>update X3</b> and check again to change it to match the estimate. Products are never changed; nothing is deleted.</li>
           <li><b>Load into Sage X3</b>: type the part code to confirm. It does them in order - product, BOM, route - through X3's own import templates (the same ones you'd use by hand), and stops at the first problem X3 reports. The result is kept with the run (and in the saved folder) and shows as <b>IN X3</b> in the lists.</li>
@@ -190,7 +191,7 @@ details#guide>summary::-webkit-details-marker{display:none}details#guide>summary
     <div id="order"></div>
     <nav class="tabs" id="tabs">
       <button data-t="ex" class="on">Estimate → X3</button><button data-t="bom">BOM file</button><button data-t="rou">Route file</button>
-      <button data-t="itm">Product file</button><button data-t="ck">Checks</button>
+      <button data-t="itm">Product file</button><button data-t="cost">Cost file</button><button data-t="ck">Checks</button>
     </nav>
     <div class="tbl" id="view" style="max-height:none"></div>
     <div id="x3box" class="hide"></div>
@@ -375,13 +376,17 @@ function render(){const j=R;if(!j||!j.ok)return;const v=$('#view');const h=j.hea
   if(tab==='ex'){const rows=[];const ex=j.existing;
     rows.push(tr(['1. The part','','','','','',''],[],'sec'));
     rows.push(tr(['<b>Estimate cell</b>','<b>What it holds</b>','<b>Value in the estimate</b>','<b>X3 file</b>','<b>X3 field</b>','<b>Value in the X3 file</b>','<b>How</b>']));
-    const itm=j.itm_row||[];const raw=imp?h.drawing:(h.labour_parent||h.drawing);
-    [[imp?'E5':'A63','Part code',raw,'Product, BOM and route','Product (ITMREF)',j.code,raw!==j.code?'X3 code rule, as in the migration':'Used as it is'],
-     [imp?'E4':'D4','Description',h.description,'Product file','Description',itm[2],ex?`X3 keeps its own - the part exists: '${ex[1]}'`:'First 30 characters'],
-     [imp?'E5 / H5':'D5 / G5','Drawing / revision',`${h.drawing_full||h.drawing||''} rev ${h.rev||''}`,'Product file','Description 2',itm[3]||'','Revision in Description 2'],
+    const itm=j.itm_row||[];const cmp=h.layout==='Compact estimate';const C=(i,c,t)=>imp?i:cmp?c:t;   // cells of the layout read (30 Nov: compact)
+    const raw=imp||cmp?h.drawing:(h.labour_parent||h.drawing);const cr=j.cost_row;
+    const uc=h.unit_cost!=null&&h.unit_cost!==''?'£'+Number(h.unit_cost).toFixed(2):'';
+    [[C('E5','C5','A63'),'Part code',raw,'Product, BOM and route','Product (ITMREF)',j.code,raw!==j.code?'X3 code rule, as in the migration':'Used as it is'],
+     [C('E4','C4','D4'),'Description',h.description,'Product file','Description',itm[2],ex?`X3 keeps its own - the part exists: '${ex[1]}'`:'First 30 characters'],
+     [C('E5 / H5','C5 / F5','D5 / G5'),'Drawing / revision',`${h.drawing_full||h.drawing||''} rev ${h.rev||''}`,'Product file','Description 2',itm[3]||'','Revision in Description 2'],
      ['–','Category',j.options&&j.options.category,'Product file','Category',itm[0],'Chosen on this page'],
-     [imp?'E3':'D3','Customer',h.customer,'–','–','–','Not part of the product: comes from the sales order'],
-     [imp?'E6 / H6':'D6 / G6','Quantity / unit cost',`${g(h.quantity)} / ${h.unit_cost!=null&&h.unit_cost!==''?'£'+Number(h.unit_cost).toFixed(2):''}`,'–','–','–','Not loaded (the standard cost load is still to add)']]
+     [C('E3','C3','D3'),'Customer',h.customer,'–','–','–','Not part of the product: comes from the sales order'],
+     [C('E6','C6','D6'),'Quantity',g(h.quantity),'–','–','–','Not loaded: the quantity comes from the sales order / works order'],
+     [C('H6','F6','G6'),'Unit cost',uc,cr?'Cost file (YITC)':'–',cr?'Material cost (MATCST)':'–',cr?'£'+Number(cr[9]).toFixed(2):'–',
+      cr?'The estimate\'s unit cost, per unit - for a new part only':ex?'Not loaded: the part is already in Sage X3 - its cost stays as X3 has it':'Not loaded: the estimate has no unit cost - add it in X3 by hand']]
      .forEach(r=>rows.push(tr(r.map(esc))));
     rows.push(tr(['2. The bill of materials','','','','','',''],[],'sec'));
     rows.push(tr(['<b>Estimate row</b>','<b>Block</b>','<b>What the estimate says</b>','<b>BOM line</b>','<b>Component in X3</b>','<b>Link qty per unit</b>','<b>How</b>']));
@@ -399,6 +404,7 @@ function render(){const j=R;if(!j||!j.ok)return;const v=$('#view');const h=j.hea
     v.innerHTML=`<table><tbody>${rows.join('')}</tbody></table>`}
   if(tab==='bom')v.innerHTML=tbl(['BOM line','Parent','BOM code','Use status','Base qty','Component','Component type','Link qty per unit'],(j.bom_rows||[]).map(x=>tr([x[7],x[0],x[1],x[2],x[5],x[8],x[9],g(x[10])].map(esc),['n','','n','n','n','','n','n'])),['n','','n','n','n','','n','n']);
   if(tab==='rou')v.innerHTML=tbl(['Operation no.','Product','Routing','Site','Work centre','Operation description','Set-up (min)','Run per unit (min)'],(j.rou_rows||[]).map(x=>tr([x[6],x[0],x[1],x[2],x[7],x[8],g(x[9],4),g(x[10],4)].map(esc),['n','','n','','','','n','n'])),['n','','n','','','','n','n']);
+  if(tab==='cost')v.innerHTML=j.cost_row?tbl(['Line','Site','Product','Cost type','Sequence','Date calculated','Valid from','Valid to','Fiscal year','Material cost (MATCST)','Calculation qty','Material cost level'],[tr(j.cost_row.map((x,i)=>esc(i===9||i===11?'£'+Number(x).toFixed(4):x)),j.cost_row.map((x,i)=>i>2?'n':''))])+'<p class="note" style="padding:8px 10px">The new part\'s standard cost in Sage X3: the estimate\'s unit cost, per unit, in the same layout the migration loaded (YITC). Sent after the product, BOM and route when the part is published.</p>':`<p class="muted" style="padding:10px">${j.existing?'No cost file: the part is already in Sage X3, so its cost stays as X3 has it.':'No cost file: the estimate has no unit cost - add the cost in X3 by hand, or fill the unit cost and pre-check again.'}</p>`;
   if(tab==='itm')v.innerHTML=tbl(['Category','Product','Description','Description 2','Description 3','Stock unit','Purchase unit','PUR-STK','Sales unit','SAL-STK','Weight unit','Weight','Base price'],[tr((j.itm_row||[]).map(esc))])+
     `<p class="note" style="padding:8px">${j.existing?`Already in Sage X3 as '${esc(j.existing[1])}': X3 rejects this line on import - expected.`:'New part: this line creates it in Sage X3.'}</p>`;
   if(tab==='ck')v.innerHTML=tbl(['Level','Cell','Check','Detail'],(j.checks||[]).slice().sort((a,b)=>'SWI'.indexOf(a[0][0])-'SWI'.indexOf(b[0][0])).map(c=>tr([`<span class="lv ${esc(c[0])}">${esc(c[0])}</span>`,esc(c[1]),esc(c[2]),esc(c[3])])))}

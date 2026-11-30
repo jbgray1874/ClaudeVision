@@ -100,6 +100,7 @@ def main(argv=None):
                     load_files=d["load_files"], files=sorted(p.name for p in out.iterdir() if p.is_file()),
                     head={k: v for k, v in d["head"].items()}, existing=d.get("existing"),
                     bom_rows=d["bom_rows"], rou_rows=d["rou_rows"], itm_row=d["itm_row"],
+                    cost_row=d.get("cost_row"), cost_head=d.get("cost_head"),
                     bom_read=[{k: v for k, v in b.items() if k != "sheet"} | ({"sheet": list(b["sheet"])} if b.get("sheet") else {})
                               for b in d["bom"]],
                     ops_read=d["ops"])

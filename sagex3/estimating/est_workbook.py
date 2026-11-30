@@ -66,6 +66,8 @@ def write(res, path):
     d = res["detail"]
     head, x3 = d["head"], d.get("x3") or {}
     imp = head.get("layout") == "IMPORT"
+    cmp = head.get("layout") == "Compact estimate"            # 30 Nov: Dave's compact estimate
+    cost_row = d.get("cost_row")
     code, stem = res["code"], Path(path).stem
     ready = res["stop"] == 0
     x3desc = lambda c: (x3.get(c) or ("", ""))[1]
@@ -92,7 +94,7 @@ def write(res, path):
     result = (f"{'READY TO LOAD' if ready else 'NOT READY - fix the STOP checks first'} · {res['stop']} stops · "
               f"{res['warn']} warnings · BOM {res['bom']} lines · route {res['ops']} operations · {part}.")
     order = " → ".join(f for f in (f"{stem_of(code)}_ZSDIITM.txt (product)", f"{stem_of(code)}_YA00408BOM.txt (BOM)",
-                                   f"{stem_of(code)}_ZSDIROU2.txt (route)")
+                                   f"{stem_of(code)}_ZSDIROU2.txt (route)", f"{stem_of(code)}_YITC.txt (standard cost)")
                        if f.split(" ")[0] in d.get("load_files", []))
     rows = [
         ["Estimate", est_line],
@@ -113,6 +115,8 @@ def write(res, path):
         ["BOM file", "The BOM import file, line by line, in readable form."],
         ["Route file", "The route import file, operation by operation, in readable form."],
         ["Product file", "The product import file. Always written: X3 rejects it if the part already exists."],
+        ["Cost file", "A new part's standard cost (YITC): the estimate's unit cost, per unit. Not written for a part "
+                      "already in X3 - its cost stays as X3 has it."],
         ["Checks", "Every check the converter made, by estimate cell (INFO = for information; WARN = look at it; "
                    "STOP = must be fixed before loading)."]]
     for i, (r) in enumerate(rows, 3):
@@ -134,11 +138,13 @@ def write(res, path):
     _head(ex, r + 1, ["Estimate cell", "What it holds", "Value in the estimate", "X3 file", "X3 field",
                       "Value in the X3 file", "", "How"])
     itm = d["itm_row"]
-    c_code, c_desc, c_draw, c_cust, c_qty = (("E5", "E4", "E5 / H5", "E3", "E6 / H6") if imp else
-                                             ("A63", "D4", "D5 / G5", "D3", "D6 / G6"))
-    raw_parent = head.get("drawing") if imp else (head.get("labour_parent") or head.get("drawing"))
+    c_code, c_desc, c_draw, c_cust, c_qty, c_cost = (("E5", "E4", "E5 / H5", "E3", "E6", "H6") if imp else
+                                                     ("C5", "C4", "C5 / F5", "C3", "C6", "F6") if cmp else
+                                                     ("A63", "D4", "D5 / G5", "D3", "D6", "G6"))
+    raw_parent = head.get("drawing") if imp or cmp else (head.get("labour_parent") or head.get("drawing"))
     part_rows = [
-        [c_code, "Part code" + ("" if imp else " (first labour line)"), raw_parent, "Product, BOM and route",
+        [c_code, "Part code" + ("" if imp else " (the drawing number)" if cmp else " (first labour line)"), raw_parent,
+         "Product, BOM and route",
          "Product (ITMREF)", code, "", "X3 code rule, as in the migration (upper case; spaces, &, ( ) removed; . / _ → -)"
          if raw_parent != code else "Used as it is"],
         [c_desc, "Description", head.get("description"), "Product file", "Description (ITMDES1)", itm[2], "",
@@ -149,9 +155,14 @@ def write(res, path):
          "Revision in Description 2" + (" (taken by X3 only for a new part)" if d.get("existing") else "")],
         ["–", "Category", d["category"], "Product file", "Category (TCLCOD)", itm[0], "", "Chosen on the page (FGML unless changed)"],
         [c_cust, "Customer", head.get("customer"), "–", "–", "–", "", "Not part of the product: comes from the sales order"],
-        [c_qty, "Quantity / unit cost", f"{g(head.get('quantity'))} / "
-         + (f"£{float(head['unit_cost']):.2f}" if _isnum(head.get("unit_cost")) else ""), "–", "–", "–", "",
-         "Not loaded (the standard cost load is still to add)"]]
+        [c_qty, "Quantity", g(head.get("quantity")), "–", "–", "–", "",
+         "Not loaded: the quantity comes from the sales order / works order"],
+        [c_cost, "Unit cost", f"£{float(head['unit_cost']):.2f}" if _isnum(head.get("unit_cost")) else "",
+         "Cost file (YITC)" if cost_row else "–", "Material cost (MATCST)" if cost_row else "–",
+         f"£{float(cost_row[9]):.2f}" if cost_row else "–", "",
+         "The estimate's unit cost, per unit - for a new part only" if cost_row else
+         "Not loaded: the part is already in X3 - its cost stays as X3 has it" if d.get("existing") else
+         "Not loaded: the estimate has no unit cost - add it in X3 by hand"]]
     r = _rows(ex, r + 2, part_rows) + 1
 
     bom_name = f"{stem_of(code)}_YA00408BOM.txt"
@@ -204,6 +215,15 @@ def write(res, path):
     pf.cell(4, 1, ("Already in X3 as '" + d["existing"][1] + "': X3 rejects this line on import - expected.")
             if d.get("existing") else "New part: this line creates it in X3.").font = Font(italic=True)
     pf.freeze_panes = "A2"
+    cf = wb.create_sheet("Cost file")
+    _head(cf, 1, list(d.get("cost_head") or []) or ["Cost file"], [8, 6, 16, 9, 10, 14, 11, 11, 10, 14, 15, 18])
+    if cost_row:
+        _rows(cf, 2, [list(cost_row)], wrap=False)
+        cf.cell(4, 1, "New part: its standard cost in X3 - the estimate's unit cost, per unit, in the migration's YITC "
+                      "layout. Sent after the product, BOM and route.").font = Font(italic=True)
+    else:
+        cf.cell(2, 1, "No cost file: " + ("the part is already in X3 - its cost stays as X3 has it." if d.get("existing")
+                                         else "the estimate has no unit cost.")).font = Font(italic=True)
     ck = wb.create_sheet("Checks")
     _head(ck, 1, ["Level", "Cell", "Check", "Detail"], [8, 12, 60, 80])
     for i, c in enumerate(res["checks"], 2):

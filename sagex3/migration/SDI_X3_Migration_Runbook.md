@@ -5505,3 +5505,16 @@ James: "a system architecture behind a button on each of the estimating and live
     - the fiscal-year number for 2027 (3 + years after 2026 is assumed);
     - whether MATCST should be the full unit cost (material + labour) as in the migration.
   - **Tested with X3's answers simulated:** a new product plans product, BOM, route and cost (4 imports). An existing product plans BOM and route, with its cost left as X3 has it.
+- **30 Nov, evening – the cost file checked against the migration's template, and shown to Dave everywhere** (James: "are the boms and routes and products and product costs … fully represented in the solution for Dave to see? … does this need a fourth Sage import template?").
+  - **Yes, a fourth import template.** X3 keeps a product's standard cost in its own record, not on the product, BOM or route. So a new part needs its own cost import, as the migration's cost load did.
+  - **Checked against the migration's cost template** (the mapped YITC workbook James attached; not in git):
+    - same 12 columns in the same order: Line indicator, Site S01A, Product, Cost type 1, Sequence 1, Date calculated, From, To, Fiscal year 3, MATCST, Calculation qty 100, MATLEVCST;
+    - its Guide tab says MATCST = "Total cost of product, per unit" and MATLEVCST = "Same as Material Cost", which is what we write. That answers the earlier "full unit cost?" question;
+    - still to confirm: the **template code** in X3 (Usage → Imports/exports → Import/export templates; default `YITC`, setting `X3_COST_TEMPLATE`) and the 2027 fiscal-year number.
+  - **Now on show for Dave, for every estimate:**
+    - the page's new **Cost file** tab: the line that goes into X3, or why there's none (part already in X3, or no unit cost);
+    - the **Estimate → X3** tab: the right cells for each layout (template, compact, IMPORT), and a **Unit cost** row showing where it lands (Material cost, MATCST), instead of "not loaded";
+    - the write-up workbook: a **Cost file** sheet, a Read me line, and the load order product → BOM → route → cost;
+    - `run.json` keeps the cost line, so saved estimates reopen with it;
+    - the user guide, README and architecture page say four files, not three.
+  - **Tested (against a saved X3 product list):** Dave's compact estimate gives READY, 52 operations, 1 BOM line and the cost line £1,193.0483 per unit. The template sample (part already in X3) shows "No cost file", with its cost left as X3 has it. The page renders both with no script errors.

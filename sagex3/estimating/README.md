@@ -11,9 +11,11 @@ This is how the converter works and how to embed it in the estimating portal.
 | `<part>_ZSDIITM.txt` / `.xlsx` | ZSDIITM: the product | **Always** (20 Nov, James). If the part is already in X3, X3 rejects that line on import (expected) |
 | `<part>_YA00408BOM.txt` / `.xlsx` | YA00408BOM: the bill of materials | Always |
 | `<part>_ZSDIROU2.txt` / `.xlsx` | ZSDIROU2: the route | Always |
+| `<part>_YITC.txt` / `.xlsx` | YITC: the standard cost (30 Nov) | **New part only**, with a unit cost. One line in the migration's 12-column layout: `I;S01A;<part>;1;1;<year>0101;<year>0101;<year>1231;<fiscal year no.>;<unit cost>;100;<unit cost>`. MATCST = MATLEVCST = the estimate's unit cost per unit. A part X3 already has keeps its cost |
 | `<part>_CHECKS.xlsx` | – | Always: Notes (result), Checks, BOM read, Route read |
 
-- The `.txt` files are what X3 loads (Usage → Imports, TEST first: ZSDIITM, then BOM, then route).
+- The `.txt` files are what X3 loads (Usage → Imports, TEST first: ZSDIITM, then BOM, then route, then the cost).
+- **Why a fourth template (30 Nov):** X3 keeps a product's standard cost in its own record (product-site costs), not on the product, BOM or route. A new part with no cost line has no cost in X3, so it gets the YITC file. The template code is a setting, `X3_COST_TEMPLATE` (default `YITC`, as the migration's cost load): check it in X3 under Usage → Imports/exports → Import/export templates.
 - The `.xlsx` files are the same data, for people to read.
 - **Nothing is written into Sage X3.** Stage 2 sends the files through the X3 API once Acuity provide API access.
 
@@ -23,8 +25,8 @@ This is how the converter works and how to embed it in the estimating portal.
 
 The portal has an **Estimate → X3** page (menu, under Live Orders):
 1. Drop an estimate (.xls or .xlsx) and press **Generate the X3 files**.
-2. The page shows **READY TO LOAD / NOT READY**, the counts, and the same views as the workbook: Estimate → X3 (every cell, where it lands, how it's worked out), BOM file, Route file, Product file, Checks.
-3. Download the **write-up workbook** (`<part>_estimate_to_SageX3.xlsx`, modelled on the 16 Nov write-up of Tim's Gift Card Header) and, once READY, the three load files (or a zip), with the load order.
+2. The page shows **READY TO LOAD / NOT READY**, the counts, and the same views as the workbook: Estimate → X3 (every cell, where it lands, how it's worked out), BOM file, Route file, Product file, **Cost file** (30 Nov), Checks.
+3. Download the **write-up workbook** (`<part>_estimate_to_SageX3.xlsx`, modelled on the 16 Nov write-up of Tim's Gift Card Header) and, once READY, the load files (or a zip), with the load order: product → BOM → route → cost.
 4. Every run is kept (EST_RUNS): click an earlier run to see it again.
 
 How it hangs together:
@@ -35,7 +37,7 @@ How it hangs together:
 - **Saved estimates (20 Nov):** a READY run is saved in `K:\Operations\Reporting\SageEstimates\<part>_<date>_<time>` (load files, write-up, and `run.json` so it can be reopened). The page reads the folder back after each run and shows "✓ checked: 4 files in the folder". The **📂 Saved estimates** button lists every folder (newest / oldest / by part, search, filter in X3 / not loaded): **Open** shows it on the page again, **Files** lists each file with **Preview** (load files and workbooks shown in the page, no Excel) and **Download**, and **Copy path**. Folders saved before 21 Nov have no `run.json`: Open shows their files only.
 - **Load into Sage X3 (20 Nov):** under a READY result, **1. Check against Sage X3** (a dry run: reads X3, writes nothing) then **2. Load into Sage X3** (type the part code to confirm). `estimating_routes.py` runs `sagex3/integration/x3_api/x3_load.py` - see its README section 4:
   - **test company only** (the -trn site, endpoint X3ERPV12_SDIMIG), refused in code for anything else;
-  - **create-only:** product → BOM → route, each skipped if X3 already has it; never an update or delete;
+  - **create-only:** product → BOM → route → cost, each skipped if X3 already has it (the cost goes only with a product created in the same publish); never an update or delete;
   - stops at the first refusal, with X3's message; logged in the run (`x3_load.json`, copied to the saved folder) and `x3_load_history.jsonl`; shown as **IN X3** in both lists.
   - Until the write connection is set up, the box says it isn't switched on and the files are loaded by hand (Usage → Imports, TEST first).
 
@@ -152,14 +154,17 @@ The layout is detected automatically. The **estimators' template** has `H10 = "P
 |---|---|
 | **A63** part code (first labour line) | X3 product code. Code rule: upper case; spaces, `&`, `( )`, CHAR(160) removed; `. / _` → `-`. So `A&B-0000001` → `AB-0000001`. |
 | D4 description, D5 drawing, G5 rev | Product description / Description 2. These are only written if the part is new. |
-| D6 quantity, G6 unit cost, M59 material, M103 labour | Shown on Notes only; **not loaded** (costs: Acuity question B10) |
+| D6 quantity, M59 material, M103 labour | Shown on Notes only; **not loaded** (the quantity comes from the sales / works order) |
+| **G6 unit cost** | A **new** part's standard cost: the YITC file, MATCST = G6 per unit (30 Nov). Not loaded for a part X3 already has |
 | **Rows 11–25** standard materials: H code, K qty per unit, L scrap | BOM line: component H, link qty K. Scrap is **not loaded**, because the X3 template has no scrap column. |
 | **Rows 28–35** wire: H code (gauge table), K qty | BOM line |
 | **Rows 38–48** sheet steel: E parts, H gauge, I × J sheet, K parts per sheet | The X3 sheet is found by (I, J, H) + material (CR4 default). Link qty = E ÷ K. Rows on the same sheet are **added**. |
 | **Rows 51–58** other sheet: C description, D qty, J per sheet | Code is taken from the description's first word (**WARN**: the template has no code column) |
 | **Rows 63–102** labour: C operation, D description, G Access dept, H qty/unit, I rate/hour, L set-up | Route operation 5, 10, 15…: work centre = `work_centres.csv[G]`, set-up = L, **run minutes/unit = 60 ÷ I × H**, routing 10, site S01A, time unit 2 (minutes) |
 
-**Dave's IMPORT layout** (IMPORT.xls, with the X3 columns: component B/I, link qty C, X3 work centre R, run minutes Q) is recognised and read too. Its part code is the drawing number in E5, and the revision is in H5.
+**Dave's IMPORT layout** (IMPORT.xls, with the X3 columns: component B/I, link qty C, X3 work centre R, run minutes Q) is recognised and read too. Its part code is the drawing number in E5, and the revision is in H5; the unit cost is H6.
+
+**The compact estimate** (30 Nov, Dave's: `G10 = "Part code"` and an "Operation" heading in column B) is recognised and read too. C3 customer, C4 description, **C5 drawing = the part code**, F5 revision, C6 quantity, **F6 unit cost**. Materials under "Bill of Materials (Per Unit)": code G, qty J/K/L. Labour under "Operation": B operation, C description, F department, G qty, H rate, K set-up. If neither block gives a line, the result is **STOP** ("Nothing was read"), never READY.
 
 ## 7. Checks (`checks` list / CHECKS.xlsx)
 
@@ -176,6 +181,6 @@ The layout is detected automatically. The **estimators' template** has `H10 = "P
 - **Acuity:**
   - what re-importing a BOM / route for an existing part does (B6);
   - whether a product-site record is needed for a new part (B7);
-  - whether costs should load (B10);
+  - ~~whether costs should load (B10)~~ - yes for a new part: the YITC cost file (30 Nov);
   - API access (A1–A2, B14).
 - **Dave's import macros:** not yet seen (IMPORT.xls has none). Asked for, as a cross-check that no step is missed.
