@@ -5518,3 +5518,11 @@ James: "a system architecture behind a button on each of the estimating and live
     - `run.json` keeps the cost line, so saved estimates reopen with it;
     - the user guide, README and architecture page say four files, not three.
   - **Tested (against a saved X3 product list):** Dave's compact estimate gives READY, 52 operations, 1 BOM line and the cost line £1,193.0483 per unit. The template sample (part already in X3) shows "No cost file", with its cost left as X3 has it. The page renders both with no script errors.
+- **30 Nov – where things stand at the end of the day.**
+  - **Estimate → X3 deployed on the server** at 12:21: pull, robocopy (6 files) and installer `--apply` (Estimate page and architecture page updated). The service restart was given to James; it loads the new page.
+  - **Note to Dave drafted** (for James to send after the restart): his error is fixed and his layout is read; new parts get a cost file; please pre-check again, look through the four file tabs, and use a test part code if he publishes.
+  - **Daily Sales (SCRUM-348):**
+    - the Finance passcode is stored on the server (made up by the installer and shown once) and the service was restarted;
+    - **not yet a replacement for the spreadsheet for Selina:** the page can check, and build from, a dropped-in spreadsheet today. Building from Access itself needs the read-only SQL connection;
+    - the server's Python has no **pyodbc**: the install step was given to James. Then the ODBC driver list, then `--sql-connection`;
+    - still open: whether the service account can read SDILive; the X3 invoice and delivery data nodes; Charlotte's OK before Selina tests (rebates are finance only).
