@@ -824,6 +824,7 @@ def _load_soap(run_dir, run, c, pool, log, by, update):
             log["error"] = (f"{rec['label']}: X3 reported a problem (status {res['o_status']}"
                             + (f", {res['o_message']}" if res.get("o_message") else "") + ")"
                             + (f" - {len(left)} line(s) don't match the estimate after the import" if left else "")
+                            + (f". X3 said: {res['messages'][0][1][:200]}" if res.get("messages") else "")
                             + ". Stopped here: nothing after it was sent."
                             + (f" X3's previous version is saved: {res['before_saved']}" if res.get("before_saved") else ""))
             return _save_log(run_dir, run, log)

@@ -5574,3 +5574,26 @@ James: "a system architecture behind a button on each of the estimating and live
   5. **Existing BOM / route:** an import updates it. James: the **Also update Sage X3** box already covers this. Checked in `x3_load.py`: without the tick, a different BOM or route is "differs" and isn't sent.
   - **Still open (ours, not Acuity's):** whether the cost file takes material + labour or the estimate's Unit Cost cell (above).
   - **Deploy:** pull, robocopy, installer `--apply`, restart (`estimating_routes.py` changed).
+- **30 Nov, 14:08 – Dave's first update test (DAVE1, We are SDI): the BOM went in, but the route was never sent.**
+  - **What Dave did:**
+    1. Made product DAVE1 by hand in X3.
+    2. Loaded its BOM and route from the page.
+    3. Added two components (POWDER10, MAGTAPE01) and a Dress operation to the estimate.
+    4. Loaded again with "update X3 if it has a different BOM / route" ticked.
+  - **What happened:**
+    - The page said NOT LOADED: "the BOM (YA004BOMP): X3 reported a problem (status 0). Stopped here: nothing after it was sent."
+    - But Dave says the BOM change did go into X3.
+    - The message had no "line(s) don't match" part, so reading X3 back matched the estimate. X3 applied the BOM update but still answered O_STATUS 0.
+    - Because the load stops at the first problem, the route (with the Dress operation) was never sent. That's the "can't amend the route" Dave saw.
+  - **Fix (`x3_soap.apply`):** what X3 holds afterwards decides.
+    - If reading X3 back matches the estimate, the step is done. It's marked `x3_warned`, and X3's own messages are shown as a warning. Then the load carries on to the route.
+    - If X3 still differs, it's a stop, as before.
+  - **The page now shows X3's own words** under any step X3 refused or warned about. Before, it showed only "status 0". The NOT LOADED line also gives X3's first message.
+  - The wording "X3's previous version kept" became "X3's previous version saved on the server". It is a saved file; X3 itself may have changed.
+  - **Tested with X3's answers simulated:**
+    - status 0 with X3 now matching → done, with a warning;
+    - status 0 with X3 still different → stop;
+    - only X3-only lines left → done.
+    - The page draws both cases, with no script errors.
+  - **Next:** after the deploy, Dave loads DAVE1 again with the box ticked. The BOM now matches, so it's skipped; the route update is sent; the page shows what X3 says.
+  - **Still to learn:** X3's message for status 0 on an update. It's in the run's `x3_load.json` and will now show on the page.

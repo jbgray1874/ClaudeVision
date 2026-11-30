@@ -375,10 +375,13 @@ def apply(c, pool, P, by="", src=""):
             now2 = current(c, what, part)
             left = differences(what, now2, from_file(what, lines)) if now2 is not None else None
     # a component / operation X3 has that the estimate doesn't is left in X3 on purpose - not a failure
-    ok = bool(r["ok"]) if what == "cost" else \
-        bool(r["ok"] and after and left is not None and not [d for d in left if not d.startswith("X3 ONLY")])
+    # 30 Nov (Dave, DAVE1): X3 answered status 0 to a BOM update that it HAD applied - the re-read matched the
+    # estimate - and the route after it was never sent. What X3 holds afterwards is the test: if reading X3 back
+    # matches the estimate, the step is done; X3's messages are kept and shown as a warning.
+    matches = bool(after and left is not None and not [d for d in left if not d.startswith("X3 ONLY")])
+    ok = bool(r["ok"]) if what == "cost" else matches
     res = {"what": what, "part": part, "action": P["action"], "template": P["template"], "lines": len(lines),
-           "ok": ok, "x3_ok": r["ok"], "o_status": r["o_status"], "o_message": r["o_message"], "messages": r["messages"][:50],
+           "ok": ok, "x3_ok": r["ok"], "x3_warned": bool(ok and not r["ok"]), "o_status": r["o_status"], "o_message": r["o_message"], "messages": r["messages"][:50],
            "in_x3_after": after, "left": left, "before_saved": str(before) if before else None,
            "seconds": round(time.time() - t0, 1), "raw": r["raw"]}
     entry = {"at": dt.datetime.now().isoformat(timespec="seconds"), "by": by or os.environ.get("USERNAME", ""),
@@ -391,7 +394,8 @@ def apply(c, pool, P, by="", src=""):
 
 
 def show_result(res):
-    print(("DONE" if res["ok"] else "X3 REPORTED ERRORS - some lines may have changed, see below" if str(res["o_status"]) == "0"
+    print(("DONE (X3 gave a warning - reading X3 back shows it matches)" if res.get("x3_warned") else
+           "DONE" if res["ok"] else "X3 REPORTED ERRORS - some lines may have changed, see below" if str(res["o_status"]) == "0"
            else "NOT DONE") + f" - {res['what']} {res['part']} ({res['action']}): O_STATUS {res['o_status']}, "
           f"message {res['o_message']!r}, in X3 after: {res['in_x3_after']}")
     for t, m in res["messages"][:40]:
