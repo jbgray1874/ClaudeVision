@@ -5806,3 +5806,7 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - The server was not touched. The server step (apply + restart) was given again.
   - An undo for the PC is to follow, once `git -C C:\ClaudeVision status --short` is seen.
   - **Lesson:** `--apply` and `Restart-Service` belong in the **server** window (prompt `C:\SDI_X3\repo\...`); `pull` and `robocopy` in the PC window. Say which window with every command.
+- **30 Nov, ~20:00 – the server has the new Live Orders page.**
+  - Checked from the PC (read-only) with `Select-String` on `\\10.0.0.5\c$\ClaudeVision\sdi-intelligence-backend\live_orders_dashboard.html`: it holds "Live order date".
+  - No restart is needed: the page is read from disk on every request, and app.py and the routes haven't changed since the 17:36 restart.
+  - Next: Ctrl + F5, then Regenerate (it builds the SO loaded / Drawing data).
