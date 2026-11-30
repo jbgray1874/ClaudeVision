@@ -5788,3 +5788,4 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - A **Reports** menu entry opens the Tracker's new **Reports** view: 21 reports, each with who uses it, its Sage X3 home and the guide's status, what our tools give, coverage (1 covered, 9 partly, 11 not) and what's still missing, plus the item's status, next action and Jira link. A report can be updated in place.
   - The coverage comes from `sagex3/tracker/report_coverage.json`, which the builder merges into the REP rows. The Excel export for Acuity adds "Our tools cover it?" and "Still missing".
   - **Deploy:** pull, robocopy, installer `--apply`, restart.
+- **30 Nov, 17:36 – deployed:** installer `--apply` (tracker_routes.py, tracker_page.html, the Reports menu entry) and restart. On the portal now: Live Orders, Estimate → X3, Commercial Invoices, Daily Sales, Reports, Tracker.
