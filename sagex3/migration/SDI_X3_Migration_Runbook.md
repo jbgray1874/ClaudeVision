@@ -5770,3 +5770,21 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - Simon's chapter 9 questions point at REP-27, LO-10, the Daily Sales report and Live Orders' made / on-time rules.
   - **Page breaks:** the empty page-break lines became "start on a new page" lines, so the added text can't leave a blank page. Each chapter starts on its own page. Debbie 10 pages, Simon 26.
   - **Jira tidy-ups found:** LO-08 is the ref on both SCRUM-334 and SCRUM-339. LO-09 (SCRUM-340) is still To Do, though Order lookup and Late POs went on the server on 26 Nov.
+- **30 Nov, 17:30 – data action MIG-BR (SCRUM-369): the big supermarket account's address codes become store branch numbers** (Marc, Teams 16:16; James). Commit c8c54c0d.
+  - **Today:** Access TES01 (X3 TES100–102) loads addresses numbered 001–1399.
+  - **Wanted:** the branch number at the start of the address's Contact field in Access ("2526 … - 2526") becomes the address code (*ADD, column R), and the description (column S) becomes "<Store Name> - 2526". This account only.
+  - **Built:**
+    - `sql/branch_addresses.sql` (read-only; the Contact column is found by name, `@ACC` = TES01);
+    - `scripts/renumber_branch_addresses.py`:
+      - customer file: R and S, plus F–I when the default address is renumbered;
+      - delivery-address file: the code and the delivery name;
+      - an address with no branch number keeps its code;
+      - a duplicate branch number, a kept code clashing with one, or a code over 5 characters stops the run, with the list.
+    - YA004SOHPJ has no address code, so it isn't touched.
+    - Tested on made-up data: 3 renumbered, 1 kept, and a duplicate stopped.
+  - **To confirm with Ethan:** the address code length (5 assumed), and that Run 5's 001–1399 addresses go with the reset to zero (RTZ) before the production load.
+  - **Regeneration (Tue / Wed):** James runs `branch_addresses.sql` with the other extracts. The renumbering runs after the Run 5 customer fixes.
+- **30 Nov – Reports on the portal (James: "the reports also need to be on the SDI Intelligence portal as an integrated set of issues / requirements … in the same list as estimating and live orders").**
+  - A **Reports** menu entry opens the Tracker's new **Reports** view: 21 reports, each with who uses it, its Sage X3 home and the guide's status, what our tools give, coverage (1 covered, 9 partly, 11 not) and what's still missing, plus the item's status, next action and Jira link. A report can be updated in place.
+  - The coverage comes from `sagex3/tracker/report_coverage.json`, which the builder merges into the REP rows. The Excel export for Acuity adds "Our tools cover it?" and "Still missing".
+  - **Deploy:** pull, robocopy, installer `--apply`, restart.
