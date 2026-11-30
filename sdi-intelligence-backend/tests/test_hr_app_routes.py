@@ -59,6 +59,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(hr_routes.hr_blip, "run_blip", blip)
     monkeypatch.setattr(hr_routes.hr_onsite_push, "run_push", push)
     monkeypatch.setattr(hr_routes, "_app_state", {"running": None, "last": {}})
+    monkeypatch.setattr(hr_routes, "_sleep", lambda s: None)      # waits are instant here
     a = FastAPI()
     a.include_router(hr_routes.router)
     client = TestClient(a)
@@ -103,8 +104,8 @@ def test_a_busy_brighthr_check_does_not_update(app, monkeypatch):
 
 def test_one_job_at_a_time(app, monkeypatch):
     monkeypatch.setattr(hr_routes, "_app_state", {"running": {
-        "state": "running", "kind": "update", "by": "Sam Other",
-        "started": "2026-10-20T09:15:00+00:00"}, "last": {}})
+        "id": "update-1", "state": "running", "kind": "update", "by": "Sam Other",
+        "started": datetime.datetime.now(datetime.timezone.utc).isoformat()}, "last": {}})
     r = app.post("/api/hr/app/check")
     assert r.status_code == 409 and "Sam Other" in r.json()["detail"]
     assert app.calls == []
@@ -459,3 +460,82 @@ def test_the_managers_list_can_be_given_as_k(monkeypatch, tmp_path):
     sheet.write_text("Name,Email,Manager,BrightHR id\nZoe Test,zoe@wearesdi.com,Jo Manager,BH-1\n", encoding="utf-8")
     monkeypatch.setattr(cfg, "server_path", lambda p: str(sheet) if p.startswith("K:") else p)
     assert hr_managers.read(r"K:\IT\HRSystemsOutput\HRInventry managers.csv")["name"]["zoe test"] == "Jo Manager"
+
+
+# ── presses while the 5-minute sync is running ──────────────────────────────
+
+def _check_written(tmp_dir, minutes_ago=1, status="ok"):
+    t = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutes_ago)
+    (Path(tmp_dir) / "blip_latest.json").write_text(json.dumps({
+        "summary": {"timestamp": t.isoformat(), "status": status, "on_site": 1, "employees_checked": 190,
+                    "warnings": []},
+        "on_site": [{"first_name": "Zoe", "surname": "Test", "clocking": {"start": t.isoformat()}}]}),
+        encoding="utf-8")
+    return t
+
+
+def test_a_check_uses_the_automatic_check_from_the_last_few_minutes(app):
+    _check_written(hr_routes.cfg.HR_SNAPSHOT_DIR, minutes_ago=2)
+    app.post("/api/hr/app/check")
+    job = _finished(app, "check")
+    assert app.calls == []                                         # BrightHR not asked again
+    assert job["state"] == "done" and "Used the automatic check" in job["result"]["note"]
+    assert [p["name"] for p in job["result"]["clocked_in"]] == ["Zoe Test"]
+
+
+def test_a_check_waits_for_the_one_running_instead_of_stopping(app, monkeypatch):
+    """18:53 on 30 Nov: two presses each stopped at once with 'busy', because
+    the 5-minute sync was checking BrightHR."""
+    tries = []
+
+    def busy_then_finished():
+        tries.append(1)
+        _check_written(hr_routes.cfg.HR_SNAPSHOT_DIR, minutes_ago=0)    # the other check finishes
+        return {"status": "busy", "warnings": ["A BrightHR Blip query is already running"]}
+    monkeypatch.setattr(hr_routes.hr_blip, "run_blip", busy_then_finished)
+    app.post("/api/hr/app/check")
+    job = _finished(app, "check")
+    assert len(tries) == 1
+    assert job["result"]["blip"]["status"] == "ok" and "Waited for the check" in job["result"]["note"]
+
+
+def test_an_update_does_not_write_twice_when_the_automatic_update_used_the_same_check(app):
+    t = _check_written(hr_routes.cfg.HR_SNAPSHOT_DIR, minutes_ago=1)
+    hr_routes_history = __import__("hr_history")
+    hr_routes_history.record({"time": (t + datetime.timedelta(seconds=20)).isoformat(), "kind": "update",
+                              "by": "scheduled task", "status": "ok", "signed_in": ["Zoe Test"],
+                              "signed_out": [], "brighthr_on_site": 1, "inventry_on_site_after": 1})
+    app.post("/api/hr/app/update")
+    job = _finished(app, "update")
+    assert ("push", True) not in app.calls
+    assert job["result"]["auto_update"]["signed_in"] == ["Zoe Test"]
+
+
+def test_an_update_writes_itself_when_nothing_updates_automatically(app):
+    _check_written(hr_routes.cfg.HR_SNAPSHOT_DIR, minutes_ago=1)
+    app.post("/api/hr/app/update")
+    job = _finished(app, "update")
+    assert ("push", True) in app.calls and job["result"]["push"]["signed_in_names"] == ["Zoe Test"]
+
+
+def test_a_job_stuck_for_over_15_minutes_frees_the_buttons(app, monkeypatch):
+    long_ago = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=20)
+    monkeypatch.setattr(hr_routes, "_app_state", {"running": {
+        "id": "issues-1", "state": "running", "kind": "issues", "by": "Sam Other",
+        "started": long_ago.isoformat()}, "last": {}})
+    status = app.get("/api/hr/app/status").json()
+    assert status["running"] is None
+    assert status["last"]["issues"]["state"] == "error"
+    assert "had not finished after 15 minutes" in status["last"]["issues"]["error"]
+    assert app.post("/api/hr/app/check").status_code == 200       # a new press is allowed
+
+
+def test_a_stuck_job_finishing_late_does_not_free_a_newer_one(monkeypatch):
+    newer = {"id": "check-2", "state": "running", "kind": "check", "by": "Pat",
+             "started": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    monkeypatch.setattr(hr_routes, "_app_state", {"running": dict(newer), "last": {}})
+    monkeypatch.setattr(hr_routes, "_get_check", lambda: ({"status": "busy", "warnings": []}, None))
+    hr_routes._run_app_job("check", {"name": "Old", "email": "old@example.com"},
+                           {"id": "check-1", "kind": "check", "by": "Old", "started": "x"})
+    assert hr_routes._app_state["running"]["id"] == "check-2"
+    assert hr_routes._app_state["last"]["check"]["id"] == "check-1"

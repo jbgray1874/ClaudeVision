@@ -76,6 +76,7 @@
          background:var(--brand);border-radius:0 0 2px 2px}
   .panel .panel{background:var(--panel-2)}
   [hidden]{display:none!important}
+  .runstate{margin-top:10px;padding:8px 12px;border-left:3px solid var(--warn);background:var(--panel-2)}
   .panel h4{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--dim);
             text-transform:uppercase;font-weight:500;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .panel.warn{border-color:rgba(232,163,61,.35);background:rgba(232,163,61,.06)}
@@ -237,9 +238,11 @@
         <button class="btn ghost" id="check">Check who's clocked in</button>
         <button class="btn" id="update">Update InVentry</button>
       </div>
+      <p class="runstate" id="runstate" hidden></p>
       <p class="muted" style="margin-top:10px">A check reads BrightHR and changes nothing. An update checks
-      BrightHR, then signs people in and out of InVentry. Either takes a few minutes; you can leave this
-      page and come back.</p>
+      BrightHR, then signs people in and out of InVentry. While the automatic update is running, a press uses
+      its latest check, or waits for the one in progress, rather than asking BrightHR twice. You can leave
+      this page and come back.</p>
       <div class="err" id="err"></div>
     </div>
 
@@ -452,6 +455,14 @@ function renderLatest(){
   const running=RUNNING && RUNNING.kind!=='issues' ? RUNNING : null;
   const job=running||latestJob();
   ['check','update'].forEach(id=>$(id).disabled=!!RUNNING);
+  const rs=$('runstate');
+  if(RUNNING){
+    const what={check:'A check',update:'An update',issues:'A data issues report'}[RUNNING.kind]||'A job';
+    rs.innerHTML='<b>'+what+' is running</b>, started '+esc(when(RUNNING.started))+(RUNNING.by?' by '+esc(RUNNING.by):'')+'. '
+      +(RUNNING.kind==='issues'?'The buttons come back when it finishes.'
+        :'If the automatic update is checking BrightHR, this waits for that check and uses it, which can take up to 5 minutes.');
+    rs.hidden=false;
+  } else rs.hidden=true;
   if(!job){ $('job').style.display='none'; $('nolatest').style.display=''; return; }
   $('nolatest').style.display='none'; $('job').style.display='';
   $('jobtitle').textContent=(job.kind==='update'?'Update':'Check')+(job.state==='running'?' running':'');
@@ -460,9 +471,19 @@ function renderLatest(){
   if(job.state==='running'){ $('out').innerHTML='<p class="muted">Asking BrightHR who is clocked in'
       +(job.kind==='update'?', then updating InVentry':'')+'. This usually takes 1 to 4 minutes.</p>'; return; }
   if(job.state==='error'){ $('out').innerHTML='<p class="err">'+esc(job.error||'The run failed.')+'</p>'; return; }
-  const res=job.result||{}, blip=res.blip||{}, push=res.push;
-  let h='';
-  if(push){
+  const res=job.result||{}, blip=res.blip||{}, push=res.push, au=res.auto_update;
+  let h=res.note?'<p class="muted" style="margin-bottom:10px">'+esc(res.note)+'</p>':'';
+  if(au){
+    h+='<div class="stats">'
+      +'<div class="stat"><b>'+(au.signed_in||[]).length+'</b><span>signed in</span></div>'
+      +'<div class="stat"><b>'+(au.signed_out||[]).length+'</b><span>signed out</span></div>'
+      +'<div class="stat"><b>'+(au.brighthr_on_site==null?'?':au.brighthr_on_site)+'</b><span>clocked in on BrightHR</span></div>'
+      +'<div class="stat"><b>'+(au.inventry_on_site_after==null?'?':au.inventry_on_site_after)+'</b><span>InVentry shows on site</span></div>'
+      +'</div><p class="muted" style="margin:8px 0">The automatic update at '+esc(when(au.time))
+      +' had already updated InVentry from this check, so it was not updated twice.</p>';
+    h+=names('Signed in', au.signed_in, 'ok');
+    h+=names('Signed out', au.signed_out, 'ok');
+  } else if(push){
     h+='<div class="stats">'
       +'<div class="stat"><b>'+(push.signed_in_names||[]).length+'</b><span>signed in</span></div>'
       +'<div class="stat"><b>'+(push.signed_out_names||[]).length+'</b><span>signed out</span></div>'
