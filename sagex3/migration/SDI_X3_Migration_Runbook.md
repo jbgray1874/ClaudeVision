@@ -5539,3 +5539,26 @@ James: "a system architecture behind a button on each of the estimating and live
     - whether a phantom is held by category PHANT or by component type;
     - whether new base materials should get product lines;
     - whether re-importing a BOM or route replaces or adds.
+- **30 Nov, late – what the estimate's "Unit Cost" really is (found while answering James).** The formulas were read from LibreOffice copies of both sample estimates:
+
+  | Layout | Unit Cost cell | Formula |
+  |---|---|---|
+  | Estimators' template | G6 = M105 | ((material M59 + labour M103) ÷ (1 − M107)) ÷ 0.92 |
+  | Compact | F6 = L99 | (material L39 + labour L97) ÷ (1 − L101) |
+
+  - The sell price adds the margin after that.
+  - On the template, the unit cost has **two uplifts on top of material + labour**: a percentage allowance and ÷ 0.92. So it isn't a pure cost.
+  - **Sample part (template):**
+
+    | Cost | £ per unit |
+    |---|---|
+    | Material + labour | 29.83 |
+    | Unit Cost cell | 33.02 (+10.7%) |
+    | Access standard cost, as migrated (YITC) | 30.70 |
+
+    Material + labour is the closer match to the migrated cost.
+  - **Recommendation, for James to decide:** the cost file takes **material + labour per unit**, not the Unit Cost cell. On Dave's compact estimate the two are the same today (its allowance is 0).
+  - Until he decides, the cost file still takes the Unit Cost cell. Hold the email to Marc, whose write-up says "unit cost".
+  - **The STOP for a component not in X3 stays for now.** The BOM import fails without the component, and the STOP also catches mistyped codes.
+    - A bought material needs a purchase unit, a supplier and a category. The estimate gives only a code, a quantity and a price (and, on the compact layout, a supplier name).
+    - Possible later: a tick to "create as a new material", writing a RAWML product line and its cost from the estimate, with Purchasing completing it. This is question 4 to Marc.
