@@ -193,12 +193,115 @@ def blip_push(request: Request, apply: bool = False, force: bool = False, source
 # shared key, and not the office network's unsigned access.
 import datetime
 import threading
+import time
 
 _app_lock = threading.Lock()
 # One job running at a time, and the last result of each kind kept, so a data
 # issues report does not replace the last check on screen.
 _app_state = {"running": None, "last": {}}
 _APP_KINDS = ("check", "update", "issues")
+
+# The 5-minute sync checks BrightHR for about 3.5 of every 5 minutes, and only
+# one check may run at a time (two at once are both rate-limited). A press that
+# met a running check used to stop at once with "busy", so Check almost never
+# worked once the sync was live. Now a press uses a check from the last few
+# minutes as it is, or waits for the one running and uses its result.
+APP_FRESH_MINUTES = 5          # a check this recent is used as it is
+APP_BUSY_WAIT_SECONDS = 15     # while another check runs, look again this often
+APP_BUSY_WAIT_MINUTES = 6      # ...for up to this long (a full check takes about 3.5)
+APP_AUTO_WAIT_SECONDS = 90     # Update: time for the automatic update to use that check
+APP_STUCK_MINUTES = 15         # a job still "running" after this is reported as stuck
+_sleep = time.sleep            # replaced in tests
+
+
+def _parse_time(ts):
+    try:
+        t = datetime.datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
+
+
+def _hhmm(t) -> str:
+    return t.astimezone().strftime("%H:%M") if t else "?"
+
+
+def _blip_fields(blip: dict) -> dict:
+    return {k: blip.get(k) for k in ("timestamp", "status", "on_site", "employees_checked",
+                                     "query_failures", "warnings")}
+
+
+def _fresh_check(since=None):
+    """The latest BrightHR check, if it was good and finished in the last few
+    minutes (and after `since`), else None."""
+    try:
+        snap = json.loads((Path(cfg.HR_SNAPSHOT_DIR) / "blip_latest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    summary = snap.get("summary") or {}
+    t = _parse_time(summary.get("timestamp"))
+    if summary.get("status") != "ok" or t is None:
+        return None
+    if (datetime.datetime.now(datetime.timezone.utc) - t).total_seconds() > APP_FRESH_MINUTES * 60:
+        return None
+    if since is not None and t < since:
+        return None
+    return summary
+
+
+def _get_check():
+    """(blip, note) for a press: a check from the last few minutes, a fresh one,
+    or the result of the one already running. note says which, or is None when
+    this press ran its own."""
+    s = _fresh_check()
+    if s:
+        return _blip_fields(s), f"Used the automatic check from {_hhmm(_parse_time(s.get('timestamp')))}."
+    pressed = datetime.datetime.now(datetime.timezone.utc)
+    tries = max(1, APP_BUSY_WAIT_MINUTES * 60 // APP_BUSY_WAIT_SECONDS)
+    for attempt in range(tries + 1):
+        blip = hr_blip.run_blip()
+        if blip.get("status") != "busy":
+            return _blip_fields(blip), None
+        if attempt == tries:
+            break
+        _sleep(APP_BUSY_WAIT_SECONDS)
+        s = _fresh_check(since=pressed)
+        if s:
+            return (_blip_fields(s), f"Waited for the check that was already running, and used its "
+                                     f"result from {_hhmm(_parse_time(s.get('timestamp')))}.")
+    return _blip_fields(blip), None
+
+
+def _automatic_update(since):
+    """The newest good automatic update made from a check at or after `since`."""
+    import hr_history
+    for e in hr_history.recent(20):
+        if e.get("kind") == "update" and e.get("status") == "ok" and "HRInventry Anywhere" not in str(e.get("by")):
+            t = _parse_time(e.get("time"))
+            return e if t is not None and t >= since else None
+    return None
+
+
+def _updates_automatically() -> bool:
+    import hr_history
+    for e in hr_history.recent(20):
+        if e.get("kind") == "update" and e.get("status") == "ok":
+            t = _parse_time(e.get("time"))
+            return t is not None and (datetime.datetime.now(datetime.timezone.utc) - t).total_seconds() < 15 * 60
+    return False
+
+
+def _clear_stuck():
+    """Called holding _app_lock. A job running far longer than any check takes
+    has stopped somewhere; the buttons should not stay greyed until a restart."""
+    r = _app_state["running"]
+    t = _parse_time((r or {}).get("started"))
+    if r and t and (datetime.datetime.now(datetime.timezone.utc) - t).total_seconds() > APP_STUCK_MINUTES * 60:
+        _app_state["last"][r["kind"]] = dict(
+            r, state="error", finished=_now_iso(),
+            error=(f"This {r['kind']} started at {_hhmm(t)} and had not finished after {APP_STUCK_MINUTES} "
+                   f"minutes, so the buttons are free again. Its result shows here if it does finish."))
+        _app_state["running"] = None
 
 
 def _app_user(request: Request) -> dict:
@@ -231,7 +334,7 @@ def _clocked_in_now() -> list:
     return sorted(people, key=lambda x: x["name"].lower())
 
 
-def _run_app_job(kind: str, user: dict):
+def _run_app_job(kind: str, user: dict, job: dict):
     import hr_history
     import hr_inventry_api as api
     who = f"HRInventry Anywhere ({user.get('email') or user.get('name')})"
@@ -241,51 +344,68 @@ def _run_app_job(kind: str, user: dict):
             staff = hr_blip._current_staff(hr_blip._get_token())
             result["issues"] = hr_onsite_push.data_issues(staff, api.InVentryAPI().get_personnel())
         else:
-            blip = hr_blip.run_blip()
-            result["blip"] = {k: blip.get(k) for k in
-                              ("timestamp", "status", "on_site", "employees_checked",
-                               "query_failures", "warnings")}
+            blip, note = _get_check()
+            result["blip"] = blip
+            if note:
+                result["note"] = note
             if blip.get("status") != "busy":
                 result["clocked_in"] = _clocked_in_now()
             if kind == "check":
-                hr_history.record({"time": _now_iso(), "kind": "check", "by": who,
-                                   "status": blip.get("status"),
-                                   "brighthr_on_site": blip.get("on_site"),
-                                   "staff_checked": blip.get("employees_checked")})
+                if not note:            # a check this press ran; a reused one is already recorded
+                    hr_history.record({"time": _now_iso(), "kind": "check", "by": who,
+                                       "status": blip.get("status"),
+                                       "brighthr_on_site": blip.get("on_site"),
+                                       "staff_checked": blip.get("employees_checked")})
             elif blip.get("status") == "busy":
                 result["not_updated"] = (blip.get("warnings") or ["BrightHR check busy"])[0]
             else:
-                # The push applies its own guards: a degraded or stale check is
-                # refused there, with the reason in its warnings. It also writes
-                # its own history line.
-                result["push"] = hr_onsite_push.run_push(apply=True, by=who)
+                auto = None
+                checked = _parse_time(blip.get("timestamp"))
+                if note and checked is not None and _updates_automatically():
+                    # The automatic update makes its own update from this
+                    # check within seconds: two at once would both write.
+                    for _ in range(max(1, APP_AUTO_WAIT_SECONDS // 10)):
+                        auto = _automatic_update(checked)
+                        if auto:
+                            break
+                        _sleep(10)
+                if auto:
+                    result["auto_update"] = auto
+                else:
+                    # The push applies its own guards: a degraded or stale check is
+                    # refused there, with the reason in its warnings. It also writes
+                    # its own history line.
+                    result["push"] = hr_onsite_push.run_push(apply=True, by=who)
     except Exception as exc:             # reported to the app, not lost in a thread
         error = str(exc) or exc.__class__.__name__
     with _app_lock:
-        job = dict(_app_state["running"] or {}, kind=kind)
-        job.update(state="error" if error else "done", error=error, result=result,
-                   finished=_now_iso())
-        _app_state["last"][kind] = job
-        _app_state["running"] = None
+        done = dict(job, kind=kind, state="error" if error else "done", error=error, result=result,
+                    finished=_now_iso())
+        _app_state["last"][kind] = done
+        if (_app_state["running"] or {}).get("id") == job["id"]:
+            _app_state["running"] = None
 
 
 def _start_app_job(kind: str, user: dict) -> dict:
     with _app_lock:
+        _clear_stuck()
         running = _app_state["running"]
         if running:
             raise HTTPException(status_code=409, detail=(
                 f"{running.get('by') or 'Someone'} started a {running.get('kind')} at "
-                f"{(running.get('started') or '')[11:16]} UTC. Wait for it to finish."))
-        _app_state["running"] = {"state": "running", "kind": kind, "by": user.get("name", ""),
-                                 "started": _now_iso()}
+                f"{_hhmm(_parse_time(running.get('started')))}. Wait for it to finish."))
+        job = {"id": f"{kind}-{time.time_ns()}", "state": "running", "kind": kind,
+               "by": user.get("name", ""), "started": _now_iso()}
+        _app_state["running"] = job
     # Who pressed what, in the same log as the runs themselves.
     hr_blip._log(f"APP {kind} started by {user.get('email') or user.get('name')}")
-    threading.Thread(target=_run_app_job, args=(kind, user), daemon=True).start()
+    threading.Thread(target=_run_app_job, args=(kind, user, dict(job)), daemon=True).start()
     return _app_status_payload(user)
 
 
 def _app_status_payload(user: dict) -> dict:
     with _app_lock:
+        _clear_stuck()
         return {"user": user.get("name", ""),
                 "running": dict(_app_state["running"]) if _app_state["running"] else None,
                 "last": {k: dict(v) for k, v in _app_state["last"].items()}}

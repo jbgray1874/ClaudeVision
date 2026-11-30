@@ -171,16 +171,21 @@
   <p>Asks BrightHR about every current employee and lists who is clocked in, with the time each person
   clocked in. <b>It changes nothing anywhere.</b> It takes 1 to 4 minutes. You can leave the page; it carries
   on, and the result is waiting when you come back.</p>
+  <p>The automatic update checks BrightHR every 5 minutes, and only one check can run at a time. So if the
+  last automatic check is from the last few minutes, the button shows that straight away; if one is running,
+  it waits for it and shows its result. The page says which.</p>
   <h3><span class="btnname">Update InVentry</span></h3>
-  <p>Does a fresh check, then brings InVentry into line with it. It <b>asks you to confirm first</b>, because
+  <p>Does a fresh check, then brings InVentry into line with it. If the automatic update has already updated
+  InVentry from that check, it says so and shows what it changed, rather than updating twice. It <b>asks you to confirm first</b>, because
   it changes the fire roll call. When it finishes it shows:</p>
   <ul>
     <li><b>Signed in</b> and <b>Signed out</b>: who it changed;</li>
     <li><b>Not matched</b>: people it could not find in InVentry, so did not update (see Data issues);</li>
     <li><b>InVentry now shows on site</b>: the full list, read back from InVentry itself.</li>
   </ul>
-  <p>Only one check or update runs at a time. If someone else's is running, you are told whose, and when it
-  started.</p>
+  <p>Only one check, update or data issues report runs at a time. While one runs, a line under the buttons
+  says what it is, who started it and when, and the buttons are greyed out. One that has not finished after
+  15 minutes is treated as stuck: the buttons come back, and its result still shows if it finishes later.</p>
 
   <h2 id="tabs">4. The tabs</h2>
   <h3>Today</h3>
