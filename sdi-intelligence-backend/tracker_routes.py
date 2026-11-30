@@ -45,7 +45,7 @@ EDITABLE = ("status", "priority", "owner", "next_action", "answer", "notes")
 LABELS = {"status": "Status", "priority": "Priority", "owner": "Owner", "next_action": "Next action",
           "answer": "Answer / update", "notes": "Notes"}
 COLS = [("id", "ID"), ("ref", "Ref"), ("jira", "Jira"), ("group", "Group"), ("area", "Area"), ("title", "Item"),
-        ("status", "Status"), ("priority", "Priority"), ("owner", "Owner"), ("next_action", "Next action"),
+        ("coverage", "Our tools cover it?"), ("gap", "Still missing"), ("status", "Status"), ("priority", "Priority"), ("owner", "Owner"), ("next_action", "Next action"),
         ("answer", "Answer / update"), ("notes", "Notes"), ("raised_by", "Raised by"), ("raised", "Raised"),
         ("changed", "Last change")]
 MAX_BYTES = 20 * 1024 * 1024
@@ -203,14 +203,14 @@ def _xlsx(rows, cols, title, readme, yellow=()):
         ws.append([r.get(k, "") for k, _ in cols])
     widths = {"id": 12, "ref": 13, "jira": 11, "group": 20, "area": 16, "title": 60, "status": 13, "priority": 9,
               "owner": 14, "next_action": 34, "answer": 50, "notes": 34, "raised_by": 12, "raised": 10, "changed": 22,
-              "at": 18, "by": 16, "how": 14, "field": 14, "old": 40, "new": 40}
+              "at": 18, "by": 16, "coverage": 12, "gap": 45, "how": 14, "field": 14, "old": 40, "new": 40}
     for i, (k, _) in enumerate(cols, 1):
         ws.column_dimensions[ws.cell(1, i).column_letter].width = widths.get(k, 14)
         if k in yellow:
             for rr in range(2, ws.max_row + 1):
                 ws.cell(rr, i).fill = yel
         for rr in range(2, ws.max_row + 1):
-            ws.cell(rr, i).alignment = Alignment(wrap_text=k in ("title", "answer", "next_action", "notes", "old", "new"),
+            ws.cell(rr, i).alignment = Alignment(wrap_text=k in ("title", "answer", "next_action", "notes", "old", "new", "gap"),
                                                  vertical="top")
     ws.freeze_panes = "B2"
     ws.auto_filter.ref = ws.dimensions

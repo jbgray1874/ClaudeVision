@@ -52,7 +52,7 @@ td.t{min-width:280px;max-width:520px}td.k{white-space:nowrap}td.x{max-width:300p
 .s-done,.s-answered{background:var(--gb);color:var(--g)}.s-prog,.s-review{background:var(--mb);color:var(--m)}
 .s-todo,.s-open{background:var(--soft);color:var(--muted);border:1px solid var(--line)}.s-blocked{background:var(--rb);color:var(--r)}
 .p1{background:var(--rb);color:var(--r)}.p2{background:var(--ab);color:var(--a)}.p3{background:var(--soft);color:var(--muted)}
-.fin{background:var(--ab);color:var(--a)}
+.fin{background:var(--ab);color:var(--a)}.c-covered{background:var(--gb);color:var(--g)}.c-partly{background:var(--ab);color:var(--a)}.c-not{background:var(--rb);color:var(--r)}
 a{color:var(--m)}.muted{color:var(--muted)}.hide{display:none!important}.err{color:var(--r);font-weight:600}.ok{color:var(--g);font-weight:700}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20}
 .panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--card);border-left:4px solid var(--y);z-index:21;
@@ -79,7 +79,7 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
 <main><div class="w">
   <div class="tiles" id="tiles"></div>
   <div class="card">
-    <nav class="tabs" id="tabs"><button data-t="list" class="on">Items</button><button data-t="imp">Import Acuity's copy</button><button data-t="chg">Changes</button><button data-t="help">How it works</button></nav>
+    <nav class="tabs" id="tabs"><button data-t="list" class="on">Items</button><button data-t="rep">Reports</button><button data-t="imp">Import Acuity's copy</button><button data-t="chg">Changes</button><button data-t="help">How it works</button></nav>
     <section id="v-list">
       <div class="bar">
         <div><label for="q">Search</label><input id="q" placeholder="Ref, Jira key, words in the item or answer"></div>
@@ -98,6 +98,12 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
         <th data-s="ref">Ref</th><th data-s="jira">Jira</th><th data-s="group">Group</th><th data-s="title">Item</th><th data-s="status">Status</th>
         <th data-s="priority">Priority</th><th data-s="owner">Owner</th><th data-s="next_action">Next action</th><th data-s="answer">Answer / update</th><th data-s="changed_at">Last change</th>
       </tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <section id="v-rep" class="hide">
+      <p class="note">Every report people use today, where it lives in Sage X3, and what SDI's own tools (Live Orders, Estimate → X3, Daily Sales, Commercial Invoices) now give.
+        Checked strictly on 30 Nov against the report guides: <b>Covered</b> only where a tool really provides it. Click a report to update it.</p>
+      <div class="btnrow" style="margin-top:0" id="repf"><button data-c="" class="dk">All</button><button data-c="Not">Not covered</button><button data-c="Partly">Partly</button><button data-c="Covered">Covered</button><span class="muted" id="repn"></span></div>
+      <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Ref</th><th>Report</th><th>Who uses it</th><th>Sage X3 home</th><th>Our tools cover it?</th><th>What our tools give</th><th>Still missing</th><th>Status</th><th>Next action</th><th>Jira</th></tr></thead><tbody id="reprows"></tbody></table></div>
     </section>
     <section id="v-imp" class="hide">
       <p class="note">Drop the copy Acuity sent back (the Excel file exported from here). The page lists every change in it. Nothing is taken in until you press <b>Take in the ticked changes</b>.</p>
@@ -125,7 +131,8 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
 <div id="scrim" class="hide"></div>
 <div class="panel hide" id="panel"></div>
 <script>
-let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let key='',VIEW='';try{const v=location.hash.match(/view=([a-z]+)/);if(v)VIEW=v[1]}catch(e){}
+try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
 const API='/api/tracker',HD=()=>key?{'X-SDI-Key':key}:{},$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LBL={status:'Status',priority:'Priority',owner:'Owner',next_action:'Next action',answer:'Answer / update',notes:'Notes'};
@@ -138,7 +145,8 @@ const done=s=>/^(done|answered)$/i.test(s||'');
 function stCls(s){s=(s||'').toLowerCase();return s==='done'?'s-done':s==='answered'?'s-answered':s.includes('progress')?'s-prog':s.includes('review')?'s-review':s==='blocked'?'s-blocked':s==='open'?'s-open':'s-todo'}
 async function api(path,opt={}){const r=await fetch(API+path,{...opt,headers:{...HD(),...(opt.headers||{})}});
   if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r}
-async function load(){try{D=await (await api('/items')).json();ITEMS=D.items;fill();render()}catch(e){$('#rows').innerHTML=`<tr><td colspan="10" class="err">${esc(e.message)}</td></tr>`}}
+async function load(){try{D=await (await api('/items')).json();ITEMS=D.items;fill();render();if(!$('#v-rep').classList.contains('hide'))renderRep();
+  if(VIEW==='reports'){VIEW='';$('#tabs [data-t="rep"]').click()}}catch(e){$('#rows').innerHTML=`<tr><td colspan="10" class="err">${esc(e.message)}</td></tr>`}}
 function fill(){const gs=[...new Set(ITEMS.map(i=>i.group))].sort(),os=[...new Set(ITEMS.map(i=>i.owner).filter(Boolean))].sort();
   const keep=(sel,list,first)=>{const v=sel.value;sel.innerHTML=first+list.map(x=>`<option>${esc(x)}</option>`).join('');sel.value=v};
   keep($('#fg'),gs,'<option value="">All groups</option>');keep($('#fo'),os,'<option value="">Anyone</option>');
@@ -208,7 +216,14 @@ $('#xa').onclick=()=>download('/export?audience=acuity','tracker_Acuity.xlsx');
 $('#xs').onclick=()=>download('/export?audience=sdi','tracker_SDI.xlsx');
 $('#chx').onclick=()=>download('/changes?xlsx=1','tracker_changes.xlsx');
 $$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['list','imp','chg','help'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==b.dataset.t));if(b.dataset.t==='chg')loadChanges()});
+  ['list','rep','imp','chg','help'].forEach(t=>$('#v-'+t).classList.toggle('hide',t!==b.dataset.t));if(b.dataset.t==='chg')loadChanges();if(b.dataset.t==='rep')renderRep()});
+let REPF='';$$('#repf button').forEach(b=>b.onclick=()=>{REPF=b.dataset.c;$$('#repf button').forEach(x=>x.classList.toggle('dk',x===b));renderRep()});
+function renderRep(){const R=ITEMS.filter(i=>i.coverage).sort((a,b)=>String(a.ref).localeCompare(String(b.ref),undefined,{numeric:true}));const n=c=>R.filter(i=>i.coverage===c).length;
+  $('#repn').textContent=`${R.length} reports: ${n('Covered')} covered, ${n('Partly')} partly, ${n('Not')} not`;
+  $('#reprows').innerHTML=R.filter(i=>!REPF||i.coverage===REPF).map(i=>`<tr data-id="${esc(i.id)}"><td class="k"><b>${esc(i.ref)}</b></td><td class="t">${esc(i.title)}</td><td>${esc(i.users)}</td><td class="x">${esc(i.x3_home)}<br><span class="muted">${esc(i.guide)}</span></td>
+    <td><span class="pill c-${esc(String(i.coverage).toLowerCase())}">${esc(i.coverage)}</span></td><td class="x">${esc(i.tools||'-')}</td><td class="x">${esc(i.gap)}</td><td><span class="pill ${stCls(i.status)}">${esc(i.status)}</span></td><td class="x">${esc(i.next_action)}</td>
+    <td class="k">${i.jira?`<a href="${esc((D.jira_url||'')+i.jira)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(i.jira)}</a>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="muted">None.</td></tr>';
+  $$('#reprows tr[data-id]').forEach(r=>r.onclick=()=>openItem(r.dataset.id))}
 async function loadChanges(){try{const d=await (await api('/changes')).json();
   $('#chrows').innerHTML=d.changes.map(c=>`<tr><td>${esc(c.at.slice(0,16).replace('T',' '))}</td><td>${esc(c.by)}</td><td>${esc(c.ref||c.id)}</td><td>${esc(c.jira)}</td><td>${esc(LBL[c.field]||c.field)}</td><td class="x">${esc(String(c.old).slice(0,200))}</td><td class="x">${esc(String(c.new).slice(0,200))}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">No changes yet.</td></tr>'}
   catch(e){$('#chrows').innerHTML=`<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`}}

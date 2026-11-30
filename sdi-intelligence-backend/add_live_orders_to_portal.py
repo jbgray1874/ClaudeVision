@@ -106,6 +106,15 @@ CI_SECTION = ('    <section class="view" id="comminv">\n'
 CI_FRAME_JS = ('  // Commercial Invoices: the page calls /api/commercial-invoice with the portal key (after #)\n'
                '  (function(){const f=document.getElementById("ci-frame");'
                'if(f)f.src="/api/commercial-invoice/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+RP_NAV = ('      <a data-view="reports"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Reports</a>\n')
+RP_SECTION = ('    <section class="view" id="reports">\n'
+              '      <iframe id="rp-frame" title="Reports - requirements and coverage" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+RP_FRAME_JS = ('  // Reports: the Tracker page opened on its Reports view (portal key after #)\n'
+               '  (function(){const f=document.getElementById("rp-frame");'
+               'if(f)f.src="/api/tracker/page#view=reports&key="+encodeURIComponent(API_KEY||"");})();\n')
 FRAME_JS = ('  // Live Orders: the dashboard reads /api/live-orders/latest with the portal key (after #, never sent to the server)\n'
             '  (function(){const f=document.getElementById("lo-frame");'
             'if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();\n')
@@ -232,6 +241,18 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',tracker:'Tracker',", 1)
     if 'getElementById("tr-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", TR_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="reports"' not in p2:                     # Reports (30 Nov): the Tracker's Reports view, before Tracker
+        anchor = '<a data-view="tracker">'
+        if anchor in p2:
+            p2 = p2.replace(anchor, RP_NAV.strip() + "\n      " + anchor, 1)
+        else:
+            p2 = p2.replace('<div class="grp">AI Services</div>', RP_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="reports"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', RP_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "reports:'Reports'" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',reports:'Reports',", 1)
+    if 'getElementById("rp-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", RP_FRAME_JS + "  function _hdr(){", 1)
     if 'data-view="comminv"' not in p2:                     # Commercial Invoices, under Estimate -> X3 (30 Nov)
         anchor = '<a data-view="dailysales">'
         if anchor in p2:
@@ -245,7 +266,7 @@ def plan(target, runs, opts):
     if 'getElementById("ci-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", CI_FRAME_JS + "  function _hdr(){", 1)
     if p2 != p:
-        changes.append((page, p2, None, "portal page: Live Orders / Estimate -> X3 / Commercial Invoices / Daily Sales / Tracker menu items, pages and labels"))
+        changes.append((page, p2, None, "portal page: Live Orders / Estimate -> X3 / Commercial Invoices / Daily Sales / Reports / Tracker menu items, pages and labels"))
 
     e = env.read_text(encoding="utf-8") if env.exists() else ""
     want = {"LIVE_ORDERS_RUNS": runs, "LIVE_ORDERS_SHARE": opts.share, "LIVE_ORDERS_SHARE_USER": opts.share_user,
@@ -391,7 +412,7 @@ def main():
                   f'user folder, so it installs where the service can see it)')
     changes = plan(target, a.runs, a)
     if not changes:
-        print("Nothing to do - Live Orders, Estimate -> X3, Commercial Invoices, Daily Sales and the Tracker are already in the portal.")
+        print("Nothing to do - Live Orders, Estimate -> X3, Commercial Invoices, Daily Sales, Reports and the Tracker are already in the portal.")
         return
     print(("APPLYING" if a.apply else "PREVIEW (nothing changed - add --apply to make these changes)") + f" in {target}:")
     for f, _, _, desc in changes:

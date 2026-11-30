@@ -120,6 +120,21 @@ def from_questions(path):
     return out
 
 
+def add_coverage(items, path):
+    """The report guides' check (30 Nov): who uses each report, its Sage X3 home, what SDI's tools cover and the gap -
+    on the REP-xx rows, for the Reports view."""
+    if not path.exists():
+        return 0
+    cov = json.loads(path.read_text(encoding="utf-8")).get("reports", {})
+    n = 0
+    for it in items:
+        c = cov.get(it.get("ref", ""))
+        if c and it.get("kind") == "Jira item":
+            it.update({k: clean(v) for k, v in c.items()})
+            n += 1
+    return n
+
+
 def run5():
     return [dict(id=f"R5-{k}", ref=f"MIG-R5 {k}", jira="SCRUM-362", parent="SCRUM-40",
                  group="Data migration - Run 5 fixes", area="Import Run 5 (Ethan, 20 Nov)", title=t, status="To Do",
@@ -140,8 +155,9 @@ def main():
     items = from_jira(json.loads(Path(a.jira).read_text(encoding="utf-8"))) + run5()
     if a.questions:
         items += from_questions(a.questions)
+    covered = add_coverage(items, HERE / "report_coverage.json")
     for it in items:                                     # P1 where the go-live depends on it
-        if it["id"] in {"SCRUM-362", "SCRUM-169", "SCRUM-170", "SCRUM-168"} and not it["priority"]:
+        if it["id"] in {"SCRUM-362", "SCRUM-369", "SCRUM-169", "SCRUM-170", "SCRUM-168"} and not it["priority"]:
             it["priority"] = "P1"
     doc = {"built": dt.datetime.now().isoformat(timespec="seconds"), "jira_url": JIRA_URL,
            "sources": ["Jira SCRUM (Sage X3 scope)", "Customer Services' Sage questions" if a.questions else None,
@@ -151,7 +167,7 @@ def main():
     by = {}
     for it in items:
         by[it["group"]] = by.get(it["group"], 0) + 1
-    print(f"{len(items)} items -> {a.out}")
+    print(f"{len(items)} items -> {a.out} ({covered} reports with their coverage)")
     for g, n in sorted(by.items()):
         print(f"   {n:4}  {g}")
 
