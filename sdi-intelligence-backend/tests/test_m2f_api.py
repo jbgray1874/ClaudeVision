@@ -421,3 +421,38 @@ def test_describe_movements():
     assert describe([c("Mar 2027", "0", "500")]) == "£500 added in Mar 2027"
     assert describe([c("Mar 2027", "500", "0")]) == "£500 removed from Mar 2027"
     assert describe([c("Mar 2027", "500", "500", "TBC", "Confirmed")]) == "Mar 2027 TBC to Confirmed"
+
+
+# ── Import and export ───────────────────────────────────────────────────────
+def test_export_to_excel_holds_everything(client, tracker):
+    import io
+    client.post(f"{W}/freezes", json={"label": "Week 1"})
+    client.post(f"{W}/variations", json={"title": "=HYPERLINK(\"http://x\")", "sell_value": "1700"})
+    client.put(f"{W}/questions/credit_limits", json={"choice": "yes", "answer": "From Sage"})
+    r = client.get(f"{W}/export.xlsx?asof=2026-10")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["About", "Projects", "Forecast", "Variations", "Moved since freeze",
+                             "Open questions", "Flagged on import"]
+    projects = list(wb["Projects"].iter_rows(values_only=True))
+    header = projects[0]
+    assert header[:2] == ("Project", "Account") and "Oct 2026" in header and header[-1] == "Total"
+    alpha = next(row for row in projects if row[0] == "Alpha display")
+    assert alpha[header.index("Oct 2026")] == 100 and alpha[header.index("PO")] == "4100000001"
+    variation = list(wb["Variations"].iter_rows(values_only=True))[1]
+    assert variation[0] == '=HYPERLINK("http://x")' and wb["Variations"]["A2"].data_type == "s"   # text, never a formula
+    answers = {row[1]: row[2] for row in wb["Open questions"].iter_rows(min_row=2, values_only=True)}
+    assert answers["Credit limits from Sage?"] == "yes"
+
+
+def test_import_only_workspace_asks_for_a_spreadsheet(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    definition = workspace_definition(tracker)
+    definition["connector"] = {k: v for k, v in definition["connector"].items() if k != "path"}
+    write_workspace(tmp_path / "ws", definition)
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    r = c.get(f"{W}/dashboard")
+    assert r.status_code == 409 and "No spreadsheet has been imported yet" in r.json()["detail"]
+    assert c.put(f"{W}/tracker", content=tracker.read_bytes()).json()["ready"]
+    assert c.get(f"{W}/dashboard?asof=2026-10").json()["cards"]["this_month"]["total"] == "100.00"
+    m2f_routes.set_platform(None)

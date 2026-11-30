@@ -1,13 +1,14 @@
 """
-excel_tracker: a team's tracker workbook on the file share.
+excel_tracker: a team's spreadsheet, imported into Monday2Friday.
 
     {"kind": "excel_tracker",
-     "path": "env:M2F_TRACKER_PATH",     # UNC path, or "env:NAME"
-     "allow_upload": true,               # a copy can be loaded from Settings for testing
+     "path": "env:M2F_TRACKER_PATH",     # optional: a live UNC path, or "env:NAME"
+     "allow_upload": true,               # admins import the spreadsheet from Settings
      "profile": { ... }}                 # TrackerProfile: tabs, legend words, totals sheet ...
 
-The workbook is opened read-only and re-read whenever it is saved. When uploads
-are allowed, the newer of the configured file and the uploaded copy is used.
+The usual way in is import: an admin uploads the spreadsheet from Settings and
+Monday2Friday keeps it until the next import. A live path is optional; when
+both exist, the newer file is used. Either way the workbook is only read.
 """
 from __future__ import annotations
 
@@ -54,9 +55,11 @@ class ExcelTrackerConnector(Connector):
     def load(self):
         path = self.source_path()
         if path is None:
-            where = self.spec.get("path") or "no path"
-            raise ConnectorError(f"No tracker found ({where}). Set the path in .env"
-                                 + (" or load a copy from Settings." if self.supports_upload else "."))
+            if self.configured_path() is None and self.supports_upload:
+                raise ConnectorError("No spreadsheet has been imported yet. An admin imports one from "
+                                     "Settings and data.")
+            raise ConnectorError(f"The spreadsheet at {self.configured_path() or self.spec.get('path')} can't be "
+                                 "found." + (" An admin can import a copy from Settings and data." if self.supports_upload else ""))
         try:
             return import_tracker(path, self.profile)
         except Exception as exc:  # noqa: BLE001 - a damaged or locked workbook is reported, not raised

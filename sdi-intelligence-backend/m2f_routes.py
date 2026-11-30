@@ -17,7 +17,8 @@ Platform:
 One workspace (everything below is /api/m2f/w/{wid}/...):
     GET  manifest | status | dashboard | am/{name} | pm/{name} | projects | projects/{pid}
          accounts | people | freezes | review/{freeze_id} | variations | questions | issues | roadmap
-    PUT  tracker (body = .xlsx) | assignments | review/{freeze_id}/notes/{pid} | questions/{qid}
+         export.xlsx (everything the workspace holds, as a spreadsheet)
+    PUT  tracker (body = .xlsx: import a spreadsheet) | assignments | review/{freeze_id}/notes/{pid} | questions/{qid}
     POST freezes | variations          PATCH variations/{vid}
 
 Help:
@@ -309,6 +310,15 @@ def answer(wid: str, qid: str, payload: dict = Body(...), user: dict = Who):
 def issues(wid: str, code: str | None = None, user: dict = Who):
     ws = _ws(wid, user)
     return {"issues": [asdict(i) for i in ws.result.issues if code is None or i.code == code]}
+
+
+@router.get("/api/m2f/w/{wid}/export.xlsx")
+def export(wid: str, asof: str | None = Month, user: dict = Who):
+    from datetime import date
+    data = _ws(wid, user).export_workbook(user.get("name"), asof)
+    name = f"monday2friday-{wid}-{date.today():%Y-%m-%d}.xlsx"
+    return Response(content=data, headers={"Content-Disposition": f'attachment; filename="{name}"'},
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @router.get("/api/m2f/w/{wid}/roadmap")

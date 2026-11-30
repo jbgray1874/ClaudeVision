@@ -585,6 +585,89 @@ class Workspace:
                 "open_questions": open_q, "has_questions": bool(d.questions),
                 "upload_allowed": self.connector.supports_upload}
 
+    # ── Export to Excel ─────────────────────────────────────────────────────
+    def export_workbook(self, exported_by: str | None = None, asof: str | None = None) -> bytes:
+        """Everything the workspace holds, as one .xlsx: projects with their months,
+        forecast lines, variations, weekly notes, open questions and import flags."""
+        import io
+        from openpyxl import Workbook
+        from openpyxl.styles import Font
+
+        labels = self.status_labels()
+        a = self.assignments()
+        wb = Workbook()
+        money_fmt = '£#,##0.00'
+
+        def sheet(title, headers, rows, money_cols=()):
+            ws = wb.create_sheet(title)
+            ws.append(headers)
+            for c in ws[1]:
+                c.font = Font(bold=True)
+            for row in rows:
+                ws.append([None if v is None else v for v in row])
+            for row in ws.iter_rows(min_row=2):
+                for cell in row:
+                    if cell.data_type == "f":          # text that starts with "=" stays text
+                        cell.data_type = "s"
+                    if cell.column - 1 in money_cols and isinstance(cell.value, (int, float)):
+                        cell.number_format = money_fmt
+            ws.freeze_panes = "B2"
+            for i, h in enumerate(headers, start=1):
+                ws.column_dimensions[ws.cell(1, i).column_letter].width = max(12, min(48, len(str(h)) + 4))
+            return ws
+
+        periods = sorted({l["period"] for l in self.lines if l["period"]})
+        by_pid_period = defaultdict(Decimal)
+        for l in self.lines:
+            if l["amount"] is not None and l["period"]:
+                by_pid_period[(l["pid"], l["period"])] += l["amount"]
+        base = ["Project", "Account", "Group", "Segment", "PM", "AM", "Stage", "Next step", "PO",
+                "Sales order", "Project code", "Contact", "Hidden in source", "Source key"]
+        rows = []
+        for p in sorted(self.projects.values(), key=lambda x: (x["account"], x["name"].lower())):
+            months = [float(by_pid_period[(p["pid"], per)]) if (p["pid"], per) in by_pid_period else None for per in periods]
+            total = sum(by_pid_period[(p["pid"], per)] for per in periods if (p["pid"], per) in by_pid_period)
+            rows.append([p["name"], p["account"], p["parent"], p["segment"], ", ".join(self.pms_of(p, a["alias"])),
+                         self.am_of(p, a), p["stage"], p["next_step"], _text(p["po_ref"]), _text(p["sales_order"]),
+                         _text(p["project_code"]), p["contact"], "yes" if p["hidden"] else "no", p["key"]]
+                        + months + [float(total)])
+        sheet("Projects", base + [month_label(per) for per in periods] + ["Total"], rows,
+              money_cols=range(len(base), len(base) + len(periods) + 1))
+        sheet("Forecast", ["Project", "Account", "Month", "Amount", "Status", "Source"],
+              [[self.projects[l["pid"]]["name"], self.projects[l["pid"]]["account"], l["period"],
+                float(l["amount"]) if l["amount"] is not None else l["raw"],
+                labels.get(l["status"] or UNCLASSIFIED, l["status"] or UNCLASSIFIED), l["cell"]]
+               for l in sorted(self.lines, key=lambda l: (self.projects[l["pid"]]["name"].lower(), l["period"] or ""))],
+              money_cols=(3,))
+        sheet("Variations", ["Change", "Project", "Account", "Sell (£)", "Margin %", "CPA impact", "Approval",
+                             "PO", "Owner", "Next action", "Due", "Logged by", "Logged at"],
+              [[v["title"], v["project"], v["account"], _num(v["sell_value"]), v["margin_pct"], v["cpa_impact"],
+                v["approval_status"], v["po_ref"], v["owner"], v["next_action"], v["due_date"], v["created_by"],
+                v["created_at"]] for v in self.variations()], money_cols=(3,))
+        latest = self.latest_freeze()
+        if latest:
+            review = self.review(latest["id"], asof)
+            sheet(f"Moved since freeze", ["Project", "Account", "What moved", "Net change (£)", "Reason", "Next action", "Owner"],
+                  [[m["project"], m["account"], m["summary"], float(Decimal(m["net"])), m["reason"], m["next_action"],
+                    m["owner"]] for m in review["movements"]], money_cols=(3,))
+        sheet("Open questions", ["Topic", "Question", "Answer", "Notes", "Answered by", "Answered at"],
+              [[q.get("topic"), q["question"], (q["decision"] or {}).get("choice"), (q["decision"] or {}).get("answer"),
+                (q["decision"] or {}).get("decided_by"), (q["decision"] or {}).get("decided_at")] for q in self.questions()])
+        sheet("Flagged on import", ["Severity", "What", "Tab", "Cell", "Code"],
+              [[i.severity, i.message, i.tab.strip(), i.cell, i.code] for i in self.result.issues])
+        about = wb.active
+        about.title = "About"
+        src = self.connector.describe()
+        for row in (["Workspace", self.definition.name], ["Exported at", now()], ["Exported by", exported_by],
+                    ["Source", src.get("source")], ["Source last changed", src.get("source_modified")],
+                    ["Projects", len(self.projects)], ["Forecast lines", len(self.lines)],
+                    ["Freeze compared", latest["label"] if latest else "none yet"]):
+            about.append(row)
+        about.column_dimensions["A"].width, about.column_dimensions["B"].width = 22, 48
+        buf = io.BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
     # ── Status for the settings panel ───────────────────────────────────────
     def status(self) -> dict:
         self.refresh()
@@ -597,6 +680,18 @@ class Workspace:
             "store": str(self.store.path), "freezes": len(self.freezes()),
             "variations": len(self.variations()), "decisions": len(self.decisions_recorded()),
         }
+
+
+def _text(v):
+    """Reference numbers (POs, orders) stay text in the export, so Excel doesn't round them."""
+    return None if v is None else str(v)
+
+
+def _num(v):
+    try:
+        return float(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return v
 
 
 def describe(changes: list[dict]) -> str:

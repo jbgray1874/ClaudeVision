@@ -51,7 +51,7 @@
     <li><b>Never guess.</b> Sources are read as they are. Anything ambiguous is shown raw and raised as an issue or an open question, never filled in.</li>
     <li><b>Prove it against the source.</b> A tracker connector re-adds the tracker's own totals and shows where and why they differ.</li>
     <li><b>Same identity everywhere.</b> Microsoft Entra sign-in for people, the shared key only for machines while it's allowed, and the same rules for the app, the API and MCP.</li>
-    <li><b>Teams keep working while they test.</b> During a pilot the source stays the system of record. Monday2Friday re-reads it whenever it changes.</li>
+    <li><b>Spreadsheets in and out, not as the system.</b> A team's spreadsheet comes in by import, and everything goes back out with Export to Excel. What people add in Monday2Friday stays across imports. A live link to a file is optional, not required.</li>
   </ul>
 
   <h2 id="layers">Layers</h2>
@@ -130,7 +130,7 @@
   <p>Raise <code>ConnectorError</code> with a plain-English message when the source can't be read. It's shown to people as is.</p>
   <h3>Built in</h3>
   <table><thead><tr><th>Kind</th><th>Reads</th><th>Settings</th></tr></thead><tbody>
-    <tr><td><code>excel_tracker</code></td><td>A tracker workbook: projects down the rows, months across. It dates months from the tab's FY headers, classifies status from the colour legend (theme colours resolved), takes sub-accounts from the totals sheet, keeps every column, and reconciles every monthly total.</td><td><code>path</code>, <code>allow_upload</code>, <code>profile</code>: <code>status_words</code>, <code>name_header</code>, <code>tabs</code> (or auto-detect), <code>archive_sheets</code>, <code>brands_sheet</code>, <code>totals_sheet</code>, <code>sub_accounts</code>, <code>groups</code>, <code>fields</code>, <code>fy_century</code></td></tr>
+    <tr><td><code>excel_tracker</code></td><td>A team spreadsheet, imported from Settings (or, optionally, read live from a path): projects down the rows, months across. It dates months from the tab's FY headers, classifies status from the colour legend (theme colours resolved), takes sub-accounts from the totals sheet, keeps every column, and reconciles every monthly total.</td><td><code>path</code>, <code>allow_upload</code>, <code>profile</code>: <code>status_words</code>, <code>name_header</code>, <code>tabs</code> (or auto-detect), <code>archive_sheets</code>, <code>brands_sheet</code>, <code>totals_sheet</code>, <code>sub_accounts</code>, <code>groups</code>, <code>fields</code>, <code>fy_century</code></td></tr>
     <tr><td><code>mcp</code></td><td>One tool on any MCP server (Streamable HTTP). The tool returns <code>projects</code>, <code>forecast</code> and optional <code>accounts</code> as JSON; <code>fields</code> maps the server's names onto these.</td><td><code>url</code>, <code>tool</code>, <code>arguments</code>, <code>auth_env</code> (bearer token held in an environment variable), <code>refresh_seconds</code>, <code>fields</code></td></tr>
   </tbody></table>
 <pre>"connector": {"kind": "mcp", "url": "env:M2F_SAGE_MCP_URL", "tool": "account_forecast",
@@ -202,7 +202,7 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
     <tr><td><code>M2F_ADMINS</code></td><td>Platform admins' emails, comma separated.</td></tr>
     <tr><td><code>M2F_CONNECTOR_PLUGINS</code></td><td>Modules that register extra connector kinds.</td></tr>
     <tr><td><code>M2F_HELP_AI</code>, <code>M2F_HELP_EFFORT</code>, <code>SDI_CLAUDE_MODEL</code>, <code>ANTHROPIC_API_KEY</code></td><td>The help assistant.</td></tr>
-    <tr><td>Per workspace, by its <code>env:</code> names</td><td>Boots: <code>M2F_TRACKER_PATH</code> (UNC path to the tracker; mapped drives aren't visible to the service), <code>M2F_BOOTS_ALLOW</code>, <code>M2F_BOOTS_ADMINS</code>.</td></tr>
+    <tr><td>Per workspace, by its <code>env:</code> names</td><td>Boots: <code>M2F_BOOTS_ALLOW</code>, <code>M2F_BOOTS_ADMINS</code>, and optionally <code>M2F_TRACKER_PATH</code> for a live UNC path instead of importing.</td></tr>
   </tbody></table>
 
   <h2 id="api">API</h2>
@@ -212,7 +212,7 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
     <tr><td><code>GET dashboard</code> · <code>am/{name}</code> · <code>pm/{name}</code> · <code>projects</code> · <code>projects/{pid}</code> · <code>accounts</code></td><td>The screens (<code>?asof=YYYY-MM</code>)</td></tr>
     <tr><td><code>GET/POST freezes</code> · <code>GET review/{freeze}</code> · <code>PUT review/{freeze}/notes/{pid}</code></td><td>Forecast freeze and weekly review</td></tr>
     <tr><td><code>GET/POST variations</code> · <code>PATCH variations/{id}</code></td><td>Variations register</td></tr>
-    <tr><td><code>GET people</code> · <code>PUT assignments</code> · <code>PUT tracker</code></td><td>Owners, spellings, deputies · load a source copy</td></tr>
+    <tr><td><code>GET people</code> · <code>PUT assignments</code> · <code>PUT tracker</code> · <code>GET export.xlsx</code></td><td>Owners, spellings, deputies · import a spreadsheet · export everything to Excel</td></tr>
     <tr><td><code>GET questions</code> · <code>PUT questions/{id}</code> · <code>GET issues</code></td><td>Open questions and everything the import flagged</td></tr>
     <tr><td><code>GET /api/m2f/help/guide</code> · <code>faq?q=</code> · <code>POST ask</code> · <code>POST feedback</code> · <code>GET log</code></td><td>Help</td></tr>
     <tr><td><code>POST /mcp/m2f</code></td><td>MCP tools</td></tr>

@@ -130,6 +130,7 @@
     <div class="top">
       <span class="crumb" id="crumb">Monday2Friday</span><span class="sp"></span>
       <label class="muted" for="asof">As of</label><input type="month" id="asof">
+      <a class="btn ghost" id="exportBtn" href="#" title="Download everything in this workspace as an Excel workbook">Export to Excel</a>
       <a class="btn ghost" id="helpBtn" href="/m2f/guide" target="_blank" rel="noopener">Help and guide</a>
       <a class="btn ghost" href="/m2f/architecture" target="_blank" rel="noopener">Architecture</a>
     </div>
@@ -437,8 +438,8 @@
         <div>Forecast cells</div><div>${s.summary.forecast_cells}, ${s.summary.forecast_cells_classified} with a legend status</div>
         <div>Flagged by the import</div><div>${Object.values(s.summary.issues_by_code).reduce((a, b) => a + b, 0)} items, see ${esc(questionsTitle())}</div>` : ""}
         <div>Pilot store</div><div class="muted" style="word-break:break-all">${esc(s.store)}</div></div>
-        ${s.upload_allowed && isAdmin() ? `<div class="row"><input type="file" id="up" accept=".xlsx"><button class="btn" id="upBtn">Load this tracker</button></div>
-        <p class="muted" style="margin-top:8px">The configured tracker is re-read automatically whenever it's saved. Loading a file here is for testing a copy; the newer of the two is used.</p>` : ""}</div>
+        ${s.upload_allowed && isAdmin() ? `<h2 style="margin-top:14px">Import a spreadsheet</h2><div class="row"><input type="file" id="up" accept=".xlsx"><button class="btn" id="upBtn">Import</button></div>
+        <p class="muted" style="margin-top:8px">Monday2Friday keeps the spreadsheet you import until the next import. Freezes, notes, variations, answers and owners stay in Monday2Friday across imports. To take everything out again, use Export to Excel at the top.</p>` : ""}</div>
       <div class="card"><h2>You</h2>${signedIn() ? `<div class="kv"><div>Signed in as</div><div>${esc(state.me.name)}<div class="muted">${esc(state.me.email || "")}</div></div></div><p class="muted">Freezes, notes, variations and answers are recorded under this name.</p><div class="row" style="margin-top:8px"><a class="btn small ghost" href="/auth/logout">Sign out</a></div>`
           : `<div class="kv"><div>Your name</div><div><input id="me" value="${esc(user())}" placeholder="Shown on freezes, notes and answers"></div></div><button class="btn small ghost" id="meSave">Save name</button><p class="muted" style="margin-top:8px">${esc((state.me && state.me.name) || "Not signed in")}: changes are recorded under the name you type here.</p>`}</div></div>
       <div class="card"><h2>Does it match the tracker?</h2><p class="muted" style="margin-bottom:8px">Each monthly total on the tracker's own totals sheet, re-added from the imported lines.</p>
@@ -450,9 +451,9 @@
     if (!isAdmin()) el.querySelectorAll("input[data-kind]").forEach(i => i.disabled = true);
     renderAdminBox();
     if ($("upBtn")) $("upBtn").onclick = async () => {
-      const f = $("up").files[0]; if (!f) { toast("Choose the tracker .xlsx first."); return; }
+      const f = $("up").files[0]; if (!f) { toast("Choose the .xlsx spreadsheet first."); return; }
       $("upBtn").disabled = true;
-      try { await api("/api/m2f/tracker", {method: "PUT", body: await f.arrayBuffer(), headers: {"Content-Type": "application/octet-stream"}}); toast("Tracker loaded."); state.projects = null; views.settings(el); updateBadge(); }
+      try { await api("/api/m2f/tracker", {method: "PUT", body: await f.arrayBuffer(), headers: {"Content-Type": "application/octet-stream"}}); toast("Spreadsheet imported."); state.projects = null; views.settings(el); updateBadge(); }
       catch (e) { toast(e.message); $("upBtn").disabled = false; }
     };
     if ($("meSave")) $("meSave").onclick = () => { store.set(USER, $("me").value.trim()); toast("Name saved in this browser."); };
@@ -523,7 +524,12 @@
     });
     nav.innerHTML = html;
     $("helpBtn").href = "/m2f/guide" + (state.wid ? "?w=" + encodeURIComponent(state.wid) : "");
+    setExportLink();
     $("wsNote").textContent = state.manifest ? `${state.manifest.status === "pilot" ? "Pilot" : "Live"} · reads ${state.manifest.connector === "excel_tracker" ? "a tracker workbook" : "an " + state.manifest.connector + " source"}.` : "";
+  }
+
+  function setExportLink() {
+    if (state.wid) $("exportBtn").href = "/api/m2f/w/" + encodeURIComponent(state.wid) + "/export.xlsx" + (asof() ? "?asof=" + asof() : "");
   }
 
   async function updateBadge() {
@@ -547,7 +553,7 @@
         el.innerHTML = `<h1>Sign in to continue</h1><p class="sub">${esc(e.message)} Sign in with your SDI Microsoft account to carry on where you were.</p><button class="btn" id="signInBtn">Sign in</button>`;
         $("signInBtn").onclick = signIn;
       }
-      else if (e.status === 409) el.innerHTML = `<h1>Source not loaded yet</h1><p class="sub">${esc(e.message)}</p><div class="notice">${moduleById("settings") ? `Go to <a data-go="settings" style="color:var(--accent);cursor:pointer">Settings and data</a> to check the source${isAdmin() ? " or load a copy" : ""}, or ` : ""}ask a Monday2Friday admin to check the workspace's source path on the server.</div>`;
+      else if (e.status === 409) el.innerHTML = `<h1>No data yet</h1><p class="sub">${esc(e.message)}</p><div class="notice">${moduleById("settings") ? `Go to <a data-go="settings" style="color:var(--accent);cursor:pointer">Settings and data</a> ${isAdmin() ? " to import the team's spreadsheet" : " to see the source"}, or ` : ""}ask a Monday2Friday admin to import it.</div>`;
       else el.innerHTML = `<div class="notice bad">Couldn't load this view: ${esc(e.message)}</div>`;
     }
   }
@@ -576,7 +582,7 @@
     else if (pid && !e.target.closest("input,button")) { openProject(pid.dataset.pid).catch(err => toast(err.message)); }
   });
   $("asof").value = store.get("m2f_asof") || new Date().toISOString().slice(0, 7);
-  $("asof").onchange = () => { store.set("m2f_asof", asof()); show(state.view); };
+  $("asof").onchange = () => { store.set("m2f_asof", asof()); setExportLink(); show(state.view); };
   $("wsPick").onchange = () => openWorkspace($("wsPick").value).catch(e => toast(e.message));
   (async () => {
     state.me = await fetch("/api/me", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null).catch(() => null);
