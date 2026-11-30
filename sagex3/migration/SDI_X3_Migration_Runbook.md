@@ -5704,3 +5704,25 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - phone width with no sideways scroll; no script errors.
   - The installer was tested on a stand-in portal: it adds the Tracker, and a second run does nothing.
   - **Deploy:** pull, robocopy, installer `--apply`, restart.
+- **30 Nov, evening – Run 5 fixes coded (MIG-R5, SCRUM-362; commit 5c01abe5).** Tested on made-up extracts and files in the scratchpad.
+
+  | File | Done | Still needed |
+  |---|---|---|
+  | ZSDIITM | `rebuild/products.py`: every PHANT that is **stocked, bought (or has a supplier) or sold** keeps its record and gets an **S copy, FGML**. There's a "PHANT S copies" tab and `phant_s_codes.csv`. A code too long for an S goes on Check | – |
+  | ZSDIITMSUP | `product_suppliers.py`: a PHANT's suppliers go on its S copy, which covers Run 5's 197 refused rows. The template (lost 19 Nov) is now written in code: ITMREF, BPSNUM, ITMREFBPS | – |
+  | YITC | `costs.py`: the S copy costs the same as its PHANT. **`--cost-year`**: 2026 (FY 3) for test loads, 2027 (FY 4) for go-live (Acuity, 30 Nov). A 2026 cost ends on 31 Dec | Ethan: which year for the production load |
+  | YA004BPC / BPCDL | `scripts/apply_run5_customer_fixes.py`: the 26 held addresses go back in; Ethan's tested lines replace theirs (incl. DRE100, UNI103); CA / PT postcode and AE / BR column-AH rules apply to every row; there's a log | Ethan: the PT county (his summary says fill it, his tested lines leave it blank) |
+  | YA004BPS | `apply_supplier_ids.py` (18 Nov) loads real SIRETs and refuses mocks | Finance: the real VAT / SIRET |
+  | YA004BPSC | – | BAL500 (FR) and LKW500 (AT) need their IBAN in X3's format, not the UK sort code + account the builder makes. Finance to supply; fix by hand or in the file |
+  | ZSDIROU2 | – | Ethan: the 1 error's details |
+
+  - **Test result (made-up data):**
+    - 3 S copies: a stocked one, a bought one, and one that only had a supplier;
+    - suppliers moved onto the S codes; the S cost lines copied their PHANT's;
+    - a 2027 run gives 20270101–20271231, FY 4;
+    - customers: 26 rows back in, grouped with their customer, plus the DRE100 / UNI103 fixes, and a Canadian postcode elsewhere caught by the rule.
+  - **Open for Ethan / Marc:** should open stock, SO lines and PO lines on these PHANTs move to the S code too? `phant_s_codes.csv` is the map for the transactions step.
+  - **To regenerate this week (James):**
+    1. Run `rebuild/sql/extract_products.sql`, `extract_routes.sql` and `sql/product_suppliers_v4.sql` (read-only, Results To File).
+    2. Upload them with the Run 5 files Ethan loaded (YA004BPC / BPCDL .txt, ZSDIITM, YITC, YA004BPS).
+    3. Claude runs `run.py` and the customer fix, and returns the full set.
