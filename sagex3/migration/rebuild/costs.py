@@ -42,8 +42,11 @@ def previous_costs(path):
             for r in wb["YITC"].iter_rows(min_row=3, values_only=True) if r and r[2]}
 
 
-def build(run_dir, rows, code, previous=None):
-    """rows: {x3 code: ZSDIITM row} from products.build; code: {Access code: x3 code}."""
+def build(run_dir, rows, code, previous=None, s_copies=None, year=2026):
+    """rows: {x3 code: ZSDIITM row} from products.build; code: {Access code: x3 code}.
+    s_copies: {PHANT code: its S copy} - the S copy costs the same as its PHANT (Run 5, 20 Nov).
+    year: the calendar year the costs are dated for (Acuity, 30 Nov: 2026 = fiscal year 3, 2027 = 4). The go-live
+    run (31 Dec) needs 2027, or every cost would end on 31 Dec 2026."""
     run_dir = Path(run_dir)
     extract = run_dir / "extract" / "extract_products.txt"
     _, _, use, _, rate = load(extract)
@@ -109,7 +112,10 @@ def build(run_dir, rows, code, previous=None):
         return None
 
     out, check = [], []
+    of_s = {s: x for x, s in (s_copies or {}).items()}
     for x in sorted(rows):
+        if x in of_s and x not in prev:
+            continue                                       # costed below, from its PHANT
         if x in prev and prev[x][0] > 0:
             v, why = prev[x]
             why = f"{why} (kept from the previous file)" if "kept" not in why else why
@@ -123,7 +129,16 @@ def build(run_dir, rows, code, previous=None):
                               "no standard cost, stock, purchase or costed BOM in Access") + " - loaded at 0"])
                 v = 0
         v = round(v, 5) if v == 0 or v >= 0.0001 else 0.0001
-        out.append(["I", "S01A", x, 1, 1, 20260101, 20260101, 20261231, 3, v, 100, v, why])
+        out.append(["I", "S01A", x, 1, 1, int(f"{year}0101"), int(f"{year}0101"), int(f"{year}1231"), 3 + (year - 2026),
+                    v, 100, v, why])
+    by_code = {r[2]: r for r in out}
+    for s, x in sorted(of_s.items()):
+        if s in by_code:
+            continue
+        r = list(by_code[x])
+        r[2], r[12] = s, f"same as {x} (its PHANT S copy, Run 5)"
+        out.append(r)
+    out.sort(key=lambda r: r[2])
     assert {r[2] for r in out} == set(rows), "a product without a cost line"
 
     path = ensure_dir(run_dir / "out") / "YITC_product_costs_MAPPED.xlsx"

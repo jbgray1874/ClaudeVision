@@ -45,6 +45,7 @@ MAKE = {"FGML", "PHANT"}
 LOADED = {"GOOD", "INCOMPLETE"}           # the grades the loaded file was built on
 NUMERIC = {7, 9, 11, 12}                  # PUUSTUCOE, SAUSTUCOE, ITMWEI, BASPRI
 MAX_CODE = 20                             # X3's product code length
+S_COPIES = {}                             # PHANT code -> its S copy, from the last build (Run 5, 20 Nov)
 
 
 def val(v):
@@ -266,6 +267,47 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
             kept_cat.append([x, r[2], in_x3[x][0], r[0]])
             r[0] = in_x3[x][0]
 
+    # ---- PHANT S copies (Ethan, Import Run 5, 20 Nov - agreed with Marc) -------------------
+    # "Create new product codes for all PHANT items that are in stock, bought or sold. Retain the original PHANT
+    # record, and add a new record containing all the same data as the PHANT version, but adding a suffix of S to
+    # the product code and changing the category to FGML." The stock, purchases and sales then belong to the S code
+    # (product-suppliers and costs here; stock and orders in the transactions step, with phant_s_codes.csv).
+    # "Bought" includes having a supplier in the product-supplier extract: Run 5's ZSDIITMSUP failures were PHANTs.
+    with_supplier = set()
+    sup_file = run_dir / "extract" / "product_suppliers.txt"
+    if sup_file.exists():
+        from product_suppliers import old_clean          # here, not at the top: product_suppliers imports this file
+        to_x3 = {}
+        for raw, x in code.items():
+            to_x3.setdefault(old_clean(raw), x)
+        _, plain = read_grids(sup_file)
+        with_supplier = {to_x3.get(val(r[0])) for g in plain for r in g if len(r) == 16 and val(r[2]).isdigit()}
+    S_COPIES.clear()
+    s_rows, s_check = [], []
+    for x in sorted(rows):
+        r = rows[x]
+        if r[0] != "PHANT":
+            continue
+        a = act[x]
+        why_s = [w for w, on in (("in stock", a["stock_qty"] > 0),
+                                 ("bought", a["po"] or a["last_purchase"] >= recent or x in with_supplier),
+                                 ("sold", a["so"] or a["last_sale"] >= recent)) if on]
+        if not why_s:
+            continue
+        s = x + "S"
+        if len(s) > MAX_CODE or s in rows or s in act:
+            s_check.append([x, r[2], "PHANT", a["grade"], ", ".join(why_s),
+                          f"needs an S copy but {s} " + ("is longer than 20 characters" if len(s) > MAX_CODE else
+                                                         "is already a product code") + " - SDI / Marc to pick its code"])
+            continue
+        S_COPIES[x] = s
+        s_rows.append([x, s, r[2], ", ".join(why_s), round(a["stock_qty"], 4), a["so"], a["po"],
+                       a["last_sale"] or "never", a["last_purchase"] or "never", "yes" if x in with_supplier else ""])
+    for x, s in S_COPIES.items():
+        rows[s] = ["FGML", s] + list(rows[x][2:])
+        act[s] = dict(act[x])                              # the S copy carries its PHANT's activity
+        why[s] = [f"S copy of PHANT {x} (stocked, bought or sold - Run 5)"]
+
     # ---- the checks: stop on anything that would be a silent drop ---------------------------
     live = [x for x, a in act.items() if a["stock_qty"] > 0 or a["so"] or a["po"] or a["wo"]]
     missing = [x for x in live if x not in rows]
@@ -274,8 +316,10 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
     assert not gaps, f"BOM components left out: {gaps[:10]}"
     assert len(rows) == len({r[1] for r in rows.values()})
 
-    check = []
+    check = list(s_check)
     for x, r in rows.items():
+        if x in S_COPIES.values():
+            continue                                       # an S copy: its PHANT is checked
         a = act[x]
         busy = a["stock_qty"] > 0 or a["so"] or a["po"] or a["wo"]
         if a["grade"] not in LOADED:
@@ -347,6 +391,9 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
                                  "Used in migrated BOMs", "Parents (first few)", "Own BOM components",
                                  "Open SO lines", "Open works orders", "Stock value GBP", "Last purchase"],
               phant_rows, [20, 32, 7, 10, 10, 9, 40, 9, 8, 8, 12, 10])
+    add_sheet(wb, "PHANT S copies", ["PHANT product (kept)", "S copy (FGML)", "Description", "Why", "Stock qty",
+                                     "Open SO lines", "Open PO lines", "Last sale", "Last purchase", "Has a supplier"],
+              s_rows, [20, 20, 32, 24, 10, 8, 8, 10, 10, 8])
     add_sheet(wb, "Held back", ["Category", "Product", "Access code", "Description", "Why"], held, [9, 20, 20, 32, 90])
     add_sheet(wb, "Descriptions filled", ["Product", "Description 1 in Access", "Description 1 now", "Taken from"],
               codes_only, [20, 32, 32, 60])
@@ -384,6 +431,9 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
         ["Held back", f"{len(held):,} Access products whose code becomes the same X3 code as another - X3 keeps one"],
         ["Not migrated", f"{len(not_migrated):,} Access products that are not live - each with its last activity"],
         ["Check", f"{len(check):,} lines for SDI to look at - none stops the load"],
+        ["PHANT S copies", f"{len(S_COPIES):,} PHANT products are stocked, bought or sold: each keeps its PHANT record "
+                           "and gets a copy coded <product>S, category FGML (Ethan / Marc, Run 5). Their product-"
+                           "suppliers and costs use the S code; phant_s_codes.csv maps them for stock and orders"],
     ], index=0)
     wb.save(out)
 
@@ -398,9 +448,11 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
 
     txt, n, lost = write_load(out, "Data with Headings", 4)
     assert n == len(data), (n, len(data))
+    (out.parent / "phant_s_codes.csv").write_text("PHANT product,S copy\n" + "".join(f"{x},{s}\n" for x, s in
+                                                  sorted(S_COPIES.items())), encoding="utf-8")
     summary = dict(loaded_not_found=len(loaded_lost), live_shared_codes=len(live_shared), load_file=f"{txt.name} ({n:,} lines" + (f", {lost} characters not in cp850)" if lost else ")"),
                    products=len(data), categories=dict(cats), held=len(held), check=len(check),
-                   not_migrated=len(not_migrated), phant=dict(groups), category_kept_from_x3=len(kept_cat), rates=rate, shared=len(shared))
+                   not_migrated=len(not_migrated), phant=dict(groups), phant_s_copies=len(S_COPIES), category_kept_from_x3=len(kept_cat), rates=rate, shared=len(shared))
     return out, summary, rows, code
 
 

@@ -32,6 +32,9 @@ def main():
     ap.add_argument("--loaded", help="the product file loaded into X3 (xlsx or its ; .txt): its products stay and keep their category (default: ZSDIITM in --previous)")
     ap.add_argument("--previous-costs", help="the YITC spreadsheet loaded last: its costs are kept")
     ap.add_argument("--suppliers", help="the YA004BPS spreadsheet: product-suppliers keep these suppliers")
+    ap.add_argument("--cost-year", type=int, default=2026,
+                    help="the year the YITC costs are dated for: 2026 (fiscal year 3) for test loads, 2027 (fiscal "
+                         "year 4) for the go-live run (Acuity, 30 Nov)")
     a = ap.parse_args()
     run = Path(a.run_dir)
 
@@ -51,13 +54,13 @@ def main():
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
-    path, summary = costs.build(run, rows, code, a.previous_costs)
+    path, summary = costs.build(run, rows, code, a.previous_costs, products.S_COPIES, a.cost_year)
     print(f"Costs: {path.name}")
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
     if (run / "extract" / "product_suppliers.txt").exists() and a.suppliers:
-        path, summary = product_suppliers.build(run, rows, code, a.suppliers)
+        path, summary = product_suppliers.build(run, rows, code, a.suppliers, products.S_COPIES)
         print(f"Product-suppliers: {path.name}")
         for k, v in summary.items():
             print(f"  {k}: {v}")

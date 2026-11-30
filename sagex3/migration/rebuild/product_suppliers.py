@@ -37,8 +37,11 @@ def suppliers_in(path):
     return {r[1] for r in ws.iter_rows(min_row=3, values_only=True) if r and r[1]}
 
 
-def build(run_dir, rows, code, suppliers_file):
+def build(run_dir, rows, code, suppliers_file, s_copies=None):
+    """s_copies: {PHANT code: its S copy}. A PHANT can't hold a supplier (Run 5: 197 rows refused), so a PHANT's
+    suppliers go on its S copy (Ethan / Marc, 20 Nov)."""
     run_dir = Path(run_dir)
+    s_copies = s_copies or {}
     labelled, plain = read_grids(run_dir / "extract" / "product_suppliers.txt")
     pairs = [[val(x) for x in r] for g in plain for r in g if len(r) == 16 and val(r[2]).isdigit()]
     if not pairs:
@@ -52,6 +55,7 @@ def build(run_dir, rows, code, suppliers_file):
     for p in pairs:
         prod, sup, prio = p[0], p[1], int(p[2])
         x = to_x3.get(prod)
+        x = s_copies.get(x, x)
         why = ("product not in the product file" if x not in rows else
                "supplier not in the supplier file" if sup not in sups else "")
         if why:
@@ -70,9 +74,19 @@ def build(run_dir, rows, code, suppliers_file):
                 alt.append([x, rows[x][2], sup, len(seen), p[12], p[13], p[15]])
 
     out = ensure_dir(run_dir / "out") / "ZSDIITMSUP_product_suppliers_MAPPED.xlsx"
-    shutil.copy(TEMPLATE, out)
-    wb = load_workbook(out)
-    ws = wb["Template"]
+    if TEMPLATE.exists():
+        shutil.copy(TEMPLATE, out)
+        wb = load_workbook(out)
+        ws = wb["Template"]
+    else:
+        # the template file was lost with the session's scratchpad (19 Nov): its two heading rows are recorded in
+        # the runbook (ITMREF, BPSNUM, ITMREFBPS - Ethan's ZSDIITMSUP_Guide_V2, 23 Oct), so they are written here
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Template"
+        ws.append(["ITMREF", "BPSNUM", "ITMREFBPS"])
+        ws.append(["Product", "Supplier", "Supplier product"])
     # The template's three columns only: Ethan (5 Nov) - the added PIO column made Run 3 reject the
     # file. Main supplier first per product; the priority is kept on its own tab, not loaded.
     for r in data:
