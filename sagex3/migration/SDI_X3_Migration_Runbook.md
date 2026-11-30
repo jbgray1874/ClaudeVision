@@ -5601,3 +5601,72 @@ James: "a system architecture behind a button on each of the estimating and live
   - **James replied: yes.** Production's five notes columns are typed per works order (portal or spreadsheet), saved centrally with who and when, and carried forward at every refresh (`live_orders_notes.py`). The revision comes from the works order's product version in X3.
   - So the X3 works-order user fields (asked for on 16 Nov, gaps 5–6) aren't needed for this, unless SDI wants the notes in X3 too. Waiting on Marc. Jira: SCRUM-241.
 - **30 Nov, 14:22 – deploy:** robocopy copied 4 files, and `--apply` copied `est_x3_page.html`. A restart is still needed; then Dave re-tests DAVE1.
+
+### 30 Nov, afternoon – new inputs logged: Run 5 fixes, Customer Services feedback and questions, commercial invoice, prototype Live Orders, tracker page
+
+**1. Ethan, Import Run 5 findings (sent 20 Nov 18:10; forwarded again today: "ensure as many of these have been completed as possible ready for our import runs this week").** Not actioned yet. To do before this week's runs:
+
+| File | Finding | Fix |
+|---|---|---|
+| YA004BPC | Of 26 held-back address rows, only 8 erred | Add them back, fixed: Canadian postcodes without the space; Portuguese postcodes without the dash and with the county (col X) filled; the state field (SAT, col AH) emptied where it holds a city or country (UAE, Brazil). Ethan's fixed lines file and the held-address workbook were sent (customer data, not in git). |
+| YA004BPCDL | Follows BPC | Held addresses back into the main file |
+| YA004BPS | No issues | Replace the placeholder VAT / SIRET for the 11 French and Spanish suppliers when Finance provides them; retest |
+| YA004BPSC | 2 bank formats wrong | BAL500 (French) and LKW500 (Austrian) bank account formats |
+| ZSDIITM | No issues | **PHANT agreed with Marc:** for every PHANT product that is stocked, bought or sold, keep the PHANT record and add a copy with an **S suffix**, category **FGML** |
+| ZSDIITMSUP | 197 rows failed (Ethan's .err file) | Use the new S codes where the product is a PHANT; most rows are CARRIAGE and other non-stock items, to check |
+| YA004BOM | No issues | – |
+| ZSDIROU2 | 1 error, message unclear | Investigate |
+| YITC | No issues | Add a cost line for every new S product |
+
+- **Next, Acuity:** copy We are SDI to production, reset the folder (RTZ), import the latest files, then add data as we go. More templates are coming from Ethan.
+- **Regenerate every mapping template this week** from fresh extracts, with the data cleansing and these fixes.
+
+**2. Selina, 17 Nov – tested Delivered not Invoiced (DNI) and Outstanding orders (OSOD):**
+- **DNI (Delivery line list):**
+  - remove the date filters;
+  - add the sales order's customer PO;
+  - Excel export doesn't work, because the Excel add-in isn't activated.
+- **OSOD:**
+  - remove the date filters;
+  - does it show part-shipped lines?
+  - add the customer PO;
+  - show whether the part is Manufactured, Purchased or Ignored (design / installation lines), as Access does.
+- No reply sent yet.
+
+**3. Selina's Sage questions workbook: 54 questions** from Customer Services (Selina, Sue, Jenny, Debbie), 8 Oct onwards. 10 answered "Yes", 4 "No", 40 not answered. Areas:
+
+| Area | Questions |
+|---|---|
+| Invoicing / credits | 14 |
+| Stock | 11 |
+| Sales orders | 8 |
+| Picking and shipping | 8 |
+| Project codes | 5 |
+| Account managers | 2 |
+| General system | 2 |
+| Protos | 2 |
+| Reporting | 1 |
+| Data migration | 1 |
+
+They're grouped as **Customer Services** in Jira and on the tracker page.
+
+**4. Commercial invoice for several sales orders (new; Marc to Lee, 30 Nov 11:55):** one commercial invoice for several shipments, not one per shipment.
+- It's a report that ties one or more sales orders / picks to a delivery note, e.g. 10 sales orders on one commercial invoice.
+- The inputs follow the Access SupplyChain "Commercial invoice" report options: from pick note number, number of pallets, shipped by, raised by, EORI and Incoterms.
+- James will send the Access commercial invoice layout. Lee and Simon were asked for the spreadsheet process.
+
+**5. Live Orders (Marc, 30 Nov):**
+- **Flag works orders / suggestions with no BOM or route:** already done. Red on WO Suggestions, and Checks lists works orders with no route or with a part missing.
+- **New:** record the agreed action on each flag or suggestion in the portal, like Production's notes.
+- **Prototype Live Orders** is a separate board to build. It needs the production / prototype split (REP-14, waiting on Simon's answer).
+
+**6. Estimating, all levels of standard cost (SCRUM-210 / 242 / 244):**
+- products and phantom sub-assemblies (via their own PHANT estimate) get a cost line;
+- BOMs and routes carry no cost of their own in X3: X3 holds the cost per product;
+- new base materials are set up by hand with their cost (Marc, 30 Nov).
+
+**7. The tracker page (James):** a page under Estimate → X3 and Live Orders listing every Jira / reporting / Customer Services item, exportable to Excel for Marc to update and send back, with his changes shown before they're taken in.
+- Built from Jira. The old register builder was lost with the scratchpad on 19 Nov, so Jira is the source.
+- The two rebate items (REP-22, REP-23) stay in Jira and in SDI's view but are left out of Acuity's copy (finance only). They are **not** done: REP-22 is in progress, REP-23 to do.
+
+**8. The report guides** (Debbie's 9 pages, Simon / Sam / Ewa's 25 pages, sent 16 Nov) are being checked against Live Orders and Estimate → X3, to update them.
