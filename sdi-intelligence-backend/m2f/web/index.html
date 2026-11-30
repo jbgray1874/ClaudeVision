@@ -107,6 +107,13 @@
   .form .full{grid-column:1/-1}
   .toast{position:fixed;bottom:18px;right:18px;background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--accent);padding:10px 14px;border-radius:var(--r);z-index:30;font-size:13px;display:none;max-width:420px}
   .soon{opacity:.55}
+  .card td input{width:100%;min-width:0}
+  .card table{table-layout:auto}
+  .wspick{padding:10px 14px 4px}
+  .wspick select{width:100%}
+  .wspick .lab{font-size:10px;letter-spacing:.22em;color:var(--ink-faint);text-transform:uppercase;margin-bottom:5px}
+  .nav a.ext::after{content:"↗";font-size:11px;color:var(--ink-faint)}
+  iframe.embed{width:100%;height:calc(100vh - 140px);border:1px solid var(--line);border-radius:var(--r);background:#fff}
   @media(max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:900px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.nav{display:flex;flex-wrap:wrap}.nav .grp{width:100%}.grid3,.grid2,.grid4{grid-template-columns:1fr}main{padding:18px 16px}.form{grid-template-columns:1fr}}
 </style>
@@ -115,29 +122,17 @@
 <div class="app">
   <aside class="side">
     <div class="brand"><div class="mark"><b>M2F</b></div><div><div class="t1">Monday2Friday</div><div class="t2">SDI Intelligence</div></div></div>
-    <nav class="nav" id="nav">
-      <div class="grp">Commercial</div>
-      <a data-view="dashboard">Director dashboard</a>
-      <a data-view="review">Weekly review</a>
-      <a data-view="variations">Variations</a>
-      <a data-view="accounts">Accounts</a>
-      <div class="grp">Workspaces</div>
-      <a data-view="am">AM workspace</a>
-      <a data-view="pm">PM overview</a>
-      <a data-view="projects">All projects</a>
-      <div class="grp">Pilot</div>
-      <a data-view="questions">Questions for Kayleigh <span class="badge" id="qbadge"></span></a>
-      <a data-view="settings">Settings and data</a>
-      <a data-view="roadmap">Coming next</a>
-    </nav>
-    <div class="side-foot">Pilot reading the account tracker.<br><a href="/">← SDI Intelligence portal</a></div>
+    <div class="wspick"><div class="lab">Workspace</div><select id="wsPick" aria-label="Workspace"></select></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot"><span id="wsNote"></span><br><a href="/">← SDI Intelligence portal</a></div>
   </aside>
   <main>
     <div class="top">
       <span class="crumb" id="crumb">Monday2Friday</span><span class="sp"></span>
       <label class="muted" for="asof">As of</label><input type="month" id="asof">
-      <a class="btn ghost" href="/m2f/guide" target="_blank" rel="noopener">User guide</a>
-      <a class="btn ghost" href="/m2f/architecture" target="_blank" rel="noopener">Architecture</a>
+      <a class="btn ghost" id="exportBtn" href="#" title="Download everything in this workspace as an Excel workbook">Export to Excel</a>
+      <a class="btn ghost" id="helpBtn" href="/m2f/guide">User guide</a>
+      <a class="btn ghost" href="/m2f/architecture">Architecture</a>
     </div>
     <div id="view"></div>
   </main>
@@ -153,7 +148,8 @@
     get: k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
   };
-  const state = { view: "dashboard", labels: {}, people: [], projects: null, freezes: [], me: null };
+  const state = { view: "dashboard", labels: {}, people: [], projects: null, freezes: [], me: null,
+                  wid: null, manifest: null, workspaces: [] };
 
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const num = v => Number(v || 0);
@@ -167,6 +163,9 @@
   const asof = () => $("asof").value || "";
   const signedIn = () => !!(state.me && state.me.kind === "user");
   const user = () => signedIn() ? state.me.name : store.get(USER);
+  const isAdmin = () => !!(state.manifest && state.manifest.is_admin);
+  const owner = () => (state.manifest && state.manifest.owner) || "";
+  const questionsTitle = () => owner() ? "Questions for " + owner() : "Open questions";
 
   function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 3500); }
 
@@ -176,6 +175,10 @@
     const headers = Object.assign({}, opts.headers || {});
     if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
     // Same-origin: the Entra session cookie goes with every call. Tokens never reach this page.
+    // Workspace calls are written "/api/m2f/<call>" and scoped to the open workspace here.
+    if (path.startsWith("/api/m2f/") && !/^\/api\/m2f\/(workspaces|help|admin|w)(\/|\?|$)/.test(path)) {
+      path = "/api/m2f/w/" + encodeURIComponent(state.wid) + path.slice(8);
+    }
     const r = await fetch(path, {method: opts.method || "GET", headers, body: opts.body, credentials: "same-origin"});
     if (r.status === 401) { const err = new Error("Your sign-in has expired."); err.status = 401; throw err; }
     if (!r.ok) { let d = await r.text(); try { d = JSON.parse(d).detail; } catch (e) {} const err = new Error(typeof d === "string" ? d : JSON.stringify(d)); err.status = r.status; throw err; }
@@ -248,7 +251,7 @@
     });
     const fz = d.latest_freeze;
     el.innerHTML = `<h1>Forecast and project risks</h1>
-      <p class="sub">What's landing this month, what's coming next and where the year is heading, straight from the account tracker. Budget comparison switches on once Kayleigh confirms the FY27 budget.</p>
+      <p class="sub">What's landing this month, what's coming next and where the year is heading, straight from the team's source.</p>
       ${cardsRow(d.cards)}
       <div class="grid2"><div class="card"><h2>Forecast by account</h2>
         <table><thead><tr><th>Account</th><th class="num">${esc(d.periods.this_label)}</th><th class="num">${esc(d.periods.next_label)}</th><th class="num">${esc(d.periods.year_label)}</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty">No forecast in these months.</td></tr>'}</tbody></table>
@@ -268,7 +271,7 @@
   };
   async function renderAm() {
     const name = $("amPick").value, body = $("amBody");
-    if (!name) { body.innerHTML = `<div class="notice">${state.people.some(p => p.accounts.length) ? "Choose an AM above." : "No account owners are set yet. Kayleigh's answer on ownership sets them, in Settings → Account owners."}</div>`; return; }
+    if (!name) { body.innerHTML = `<div class="notice">${state.people.some(p => p.accounts.length) ? "Choose an AM above." : "No account owners are set yet. An admin sets them in Settings and data under Account owners."}</div>`; return; }
     const d = await api(withAsof("/api/m2f/am/" + encodeURIComponent(name)));
     state.labels = d.labels;
     const moved = d.moved.length ? `<table><thead><tr><th>Project</th><th>What moved</th><th>Reason</th><th>Next action</th></tr></thead><tbody>${d.moved.map(m => `<tr class="click" data-pid="${esc(m.pid)}"><td><b>${esc(m.project)}</b></td><td>${esc(m.summary)}</td><td>${esc(m.reason || "") || '<span class="muted">—</span>'}</td><td>${esc(m.next_action || "") || '<span class="muted">—</span>'}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Nothing has moved since the last freeze, or no freeze yet.</div>`;
@@ -313,8 +316,8 @@
     const opts = state.freezes.map(f => `<option value="${f.id}">${esc(f.label)} · ${esc(f.frozen_at.slice(0, 10))}${f.frozen_by ? " · " + esc(f.frozen_by) : ""}</option>`).join("");
     el.innerHTML = `<h1>What moved this week?</h1><p class="sub">Freeze the forecast, then compare the live tracker with it: what moved, by how much, why, and who acts next. Changes to agreed scope live in the variations register below.</p>
       <div class="card"><div class="row"><span class="muted">Compare with</span>${state.freezes.length ? `<select id="fz">${opts}</select>` : '<span class="dim">No freeze yet.</span>'}<span style="flex:1"></span>
-      <input id="fzLabel" placeholder="Name for a new freeze, e.g. Forecast freeze 5 Mar"><button class="btn" id="fzBtn">Freeze forecast now</button></div></div><div id="rvBody"></div>`;
-    $("fzBtn").onclick = async () => {
+      ${isAdmin() ? `<input id="fzLabel" placeholder="Name for a new freeze, e.g. Forecast freeze 5 Mar"><button class="btn" id="fzBtn">Freeze forecast now</button>` : '<span class="muted">Only this workspace\'s admins can freeze the forecast.</span>'}</div></div><div id="rvBody"></div>`;
+    if ($("fzBtn")) $("fzBtn").onclick = async () => {
       const by = needUser(); $("fzBtn").disabled = true;
       try { await api("/api/m2f/freezes", {method: "POST", json: {label: $("fzLabel").value, by}}); toast("Forecast frozen."); views.review(el); }
       catch (e) { toast(e.message); $("fzBtn").disabled = false; }
@@ -396,16 +399,16 @@
   };
 
   views.questions = async el => {
-    const qs = (await api("/api/m2f/questions")).questions;
+    const data = await api("/api/m2f/questions"), qs = data.questions, canAnswer = data.can_answer;
     const done = qs.filter(q => q.decision).length;
-    el.innerHTML = `<h1>Questions for Kayleigh</h1><p class="sub">Decisions only the account director can make before the tracker moves into the system. Each comes with the evidence from the tracker. Answers are saved here and change how the boards read straight away where they can (the status names, for example).</p>
+    el.innerHTML = `<h1>${esc(questionsTitle())}</h1><p class="sub">Decisions only ${owner() ? esc(owner()) : "the workspace owner"} can make before the source moves into the system. Each comes with the evidence from the source. Answers are saved here and change how the boards read straight away where they can (the status names, for example).${canAnswer ? "" : " Only this workspace's admins can record answers."}</p>
       <div class="notice">${done} of ${qs.length} answered.</div>
       ${qs.map(q => `<div class="card q ${q.decision ? "done" : ""}"><div class="topic">${esc(q.topic)}</div><div class="ask">${esc(q.question)}</div><div class="dim">${esc(q.why)}</div>
-        ${q.evidence.length ? `<details ${q.evidence.length <= 6 ? "open" : ""}><summary>What the tracker shows (${q.evidence.length})</summary><ul>${q.evidence.map(e => `<li>${e.startsWith("#") ? `<span class="swatch" style="background:${esc(e.slice(0, 7))}"></span>` : ""}${esc(e)}</li>`).join("")}</ul></details>` : ""}
+        ${q.evidence.length ? `<details ${q.evidence.length <= 6 ? "open" : ""}><summary>What the source shows (${q.evidence.length})</summary><ul>${q.evidence.map(e => `<li>${e.startsWith("#") ? `<span class="swatch" style="background:${esc(e.slice(0, 7))}"></span>` : ""}${esc(e)}</li>`).join("")}</ul></details>` : ""}
         ${q.decision ? `<div class="notice" style="margin:8px 0">Answered${q.decision.choice ? ": <b>" + esc(q.decision.choice) + "</b>" : ""}${q.decision.decided_by ? " by " + esc(q.decision.decided_by) : ""} on ${esc(q.decision.decided_at.slice(0, 10))}.${q.decision.answer ? `<div class="wrap" style="margin-top:4px">${esc(q.decision.answer)}</div>` : ""}</div>` : ""}
-        <div class="row" style="margin-top:8px">${(q.choices || []).map(c => `<label class="muted"><input type="radio" name="c_${q.id}" value="${c}" ${q.decision && q.decision.choice === c ? "checked" : ""}> ${c}</label>`).join("")}</div>
-        <textarea id="a_${q.id}" placeholder="Answer or notes">${esc(q.decision ? q.decision.answer || "" : "")}</textarea>
-        <div class="row" style="margin-top:8px"><button class="btn small" data-q="${q.id}">${q.decision ? "Update answer" : "Save answer"}</button></div></div>`).join("")}`;
+        ${canAnswer ? `<div class="row" style="margin-top:8px">${(q.choices || []).map(c => `<label class="muted"><input type="radio" name="c_${esc(q.id)}" value="${esc(c)}" ${q.decision && q.decision.choice === c ? "checked" : ""}> ${esc(c)}</label>`).join("")}</div>
+        <textarea id="a_${esc(q.id)}" placeholder="Answer or notes">${esc(q.decision ? q.decision.answer || "" : "")}</textarea>
+        <div class="row" style="margin-top:8px"><button class="btn small" data-q="${esc(q.id)}">${q.decision ? "Update answer" : "Save answer"}</button></div>` : ""}</div>`).join("")}`;
     el.querySelectorAll("[data-q]").forEach(b => b.onclick = async () => {
       const id = b.dataset.q, c = el.querySelector(`input[name="c_${id}"]:checked`);
       try { await api("/api/m2f/questions/" + id, {method: "PUT", json: {choice: c ? c.value : null, answer: $("a_" + id).value, by: needUser()}}); toast("Answer saved."); views.questions(el); updateBadge(); }
@@ -424,28 +427,33 @@
     const raw = s.summary ? Object.keys(ppl.assignments.alias || {}) : [];
     const spellings = [...new Set(ppl.people.map(p => p.name).concat(raw))];
     const aliasRows = spellings.map(n => `<tr><td>${esc(n)}</td><td><input list="names" data-kind="alias" data-subject="${esc(n.toLowerCase())}" value="${esc(ppl.assignments.alias[n.toLowerCase()] || "")}" placeholder="same person as…"></td><td><input list="names" data-kind="deputy" data-subject="${esc(n)}" value="${esc(ppl.assignments.deputy[n] || "")}" placeholder="deputy"></td></tr>`).join("");
-    el.innerHTML = `<h1>Settings and data</h1><p class="sub">Where Monday2Friday gets its data, how closely it matches the tracker's own totals, and who owns what.</p>
+    el.innerHTML = `<h1>Settings and data</h1><p class="sub">Where this workspace gets its data, how closely it matches the source's own totals, and who owns what.</p>
       ${s.error ? `<div class="notice bad">${esc(s.error)}</div>` : ""}
-      <div class="grid2"><div class="card"><h2>Tracker</h2><div class="kv">
+      <div class="grid2"><div class="card"><h2>Source</h2><div class="kv">
+        <div>Workspace</div><div>${esc(s.workspace.name)} <span class="tag">${esc(s.workspace.connector)}</span></div>
         <div>Source</div><div>${esc(s.source || "none")} ${s.source_kind ? `<span class="tag">${esc(s.source_kind)}</span>` : ""}</div>
-        <div>File last saved</div><div>${esc((s.source_modified || "").replace("T", " ").slice(0, 16))}</div>
+        ${s.source_modified ? `<div>Last changed</div><div>${esc(s.source_modified.replace("T", " ").slice(0, 16))}</div>` : ""}
         <div>Read by Monday2Friday</div><div>${esc((s.loaded_at || "").replace("T", " ").slice(0, 16))}</div>
         ${s.summary ? `<div>Projects</div><div>${s.summary.projects} (${s.summary.projects_hidden} hidden)</div>
         <div>Forecast cells</div><div>${s.summary.forecast_cells}, ${s.summary.forecast_cells_classified} with a legend status</div>
-        <div>Flagged by the import</div><div>${Object.values(s.summary.issues_by_code).reduce((a, b) => a + b, 0)} items, see Questions for Kayleigh</div>` : ""}
+        <div>Flagged by the import</div><div>${Object.values(s.summary.issues_by_code).reduce((a, b) => a + b, 0)} items, see ${esc(questionsTitle())}</div>` : ""}
         <div>Pilot store</div><div class="muted" style="word-break:break-all">${esc(s.store)}</div></div>
-        <div class="row"><input type="file" id="up" accept=".xlsx"><button class="btn" id="upBtn">Load this tracker</button></div>
-        <p class="muted" style="margin-top:8px">The configured tracker (M2F_TRACKER_PATH) is re-read automatically whenever it's saved. Loading a file here is for testing a copy; the newer of the two is used.</p></div>
+        ${s.upload_allowed && isAdmin() ? `<h2 style="margin-top:14px">Import a spreadsheet</h2><div class="row"><input type="file" id="up" accept=".xlsx"><button class="btn" id="upBtn">Import</button></div>
+        <p class="muted" style="margin-top:8px">Monday2Friday keeps the spreadsheet you import until the next import. Freezes, notes, variations, answers and owners stay in Monday2Friday across imports. To take everything out again, use Export to Excel at the top.</p>` : ""}</div>
       <div class="card"><h2>You</h2>${signedIn() ? `<div class="kv"><div>Signed in as</div><div>${esc(state.me.name)}<div class="muted">${esc(state.me.email || "")}</div></div></div><p class="muted">Freezes, notes, variations and answers are recorded under this name.</p><div class="row" style="margin-top:8px"><a class="btn small ghost" href="/auth/logout">Sign out</a></div>`
           : `<div class="kv"><div>Your name</div><div><input id="me" value="${esc(user())}" placeholder="Shown on freezes, notes and answers"></div></div><button class="btn small ghost" id="meSave">Save name</button><p class="muted" style="margin-top:8px">${esc((state.me && state.me.name) || "Not signed in")}: changes are recorded under the name you type here.</p>`}</div></div>
-      <div class="card"><h2>Does it match the tracker?</h2><p class="muted" style="margin-bottom:8px">Each monthly total on the tracker's Forcasting Total sheet, re-added from the imported lines.</p>
+      <div class="card"><h2>Does it match the tracker?</h2><p class="muted" style="margin-bottom:8px">Each monthly total on the tracker's own totals sheet, re-added from the imported lines.</p>
         <table><thead><tr><th>Month</th><th class="num">Tracker says</th><th class="num">Monday2Friday</th><th class="num">Difference</th><th>Notes</th></tr></thead><tbody>${recon || '<tr><td colspan="5" class="empty">No totals sheet found.</td></tr>'}</tbody></table></div>
       ${dl}<div class="grid2"><div class="card"><h2>Account owners</h2><p class="muted" style="margin-bottom:8px">The AM for each account. A division inherits the group's owner unless set.</p><table><tbody>${ownerRows}</tbody></table></div>
-      <div class="card"><h2>People</h2><p class="muted" style="margin-bottom:8px">Names as the tracker spells them. Join spellings of the same person, and set each person's deputy for cover.</p><table><thead><tr><th>In the tracker</th><th>Same person as</th><th>Deputy</th></tr></thead><tbody>${aliasRows}</tbody></table></div></div>`;
-    $("upBtn").onclick = async () => {
-      const f = $("up").files[0]; if (!f) { toast("Choose the tracker .xlsx first."); return; }
+      <div class="card"><h2>People</h2><p class="muted" style="margin-bottom:8px">Names as the source spells them. Join spellings of the same person, and set each person's deputy for cover.</p><table><thead><tr><th>In the source</th><th>Same person as</th><th>Deputy</th></tr></thead><tbody>${aliasRows}</tbody></table></div></div>
+      ${isAdmin() ? "" : `<p class="muted">Only this workspace's admins can change owners, people and the source.</p>`}
+      <div id="adminBox"></div>`;
+    if (!isAdmin()) el.querySelectorAll("input[data-kind]").forEach(i => i.disabled = true);
+    renderAdminBox();
+    if ($("upBtn")) $("upBtn").onclick = async () => {
+      const f = $("up").files[0]; if (!f) { toast("Choose the .xlsx spreadsheet first."); return; }
       $("upBtn").disabled = true;
-      try { await api("/api/m2f/tracker", {method: "PUT", body: await f.arrayBuffer(), headers: {"Content-Type": "application/octet-stream"}}); toast("Tracker loaded."); state.projects = null; views.settings(el); updateBadge(); }
+      try { await api("/api/m2f/tracker", {method: "PUT", body: await f.arrayBuffer(), headers: {"Content-Type": "application/octet-stream"}}); toast("Spreadsheet imported."); state.projects = null; views.settings(el); updateBadge(); }
       catch (e) { toast(e.message); $("upBtn").disabled = false; }
     };
     if ($("meSave")) $("meSave").onclick = () => { store.set(USER, $("me").value.trim()); toast("Name saved in this browser."); };
@@ -456,19 +464,28 @@
   };
 
   views.roadmap = async el => {
-    const items = [
-      ["Project CPA and client PDF", "Phase 1", "Standard CPA templates from Studio, Technical and the PMs. Until then the PM overview uses the tracker's stage and next step."],
-      ["Team capacity, four weeks", "Phase 2", "Booked effort per brief or a complexity band, plus leave. BrightHR is already connected to SDI Intelligence for the leave side."],
-      ["Finance queue for Debbie", "Phase 2", "Sage X3 sales orders, POs and invoices. A posted invoice will flip the forecast line to Invoiced."],
-      ["Budget against forecast", "Phase 1", "Kayleigh's answer on the FY27 budget."],
-      ["Account plans and QBR packs", "Phase 2", "Revenue against budget from Sage X3, plus the account plan fields agreed with Kayleigh."],
-      ["New-business funnel and AM growth review", "Phase 2", "Deal values and stages for the brands; quarterly targets per AM."],
-      ["Holiday cover view", "Phase 1", "Deputies (set in Settings) plus leave dates."],
-      ["Morning WhatsApp brief", "Phase 3", "A WhatsApp Business account with Meta-approved templates."],
-      ["Meeting notes to follow-up and estimating", "Phase 3", "Teams recording consent and a retention policy; links into the SDI estimating engine."],
-    ];
-    el.innerHTML = `<h1>Coming next</h1><p class="sub">The rest of the 12-screen mock-up, and what each screen needs before it can be built on real data rather than made-up figures.</p>
-      <div class="card"><table><thead><tr><th>Screen</th><th>Phase</th><th>Waiting on</th></tr></thead><tbody>${items.map(i => `<tr><td><b>${esc(i[0])}</b></td><td><span class="tag">${esc(i[1])}</span></td><td class="dim">${esc(i[2])}</td></tr>`).join("")}</tbody></table></div>`;
+    const items = (await api("/api/m2f/roadmap")).roadmap;
+    el.innerHTML = `<h1>Coming next</h1><p class="sub">The screens this workspace plans to add, and what each needs before it can be built on real data rather than made-up figures.</p>
+      <div class="card">${items.length ? `<table><thead><tr><th>Screen</th><th>Phase</th><th>Waiting on</th></tr></thead><tbody>${items.map(i => `<tr><td><b>${esc(i.title)}</b></td><td><span class="tag">${esc(i.phase || "")}</span></td><td class="dim">${esc(i.waiting_on || "")}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">Nothing planned yet.</div>'}</div>`;
+  };
+
+  async function renderAdminBox() {
+    const box = $("adminBox");
+    if (!box || !state.platformAdmin) return;
+    let log = [];
+    try { log = (await api("/api/m2f/help/log?open_only=true")).questions; } catch (e) {}
+    box.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Monday2Friday admin</h2><span style="flex:1"></span><button class="btn small ghost" id="reloadBtn">Reload workspaces</button></div>
+      <p class="muted" style="margin:6px 0 10px">Re-reads every workspace definition, so a team added to M2F_WORKSPACES_DIR appears without a restart.</p>
+      <h2 style="margin-top:14px">Help questions to look at</h2><p class="muted" style="margin-bottom:8px">Questions the guide didn't cover, or whose answer was marked not helpful. Each one is a gap in the guide.</p>
+      ${log.length ? `<table><thead><tr><th>When</th><th>Who</th><th>Question</th><th>Answer given</th></tr></thead><tbody>${log.map(q => `<tr><td class="dim">${esc(q.asked_at.slice(0, 10))}</td><td>${esc(q.asked_by || "")}</td><td>${esc(q.question)}</td><td class="dim">${esc(q.answer || "none")}${q.helpful === 0 ? ' <span class="tag fail">not helpful</span>' : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">Nothing to look at.</div>'}</div>`;
+    $("reloadBtn").onclick = async () => {
+      try { const r = await api("/api/m2f/admin/reload", {method: "POST"}); toast(`Loaded ${r.workspaces.length} workspace(s)` + (r.errors.length ? ` · ${r.errors.length} with errors: ${r.errors.join("; ")}` : "")); await loadWorkspaces(); }
+      catch (e) { toast(e.message); }
+    };
+  }
+
+  views.embed = async (el, mod) => {
+    el.innerHTML = `<h1>${esc(mod.title)}</h1><p class="sub"><a href="${esc(mod.url)}" target="_blank" rel="noopener" style="color:var(--accent)">Open in its own tab ↗</a></p><iframe class="embed" src="${esc(mod.url)}" title="${esc(mod.title)}"></iframe>`;
   };
 
   // ── Project drawer ───────────────────────────────────────────────────────
@@ -493,26 +510,71 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape") $("drawer").classList.remove("open"); });
 
   // ── Navigation ───────────────────────────────────────────────────────────
+  function moduleById(id) { return (state.manifest ? state.manifest.modules : []).find(m => m.id === id); }
+
+  function drawNav() {
+    const nav = $("nav"), mods = state.manifest ? state.manifest.modules : [];
+    let html = "", group = null;
+    mods.forEach(m => {
+      if (m.group !== group) { group = m.group; html += `<div class="grp">${esc(group)}</div>`; }
+      const title = m.id === "questions" ? questionsTitle() : m.title;
+      html += m.kind === "link"
+        ? `<a class="ext" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(title)}</a>`
+        : `<a data-view="${esc(m.id)}">${esc(title)}${m.id === "questions" ? ' <span class="badge" id="qbadge"></span>' : ""}</a>`;
+    });
+    const wq = state.wid ? "?w=" + encodeURIComponent(state.wid) : "";
+    html += `<div class="grp">Help</div><a href="/m2f/guide${wq}">User guide</a><a href="/m2f/architecture">Architecture</a>`;
+    nav.innerHTML = html;
+    $("helpBtn").href = "/m2f/guide" + (state.wid ? "?w=" + encodeURIComponent(state.wid) : "");
+    setExportLink();
+    $("wsNote").textContent = state.manifest ? `${state.manifest.status === "pilot" ? "Pilot" : "Live"} · reads ${state.manifest.connector === "excel_tracker" ? "a tracker workbook" : "an " + state.manifest.connector + " source"}.` : "";
+  }
+
+  function setExportLink() {
+    if (state.wid) $("exportBtn").href = "/api/m2f/w/" + encodeURIComponent(state.wid) + "/export.xlsx" + (asof() ? "?asof=" + asof() : "");
+  }
+
   async function updateBadge() {
+    if (!$("qbadge")) return;
     try { const qs = (await api("/api/m2f/questions")).questions; const open = qs.filter(q => !q.decision).length; $("qbadge").textContent = open || ""; } catch (e) {}
   }
 
   async function show(view) {
-    state.view = views[view] ? view : "dashboard";
-    try { history.replaceState(null, "", "#" + state.view); } catch (e) {}
-    document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("active", a.dataset.view === state.view));
-    $("crumb").textContent = "Monday2Friday / " + document.querySelector(`#nav a[data-view="${state.view}"]`).childNodes[0].textContent.trim();
+    const mods = state.manifest ? state.manifest.modules : [];
+    const mod = moduleById(view) || mods.find(m => m.kind !== "link");
+    if (!mod) { $("view").innerHTML = `<div class="notice">This workspace has no screens switched on.</div>`; return; }
+    state.view = mod.id;
+    try { history.replaceState(null, "", "?w=" + encodeURIComponent(state.wid) + "#" + state.view); } catch (e) {}
+    document.querySelectorAll("#nav a[data-view]").forEach(a => a.classList.toggle("active", a.dataset.view === state.view));
+    $("crumb").textContent = (state.manifest.name || "Monday2Friday") + " / " + (mod.id === "questions" ? questionsTitle() : mod.title);
     const el = $("view");
     el.innerHTML = `<div class="empty">Loading…</div>`;
-    try { await views[state.view](el); }
+    try { await (mod.kind === "embed" ? views.embed(el, mod) : views[mod.id](el)); }
     catch (e) {
       if (e.status === 401) {
         el.innerHTML = `<h1>Sign in to continue</h1><p class="sub">${esc(e.message)} Sign in with your SDI Microsoft account to carry on where you were.</p><button class="btn" id="signInBtn">Sign in</button>`;
         $("signInBtn").onclick = signIn;
       }
-      else if (e.status === 409) el.innerHTML = `<h1>No tracker loaded yet</h1><p class="sub">${esc(e.message)}</p><div class="notice">Go to <a data-go="settings" style="color:var(--accent);cursor:pointer">Settings and data</a> to load the account tracker, or ask James to set M2F_TRACKER_PATH on the server.</div>`;
+      else if (e.status === 409) el.innerHTML = `<h1>No data yet</h1><p class="sub">${esc(e.message)}</p><div class="notice">${moduleById("settings") ? `Go to <a data-go="settings" style="color:var(--accent);cursor:pointer">Settings and data</a> ${isAdmin() ? " to import the team's spreadsheet" : " to see the source"}, or ` : ""}ask a Monday2Friday admin to import it.</div>`;
       else el.innerHTML = `<div class="notice bad">Couldn't load this view: ${esc(e.message)}</div>`;
     }
+  }
+
+  async function openWorkspace(wid, view) {
+    state.wid = wid; state.projects = null; state.people = [];
+    store.set("m2f_workspace", wid);
+    state.manifest = await api("/api/m2f/manifest");
+    $("wsPick").value = wid;
+    drawNav();
+    await show(view || "dashboard");
+    updateBadge();
+  }
+
+  async function loadWorkspaces() {
+    const data = await api("/api/m2f/workspaces");
+    state.workspaces = data.workspaces; state.platformAdmin = data.is_admin;
+    $("wsPick").innerHTML = data.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join("");
+    return data;
   }
 
   document.addEventListener("click", e => {
@@ -522,9 +584,23 @@
     else if (pid && !e.target.closest("input,button")) { openProject(pid.dataset.pid).catch(err => toast(err.message)); }
   });
   $("asof").value = store.get("m2f_asof") || new Date().toISOString().slice(0, 7);
-  $("asof").onchange = () => { store.set("m2f_asof", asof()); show(state.view); };
-  fetch("/api/me", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null).catch(() => null)
-    .then(me => { state.me = me; show((location.hash.slice(1).split("?")[0]) || "dashboard"); updateBadge(); });
+  $("asof").onchange = () => { store.set("m2f_asof", asof()); setExportLink(); show(state.view); };
+  $("wsPick").onchange = () => openWorkspace($("wsPick").value).catch(e => toast(e.message));
+  (async () => {
+    state.me = await fetch("/api/me", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null).catch(() => null);
+    let data;
+    try { data = await loadWorkspaces(); }
+    catch (e) { if (e.status === 401) signIn(); else $("view").innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; return; }
+    if (!data.workspaces.length) {
+      $("view").innerHTML = `<h1>No workspace yet</h1><p class="sub">You don't have access to a Monday2Friday workspace. Ask your account director or a Monday2Friday admin to add you.</p>`
+        + (data.errors.length ? `<div class="notice bad">Workspace definitions with errors: ${data.errors.map(esc).join("<br>")}</div>` : "");
+      return;
+    }
+    const asked = new URLSearchParams(location.search).get("w"), remembered = store.get("m2f_workspace");
+    const ids = data.workspaces.map(w => w.id);
+    const wid = ids.includes(asked) ? asked : ids.includes(remembered) ? remembered : ids[0];
+    try { await openWorkspace(wid, location.hash.slice(1)); } catch (e) { $("view").innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
+  })();
 })();
 </script>
 </body>

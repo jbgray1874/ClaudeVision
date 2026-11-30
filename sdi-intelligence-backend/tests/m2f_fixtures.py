@@ -72,3 +72,47 @@ def tracker(tmp_path):
     path = tmp_path / "tracker.xlsx"
     wb.save(path)
     return path
+
+
+# The synthetic tracker's settings, as a workspace definition would give them.
+PROFILE = {
+    "status_words": ["Risk", "TBC", "Confirmed", "Invoiced"],
+    "tabs": [{"sheet": "Current -Boots", "key": "BUK", "segment": "Boots UK", "account": "Boots UK"}],
+    "archive_sheets": {"Complete": "completed work, kept in the source workbook"},
+    "brands_sheet": "Brands - Accounts",
+    "totals_sheet": "Forcasting Total",
+    "sub_accounts": {"BUK": "Boots UK", "SIGMA": "Sigma", "BOPS": "Boots Opticians"},
+    "groups": {"Boots": ["Boots UK", "Sigma", "Boots Opticians"]},
+}
+
+
+def workspace_definition(tracker_path, **overrides) -> dict:
+    """A test workspace over the synthetic tracker, shaped like boots-account-team.json."""
+    d = {
+        "id": "test-ws", "name": "Test team", "owner": "Kay",
+        "connector": {"kind": "excel_tracker", "path": str(tracker_path), "allow_upload": True, "profile": PROFILE},
+        "statuses": {"order": ["Invoiced", "Confirmed", "TBC", "Risk"], "risk": ["Risk"],
+                     "labels_question": "status_mapping",
+                     "labels_if_yes": {"Confirmed": "PO received", "TBC": "Awaiting PO", "Risk": "At risk"}},
+        "modules": ["dashboard", "review", "variations", "accounts", "am", "pm", "projects", "questions",
+                    "settings", "roadmap", {"id": "estimating", "kind": "link", "title": "SDI Estimating", "url": "/estimating"}],
+        "questions": [
+            {"id": "status_mapping", "topic": "Status", "question": "Does Confirmed mean PO received?",
+             "why": "Names on the boards.", "choices": ["yes", "no"], "evidence": [{"type": "status_totals"}]},
+            {"id": "colours", "topic": "Status", "question": "What do the other colours mean?", "why": "Unclassified.",
+             "evidence": [{"type": "unclassified_colours"}]},
+            {"id": "outside", "topic": "Totals", "question": "Should these count?", "why": "Totals.",
+             "evidence": [{"type": "issues", "codes": ["value_outside_total"]}]},
+            {"id": "credit_limits", "topic": "Accounts", "question": "Credit limits from Sage?", "why": "Current.",
+             "choices": ["yes", "no"]},
+        ],
+        "roadmap": [{"title": "Finance queue", "phase": "Phase 2", "waiting_on": "Sage X3"}],
+    }
+    d.update(overrides)
+    return d
+
+
+def write_workspace(folder, definition) -> None:
+    import json
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{definition['id']}.json").write_text(json.dumps(definition), encoding="utf-8")
