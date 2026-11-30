@@ -5801,3 +5801,8 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - **red when the Sage revision ≠ the revision of the drawing in the production folder**, on WO Suggestions and the Live Orders tab. Needs the folder's path and how the revision shows in the file name.
     - A suggestion has no works order, so its revision is the product's current version, which still needs pulling.
   - Tracker rebuilt: 159 items.
+- **30 Nov, 18:35 – the installer ran on James's PC, not the server.**
+  - It was run in the PC window (prompt `C:\ClaudeVision`), so it updated the PC's own copy of the portal: Live Orders, Estimate, Commercial Invoices, Reports, Tracker. Backups: `*.bak-20261130-183530`.
+  - The server was not touched. The server step (apply + restart) was given again.
+  - An undo for the PC is to follow, once `git -C C:\ClaudeVision status --short` is seen.
+  - **Lesson:** `--apply` and `Restart-Service` belong in the **server** window (prompt `C:\SDI_X3\repo\...`); `pull` and `robocopy` in the PC window. Say which window with every command.
