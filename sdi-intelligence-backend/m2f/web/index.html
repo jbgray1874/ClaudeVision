@@ -131,8 +131,8 @@
       <span class="crumb" id="crumb">Monday2Friday</span><span class="sp"></span>
       <label class="muted" for="asof">As of</label><input type="month" id="asof">
       <a class="btn ghost" id="exportBtn" href="#" title="Download everything in this workspace as an Excel workbook">Export to Excel</a>
-      <a class="btn ghost" id="helpBtn" href="/m2f/guide" target="_blank" rel="noopener">Help and guide</a>
-      <a class="btn ghost" href="/m2f/architecture" target="_blank" rel="noopener">Architecture</a>
+      <a class="btn ghost" id="helpBtn" href="/m2f/guide">User guide</a>
+      <a class="btn ghost" href="/m2f/architecture">Architecture</a>
     </div>
     <div id="view"></div>
   </main>
@@ -522,6 +522,8 @@
         ? `<a class="ext" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(title)}</a>`
         : `<a data-view="${esc(m.id)}">${esc(title)}${m.id === "questions" ? ' <span class="badge" id="qbadge"></span>' : ""}</a>`;
     });
+    const wq = state.wid ? "?w=" + encodeURIComponent(state.wid) : "";
+    html += `<div class="grp">Help</div><a href="/m2f/guide${wq}">User guide</a><a href="/m2f/architecture">Architecture</a>`;
     nav.innerHTML = html;
     $("helpBtn").href = "/m2f/guide" + (state.wid ? "?w=" + encodeURIComponent(state.wid) : "");
     setExportLink();

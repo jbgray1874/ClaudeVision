@@ -710,9 +710,9 @@
       "category": "Co-worker agents",
       "surface": "intranet",
       "desc": "Account and delivery workspaces for every team: forecast by month and status, the weekly review against a forecast freeze, variations, AM and PM workspaces, and an interactive help centre.",
-      "detail": "One platform with a workspace per team. A team is a definition file, not code: it names the team's data source, its screens, who may open it and the questions its owner must answer. Sources plug in as connectors, including any system with an MCP server, and agents read workspaces through Monday2Friday's own MCP endpoint. The first workspace is Kayleigh's Boots account team, which reads the Boots tracker live, reconciles every monthly total against the tracker's own totals sheet, and collects the decisions only she can make under <b>Questions for Kayleigh</b>. Anything a source doesn't say clearly is flagged, never guessed.",
+      "detail": "One platform with a workspace per team. A team is a definition file, not code: it names the team's data source, its screens, who may open it and the questions its owner must answer. Sources plug in as connectors, including any system with an MCP server, and agents read workspaces through Monday2Friday's own MCP endpoint. The first workspace is Kayleigh's Boots account team, which works from the Boots tracker imported from Settings (and exports back to Excel), reconciles every monthly total against the tracker's own totals sheet, and collects the decisions only she can make under <b>Questions for Kayleigh</b>. Anything a source doesn't say clearly is flagged, never guessed.",
       "inputs": [
-        "Each team's tracker workbook, or an MCP server (Sage X3, SharePoint)",
+        "Each team's spreadsheet, imported from Settings, or an MCP server (Sage X3, SharePoint)",
         "Freezes, variations and answers entered in the app"
       ],
       "outputs": [
@@ -731,7 +731,7 @@
         "Microsoft Entra sign-in"
       ],
       "phase": "Pilot · platform built; Boots account team awaiting Kayleigh's answers before the move into SDILive",
-      "invoke": "Open Monday2Friday from the button below. Help and guide, and Architecture, are linked from its header.",
+      "invoke": "<a class=\"run\" style=\"display:inline-block;text-decoration:none;margin:6px 8px 0 0\" href=\"/m2f\">Open Monday2Friday</a><a class=\"run\" style=\"display:inline-block;text-decoration:none;margin:6px 8px 0 0;background:transparent;color:var(--ink);border:1px solid var(--line)\" href=\"/m2f/guide\">User guide</a><a class=\"run\" style=\"display:inline-block;text-decoration:none;margin:6px 8px 0 0;background:transparent;color:var(--ink);border:1px solid var(--line)\" href=\"/m2f/architecture\">Architecture</a><p style=\"margin-top:10px\">The user guide answers questions in plain words and has the FAQs; the architecture explains how workspaces, connectors and the MCP endpoint fit together, and how to add a team.</p>",
       "link": "/m2f",
       "linkLabel": "Open Monday2Friday ↗",
       "app_url": "/m2f"
