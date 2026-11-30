@@ -56,6 +56,27 @@ class Base(unittest.TestCase):
         return self.c.request(method, path, headers=h, **kw)
 
 
+class TheHomeScreenIconTests(Base):
+    """30 Nov 2026: a phone saving SDI Live to its home screen fetches the icon without signing in."""
+
+    def test_the_icons_and_manifest_need_no_sign_in(self):
+        self.user = None
+        self.answer = lambda req: httpx.Response(200, headers={"content-type": "image/png"}, content=b"PNG")
+        for name in ("icon-180.png", "icon-192.png", "icon-512.png", "mark.png", "manifest.webmanifest"):
+            r = self.outside("GET", "/sameday/pwa/" + name)
+            self.assertEqual(r.status_code, 200, name)
+        self.assertEqual([str(q.url) for q in self.sent][0], "http://127.0.0.1:5020/pwa/icon-180.png")
+        self.assertNotIn("x-sdi-user", self.sent[0].headers)
+
+    def test_nothing_else_is_opened(self):
+        self.user = None
+        for path in ("/sameday/pwa/offline.html", "/sameday/pwa/../api/sessions", "/sameday/api/sessions",
+                     "/sameday/", "/sameday/pwa/icon-180.png/x"):
+            self.assertIn(self.outside("GET", path).status_code, (302, 401, 404), path)
+        self.assertEqual(self.outside("POST", "/sameday/pwa/icon-180.png").status_code, 401)
+        self.assertEqual(self.sent, [])
+
+
 class WhoGetsInTests(Base):
     def test_signed_in_on_a_phone(self):
         r = self.outside("GET", "/sameday/")

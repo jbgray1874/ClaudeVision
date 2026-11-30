@@ -75,8 +75,18 @@ def signed_in_url(request: Request):
     return "https://" + hosts[0] + raw.decode("latin-1") + ("?" + q if q else "")
 
 
+# 30 Nov 2026 (James: the iPhone home-screen icon is "not yellow"). When an iPhone or Android phone saves SDI Live to
+# its home screen it fetches the icon and the app manifest on its own, without the sign-in, so they came back as the
+# sign-in page and the phone drew a plain icon instead. These are only the SDI Live logo pictures and the app's name
+# and colours - no one's data - so they are given to anyone, read-only.
+OPEN_FILES = frozenset(PREFIX + "/pwa/" + n for n in
+                       ("icon-180.png", "icon-192.png", "icon-512.png", "mark.png", "manifest.webmanifest"))
+
+
 def refusal(request: Request):
     """None when this person may use SameDay through here, else the response that says why not."""
+    if request.method in ("GET", "HEAD") and request.url.path in OPEN_FILES:
+        return None
     public = is_public(request)
     user = auth.current_user(request)
     wants_page = request.method in ("GET", "HEAD") and "/api/" not in request.url.path
