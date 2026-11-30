@@ -133,7 +133,12 @@ def check(a):
 # I_EXEC execution type, I_RECORDSEP record separator, I_FILE the file (clob); O_REQNUM, O_STATUS, O_MESSA back.
 # Only these templates: the BOM and route load files the Estimate portal writes, in exactly the format Ethan's
 # migration loads used (0 errors). template -> (what, the load file's name part)
-TEMPLATES = {"ZSDIITM": ("product", "ZSDIITM"), "YA004BOMP": ("bom", "YA00408BOM"), "ZSDIROU2": ("route", "ZSDIROU2")}
+# 30 Nov (Marc, Acuity): a new product also needs its standard cost. The migration's cost file is YITC; X3's import
+# TEMPLATE code for it is to confirm with Acuity (the BOM file YA00408BOM loads through template YA004BOMP), so it is a
+# setting: X3_COST_TEMPLATE, default YITC.
+COST_TEMPLATE = os.environ.get("X3_COST_TEMPLATE", "YITC")
+TEMPLATES = {"ZSDIITM": ("product", "ZSDIITM"), "YA004BOMP": ("bom", "YA00408BOM"), "ZSDIROU2": ("route", "ZSDIROU2"),
+             COST_TEMPLATE: ("cost", "YITC")}
 BY_WHAT = {w: t for t, (w, _) in TEMPLATES.items()}
 # The Classic SOAP pool for each endpoint (Administration -> Web services -> Classic SOAP pools configuration).
 # 26 Nov: SDIEST, We are SDI, user SDIJG, 1 channel, auto start. SDI Mig has none: its BOMs / routes stay by hand.
@@ -291,7 +296,9 @@ def align(lines, now):
 
 def part_of(what, line):
     f = line.split(";")
-    return (f[1] if what == "product" else f[0]) if len(f) > 1 else ""
+    if len(f) < 2:
+        return ""
+    return f[1] if what == "product" else f[2] if what == "cost" else f[0]     # YITC: I;site;product;...
 
 
 def prepare(c, template, lines, keep_numbers=False, product_coming=False):
@@ -308,6 +315,16 @@ def prepare(c, template, lines, keep_numbers=False, product_coming=False):
     part = P["part"] = parents[0]
     if any(SEP in ln for ln in lines):
         P["stops"].append(f"a line contains '{SEP}' - it can't be sent")
+    if what == "cost":                  # a NEW product's standard cost only; X3's cost isn't read back (no API data
+        P.update(has_product=None, has_it=None, now=None)     # for it is confirmed yet) - X3's import answer decides
+        if product_coming:
+            P["action"] = "create"
+        else:
+            P["action"] = "skip"
+            P["notes"].append("the product is already in X3 - its cost is left as X3 has it")
+        if P["stops"]:
+            P["action"] = "stop"
+        return P
     has_it = x3_load.exists(c, what, part)
     has_product = has_it if what == "product" else x3_load.exists(c, "product", part)
     P.update(has_product=has_product, has_it=has_it)
@@ -346,15 +363,20 @@ def apply(c, pool, P, by="", src=""):
         before.write_bytes("".join(ln + "\r\n" for ln in before_file(what, lines, P["now"])).encode(ENC, "replace"))
     t0 = time.time()
     r = import_lines(c, pool, P["template"], lines)
-    after = x3_load.exists(c, what, part)
-    left = None
-    if what != "product" and after:
-        now2 = current(c, what, part)
-        left = differences(what, now2, from_file(what, lines)) if now2 is not None else None
+    if what == "cost":                  # nothing to read back: X3's own answer to the import is the result
+        after, left = None, []
     elif what == "product":
+        after = x3_load.exists(c, what, part)
         left = [] if after else None
+    else:
+        after = x3_load.exists(c, what, part)
+        left = None
+        if after:
+            now2 = current(c, what, part)
+            left = differences(what, now2, from_file(what, lines)) if now2 is not None else None
     # a component / operation X3 has that the estimate doesn't is left in X3 on purpose - not a failure
-    ok = bool(r["ok"] and after and left is not None and not [d for d in left if not d.startswith("X3 ONLY")])
+    ok = bool(r["ok"]) if what == "cost" else \
+        bool(r["ok"] and after and left is not None and not [d for d in left if not d.startswith("X3 ONLY")])
     res = {"what": what, "part": part, "action": P["action"], "template": P["template"], "lines": len(lines),
            "ok": ok, "x3_ok": r["ok"], "o_status": r["o_status"], "o_message": r["o_message"], "messages": r["messages"][:50],
            "in_x3_after": after, "left": left, "before_saved": str(before) if before else None,

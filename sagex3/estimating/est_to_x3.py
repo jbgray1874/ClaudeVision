@@ -9,10 +9,17 @@ apart by row 10:
     sheet steel from gauge + sheet size against the X3 products' Description 2 / 3 (CR4 unless told);
   * Dave Wright's IMPORT layout (IMPORT.xls), the same sheet with X3 columns added (component code B / I,
     link quantity C, X3 work centre R, run minutes Q).
+  * the compact estimate (30 Nov, Dave's MS- estimate): customer / description / drawing in C3:C5, rev F5, unit
+    cost F6; materials under "Bill of Materials (Per Unit)" (part code G, qty per unit J, scrap K, value L) down to
+    "Total Material Cost"; labour under "Operation" (description C, dept F, qty per unit G, rate per hour H,
+    set-up K) down to "Total Labour Cost". Its blocks are found by their headings, not fixed rows.
   * ZSDIITM   the parent product - always written (20 Nov, James): if it is already in X3, X3 rejects that line
               on import, which is expected; the BOM and route still load onto it
   * YA00408BOM its bill of materials: standard materials, wire, sheet steel, other sheet material
   * ZSDIROU2  its route: one operation per labour line, X3 work centre, set-up and run time (minutes)
+  * YITC      a NEW product's standard cost (30 Nov, Marc: "generate the product cost files so a new product has a
+              cost"): the estimate's unit cost per unit, in the migration's YITC layout. Not written for a product
+              X3 already has - its cost is left as X3 has it
 Nothing is written to X3. Every line is checked first and the checks are in the workbook:
   component in X3? marked "DONT USE"? work centre valid? quantity > 0? parent new or existing?
 
@@ -54,6 +61,20 @@ ITM_H2 = ["TCLCOD", "ITMREF", "ITMDES1", "ITMDES2", "ITMDES3", "STU", "PUU", "PU
 ITM_H3 = ["Category", "Product", "Description", "Description 2", "Description 3", "Stock unit", "Purchase Unit",
           "PUR-STK Conversion", "Sales Unit", "SAL-STK Conversion", "Weight Unit", "Item Weight", "Base Price"]
 PLACEHOLDER = re.compile(r"(?i)^description of labour \d+$")
+# the standard cost file - the migration's YITC layout, as loaded with 0 errors (build_yitc.py)
+YITC_H2 = ["Line Indicator", "STOFCY", "ITMREF", "CSTTYP", "ITCSEQ", "ITCDAT", "ITCSTRDAT", "ITCENDDAT", "FIYNUM",
+           "MATCST", "CLCQTY", "MATLEVCST"]
+YITC_H3 = ["Line Indicator", "Site", "Product", "Cost Type", "Sequence no.", "Date Calculated", "To", "To",
+           "Fiscal year", "Material Cost", "Calculation Quantity", "Material Cost Level"]
+
+
+def yitc_row(code, unit_cost, today=None):
+    """One YITC line: the migration's hard-coded values (site S01A, cost type 1, sequence 1, calculation quantity
+    100), dated for the financial year (calendar year) the product is created in. X3 fiscal year 3 was 2026 in the
+    migration; later years count on from it - to confirm with Acuity before the first 2027 publish."""
+    y = (today or __import__("datetime").date.today()).year
+    c = round(float(unit_cost), 4)
+    return ["I", "S01A", code, 1, 1, int(f"{y}0101"), int(f"{y}0101"), int(f"{y}1231"), 3 + (y - 2026), c, 100, c]
 
 
 def num(v):
@@ -229,6 +250,55 @@ def read_template(ws, sheets, wcmap, material="CR4"):
     return head, bom, ops, pre
 
 
+def _rows_between(ws, col, start_label, end_label, max_row=400):
+    """(first data row, last data row) between a heading in `col` and the row whose `col` starts with end_label."""
+    first = next((r for r in range(1, max_row) if str(ws[f"{col}{r}"].value or "").strip().lower()
+                  .startswith(start_label.lower())), None)
+    if not first:
+        return None, None
+    last = next((r for r in range(first + 1, max_row) if str(ws[f"{col}{r}"].value or "").strip().lower()
+                 .startswith(end_label.lower())), first + 120)
+    return first + 1, last - 1
+
+
+def is_compact(ws):
+    """Dave's compact estimate: 'Part code' in G10 and an 'Operation' heading in column B."""
+    return str(ws["G10"].value or "").strip().lower() == "part code" and _rows_between(ws, "B", "Operation", "Total")[0]
+
+
+def read_compact(ws, wcmap):
+    """The compact estimate (30 Nov). Blocks found by their headings; the parent is the drawing number (C5)."""
+    v = lambda a: ws[a].value
+    drawing = str(v("C5") or "").strip()
+    head = dict(drawing=re.sub(r"\s*\(.*\)\s*$", "", drawing), drawing_full=drawing, rev=str(v("F5") or "").strip(),
+                description=str(v("C4") or "").strip(), customer=str(v("C3") or "").strip(),
+                quantity=v("C6"), unit_cost=v("F6"), material=None, labour=None, layout="Compact estimate")
+    pre, bom, ops = [], [], []
+    a, b = _rows_between(ws, "B", "Bill of Materials", "Total Material Cost")
+    for r in range(a or 0, (b or -1) + 1):
+        code, qty, txt = str(v(f"G{r}") or "").strip(), num(v(f"J{r}")), str(v(f"B{r}") or "").strip()
+        if code:
+            bom.append(dict(block="Materials", cell=f"G{r}", code=code, qty=v(f"J{r}"), scrap=v(f"K{r}"),
+                            cost=v(f"L{r}"), note=txt, row=r, text=txt, qty_cell=f"J{r}", scrap_cell=f"K{r}"))
+        elif txt and qty > 0:
+            pre.append(["STOP", f"G{r}", f"'{txt}': no part code", "Materials - type the code in G"])
+    if b:
+        head["material"] = v(f"L{b + 1}")
+    a, b = _rows_between(ws, "B", "Operation", "Total Labour Cost")
+    for r in range(a or 0, (b or -1) + 1):        # labour: type B, text C, Access dept F, qty G, rate/h H, set-up K
+        if v(f"B{r}") and num(v(f"G{r}")) > 0 and num(v(f"H{r}")) > 0:
+            dept = str(v(f"F{r}") or "").strip()
+            ops.append(dict(cell=f"F{r}", parent="", labour=str(v(f"B{r}")).strip(), text=str(v(f"C{r}") or "").strip(),
+                            wc=wcmap.get(dept, ""), dept=dept, run=60 / num(v(f"H{r}")) * num(v(f"G{r}")),
+                            setup=num(v(f"K{r}")), seq=None, row=r, rate=num(v(f"H{r}")), per_unit=num(v(f"G{r}")),
+                            how=f"60 ÷ {clean(v(f'H{r}'))} per hour (H{r}) × {clean(v(f'G{r}'))} per unit (G{r})",
+                            setup_cell=f"K{r}"))
+    if b:
+        head["labour"] = v(f"L{b + 1}")
+    head["labour_parent"] = ""
+    return head, bom, ops, pre
+
+
 def read(ws):
     """The yellow cells, block by block. Returns header, BOM lines and operations, each with its cell."""
     v = lambda a: ws[a].value
@@ -275,6 +345,9 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
     if str(ws["H10"].value or "").strip().lower() == "part code":         # the estimating template as used today
         head, bom, ops, pre = read_template(ws, sheet_index(products_path), access_work_centres(), sheet_material)
         base = head["labour_parent"] or head["drawing"]
+    elif is_compact(ws):                                                 # Dave's compact estimate (30 Nov)
+        head, bom, ops, pre = read_compact(ws, access_work_centres())
+        base = head["drawing"] + (head["rev"] if rev_in_code else "")
     else:                                                                # Dave's IMPORT layout
         head, bom, ops, pre = read(ws)
         base = head["drawing"] + (head["rev"] if rev_in_code else "")
@@ -300,7 +373,10 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         check("WARN", "Labour", "No labour lines were read - the route will be empty", "check the labour block")
     elif not bom:
         check("WARN", "Materials", "No material lines were read - the BOM will be empty", "check the materials blocks")
-    if head["layout"] != "IMPORT":
+    if head["layout"] == "Compact estimate":
+        check("INFO", "C5 / F5", f"Parent = the drawing number ({head['drawing'] or '(blank)'}), compact estimate layout",
+              f"rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
+    elif head["layout"] != "IMPORT":
         check("INFO", "A63 / D5", f"Parent = the part code in the labour block ({head['labour_parent'] or '(blank)'})",
               f"drawing {head['drawing_full']} rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
     exists = code in prods
@@ -378,7 +454,9 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                    "EA", "EA", 1, "EA", 1, "KG", 0, 0]
         s.append(itm_row)
         notes(wb, [[f"ZSDIITM - parent product from estimate {Path(est_path).name}"], [],
-                   ["Rule", ("Code = SDI drawing number (E5)" if head["layout"] == "IMPORT" else "Code = the part code in A63")
+                   ["Rule", ("Code = SDI drawing number (E5)" if head["layout"] == "IMPORT" else
+                             "Code = the drawing number (C5)" if head["layout"] == "Compact estimate" else
+                             "Code = the part code in A63")
                     + "; revision in Description 2; category " + category]], index=0)
         p = out / f"{stem}_ZSDIITM.xlsx"
         wb.save(p)
@@ -397,6 +475,24 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         p = out / f"{stem}_{name}.xlsx"
         wb.save(p)
         files.append((p, write_load(p, sheet, first)))
+    cost_row = None
+    if not exists:                       # a NEW product gets its standard cost from the estimate (30 Nov, Marc)
+        if num(head.get("unit_cost")) > 0:
+            cost_row = yitc_row(code, num(head["unit_cost"]))
+            wb = Workbook()
+            s = wb.active
+            s.title = "Data with Headings"
+            s.append(YITC_H2)
+            s.append(YITC_H3)
+            s.append(cost_row)
+            p = out / f"{stem}_YITC.xlsx"
+            wb.save(p)
+            files.append((p, write_load(p, "Data with Headings", 3)))
+            check("INFO", "unit cost", f"Standard cost {round(num(head['unit_cost']), 2)} per unit (YITC)",
+                  f"the estimate's unit cost; fiscal year {cost_row[5] // 10000} - for the new product only")
+        else:
+            check("WARN", "unit cost", "No unit cost in the estimate - the new product goes into X3 without a cost",
+                  "add it in X3 by hand, or fill the estimate's unit cost and run it again")
 
     # the check workbook: what was read, what will load, and every problem
     wb = Workbook()
@@ -418,14 +514,16 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                             f"(material {round(num(head['material']), 2)}, labour {round(num(head['labour']), 2)})"],
                ["BOM", f"{len(bom_rows)} lines from {len(bom)} read"], ["Route", f"{len(rou_rows)} operations from {len(ops)} read"],
                ["Result", "READY TO LOAD" if not stop else f"NOT READY - {stop} STOP check(s) on the Checks tab"],
-               ["Load order", "ZSDIITM -> YA00408BOM -> ZSDIROU2, in the TEST folder first"
+               ["Load order", "ZSDIITM -> YA00408BOM -> ZSDIROU2" + (" -> YITC (cost)" if cost_row else "")
+                              + ", in the TEST folder first"
                               + (" (ZSDIITM: X3 rejects the line - the part already exists; expected)" if exists else "")]]
     notes(wb, summary, index=0)
     wb.save(out / f"{stem}_CHECKS.xlsx")
     detail = dict(head=head, bom=bom, ops=ops, bom_rows=bom_rows, rou_rows=rou_rows, itm_row=itm_row,
                   itm_head=ITM_H3, bom_head=BOM_TITLES, rou_head=ROU_H3, existing=prods.get(code),
                   products=str(products_path), estimate=Path(est_path).name, category=category,
-                  sheet_material=sheet_material, x3=prods, load_files=[f[1][0].name for f in files if f[1]])
+                  sheet_material=sheet_material, x3=prods, load_files=[f[1][0].name for f in files if f[1]],
+                  cost_row=cost_row, cost_head=YITC_H3)
     return dict(code=code, new=not exists, bom=len(bom_rows), ops=len(rou_rows), stop=stop,
                 warn=sum(c[0] == "WARN" for c in checks), files=[f[0].name for f in files], checks=checks,
                 detail=detail)

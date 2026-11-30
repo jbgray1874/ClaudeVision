@@ -150,7 +150,8 @@ EXISTS = {
     "route": (["x3Manufacturing", "routingOperation"], "product { code }",
               ["{{product: {{code: '{c}'}}}}", "{{product: '{c}'}}", "{{product: {{_id: '{c}'}}}}"]),
 }
-WHAT = {"product": "the product (ZSDIITM)", "bom": "the BOM (YA004BOMP)", "route": "the route (ZSDIROU2)"}
+WHAT = {"product": "the product (ZSDIITM)", "bom": "the BOM (YA004BOMP)", "route": "the route (ZSDIROU2)",
+        "cost": "the standard cost (YITC)"}        # 30 Nov: a new product's cost, from the estimate
 
 
 # ---------------------------------------------------------------- settings and the test-only guard
@@ -745,13 +746,17 @@ def _plan_soap(run_dir, run, c, pool, out, update, keep):
     stop = out["stops"].append
     out["via"] = f"X3 import templates, web service pool {pool}"
     product_coming = False
-    for what in ("product", "bom", "route"):
+    for what in ("product", "bom", "route", "cost"):
         tpl = x3_soap.BY_WHAT[what]
         stem = x3_soap.TEMPLATES[tpl][1]
-        rec = {"what": what, "label": WHAT[what].replace("YA00408BOM", tpl), "template": tpl, "action": "stop",
+        rec = {"what": what, "label": WHAT[what].replace("YA00408BOM", tpl).replace("(YITC)", f"({tpl})"), "template": tpl, "action": "stop",
                "why": "", "diff": [], "notes": [], "send": []}
         out["records"].append(rec)
-        if what != "product" and not (run.get("bom_rows") if what == "bom" else run.get("rou_rows")):
+        if what == "cost" and not any(f.endswith("_YITC.txt") for f in run.get("load_files") or []):
+            rec.update(action="none", why="no cost file - the product is already in X3 (its cost stays), or the "
+                                          "estimate has no unit cost (or was run before costs were added: run it again)")
+            continue
+        if what in ("bom", "route") and not (run.get("bom_rows") if what == "bom" else run.get("rou_rows")):
             rec.update(action="none", why="nothing in the estimate for this")
             continue
         fname = next((f for f in run.get("load_files") or [] if f.endswith(f"_{stem}.txt")), None)
@@ -775,7 +780,8 @@ def _plan_soap(run_dir, run, c, pool, out, update, keep):
             rec["why"] = "; ".join(P["stops"])
             stop(f"{WHAT[what]}: {rec['why']}")
         elif P["action"] == "skip":
-            rec.update(action="skip", why="X3 already has this product - left as it is (products are never changed)")
+            rec.update(action="skip", why="X3 already has this product - left as it is (products are never changed)"
+                       if what == "product" else "; ".join(P["notes"]) or "nothing to send")
         elif P["action"] == "same":
             rec.update(action="skip", why=f"X3 already has this {what}, the same as the estimate")
         elif P["action"] == "create":

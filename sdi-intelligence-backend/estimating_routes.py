@@ -78,6 +78,8 @@ TXT_HEAD = {"ZSDIITM": ["Category", "Product", "Description", "Description 2", "
                         "Purchase unit", "PUR-STK", "Sales unit", "SAL-STK", "Weight unit", "Weight", "Base price"],
             "YA00408BOM": ["Parent product", "BOM code", "Use status", "Valid from", "Valid to", "Base qty",
                            "Management unit", "Sequence", "Component", "Component type", "Link qty"],
+            "YITC": ["Line", "Site", "Product", "Cost type", "Sequence", "Date calculated", "From", "To", "Fiscal year",
+                     "Material cost (per unit)", "Calculation qty", "Material cost level"],
             "ZSDIROU2": ["Product", "Routing code", "Site", "Use status", "Time unit", "WO mode", "Operation",
                          "Main work centre", "Operation description", "Set-up (min)", "Run (min)"]}
 _load_lock = threading.Lock()

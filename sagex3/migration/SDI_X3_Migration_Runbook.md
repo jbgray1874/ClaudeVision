@@ -5488,3 +5488,20 @@ James: "a system architecture behind a button on each of the estimating and live
    - Tested: a blank-layout estimate gives NOT READY with 1 STOP. The sample gift-card estimate still reads 6 BOM lines and 9 operations.
    - **Still to do:** teach the converter Dave's layout. This needs his estimate file, from the run's `in\` folder on the server.
 - **Deploy:** pull and robocopy. Estimating runs from `C:\SDI_X3\repo`, so there's no installer and no restart.
+- **30 Nov, later – Dave's layout taught, and new products now get a standard cost** (James: Marc said "we would need to generate the product cost files also so that when we have a new product we have a cost associated").
+  - **Compact estimate layout (`est_to_x3.py read_compact`).** Dave's sheet keeps the same blocks in different places, so the reader finds them by their headings:
+    - customer / description / drawing in C3:C5, rev F5, unit cost F6;
+    - materials under "Bill of Materials (Per Unit)": part code G, qty per unit J, scrap K, down to "Total Material Cost";
+    - labour under "Operation": description C, dept F, qty per unit G, rate per hour H, set-up K, down to "Total Labour Cost".
+    - The parent is the drawing number (C5). The workbook's **Route Import** tab is not used: it's a partial copy of the labour, with a stray row of "23"s.
+    - **Result on Dave's estimate:** 52 operations, all departments mapped to X3 work centres, 1 material (PALLET1), and the cost file. With the real We are SDI product list it should be READY. The template sample is unchanged (6 BOM lines, 9 operations).
+  - **Standard cost (YITC) for a NEW product.** The estimate's unit cost per unit goes in the migration's proven 12-column layout: site S01A, cost type 1, sequence 1, the year's dates, fiscal year 3 for 2026, MATCST = MATLEVCST = unit cost, calculation quantity 100.
+    - Example line: `I;S01A;<part>;1;1;20260101;20260101;20261231;3;1193.0483;100;1193.0483`.
+    - It is **not written for a product X3 already has**, whose cost stays as it is. No unit cost on a new product gives a WARN.
+    - Publish order: product → BOM → route → **cost**. The cost is sent only when the product is created in the same publish.
+    - X3's import answer is the result; there's no read-back, because no X3 API data for costs is confirmed.
+  - **To confirm with Acuity:**
+    - the X3 **import template code** for costs. It's a setting, `X3_COST_TEMPLATE`, default `YITC` (the migration's file name; the BOM file YA00408BOM loads through template YA004BOMP, so don't assume);
+    - the fiscal-year number for 2027 (3 + years after 2026 is assumed);
+    - whether MATCST should be the full unit cost (material + labour) as in the migration.
+  - **Tested with X3's answers simulated:** a new product plans product, BOM, route and cost (4 imports). An existing product plans BOM and route, with its cost left as X3 has it.
