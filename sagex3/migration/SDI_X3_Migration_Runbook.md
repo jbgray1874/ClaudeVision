@@ -5745,3 +5745,28 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - the invoices-made list worked, and the customer's details came back on the next invoice;
     - phone width with no sideways scroll; no script errors.
   - **Deploy:** pull, robocopy, installer `--apply`, restart.
+- **30 Nov, evening – the report guides checked against our tools, and updated (update 2).**
+  - **Coverage, strict: no report is fully covered by our tools yet. 9 are partly covered, 12 are not.**
+    - **Partly:**
+
+      | Report | Partly covered by |
+      |---|---|
+      | Outstanding Orders / REP-07 | Live Orders → Order lookup: no dates, customer order ref, CSV. Still missing: Manufactured / Purchased / Ignored and a part-shipped marker |
+      | SDI MRP / REP-18 | Red / amber / green, shortages and suggestions. No filter by who entered the order |
+      | REP-01 | Late POs (late or due within 7 days) only |
+      | REP-03 | Exploded BOMs for open works orders only |
+      | REP-04 | A subset |
+      | REP-08 | Our own sums, not X3 MRP |
+      | REP-12 | The Daily Sales invoiced figures (Finance only) |
+      | REP-14 | The Live Orders board, waiting on the split |
+
+    - **Not:** DNI / REP-19 (Daily Sales' DNI tab is Finance-only and reads Access only), REP-02, 05, 06, 09, 10, 11, 13, 15, 16, 17, and the printouts.
+  - **Guides (Word + PDF, not in git, sent to James):**
+    - a "What's changed since 16 November" page;
+    - cover and footer show Update 2, 30 November;
+    - Ready-to-try changed to "Tested 17 Nov – changes asked for" on DNI / Outstanding Orders;
+    - Live Orders (Order lookup, WO / PO Suggestions, Exploded BOMs, Late POs) added where it now helps;
+    - the Excel add-in note, the 01/01/20 start date, and the customer PO / made-bought-ignore gaps added;
+    - Simon's chapter 9 questions point at REP-27, LO-10, the Daily Sales report and Live Orders' made / on-time rules.
+  - **Page breaks:** the empty page-break lines became "start on a new page" lines, so the added text can't leave a blank page. Each chapter starts on its own page. Debbie 10 pages, Simon 26.
+  - **Jira tidy-ups found:** LO-08 is the ref on both SCRUM-334 and SCRUM-339. LO-09 (SCRUM-340) is still To Do, though Order lookup and Late POs went on the server on 26 Nov.
