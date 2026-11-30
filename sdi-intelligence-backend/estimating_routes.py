@@ -170,7 +170,8 @@ async def run(request: Request, name: str, parent: str = "", category: str = "FG
     script = HOME / "est_run.py"
     if not script.exists():
         raise HTTPException(status_code=500, detail=f"est_run.py not found in {HOME} (EST_HOME)")
-    if category not in ("FGML", "FGSL") or not re.match(r"^[\w\- ]{0,20}$", sheet_material) \
+    # PHANT: a phantom sub-assembly, made with its own estimate (Acuity, 30 Nov)
+    if category not in ("FGML", "FGSL", "PHANT") or not re.match(r"^[\w\- ]{0,20}$", sheet_material) \
             or not re.match(r"^[\w\-&./() ]{0,40}$", parent):
         raise HTTPException(status_code=400, detail="Bad option")
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")

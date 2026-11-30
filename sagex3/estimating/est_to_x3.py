@@ -71,7 +71,7 @@ YITC_H3 = ["Line Indicator", "Site", "Product", "Cost Type", "Sequence no.", "Da
 def yitc_row(code, unit_cost, today=None):
     """One YITC line: the migration's hard-coded values (site S01A, cost type 1, sequence 1, calculation quantity
     100), dated for the financial year (calendar year) the product is created in. X3 fiscal year 3 was 2026 in the
-    migration; later years count on from it - to confirm with Acuity before the first 2027 publish."""
+    migration; later years count on from it (Acuity confirmed 30 Nov: 2027 is fiscal year 4; YITC is the template)."""
     y = (today or __import__("datetime").date.today()).year
     c = round(float(unit_cost), 4)
     return ["I", "S01A", code, 1, 1, int(f"{y}0101"), int(f"{y}0101"), int(f"{y}1231"), 3 + (y - 2026), c, 100, c]
@@ -405,8 +405,8 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
             check("STOP", b["cell"], f"{b['code']}: no link quantity", b["block"])
             continue
         if not p:
-            check("STOP", b["cell"], f"{b['code']}: not a product in X3", f"{b['block']} - the code must exist "
-                  "before the BOM loads (or be added to this estimate's product file)")
+            check("STOP", b["cell"], f"{b['code']}: not a product in X3", f"{b['block']} - set it up in X3 by hand first, "
+                  "with its standard cost, then pre-check again (Acuity, 30 Nov: new base materials are made in X3)")
         elif re.search(r"(?i)don'?t use|do not use", str(p[1])):
             check("WARN", b["cell"], f"{b['code']}: X3 description says '{p[1]}'", b["block"])
         if num(b.get("scrap")):

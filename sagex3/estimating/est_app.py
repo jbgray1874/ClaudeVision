@@ -138,7 +138,7 @@ def home(msg=""):
  <div><label>Estimate (.xls or .xlsx)</label><input type="file" name="estimate" accept=".xls,.xlsx" required></div>
  <div><label>Part code (leave blank to take it from the estimate)</label><input name="parent" placeholder="e.g. IMPORT for the test part"></div>
 </div><div class="row" style="margin-top:12px">
- <div><label>Category if the part is new</label><select name="category"><option>FGML</option><option>FGSL</option></select></div>
+ <div><label>Category if the part is new</label><select name="category"><option>FGML</option><option>FGSL</option><option>PHANT</option></select></div>
  <div><label>Sheet steel material</label><select name="sheet_material"><option>CR4</option><option>ZINTEC</option><option>Galvanised</option></select></div>
  <div><label><input type="checkbox" name="rev_in_code" value="1"> Revision in the part code (IMPORT layout)</label></div>
 </div>

@@ -178,9 +178,11 @@ The layout is detected automatically. The **estimators' template** has `H10 = "P
 
 - **Sheet material:** the template has no material column, so CR4 is assumed. Asked of Tim / Dave.
 - **Codes:** other-sheet codes, wire gauges with no code, and FIXING49 ("DONT USE") are with Dave / James Ryan.
-- **Acuity:**
-  - what re-importing a BOM / route for an existing part does (B6);
-  - whether a product-site record is needed for a new part (B7);
-  - ~~whether costs should load (B10)~~ - yes for a new part: the YITC cost file (30 Nov);
+- **Acuity – answered by Marc, 30 Nov:**
+  - **Cost template:** YITC is right for a new product's standard cost; 2027 is fiscal year 4 (the code counts on from 3 for 2026).
+  - **Product-site:** SDI has one site, so ZSDIITM creates the product-site (S01A) with the new product. No separate load.
+  - **Phantoms:** create the phantom with ZSDIITM, category **PHANT**; the parent's BOM line stays a normal component. The page now offers PHANT: run the phantom's own estimate first, then the parent's estimate lists its code.
+  - **New base materials:** made by hand in X3 first, with their standard cost, before an estimate uses them. The STOP ("not a product in X3") stays.
+  - **Existing BOM / route:** an import updates it. Publish only does that when **Also update Sage X3** is ticked; otherwise a different BOM or route is shown as "differs" and left as it is.
   - API access (A1–A2, B14).
 - **Dave's import macros:** not yet seen (IMPORT.xls has none). Asked for, as a cross-check that no step is missed.

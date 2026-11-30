@@ -5562,3 +5562,15 @@ James: "a system architecture behind a button on each of the estimating and live
   - **The STOP for a component not in X3 stays for now.** The BOM import fails without the component, and the STOP also catches mistyped codes.
     - A bought material needs a purchase unit, a supplier and a category. The estimate gives only a code, a quantity and a price (and, on the compact layout, a supplier name).
     - Possible later: a tick to "create as a new material", writing a RAWML product line and its cost from the estimate, with Purchasing completing it. This is question 4 to Marc.
+- **30 Nov, 14:04 – Marc (Acuity) answered the write-up's five questions** (to James, cc Dave and Tim):
+  1. **Cost template:** YITC is correct for a new product's standard cost. **2027 is fiscal year 4.** That's what the code already does (3 + years after 2026). Tested: a 2027 line gives fiscal year 4.
+  2. **Product-site:** SDI has one site, so ZSDIITM creates the product-site with the new product. No separate load, and the load order stays product → BOM → route → cost.
+  3. **Phantoms:** create the phantom with ZSDIITM, **category PHANT**. The parent's BOM line stays a normal component.
+     - **Done:** the Estimate page's category list offers PHANT (page, `est_app.py`, and the check in `estimating_routes.py`).
+     - How to use it: run the phantom's own estimate with PHANT, then list its code on the parent's estimate.
+     - The phantom gets a cost line too, as the migration's 3,221 costed PHANT products did.
+     - Tested: Dave's estimate as PHANT gives READY, with category PHANT on the product line and its cost line.
+  4. **New base materials:** made by hand in X3 first, including their standard cost. The STOP stays; its message now says to set the material up in X3 with its standard cost, then pre-check again.
+  5. **Existing BOM / route:** an import updates it. James: the **Also update Sage X3** box already covers this. Checked in `x3_load.py`: without the tick, a different BOM or route is "differs" and isn't sent.
+  - **Still open (ours, not Acuity's):** whether the cost file takes material + labour or the estimate's Unit Cost cell (above).
+  - **Deploy:** pull, robocopy, installer `--apply`, restart (`estimating_routes.py` changed).
