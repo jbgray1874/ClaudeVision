@@ -30,6 +30,8 @@ Endpoints (X-SDI-Key on all but the page and the architecture page, which hold n
     POST /api/daily-sales/settings?upload=    F  take report lines, forecast, rebates, budget, history from an upload
     POST /api/daily-sales/mapping?name=       F  body = the account manager mapping (MIG-AM): each X3 customer's line
     POST /api/daily-sales/build?source=       F  uat | mig: build a report from Sage X3
+    GET  /api/daily-sales/inputs              F  Finance's inputs: rebates, forecast (the months the report uses), budget
+    POST /api/daily-sales/inputs              F  save them {by, rebates: {month: {line: value}}, forecast, budget_fy}
     GET  /api/daily-sales/reports             F  every report built, newest first
     GET  /api/daily-sales/report/{name}       F  one report's figures (its JSON)
     GET  /api/daily-sales/report/{name}/file  F  the workbook
@@ -76,6 +78,7 @@ UPLOAD = re.compile(r"^\d{8}-\d{6}_[\w.\- ]{1,80}\.(xlsx|xlsm)$")
 SOURCES = {"uat": "Sage X3 - We are SDI (UAT)", "mig": "Sage X3 - SDI Mig (test)"}   # Sage X3 only (1 Dec)
 MAX_BYTES = 60 * 1024 * 1024
 _build_lock = threading.Lock()
+_inputs_lock = asyncio.Lock()                             # one save of Finance's inputs at a time
 _fails = {"n": 0, "until": 0.0}
 _guide_cache = {}
 
@@ -248,6 +251,48 @@ async def settings(upload: str, x_sdi_key: str | None = Header(default=None),
     return await asyncio.to_thread(_run, args, 120)
 
 
+def _conf_arg():
+    """The settings file every step uses - the same one, said explicitly (1 Dec)."""
+    return ["--config", os.environ["DAILY_SALES_CONFIG"]] if os.getenv("DAILY_SALES_CONFIG") else []
+
+
+@router.get("/inputs")
+async def inputs(x_sdi_key: str | None = Header(default=None), x_sdi_finance: str | None = Header(default=None)):
+    """Finance's own figures - rebates and forecast for the months the report uses, and the year's budget - with the
+    latest changes (who, when, old, new). 1 Dec: typed here instead of taken from the spreadsheet each time."""
+    _check(x_sdi_key, x_sdi_finance)
+    res = await asyncio.to_thread(_run, ["--json", "inputs"] + _conf_arg(), 60)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Not read")
+    return res
+
+
+@router.post("/inputs")
+async def inputs_save(request: Request, x_sdi_key: str | None = Header(default=None),
+                      x_sdi_finance: str | None = Header(default=None)):
+    _check(x_sdi_key, x_sdi_finance)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Send JSON")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Send JSON")
+    RUNS.mkdir(parents=True, exist_ok=True)
+    f = RUNS / f"inputs_{dt.datetime.now():%Y%m%d-%H%M%S-%f}.json"
+    f.write_text(json.dumps(body), encoding="utf-8")
+    try:
+        async with _inputs_lock:
+            res = await asyncio.to_thread(_run, ["--json", "set-inputs", str(f)] + _conf_arg(), 60)
+    finally:
+        try:
+            f.unlink()
+        except OSError:
+            pass
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Not saved")
+    return res
+
+
 @router.post("/mapping")
 async def mapping(request: Request, name: str, x_sdi_key: str | None = Header(default=None),
                   x_sdi_finance: str | None = Header(default=None)):
@@ -274,7 +319,7 @@ async def build(source: str, x_sdi_key: str | None = Header(default=None),
     if source not in SOURCES:
         raise HTTPException(status_code=400, detail="source is uat (We are SDI) or mig (SDI Mig) - Sage X3 only")
     RUNS.mkdir(parents=True, exist_ok=True)
-    args = ["--json", "x3", "--env", source, "--out", str(RUNS), "--pull"]   # invoices + deliveries first (1 Dec)
+    args = ["--json", "x3", "--env", source, "--out", str(RUNS), "--pull"] + _conf_arg()   # invoices + deliveries first
     if not _build_lock.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Another report is being built - try again in a minute")
     try:

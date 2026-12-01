@@ -6217,3 +6217,16 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - **no country of origin on the product node** (SCRUM-374: ask Acuity where it lives);
     - Incoterms is on invoices and deliveries (`incoterm`), not on the customer node.
     - New data sets `customers` and `products_customs`. Daily Sales now shows customer names from X3 on OS Orders, Invoiced and DNI (the Build pulls `customers` too).
+- **1 Dec, ~17:20 – Daily Sales: Finance inputs on the page** (James: "build the finance inputs section"). So the spreadsheet isn't needed day to day.
+  - **New "✏️ Finance inputs" card** (finance passcode, as the rest of the page). Finance types:
+    - the **estimated rebates** and the **forecast** per report line, for the reporting month and the three months ahead (the months the report uses);
+    - the year's **budget**.
+  - **"Your name"** is required. Every change is logged with who, when, the old and the new figure (Changes tab; last 2,000 kept in the private settings). Unsaved edits are marked and can be undone.
+  - **Engine:** `daily_sales.py inputs` / `set-inputs <json>` (`set-inputs` refuses months or lines the report doesn't use, and a change with no name). **Routes:** `GET` / `POST /api/daily-sales/inputs`.
+  - **The spreadsheet** is now needed only once: to bring in the report lines, today's figures and the closed months, and to check the rules.
+  - **The daily routine:** open the page, update the rebates, Build, ⬇ Download workbook.
+  - **Tested here:**
+    - edit, save refused without a name, save, budget, change log;
+    - a Build straight after shows the typed rebate in Est. rebates, Total and AM gross;
+    - no script errors.
+  - **The "No settings file at C:\ProgramData\SDI\daily_sales.json" seen at James's first Build:** every step (settings, mapping, inputs, build) now passes the same settings file explicitly. If it shows again, check `Test-Path C:\ProgramData\SDI\daily_sales.json` and `DAILY_SALES_CONFIG` in the portal's `.env`.

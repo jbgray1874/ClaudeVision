@@ -734,6 +734,78 @@ def load_conf(path=None):
 ENV_LABEL = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
 
 
+# ---------------------------------------------------------------------------------------------- Finance's inputs
+# 1 Dec (James: "build the finance inputs section"): the figures no system holds - rebates, forecast, budget - typed
+# on the page by Finance instead of taken from the spreadsheet each time. Every change is logged (who, when, old, new).
+INPUT_KINDS = ("rebates", "forecast")
+
+
+def input_months(today=None, ahead=3):
+    """The months the report reads them for: the reporting month and the months ahead."""
+    y, m = report_month(today or dt.date.today())
+    return [f"{yy:04d}-{mm:02d}" for yy, mm in (add_months(y, m, k) for k in range(0, ahead + 1))]
+
+
+def inputs_view(conf, today=None):
+    months = input_months(today)
+    lines = [ln["label"] for ln in conf.get("lines", [])]
+    pick = lambda kind: {mo: {l: (conf.get(kind) or {}).get(mo, {}).get(l) for l in lines} for mo in months}
+    y = int(months[0][:4])
+    return dict(ok=True, month=label_of(*report_month(today or dt.date.today())), months=months,
+                month_labels={mo: label_of(int(mo[:4]), int(mo[5:])) for mo in months}, lines=lines,
+                rebates=pick("rebates"), forecast=pick("forecast"), budget_fy=conf.get("budget_fy"),
+                budget_year=conf.get("budget_year") or y, log=(conf.get("input_log") or [])[-40:][::-1])
+
+
+def set_inputs(conf, change, today=None):
+    """change: {by, rebates: {month: {line: value or None}}, forecast: {...}, budget_fy}. Only the report's lines and
+    months the page shows; a blank clears the figure. Returns the number of figures changed."""
+    by = str(change.get("by") or "").strip()[:60]
+    if not by:
+        raise ValueError("Type your name, so the change log says who changed it")
+    lines, months = {ln["label"] for ln in conf.get("lines", [])}, set(input_months(today))
+    at = dt.datetime.now().isoformat(timespec="seconds")
+    log, n = conf.setdefault("input_log", []), 0
+    for kind in INPUT_KINDS:
+        for mo, vals in (change.get(kind) or {}).items():
+            if mo not in months:
+                raise ValueError(f"{mo} isn't one of the months the report uses ({', '.join(sorted(months))})")
+            for line, v in (vals or {}).items():
+                if line not in lines:
+                    raise ValueError(f"'{line}' isn't one of the report lines")
+                new = None if v in (None, "") else round(float(str(v).replace(",", "").replace("£", "")), 2)
+                old = (conf.get(kind) or {}).get(mo, {}).get(line)
+                if (old in (None, "") and new is None) or (old not in (None, "") and new is not None
+                                                          and abs(num(old) - new) < 0.005):
+                    continue
+                book = conf.setdefault(kind, {}).setdefault(mo, {})
+                if new is None:
+                    book.pop(line, None)
+                else:
+                    book[line] = new
+                log.append(dict(at=at, by=by, what=kind, month=mo, line=line, old=old, new=new))
+                n += 1
+    if change.get("budget_fy") not in (None, ""):
+        new = round(float(str(change["budget_fy"]).replace(",", "").replace("£", "")), 2)
+        if abs(num(conf.get("budget_fy")) - new) >= 0.005:
+            year = int(sorted(months)[0][:4])
+            log.append(dict(at=at, by=by, what="budget", month=str(year), line="(the year)", old=conf.get("budget_fy"),
+                            new=new))
+            conf["budget_fy"], conf["budget_year"] = new, year
+            n += 1
+    del log[:-2000]
+    return n
+
+
+def write_conf(conf, path=None):
+    p = Path(path) if path else CONFIG
+    p.parent.mkdir(parents=True, exist_ok=True)
+    t = p.with_suffix(".tmp")
+    t.write_text(json.dumps(conf, indent=1), encoding="utf-8")
+    os.replace(t, p)
+    return p
+
+
 def x3_day(env):
     """The newest day's X3 pull for an environment (the Live Orders exports: x3_api.exports_root) that has the sales
     order lines - or None."""
@@ -816,6 +888,11 @@ def main(argv=None):
     x.add_argument("--register", help="legacy_numbers.csv (Access -> X3 numbers)")
     x.add_argument("--config")
     x.add_argument("--pull", action="store_true", help="first pull Sage X3's invoices and deliveries (read-only)")
+    ip = sp.add_parser("inputs", help="Finance's inputs (rebates, forecast, budget) for the months the report uses")
+    ip.add_argument("--config")
+    si = sp.add_parser("set-inputs", help="save Finance's inputs from a JSON file {by, rebates, forecast, budget_fy}")
+    si.add_argument("change")
+    si.add_argument("--config")
     st = sp.add_parser("status", help="settings, connections and the register - counts only")
     st.add_argument("--config")
     st.add_argument("--register")
@@ -850,6 +927,28 @@ def main(argv=None):
         say(res, f"Settings written to {out}: {res['lines']} report lines, {res['forecast_months']} months of "
                  f"forecast, {res['rebate_months']} of rebates, {res['history_months']} closed months. FINANCE ONLY - "
                  f"keep it out of git, Jira and email.")
+        return 0
+    if a_.cmd in ("inputs", "set-inputs"):
+        p = Path(a_.config) if a_.config else CONFIG
+        if not p.exists():
+            say(dict(ok=False, error="The report has no settings yet: take them from today's spreadsheet once (step 1)"),
+                f"No settings file at {p}")
+            return 1
+        conf = json.loads(p.read_text(encoding="utf-8"))
+        if a_.cmd == "set-inputs":
+            try:
+                n = set_inputs(conf, json.loads(Path(a_.change).read_text(encoding="utf-8")))
+            except (ValueError, TypeError) as e:
+                say(dict(ok=False, error=str(e)), f"Not saved: {e}")
+                return 1
+            if n:
+                write_conf(conf, p)
+            res = inputs_view(conf)
+            res["changed"] = n
+            say(res, f"{n} figure(s) changed in {p}")
+            return 0
+        v = inputs_view(conf)
+        say(v, json.dumps(v, indent=1, default=str))
         return 0
     if a_.cmd == "labels":
         p = Path(a_.config) if a_.config else CONFIG

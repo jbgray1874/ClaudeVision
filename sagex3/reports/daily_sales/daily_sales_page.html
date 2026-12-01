@@ -58,6 +58,8 @@ th{position:sticky;top:0;background:#282928;color:var(--y);font-weight:600;font-
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.sum td{font-weight:800;background:var(--soft)}tr.sub2 td{color:var(--muted);font-style:italic}
 .neg{color:var(--r)}
+.ig td input{width:120px;text-align:right;padding:4px 7px;font-variant-numeric:tabular-nums}.ig td input.dirty{border-color:var(--y);background:var(--ab)}
+.ihead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end}.ihead .who{max-width:240px}
 .muted{color:var(--muted)}.hide{display:none!important}.err{color:var(--r);font-weight:600}.ok{color:var(--g);font-weight:700}
 .ghost{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;font-weight:700;padding:8px 14px;border-radius:8px}.ghost:hover{border-color:var(--y)}
 .ghost+.ghost{margin-left:8px}
@@ -129,6 +131,9 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
     <tr><td>Report lines (account managers)</td><td>Each Sage X3 customer's line, from the account manager mapping - until Sage X3 holds the sales rep and report line on the customer itself.</td></tr>
     <tr><td>Forecast, rebates, budget, closed months</td><td>Finance's own figures, taken from the spreadsheet into the private settings.</td></tr>
     <tr><td>Old Access numbers</td><td>The register built from the migration files after the go-live load. It doesn't read Access.</td></tr></table>
+  <h3>Finance inputs - rebates, forecast, budget</h3>
+  <p>Some figures are in no system: Finance decides them. Type them in <b>✏️ Finance inputs</b>: the <b>estimated rebates</b> and the <b>forecast</b> per report line for the reporting month and the three months ahead, and the year's <b>budget</b>. Type your name first; <b>Save changes</b> keeps them, and the <b>Changes</b> tab shows who changed what and when, with the old and new figure. The next <b>Build</b> uses them. The spreadsheet is only needed once, to bring in the report lines and today's figures (and the closed months).</p>
+  <p><b>The daily routine:</b> open the page (passcode), update the rebates if they've changed, press <b>Build</b>, look through it, <b>⬇ Download workbook</b> if you want it in Excel.</p>
   <h3>How the Summary is worked out</h3>
   <p>One row per <b>report line</b> (an account manager, or a key account under one). Each figure adds up the rows whose <b>Account Manager</b> label matches that line - capitals or not, and a label ending in * takes every label starting that way, exactly as the spreadsheet's SUMIFS do. The <b>reporting month</b> is this month from its first working day (Monday to Friday), otherwise last month.</p>
   <table><tr><th>Column</th><th>How it is worked out</th></tr>
@@ -190,6 +195,13 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
       <div class="tbl" style="max-height:330px"><table id="rlist"></table></div>
     </section>
   </div>
+  <section class="card" id="inputs">
+    <div class="ihead"><div><h2>✏️ Finance inputs</h2><p class="note">The figures no system holds - estimated rebates, forecast and the year's budget. Finance types them here; the next <b>Build</b> uses them. Every change is logged: who, when, the old and the new figure.</p></div>
+      <div class="who"><label for="inby">Your name (for the change log)</label><input id="inby" maxlength="60" placeholder="e.g. Charlotte"></div></div>
+    <nav class="tabs" id="itabs"><button data-i="rebates" class="on">Estimated rebates</button><button data-i="forecast">Forecast</button><button data-i="budget">Budget</button><button data-i="log">Changes</button></nav>
+    <div id="iview"><p class="muted">Reading…</p></div>
+    <div class="btnrow"><button class="y" id="isave">Save changes</button><button id="iundo">Undo unsaved changes</button><span id="imsg" class="muted"></span></div>
+  </section>
   <section class="card hide" id="result">
     <div id="rban"></div>
     <div class="tiles" id="heads"></div>
@@ -217,7 +229,7 @@ const monthName=k=>{const m=String(k).match(/^(\d{4})-(\d\d)$/);return m?['JAN',
 
 // ------------------------------------------------ the lock
 function lock(msg){fin='';try{sessionStorage.removeItem('sdiFin')}catch(e){}$('#app').classList.add('hide');$('#lockcard').classList.remove('hide');$('#lockbtn').classList.add('hide');$('#lockmsg').textContent=msg||'';$('#pass').value='';$('#pass').focus()}
-function opened(){$('#lockcard').classList.add('hide');$('#app').classList.remove('hide');$('#lockbtn').classList.remove('hide');loadStatus();loadReports()}
+function opened(){$('#lockcard').classList.add('hide');$('#app').classList.remove('hide');$('#lockbtn').classList.remove('hide');loadStatus();loadReports();loadInputs()}
 function unlock(){const p=$('#pass').value;if(!p)return;$('#unlock').disabled=true;$('#lockmsg').textContent='';
   api('/unlock',{method:'POST'},p).then(()=>{fin=p;try{sessionStorage.setItem('sdiFin',p)}catch(e){}opened()}).catch(e=>{$('#lockmsg').textContent=e.message}).finally(()=>{$('#unlock').disabled=false})}
 $('#unlock').onclick=unlock;$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});
@@ -261,7 +273,7 @@ function check(f){if(!/\.(xlsx|xlsm)$/i.test(f.name)){$('#chk').innerHTML='<p cl
       (d.length?`<div class="tbl" style="max-height:240px"><table><tr><th>Figure</th><th class="n">Rebuild</th><th class="n">Spreadsheet</th><th class="n">Difference</th></tr>${d.map(x=>`<tr><td>${esc(x.where)}</td><td class="n">${gbp(x.ours)}</td><td class="n">${gbp(x.spreadsheet)}</td><td class="n">${gbp(x.difference)}</td></tr>`).join('')}</table></div>`:'')+
       `<p class="note" style="margin-top:8px">${esc(c.note||'')}</p><div class="btnrow"><button class="fast" id="takeset">Take its forecast, rebates and budget</button></div><div id="setmsg"></div>`;
     $('#takeset').onclick=()=>{if(!confirm('Take the report lines, forecast, rebates, budget and closed months from this spreadsheet into the report\'s settings? Months it doesn\'t have are kept.'))return;
-      $('#takeset').disabled=true;api('/settings?upload='+encodeURIComponent(UP),{method:'POST'}).then(s=>{$('#setmsg').innerHTML=`<p class="ok">Settings taken: ${s.lines} report lines, forecast ${s.forecast_months} months, rebates ${s.rebate_months}, closed months ${s.history_months}.</p>`;loadStatus()}).catch(e=>{if(!guard(e))$('#setmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}).finally(()=>{$('#takeset').disabled=false})}
+      $('#takeset').disabled=true;api('/settings?upload='+encodeURIComponent(UP),{method:'POST'}).then(s=>{$('#setmsg').innerHTML=`<p class="ok">Settings taken: ${s.lines} report lines, forecast ${s.forecast_months} months, rebates ${s.rebate_months}, closed months ${s.history_months}.</p>`;loadStatus();loadInputs()}).catch(e=>{if(!guard(e))$('#setmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}).finally(()=>{$('#takeset').disabled=false})}
   }).catch(e=>{if(!guard(e))$('#chk').innerHTML=`<p class="err">${esc(e.message)}</p>`})}
 
 // ------------------------------------------------ 2. build
@@ -277,6 +289,43 @@ $('#mapfile').onchange=()=>{const f=$('#mapfile').files[0];$('#mapfile').value='
     .then(m=>{$('#mapmsg').innerHTML=`<span class="ok">Report lines taken for ${m.customers.toLocaleString('en-GB')} Sage X3 customers (${m.lines} account manager labels).</span>`;$('#st1').classList.add('done');loadStatus()})
     .catch(e=>{if(!guard(e))$('#mapmsg').innerHTML=`<span class="err">${esc(e.message)}</span>`})};
 $('#buildbtn').onclick=()=>build(SRC);
+
+// ------------------------------------------------ Finance inputs (1 Dec): rebates, forecast, budget - typed here
+let IN=null,itab='rebates';
+const fmtN=v=>v==null||v===''?'':Number(v).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const parseN=t=>{const x=String(t||'').replace(/[£,\s]/g,'');if(x==='')return null;const n=Number(x);return isFinite(n)?n:NaN};
+try{$('#inby').value=localStorage.getItem('dsBy')||''}catch(e){}
+$('#inby').addEventListener('change',()=>{try{localStorage.setItem('dsBy',$('#inby').value.trim())}catch(e){}});
+function loadInputs(){return api('/inputs').then(d=>{IN=d;showInputs()}).catch(e=>{if(!guard(e)){IN=null;
+  $('#iview').innerHTML=`<p class="muted">${esc(e.message)}</p>`;$('#isave').disabled=true}})}
+function showInputs(){const v=$('#iview'),d=IN;if(!d)return;$('#isave').disabled=false;
+  $$('#itabs button').forEach(b=>b.classList.toggle('on',b.dataset.i===itab));
+  if(itab==='budget'){v.innerHTML=`<p class="note">The year's sales budget - the headline's <b>Loaded Vs Budget FY</b> compares with it.</p>
+      <div class="tbl ig" style="max-width:420px"><table><tr><th>Year</th><th class="n">Budget (£)</th></tr><tr><td>${esc(d.budget_year)}</td>
+      <td class="n"><input data-k="budget" data-o="${d.budget_fy??''}" value="${fmtN(d.budget_fy)}" inputmode="decimal"></td></tr></table></div>`;return}
+  if(itab==='log'){const L=d.log||[];v.innerHTML=L.length?`<div class="tbl" style="max-height:380px"><table><tr><th>When</th><th>Who</th><th>What</th><th>Month</th><th>Line</th><th class="n">Was</th><th class="n">Now</th></tr>${L.map(x=>`<tr><td>${esc(when(x.at))}</td><td>${esc(x.by)}</td><td>${esc(x.what)}</td><td>${esc(x.month)}</td><td>${esc(x.line)}</td><td class="n">${fmtN(x.old)}</td><td class="n">${fmtN(x.new)}</td></tr>`).join('')}</table></div>`:'<p class="muted">No changes typed here yet.</p>';return}
+  const k=itab,M=d.months;
+  v.innerHTML=`<p class="note">${k==='rebates'?'Estimated customer rebates, per report line and month (finance only). Total sales = invoiced less these; AM gross = invoiced plus these.':'The sales forecast, per report line and month - the Summary\'s Forecast (frozen) column and the months ahead.'} ${esc(d.month)} is the reporting month. Blank = none.</p>
+    <div class="tbl ig"><table><tr><th>Report line</th>${M.map(m=>`<th class="n">${esc(d.month_labels[m])}</th>`).join('')}</tr>
+    ${d.lines.map(l=>`<tr><td>${esc(l)}</td>${M.map(m=>{const o=(d[k][m]||{})[l];return `<td class="n"><input data-k="${k}" data-m="${m}" data-l="${esc(l)}" data-o="${o??''}" value="${fmtN(o)}" inputmode="decimal"></td>`}).join('')}</tr>`).join('')}
+    <tr class="sum"><td>Total</td>${M.map(m=>`<td class="n" data-tot="${m}">${fmtN(d.lines.reduce((a,l)=>a+(+((d[k][m]||{})[l])||0),0))}</td>`).join('')}</tr></table></div>`}
+$('#iview').addEventListener('input',e=>{const x=e.target.closest('input[data-k]');if(!x)return;const n=parseN(x.value),o=x.dataset.o===''?null:Number(x.dataset.o);
+  x.classList.toggle('dirty',!(n===o||(n!=null&&o!=null&&Math.abs(n-o)<0.005)));x.style.borderColor=Number.isNaN(n)?'var(--r)':'';
+  if(x.dataset.m){const m=x.dataset.m,t=$$(`#iview input[data-m="${m}"]`).reduce((a,i)=>a+(parseN(i.value)||0),0);const c=$(`#iview td[data-tot="${m}"]`);if(c)c.textContent=fmtN(t)}});
+$('#iview').addEventListener('blur',e=>{const x=e.target.closest&&e.target.closest('input[data-k]');if(x){const n=parseN(x.value);if(n!=null&&!Number.isNaN(n))x.value=fmtN(n)}},true);
+$('#itabs').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;
+  if($$('#iview input.dirty').length&&!confirm('You have unsaved changes on this tab. Leave them?'))return;itab=b.dataset.i;showInputs()});
+$('#iundo').onclick=()=>{showInputs();$('#imsg').textContent=''};
+$('#isave').onclick=()=>{const by=$('#inby').value.trim(),D=$$('#iview input.dirty');
+  if(!D.length){$('#imsg').textContent='Nothing changed.';return}
+  if(!by){$('#imsg').innerHTML='<span class="err">Type your name first - the change log records who changed what.</span>';$('#inby').focus();return}
+  if(D.some(x=>Number.isNaN(parseN(x.value)))){$('#imsg').innerHTML='<span class="err">A figure isn\'t a number (red box).</span>';return}
+  const body={by};for(const x of D){const n=parseN(x.value);if(x.dataset.k==='budget'){body.budget_fy=n;continue}
+    ((body[x.dataset.k]=body[x.dataset.k]||{})[x.dataset.m]=body[x.dataset.k][x.dataset.m]||{})[x.dataset.l]=n}
+  $('#isave').disabled=true;$('#imsg').innerHTML='<span class="spin"></span> Saving…';
+  api('/inputs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(d=>{IN=d;showInputs();
+    $('#imsg').innerHTML=`<span class="ok">Saved: ${d.changed} figure${d.changed==1?'':'s'} changed. Press Build to see them in the report.</span>`;loadStatus()})
+    .catch(e=>{if(!guard(e))$('#imsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}).finally(()=>{$('#isave').disabled=false})};
 
 // ------------------------------------------------ 3. the report
 function show(j){R=j;tab='sum';$$('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='sum'));$('#result').classList.remove('hide');$('#st3').classList.add('done');markList();
