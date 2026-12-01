@@ -505,10 +505,13 @@ LEAN = {
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order
 #    shows red - We are SDI, 23 Nov: 17 red, no green)
-#  - so_lines: the customer's order reference and the currency, from the order header (or the line)
+#  - so_lines: the customer's order reference and the currency, from the order header (or the line); and who entered
+#    the order (1 Dec, Rachael: "indicate by initials who has loaded the job") - X3's creation user, its GraphQL name
+#    unconfirmed, so each likely spelling is tried
 OPTIONAL = {
     "stock":    ["product { code }"],
-    "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }"],
+    "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }",
+                 "salesOrder { createUser }", "salesOrder { createUser { code } }", "salesOrder { creationUser }"],
 }
 
 

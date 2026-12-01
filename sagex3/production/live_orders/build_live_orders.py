@@ -52,7 +52,7 @@ WOR = ["grid", "unique", "works_order", "parent_order", "product", "rev", "sales
        "dest_wh", "dest_bin"]
 SOH = ["grid", "SALFCY", "SOHTYP", "SOHNUM", "BPCORD", "ORDDAT", "DEMDLVDAT", "CUSORDREF", "STOFCY", "SHIDAT",
        "BPTNUM", "INVDTAAMT", "CUR", "T71", "SOPLIN", "ITMREF", "ITMDES", "SAU", "QTY", "GROPRI", "T91",
-       "order_no", "access_customer", "order_status", "no_price"]
+       "order_no", "access_customer", "order_status", "no_price", "CREUSR"]       # CREUSR: who entered it (1 Dec)
 POH = ["grid", "POHFCY", "POHNUM", "ORDDAT", "BPSNUM", "CUR", "T71", "POPLIN", "ITMREF", "ITMDES", "PRHFCY", "UOM",
        "QTYUOM", "EXTRCPDAT", "GROPRI", "T91", "order_no", "access_supplier", "supplier_ref", "no_price"]
 SMR = ["grid", "VCRTYP", "VCRNUM", "STOFCY", "IPTDAT", "VCRDES", "TRSCOD", "VCRLIN", "ITMREF", "PCU", "QTYPCU", "STU",
@@ -410,7 +410,8 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
         sug.append(dict(code=code, des=s["ITMDES"] or prods.get(code, {}).get("des", ""), so=s["order_no"],
                         mrp_qty=qty - use, so_qty=qty, due=due, start=(due - dt.timedelta(days=lead_days)) if due else None,
                         bom=code in boms, route=bool(rt), account=s["BPCORD"], ordered=day(s["ORDDAT"]),
-                        families=sorted({family(o[1]) for o in rt if family(o[1])}), drawing=drawing_of(code)))
+                        families=sorted({family(o[1]) for o in rt if family(o[1])}), drawing=drawing_of(code),
+                        by=s.get("CREUSR", "")))
 
     # exploded BOMs, all levels
     costs = read_costs(costs_path) if costs_path else None
@@ -647,7 +648,7 @@ def write_html(path, meta, wos, wc_cols, wcnames, load, sug, compare, po_sug=Non
                 sug=[[s["code"], s["des"], s["so"], s["mrp_qty"], s["due"].isoformat() if s["due"] else "", s["bom"], s["route"],
                       s["account"], s["start"].isoformat() if s["start"] else "", [f[:1] for f in s["families"]],
                       s["so_qty"], s["drawing"], s["ordered"].isoformat() if s.get("ordered") else "",
-                      s.get("comment", "")] for s in sug],
+                      s.get("comment", ""), s.get("by", "")] for s in sug],
                 # PO Suggestions (26 Nov): dates as ISO text, works orders listed
                 pos=[{**s, "needed_by": s["needed_by"].isoformat() if s["needed_by"] else "",
                       "order_by": s["order_by"].isoformat() if s["order_by"] else "",

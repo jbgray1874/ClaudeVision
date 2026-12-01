@@ -227,6 +227,16 @@
         "Customer order ref",
         "Customer reference"
       ],
+      "CREUSR": [
+        "salesOrder.createUser.code",
+        "salesOrder.createUser",
+        "salesOrder.creationUser",
+        "createUser.code",
+        "createUser",
+        "CREUSR",
+        "Created by",
+        "Creation user"
+      ],
       "STOFCY": [
         "shippingSite.code",
         "STOFCY",
