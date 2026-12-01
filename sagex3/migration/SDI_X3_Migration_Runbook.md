@@ -6204,12 +6204,12 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - **The uploaded `Account_manager_mapping.xlsx`** is our 15:27 workbook, edited:
     - an "Account managers" column, **New Ones**: 14 new account manager / report-line names;
     - 144 customers given one of them in "X3 sales rep - override" (98 of them trading).
-    - **Mostly renamed:** M&S → "Marks and Spencer - Andy Morrans/Daniella Ward" (52), TTI/Ryobi → "TTI - Nick Hedge" (29), Other N. Hedge → "Other Accounts - Nick Hedge" (20), Tesco (17), Boots → "Boots (UK, Sigma, BOPs)" (7), Impact Food (6), TPS → "The Perfume Shop" (1).
+    - **Mostly renamed:** seven existing key accounts keep their customers under new line names (52, 29, 20, 17, 7, 6 and 1 customers). One line now names two people.
     - **Really new:**
-      - "Fanatics - Ian Wright and Dan Jarvis" (4 customers, from OTHER - UNASSIGNED);
-      - FMCG split between two people: Stacey (8) and Kassie (none yet);
-      - "Luxury - Izzie Rudd", "Beauty - Chloe Freer", "Other Accounts - Andy" and "Other Accounts - Nick Garrish", not given to any customer yet.
-    - **Not done yet:** 213 trading customers, mostly ACCOUNTS - C. FREER 45, ACCOUNTS - I.RUDD 35, FMCG 30, OTHER - N. GARRISH 28, OTHER - UNASSIGNED 28, BOOTS 20, ANDY BAXTER 10, EXCLUDE 9.
+      - a new key account with two people (4 customers, from OTHER - UNASSIGNED);
+      - FMCG split between two people (8 customers and none yet);
+      - two new key-account lines for the Accounts people, and two new "Other Accounts" lines, not given to any customer yet.
+    - **Not done yet:** 213 trading customers, mostly under the Accounts labels (90), FMCG (30), Other (56), one retail key account (20) and EXCLUDE (9).
     - These are the lines X3 should carry (sales rep + statistical group) and Daily Sales should add up by, once complete. Finance's report lines (13 today) would change to match.
   - **X3 fields, second list (`x3_fields2.txt`):**
     - customer: name `companyName1`, **EORI `economicOperatorRegistrationAndIdNumber`**, VAT `europeanUnionVatNumber` / `vatNumber`;
