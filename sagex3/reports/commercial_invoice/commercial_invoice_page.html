@@ -87,7 +87,7 @@ tr.sum td{font-weight:800;background:var(--soft)}
       <p class="note">One per line, or separated by commas. A range: <b>40015360-40015365</b>.</p>
       <textarea id="picks" rows="5" placeholder="40015356&#10;40015360-40015365"></textarea>
       <div class="chips" id="chips"></div>
-      <div class="f2"><div><label for="src">Read from</label><select id="src"><option value="x3">Sage X3</option><option value="demo">Demo (made-up lines)</option></select></div>
+      <div class="f2"><div><label for="src">Read from</label><select id="src"><option value="x3">Sage X3 - We are SDI (test)</option><option value="demo">Demo (made-up lines)</option></select></div>
         <div style="align-self:end"><button class="y" id="find" style="width:100%">Find the lines</button></div></div>
       <p class="note" id="srcnote" style="margin-top:8px"></p>
       <div id="findmsg"></div>
@@ -153,10 +153,14 @@ const HDR=['invoice_no','collection_date','raised_by','pallets','pallet_kg','shi
 let S=null,L=[],FOUND=null,PICKS=[];
 async function api(p,o={}){const r=await fetch(API+p,{...o,headers:{...(key?{'X-SDI-Key':key}:{}),...(o.body&&typeof o.body==='string'?{'Content-Type':'application/json'}:{}),...(o.headers||{})}});
   if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r}
-function parsePicks(t){const out=new Set(),bad=[];for(const p of String(t||'').split(/[,;\s]+/).filter(Boolean)){const m=p.match(/^(\d{1,12})(?:-|–|to)(\d{1,12})$/)||p.match(/^(\d{1,12})$/);
-  if(!m){bad.push(p);continue}let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];if(b-a>499){bad.push(p+' (over 500)');continue}for(let i=a;i<=b;i++)out.add(i)}return{picks:[...out].sort((x,y)=>x-y),bad}}
+// pick note numbers as text (1 Dec): a range is two plain numbers; anything else of letters, digits and - / _ . is one
+// Sage X3 pick ticket number (X3's format: to confirm with Lee)
+function parsePicks(t){const out=new Set(),bad=[];for(const p of String(t||'').split(/[,;\s]+/).filter(Boolean)){const m=p.match(/^(\d{1,12})(?:-|–|to)(\d{1,12})$/);
+  if(m){let a=+m[1],b=+m[2];if(a>b)[a,b]=[b,a];if(b-a>499){bad.push(p+' (over 500)');continue}for(let i=a;i<=b;i++)out.add(String(i));continue}
+  if(/^[A-Za-z0-9][A-Za-z0-9\-\/_.]{0,29}$/.test(p))out.add(p.toUpperCase());else bad.push(p)}
+  const k=x=>/^\d+$/.test(x);return{picks:[...out].sort((x,y)=>k(x)&&k(y)?x-y:k(x)?-1:k(y)?1:x.localeCompare(y)),bad}}
 function chips(){const {picks,bad}=parsePicks($('#picks').value);PICKS=picks;
-  $('#chips').innerHTML=picks.slice(0,200).map(p=>`<span class="chip${FOUND?(FOUND.includes(p)?' ok':' miss'):''}">${p}</span>`).join('')+(picks.length>200?`<span class="chip">+${picks.length-200} more</span>`:'')+
+  $('#chips').innerHTML=picks.slice(0,200).map(p=>`<span class="chip${FOUND?(FOUND.includes(String(p))?' ok':' miss'):''}">${esc(p)}</span>`).join('')+(picks.length>200?`<span class="chip">+${picks.length-200} more</span>`:'')+
     bad.map(b=>`<span class="chip miss">✕ ${esc(b)}</span>`).join('');
   if(!$('#invoice_no').dataset.typed)$('#invoice_no').value=picks[0]||''}
 $('#picks').addEventListener('input',()=>{FOUND=null;chips()});$('#invoice_no').addEventListener('input',e=>e.target.dataset.typed=1);
@@ -167,19 +171,19 @@ async function loadSettings(){try{S=await (await api('/settings')).json()}catch(
   if(!$('#incoterms').dataset.set){$('#incoterms').value=d.incoterms||'DDP';$('#incoterms').dataset.set=1}
   if(!$('#collection_date').value)$('#collection_date').value=new Date().toISOString().slice(0,10);
   try{const me=localStorage.getItem('ciRaisedBy');if(me&&!$('#raised_by').value)$('#raised_by').value=me}catch(e){}
-  const s=S.sources;$('#srcnote').innerHTML=s.x3?'Reading Sage X3 (read-only).':
+  const s=S.sources;$('#srcnote').innerHTML=s.x3?'Reads Sage X3\'s pick tickets on <b>We are SDI</b> (the test system), read-only. The first Find of the day also reads customers, products and addresses - allow a minute or two.':
     `<span class="err">Sage X3 isn't connected to this screen yet</span>: its pick-ticket / delivery data is being set up (read-only, as Live Orders). Use <b>Demo</b> to try the screen.`;
   if(!s.x3)$('#src').value='demo'}
 function othersView(o){const box=$('#others');if(!o.length){box.innerHTML='';return}
   box.innerHTML=`<div class="note" style="margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">
     <b>This customer has ${o.length} more pick note${o.length==1?'':'s'} picked and not yet invoiced</b> (as today's Access commercial invoice does). Click one to add it, or
     <button class="dk" id="addall" style="padding:3px 10px;margin-left:4px">Add all ${o.length}</button>
-    <div class="chips" style="margin-top:6px">${o.map(x=>`<span class="chip" data-add="${x.pick}" style="cursor:pointer" title="SO ${esc(x.so)}, ${x.lines} line${x.lines==1?'':'s'}, picked ${esc(x.pick_date)}">＋ ${x.pick}</span>`).join('')}</div></div>`;
+    <div class="chips" style="margin-top:6px">${o.map(x=>`<span class="chip" data-add="${esc(x.pick)}" style="cursor:pointer" title="SO ${esc(x.so)}, ${x.lines} line${x.lines==1?'':'s'}, picked ${esc(x.pick_date)}">＋ ${esc(x.pick)}</span>`).join('')}</div></div>`;
   const add=list=>{const t=$('#picks').value.trim();$('#picks').value=(t?t+'\n':'')+list.join('\n');$('#find').click()};
   $('#addall').onclick=()=>add(o.map(x=>x.pick));
   box.querySelectorAll('[data-add]').forEach(c=>c.onclick=()=>add([c.dataset.add]))}
 $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='<p class="err">Type at least one pick note number.</p>';return}
-  $('#find').disabled=true;$('#findmsg').innerHTML='<p class="muted">Reading…</p>';
+  $('#find').disabled=true;$('#findmsg').innerHTML=`<p class="muted">Reading${$('#src').value==='x3'?' Sage X3 (We are SDI)… this can take a minute or two':''}…</p>`;
   try{const d=await (await api('/lines',{method:'POST',body:JSON.stringify({picks:$('#picks').value,source:$('#src').value})})).json();
     // carriage is an order line but not goods: left off (unticked) by default - tick to include (1 Dec)
     const isCarr=l=>/^CARRIAGE\b/i.test(String(l.part||'').trim());
@@ -187,6 +191,9 @@ $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='
     $('#findmsg').innerHTML=`<p class="${d.missing.length?'err':'ok'}">${d.found.length} of ${d.picks.length} pick notes found, ${L.length} lines${d.missing.length?` - not found: ${d.missing.slice(0,12).join(', ')}${d.missing.length>12?'…':''}`:''}.</p>`;
     const f=L[0]||{};if(f.delivery_address)$('#delivery_address').value=f.delivery_address;if(f.invoice_address)$('#invoice_address').value=f.invoice_address;
     const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
+    // the customer's EORI from Sage X3 when nothing was remembered for them (1 Dec)
+    if(!p.eori&&f.eori&&!$('#eori').value.trim())$('#eori').value=f.eori;
+    if((d.notes||[]).length)$('#findmsg').innerHTML+=`<p class="note">${(d.notes||[]).map(esc).join('<br>')}</p>`;
     if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, reason and statement - check them.</p>`;
     if(L.some(isCarr))$('#findmsg').innerHTML+=`<p class="note">Carriage is left off (unticked) - tick it in the lines to include it.</p>`;
     // the customer's default Incoterms (customer record) when nothing was remembered for them

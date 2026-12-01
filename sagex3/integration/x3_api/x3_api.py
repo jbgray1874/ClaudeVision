@@ -485,6 +485,11 @@ NODES = {
     # node - SCRUM-374.
     "customers":            ["x3MasterData", "customer"],
     "products_customs":     ["x3MasterData", "product"],
+    # 1 Dec (x3_fields3.txt): addresses for Commercial Invoices
+    "customer_addresses":     ["x3MasterData", "customerAddress"],
+    "customer_address_lines": ["x3MasterData", "customerAddressAddressLines"],
+    "ship_to_addresses":      ["x3MasterData", "shipToCustomerAddress"],
+    "delivery_address_lines": ["x3Sales", "salesDeliveryShipToCustomerAddressLines"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "stock", "so_lines", "po_lines", "products", "boms", "routes"}
 # Only the fields Live Orders uses (x3_columns.json) - asking for all 159-182 fields with their linked records
@@ -524,7 +529,10 @@ LEAN = {
                             "quantityInSalesUnitInvoiced netPrice lineAmountExcludingTax invoiceDate lineType project { id }",
     "deliveries":           "id shipmentDate deliveryDate soldToCustomer { _id } currency { code } isInvoiced isValidated "
                             "salesInvoice { id } linesAmountExcludingTax linesAmountExcludingTaxInCompanyCurrency "
-                            "salesOrder { id } shippingSite { code }",
+                            "salesOrder { id } shippingSite { code } incoterm { code } shipToCustomerAddress { _id } "
+                            "shipToCustomerPostalCode shipToCustomerCity shipToCustomerCountryName "
+                            "billToCustomerAddress { code } billToCustomerPostalCode billToCustomerCity "
+                            "billToCustomerCountryName",
     "delivery_lines":       "salesDelivery { id } lineNumber salesOrder { id } salesOrderLineNumber soldToCustomer { _id } "
                             "product { code } productDescriptionInUserLanguage shipmentDate quantityInSalesUnitDelivered "
                             "quantityInStockUnitInvoiced salesUnitToStockUnitConversionFactor netPrice salesRep1 { name } "
@@ -540,10 +548,15 @@ LEAN = {
     "customers":            "_id companyName1 shortCompanyName country { code } currency { code } customerCategory { code } "
                             "europeanUnionVatNumber vatNumber economicOperatorRegistrationAndIdNumber isActive",
     "products_customs":     "code localizedDescription1 productWeight weightUnit { code } intrastatCommodity",
+    "customer_addresses":     "customer { _id } code description zipCode city countryName country { code } isDefault",
+    "customer_address_lines": "customer code denormalizedIndex addressLine",
+    "ship_to_addresses":      "customer { _id } shipToAddress { code } incoterm { code } europeanUnionVatNumber isActive",
+    "delivery_address_lines": "id denormalizedIndex addressLine",
 }
 # Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
 ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
-              "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs"}
+              "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs",
+              "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order

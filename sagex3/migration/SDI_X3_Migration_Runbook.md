@@ -6249,3 +6249,27 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - what to try; good to know; tell us.
   - Screenshots are of a demo copy with made-up lines, customers and figures: no real rebates or sales.
   - Email drafted for James to send. Charlotte's OK is needed first, as the report shows rebates (finance only).
+- **1 Dec, ~18:20 – Commercial Invoices reads Sage X3 pick tickets (We are SDI, read-only).** James: "now Lee's commercial invoices from the pick tickets".
+  - **Field names** from `x3_api.py fields` (x3_fields, x3_fields2, x3_fields3); none guessed.
+  - **New data sets:** `customer_addresses`, `customer_address_lines`, `ship_to_addresses`, `delivery_address_lines`. `deliveries` now also carries incoterm and the ship-to / bill-to address fields.
+  - **What each Find pulls:**
+    - always: `pick_tickets`, `pick_ticket_lines`, `deliveries`, `delivery_address_lines`;
+    - the first Find of the day: `customers`, `products_customs`, the address sets (this is the slow one: every product).
+  - **Each line:**
+    - pick ticket line (product, quantity in stock unit, the SO + line it was picked for; cancelled lines left out);
+    - price, currency and customer PO from Live Orders' `so_lines`;
+    - commodity code (`intrastatCommodity`) and weight (`productWeight`, grams to kg) from the product;
+    - materials from Live Orders' routes (M / J / A work centres);
+    - EORI (`economicOperatorRegistrationAndIdNumber`) and VAT from the customer;
+    - Incoterms from the delivery, else the customer's ship-to address;
+    - delivery address from the delivery's own lines + postcode / city / country, else the ship-to address;
+    - invoice address from the customer's default address.
+    - **Country of origin isn't in X3's product data** (SCRUM-374): it shows as missing for Lee to type.
+  - **Other pick tickets offered:** the same customer's, with no delivery or one not yet invoiced.
+  - **Pick numbers are text now.** A range is two plain numbers; anything else (letters, digits, - / _ .) is one X3 pick ticket. X3's format is to confirm with Lee. The screen fills EORI from X3 when nothing is remembered for the customer, and shows the pull notes.
+  - **Tested on made-up pulls:**
+    - prices, PO and currency, materials M+A → METAL, ACRYLIC, grams → kg, EORI / VAT / Incoterms (DDP from the delivery, DAP from ship-to);
+    - both addresses, the cancelled line left out;
+    - other pick tickets offered (the invoiced one and another customer's left out);
+    - the invoice made with the warnings; the screen end to end with no script errors.
+  - **Later:** pulling every pick ticket and product on Find is fine on We are SDI, but after go-live needs X3 filters (only open pick tickets) or the overnight refresh for products.

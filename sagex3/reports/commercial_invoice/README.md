@@ -55,7 +55,7 @@ James: "K:\Logistics\Commercial Invoices - set it up". `ci_store.py` keeps each 
 
 | Source | State |
 |---|---|
-| Sage X3 (read-only, as Live Orders) | **Next.** X3's pick tickets / deliveries, their order lines, the products (commodity code, country of origin, weight) and the customers (addresses, Incoterms, EORI). The X3 data names are to be found with `x3_api.py schema` on the server. The customs details must be in X3 first: SCRUM-374 (MIG-CI). |
+| Sage X3 (read-only, as Live Orders) | **Built 1 Dec, on We are SDI (`CI_X3_ENV`, default uat).** "Find" pulls the pick tickets, their lines, deliveries and delivery address lines fresh, and once a day the customers, products (commodity code, weight), customer addresses and ship-to addresses. Price, currency and customer PO come from Live Orders' sales order lines; materials from Live Orders' routes (M / J / A work centres). EORI and VAT come from the customer; Incoterms from the delivery, else the ship-to address. **Country of origin isn't in X3's product data** (SCRUM-374): it shows as missing. Pick ticket numbers may carry letters (X3's format to confirm with Lee); a range is two plain numbers. |
 | Demo | Made-up lines, to try the screen. Includes a carriage line and two "other pick notes". |
 
 ## Files
