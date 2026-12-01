@@ -6054,3 +6054,10 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - find X3's pick-ticket / delivery data names (`x3_api.py schema delivery pick shipment` on the server, read-only);
     - then build the X3 source, with the same rules (several pick notes; the customer's picked, not-invoiced ones offered; order-currency price; materials from the product).
   - Lee's guide (HTML + PDF) and cover email are reworded for X3, with new screenshots. 162 tracker items.
+- **1 Dec, 13:50 – deployed, and the test scope confirmed (James):** "he will continue to use Access Supply Chain as is until the end of the year. This is a test only against We are SDI, which is exactly what we do with Estimating and Live Orders."
+  - **Checked in the code: Live Orders and Estimate → X3 have no link into Access.**
+    - Live Orders (portal): `run_x3.py --pull api` reads Sage X3 only, SDI Mig or We are SDI (the switch at the top of the page).
+    - Estimate → X3: reads the estimators' spreadsheets (K:\SageEstimates) and loads into the Sage X3 test systems. The estimate sheet still names Access departments, so a fixed list from the migration (`work_centres.csv`) gives the X3 work centre, and part codes are put into X3's format. Nothing connects to Access.
+    - Left over, not in the portal: the first Live Orders tool (`production/live_orders/live_orders_app.py`, "Refresh from Access") and the Access proof build of Daily Sales (being rebuilt on X3).
+  - **Commercial Invoices will be tested on We are SDI**, as Live Orders and Estimate are. Lee keeps making commercial invoices in Access until year end. The guide says so ("Nothing changes for you yet"), rebuilt HTML + PDF.
+  - **Schema search failed:** "No settings yet". The X3 settings are in `C:\ProgramData\SDI\x3_api.json` (the portal's, via `X3_API_CONFIG` in its `.env`), not in the administrator's own folder. In the PowerShell window, set `$env:X3_API_CONFIG = "C:\ProgramData\SDI\x3_api.json"` first (that window only), then run the schema search. The settings file is not copied or shown.

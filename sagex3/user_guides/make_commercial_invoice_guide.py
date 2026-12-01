@@ -43,9 +43,10 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <main class="w">
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen, with <b>Demo</b> (made-up) lines: pick notes, shipment details, checks, print / PDF, Excel, invoices made.</div>
-<div class="next"><span class="t">Next</span>Real pick tickets and deliveries from <b>Sage X3</b>, read the same way Live Orders reads Sage X3. First on the Sage X3 test system.</div>
-<div class="later"><span class="t">From go-live</span>Your commercial invoices made from Sage X3, with several pick notes on one invoice.</div></div>
-<p class="muted" style="margin:10px 0 0">The screen reads Sage X3 and never changes it. It only writes the invoice and its Excel copy. It works the way today's Access commercial invoice does, so nothing about the invoice itself should feel new.</p></section>
+<div class="next"><span class="t">Next</span>Real pick tickets and deliveries from <b>We are SDI</b>, the Sage X3 test system, read the same way Live Orders and Estimating use it.</div>
+<div class="later"><span class="t">From go-live (4 January)</span>Your commercial invoices made from live Sage X3, with several pick notes on one invoice.</div></div>
+<p style="margin:10px 0 0"><b>Nothing changes for you yet:</b> keep making commercial invoices in Access as normal until the end of the year. This screen is for testing only and has no link to Access.</p>
+<p class="muted" style="margin:6px 0 0">The screen reads Sage X3 and never changes it. It only writes the invoice and its Excel copy. It works the way today's Access commercial invoice does, so nothing about the invoice itself should feel new.</p></section>
 <section class="card"><h2>At a glance</h2>
 <p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Commercial Invoices</b> (in the menu, under Estimate → X3).</p>
 <div class="glance">
