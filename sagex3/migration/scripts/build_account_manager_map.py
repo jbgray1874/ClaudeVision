@@ -90,6 +90,7 @@ def main():
     crm_name = pick(cols, r"^(AC_?)?(CUS(TOMER)?_?)?NAME$", r"ACC(OUNT)?_?NAME", r"NAME")
     crm_mgr = pick(cols, r"^SalesAnalysisName$", r"MANAGER", r"ANALYSIS", r"(^|_)REP($|_)", r"SALES_?PERSON")
     crm_assigned = pick(cols, r"^AssignedToName$", r"ASSIGNED")
+    crm_sort2 = pick(cols, r"^UserSort2$")
     crm_status = pick(cols, r"^(AC_?)?STATUS$", r"^OnStop$")
     if g.get("CRM") and not crm_code:
         raise SystemExit("STOP: can't tell which CRM column is the customer code. Columns: " + ", ".join(cols))
@@ -130,6 +131,16 @@ def main():
         else:
             x["open"] += n
 
+    if crm:                      # which CRM column holds the account manager: the one that agrees most with the labels
+        sales = {c: {k.lower() for k in v} for c, v in lab.items()}
+        best, best_n = None, 0
+        for col in cols:
+            n = sum(1 for c, rec in crm.items() if (rec.get(col) or "").strip().lower() in sales.get(c, set()))
+            if n > best_n:
+                best, best_n = col, n
+        if best and best_n >= max(10, len(crm) // 5):
+            crm_mgr = best
+
     def main_label(code):
         ls = lab.get(code, {})
         if not ls:
@@ -146,7 +157,8 @@ def main():
         inv24 = sum(v["inv24"] for v in ls.values())
         rows.append(dict(code=c, name=(rec.get(crm_name, "") if crm_name else "") or names.get(c, ""), x3=xref.get(c, ""),
                          crm_mgr=(rec.get(crm_mgr, "") if crm_mgr else "").strip(), label=label,
-                         assigned=(rec.get(crm_assigned, "") if crm_assigned else "").strip(),
+                         assigned=" / ".join(x for x in ((rec.get(crm_assigned, "") if crm_assigned else "").strip(),
+                                                         (rec.get(crm_sort2, "") if crm_sort2 else "").strip()) if x),
                          others="; ".join(others), inv=sum(v["inv"] for v in ls.values()), inv24=inv24,
                          last=max((v["last"] for v in ls.values()), default=""),
                          open=sum(v["open"] for v in ls.values()),
@@ -209,7 +221,7 @@ def main():
     cu = sheet(wb, "Customers",
                ["Access code", "Customer", "X3 code", "CRM account manager", "Sales label (Daily Sales report)",
                 "Other labels seen", "Invoice lines, 24 months", "Last invoice", "Open order lines", "CRM status",
-                "X3 sales rep (from Account managers)", "X3 sales rep - override", "Notes", "CRM assigned to"],
+                "X3 sales rep (from Account managers)", "X3 sales rep - override", "Notes", "CRM assigned"],
                [12, 36, 12, 26, 26, 26, 11, 11, 10, 12, 18, 16, 30, 20],
                [[r["code"], r["name"], r["x3"], r["crm_mgr"], r["label"], r["others"], r["inv24"], r["last"], r["open"],
                  r["status"], "", "", "", r["assigned"]] for r in rows],
@@ -270,13 +282,33 @@ def main():
         if len(ls) > 1:
             qs.append([pe.title(), f"On {len(ls)} report lines: {', '.join(sorted(ls))}",
                        "One X3 sales rep for the person, with the report line kept separately - right?"])
-    nolabel = sum(1 for r in rows if not r["label"] and not r["crm_mgr"] and (r["inv24"] or r["open"]))
-    nox3 = sum(1 for r in rows if (r["inv24"] or r["open"]) and not r["x3"])
+    gone = lambda r: bool(crm) and r["code"] not in crm and not r["name"]      # invoiced, but no longer a customer record
+    nolabel = [r for r in rows if not r["label"] and not r["crm_mgr"] and (r["inv24"] or r["open"])]
+    nox3 = [r for r in rows if (r["inv24"] or r["open"]) and not r["x3"]]
     if nolabel:
-        qs.append(["(see Checks)", f"{pl(nolabel, 'customer')} trading with no account manager in Access", "Which account manager / report line?"])
+        ng = sum(1 for r in nolabel if gone(r))
+        qs.append(["(see Checks)", f"{pl(len(nolabel), 'customer')} trading with no account manager in Access"
+                   + (f" - {'all' if ng == len(nolabel) else ng} no longer in Access's customer list (no name either; "
+                      f"last invoiced {max(r['last'] for r in nolabel)})" if ng else ""),
+                   "Which account manager / report line? (if they're gone for good, none needed)"])
     if nox3:
-        qs.append(["(see Checks)", f"{pl(nox3, 'customer')} trading in the last 24 months with no X3 code",
-                   "Should they be in X3? (they are not in the migration's customer list)"])
+        ng = sum(1 for r in nox3 if gone(r))
+        qs.append(["(see Checks)", f"{pl(len(nox3), 'customer')} trading in the last 24 months with no X3 code"
+                   + (f" ({ng} of them no longer in Access's customer list)" if ng else ""),
+                   "Should the others be in X3? (they are not in the migration's customer list)"])
+    if crm:
+        idle = [r for r in rows if r["code"] in crm and not (r["inv"] or r["open"])]
+        if idle:
+            qs.append(["CRM only", f"{pl(len(idle), 'customer')} in the CRM with no sales at all in the sales views; "
+                       f"{sum(1 for r in idle if r['x3'])} of them are in the X3 cross-reference",
+                       "Nothing to decide for the report - for information (they keep their CRM label in the workbook)"])
+    if crm_sort2:
+        vals = Counter((crm[c].get(crm_sort2) or "").strip() for c in crm) - Counter({"": 10 ** 9})
+        if vals:
+            qs.append([f"CRM {crm_sort2}", "The CRM also marks each customer: "
+                       + ", ".join(f"{k} ({v})" for k, v in vals.most_common()),
+                       "Is this the 'Assigned' on your reports, and does it need carrying to X3? Are the odd spellings "
+                       "the same as NON-ASSIGNED?"])
     if nocode["inv"] or nocode["open"]:
         qs.append(["(no customer code)", f"{pl(nocode['inv'], 'invoice line')} ({nocode['inv24']:,} in 24 months) and "
                    f"{pl(nocode['open'], 'open order line')} have no customer code in the sales views; labels on them: "
@@ -292,10 +324,12 @@ def main():
         if r["others24"]:
             chk.append([r["code"], r["name"], "more than one sales label in the last 24 months",
                         f"main: {r['label']}; also: {'; '.join(r['others24'])}"])
+        why = (f"no longer in Access's customer list; last invoiced {r['last']}" if crm and r["code"] not in crm
+               and not r["name"] else "")
         if (r["inv24"] or r["open"]) and not r["x3"]:
-            chk.append([r["code"], r["name"], "trading in the last 24 months but no X3 code in the cross-reference", ""])
+            chk.append([r["code"], r["name"], "trading in the last 24 months but no X3 code in the cross-reference", why])
         if not r["label"] and not r["crm_mgr"] and (r["inv24"] or r["open"]):
-            chk.append([r["code"], r["name"], "trading but no account manager anywhere", ""])
+            chk.append([r["code"], r["name"], "trading but no account manager anywhere", why])
     sheet(wb, "Checks", ["Access code", "Customer", "Check", "Detail"], [12, 36, 52, 60], chk)
     rm = wb.create_sheet("Read me", 0)
     for line in [
@@ -313,7 +347,7 @@ def main():
         "",
         "Where the account manager comes from:",
         (f"  CRM account manager: the CRM account view, column {crm_mgr or '(none found)'}"
-         f" (customer code {crm_code or '-'}, name {crm_name or '-'}, assigned to {crm_assigned or '-'}).")
+         f" (customer code {crm_code or '-'}, name {crm_name or '-'}, assigned {crm_assigned or '-'} / {crm_sort2 or '-'}).")
         if g.get("CRM") else "  CRM account manager: the CRM view was not read this time (see 'Not read' below).",
         "  Sales label: the 'Account Manager' the sales views give the customer's invoices and open orders - the label",
         "  the Daily Sales report adds up by. Where a customer has several, the one on most recent trade is shown.",
@@ -333,7 +367,8 @@ def main():
           f"{len(chk)} checks -> {path}")
     if not any(names.values()) and not crm:
         print("NOTE: no customer names in this extract - re-run the current customer_account_managers.sql for them")
-    print(f"CRM columns used: code={crm_code} name={crm_name} manager={crm_mgr} status={crm_status}")
+    print(f"CRM columns used: code={crm_code} name={crm_name} manager={crm_mgr} status={crm_status} "
+          f"assigned={crm_assigned}/{crm_sort2}")
     for p in problems:
         print("NOT READ:", " / ".join(p))
 

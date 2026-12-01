@@ -6120,3 +6120,17 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - Counts now: 456 customers, 18 labels, 14 report lines, 18 checks.
   - The example in the builder's docstring was a customer name; it's now neutral.
   - **Next:** James re-runs the SQL (names + CRM). Rebuild, then send to Charlotte with the cover email.
+- **1 Dec, 15:27 – account managers, second run (the fixed SQL): the workbook for Charlotte.**
+  - **Read in full:** CRM 1,042 rows (each account appears twice, once without a code: 521 customers), labels, cross-reference.
+  - **The CRM's account manager is in `UserSort1`, not SalesAnalysisName / AssignedToName** (both empty). The builder now picks the CRM column that agrees most with the sales labels, rather than going by its name.
+  - **The CRM and the sales labels agree for all 434 customers that have both** (ignoring capitals). The sales views take the label from the customer record, so there is one source.
+  - **Counts:**
+    - 532 customers: 521 in the CRM with names, plus 11 invoiced codes that are no longer in Access's customer list;
+    - 18 labels; 14 report lines; 14 questions; 18 checks.
+  - **New questions:**
+    - The CRM's `UserSort2` marks each customer ASSIGNED (353), NON-ASSIGNED (136) or EURO (30), with two odd spellings. Is this the reports' "Assigned", and does it go to X3?
+    - 87 CRM customers have no sales at all (11 of them in the X3 cross-reference).
+  - **Checks explained:**
+    - the 5 "trading with no account manager" are all codes no longer in Access's customer list (one invoice each, last June 2025);
+    - of the 13 "trading with no X3 code", 5 are those, and 8 are live customers. These are probably new since the cross-reference was built; `add_new_accounts_to_xref.sql` at the regeneration should give them X3 codes.
+  - The workbook (customer names, not in git) goes to James for Charlotte, with the cover email.
