@@ -74,6 +74,12 @@ CREATE TABLE IF NOT EXISTS master_line (
     id INTEGER PRIMARY KEY AUTOINCREMENT, pid TEXT NOT NULL, period TEXT, amount TEXT, status TEXT,
     cell TEXT, raw TEXT, fill TEXT);
 CREATE INDEX IF NOT EXISTS master_line_pid ON master_line (pid, period);
+CREATE TABLE IF NOT EXISTS email_template (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, to_field TEXT, subject TEXT NOT NULL, body TEXT NOT NULL,
+    retired INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS email_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT, pid TEXT, project TEXT,
+    template TEXT, to_addr TEXT, subject TEXT);
 CREATE TABLE IF NOT EXISTS change_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT, pid TEXT, project TEXT,
     field TEXT NOT NULL, old TEXT, new TEXT);
@@ -81,20 +87,24 @@ CREATE TABLE IF NOT EXISTS change_log (
 VARIATION_STATUSES = ("To price", "Awaiting PO", "Decision needed", "Approved", "Rejected")
 VARIATION_FIELDS = ("pid", "title", "sell_value", "margin_pct", "cpa_impact", "approval_status",
                     "po_ref", "owner", "next_action", "due_date")
-ASSIGNMENT_KINDS = ("account_am", "project_am", "alias", "deputy")
+ASSIGNMENT_KINDS = ("account_am", "project_am", "alias", "deputy", "account_code")
 # Project fields people edit on screen once Monday2Friday is the master: API name -> stored key.
 PROJECT_FIELDS = {
     "name": "name", "account": "account", "segment": "segment", "pm": "pm_raw", "am": "am_raw",
     "stage": "stage", "next_step": "next_step", "contact": "contact", "po_ref": "po_ref",
     "sales_order": "sales_order", "project_code": "project_code", "sell_value": "sell_value",
     "am_todo": "am_todo", "client_todo": "client_todo", "notes": "notes", "hidden": "hidden",
+    "po_status": "po_status", "po_value": "po_value",
 }
 FIELD_LABELS = {
     "name": "Name", "account": "Account", "segment": "Segment", "pm_raw": "PM", "am_raw": "AM",
     "stage": "Stage", "next_step": "Next step", "contact": "Contact", "po_ref": "PO",
     "sales_order": "Sales order", "project_code": "Project code", "sell_value": "Sell value",
     "am_todo": "To do", "client_todo": "Client to do", "notes": "Notes", "hidden": "Hidden from lists",
+    "po_status": "PO status", "po_value": "PO value",
 }
+PO_STATUSES = ("Waiting", "Received")
+MONEY_KEYS = ("sell_value", "po_value")
 _PERIOD = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
@@ -323,8 +333,13 @@ class Workspace:
             v = data[api_name]
             if key == "hidden":
                 out[key] = bool(v)
-            elif key == "sell_value":
+            elif key in MONEY_KEYS:
                 out[key] = str(parse_amount(v)) if v not in (None, "") else None
+            elif key == "po_status":
+                v = str(v or "").strip().title() or None
+                if v and v not in PO_STATUSES:
+                    raise ValueError(f"PO status must be one of {', '.join(PO_STATUSES)}.")
+                out[key] = v
             else:
                 v = str(v).strip() if v is not None else ""
                 out[key] = v or None
@@ -431,6 +446,181 @@ class Workspace:
             self._load_master()
         return self.project_detail(pid)
 
+    def move_forecast(self, pid: str, period: str, to: str, by: str | None, merge: bool = False) -> dict:
+        """Move a month's forecast to another month, keeping its status (a job that slips).
+        If the new month already has a forecast, the two are added together only when merge is set."""
+        self._require_master()
+        if pid not in self.projects:
+            raise KeyError(pid)
+        for x in (period, to):
+            if not _PERIOD.match(x or ""):
+                raise ValueError("The month must look like 2026-04.")
+        if period == to:
+            raise ValueError("Choose a different month to move it to.")
+        at = now()
+        with self._lock:
+            src = [l for l in self.lines if l["pid"] == pid and l["period"] == period and l["amount"] is not None]
+            if not src:
+                raise ValueError(f"There is no forecast in {month_label(period)} to move.")
+            dst = [l for l in self.lines if l["pid"] == pid and l["period"] == to and l["amount"] is not None]
+            if dst and not merge:
+                raise ValueError(f"{month_label(to)} already has a forecast. Move it anyway to add the two together.")
+            moved = sum((l["amount"] for l in src), ZERO)
+            status = src[0]["status"]
+            total = moved + sum((l["amount"] for l in dst), ZERO)
+            steps = [("DELETE FROM master_line WHERE pid = ? AND period IN (?, ?)", (pid, period, to), False),
+                     ("INSERT INTO master_line (pid, period, amount, status, cell, raw, fill) "
+                      "VALUES (?, ?, ?, ?, 'Monday2Friday', ?, 'none')", (pid, to, str(total), status, str(total)), False),
+                     ("UPDATE master_project SET updated_at = ?, updated_by = ? WHERE pid = ?", (at, by, pid), False)]
+            self._log(steps, at, by, pid, self.projects[pid]["name"], f"Forecast moved",
+                      f"£{moved:,.2f} {status or UNCLASSIFIED} in {month_label(period)}",
+                      f"{month_label(to)}" + (f" (now £{total:,.2f})" if dst else ""))
+            self.store.transaction(steps)
+            self._load_master()
+        return self.project_detail(pid)
+
+    # ── Accounts and the team ───────────────────────────────────────────────
+    def account_order(self) -> list[str]:
+        """Group divisions first, in the order the workspace lists them, then every other account A-Z."""
+        groups = getattr(getattr(self.connector, "profile", None), "groups", {}) or {}
+        first = [kid for kids in groups.values() for kid in kids]
+        names = {a["name"] for a in self.result.accounts} | {p["account"] for p in self.projects.values()}
+        rest = (n for n in names if n not in first and n not in groups)      # a group isn't an account of its own
+        return [n for n in first if n in names] + sorted(rest, key=str.lower)
+
+    def add_account(self, name: str, parent: str | None, code: str | None, by: str | None) -> dict:
+        self._require_master()
+        name = (name or "").strip()
+        if not name:
+            raise ValueError("An account needs a name.")
+        if any(a["name"].lower() == name.lower() for a in self.result.accounts):
+            raise ValueError(f"There is already an account called {name}.")
+        parent = (parent or "").strip() or None
+        with self._lock:
+            snap = json.loads(self.store.meta().get("snapshot") or "{}")
+            snap.setdefault("accounts", []).append({"name": name, "parent": parent})
+            steps = [("UPDATE master_meta SET value = ? WHERE key = 'snapshot'", (json.dumps(snap, default=str),), False)]
+            self._log(steps, now(), by, None, None, "account added", None, name + (f" (in {parent})" if parent else ""))
+            self.store.transaction(steps)
+            self._load_master()
+        if code:
+            self.set_assignment("account_code", name, code, by)
+        return self.accounts()
+
+    def team(self) -> list[dict]:
+        return [dict(t) for t in self.definition.team]
+
+    def team_names(self, *roles: str) -> list[str]:
+        return [t["name"] for t in self.definition.team if not roles or t["role"] in roles]
+
+    # ── Emails from a project ───────────────────────────────────────────────
+    def email_templates(self, include_retired: bool = False) -> list[dict]:
+        """The workspace's templates: its definition's (or the defaults), with any edits made in Settings."""
+        base = {t["id"]: {"id": t["id"], "name": t["name"], "to": t.get("to", "contact"), "subject": t["subject"],
+                          "body": t["body"], "edited": False, "retired": False}
+                for t in (self.definition.email_templates or DEFAULT_TEMPLATES)}
+        for row in self.store.query("SELECT * FROM email_template"):
+            base[row["id"]] = {"id": row["id"], "name": row["name"], "to": row["to_field"] or "",
+                               "subject": row["subject"], "body": row["body"], "edited": True,
+                               "retired": bool(row["retired"]), "updated_at": row["updated_at"],
+                               "updated_by": row["updated_by"]}
+        return [t for t in base.values() if include_retired or not t["retired"]]
+
+    def save_template(self, data: dict, by: str | None) -> dict:
+        name, subject, body = (str(data.get(k) or "").strip() for k in ("name", "subject", "body"))
+        if not (name and subject and body):
+            raise ValueError("A template needs a name, a subject and a body.")
+        tid = str(data.get("id") or "").strip() or slug(name)
+        self.store.write("INSERT INTO email_template (id, name, to_field, subject, body, retired, updated_at, updated_by) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, "
+                         "to_field = excluded.to_field, subject = excluded.subject, body = excluded.body, "
+                         "retired = excluded.retired, updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                         (tid, name, str(data.get("to") or "").strip(), subject, body,
+                          1 if data.get("retired") else 0, now(), by))
+        return next(t for t in self.email_templates(include_retired=True) if t["id"] == tid)
+
+    def email_fields(self, pid: str, me: str | None, asof: str | None = None) -> dict:
+        """Everything a template can use, for one project. Blank values show as [what's missing]."""
+        p = self.projects[pid]
+        a = self.assignments()
+        per = self.periods(asof)
+        labels = self.status_labels()
+        by_month = defaultdict(lambda: [ZERO, None])
+        for l in self.lines:
+            if l["pid"] == pid and l["period"] and l["amount"] is not None:
+                by_month[l["period"]][0] += l["amount"]
+                by_month[l["period"]][1] = by_month[l["period"]][1] or l["status"]
+        months = sorted(by_month)
+        total = sum((v[0] for v in by_month.values()), ZERO)
+        contact = str(p.get("contact") or "")
+        emails = _EMAIL.findall(contact)
+        contact_name = _EMAIL.sub("", contact).strip(" ,;<>()-") or None
+        po_value = project_money(p, "po_value")
+        f = p.get("fields") or {}
+
+        def month_amount(period):
+            v = by_month.get(period)
+            return f"£{v[0]:,.2f}" if v else None
+        values = {
+            "project": p["name"], "account": p["account"], "group": p.get("parent"),
+            "account_code": a["account_code"].get(p["account"]),
+            "contact": contact_name, "contact_first": contact_name.split()[0] if contact_name else None,
+            "contact_email": ", ".join(emails) or None,
+            "pm": ", ".join(self.pms_of(p, a["alias"])) or None, "am": self.am_of(p, a),
+            "stage": p.get("stage"), "next_step": p.get("next_step"), "client_todo": p.get("client_todo"),
+            "po_ref": p.get("po_ref"), "po_status": p.get("po_status"),
+            "po_value": f"£{po_value:,.2f}" if po_value is not None else None,
+            "sell_value": f"£{project_money(p, 'sell_value'):,.2f}" if project_money(p, "sell_value") is not None else None,
+            "project_code": p.get("project_code"), "sales_order": p.get("sales_order"),
+            "delivery_date": f.get("delivery_date"),
+            "this_month": per["this_label"], "next_month": per["next_label"],
+            "forecast_this_month": month_amount(per["this"]), "forecast_next_month": month_amount(per["next"]),
+            "forecast_total": f"£{total:,.2f}",
+            "forecast_months": "\n".join(f"  {month_label(m)}: £{by_month[m][0]:,.2f} "
+                                         f"({labels.get(by_month[m][1] or UNCLASSIFIED, by_month[m][1] or UNCLASSIFIED)})"
+                                         for m in months) or None,
+            "po_balance": f"£{po_value - total:,.2f}" if po_value is not None else None,
+            "me": me, "today": f"{date.today():%d %B %Y}",
+        }
+        return {k: (None if v in (None, "") else str(v)) for k, v in values.items()}
+
+    def render_email(self, pid: str, template_id: str, me: str | None, asof: str | None = None) -> dict:
+        if pid not in self.projects:
+            raise KeyError(pid)
+        t = next((t for t in self.email_templates() if t["id"] == template_id), None)
+        if t is None:
+            raise LookupError(template_id)
+        values = self.email_fields(pid, me, asof)
+        missing = []
+
+        def fill(text):
+            def one(m):
+                key = m.group(1)
+                if key not in values:
+                    return m.group(0)
+                if values[key] is None:
+                    missing.append(key)
+                    return f"[{FIELD_HINTS.get(key, key.replace('_', ' '))}]"
+                return values[key]
+            return re.sub(r"\{(\w+)\}", one, text)
+        subject, body = fill(t["subject"]), fill(t["body"])
+        to = values.get("contact_email") if t["to"] == "contact" else (t["to"] if "@" in (t["to"] or "") else None)
+        return {"template": t["id"], "name": t["name"], "to": to or "", "subject": subject, "body": body,
+                "missing": sorted(set(missing)), "fields": values}
+
+    def log_email(self, pid: str, data: dict, by: str | None) -> dict:
+        if pid not in self.projects:
+            raise KeyError(pid)
+        at = now()
+        name = str(data.get("template") or "")[:80]
+        self.store.write("INSERT INTO email_log (at, by, pid, project, template, to_addr, subject) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (at, by, pid, self.projects[pid]["name"], name,
+                          str(data.get("to") or "")[:500], str(data.get("subject") or "")[:300]))
+        return {"emails": self.emails(pid)}
+
+    def emails(self, pid: str) -> list[dict]:
+        return self.store.query("SELECT * FROM email_log WHERE pid = ? ORDER BY id DESC LIMIT 50", (pid,))
+
     def history(self, pid: str | None = None, limit: int = 200) -> list[dict]:
         if pid:
             return self.store.query("SELECT * FROM change_log WHERE pid = ? ORDER BY id DESC LIMIT ?", (pid, limit))
@@ -456,7 +646,7 @@ class Workspace:
                 "stage": f.get("stage_text"), "next_step": f.get("next_step"), "contact": f.get("contact"),
                 "po_ref": f.get("po_ref"), "sales_order": f.get("sales_order"),
                 "project_code": f.get("project_code"), "sell_value": f.get("sell_value"),
-                "am_todo": f.get("am_todo"), "client_todo": f.get("client_todo"),
+                "am_todo": f.get("am_todo"), "client_todo": f.get("client_todo"), "po_value": f.get("po_value"),
                 "fields": f, "extra": p.extra,
             }
         self.projects = projects
@@ -519,7 +709,8 @@ class Workspace:
                 continue
             rows.append({**{k: v for k, v in p.items() if k not in ("fields", "extra")},
                          "pms": self.pms_of(p, a["alias"]), "am": self.am_of(p, a),
-                         "forecast_total": money(totals[p["pid"]]), "issues": self.issue_count.get(p["pid"], 0)})
+                         "forecast_total": money(totals[p["pid"]]), "issues": self.issue_count.get(p["pid"], 0),
+                         **po_check(p, totals[p["pid"]])})
         return rows
 
     def people(self) -> list[dict]:
@@ -553,6 +744,7 @@ class Workspace:
         switch on once its owner answers the named question "yes"."""
         cfg = self.definition.statuses
         labels = {s: s for s in self.status_order()}
+        labels.update(cfg.get("labels") or {})
         qid = cfg.get("labels_question")
         d = self.decisions_recorded().get(qid) if qid else None
         if d and d.get("choice") == "yes":
@@ -670,7 +862,9 @@ class Workspace:
                            "period_label": month_label(l["period"]) if l["period"] else None} for l in lines],
                 "issues": issues, "variations": variations, "editable": master,
                 "statuses": [s for s in self.status_order() if s != UNCLASSIFIED],
-                "history": self.history(pid, 50) if master else []}
+                "history": self.history(pid, 50) if master else [],
+                "account_code": a["account_code"].get(p["account"]),
+                "emails": self.emails(pid), **po_check(p, sum((l["amount"] for l in lines if l["amount"] is not None), ZERO))}
 
     def accounts(self, asof: str | None = None) -> dict:
         per = self.periods(asof)
@@ -686,7 +880,10 @@ class Workspace:
                 rows.append({"account": acc["name"], "parent": acc["parent"], "this": "0.00", "next": "0.00",
                              "year": "0.00", "owner": a["account_am"].get(acc["name"]),
                              "live_projects": counts.get(acc["name"], 0)})
-        return {"periods": per, "accounts": rows, "brands": self.result.brands}
+        for r in rows:
+            r["code"] = a["account_code"].get(r["account"])
+        return {"periods": per, "accounts": rows, "brands": self.result.brands, "order": self.account_order(),
+                "can_add": self.is_master()}
 
     # ── Forecast freeze and the weekly review ───────────────────────────────
     def freeze(self, label: str, by: str | None) -> dict:
@@ -881,7 +1078,10 @@ class Workspace:
         return {**d.summary(), "modules": d.module_list(), "is_admin": d.is_admin(user),
                 "open_questions": open_q, "has_questions": bool(d.questions),
                 "upload_allowed": self.connector.supports_upload,
-                "mode": "master" if self.is_master() else "source", "can_edit": self.is_master()}
+                "mode": "master" if self.is_master() else "source", "can_edit": self.is_master(),
+                "statuses": self.status_order(), "labels": self.status_labels() if self.result else {},
+                "tones": self.definition.statuses.get("tones") or {}, "team": self.team(),
+                "po_statuses": list(PO_STATUSES)}
 
     # ── Export to Excel ─────────────────────────────────────────────────────
     def export_workbook(self, exported_by: str | None = None, asof: str | None = None) -> bytes:
@@ -1009,10 +1209,62 @@ def parse_amount(v) -> Decimal:
     return value.quantize(Decimal("0.01"))
 
 
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+FIELD_HINTS = {"contact_first": "name", "po_ref": "PO number", "po_value": "PO value", "project_code": "project code",
+               "sales_order": "sales order", "forecast_this_month": "amount this month",
+               "forecast_next_month": "amount next month", "me": "your name", "contact_email": "email"}
+
+# Starting templates for a workspace that defines none. Placeholders in {braces}; Settings edits them.
+DEFAULT_TEMPLATES = [
+    {"id": "po-chase", "name": "Chase the PO", "to": "contact",
+     "subject": "PO request: {project}",
+     "body": "Hi {contact_first},\n\nPlease could you send the PO for {project}?\n\nValue: {sell_value}\nOur project code: {project_code}\n\nWe're planning to invoice:\n{forecast_months}\n\nOnce the PO is through we'll confirm the invoice.\n\nThanks,\n{me}"},
+    {"id": "invoice-notice", "name": "Invoice this month", "to": "contact",
+     "subject": "{project}: invoice for {this_month}",
+     "body": "Hi {contact_first},\n\nJust to let you know we'll be invoicing {forecast_this_month} for {project} this month against PO {po_ref}.\n\nIf anything needs to change before then, please let me know.\n\nThanks,\n{me}"},
+    {"id": "delivery", "name": "Confirm delivery or install", "to": "contact",
+     "subject": "{project}: delivery and install",
+     "body": "Hi {contact_first},\n\nConfirming the plan for {project}:\n\nDelivery: {delivery_date}\nNext step: {next_step}\n\nCould you confirm this works your end, and let us know of any store access requirements?\n\nThanks,\n{me}"},
+    {"id": "update", "name": "Project update", "to": "contact",
+     "subject": "{project}: update",
+     "body": "Hi {contact_first},\n\nA quick update on {project}.\n\nWhere we are: {stage}\nNext step: {next_step}\nWhat we need from you: {client_todo}\n\nAny questions, just shout.\n\nThanks,\n{me}"},
+    {"id": "sales-order", "name": "Ask finance for a project code", "to": "",
+     "subject": "Project code and sales order: {project}",
+     "body": "Hi,\n\nPlease could you set up a project code and sales order for:\n\nProject: {project}\nAccount: {account} ({account_code})\nPO: {po_ref} ({po_value})\nPM: {pm}\nAM: {am}\n\nThanks,\n{me}"},
+]
+
+
+def project_money(p: dict, key: str) -> Decimal | None:
+    v = p.get(key)
+    if v in (None, ""):
+        v = (p.get("fields") or {}).get(key)
+    if v in (None, ""):
+        return None
+    try:
+        return parse_amount(v)
+    except ValueError:
+        return None
+
+
+def po_check(p: dict, forecast_total: Decimal) -> dict:
+    """PO value against what is forecast on the project: what is left to load, or how far over it is."""
+    po_value = project_money(p, "po_value")
+    out = {"po_value": money(po_value) if po_value is not None else None, "po_balance": None, "po_flag": None,
+           "code_tbc": not p.get("project_code"), "so_tbc": not p.get("sales_order")}
+    if po_value is not None:
+        balance = po_value - forecast_total
+        out["po_balance"] = money(balance)
+        if balance > 0:
+            out["po_flag"] = f"£{balance:,.2f} of the PO isn't forecast yet"
+        elif balance < 0:
+            out["po_flag"] = f"Forecast is £{-balance:,.2f} more than the PO"
+    return out
+
+
 def _same(key: str, old, new) -> bool:
     if key == "hidden":
         return bool(old) == bool(new)
-    if key == "sell_value" and old not in (None, "") and new is not None:
+    if key in MONEY_KEYS and old not in (None, "") and new is not None:
         try:
             return parse_amount(old) == Decimal(new)
         except ValueError:

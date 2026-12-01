@@ -62,6 +62,8 @@ class WorkspaceDef:
     questions: list = field(default_factory=list)
     roadmap: list = field(default_factory=list)
     faq: list = field(default_factory=list)          # workspace-specific help entries {id, q, a, tags}
+    team: list = field(default_factory=list)         # [{"name", "role"}]: the names AM/PM pickers offer
+    email_templates: list = field(default_factory=list)   # [{"id", "name", "to", "subject", "body"}]
     source_file: str = ""
 
     # ── Access ───────────────────────────────────────────────────────────────
@@ -132,6 +134,12 @@ def _validate(data: dict, source: str) -> WorkspaceDef:
     for f in data.get("faq") or []:
         if not (f.get("id") and f.get("q") and f.get("a")):
             raise WorkspaceError(where + "every faq entry needs 'id', 'q' and 'a'")
+    for t in data.get("team") or []:
+        if not (isinstance(t, dict) and t.get("name") and t.get("role")):
+            raise WorkspaceError(where + "every team entry needs a 'name' and a 'role'")
+    for t in data.get("email_templates") or []:
+        if not all(t.get(k) for k in ("id", "name", "subject", "body")):
+            raise WorkspaceError(where + "every email template needs 'id', 'name', 'subject' and 'body'")
     resolve_modules(data.get("modules") or [])          # raises on an unknown module
     from m2f.connectors import validate_spec             # late: connectors import model code
     validate_spec(data["connector"], source)

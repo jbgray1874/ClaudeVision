@@ -27,7 +27,14 @@ One workspace (everything below is /api/m2f/w/{wid}/...):
     POST projects                       add a project
     PATCH projects/{pid}                edit a project's details
     PUT  projects/{pid}/forecast        {period: "2026-04", amount, status}; an empty amount removes it
+    PUT  projects/{pid}/forecast        {period, move_to, merge}: move a month (a job that slips)
     GET  history | projects/{pid}/history   who changed what, when
+    POST accounts (admins)              add an account {name, parent, code}
+
+  Emails from a project (drafted for the sender's own Outlook, logged on the project):
+    GET  email-templates                POST email-templates | PUT email-templates/{tid} (admins)
+    POST projects/{pid}/email           {template}: the template filled in from the project
+    POST projects/{pid}/emails          {template, to, subject}: record that it was opened to send
 
 Help:
     GET  /api/m2f/help/guide | /api/m2f/help/faq?q=&w=
@@ -263,8 +270,55 @@ def edit_project(wid: str, pid: str, payload: dict = Body(...), user: dict = Who
 @router.put("/api/m2f/w/{wid}/projects/{pid}/forecast")
 def edit_forecast(wid: str, pid: str, payload: dict = Body(...), user: dict = Who):
     ws = _ws(wid, user)
+    if payload.get("move_to"):
+        return _edit(lambda: ws.move_forecast(pid, str(payload.get("period") or ""), str(payload["move_to"]),
+                                              _by(user, payload), bool(payload.get("merge"))))
     return _edit(lambda: ws.set_forecast(pid, str(payload.get("period") or ""), payload.get("amount"),
                                          payload.get("status"), _by(user, payload)))
+
+
+@router.post("/api/m2f/w/{wid}/accounts", status_code=201)
+def add_account(wid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user, admin=True)
+    return _edit(lambda: ws.add_account(str(payload.get("name") or ""), payload.get("parent"),
+                                        str(payload.get("code") or "").strip() or None, _by(user, payload)))
+
+
+# ── Emails from a project ───────────────────────────────────────────────────
+@router.get("/api/m2f/w/{wid}/email-templates")
+def email_templates(wid: str, user: dict = Who):
+    ws = _ws(wid, user, ready=False)
+    return {"templates": ws.email_templates(include_retired=ws.definition.is_admin(user)),
+            "can_edit": ws.definition.is_admin(user)}
+
+
+@router.post("/api/m2f/w/{wid}/email-templates", status_code=201)
+def add_email_template(wid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user, ready=False, admin=True)
+    return _edit(lambda: ws.save_template({**payload, "id": None}, _by(user, payload)))
+
+
+@router.put("/api/m2f/w/{wid}/email-templates/{tid}")
+def edit_email_template(wid: str, tid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user, ready=False, admin=True)
+    return _edit(lambda: ws.save_template({**payload, "id": tid}, _by(user, payload)))
+
+
+@router.post("/api/m2f/w/{wid}/projects/{pid}/email")
+def render_email(wid: str, pid: str, payload: dict = Body(...), asof: str | None = Month, user: dict = Who):
+    ws = _ws(wid, user)
+    try:
+        return ws.render_email(pid, str(payload.get("template") or ""), _by(user, payload), asof)
+    except KeyError:                       # before LookupError, which KeyError is a kind of
+        raise HTTPException(status_code=404, detail="Project not found")
+    except LookupError:
+        raise HTTPException(status_code=404, detail="No such email template")
+
+
+@router.post("/api/m2f/w/{wid}/projects/{pid}/emails", status_code=201)
+def log_email(wid: str, pid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user)
+    return _edit(lambda: ws.log_email(pid, payload, _by(user, payload)))
 
 
 @router.get("/api/m2f/w/{wid}/history")

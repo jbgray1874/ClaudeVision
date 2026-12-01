@@ -16,7 +16,7 @@
         "access",
         "login"
       ],
-      "a": "Open /m2f on the SDI network and sign in with your SDI Microsoft account. There is no separate password."
+      "a": "Opened from the office address, http://10.0.0.5:8071/m2f, it doesn't ask you to sign in: type your name under You in Settings and data once and your changes are recorded under it. Microsoft sign-in for the office address is planned."
     },
     {
       "id": "import",
@@ -49,6 +49,56 @@
         "edit"
       ],
       "a": "Yes. An admin imports the latest spreadsheet, then clicks Make Monday2Friday the master in Settings and data. From then on projects and forecasts are added and changed here, every change is recorded, and Export to Excel gives a spreadsheet whenever you need one."
+    },
+    {
+      "id": "email-from-project",
+      "q": "How do I send an email about a project?",
+      "tags": [
+        "email",
+        "template",
+        "outlook"
+      ],
+      "a": "Open the project and click Email. Choose a template; it's filled in from the project. Click Open in Outlook and it opens as a new email in your own Outlook to check and send. It's listed under Emails on the project."
+    },
+    {
+      "id": "email-templates",
+      "q": "Can we change the email wording or add a template?",
+      "tags": [
+        "email",
+        "template",
+        "settings"
+      ],
+      "a": "Yes. Admins open Settings and data, Email templates: change any template's subject and message, add a new one, or switch one off. Words in {braces} such as {project} or {po_ref} are filled in from the project."
+    },
+    {
+      "id": "move-month",
+      "q": "A job has slipped. How do I move its forecast to a later month?",
+      "tags": [
+        "forecast",
+        "move",
+        "delay"
+      ],
+      "a": "Open the project, click Move… on the month that has slipped, choose the new month and click Move. The amount and its status move together, and the weekly review shows it as moved."
+    },
+    {
+      "id": "po-balance",
+      "q": "How do I check the forecast adds up to the PO?",
+      "tags": [
+        "po",
+        "balance",
+        "invoice"
+      ],
+      "a": "Put the PO value in the project's details. The project then shows how much of the PO isn't forecast yet, or how far the forecast is over it, in its panel and in the project lists."
+    },
+    {
+      "id": "add-account",
+      "q": "How do I add a new account or its code?",
+      "tags": [
+        "accounts",
+        "code",
+        "settings"
+      ],
+      "a": "An admin opens Settings and data. Each account's code (such as BOT03) goes next to it under Accounts and owners, and Add an account adds a new one with its code."
     },
     {
       "id": "edit-forecast",
@@ -146,12 +196,12 @@
     },
     {
       "id": "status-names",
-      "q": "Why does it say Confirmed rather than PO received?",
+      "q": "Why does it say PO received rather than Confirmed?",
       "tags": [
         "status",
         "labels"
       ],
-      "a": "Status names switch to the agreed ones once the workspace owner answers the status question under Open questions."
+      "a": "Each workspace uses the status names its owner chose. For the Boots account team: PO received (the tracker's Confirmed), Awaiting PO, TBC and Delivery Risk (the tracker's Risk), plus Invoiced."
     },
     {
       "id": "freeze",

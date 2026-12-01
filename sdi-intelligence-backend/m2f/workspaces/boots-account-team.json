@@ -4,20 +4,49 @@
   "description": "Kayleigh's account and delivery workspace: Boots UK, Sigma, Opticians, Hearingcare, Beauty and Luxury.",
   "owner": "Kayleigh",
   "status": "pilot",
-
   "connector": {
     "kind": "excel_tracker",
     "path": "env:M2F_TRACKER_PATH",
     "allow_upload": true,
     "profile": {
-      "status_words": ["Risk", "TBC", "Confirmed", "Invoiced"],
+      "status_words": [
+        "Risk",
+        "TBC",
+        "Confirmed",
+        "Invoiced"
+      ],
       "name_header": "Project",
       "tabs": [
-        {"sheet": "Current -Boots", "key": "BUK", "segment": "Boots UK", "account": "Boots UK"},
-        {"sheet": "Current Opticians v2", "key": "BOP", "segment": "Boots Opticians", "account": "Boots Opticians"},
-        {"sheet": "Hearingcare", "key": "BHC", "segment": "Boots Hearingcare", "account": "Boots Hearingcare"},
-        {"sheet": "Beauty Brands - Projects", "key": "BTY", "segment": "Beauty", "account_from": "client"},
-        {"sheet": "Luxury Brands - Projects (2)", "key": "LUX", "segment": "Luxury", "account_from": "client"}
+        {
+          "sheet": "Current -Boots",
+          "key": "BUK",
+          "segment": "Boots UK",
+          "account": "Boots UK"
+        },
+        {
+          "sheet": "Current Opticians v2",
+          "key": "BOP",
+          "segment": "Boots Opticians",
+          "account": "Boots Opticians"
+        },
+        {
+          "sheet": "Hearingcare",
+          "key": "BHC",
+          "segment": "Boots Hearingcare",
+          "account": "Boots Hearingcare"
+        },
+        {
+          "sheet": "Beauty Brands - Projects",
+          "key": "BTY",
+          "segment": "Beauty",
+          "account_from": "client"
+        },
+        {
+          "sheet": "Luxury Brands - Projects (2)",
+          "key": "LUX",
+          "segment": "Luxury",
+          "account_from": "client"
+        }
       ],
       "archive_sheets": {
         "Complete": "completed work, kept in the source workbook",
@@ -26,8 +55,20 @@
       },
       "brands_sheet": "Brands - Accounts",
       "totals_sheet": "Forcasting Total",
-      "sub_accounts": {"BUK": "Boots UK", "SIGMA": "Sigma", "BOPS": "Boots Opticians", "HEARINGCARE": "Boots Hearingcare"},
-      "groups": {"Boots": ["Boots UK", "Sigma", "Boots Opticians", "Boots Hearingcare"]},
+      "sub_accounts": {
+        "BUK": "Boots UK",
+        "SIGMA": "Sigma",
+        "BOPS": "Boots Opticians",
+        "HEARINGCARE": "Boots Hearingcare"
+      },
+      "groups": {
+        "Boots": [
+          "Boots UK",
+          "Boots Opticians",
+          "Boots Hearingcare",
+          "Sigma"
+        ]
+      },
       "fields": {
         "Boots notes": "client_notes",
         "Boots code": "client_code",
@@ -36,81 +77,272 @@
       }
     }
   },
-
   "statuses": {
-    "order": ["Invoiced", "Confirmed", "TBC", "Risk"],
-    "risk": ["Risk"],
-    "labels_question": "status_mapping",
-    "labels_if_yes": {"Invoiced": "Invoiced", "Confirmed": "PO received", "TBC": "Awaiting PO", "Risk": "At risk"}
+    "order": [
+      "Invoiced",
+      "Confirmed",
+      "Awaiting PO",
+      "TBC",
+      "Risk"
+    ],
+    "risk": [
+      "Risk"
+    ],
+    "labels": {
+      "Confirmed": "PO received",
+      "Risk": "Delivery Risk"
+    },
+    "tones": {
+      "Invoiced": "ok",
+      "Confirmed": "info",
+      "Awaiting PO": "violet",
+      "TBC": "warn",
+      "Risk": "fail"
+    }
   },
-
-  "modules": [
-    "dashboard", "review", "variations", "accounts",
-    "am", "pm", "projects",
-    "questions", "settings", "roadmap",
-    {"id": "estimating", "kind": "link", "title": "SDI Estimating", "url": "/estimating", "group": "Elsewhere in SDI"}
+  "team": [
+    {
+      "name": "KT",
+      "role": "AD",
+      "full_name": "Kayleigh Thornhill"
+    },
+    {
+      "name": "Chloe F",
+      "role": "AM"
+    },
+    {
+      "name": "Izzie",
+      "role": "AM"
+    },
+    {
+      "name": "Selina",
+      "role": "AM"
+    },
+    {
+      "name": "Chloe M",
+      "role": "PM"
+    },
+    {
+      "name": "Ian K",
+      "role": "PM"
+    },
+    {
+      "name": "Conor U",
+      "role": "PM"
+    }
   ],
-
+  "modules": [
+    "dashboard",
+    "review",
+    "variations",
+    "accounts",
+    "am",
+    "pm",
+    "projects",
+    "questions",
+    "settings",
+    "roadmap",
+    {
+      "id": "estimating",
+      "kind": "link",
+      "title": "SDI Estimating",
+      "url": "/estimating",
+      "group": "Elsewhere in SDI"
+    }
+  ],
   "access": {
     "allow": "env:M2F_BOOTS_ALLOW",
     "admins": "env:M2F_BOOTS_ADMINS"
   },
-
   "questions": [
-    {"id": "status_mapping", "topic": "Forecast status",
-     "question": "Does Confirmed mean PO received, and TBC mean Awaiting PO?",
-     "why": "The dashboards split each month into Invoiced, PO received, Awaiting PO and At risk. The tracker's colours say Invoiced, Confirmed, TBC and Risk.",
-     "choices": ["yes", "no"], "evidence": [{"type": "status_totals"}]},
-    {"id": "unclassified_colours", "topic": "Forecast status",
-     "question": "What do the colours that aren't on the legend mean?",
-     "why": "These forecast cells have a colour the tab's legend doesn't list, so they count as Unclassified.",
-     "evidence": [{"type": "unclassified_colours"}]},
-    {"id": "hidden_rows", "topic": "Projects",
-     "question": "Which hidden rows are archive, and which are still live?",
-     "why": "Hidden rows still count in the tracker's totals. Live projects appear in the AM and PM workspaces.",
-     "evidence": [{"type": "hidden_rows"}]},
-    {"id": "am_ownership", "topic": "People",
-     "question": "Who owns each account, and who are the initials in the PM and AM columns?",
-     "why": "The AM workspace, morning brief, capacity and cover all start from who owns what. Owners can be set in Settings once agreed.",
-     "evidence": [{"type": "owner_coverage"}]},
-    {"id": "chloe", "topic": "People",
-     "question": "Is the Chloe in the PM column the Beauty AM, or a different person?",
-     "why": "One name in two roles changes both the PM overview and the AM workspace.",
-     "evidence": [{"type": "people", "match": "chloe"}]},
-    {"id": "fy27_budget", "topic": "Budget",
-     "question": "Which FY27 budget is right: the monthly plan on the Forcasting Total sheet, or the split by account?",
-     "why": "The dashboard compares forecast with budget, and the tracker's FY27 account totals don't add up.",
-     "evidence": [{"type": "issues", "codes": ["account_total_misses_months"]}]},
-    {"id": "outside_totals", "topic": "Totals",
-     "question": "Should these values count? They sit outside the range their tab's total adds up.",
-     "why": "Including or excluding them changes the monthly totals.",
-     "evidence": [{"type": "issues", "codes": ["value_outside_total"]}]},
-    {"id": "numeric_names", "topic": "Projects",
-     "question": "What should the Sigma lines be called? They are named only by an order number.",
-     "why": "People need to recognise a project on the boards and in their morning brief.",
-     "evidence": [{"type": "issues", "codes": ["name_is_number"]}]},
-    {"id": "sub_accounts", "topic": "Accounts",
-     "question": "Are these Boots rows Boots UK or Sigma?",
-     "why": "They sit outside the row ranges the totals sheet uses for each.",
-     "evidence": [{"type": "issue_cells", "codes": ["sub_account_unconfirmed"]}]},
-    {"id": "unreadable_amounts", "topic": "Totals",
-     "question": "What are these amounts meant to be?",
-     "why": "They are typed as text, so either the tracker's totals leave them out or they can't be read at all.",
-     "evidence": [{"type": "issues", "codes": ["amount_unreadable", "amount_typed_as_text"], "with_cell": true}]},
-    {"id": "credit_limits", "topic": "Accounts",
-     "question": "Can credit limits come live from Sage X3 instead of being copied across?",
-     "why": "They'd stay current, and only people with access to Sage would see them.", "choices": ["yes", "no"]}
+    {
+      "id": "status_mapping",
+      "topic": "Forecast status",
+      "question": "Do we keep Invoiced as a status alongside PO received, Delivery Risk, Awaiting PO and TBC?",
+      "why": "You chose PO received, Delivery Risk, Awaiting PO and TBC (1 Dec), and the boards now use them: the tracker's Confirmed shows as PO received and Risk as Delivery Risk. Invoiced wasn't in your list, but the tracker uses it for months already billed.",
+      "choices": [
+        "yes",
+        "no"
+      ],
+      "evidence": [
+        {
+          "type": "status_totals"
+        }
+      ]
+    },
+    {
+      "id": "unclassified_colours",
+      "topic": "Forecast status",
+      "question": "What do the colours that aren't on the legend mean?",
+      "why": "These forecast cells have a colour the tab's legend doesn't list, so they count as Unclassified.",
+      "evidence": [
+        {
+          "type": "unclassified_colours"
+        }
+      ]
+    },
+    {
+      "id": "hidden_rows",
+      "topic": "Projects",
+      "question": "Which hidden rows are archive, and which are still live?",
+      "why": "Hidden rows still count in the tracker's totals. Live projects appear in the AM and PM workspaces.",
+      "evidence": [
+        {
+          "type": "hidden_rows"
+        }
+      ]
+    },
+    {
+      "id": "am_ownership",
+      "topic": "People",
+      "question": "Who owns each account, and who are the initials in the PM and AM columns?",
+      "why": "The AM workspace, morning brief, capacity and cover all start from who owns what. Owners can be set in Settings once agreed.",
+      "evidence": [
+        {
+          "type": "owner_coverage"
+        }
+      ]
+    },
+    {
+      "id": "chloe",
+      "topic": "People",
+      "question": "Is the Chloe in the PM column the Beauty AM, or a different person?",
+      "why": "One name in two roles changes both the PM overview and the AM workspace.",
+      "evidence": [
+        {
+          "type": "people",
+          "match": "chloe"
+        }
+      ]
+    },
+    {
+      "id": "fy27_budget",
+      "topic": "Budget",
+      "question": "Which FY27 budget is right: the monthly plan on the Forcasting Total sheet, or the split by account?",
+      "why": "The dashboard compares forecast with budget, and the tracker's FY27 account totals don't add up.",
+      "evidence": [
+        {
+          "type": "issues",
+          "codes": [
+            "account_total_misses_months"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outside_totals",
+      "topic": "Totals",
+      "question": "Should these values count? They sit outside the range their tab's total adds up.",
+      "why": "Including or excluding them changes the monthly totals.",
+      "evidence": [
+        {
+          "type": "issues",
+          "codes": [
+            "value_outside_total"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "numeric_names",
+      "topic": "Projects",
+      "question": "What should the Sigma lines be called? They are named only by an order number.",
+      "why": "People need to recognise a project on the boards and in their morning brief.",
+      "evidence": [
+        {
+          "type": "issues",
+          "codes": [
+            "name_is_number"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sub_accounts",
+      "topic": "Accounts",
+      "question": "Are these Boots rows Boots UK or Sigma?",
+      "why": "They sit outside the row ranges the totals sheet uses for each.",
+      "evidence": [
+        {
+          "type": "issue_cells",
+          "codes": [
+            "sub_account_unconfirmed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unreadable_amounts",
+      "topic": "Totals",
+      "question": "What are these amounts meant to be?",
+      "why": "They are typed as text, so either the tracker's totals leave them out or they can't be read at all.",
+      "evidence": [
+        {
+          "type": "issues",
+          "codes": [
+            "amount_unreadable",
+            "amount_typed_as_text"
+          ],
+          "with_cell": true
+        }
+      ]
+    },
+    {
+      "id": "credit_limits",
+      "topic": "Accounts",
+      "question": "Can credit limits come live from Sage X3 instead of being copied across?",
+      "why": "They'd stay current, and only people with access to Sage would see them.",
+      "choices": [
+        "yes",
+        "no"
+      ]
+    }
   ],
-
   "roadmap": [
-    {"title": "Project CPA and client PDF", "phase": "Phase 1", "waiting_on": "Standard CPA templates from Studio, Technical and the PMs. Until then the PM overview uses the tracker's stage and next step."},
-    {"title": "Budget against forecast", "phase": "Phase 1", "waiting_on": "Kayleigh's answer on the FY27 budget."},
-    {"title": "Holiday cover view", "phase": "Phase 1", "waiting_on": "Deputies (set in Settings) plus leave dates."},
-    {"title": "Team capacity, four weeks", "phase": "Phase 2", "waiting_on": "Booked effort per brief or a complexity band, plus leave from BrightHR."},
-    {"title": "Finance queue for Debbie", "phase": "Phase 2", "waiting_on": "A Sage X3 connector for sales orders, POs and invoices."},
-    {"title": "Account plans and QBR packs", "phase": "Phase 2", "waiting_on": "Revenue against budget from Sage X3, plus the account plan fields agreed with Kayleigh."},
-    {"title": "New-business funnel and AM growth review", "phase": "Phase 2", "waiting_on": "Deal values and stages for the brands; quarterly targets per AM."},
-    {"title": "Morning WhatsApp brief", "phase": "Phase 3", "waiting_on": "A WhatsApp Business account with Meta-approved templates."},
-    {"title": "Meeting notes to follow-up and estimating", "phase": "Phase 3", "waiting_on": "Teams recording consent and a retention policy; links into the SDI estimating engine."}
+    {
+      "title": "Project CPA and client PDF",
+      "phase": "Phase 1",
+      "waiting_on": "Standard CPA templates from Studio, Technical and the PMs. Until then the PM overview uses the tracker's stage and next step."
+    },
+    {
+      "title": "Budget against forecast",
+      "phase": "Phase 1",
+      "waiting_on": "Kayleigh's answer on the FY27 budget."
+    },
+    {
+      "title": "Holiday cover view",
+      "phase": "Phase 1",
+      "waiting_on": "Deputies (set in Settings) plus leave dates."
+    },
+    {
+      "title": "Team capacity, four weeks",
+      "phase": "Phase 2",
+      "waiting_on": "Booked effort per brief or a complexity band, plus leave from BrightHR."
+    },
+    {
+      "title": "Finance queue for Debbie",
+      "phase": "Phase 2",
+      "waiting_on": "A Sage X3 connector for sales orders, POs and invoices."
+    },
+    {
+      "title": "Account plans and QBR packs",
+      "phase": "Phase 2",
+      "waiting_on": "Revenue against budget from Sage X3, plus the account plan fields agreed with Kayleigh."
+    },
+    {
+      "title": "New-business funnel and AM growth review",
+      "phase": "Phase 2",
+      "waiting_on": "Deal values and stages for the brands; quarterly targets per AM."
+    },
+    {
+      "title": "Morning WhatsApp brief",
+      "phase": "Phase 3",
+      "waiting_on": "A WhatsApp Business account with Meta-approved templates."
+    },
+    {
+      "title": "Meeting notes to follow-up and estimating",
+      "phase": "Phase 3",
+      "waiting_on": "Teams recording consent and a retention policy; links into the SDI estimating engine."
+    }
   ]
 }

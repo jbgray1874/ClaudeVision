@@ -7,7 +7,7 @@
       "title": "Getting in",
       "body": [
         "- On the SDI network, open the SDI Intelligence portal and choose SDI Monday2Friday, or go straight to /m2f.",
-        "- Sign in with your SDI Microsoft account if asked. Anything you change is recorded under your name.",
+        "- Opened from the office address (http://10.0.0.5:8071/m2f) it doesn't ask you to sign in. Type your name under You in Settings and data once, and every change you make is recorded under it. Microsoft sign-in for the office address is planned.",
         "- If you belong to more than one team, choose your workspace from the list at the top left. You only see the workspaces you have been given.",
         "- The As of month at the top sets \"this month\" for every screen. It starts at the current month; change it to look back or ahead."
       ]
@@ -38,7 +38,11 @@
         "When the team is ready to stop updating the spreadsheet, an admin imports its latest version, opens Settings and data and clicks Make Monday2Friday the master. From then on the team works here:",
         "- Change a forecast: click the project, then type the new amount for a month or choose its status. It saves as soon as you leave the box. Clear the amount to remove that month.",
         "- Add a month: on the last row of the forecast, choose the month, type the amount, pick the status and click Add month.",
-        "- Change details: click Edit details on the project, change the name, account, PM, AM, stage, next step, PO and the rest, then Save details.",
+        "- Move a month that has slipped: click Move… on that month, choose the new month and click Move. The status goes with it. If the new month already has a forecast, it asks before adding the two together.",
+        "- Remove a month: click Remove on it.",
+        "- Change details: click Edit details on the project. AM and PM are picked from the team; PO number, PO status (Waiting or Received) and PO value sit together; project code and sales order show TBC until finance raise them.",
+        "- Change a next step without opening the project: click the next step in All projects, PM overview or the AM workspace, type, and click away.",
+        "- PO check: when a project has a PO value, its panel and lists say how much of the PO isn't forecast yet, or how far the forecast is over it.",
         "- Add a project: on All projects, click Add project, give it a name and an account, then add its forecast.",
         "- Hide a project: tick Hide in its details. It leaves the AM, PM and project lists but still counts in totals, as hidden rows did in the tracker.",
         "Every change is recorded with who made it and when, on the project's History and under Recent changes in Settings and data. Export to Excel includes the full Change history.",
@@ -47,12 +51,25 @@
       ]
     },
     {
+      "id": "emails",
+      "title": "Emails from a project",
+      "body": [
+        "Click Email at the top of a project's panel, choose a template, and Monday2Friday fills it in from the project: the contact's name and email, the PO, the project code, the months you plan to invoice and your name.",
+        "- Anything in [square brackets] wasn't on the project. Fill it in there, or add it to the project with Edit details so next time it's filled in for you.",
+        "- Open in Outlook opens it as a new email in your own Outlook, so it goes from you and sits in your Sent Items. Change anything you like before you send.",
+        "- Download draft saves the same email as a file to open in Outlook, for a long email. Copy puts it on the clipboard to paste.",
+        "- Each email is listed under Emails on the project: when, who, which template and to whom.",
+        "- The templates are in Settings and data under Email templates. Admins change their wording, add new ones and switch old ones off. Words in {braces} are what gets filled in, such as {project}, {po_ref} or {forecast_months}."
+      ]
+    },
+    {
       "id": "status",
       "title": "Forecast statuses and colours",
       "body": [
         "Each forecast amount has a status. In a tracker workbook the status comes from the cell's colour and the legend at the top of the tab.",
         "Unclassified means the colour isn't on that tab's legend, or there is no legend. The workspace owner is asked what those colours mean under Open questions; until then they are shown, never guessed.",
-        "A workspace can rename statuses once its owner agrees: for the Boots account team, Confirmed becomes PO received and TBC becomes Awaiting PO when Kayleigh confirms it."
+        "A workspace can rename statuses once its owner agrees: for the Boots account team, Confirmed becomes PO received and TBC becomes Awaiting PO when Kayleigh confirms it.",
+        "For the Boots account team the statuses are Invoiced, PO received, Awaiting PO, TBC and Delivery Risk. The tracker's Confirmed shows as PO received and Risk as Delivery Risk."
       ]
     },
     {
@@ -101,9 +118,10 @@
         "- Make Monday2Friday the master: switches the workspace from showing the spreadsheet to being where the team keeps its projects and forecast. See Working here instead of the spreadsheet.",
         "- Export to Excel, at the top of every screen: a workbook with every project and its months, the forecast lines, variations, what moved since the last freeze, the open questions and their answers, and anything flagged on import.",
         "- Does it match? Each monthly total on the spreadsheet's totals sheet next to Monday2Friday's figure. \"Matches\" means to the penny; any difference is explained.",
-        "- Account owners: the AM for each account. A division inherits its group's owner unless set. This drives the AM workspace.",
+        "- Accounts and owners: each account's code (such as BOT03) and its AM; an admin adds a new account below the list. A division inherits its group's owner unless set. This drives the AM workspace.",
         "- People: join different spellings of the same person, and set each person's deputy for holiday cover.",
-        "- Recent changes: once Monday2Friday is the master, every change made here, newest first, with who made it."
+        "- Recent changes: once Monday2Friday is the master, every change made here, newest first, with who made it.",
+        "- Email templates: the emails sent from a project, and their wording."
       ]
     },
     {

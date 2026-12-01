@@ -42,7 +42,7 @@
   <div class="top"><span class="crumb">Monday2Friday / Architecture</span><span class="sp"></span><a class="btn" href="/m2f">Open Monday2Friday</a><a class="btn" href="/m2f/guide">User guide</a></div>
   <h1>How Monday2Friday is built, and how to extend it</h1>
   <p class="lead">Monday2Friday is one platform with a workspace per team. Nothing in the code belongs to any one team: a team is a definition file naming its data source, its screens, its people and its open questions. New data sources plug in as connectors, including any system with an MCP server, and Monday2Friday is itself an MCP server, so agents can read what it holds.</p>
-  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#data">Data and storage</a><a href="#master">Source or master</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
+  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#data">Data and storage</a><a href="#master">Source or master</a><a href="#email">Emails</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
 
   <h2 id="principles">Principles</h2>
   <ul>
@@ -204,6 +204,10 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
   </tbody></table>
   <p>Adopting is an admin action (<code>POST adopt</code> with <code>{"confirm": true}</code>). After it, <code>PUT tracker</code> returns 409 unless <code>?replace=true</code>, which backs up the store and re-adopts from the new file. Writes go through one transaction each and the in-memory index is rebuilt after every write.</p>
 
+  <h2 id="email">Emails from a project</h2>
+  <p>A template is a subject and message with {placeholders} filled in from the project (contact, PO, codes, months to invoice, the sender). A workspace's templates come from its definition (<code>email_templates</code>) or five starting ones, and admins edit them in Settings (stored in <code>email_template</code>). The filled-in email opens in the sender's own Outlook (a <code>mailto:</code> link, or a downloaded <code>.eml</code> draft for a long one), so client email goes from the person, not a shared mailbox, and stays in their Sent Items; <code>email_log</code> records that it was drafted. Sending directly from Monday2Friday, through Microsoft Graph on the person's behalf, is the next step once sign-in is in place.</p>
+  <p>The workspace's <code>team</code> (name and role) feeds the AM and PM pickers; <code>statuses.labels</code> renames statuses on screen and <code>statuses.tones</code> colours them.</p>
+
   <h2 id="config">Settings (.env)</h2>
   <table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
     <tr><td><code>M2F_DATA_DIR</code></td><td>Folder for pilot stores and the help log. Default <code>m2f_data</code> beside <code>app.py</code>.</td></tr>
@@ -224,6 +228,8 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
     <tr><td><code>GET people</code> · <code>PUT assignments</code> · <code>PUT tracker</code> · <code>GET export.xlsx</code></td><td>Owners, spellings, deputies · import a spreadsheet · export everything to Excel</td></tr>
     <tr><td><code>GET questions</code> · <code>PUT questions/{id}</code> · <code>GET issues</code></td><td>Open questions and everything the import flagged</td></tr>
     <tr><td><code>POST adopt</code> · <code>POST projects</code> · <code>PATCH projects/{pid}</code> · <code>PUT projects/{pid}/forecast</code></td><td>Make Monday2Friday the master (admins) · add a project · edit its details · set one month's amount and status (empty amount removes it)</td></tr>
+    <tr><td><code>PUT projects/{pid}/forecast</code> with <code>move_to</code> · <code>POST accounts</code></td><td>Move a month that slipped (<code>merge</code> to add to a month that has one) · add an account with its code (admins)</td></tr>
+    <tr><td><code>GET/POST email-templates</code> · <code>PUT email-templates/{id}</code> · <code>POST projects/{pid}/email</code> · <code>POST projects/{pid}/emails</code></td><td>Email templates (changed by admins) · a template filled in from the project · record that it was opened to send</td></tr>
     <tr><td><code>GET history</code> · <code>GET projects/{pid}/history</code> · <code>PUT tracker?replace=true</code></td><td>Who changed what and when · replace everything from a spreadsheet after adopting (admins; backed up first)</td></tr>
     <tr><td><code>GET /api/m2f/help/guide</code> · <code>faq?q=</code> · <code>POST ask</code> · <code>POST feedback</code> · <code>GET log</code></td><td>Help</td></tr>
     <tr><td><code>POST /mcp/m2f</code></td><td>MCP tools</td></tr>

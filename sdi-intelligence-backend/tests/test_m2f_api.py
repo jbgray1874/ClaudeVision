@@ -572,3 +572,109 @@ def test_only_admins_adopt(tracker, tmp_path, monkeypatch):
     c = _app(tmp_path / "ws", tmp_path / "data")
     assert c.post(f"{W}/adopt", json={"confirm": True}).status_code == 403
     m2f_routes.set_platform(None)
+
+
+# ── Emails from a project ───────────────────────────────────────────────────
+def test_email_templates_fill_in_from_the_project(client):
+    templates = client.get(f"{W}/email-templates").json()["templates"]
+    assert {t["id"] for t in templates} >= {"po-chase", "invoice-notice", "delivery", "update", "sales-order"}
+    pid = _pid(client, "Alpha display")
+    e = client.post(f"{W}/projects/{pid}/email?asof=2026-10", json={"template": "invoice-notice"}).json()
+    assert e["subject"] == "Alpha display: invoice for Oct 2026"
+    assert "invoicing £100.00 for Alpha display this month against PO 4100000001" in e["body"]
+    assert e["body"].startswith("Hi [name],") and "contact_first" in e["missing"]
+    assert e["body"].endswith("Kay Test") and e["to"] == ""
+    chase = client.post(f"{W}/projects/{pid}/email", json={"template": "po-chase"}).json()
+    assert "Oct 2026: £100.00 (Risk)" in chase["body"] and "Jan 2027: £50.00 (Confirmed)" in chase["body"]
+    assert client.post(f"{W}/projects/{pid}/email", json={"template": "nope"}).status_code == 404
+    assert client.post(f"{W}/projects/nope/email", json={"template": "po-chase"}).status_code == 404
+
+
+def test_the_contacts_email_goes_in_to_and_sending_is_logged(client):
+    _adopt(client)
+    pid = _pid(client, "Alpha display")
+    client.patch(f"{W}/projects/{pid}", json={"contact": "Jodie Smith <jodie.smith@boots.example>"})
+    e = client.post(f"{W}/projects/{pid}/email", json={"template": "update"}).json()
+    assert e["to"] == "jodie.smith@boots.example" and e["body"].startswith("Hi Jodie,")
+    client.post(f"{W}/projects/{pid}/emails", json={"template": "Project update", "to": e["to"], "subject": e["subject"]})
+    log = client.get(f"{W}/projects/{pid}").json()["emails"]
+    assert log[0]["template"] == "Project update" and log[0]["by"] == "Kay Test" and log[0]["to_addr"] == e["to"]
+
+
+def test_admins_edit_add_and_retire_templates(client):
+    pid = _pid(client, "Alpha display")
+    t = client.put(f"{W}/email-templates/po-chase", json={"name": "Chase the PO", "to": "contact",
+                                                         "subject": "PO please: {project} ({account})", "body": "Hi {contact_first}"}).json()
+    assert t["edited"]
+    assert client.post(f"{W}/projects/{pid}/email", json={"template": "po-chase"}).json()["subject"] == "PO please: Alpha display (Boots UK)"
+    new = client.post(f"{W}/email-templates", json={"name": "Survey booking", "subject": "Survey: {project}", "body": "Hi"}).json()
+    assert new["id"] == "survey-booking"
+    assert client.post(f"{W}/email-templates", json={"name": "No body", "subject": "x"}).status_code == 400
+    client.put(f"{W}/email-templates/survey-booking", json={**new, "retired": True})
+    assert client.post(f"{W}/projects/{pid}/email", json={"template": "survey-booking"}).status_code == 404
+
+
+def test_only_admins_change_templates(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch, SAM)
+    monkeypatch.setenv("TEST_ADMINS", "kay@example.com")
+    write_workspace(tmp_path / "ws", workspace_definition(tracker, access={"allow": "@example.com", "admins": "env:TEST_ADMINS"}))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    assert c.put(f"{W}/email-templates/po-chase", json={"name": "x", "subject": "y", "body": "z"}).status_code == 403
+    assert c.get(f"{W}/email-templates").json()["can_edit"] is False
+    m2f_routes.set_platform(None)
+
+
+# ── Kayleigh's first feedback ───────────────────────────────────────────────
+def test_a_month_moves_when_a_job_slips(client):
+    _adopt(client)
+    pid = _pid(client, "Alpha display")
+    p = client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "move_to": "2026-12"}).json()
+    assert {(l["period"], l["amount"], l["status"]) for l in p["lines"]} == {("2026-12", "100.00", "Risk"), ("2027-01", "50.00", "Confirmed")}
+    assert p["history"][0]["field"] == "Forecast moved" and p["history"][0]["new"] == "Dec 2026"
+    clash = client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-12", "move_to": "2027-01"})
+    assert clash.status_code == 400 and "already has a forecast" in clash.json()["detail"]
+    p = client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-12", "move_to": "2027-01", "merge": True}).json()
+    assert [(l["period"], l["amount"]) for l in p["lines"]] == [("2027-01", "150.00")]
+    assert client.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-05", "move_to": "2026-06"}).status_code == 400
+
+
+def test_po_value_shows_what_is_left_to_forecast(client):
+    _adopt(client)
+    pid = _pid(client, "Alpha display")                     # £100 Oct + £50 Jan forecast
+    assert client.patch(f"{W}/projects/{pid}", json={"po_status": "maybe"}).status_code == 400
+    p = client.patch(f"{W}/projects/{pid}", json={"po_value": "£200.00", "po_status": "received"}).json()
+    assert p["po_status"] == "Received" and p["po_balance"] == "50.00" and p["po_flag"] == "£50.00 of the PO isn't forecast yet"
+    client.patch(f"{W}/projects/{pid}", json={"po_value": "120"})
+    row = next(r for r in client.get(f"{W}/projects").json()["projects"] if r["pid"] == pid)
+    assert row["po_flag"] == "Forecast is £30.00 more than the PO" and row["code_tbc"] and row["so_tbc"]
+    client.patch(f"{W}/projects/{pid}", json={"po_value": "150", "project_code": "402188"})
+    row = next(r for r in client.get(f"{W}/projects").json()["projects"] if r["pid"] == pid)
+    assert row["po_flag"] is None and not row["code_tbc"]
+
+
+def test_accounts_have_codes_and_can_be_added(client):
+    _adopt(client)
+    client.put(f"{W}/assignments", json={"kind": "account_code", "subject": "Boots UK", "person": "BOT01"})
+    assert client.post(f"{W}/accounts", json={"name": "boots uk"}).status_code == 400   # already there
+    client.post(f"{W}/accounts", json={"name": "Boots Opticians", "parent": "Boots", "code": "BOT03"})
+    d = client.post(f"{W}/accounts", json={"name": "No7 Beauty", "code": "NO701"}).json()
+    codes = {a["account"]: a["code"] for a in d["accounts"]}
+    assert codes["Boots UK"] == "BOT01" and codes["No7 Beauty"] == "NO701" and codes["Boots Opticians"] == "BOT03"
+    assert d["order"] == ["Boots UK", "Sigma", "Boots Opticians", "No7 Beauty"]   # group order, then A-Z
+
+
+def test_status_names_and_team_come_from_the_definition(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    write_workspace(tmp_path / "ws", workspace_definition(
+        tracker, statuses={"order": ["Invoiced", "Confirmed", "Awaiting PO", "TBC", "Risk"], "risk": ["Risk"],
+                           "labels": {"Confirmed": "PO received", "Risk": "Delivery Risk"}, "tones": {"Risk": "fail"}},
+        team=[{"name": "KT", "role": "AD"}, {"name": "Chloe M", "role": "PM"}]))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    m = c.get(f"{W}/manifest").json()
+    assert m["labels"]["Confirmed"] == "PO received" and m["labels"]["Risk"] == "Delivery Risk"
+    assert m["statuses"][:3] == ["Invoiced", "Confirmed", "Awaiting PO"] and m["team"][1]["role"] == "PM"
+    c.post(f"{W}/adopt", json={"confirm": True})
+    pid = next(p["pid"] for p in c.get(f"{W}/projects").json()["projects"] if p["name"] == "Alpha display")
+    c.put(f"{W}/projects/{pid}/forecast", json={"period": "2027-02", "amount": 75, "status": "Awaiting PO"})
+    assert c.get(f"{W}/dashboard?asof=2027-01").json()["cards"]["next_month"]["by_status"]["Awaiting PO"] == "75.00"
+    m2f_routes.set_platform(None)

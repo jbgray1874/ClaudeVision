@@ -60,16 +60,25 @@
   .kpi .note{font-size:12.5px;color:var(--ink-dim)}
   .bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line);margin:8px 0 10px}
   .bar span{display:block;height:100%}
-  .split{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:11.5px}
+  .split{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:8px 6px;font-size:11.5px}
+  .clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  .item .act.clamp{-webkit-line-clamp:3}
   .split .v{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
   .split .k{color:var(--ink-faint);display:flex;gap:5px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
-  .s-Invoiced{background:var(--ok)} .s-Confirmed{background:var(--info)} .s-TBC{background:var(--warn)} .s-Risk{background:var(--fail)} .s-Unclassified{background:var(--grey)}
+  .t-ok{background:var(--ok)} .t-info{background:var(--info)} .t-warn{background:var(--warn)} .t-fail{background:var(--fail)} .t-violet{background:#b48cff} .t-grey{background:var(--grey)}
   .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;color:var(--ink-dim)}
   .tag.Invoiced,.tag.ok,.tag.Approved{color:var(--ok);border-color:rgba(95,208,138,.4)}
   .tag.Confirmed,.tag.info{color:var(--info);border-color:rgba(109,179,255,.4)}
   .tag.TBC,.tag.warn,.tag.Awaiting{color:var(--warn);border-color:rgba(255,157,66,.4)}
   .tag.Risk,.tag.fail,.tag.Decision{color:var(--fail);border-color:rgba(255,93,93,.4)}
+  .tag.violet{color:#b48cff;border-color:rgba(180,140,255,.45)}
+  .tag.tbc{color:var(--warn);border-style:dashed}
+  td.ns{cursor:text} td.ns:hover{outline:1px dashed var(--line)} td.ns textarea{min-height:54px;font-size:13px}
+  tr.acct td{background:var(--surface-2);font-family:var(--disp);font-weight:700;font-size:12.5px;letter-spacing:.04em;color:var(--accent);padding-top:12px}
+  .mail textarea{min-height:220px;font-family:var(--body);font-size:13.5px}
+  .mail input{width:100%}
+  .rowbtn{background:none;border:0;color:var(--ink-faint);cursor:pointer;font-size:12px;padding:2px 4px} .rowbtn:hover{color:var(--accent)}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th{text-align:left;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
   td{padding:9px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top}
@@ -161,7 +170,12 @@
   const short = v => { const n = num(v), a = Math.abs(n);
     return (n < 0 ? "-" : "") + (a >= 1e6 ? "£" + (a / 1e6).toFixed(2) + "m" : a >= 1e3 ? "£" + Math.round(a / 1e3) + "k" : "£" + Math.round(a)); };
   const signed = v => (num(v) > 0 ? "+" : "") + short(v);
-  const STATUSES = ["Invoiced", "Confirmed", "TBC", "Risk", "Unclassified"];
+  // Statuses, their names and colours come from the workspace (manifest), never from this page.
+  const FALLBACK_TONES = {Invoiced: "ok", Confirmed: "info", TBC: "warn", Risk: "fail", Unclassified: "grey"};
+  const statusList = () => (state.manifest && state.manifest.statuses && state.manifest.statuses.length) ? state.manifest.statuses : Object.keys(FALLBACK_TONES);
+  const tone = s => ((state.manifest && state.manifest.tones) || {})[s] || FALLBACK_TONES[s] || "grey";
+  const gbp2 = v => "£" + num(v).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const team = role => ((state.manifest && state.manifest.team) || []).filter(t => !role || role.includes(t.role)).map(t => t.name);
   const label = s => state.labels[s] || s;
   const $ = id => document.getElementById(id);
   const asof = () => $("asof").value || "";
@@ -202,10 +216,11 @@
   // ── Shared pieces ────────────────────────────────────────────────────────
   function statusCard(c, note) {
     const total = num(c.total) || 1;
-    const segs = STATUSES.map(s => `<span class="s-${s}" style="width:${Math.max(0, num(c.by_status[s]) / total * 100)}%" title="${esc(label(s))}: ${gbp(c.by_status[s])}"></span>`).join("");
-    const cells = STATUSES.map(s => `<div><div class="k"><span class="dot s-${s}"></span>${esc(label(s))}</div><div class="v">${short(c.by_status[s])}</div></div>`).join("");
+    const list = Object.keys(c.by_status).length ? Object.keys(c.by_status) : statusList();
+    const segs = list.map(s => `<span class="t-${tone(s)}" style="width:${Math.max(0, num(c.by_status[s]) / total * 100)}%" title="${esc(label(s))}: ${gbp(c.by_status[s])}"></span>`).join("");
+    const cells = list.map(s => `<div><div class="k" title="${esc(label(s))}"><span class="dot t-${tone(s)}"></span>${esc(label(s))}</div><div class="v">${short(c.by_status[s])}</div></div>`).join("");
     return `<div class="card kpi"><div class="lab">${esc(c.label)}</div><div class="big">${short(c.total)}</div>
-      <div class="bar">${segs}</div><div class="split">${cells}</div>${note ? `<div class="note" style="margin-top:8px">${note}</div>` : ""}</div>`;
+      <div class="bar">${segs}</div><div class="split" style="--n:${list.length > 5 ? 3 : list.length}">${cells}</div>${note ? `<div class="note" style="margin-top:8px">${note}</div>` : ""}</div>`;
   }
   const cardsRow = cards => `<div class="grid3">${statusCard(cards.this_month)}${statusCard(cards.next_month)}${statusCard(cards.full_year)}</div>`;
   const people = list => (list || []).map(esc).join(", ");
@@ -215,22 +230,75 @@
     return items.map(r => `<div class="item click" data-pid="${esc(r.pid)}" style="cursor:pointer">
       <span class="amt">${short(r.amount)} · ${esc(r.months.join(", "))}</span>
       <div class="t">${esc(r.project)}</div><div class="muted">${esc(r.account)}${r.am ? " · AM " + esc(r.am) : ""}${r.pms.length ? " · PM " + people(r.pms) : ""}</div>
-      <div class="act wrap">${r.next_step ? esc(r.next_step) : "No next step recorded"}</div></div>`).join("");
+      <div class="act wrap clamp" title="${esc(r.next_step || "")}">${r.next_step ? esc(r.next_step) : "No next step recorded"}</div></div>`).join("");
   }
 
+  // Projects as a table. opts.group lists them under each account (Boots divisions first, then
+  // the brands); opts.pm / opts.am leave out a column that would repeat the person chosen.
   function projectTable(rows, opts = {}) {
     if (!rows.length) return `<div class="empty">${opts.empty || "No projects."}</div>`;
-    return `<table><thead><tr><th>Project</th><th>Account</th>${opts.pm ? "" : "<th>PM</th>"}${opts.am ? "" : "<th>AM</th>"}<th>Stage</th><th>Next step</th><th>PO</th><th class="num">Forecast</th></tr></thead><tbody>
-      ${rows.map(p => `<tr class="click" data-pid="${esc(p.pid)}"><td><b>${esc(p.name)}</b>${p.hidden ? ' <span class="tag">hidden</span>' : ""}${p.at_risk ? ' <span class="tag Risk">at risk</span>' : ""}${p.billing_soon ? ' <span class="tag info">billing soon</span>' : ""}${p.issues ? ` <span class="tag warn" title="Flagged by the import">${p.issues} to check</span>` : ""}</td>
-        <td class="dim">${esc(p.account)}</td>${opts.pm ? "" : `<td>${people(p.pms) || '<span class="muted">—</span>'}</td>`}${opts.am ? "" : `<td>${esc(p.am || "") || '<span class="muted">—</span>'}</td>`}
-        <td>${esc(p.stage || "") || '<span class="muted">—</span>'}</td><td class="wrap" style="max-width:340px">${esc(p.next_step || "") || '<span class="muted">—</span>'}</td>
-        <td class="dim" style="max-width:140px;word-break:break-all">${esc(p.po_ref || "")}</td><td class="num">${short(p.forecast_total)}</td></tr>`).join("")}</tbody></table>`;
+    const ed = isMaster(), dash = '<span class="muted">—</span>';
+    const heads = ["Project"].concat(opts.group ? [] : ["Account"], opts.pm ? [] : ["PM"], opts.am ? [] : ["AM"],
+      ["Stage", "Next step", "PO", "Project code", "Contact"]);
+    const n = heads.length + 1;
+    const row = p => `<tr class="click" data-pid="${esc(p.pid)}"><td><b>${esc(p.name)}</b>${p.hidden ? ' <span class="tag">hidden</span>' : ""}${p.at_risk ? ` <span class="tag ${tone("Risk")}">${esc(label("Risk"))}</span>` : ""}${p.billing_soon ? ' <span class="tag info">billing soon</span>' : ""}${p.issues ? ` <span class="tag warn" title="Flagged by the import">${p.issues} to check</span>` : ""}</td>
+        ${opts.group ? "" : `<td class="dim">${esc(p.account)}</td>`}${opts.pm ? "" : `<td>${people(p.pms) || dash}</td>`}${opts.am ? "" : `<td>${esc(p.am || "") || dash}</td>`}
+        <td>${esc(p.stage || "") || dash}</td>
+        <td class="wrap${ed ? " ns" : ""}" style="max-width:320px" ${ed ? `data-ns="${esc(p.pid)}" title="Click to change the next step"` : ""}><div class="clamp">${esc(p.next_step || "") || dash}</div></td>
+        <td class="dim" style="max-width:150px;word-break:break-all">${esc(p.po_ref || "")}${p.po_status ? ` <span class="tag ${p.po_status === "Received" ? "ok" : "warn"}">${esc(p.po_status)}</span>` : ""}${p.po_flag ? `<div><span class="tag warn" title="PO value ${gbp2(p.po_value)}">${esc(p.po_flag)}</span></div>` : ""}</td>
+        <td>${p.project_code ? esc(p.project_code) : '<span class="tag tbc" title="No project code yet">TBC</span>'}${p.sales_order ? `<div class="muted">SO ${esc(p.sales_order)}</div>` : ""}</td>
+        <td class="dim" style="max-width:180px;word-break:break-word">${esc(p.contact || "") || dash}</td>
+        <td class="num">${short(p.forecast_total)}</td></tr>`;
+    let body;
+    if (opts.group) {
+      const order = state.accountOrder || [], by = {};
+      rows.forEach(r => (by[r.account] = by[r.account] || []).push(r));
+      const accounts = Object.keys(by).sort((a, b) => { const i = order.indexOf(a), j = order.indexOf(b); return (i < 0 ? 1e6 : i) - (j < 0 ? 1e6 : j) || a.localeCompare(b); });
+      body = accounts.map(a => `<tr class="acct"><td colspan="${n - 1}">${esc(a)} <span class="muted">· ${by[a].length} project${by[a].length === 1 ? "" : "s"}</span></td><td class="num">${short(by[a].reduce((t, r) => t + num(r.forecast_total), 0))}</td></tr>` + by[a].map(row).join("")).join("");
+    } else body = rows.map(row).join("");
+    return `<table><thead><tr>${heads.map(h => `<th>${h}</th>`).join("")}<th class="num">Forecast</th></tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  async function accountInfo(force) {
+    if (!state.accountInfo || force) {
+      state.accountInfo = await api("/api/m2f/accounts");
+      state.accountOrder = state.accountInfo.order || [];
+      state.accountNames = state.accountOrder.slice();
+    }
+    return state.accountInfo;
+  }
+  const accountOptions = (rows, current) => `<option value="">All accounts</option>` + (state.accountOrder || []).filter(a => rows.some(r => r.account === a))
+    .concat([...new Set(rows.map(r => r.account))].filter(a => !(state.accountOrder || []).includes(a)).sort())
+    .map(a => `<option ${a === current ? "selected" : ""}>${esc(a)}</option>`).join("");
+
+  // Next step, edited where it is shown (PM overview, AM workspace, All projects).
+  function editNextStep(td) {
+    if (td.querySelector("textarea")) return;
+    const pid = td.dataset.ns, p = (state.projects || []).concat(state.shownProjects || []).find(x => x.pid === pid);
+    const before = p ? (p.next_step || "") : td.textContent.trim().replace(/^—$/, "");
+    td.innerHTML = `<textarea aria-label="Next step">${esc(before)}</textarea><div class="muted">Saves when you click away · Esc to cancel</div>`;
+    const ta = td.querySelector("textarea"); ta.focus();
+    let done = false;
+    const finish = async save => {
+      if (done) return; done = true;
+      const after = ta.value.trim();
+      if (save && after !== before) {
+        try { await api("/api/m2f/projects/" + encodeURIComponent(pid), {method: "PATCH", json: {next_step: after, by: needUser()}});
+              if (p) p.next_step = after || null; toast("Next step saved."); }
+        catch (e) { toast(e.message); td.innerHTML = `<div class="clamp">${esc(before) || '<span class="muted">—</span>'}</div>`; return; }
+      }
+      td.innerHTML = `<div class="clamp">${esc(save ? after : before) || '<span class="muted">—</span>'}</div>`;
+    };
+    ta.onblur = () => finish(true);
+    ta.onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); finish(false); } };
   }
 
   function personPicker(id, role, current) {
-    const list = state.people.filter(p => role === "pm" ? p.pm_projects : (p.am_projects || p.accounts.length));
-    const opts = list.map(p => `<option ${p.name === current ? "selected" : ""}>${esc(p.name)}</option>`).join("");
-    return `<select id="${id}"><option value="">Choose…</option>${opts}</select>`;
+    // The team named in the workspace first, then any other spelling the data uses.
+    const roster = team(role === "pm" ? ["PM"] : ["AM", "AD"]);
+    const list = state.people.filter(p => role === "pm" ? p.pm_projects : (p.am_projects || p.accounts.length)).map(p => p.name).filter(n => !roster.includes(n));
+    const opt = n => `<option ${n === current ? "selected" : ""}>${esc(n)}</option>`;
+    return `<select id="${id}"><option value="">Choose…</option>${roster.length ? `<optgroup label="Team">${roster.map(opt).join("")}</optgroup><optgroup label="Other names in the data">${list.map(opt).join("")}</optgroup>` : list.map(opt).join("")}</select>`;
   }
 
   async function loadPeople() { state.people = (await api("/api/m2f/people")).people; }
@@ -278,13 +346,16 @@
   async function renderAm() {
     const name = $("amPick").value, body = $("amBody");
     if (!name) { body.innerHTML = `<div class="notice">${state.people.some(p => p.accounts.length) ? "Choose an AM above." : "No account owners are set yet. An admin sets them in Settings and data under Account owners."}</div>`; return; }
-    const d = await api(withAsof("/api/m2f/am/" + encodeURIComponent(name)));
-    state.labels = d.labels;
+    const [d] = await Promise.all([api(withAsof("/api/m2f/am/" + encodeURIComponent(name))), accountInfo()]);
+    state.labels = d.labels; state.shownProjects = d.projects;
     const moved = d.moved.length ? `<table><thead><tr><th>Project</th><th>What moved</th><th>Reason</th><th>Next action</th></tr></thead><tbody>${d.moved.map(m => `<tr class="click" data-pid="${esc(m.pid)}"><td><b>${esc(m.project)}</b></td><td>${esc(m.summary)}</td><td>${esc(m.reason || "") || '<span class="muted">—</span>'}</td><td>${esc(m.next_action || "") || '<span class="muted">—</span>'}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Nothing has moved since the last freeze, or no freeze yet.</div>`;
     body.innerHTML = `${d.accounts.length ? `<p class="muted" style="margin-bottom:10px">Owns: ${d.accounts.map(esc).join(", ")}</p>` : ""}${cardsRow(d.cards)}
       <div class="card"><h2>What moved this week</h2>${moved}</div>
       <div class="card"><h2>Needs a decision</h2>${riskList(d.needs_decision, "Nothing marked at risk this month or next.")}</div>
-      <div class="card"><h2>My live projects</h2>${projectTable(d.projects, {am: true, empty: "No live projects."})}${d.hidden_projects ? `<p class="muted" style="margin-top:8px">${d.hidden_projects} more are hidden in the tracker.</p>` : ""}</div>`;
+      <div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">My live projects</h2><span style="flex:1"></span><select id="amAcc" aria-label="Account">${accountOptions(d.projects, store.get("m2f_am_acc"))}</select></div><div id="amProj"></div>${d.hidden_projects ? `<p class="muted" style="margin-top:8px">${d.hidden_projects} more are hidden.</p>` : ""}</div>`;
+    const drawAm = () => { const a = $("amAcc").value; store.set("m2f_am_acc", a);
+      $("amProj").innerHTML = projectTable(d.projects.filter(p => !a || p.account === a), {am: true, group: true, empty: "No live projects" + (a ? " on " + esc(a) : "") + "."}); };
+    $("amAcc").onchange = drawAm; drawAm();
   }
 
   views.pm = async el => {
@@ -298,23 +369,26 @@
     const name = $("pmPick").value, body = $("pmBody");
     if (!name) { body.innerHTML = `<div class="notice">Choose a PM above.</div>`; return; }
     const d = await api(withAsof("/api/m2f/pm/" + encodeURIComponent(name)));
+    state.shownProjects = d.projects;
     const k = (t, v, n) => `<div class="card kpi"><div class="lab">${t}</div><div class="big">${v}</div><div class="note">${n}</div></div>`;
     body.innerHTML = `<div class="grid4">${k("Live projects", d.counts.live, "Not hidden")}${k("At risk", d.counts.at_risk, "Forecast marked " + esc(label("Risk")))}${k("Billing soon", d.counts.billing_soon, esc(d.periods.this_label) + " or " + esc(d.periods.next_label))}${k("No next step", d.counts.no_next_step, "Next step is blank")}</div>
-      <div class="card">${projectTable(d.projects, {pm: true})}${d.hidden_projects ? `<p class="muted" style="margin-top:8px">${d.hidden_projects} more are hidden in the tracker.</p>` : ""}</div>`;
+      <div class="card">${isMaster() ? '<p class="muted" style="margin-bottom:8px">Click a next step to change it, or a project to change anything else.</p>' : ""}${projectTable(d.projects, {pm: true})}${d.hidden_projects ? `<p class="muted" style="margin-top:8px">${d.hidden_projects} more are hidden.</p>` : ""}</div>`;
   }
 
   views.projects = async el => {
-    const rows = await loadProjects(true);
+    const [rows] = await Promise.all([loadProjects(true), accountInfo()]);
     el.innerHTML = `<h1>All projects</h1><p class="sub">${isMaster() ? "Every project in this workspace. Click one to change its details and its forecast month by month; every change is logged with who made it." : "Every project row in the imported spreadsheet. Click a project to see its forecast by month, what the import flagged, and its variations."}</p>
-      <div class="row" style="margin-bottom:14px">${isMaster() ? '<button class="btn" id="addProj">Add project</button>' : ""}<input id="pq" placeholder="Search name, PO, next step…" style="flex:1;min-width:220px">
-      <select id="pa"><option value="">All accounts</option>${[...new Set(rows.map(r => r.account))].sort().map(a => `<option>${esc(a)}</option>`).join("")}</select>
+      <div class="row" style="margin-bottom:14px">${isMaster() ? '<button class="btn" id="addProj">Add project</button>' : ""}<input id="pq" placeholder="Search name, PO, code, contact, next step…" style="flex:1;min-width:220px">
+      <select id="pa" aria-label="Account">${accountOptions(rows, "")}</select>
+      <label class="muted"><input type="checkbox" id="pg" ${store.get("m2f_group") === "0" ? "" : "checked"}> by account</label>
       <label class="muted"><input type="checkbox" id="ph"> include hidden</label></div><div class="card" id="plist"></div>`;
     const draw = () => {
       const q = $("pq").value.toLowerCase(), a = $("pa").value, h = $("ph").checked;
-      const list = rows.filter(r => (h || !r.hidden) && (!a || r.account === a) && (!q || [r.name, r.po_ref, r.next_step, r.stage, r.sales_order].join(" ").toLowerCase().includes(q)));
-      $("plist").innerHTML = `<p class="muted" style="margin-bottom:8px">${list.length} of ${rows.length} projects</p>` + projectTable(list.slice(0, 300)) + (list.length > 300 ? `<p class="muted">Showing the first 300; search to narrow.</p>` : "");
+      const g = $("pg").checked; store.set("m2f_group", g ? "1" : "0");
+      const list = rows.filter(r => (h || !r.hidden) && (!a || r.account === a) && (!q || [r.name, r.po_ref, r.next_step, r.stage, r.sales_order, r.project_code, r.contact].join(" ").toLowerCase().includes(q)));
+      $("plist").innerHTML = `<p class="muted" style="margin-bottom:8px">${list.length} of ${rows.length} projects${isMaster() ? " · click a next step to change it" : ""}</p>` + projectTable(list.slice(0, 400), {group: g}) + (list.length > 400 ? `<p class="muted">Showing the first 400; search to narrow.</p>` : "");
     };
-    ["pq", "pa", "ph"].forEach(i => $(i).oninput = draw); draw();
+    ["pq", "pa", "ph", "pg"].forEach(i => $(i).oninput = draw); draw();
     if ($("addProj")) $("addProj").onclick = () => newProject().catch(e => toast(e.message));
   };
 
@@ -397,10 +471,10 @@
 
   views.accounts = async el => {
     const d = await api(withAsof("/api/m2f/accounts"));
-    const rows = d.accounts.map(a => `<tr class="${a.parent ? "child" : ""}"><td>${esc(a.account)}${a.parent ? "" : ""}</td><td>${esc(a.owner || "") || '<span class="muted">not set</span>'}</td><td class="num">${a.live_projects}</td><td class="num">${short(a.this)}</td><td class="num">${short(a.next)}</td><td class="num">${short(a.year)}</td></tr>`).join("");
+    const rows = d.accounts.map(a => `<tr class="${a.parent ? "child" : ""}"><td>${esc(a.account)}</td><td class="dim">${esc(a.code || "")}</td><td>${esc(a.owner || "") || '<span class="muted">not set</span>'}</td><td class="num">${a.live_projects}</td><td class="num">${short(a.this)}</td><td class="num">${short(a.next)}</td><td class="num">${short(a.year)}</td></tr>`).join("");
     const brands = d.brands.map(b => `<tr><td><b>${esc(b.brand)}</b></td><td>${esc(b.sector || "")}</td><td>${esc(b.account || "")}</td><td class="dim">${esc(b["job title"] || "")}</td><td class="wrap">${esc(b["next key steps"] || "")}</td><td>${(b.emails || []).map(esc).join("<br>")}</td></tr>`).join("");
     el.innerHTML = `<h1>Accounts</h1><p class="sub">Boots as a group with its divisions, plus the brand accounts, with live projects and forecast. Account owners are set in Settings.</p>
-      <div class="card"><table><thead><tr><th>Account</th><th>Owner</th><th class="num">Live projects</th><th class="num">${esc(d.periods.this_label)}</th><th class="num">${esc(d.periods.next_label)}</th><th class="num">${esc(d.periods.year_label)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="card"><table><thead><tr><th>Account</th><th>Code</th><th>Owner</th><th class="num">Live projects</th><th class="num">${esc(d.periods.this_label)}</th><th class="num">${esc(d.periods.next_label)}</th><th class="num">${esc(d.periods.year_label)}</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="card"><h2>Brands and target accounts</h2><p class="muted" style="margin-bottom:8px">From the Brands - Accounts tab. Credit limits are not shown here.</p>
       <table><thead><tr><th>Brand</th><th>Sector</th><th>Account</th><th>Contact role</th><th>Next step</th><th>Email</th></tr></thead><tbody>${brands || '<tr><td colspan="6" class="empty">No brands tab in this tracker.</td></tr>'}</tbody></table></div>`;
   };
@@ -430,9 +504,9 @@
     const m = s.master;
     if (m) changes = (await api("/api/m2f/history?limit=40")).history;
     const recon = (s.reconciliation || []).map(r => { const d = num(r.difference); return `<tr><td>${esc(r.label)}</td><td class="num">${r.reported === null ? "—" : gbp(r.reported)}</td><td class="num">${gbp(r.ours)}</td><td class="num" style="color:${Math.abs(d) < .005 ? "var(--ok)" : "var(--warn)"}">${r.difference === undefined ? "—" : Math.abs(d) < .005 ? "matches" : signed(d)}</td><td class="muted">${esc([...new Set(r.parts.filter(p => p.problem).map(p => p.problem))].join("; "))}</td></tr>`; }).join("");
-    const names = ppl.people.map(p => p.name);
+    const names = [...new Set(team().concat(ppl.people.map(p => p.name)))];
     const dl = `<datalist id="names">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
-    const ownerRows = accounts.map(a => `<tr><td>${a.parent ? "&nbsp;&nbsp;" : ""}${esc(a.account)}</td><td><input list="names" data-kind="account_am" data-subject="${esc(a.account)}" value="${esc(ppl.assignments.account_am[a.account] || "")}" placeholder="${a.parent ? "inherits from " + esc(a.parent) : "AM"}"></td></tr>`).join("");
+    const ownerRows = accounts.map(a => `<tr><td>${a.parent ? "&nbsp;&nbsp;" : ""}${esc(a.account)}</td><td><input data-kind="account_code" data-subject="${esc(a.account)}" value="${esc((ppl.assignments.account_code || {})[a.account] || "")}" placeholder="e.g. BOT03" style="width:90px"></td><td><input list="names" data-kind="account_am" data-subject="${esc(a.account)}" value="${esc(ppl.assignments.account_am[a.account] || "")}" placeholder="${a.parent ? "inherits from " + esc(a.parent) : "AM"}"></td></tr>`).join("");
     const raw = s.summary ? Object.keys(ppl.assignments.alias || {}) : [];
     const spellings = [...new Set(ppl.people.map(p => p.name).concat(raw))];
     const aliasRows = spellings.map(n => `<tr><td>${esc(n)}</td><td><input list="names" data-kind="alias" data-subject="${esc(n.toLowerCase())}" value="${esc(ppl.assignments.alias[n.toLowerCase()] || "")}" placeholder="same person as…"></td><td><input list="names" data-kind="deputy" data-subject="${esc(n)}" value="${esc(ppl.assignments.deputy[n] || "")}" placeholder="deputy"></td></tr>`).join("");
@@ -472,10 +546,13 @@
       ${masterCard}
       <div class="card"><h2>${m ? "How the imported spreadsheet matched its own totals" : "Does it match the tracker?"}</h2><p class="muted" style="margin-bottom:8px">Each monthly total on the tracker's own totals sheet, re-added from the imported lines${m ? ", as it was when Monday2Friday became the master" : ""}. Months the totals sheet doesn't add up with a formula over the same tabs aren't listed.</p>
         <table><thead><tr><th>Month</th><th class="num">Tracker says</th><th class="num">Monday2Friday</th><th class="num">Difference</th><th>Notes</th></tr></thead><tbody>${recon || '<tr><td colspan="5" class="empty">No totals sheet found.</td></tr>'}</tbody></table></div>
-      ${dl}<div class="grid2"><div class="card"><h2>Account owners</h2><p class="muted" style="margin-bottom:8px">The AM for each account. A division inherits the group's owner unless set.</p><table><tbody>${ownerRows}</tbody></table></div>
-      <div class="card"><h2>People</h2><p class="muted" style="margin-bottom:8px">Names as the source spells them. Join spellings of the same person, and set each person's deputy for cover.</p><table><thead><tr><th>In the source</th><th>Same person as</th><th>Deputy</th></tr></thead><tbody>${aliasRows}</tbody></table></div></div>
+      ${dl}<div class="grid2"><div class="card"><h2>Accounts and owners</h2><p class="muted" style="margin-bottom:8px">Each account's code and its AM. A division inherits the group's owner unless set.</p><table><thead><tr><th>Account</th><th>Code</th><th>AM</th></tr></thead><tbody>${ownerRows}</tbody></table>
+        ${m && isAdmin() ? `<h2 style="margin-top:14px">Add an account</h2><div class="row"><input id="naName" placeholder="Account name" style="flex:1;min-width:150px"><input id="naCode" placeholder="Code" style="width:90px"><select id="naParent"><option value="">On its own</option>${[...new Set(accounts.filter(a => a.parent).map(a => a.parent))].map(g => `<option>${esc(g)}</option>`).join("")}</select><button class="btn small" id="naBtn">Add account</button></div>` : ""}</div>
+      <div class="card"><h2>People</h2><p class="muted" style="margin-bottom:8px">Names as the data spells them. Point each spelling at the team member it means (for example Conor and CU at Conor U), so nobody is counted twice, and set each person's deputy for cover.${team().length ? " The team: " + esc(((state.manifest && state.manifest.team) || []).map(t => t.name + " (" + t.role + ")").join(", ")) + "." : ""}</p><table><thead><tr><th>In the source</th><th>Same person as</th><th>Deputy</th></tr></thead><tbody>${aliasRows}</tbody></table></div></div>
       ${isAdmin() ? "" : `<p class="muted">Only this workspace's admins can change owners, people and the source.</p>`}
+      <div class="card" id="tplBox"></div>
       <div id="adminBox"></div>`;
+    renderTemplates();
     if (!isAdmin()) el.querySelectorAll("input[data-kind]").forEach(i => i.disabled = true);
     renderAdminBox();
     if ($("upBtn")) $("upBtn").onclick = async () => {
@@ -495,6 +572,12 @@
             state.manifest = await api("/api/m2f/manifest"); state.projects = null; drawNav(); views.settings(el); }
       catch (e) { toast(e.message); $("adoptBtn").disabled = false; }
     };
+    if ($("naBtn")) $("naBtn").onclick = async () => {
+      const name = $("naName").value.trim(); if (!name) { toast("Type the account's name."); return; }
+      try { await api("/api/m2f/accounts", {method: "POST", json: {name, code: $("naCode").value.trim(), parent: $("naParent").value, by: needUser()}});
+            toast("Account added."); state.accountInfo = null; state.accountNames = null; views.settings(el); }
+      catch (e) { toast(e.message); }
+    };
     if ($("meSave")) $("meSave").onclick = () => { store.set(USER, $("me").value.trim()); toast("Name saved in this browser."); };
     el.querySelectorAll("input[data-kind]").forEach(inp => inp.onchange = async () => {
       try { await api("/api/m2f/assignments", {method: "PUT", json: {kind: inp.dataset.kind, subject: inp.dataset.subject, person: inp.value.trim() || null, by: needUser()}}); toast("Saved."); }
@@ -507,6 +590,34 @@
     el.innerHTML = `<h1>Coming next</h1><p class="sub">The screens this workspace plans to add, and what each needs before it can be built on real data rather than made-up figures.</p>
       <div class="card">${items.length ? `<table><thead><tr><th>Screen</th><th>Phase</th><th>Waiting on</th></tr></thead><tbody>${items.map(i => `<tr><td><b>${esc(i.title)}</b></td><td><span class="tag">${esc(i.phase || "")}</span></td><td class="dim">${esc(i.waiting_on || "")}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">Nothing planned yet.</div>'}</div>`;
   };
+
+  const PLACEHOLDERS = ["project", "account", "account_code", "contact_first", "contact", "pm", "am", "stage", "next_step", "client_todo",
+    "po_ref", "po_status", "po_value", "po_balance", "sell_value", "project_code", "sales_order", "delivery_date", "this_month", "next_month",
+    "forecast_this_month", "forecast_next_month", "forecast_months", "forecast_total", "me", "today"];
+  async function renderTemplates(openId) {
+    const box = $("tplBox"); if (!box) return;
+    const d = await api("/api/m2f/email-templates"), can = d.can_edit;
+    const row = t => `<details ${t.id === openId ? "open" : ""} style="border-bottom:1px solid var(--line-soft);padding:6px 0"><summary><b>${esc(t.name)}</b>${t.retired ? ' <span class="tag">switched off</span>' : ""}${t.edited ? ` <span class="muted">· changed ${when(t.updated_at)}${t.updated_by ? " by " + esc(t.updated_by) : ""}</span>` : ""}</summary>
+      <div class="form mail" data-tpl="${esc(t.id)}" style="margin:8px 0"><label>Name<input data-t="name" value="${esc(t.name)}" ${can ? "" : "disabled"}></label>
+        <label>Send to<select data-t="to" ${can ? "" : "disabled"}><option value="contact" ${t.to === "contact" ? "selected" : ""}>The project's contact</option><option value="" ${t.to !== "contact" ? "selected" : ""}>Type it when sending</option></select></label>
+        <label class="full">Subject<input data-t="subject" value="${esc(t.subject)}" ${can ? "" : "disabled"}></label>
+        <label class="full">Message<textarea data-t="body" style="min-height:160px" ${can ? "" : "disabled"}>${esc(t.body)}</textarea></label>
+        ${can ? `<div class="row full"><button class="btn small" data-save>Save template</button><label class="muted" style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" data-t="retired" ${t.retired ? "checked" : ""}> Switched off</label></div>` : ""}</div></details>`;
+    box.innerHTML = `<h2>Email templates</h2><p class="muted" style="margin-bottom:8px">The emails anyone can send from a project (the Email button on its panel). Words in {braces} are filled in from the project: ${PLACEHOLDERS.map(x => "{" + x + "}").join(" ")}.</p>
+      ${d.templates.map(row).join("")}
+      ${can ? `<details style="padding:6px 0"><summary><b>Add a template</b></summary>${row({id: "", name: "", to: "contact", subject: "", body: "Hi {contact_first},\n\n\n\nThanks,\n{me}"}).replace(/^<details[^>]*><summary>.*?<\/summary>/, "").replace(/<\/details>$/, "")}</details>` : '<p class="muted">Only this workspace\'s admins can change templates.</p>'}`;
+    box.querySelectorAll("[data-tpl]").forEach(f => {
+      const btn = f.querySelector("[data-save]"); if (!btn) return;
+      btn.onclick = async () => {
+        const v = k => { const i = f.querySelector(`[data-t="${k}"]`); return i.type === "checkbox" ? i.checked : i.value; };
+        const body = {name: v("name"), to: v("to"), subject: v("subject"), body: v("body"), retired: v("retired"), by: needUser()};
+        const id = f.dataset.tpl;
+        try { const t = await api("/api/m2f/email-templates" + (id ? "/" + encodeURIComponent(id) : ""), {method: id ? "PUT" : "POST", json: body});
+              toast("Template saved."); renderTemplates(t.id); }
+        catch (e) { toast(e.message); }
+      };
+    });
+  }
 
   async function renderAdminBox() {
     const box = $("adminBox");
@@ -530,24 +641,41 @@
   // ── Project drawer ───────────────────────────────────────────────────────
   // Read-only while the workspace reads a spreadsheet; once Monday2Friday is the
   // master, the same drawer edits the project's details and its forecast month by month.
-  const FIELDS = [["name", "Name", "name"], ["account", "Account", "account"], ["pm", "PM", "pm_raw"], ["am", "AM on this project", "am_raw"],
-    ["stage", "Stage", "stage"], ["contact", "Contact", "contact"], ["po_ref", "PO", "po_ref"], ["sales_order", "Sales order", "sales_order"],
-    ["project_code", "Project code", "project_code"], ["sell_value", "Sell value (£)", "sell_value"],
+  // [api name, label, stored key, kind]: kind "full" is a text box across the form, "money" an amount,
+  // "pm"/"am"/"po_status"/"account" a list to pick from.
+  const FIELDS = [["name", "Name", "name"], ["account", "Account", "account", "account"], ["pm", "PM", "pm_raw", "pm"], ["am", "AM", "am_raw", "am"],
+    ["stage", "Stage", "stage"], ["contact", "Boots contact (name and email)", "contact"],
+    ["po_ref", "PO number", "po_ref"], ["po_status", "PO", "po_status", "po_status"], ["po_value", "PO value (£)", "po_value", "money"],
+    ["sell_value", "Sell value (£)", "sell_value", "money"], ["project_code", "Project code", "project_code"], ["sales_order", "Sales order", "sales_order"],
     ["next_step", "Next step", "next_step", "full"], ["am_todo", "To do", "am_todo", "full"], ["client_todo", "Client to do", "client_todo", "full"],
     ["notes", "Notes", "notes", "full"]];
   let drawerDirty = false;
 
   async function accountNames() {
-    if (!state.accountNames) state.accountNames = (await api("/api/m2f/accounts")).accounts.map(a => a.account);
-    return state.accountNames;
+    if (!state.accountNames) await accountInfo(true);
+    return state.accountNames || [];
+  }
+
+  function pickList(api, current, options, blank) {
+    const cur = current === null || current === undefined ? "" : String(current);
+    const extra = cur && !options.includes(cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (as it was)</option>` : "";
+    return `<select data-f="${api}"><option value="">${esc(blank)}</option>${extra}${options.map(o => `<option ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
   }
 
   function detailsForm(p, names) {
     const val = k => p[k] === null || p[k] === undefined ? "" : String(p[k]);
-    return `<datalist id="accdl">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist><div class="form">${FIELDS.map(([api, lab, key, full]) =>
-      `<label class="${full ? "full" : ""}">${esc(lab)}${full ? `<textarea data-f="${api}" rows="2">${esc(val(key))}</textarea>`
-        : `<input data-f="${api}" value="${esc(val(key))}" ${api === "account" ? 'list="accdl"' : ""}${api === "sell_value" ? ' inputmode="decimal"' : ""}>`}</label>`).join("")}
-      <label class="full" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" data-f="hidden" ${p.hidden ? "checked" : ""}> Hide from the AM, PM and project lists (still counted in totals)</label></div>`;
+    const field = ([api, lab, key, kind]) => {
+      if (kind === "full") return `<label class="full">${esc(lab)}<textarea data-f="${api}" rows="2">${esc(val(key))}</textarea></label>`;
+      if (kind === "account") return `<label>${esc(lab)}${pickList(api, val(key), names, "Choose an account")}</label>`;
+      if (kind === "pm" && team(["PM"]).length) return `<label>${esc(lab)}${pickList(api, val(key), team(["PM"]), "None yet")}</label>`;
+      if (kind === "am" && team(["AM", "AD"]).length) return `<label>${esc(lab)}${pickList(api, val(key), team(["AM", "AD"]), "From the account owner")}</label>`;
+      if (kind === "po_status") return `<label>${esc(lab)}${pickList(api, val(key), (state.manifest && state.manifest.po_statuses) || ["Waiting", "Received"], "Not asked for yet")}</label>`;
+      const ph = api === "project_code" || api === "sales_order" ? ' placeholder="TBC until finance raise it"' : "";
+      return `<label>${esc(lab)}<input data-f="${api}" value="${esc(val(key))}"${kind === "money" ? ' inputmode="decimal"' : ""}${ph}></label>`;
+    };
+    return `<div class="form">${FIELDS.map(field).join("")}
+      <label class="full" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" data-f="hidden" ${p.hidden ? "checked" : ""}> Hide from the AM, PM and project lists (still counted in totals)</label></div>
+      <p class="muted" style="margin-top:6px">A new account is added by an admin in Settings and data.</p>`;
   }
 
   function formValues(root) {
@@ -567,7 +695,7 @@
       const body = Object.fromEntries(Object.entries(formValues($("newForm"))).filter(([k, v]) => v !== "" && v !== false));
       if (!body.name || !body.account) { toast("A project needs a name and an account."); return; }
       body.by = needUser();
-      try { const p = await api("/api/m2f/projects", {method: "POST", json: body}); drawerDirty = true; state.accountNames = null; toast("Project added."); openProject(p.pid); }
+      try { const p = await api("/api/m2f/projects", {method: "POST", json: body}); drawerDirty = true; toast("Project added."); openProject(p.pid); }
       catch (e) { toast(e.message); }
     };
   }
@@ -584,57 +712,87 @@
     return Object.values(by).sort((a, b) => (a.period || "").localeCompare(b.period || ""));
   }
 
+  const nextPeriod = per => { const [y, m] = per.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
+
   async function openProject(pid) {
     const p = await api("/api/m2f/projects/" + encodeURIComponent(pid));
     const ed = p.editable, rows = forecastRows(p);
     const opts = cur => `<option value="">${esc(label("Unclassified"))}</option>` + p.statuses.map(s => `<option value="${esc(s)}" ${s === cur ? "selected" : ""}>${esc(label(s))}</option>`).join("");
-    const statusTag = r => r.status ? `<span class="tag ${esc(r.status)}">${esc(label(r.status))}</span>` : `<span class="tag"><span class="swatch" style="background:#${esc(r.fill || "none")}"></span>unclassified</span>`;
-    const amountText = r => r.any ? gbp(r.amount) + (r.raw.length ? ` <span style="color:var(--warn)">+ ${esc(r.raw.join(", "))}</span>` : "") : `<span style="color:var(--warn)">${esc(r.raw.join(", "))}</span>`;
+    const statusTag = r => r.status ? `<span class="tag ${tone(r.status)}">${esc(label(r.status))}</span>` : `<span class="tag"><span class="swatch" style="background:#${esc(r.fill || "none")}"></span>unclassified</span>`;
+    const amountText = r => r.any ? gbp2(r.amount) + (r.raw.length ? ` <span style="color:var(--warn)">+ ${esc(r.raw.join(", "))}</span>` : "") : `<span style="color:var(--warn)">${esc(r.raw.join(", "))}</span>`;
     const lines = rows.map(r => ed && r.period
-      ? `<tr data-period="${esc(r.period)}"><td>${esc(r.label)}</td><td class="num"><input class="amt" value="${r.any ? r.amount.toFixed(2) : esc(r.raw.join(" "))}" inputmode="decimal" aria-label="Amount for ${esc(r.label)}"></td><td><select class="st" aria-label="Status for ${esc(r.label)}">${opts(r.status)}</select></td><td class="muted">${esc(r.cells.join(", "))}</td></tr>`
+      ? `<tr data-period="${esc(r.period)}"><td>${esc(r.label)}</td><td class="num"><input class="amt" value="${r.any ? r.amount.toFixed(2) : esc(r.raw.join(" "))}" inputmode="decimal" aria-label="Amount for ${esc(r.label)}"></td><td><select class="st" aria-label="Status for ${esc(r.label)}">${opts(r.status)}</select></td>
+         <td class="mv" style="white-space:nowrap">${r.any ? `<button class="rowbtn" data-move title="Move this month's forecast to another month">Move…</button>` : ""}<button class="rowbtn" data-del title="Remove this month">Remove</button></td></tr>`
       : `<tr><td>${esc(r.label)}</td><td class="num">${amountText(r)}</td><td>${statusTag(r)}</td><td class="muted">${esc(r.cells.join(", "))}</td></tr>`).join("");
     const total = rows.reduce((t, r) => t + r.amount, 0);
-    const f = p.fields || {}, kv = [["Account", p.account + (p.parent ? " (" + p.parent + ")" : "")], ["AM", p.am], ["PM", (p.pms || []).join(", ")], ["Stage", p.stage], ["Contact", p.contact], ["Next step", p.next_step],
-      ["PO", p.po_ref], ["Sales order", p.sales_order], ["Project code", p.project_code], ["Sell value", p.sell_value || f.sell_value ? gbp(p.sell_value || f.sell_value) : null], ["Margin", f.margin_pct], ["To do", p.am_todo], ["Client to do", p.client_todo], ["Notes", p.notes],
-      ["Came from", p.row ? `${p.tab}, row ${p.row}${p.hidden ? " (hidden)" : ""}` : p.tab], ["Last changed", p.updated_at ? when(p.updated_at) + (p.updated_by ? " by " + p.updated_by : "") : null]]
-      .filter(x => x[1] !== null && x[1] !== undefined && x[1] !== "");
+    const tbc = v => v ? esc(v) : '<span class="tag tbc">TBC</span>';
+    const f = p.fields || {};
+    const po = [p.po_ref, p.po_status ? `<span class="tag ${p.po_status === "Received" ? "ok" : "warn"}">${esc(p.po_status)}</span>` : "", p.po_value ? "value " + gbp2(p.po_value) : ""].filter(Boolean);
+    const kv = [["Account", esc(p.account + (p.parent ? " (" + p.parent + ")" : "") + (p.account_code ? " · " + p.account_code : ""))], ["AM", esc(p.am)], ["PM", esc((p.pms || []).join(", "))], ["Stage", esc(p.stage)],
+      ["Boots contact", esc(p.contact)], ["Next step", esc(p.next_step)], ["PO", po.map(x => x.startsWith("<") ? x : esc(x)).join(" ")],
+      ["Project code", tbc(p.project_code)], ["Sales order", tbc(p.sales_order)],
+      ["Sell value", p.sell_value || f.sell_value ? gbp2(p.sell_value || f.sell_value) : ""], ["Margin", esc(f.margin_pct)], ["To do", esc(p.am_todo)], ["Client to do", esc(p.client_todo)], ["Notes", esc(p.notes)],
+      ["Came from", esc(p.row ? `${p.tab}, row ${p.row}${p.hidden ? " (hidden)" : ""}` : p.tab)], ["Last changed", p.updated_at ? when(p.updated_at) + (p.updated_by ? " by " + esc(p.updated_by) : "") : ""]]
+      .filter(x => x[1] !== null && x[1] !== undefined && x[1] !== "" && x[1] !== "null" && x[1] !== "undefined");
     const extra = Object.entries(p.extra || {});
     const hist = (p.history || []).map(h => `<tr><td class="dim">${when(h.at)}</td><td>${esc(h.by || "")}</td><td>${esc(h.field)}</td><td class="dim">${esc(h.old || "")}</td><td>${esc(h.new || "")}</td></tr>`).join("");
+    const mails = (p.emails || []).map(m => `<tr><td class="dim">${when(m.at)}</td><td>${esc(m.by || "")}</td><td>${esc(m.template || "")}</td><td class="dim">${esc(m.to_addr || "")}</td><td>${esc(m.subject || "")}</td></tr>`).join("");
     const nextMonth = asof() || new Date().toISOString().slice(0, 7);
-    $("drawerPanel").innerHTML = `<div class="row"><span class="crumb">${esc(p.account)}</span><span style="flex:1"></span>${ed ? '<button class="btn ghost small" id="dEdit">Edit details</button>' : ""}<button class="btn ghost small" id="dClose">Close</button></div>
+    const balance = p.po_value ? `<p class="muted" style="margin:8px 0 0">PO value ${gbp2(p.po_value)} · forecast ${gbp2(total)} · ${p.po_flag ? `<span class="tag warn">${esc(p.po_flag)}</span>` : '<span class="tag ok">matches the PO</span>'}</p>` : "";
+    $("drawerPanel").innerHTML = `<div class="row"><span class="crumb">${esc(p.account)}</span><span style="flex:1"></span><button class="btn small" id="dMailBtn">Email</button>${ed ? '<button class="btn ghost small" id="dEdit">Edit details</button>' : ""}<button class="btn ghost small" id="dClose">Close</button></div>
       <h1 style="margin:8px 0 4px">${esc(p.name)}</h1>
-      <div id="dView"><div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}</div><div class="wrap">${esc(v)}</div>`).join("")}</div></div>
+      <div id="dMail" class="card mail" style="display:none;margin:12px 0"></div>
+      <div id="dView"><div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}</div><div class="wrap">${v}</div>`).join("")}</div></div>
       <div id="dForm" style="display:none;margin:12px 0 18px"></div>
-      <div class="row"><h2 style="margin:0">Forecast by month</h2><span style="flex:1"></span><span class="muted">Total ${gbp(total)}</span></div>
-      ${ed ? `<p class="muted" style="margin:4px 0 8px">Change an amount or status and it saves straight away. Clear an amount to remove that month.</p>` : `<p class="muted" style="margin:4px 0 8px">${isMaster() ? "" : "Shown as imported. Once an admin makes Monday2Friday the master (Settings and data), the forecast is changed here."}</p>`}
-      <table class="${ed ? "ed" : ""}"><thead><tr><th>Month</th><th class="num">Amount</th><th>Status</th><th>${ed ? "Came from" : "Cell"}</th></tr></thead><tbody id="dLines">${lines || '<tr><td colspan="4" class="empty">No forecast on this project.</td></tr>'}</tbody>
+      <div class="row"><h2 style="margin:0">Forecast by month</h2><span style="flex:1"></span><span class="muted">Total ${gbp2(total)}</span></div>
+      ${ed ? `<p class="muted" style="margin:4px 0 8px">Change an amount or status and it saves straight away. Move… shifts a month that has slipped; Remove takes a month off.</p>` : `<p class="muted" style="margin:4px 0 8px">${isMaster() ? "" : "Shown as imported. Once an admin makes Monday2Friday the master (Settings and data), the forecast is changed here."}</p>`}
+      <table class="${ed ? "ed" : ""}"><thead><tr><th>Month</th><th class="num">Amount</th><th>Status</th><th>${ed ? "" : "Cell"}</th></tr></thead><tbody id="dLines">${lines || '<tr><td colspan="4" class="empty">No forecast on this project.</td></tr>'}</tbody>
       ${ed ? `<tfoot><tr id="dAdd"><td><input type="month" id="nPeriod" value="${esc(nextMonth)}" aria-label="Month to add"></td><td class="num"><input class="amt" id="nAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount to add"></td><td><select id="nSt" aria-label="Status to add">${opts("")}</select></td><td><button class="btn small" id="nAdd">Add month</button></td></tr></tfoot>` : ""}</table>
+      ${balance}
       ${p.issues.length ? `<h2 style="margin-top:18px">Flagged by the import</h2>${p.issues.map(i => `<div class="item"><span class="tag ${i.severity === "decision" ? "fail" : "warn"}">${esc(i.severity)}</span> ${esc(i.message)} <span class="muted">${esc(i.cell)}</span></div>`).join("")}` : ""}
+      <h2 style="margin-top:18px">Emails</h2>${mails ? `<table><thead><tr><th>When</th><th>Who</th><th>Template</th><th>To</th><th>Subject</th></tr></thead><tbody>${mails}</tbody></table>` : '<div class="empty">No emails from this project yet. Click Email at the top.</div>'}
       <h2 style="margin-top:18px">Variations</h2>${variationTable(p.variations, true)}
       ${ed ? `<h2 style="margin-top:18px">History</h2>${hist ? `<table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Was</th><th>Now</th></tr></thead><tbody>${hist}</tbody></table>` : '<div class="empty">No changes since Monday2Friday became the master.</div>'}` : ""}
       ${extra.length ? `<details style="margin-top:14px"><summary>Every other column in the spreadsheet (${extra.length})</summary><div class="kv">${extra.map(([k, v]) => `<div>${esc(k)}</div><div class="wrap">${esc(v)}</div>`).join("")}</div></details>` : ""}`;
     $("drawer").classList.add("open");
     $("dClose").onclick = closeDrawer;
+    $("dMailBtn").onclick = () => composeEmail(p).catch(e => toast(e.message));
     if (!ed) return;
 
-    const put = async (period, amount, status) => {
-      const r = await api("/api/m2f/projects/" + encodeURIComponent(pid) + "/forecast", {method: "PUT", json: {period, amount, status, by: needUser()}});
+    const put = async body => {
+      const r = await api("/api/m2f/projects/" + encodeURIComponent(pid) + "/forecast", {method: "PUT", json: Object.assign(body, {by: needUser()})});
       drawerDirty = true; return r;
     };
     $("dLines").querySelectorAll("tr[data-period]").forEach(tr => {
+      const per = tr.dataset.period, amt = tr.querySelector(".amt"), st = tr.querySelector(".st");
       const save = async () => {
-        const amt = tr.querySelector(".amt"), st = tr.querySelector(".st");
-        try { await put(tr.dataset.period, amt.value.trim(), st.value); toast(amt.value.trim() ? "Saved." : "Month removed."); openProject(pid); }
+        try { await put({period: per, amount: amt.value.trim(), status: st.value}); toast(amt.value.trim() ? "Saved." : "Month removed."); openProject(pid); }
         catch (e) { toast(e.message); amt.focus(); }
       };
-      tr.querySelector(".amt").onchange = save;
-      tr.querySelector(".st").onchange = save;
+      amt.onchange = save; st.onchange = save;
+      tr.querySelector("[data-del]").onclick = async () => {
+        if (!confirm(`Remove the forecast for ${tr.cells[0].textContent}?`)) return;
+        try { await put({period: per, amount: ""}); toast("Month removed."); openProject(pid); } catch (e) { toast(e.message); }
+      };
+      const mv = tr.querySelector("[data-move]");
+      if (mv) mv.onclick = () => {
+        const cell = tr.querySelector(".mv");
+        cell.innerHTML = `<input type="month" value="${nextPeriod(per)}" aria-label="Move to month" style="width:150px"> <button class="btn small">Move</button> <button class="rowbtn">Cancel</button>`;
+        const [to, go, cancel] = [cell.querySelector("input"), cell.querySelector(".btn"), cell.querySelector(".rowbtn")];
+        cancel.onclick = () => openProject(pid);
+        go.onclick = async () => {
+          if (!to.value) { toast("Choose the month it moves to."); return; }
+          const clash = rows.some(r => r.period === to.value && r.any);
+          if (clash && !confirm(`${to.value} already has a forecast. Add this month's amount to it?`)) return;
+          try { await put({period: per, move_to: to.value, merge: clash}); toast("Moved."); openProject(pid); } catch (e) { toast(e.message); }
+        };
+      };
     });
     $("nAdd").onclick = async () => {
       const period = $("nPeriod").value, amount = $("nAmt").value.trim();
       if (!period || !amount) { toast("Choose a month and type an amount."); return; }
       if (rows.some(r => r.period === period) && !confirm(`${period} already has a forecast. Replace it?`)) return;
-      try { await put(period, amount, $("nSt").value); toast("Month added."); openProject(pid); } catch (e) { toast(e.message); }
+      try { await put({period, amount, status: $("nSt").value}); toast("Month added."); openProject(pid); } catch (e) { toast(e.message); }
     };
     $("dEdit").onclick = async () => {
       const names = await accountNames();
@@ -648,10 +806,62 @@
         Object.keys(now).forEach(k => { if (now[k] !== start[k]) body[k] = now[k]; });
         if (!Object.keys(body).length) { openProject(pid); return; }
         body.by = needUser();
-        try { await api("/api/m2f/projects/" + encodeURIComponent(pid), {method: "PATCH", json: body}); drawerDirty = true; state.accountNames = null; toast("Details saved."); openProject(pid); }
+        try { await api("/api/m2f/projects/" + encodeURIComponent(pid), {method: "PATCH", json: body}); drawerDirty = true; toast("Details saved."); openProject(pid); }
         catch (e) { toast(e.message); }
       };
     };
+  }
+
+  // ── Email from a project ─────────────────────────────────────────────────
+  // Filled in from the project and opened as a draft in the sender's own Outlook, so it goes
+  // from them and sits in their Sent Items. Monday2Friday records that it was drafted.
+  async function composeEmail(p) {
+    const box = $("dMail");
+    const list = (await api("/api/m2f/email-templates")).templates.filter(t => !t.retired);
+    if (!list.length) { toast("No email templates yet. An admin adds them in Settings and data."); return; }
+    const chosen = store.get("m2f_tpl");
+    box.style.display = "block";
+    box.innerHTML = `<div class="row"><h2 style="margin:0">Email</h2><span style="flex:1"></span><select id="mTpl" aria-label="Template">${list.map(t => `<option value="${esc(t.id)}" ${t.id === chosen ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
+      <div class="form" style="margin-top:10px"><label class="full">To<input id="mTo" placeholder="Their email address"></label><label class="full">Subject<input id="mSub"></label>
+      <label class="full">Message<textarea id="mBody"></textarea></label></div><div id="mMissing"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="mOpen">Open in Outlook</button><button class="btn ghost" id="mEml">Download draft</button><button class="btn ghost" id="mCopy">Copy</button><span style="flex:1"></span><button class="rowbtn" id="mClose">Close</button></div>
+      <p class="muted" style="margin-top:8px">It opens as a draft in your own Outlook, so it comes from you and is in your Sent Items. Change anything before you send. Anything in [square brackets] wasn't on the project.</p>`;
+    box.scrollIntoView({block: "nearest"});
+    const fill = async () => {
+      store.set("m2f_tpl", $("mTpl").value);
+      const e = await api(withAsof("/api/m2f/projects/" + encodeURIComponent(p.pid) + "/email"), {method: "POST", json: {template: $("mTpl").value, by: needUser()}});
+      $("mTo").value = e.to; $("mSub").value = e.subject; $("mBody").value = e.body;
+      $("mMissing").innerHTML = e.missing.length ? `<div class="notice" style="margin:8px 0 0">Not on the project yet: ${e.missing.map(m => esc(m.replace(/_/g, " "))).join(", ")}. Fill it in here, or add it to the project with Edit details.</div>` : "";
+    };
+    const record = how => api("/api/m2f/projects/" + encodeURIComponent(p.pid) + "/emails", {method: "POST",
+      json: {template: $("mTpl").selectedOptions[0].textContent + (how ? " (" + how + ")" : ""), to: $("mTo").value, subject: $("mSub").value, by: needUser()}}).catch(() => {});
+    $("mTpl").onchange = () => fill().catch(e => toast(e.message));
+    $("mClose").onclick = () => { box.style.display = "none"; };
+    $("mOpen").onclick = async () => {
+      const url = "mailto:" + encodeURIComponent($("mTo").value.trim()).replace(/%40/g, "@").replace(/%2C/g, ",")
+        + "?subject=" + encodeURIComponent($("mSub").value) + "&body=" + encodeURIComponent($("mBody").value.replace(/\n/g, "\r\n"));
+      if (url.length > 1900) { toast("This one is too long to open directly, so it has been downloaded as a draft instead."); downloadEml(); await record("draft file"); return; }
+      await record(); drawerDirty = true; location.href = url;
+    };
+    const downloadEml = () => {
+      const b64 = t => "=?UTF-8?B?" + btoa(unescape(encodeURIComponent(t))) + "?=";
+      const eml = ["To: " + $("mTo").value.trim(), "Subject: " + b64($("mSub").value), "X-Unsent: 1", "MIME-Version: 1.0",
+        "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: 8bit", "", $("mBody").value.replace(/\r?\n/g, "\r\n")].join("\r\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([eml], {type: "message/rfc822"}));
+      a.download = (p.name + " - " + $("mTpl").selectedOptions[0].textContent).replace(/[\\/:*?"<>|]+/g, " ").slice(0, 90) + ".eml";
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    $("mEml").onclick = async () => { downloadEml(); await record("draft file"); drawerDirty = true; toast("Draft downloaded. Open it to send from Outlook."); };
+    $("mCopy").onclick = async () => {
+      const text = `To: ${$("mTo").value}\nSubject: ${$("mSub").value}\n\n${$("mBody").value}`;
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+      if (!ok) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); }
+      toast(ok ? "Copied. Paste it into a new email." : "Couldn't copy here: select the message and copy it yourself.");
+      if (ok) { await record("copied"); drawerDirty = true; }
+    };
+    await fill();
   }
   function closeDrawer() {
     $("drawer").classList.remove("open");
@@ -713,9 +923,10 @@
   }
 
   async function openWorkspace(wid, view) {
-    state.wid = wid; state.projects = null; state.people = []; state.accountNames = null;
+    state.wid = wid; state.projects = null; state.people = []; state.accountNames = null; state.accountInfo = null; state.accountOrder = null;
     store.set("m2f_workspace", wid);
     state.manifest = await api("/api/m2f/manifest");
+    state.labels = state.manifest.labels || {};
     $("wsPick").value = wid;
     drawNav();
     await show(view || "dashboard");
@@ -733,7 +944,8 @@
     const nav = e.target.closest("[data-view]"), go = e.target.closest("[data-go]"), pid = e.target.closest("[data-pid]");
     if (nav && nav.closest("#nav")) { e.preventDefault(); show(nav.dataset.view); }
     else if (go) { e.preventDefault(); show(go.dataset.go); }
-    else if (pid && !e.target.closest("input,button")) { openProject(pid.dataset.pid).catch(err => toast(err.message)); }
+    else if (e.target.closest("td.ns")) { editNextStep(e.target.closest("td.ns")); }
+    else if (pid && !e.target.closest("input,button,select,textarea")) { openProject(pid.dataset.pid).catch(err => toast(err.message)); }
   });
   $("asof").value = store.get("m2f_asof") || new Date().toISOString().slice(0, 7);
   $("asof").onchange = () => { store.set("m2f_asof", asof()); setExportLink(); show(state.view); };
