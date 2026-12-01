@@ -51,7 +51,8 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <ul><li>One per line, or separated by commas.</li><li>A range: <b>40015360-40015365</b> (up to 500 at once).</li>
 <li>Press <b>Find the lines</b>. Each pick note shows as a chip: <b>green</b> = found, <b>red</b> = not found.</li></ul>
 <div class="where">You choose which pick notes go on the invoice; there's no limit to how they're grouped. Each pick note keeps its own lines and sales order.</div>
-{fig("1_picks.png", "One pick note and a range: 5 pick notes found, 9 lines.", "Pick notes typed and found")}
+<div class="where"><b>The customer's other pick notes:</b> like the Access commercial invoice, the screen looks for the same customer's other pick notes that are picked and not yet invoiced, and offers them in a box under the pick notes. Click one to add it, or <b>Add all</b>. Nothing is added unless you click.</div>
+{fig("1_picks.png", "One pick note and a range, found - and the customer's other picked, not-yet-invoiced pick notes offered underneath.", "Pick notes typed and found, with the other pick notes offered")}
 </section>
 <section class="card"><h2><span class="n">2</span> Fill the shipment details</h2>
 <ul><li><b>Invoice no</b>: the first pick note, unless you type another.</li>
@@ -67,10 +68,11 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <ul><li>The tiles at the top count the pick notes, sales orders and lines, and give the net and gross weight and the value.</li>
 <li>A missing <b>commodity code</b>, <b>country of origin</b>, <b>weight</b> or <b>value</b> shows with an amber box. Type it in. It's used on this invoice only.</li>
 <li><b>Untick</b> a line to leave it off (it greys out and drops out of the totals).</li>
+<li><b>Carriage</b> lines start unticked, so they're left off. Tick one to include it.</li>
 <li>The checks underneath:
   <ul><li><b>Stop</b> (can't make the invoice): pick notes for more than one customer, or no lines.</li>
   <li><b>Warning</b> (you can still go on): several delivery addresses, mixed currencies, missing customs data, no EORI.</li></ul></li></ul>
-{fig("3_lines_checks.png", "One commodity code missing (amber box and a warning) and the last line unticked.", "Lines with checks")}
+{fig("3_lines_checks.png", "Carriage left off (unticked), one commodity code missing (amber box and a warning), and the last line unticked.", "Lines with checks")}
 </section>
 <section class="card"><h2><span class="n">4</span> Preview and print</h2>
 <ul><li>Press <b>👁 Preview / print</b> to see the invoice, laid out like the Access report.</li>
@@ -101,10 +103,11 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <li><b>CPC code</b> 10 00 001 and <b>25 kg</b> per pallet, as on the Access invoice. Both can be changed.</li></ul>
 <p class="muted">So if a weight, commodity code or origin is missing, it's missing on the part record in Access, and that's the place to fix it for next time.</p></section>
 <section class="card q"><h2>Questions for you</h2>
-<p>Three things to confirm, because Access can only take one pick note today:</p>
+<p>Four things to confirm:</p>
 <ol><li><b>Invoice number:</b> is the first pick note number right when there are several? After go-live, Sage X3 numbers its deliveries differently. Which number should the invoice carry then?</li>
 <li><b>Statement and bank details at the foot:</b> are they the same on every invoice, or do they change by customer or destination country (e.g. a different clearance agent)?</li>
-<li><b>One customer per invoice:</b> right? Can one invoice cover several delivery addresses?</li></ol>
+<li><b>One customer per invoice:</b> right? Can one invoice cover several delivery addresses?</li>
+<li><b>Carriage:</b> carriage lines start unticked, so they're left off. Is that what you want, or should carriage be on the invoice?</li></ol>
 </section>
 </main>
 <footer class="w">The screenshots use the screen's Demo lines (made-up customer, parts and prices), not real orders.</footer></body></html>"""

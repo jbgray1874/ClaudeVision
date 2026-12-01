@@ -17,6 +17,8 @@ orders / pick notes**. Access SupplyChain's report takes one pick note only.
      invoice for that customer starts with them.
 3. **Lines:**
    - Each line shows its pick, SDI SO, customer PO, part, commodity code, origin, quantity, weight and value.
+   - **Carriage** lines start unticked (James, 1 Dec: left off by default; Lee to confirm).
+   - The same customer's other picked, not-yet-invoiced pick notes are offered under the pick notes (Add all, or one by one).
    - A missing commodity code, origin, weight or value can be typed in for this invoice. Untick a line to leave it off.
    - **Checks:**
      - stop: more than one customer, or no lines;
@@ -32,7 +34,13 @@ The gross weight is the lines' weight plus pallets × pallet weight. The 21 Sep 
 
 | Source | State |
 |---|---|
-| Access SupplyChain (read-only) | **Found 1 Dec:** the Access report reads `dbo.UDEF_COMMERCIAL_INVOICE`. That's the open sales-order lines (ordered > invoiced, not order type SBAR) with the customer PO, part, description (PMA_DESC_3), commodity code (PMA_COMMODITY_CODE), country of origin (PMA_ANAL_FIELD5), weight per (PMA_WEIGHT), the line price (COR_PRICE_PER), the customer's VAT no, and Metal / Joinery / Acrylic from PMA_ANAL_FIELD1-3, which give "Materials used". It has **no pick note or quantity**, so the report joins those itself. `check_pick_fields.sql` (read-only) shows which fields hold them for the 21 Sep sample's pick note. Then `commercial_invoice_access.sql` is written, with `/*PICKS*/` where the pick note numbers go. It also needs the read-only SQL connection (`SDI_SQL_CONN`, as Daily Sales) |
+| Access SupplyChain (read-only) | **Written 1 Dec** from `UDEF_COMMERCIAL_INVOICE` and the `check_pick_*.sql` results. `commercial_invoice_access.sql` gives the lines of the pick notes typed:
+  - a pick note is `SO_PICKNOTE.SPCK_NUMBER`: one sales order, one row per line;
+  - the quantity is the despatched, else confirmed, else picked quantity;
+  - the unit value is `COR_FOREIGN_PRICE` in `COR_CURRENCY` (priced per 1);
+  - from the part record: commodity code, origin (PMA_ANAL_FIELD5), weight, and Metal / Joinery / Acrylic, which give "Materials used";
+  - the delivery address is the order's `CORDEL`; the invoice address, VAT no and default Incoterms (`CUS_DEL_TERMS`) are the customer's `CUS_TBL`.
+  `commercial_invoice_open_picks.sql` finds the same customer's **other pick notes, picked and not yet invoiced** (last 90 days), which the screen offers to add. That's how Access's own invoice works from one "From pick note number": the 21 Sep sample = pick 40015356 + 40015386. Both need the read-only SQL connection (`SDI_SQL_CONN`, as Daily Sales). Tested with a stand-in driver, not yet on SDILive |
 | Sage X3 | After go-live: pick tickets / deliveries (node names to confirm) |
 | Demo | Made-up lines, to try the screen |
 

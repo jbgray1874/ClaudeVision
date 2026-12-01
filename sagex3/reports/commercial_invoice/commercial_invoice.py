@@ -43,6 +43,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SETTINGS = Path(os.getenv("CI_SETTINGS", r"C:\ProgramData\SDI\commercial_invoice.json"))
 ACCESS_SQL = HERE / "commercial_invoice_access.sql"
+OPEN_SQL = HERE / "commercial_invoice_open_picks.sql"          # the customer's other picked, not-invoiced pick notes
 MAX_PICKS = 500
 INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"]
 DEFAULTS = {
@@ -105,7 +106,8 @@ def remember(customer, used):
 # ------------------------------------------------------------------ where the lines come from
 FIELDS = ["pick", "so", "customer_po", "part", "description", "commodity", "cpc", "origin", "qty", "weight_per",
           "currency", "unit_value", "customer", "customer_name", "delivery_address", "invoice_address", "pick_date",
-          "materials"]
+          "materials", "incoterms", "vat_no"]
+CURRENCY = {"£": "GBP", "": "GBP", "STG": "GBP", "EURO": "EUR", "€": "EUR", "$": "USD", "US$": "USD"}
 MATERIALS = ("METAL", "JOINERY", "ACRYLIC")
 
 
@@ -130,28 +132,91 @@ def lines_demo(picks):
                             delivery_address="Demo Customer GmbH\nc/o Demo Logistics\nDemostrasse 1\n12345 Demostadt\nGermany",
                             invoice_address="Demo Customer GmbH\nInvoice Street 2\n12345 Demostadt\nGermany",
                             pick_date=dt.date.today().isoformat()))
+    if out:                                            # Access orders carry carriage as a line (1 Dec): show it
+        c = dict(out[0], part="CARRIAGE", description="Carriage", commodity="", origin="", qty=1, weight_per=0,
+                 unit_value=125.0, materials="")
+        out.insert(1, c)
     return out
 
 
-def lines_access(picks):
-    if not ACCESS_SQL.exists():
-        raise RuntimeError("The Access query isn't set up yet: run find_commercial_invoice_query.sql in SSMS and send "
-                           "the result, so this reads exactly what Access's own commercial invoice reads")
+def open_picks_demo(picks):
+    """Made-up 'other pick notes not yet invoiced' for the same customer, to try the screen."""
+    base = min(picks) if picks else 40000000
+    return [dict(pick=base + k, pick_date=dt.date.today().isoformat(), so=str(10010000 + (base + k) % 1000), lines=n,
+                 customer="DEMO100") for k, n in ((30, 2), (41, 4)) if base + k not in picks]
+
+
+def _connect():
     conn_str = os.getenv("SDI_SQL_CONN", "")
     if not conn_str:
         raise RuntimeError("No Access connection on the server (SDI_SQL_CONN) - see the Daily Sales set-up")
     if "applicationintent=readonly" not in conn_str.lower().replace(" ", ""):
         conn_str = conn_str.rstrip(";") + ";ApplicationIntent=ReadOnly"
     import pyodbc                                     # only for this source
-    sql = ACCESS_SQL.read_text(encoding="utf-8")
-    marks = ",".join("?" * len(picks))
-    sql = sql.replace("/*PICKS*/", marks)
-    with pyodbc.connect(conn_str, readonly=True, timeout=30) as cn:
+    return pyodbc.connect(conn_str, readonly=True, timeout=30)
+
+
+def _query(path, picks):
+    """Run a read-only query with one ? per pick note wherever /*PICKS*/ is. Rows as dicts (lower-case names)."""
+    sql = path.read_text(encoding="utf-8")
+    n = sql.count("/*PICKS*/")
+    sql = sql.replace("/*PICKS*/", ",".join("?" * len(picks)))
+    with _connect() as cn:
         cur = cn.cursor()
-        cur.execute(sql, *picks)
+        cur.execute(sql, *(list(picks) * n))
         cols = [c[0].lower() for c in cur.description]
-        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
-    return [{f: r.get(f) for f in FIELDS} for r in rows]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def _txt(v):
+    return str(v).strip() if v is not None else ""
+
+
+def _address(r, pre):
+    parts = [_txt(r.get(f"{pre}_{k}")) for k in ("name", "1", "2", "3", "4", "postcode", "country")]
+    out = []
+    for x in parts:                                   # no blanks, no repeats (Access often repeats the postcode)
+        if x and x not in out:
+            out.append(x)
+    return "\n".join(out)
+
+
+def access_row(r):
+    """One SDILive row (commercial_invoice_access.sql) -> one screen line."""
+    so = _txt(r.get("so"))
+    per = _num(r.get("price_per")) or 1
+    mats = [m for m, f in (("METAL", "mat_metal"), ("JOINERY", "mat_joinery"), ("ACRYLIC", "mat_acrylic"))
+            if _txt(r.get(f)).upper() == "Y"]
+    cur = _txt(r.get("currency"))
+    return dict(pick=int(r["pick"]), so=so.lstrip("0") or so, customer_po=_txt(r.get("customer_po")),
+                part=_txt(r.get("part")), description=_txt(r.get("description")), commodity=_txt(r.get("commodity")),
+                cpc="", origin=_txt(r.get("origin")).upper(), qty=_num(r.get("qty")),
+                weight_per=_num(r.get("weight_per")), currency=CURRENCY.get(cur.upper(), cur.upper()),
+                unit_value=round(_num(r.get("unit_price")) / per, 5), customer=_txt(r.get("customer")),
+                customer_name=_txt(r.get("customer_name")), delivery_address=_address(r, "del"),
+                invoice_address=_address(r, "inv"), pick_date=_txt(r.get("pick_date"))[:10],
+                materials=", ".join(mats), incoterms=_txt(r.get("incoterms")), vat_no=_txt(r.get("vat_no")))
+
+
+def lines_access(picks):
+    if not ACCESS_SQL.exists():
+        raise RuntimeError("The Access query (commercial_invoice_access.sql) is missing from the server's copy")
+    return [access_row(r) for r in _query(ACCESS_SQL, picks)]
+
+
+def open_picks(picks, source="access"):
+    """The same customer's other pick notes, picked and not yet invoiced - offered on the screen to add (Access's own
+    commercial invoice gathers them from one pick note). [] when there are none or the source can't say."""
+    if source == "demo":
+        return open_picks_demo(picks)
+    if source != "access" or not OPEN_SQL.exists():
+        return []
+    out = []
+    for r in _query(OPEN_SQL, picks):
+        so = _txt(r.get("so"))
+        out.append(dict(pick=int(r["pick"]), pick_date=_txt(r.get("pick_date"))[:10], so=so.lstrip("0") or so,
+                        lines=int(_num(r.get("lines"))), customer=_txt(r.get("customer"))))
+    return out
 
 
 def lines_for(picks, source="access"):

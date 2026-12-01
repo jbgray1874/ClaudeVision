@@ -85,6 +85,7 @@ tr.sum td{font-weight:800;background:var(--soft)}
         <div style="align-self:end"><button class="y" id="find" style="width:100%">Find the lines</button></div></div>
       <p class="note" id="srcnote" style="margin-top:8px"></p>
       <div id="findmsg"></div>
+      <div id="others"></div>
     </div>
     <div class="card">
       <h2><span class="num">2</span>Shipment details</h2>
@@ -151,14 +152,28 @@ async function loadSettings(){try{S=await (await api('/settings')).json()}catch(
   const s=S.sources;$('#srcnote').innerHTML=s.access?'Access is connected (read-only).':
     `<span class="err">Access isn't connected yet</span>: ${!s.access_query?'the Access report\'s query is still to come (find_commercial_invoice_query.sql)':''}${!s.access_query&&!s.access_conn?' and ':''}${!s.access_conn?'the read-only SQL connection isn\'t set up on the server':''}. Use <b>Demo</b> to try the screen.`;
   if(!s.access)$('#src').value='demo'}
+function othersView(o){const box=$('#others');if(!o.length){box.innerHTML='';return}
+  box.innerHTML=`<div class="note" style="margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">
+    <b>This customer has ${o.length} more pick note${o.length==1?'':'s'} picked and not yet invoiced</b> (Access's commercial invoice takes these too). Click one to add it, or
+    <button class="dk" id="addall" style="padding:3px 10px;margin-left:4px">Add all ${o.length}</button>
+    <div class="chips" style="margin-top:6px">${o.map(x=>`<span class="chip" data-add="${x.pick}" style="cursor:pointer" title="SO ${esc(x.so)}, ${x.lines} line${x.lines==1?'':'s'}, picked ${esc(x.pick_date)}">＋ ${x.pick}</span>`).join('')}</div></div>`;
+  const add=list=>{const t=$('#picks').value.trim();$('#picks').value=(t?t+'\n':'')+list.join('\n');$('#find').click()};
+  $('#addall').onclick=()=>add(o.map(x=>x.pick));
+  box.querySelectorAll('[data-add]').forEach(c=>c.onclick=()=>add([c.dataset.add]))}
 $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='<p class="err">Type at least one pick note number.</p>';return}
   $('#find').disabled=true;$('#findmsg').innerHTML='<p class="muted">Reading…</p>';
   try{const d=await (await api('/lines',{method:'POST',body:JSON.stringify({picks:$('#picks').value,source:$('#src').value})})).json();
-    L=d.lines.map(l=>({...l,use:true}));FOUND=d.found;chips();
+    // carriage is an order line in Access but not goods: left off (unticked) by default - tick to include (1 Dec)
+    const isCarr=l=>/^CARRIAGE\b/i.test(String(l.part||'').trim());
+    L=d.lines.map(l=>({...l,use:!isCarr(l)}));FOUND=d.found;chips();
     $('#findmsg').innerHTML=`<p class="${d.missing.length?'err':'ok'}">${d.found.length} of ${d.picks.length} pick notes found, ${L.length} lines${d.missing.length?` - not found: ${d.missing.slice(0,12).join(', ')}${d.missing.length>12?'…':''}`:''}.</p>`;
     const f=L[0]||{};if(f.delivery_address)$('#delivery_address').value=f.delivery_address;if(f.invoice_address)$('#invoice_address').value=f.invoice_address;
     const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
     if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, reason and statement - check them.</p>`;
+    if(L.some(isCarr))$('#findmsg').innerHTML+=`<p class="note">Carriage is left off (unticked) - tick it in the lines to include it.</p>`;
+    // the customer's default Incoterms (Access customer record) when nothing was remembered for them
+    if(!p.incoterms&&f.incoterms&&[...$('#incoterms').options].some(o=>o.value===f.incoterms))$('#incoterms').value=f.incoterms;
+    othersView(d.others||[]);
     // Materials used: worked out from the parts' Metal / Joinery / Acrylic flags, as Access does (1 Dec) - not typed
     const MAT=['METAL','JOINERY','ACRYLIC'],mats=MAT.filter(m=>L.some(l=>String(l.materials||'').toUpperCase().includes(m)));
     if(mats.length)$('#materials').value=mats.join(', ');

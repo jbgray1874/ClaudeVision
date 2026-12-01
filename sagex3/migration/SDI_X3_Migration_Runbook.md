@@ -6025,3 +6025,19 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - the customer's picks a week either side of the sample;
     - the price-per values in use.
     Then `commercial_invoice_access.sql` gets written.
+- **1 Dec, ~15:30 – Commercial Invoices reads real pick notes (once connected); `check_pick_rule2.sql` results:**
+  - **Rule confirmed.** The sample invoice "40015356" = pick note 40015356 (17 Sep) + pick note 40015386 (21 Sep, the 4 lines of SO 10015632, 80 / 40 / 20 / 21). It doesn't include the customer's 11 Sep pick 40015315, which was already invoiced. So Access gathers the customer's **picked, not-yet-invoiced** lines from one pick note.
+  - Every picked line is priced per 1 (COR_FORN_PRI_PER = 1 on 37,859 lines).
+  - The CORDEL fields are NAME / ADD1–4 / POSTCODE / COUNTRY. The CUS_TBL fields are CUS_INV_NAME / ADD_1–4 / POSTCODE / COUNTRY, CUS_VAT_NUMBER, CUS_DEL_TERMS (= DDP), and **CUS_ANAL_1 = the account manager label** (for MIG-AM).
+  - **Built:**
+    - `commercial_invoice_access.sql` (the lines);
+    - `commercial_invoice_open_picks.sql` (the customer's other open pick notes, last 90 days);
+    - `commercial_invoice.py` (address building, currency names "£" → GBP, materials from the flags, the customer's Incoterms);
+    - the screen: the "other pick notes" box with Add all / add one, and **carriage unticked by default** (James), with a note.
+  - **Tested:**
+    - with a stand-in database driver: quantities, EUR prices, weights, materials, addresses, the parameter counts, and 5,000 + 560 kg + 33 × 25 kg = 6,385 kg;
+    - in the browser on Demo: carriage unticked, the box offered and added, and no suggestions left once all are added.
+    - Caught and fixed: a "?" and the PICKS marker in the SQL comments were counted as parameters.
+  - **Lee's guide** has a 4th question (carriage) and new screenshots.
+  - **Live on real pick notes once:** IT grants read access to `SDI\SDI-APP01$`, then `--sql-connection` and a restart.
+  - **Deploy now:** pull, robocopy, `--apply`, restart.
