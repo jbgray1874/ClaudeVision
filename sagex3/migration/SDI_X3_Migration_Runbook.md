@@ -5932,3 +5932,23 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - James re-runs the fixed SQL (pull first) for the CRM view and customer names.
     - SDI fills in the X3 sales rep for each label.
     - Acuity: the sales rep codes and the field for the report line.
+- **1 Dec, 12:30 – Commercial Invoices (REP-27): Lee's guide, and where it stands.**
+  - **Ready to test now with Demo lines:**
+    - the screen has been on the portal since 30 Nov;
+    - it switches to Demo itself while Access isn't connected;
+    - every step works: pick notes and ranges, shipment details, checks, preview / PDF, make, invoices made, Excel.
+  - **Not yet on real pick notes.** It waits on:
+    1. the Access report's query (`find_commercial_invoice_query.sql`, James in SSMS);
+    2. the read-only SQL connection (IT's read access for `SDI\SDI-APP01$`, then `--sql-connection`).
+  - **From the Access sample (21 Sep):** one pick note already holds several sales orders (its pick note had two). So the screen's job is **several pick notes on one invoice**. Invoice no = the pick note; gross = net + pallets × 25 kg; one line per pick line; CPC 10 00 001; Regime 40 statement at the foot.
+  - **Pick rules still to confirm with Lee** (they're in his guide):
+    - several pick notes per invoice, and the most;
+    - the quantity is the picked quantity, also on part picks;
+    - the same part on two picks: one line or two;
+    - the invoice number with several picks, and after go-live (X3 delivery numbers differ);
+    - where the weights come from, and whether a pallet is always 25 kg;
+    - commodity / CPC / origin on every part;
+    - the value, and what goes on free-of-charge items;
+    - whether the statement goes by customer or by destination;
+    - one customer per invoice, and several delivery addresses.
+  - **Guide:** `sagex3/user_guides/Commercial_Invoices_how_to.html`, made by `make_commercial_invoice_guide.py`. It has 6 screenshots of a test copy with Demo lines (made-up customer, parts and prices), dates in UK format, and fits a phone.

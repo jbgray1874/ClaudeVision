@@ -1,0 +1,110 @@
+"""Makes Commercial_Invoices_how_to.html: Lee's step-by-step guide to the portal's Commercial Invoices screen, with the
+screenshots built in (made on a test copy with the screen's Demo lines - no real customer, part or price).
+
+    python make_commercial_invoice_guide.py <folder with 0_page_top.png .. 5_invoices_made.png> <out.html>
+"""
+import base64
+import html
+import sys
+from pathlib import Path
+
+D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+img = lambda n: "data:image/png;base64," + base64.b64encode((D / n).read_bytes()).decode()
+fig = lambda n, cap, alt: f'<figure><img src="{img(n)}" alt="{html.escape(alt)}"><figcaption>{cap}</figcaption></figure>'
+page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Commercial Invoices - how to use it</title>
+<style>
+:root{{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#5f6460;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;color-scheme:light}}
+*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 'Segoe UI','Helvetica Neue',Arial,sans-serif}}
+header{{background:linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}}
+.w{{max-width:1040px;margin:0 auto;padding:0 20px}}header .w{{padding-top:24px;padding-bottom:20px}}
+.brand{{color:var(--y);font-weight:800;font-size:12px}}h1{{margin:4px 0 6px;font-size:28px;letter-spacing:-.3px}}
+.sub{{color:#d2d4d0;margin:0}}main.w{{padding-top:22px;padding-bottom:40px}}
+.card{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}}
+h2{{font-size:18px;margin:0 0 6px;display:flex;align-items:center;gap:10px}}
+.n{{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--y);font-weight:800;font-size:14px}}
+.where{{background:#f7f7f4;border-left:4px solid var(--y);padding:8px 12px;border-radius:6px;margin:8px 0}}
+figure{{margin:12px 0 4px}}figure img{{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;display:block}}
+figcaption{{color:var(--muted);font-size:13px;margin-top:6px}}ul,ol{{margin:6px 0 0 20px;padding:0}}li{{margin:3px 0}}
+.state{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}}
+.state div{{border:1px solid var(--line);border-radius:10px;padding:10px 12px}}.state .t{{display:block;font-weight:700}}
+.ok{{border-top:4px solid #1e7a3a!important}}.next{{border-top:4px solid #a06400!important}}.later{{border-top:4px solid #8a8f8b!important}}
+@media (max-width:700px){{.state{{grid-template-columns:1fr}}}}
+.q{{background:#fff8d6;border:1px solid #efd77a}}.q ol li{{margin:7px 0}}.muted{{color:var(--muted)}}
+footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
+@media print{{body{{background:#fff}}.card{{break-inside:avoid;border:0;padding:0 0 10px}}header{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
+</style></head><body>
+<header><div class="w"><div class="brand">we.are.sdi · Shipping</div><h1>Commercial Invoices: how to use it</h1>
+<p class="sub">One commercial invoice for several pick notes, in the same layout as the Access report. A step-by-step guide for testing. 1 December 2026.</p></div></header>
+<main class="w">
+<section class="card"><h2>Where it stands</h2>
+<div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen, with <b>Demo</b> (made-up) lines: pick notes, shipment details, checks, print / PDF, Excel, invoices made.</div>
+<div class="next"><span class="t">Next</span>Real pick notes from Access. Two set-up steps on our side: Access's own report query, and a read-only link from the portal to Access.</div>
+<div class="later"><span class="t">After go-live</span>Pick tickets and deliveries from Sage X3 instead of Access.</div></div>
+<p class="muted" style="margin:10px 0 0">Nothing on this screen changes Access or Sage X3. It only reads them, and writes the invoice and its Excel copy.</p></section>
+<section class="card"><h2>Before you start</h2>
+<ol><li>Open <b>SDI Intelligence</b> (<b>http://10.0.0.5:8071</b>) and choose <b>Commercial Invoices</b> from the menu.</li>
+<li>Until Access is connected, the <b>Read from</b> box is set to <b>Demo (made-up lines)</b>. Any pick note number you type gives made-up lines, so you can try every step.</li></ol>
+{fig("0_page_top.png", "The Commercial Invoices screen: pick notes on the left, shipment details on the right.", "The Commercial Invoices screen")}
+</section>
+<section class="card"><h2><span class="n">1</span> Type the pick notes</h2>
+<ul><li>One per line, or separated by commas.</li><li>A range: <b>40015360-40015365</b> (up to 500 at once).</li>
+<li>Press <b>Find the lines</b>. Each pick note shows as a chip: <b>green</b> = found, <b>red</b> = not found.</li></ul>
+<div class="where">One Access pick note can already hold several sales orders. This screen puts <b>several pick notes</b> on one invoice, e.g. everything on one lorry.</div>
+{fig("1_picks.png", "One pick note and a range: 5 pick notes found, 9 lines.", "Pick notes typed and found")}
+</section>
+<section class="card"><h2><span class="n">2</span> Fill the shipment details</h2>
+<ul><li><b>Invoice no</b>: the first pick note, unless you type another.</li>
+<li><b>Collection date</b>, <b>Raised by</b>, <b>Number of pallets</b> and <b>Pallet weight</b> (25 kg each by default). The gross weight is the lines' weight plus pallets × pallet weight, as in Access (e.g. 6,127 kg + 33 × 25 kg = 6,952 kg).</li>
+<li><b>Shipped by</b>, <b>Incoterms</b> (DDP by default), <b>EORI</b>, <b>Materials used</b>, <b>Reason for sale</b>.</li>
+<li><b>Delivery</b> and <b>invoice addresses</b> come from the order. <b>Consignee</b> starts as SDI. All three can be changed.</li>
+<li><b>Customs statement and bank details</b>: printed at the foot (e.g. the Regime 40 statement and the clearance agent).</li></ul>
+<div class="where">The EORI, shipped by, Incoterms, materials, reason and statement are <b>remembered for each customer</b>, so the next invoice for that customer starts with them filled in.</div>
+{fig("2_shipment.png", "Shipment details filled in (sample values).", "Shipment details form")}
+</section>
+<section class="card"><h2><span class="n">3</span> Check the lines</h2>
+<ul><li>The tiles at the top count the pick notes, sales orders and lines, and give the net and gross weight and the value.</li>
+<li>A missing <b>commodity code</b>, <b>country of origin</b>, <b>weight</b> or <b>value</b> shows with an amber box. Type it in. It's used on this invoice only.</li>
+<li><b>Untick</b> a line to leave it off (it greys out and drops out of the totals).</li>
+<li>The checks underneath:
+  <ul><li><b>Stop</b> (can't make the invoice): pick notes for more than one customer, or no lines.</li>
+  <li><b>Warning</b> (you can still go on): several delivery addresses, mixed currencies, missing customs data, no EORI.</li></ul></li></ul>
+{fig("3_lines_checks.png", "One commodity code missing (amber box and a warning) and the last line unticked.", "Lines with checks")}
+</section>
+<section class="card"><h2><span class="n">4</span> Preview and print</h2>
+<ul><li>Press <b>👁 Preview / print</b> to see the invoice, laid out like the Access report.</li>
+<li><b>🖨 Print / save as PDF</b> prints it on A4 landscape. To make a PDF, choose "Save as PDF" as the printer.</li>
+<li><b>✕ Close</b> takes you back to change anything.</li></ul>
+{fig("4_preview.png", "The invoice preview: header, addresses, Incoterms / EORI, the lines and totals.", "Invoice preview")}
+</section>
+<section class="card"><h2><span class="n">5</span> Make the invoice</h2>
+<ul><li>Press <b>Make the invoice</b>. A copy is kept with its Excel file.</li>
+<li>It's listed under <b>Invoices made</b>, newest first. <b>Open</b> one to print it again or download its Excel.</li></ul>
+{fig("5_invoices_made.png", "Invoices made: open one to print it again or get its Excel copy.", "Invoices made list")}
+</section>
+<section class="card"><h2>What to try</h2>
+<ol><li>A single pick note, then a list, then a range.</li>
+<li>Fill the shipment details as you would for a real shipment.</li>
+<li>Clear a commodity code and see the warning, then type it back.</li>
+<li>Untick a line and check the totals change.</li>
+<li>Preview, then save as PDF. Compare it with an Access commercial invoice.</li>
+<li>Make the invoice, then open it again from Invoices made and download the Excel.</li>
+<li>Make a second invoice for the same customer and check your details were remembered.</li></ol>
+<p class="muted">Test invoices made in Demo show "Demo Customer GmbH", so they're easy to tell apart.</p>
+</section>
+<section class="card q"><h2>Questions for you</h2>
+<p>So it reads the real pick notes exactly as you need, please tell us:</p>
+<ol><li><b>Several pick notes on one invoice:</b> is that the need (e.g. one lorry or one collection)? How many pick notes go on one invoice at most?</li>
+<li><b>Quantity:</b> is it always the quantity on the pick note (what's going), even when an order is only part picked?</li>
+<li><b>Same part on two pick notes:</b> keep two lines (as now), or add them into one line?</li>
+<li><b>Invoice number:</b> is the first pick note number right when there are several? After go-live, Sage X3 numbers its deliveries differently. Which number should the invoice carry then?</li>
+<li><b>Weights:</b> where do the weights per unit come from today? Are they on every part in Access? Is a pallet always 25 kg?</li>
+<li><b>Commodity code, CPC code and country of origin:</b> are they on every part? Is the CPC code always 10 00 001?</li>
+<li><b>Value:</b> the sales order price in the order's currency? What value goes on free-of-charge or sample items?</li>
+<li><b>Statement and bank details:</b> does the statement (and clearance agent) change by customer, or by destination country?</li>
+<li><b>One customer per invoice:</b> right? Can one invoice go to several delivery addresses?</li></ol>
+</section>
+</main>
+<footer class="w">The screenshots use the screen's Demo lines (made-up customer, parts and prices), not real orders.</footer></body></html>"""
+OUT.write_text(page, encoding="utf-8")
+print(OUT, round(OUT.stat().st_size / 1024), "KB")
