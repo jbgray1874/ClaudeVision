@@ -6041,3 +6041,4 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - **Lee's guide** has a 4th question (carriage) and new screenshots.
   - **Live on real pick notes once:** IT grants read access to `SDI\SDI-APP01$`, then `--sql-connection` and a restart.
   - **Deploy now:** pull, robocopy, `--apply`, restart.
+- **1 Dec, 13:25 – Commercial Invoices deployed** (pull; `--apply` copied commercial_invoice_routes.py and the page; restart). The module and SQL files come with the robocopy. Check: in Demo, a CARRIAGE line starts unticked and the "other pick notes" box shows. The full cover email to Lee is drafted, with the guide attached.
