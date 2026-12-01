@@ -6061,3 +6061,13 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - Left over, not in the portal: the first Live Orders tool (`production/live_orders/live_orders_app.py`, "Refresh from Access") and the Access proof build of Daily Sales (being rebuilt on X3).
   - **Commercial Invoices will be tested on We are SDI**, as Live Orders and Estimate are. Lee keeps making commercial invoices in Access until year end. The guide says so ("Nothing changes for you yet"), rebuilt HTML + PDF.
   - **Schema search failed:** "No settings yet". The X3 settings are in `C:\ProgramData\SDI\x3_api.json` (the portal's, via `X3_API_CONFIG` in its `.env`), not in the administrator's own folder. In the PowerShell window, set `$env:X3_API_CONFIG = "C:\ProgramData\SDI\x3_api.json"` first (that window only), then run the schema search. The settings file is not copied or shown.
+- **1 Dec, 14:10 – Lee's email sent (with the guide, HTML + PDF).** James: "this guy is logistics" – Lee shouldn't be typing customs details.
+  - Materials: found from the product's route in Sage X3 (M / J / A work centres), as Live Orders does. Value: from the sales order price.
+  - Weight, commodity code and origin: from the product. The amber box is the last resort only.
+  - Access today lacks them on most open pick note lines (commodity code 1,852, origin 2,008, weight 1,824 of 2,201). So the plan is:
+    - carry across everything Access holds at the regeneration (SCRUM-374);
+    - list the export-order parts still missing them, for product data to be filled once in X3.
+- **Next: Selina's Daily Sales on Sage X3 (We are SDI).**
+  - The schema search (`invoic`, `deliver`, `pick`) unblocks both Daily Sales (Invoiced and DNI tabs) and Commercial Invoices (pick tickets and deliveries).
+  - Then take the Access build off the Daily Sales page, as with Commercial Invoices.
+  - Report lines come from the X3 customer's sales rep (SCRUM-373).
