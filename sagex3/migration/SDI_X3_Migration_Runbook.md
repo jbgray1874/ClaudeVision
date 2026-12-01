@@ -5994,3 +5994,17 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - `--apply` on the server (hostname **SDI-App01**) copied the Live Orders page, the Tracker files and the Commercial Invoices page; restarted.
   - `check_pick_fields.sql` "didn't bring back a lot" (the file isn't uploaded yet). The likely cause: the sample's pick note isn't on the SO line's COR_PCK_PICK_NO.
   - `find_pick_number.sql` (read-only) searches every pick / despatch / delivery-note column of every table for 40015356. It returns counts only.
+- **1 Dec, ~14:20 – `check_pick_fields.sql` results (James):**
+  - **Pick notes are in `SO_PICKNOTE`:** 38,403 rows, SPCK_NUMBER 40000000–40016249, the last one created today. One row = one sales-order line (SPCK_COR_UNIQUE → COR_TBL.COR_UNIQUE), with SPCK_QTY / QTY_CONFIRMED / QTY_DESPATCHED, a status, and nett / gross weight.
+  - **COR_TBL.COR_PCK_PICK_NO doesn't hold them:** that part came back empty.
+  - **Pick note 40015356 = one line** (qty 200, despatched 200, status 4, 5,000 kg). The sample invoice numbered 40015356 has **5 lines on 2 orders**, so Access's "From pick note number" also takes the following pick notes. The rule is to be confirmed.
+  - SO_DESPATCH (pallets, weight, carrier) has 15,504 rows and is still used. This pick isn't linked to one (SDSP_UNIQUE 0).
+  - **Customs data on the 2,201 open lines:**
+    - no commodity code on 1,852;
+    - no origin on 2,008;
+    - no weight on 1,824;
+    - no price on 417;
+    - no material flag on 1,534.
+    Most of these are likely home orders that need no commercial invoice, but the screen's amber boxes will show the gaps on export lines.
+  - The deliveries part failed on a collation conflict; fixed with COLLATE DATABASE_DEFAULT.
+  - **Next:** `check_pick_rule.sql` (read-only) lists pick notes 40015350–40015375 with their SO line, part and customer, the pick statuses, lines per pick number, despatch records, prices, and the CORDEL / CUS_TBL records. Then `commercial_invoice_access.sql` gets written. `find_pick_number.sql` isn't needed now.
