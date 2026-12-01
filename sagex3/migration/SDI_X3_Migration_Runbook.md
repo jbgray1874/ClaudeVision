@@ -5900,3 +5900,19 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - It now says where each change is (tab, column) and comes with two screenshots made from sample data: the WO Suggestions columns numbered 1–5, and the two Overview tiles.
   - Send it after the deploy and a Regenerate.
 - **Regeneration:** James runs the SSMS extracts after month end (2 Dec, or later today). The checklist is above and on SCRUM-362.
+- **1 Dec, 11:35 – customers and their account managers (data action MIG-AM, SCRUM-373).** James: "a list from Access Supply Chain of Customers and how they are attached to Account Managers. We will need to map these to Sage X3."
+  - `sql/customer_account_managers.sql` (read-only) lists both places Access ties a customer to an account manager:
+    - the CRM account view (`AA_CRM_ACCOUNT_VIEW`);
+    - the "Account Manager" label the sales views give each customer, which is the one the Daily Sales report adds up by.
+    - It also lists the Access → X3 cross-reference. Each part runs on its own, so one surprise can't stop the rest.
+  - `scripts/build_account_manager_map.py` makes `Account_manager_mapping.xlsx`:
+    - Account managers: one row per label, with yellow X3 sales rep columns;
+    - Customers: the X3 code, CRM manager, sales label, recent trade and the X3 rep looked up from the label, with an override;
+    - Checks;
+    - Read me.
+  - Tested on made-up data. The output holds customer names, so it stays out of git.
+  - Next: James runs the SQL; then the rep for each account manager is filled in; ask Acuity for the X3 sales rep codes and the customer field.
+- **1 Dec – Rachael's guide page:** `sagex3/user_guides/Live_Orders_WO_Suggestions_whats_new.html`.
+  - It covers every point, where to find it, and six screenshots (sample data) built into the file. It opens in any browser, works as an email attachment, and fits a phone.
+  - Made by `make_live_orders_whats_new.py`.
+- **1 Dec – SQL connection:** the server is **SDI-APP01**, so the portal's SQL Server login would be `SDI\SDI-APP01$` (LocalSystem). pyodbc is confirmed on the server (its ODBC driver list printed there).

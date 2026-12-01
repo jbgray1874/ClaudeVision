@@ -3172,6 +3172,25 @@
    "sdi_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-01"
+  },
+  {
+   "id": "SCRUM-373",
+   "ref": "MIG-AM",
+   "jira": "SCRUM-373",
+   "parent": "SCRUM-40",
+   "group": "Data migration",
+   "area": "",
+   "title": "Customers' account managers mapped to Sage X3 sales reps",
+   "status": "To Do",
+   "priority": "P1",
+   "owner": "SDI",
+   "raised_by": "James",
+   "raised": "01.12.26",
+   "answer": "Read-only SQL and the mapping workbook builder are ready. Next: run the SQL in SSMS, then fill in an X3 sales rep per account manager; ask Acuity for the rep codes and field.",
+   "finance_only": false,
+   "sdi_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-01"
   }
  ]
 }
