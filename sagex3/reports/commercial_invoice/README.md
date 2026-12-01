@@ -32,7 +32,7 @@ The gross weight is the lines' weight plus pallets × pallet weight. The 21 Sep 
 
 | Source | State |
 |---|---|
-| Access SupplyChain (read-only) | Needs the Access report's own query: James runs `find_commercial_invoice_query.sql` in SSMS. That becomes `commercial_invoice_access.sql`, with `/*PICKS*/` where the pick note numbers go. It also needs the read-only SQL connection (`SDI_SQL_CONN`, as Daily Sales) |
+| Access SupplyChain (read-only) | **Found 1 Dec:** the Access report reads `dbo.UDEF_COMMERCIAL_INVOICE`. That's the open sales-order lines (ordered > invoiced, not order type SBAR) with the customer PO, part, description (PMA_DESC_3), commodity code (PMA_COMMODITY_CODE), country of origin (PMA_ANAL_FIELD5), weight per (PMA_WEIGHT), the line price (COR_PRICE_PER), the customer's VAT no, and Metal / Joinery / Acrylic from PMA_ANAL_FIELD1-3, which give "Materials used". It has **no pick note or quantity**, so the report joins those itself. `check_pick_fields.sql` (read-only) shows which fields hold them for the 21 Sep sample's pick note. Then `commercial_invoice_access.sql` is written, with `/*PICKS*/` where the pick note numbers go. It also needs the read-only SQL connection (`SDI_SQL_CONN`, as Daily Sales) |
 | Sage X3 | After go-live: pick tickets / deliveries (node names to confirm) |
 | Demo | Made-up lines, to try the screen |
 

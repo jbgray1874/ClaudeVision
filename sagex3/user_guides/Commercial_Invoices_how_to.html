@@ -43,7 +43,7 @@ footer{color:var(--muted);font-size:13px;padding:0 20px 30px}
 <section class="card"><h2><span class="n">2</span> Fill the shipment details</h2>
 <ul><li><b>Invoice no</b>: the first pick note, unless you type another.</li>
 <li><b>Collection date</b>, <b>Raised by</b>, <b>Number of pallets</b> and <b>Pallet weight</b> (25 kg each by default). The gross weight is the lines' weight plus pallets × pallet weight, as in Access (e.g. 6,127 kg + 33 × 25 kg = 6,952 kg).</li>
-<li><b>Shipped by</b>, <b>Incoterms</b> (DDP by default), <b>EORI</b>, <b>Materials used</b>, <b>Reason for sale</b>.</li>
+<li><b>Shipped by</b>, <b>Incoterms</b> (DDP by default), <b>EORI</b>, <b>Materials used</b> (from the parts once Access is connected), <b>Reason for sale</b>.</li>
 <li><b>Delivery</b> and <b>invoice addresses</b> come from the order. <b>Consignee</b> starts as SDI. All three can be changed.</li>
 <li><b>Customs statement and bank details</b>: printed at the foot (e.g. the Regime 40 statement and the clearance agent).</li></ul>
 <div class="where">The EORI, shipped by, Incoterms, materials, reason and statement are <b>remembered for each customer</b>, so the next invoice for that customer starts with them filled in.</div>
@@ -79,17 +79,20 @@ footer{color:var(--muted);font-size:13px;padding:0 20px 30px}
 <li>Make a second invoice for the same customer and check your details were remembered.</li></ol>
 <p class="muted">Test invoices made in Demo show "Demo Customer GmbH", so they're easy to tell apart.</p>
 </section>
+<section class="card"><h2>Where the details come from</h2>
+<p>The same places as the Access commercial invoice:</p>
+<ul><li><b>Weight per unit, commodity code and country of origin</b>: the part record.</li>
+<li><b>Unit value</b>: the price on the sales order line.</li>
+<li><b>Materials used</b> (metal, joinery, acrylic): from the parts' flags. With Demo it's typed; once the screen reads Access it is filled in from the parts.</li>
+<li><b>CPC code</b> 10 00 001 and <b>25 kg</b> per pallet, as on the Access invoice. Both can be changed.</li></ul>
+<p class="muted">So if a weight, commodity code or origin is missing, it's missing on the part record in Access, and that's the place to fix it for next time.</p></section>
 <section class="card q"><h2>Questions for you</h2>
-<p>So it reads the real pick notes exactly as you need, please tell us:</p>
-<ol><li><b>Several pick notes on one invoice:</b> is that the need (e.g. one lorry or one collection)? How many pick notes go on one invoice at most?</li>
-<li><b>Quantity:</b> is it always the quantity on the pick note (what's going), even when an order is only part picked?</li>
-<li><b>Same part on two pick notes:</b> keep two lines (as now), or add them into one line?</li>
+<p>Only you can answer these, because they're about putting <b>several pick notes</b> on one invoice, which Access can't do today:</p>
+<ol><li><b>How many pick notes</b> typically go on one invoice, and what ties them together (one lorry, one collection, one customer)?</li>
+<li><b>The same part on two pick notes:</b> keep two lines (as now), or add them into one line?</li>
 <li><b>Invoice number:</b> is the first pick note number right when there are several? After go-live, Sage X3 numbers its deliveries differently. Which number should the invoice carry then?</li>
-<li><b>Weights:</b> where do the weights per unit come from today? Are they on every part in Access? Is a pallet always 25 kg?</li>
-<li><b>Commodity code, CPC code and country of origin:</b> are they on every part? Is the CPC code always 10 00 001?</li>
-<li><b>Value:</b> the sales order price in the order's currency? What value goes on free-of-charge or sample items?</li>
-<li><b>Statement and bank details:</b> does the statement (and clearance agent) change by customer, or by destination country?</li>
-<li><b>One customer per invoice:</b> right? Can one invoice go to several delivery addresses?</li></ol>
+<li><b>Statement and bank details at the foot:</b> do they change by customer, or by destination country (e.g. a different clearance agent)?</li>
+<li><b>One customer per invoice:</b> right? Can one invoice cover several delivery addresses?</li></ol>
 </section>
 </main>
 <footer class="w">The screenshots use the screen's Demo lines (made-up customer, parts and prices), not real orders.</footer></body></html>

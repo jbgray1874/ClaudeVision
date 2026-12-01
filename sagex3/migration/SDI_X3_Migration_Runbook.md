@@ -5952,3 +5952,22 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - whether the statement goes by customer or by destination;
     - one customer per invoice, and several delivery addresses.
   - **Guide:** `sagex3/user_guides/Commercial_Invoices_how_to.html`, made by `make_commercial_invoice_guide.py`. It has 6 screenshots of a test copy with Demo lines (made-up customer, parts and prices), dates in UK format, and fits a phone.
+- **1 Dec, 13:00 – Access's commercial invoice query found** (`find_commercial_invoice_query.sql` output).
+  - The report reads **`dbo.UDEF_COMMERCIAL_INVOICE`** (changed May 2025). That's the open SO lines (ordered > invoiced, not type SBAR), with:
+    - the customer PO, part and description;
+    - **commodity code** (PMA_COMMODITY_CODE) and **country of origin** (PMA_ANAL_FIELD5);
+    - **weight per** (PMA_WEIGHT) and **price** (COR_PRICE_PER);
+    - the customer's VAT no;
+    - **Metal / Joinery / Acrylic** (PMA_ANAL_FIELD1-3), which give "Materials used".
+  - **The pick note and its quantity are not in the view.** The report joins them itself. Candidates:
+    - COR_TBL.COR_PCK_PICK_NO with COR_QTY_PICKED / COR_THIS_DVY_QTY;
+    - or SO_PICKNOTE (SPCK_NUMBER, SPCK_QTY_DESPATCHED).
+  - `sagex3/reports/commercial_invoice/check_pick_fields.sql` (read-only) settles which, using the 21 Sep sample's pick note (Del Qty 200 / 80 / 20 / 40 / 21). It also shows the CORDEL delivery record, the delivery notes, and how complete the customs data is (counts).
+  - **So Lee's questions drop from 9 to 5.** Weights, commodity / origin, value, CPC and materials come from Access's own template. The 5 left are about the new part, several pick notes on one invoice:
+    - how many picks go on one invoice, and what ties them;
+    - the same part on two picks;
+    - the invoice number (now, and after go-live);
+    - whether the statement goes by customer or by destination;
+    - one customer, and several delivery addresses.
+  - The guide is updated with a "Where the details come from" section.
+  - **Planned with the Access query:** "Materials used" filled from the parts' flags, as Access does.
