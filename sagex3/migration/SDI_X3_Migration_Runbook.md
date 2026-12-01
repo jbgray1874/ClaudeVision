@@ -5887,3 +5887,16 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
       - the cost year for production;
       - whether PHANT transactions move to the S codes;
       - the back-to-back field and templates.
+- **1 Dec, late morning – the read-only Access connection, step 1 done.**
+  - pyodbc 5.3.0 is installed in the server's Python 3.10 (pip upgraded to 26.3).
+  - ODBC drivers: "SQL Server" and **"ODBC Driver 17 for SQL Server"**.
+  - The portal service (SDIIntelligence, run by nssm) runs as **LocalSystem**. A Windows-login connection from it reaches SQL Server as the server's machine account (`SDI\<server name>$`).
+  - Next:
+    1. Confirm the server name.
+    2. IT gives that account **read-only** access to SDILive (db_datareader). This changes SQL Server security, not data: IT / James decide.
+    3. Store the connection with `--sql-connection` and restart.
+  - Lesson: `& "..."` is PowerShell only. In Command Prompt, drop the `&`.
+- **1 Dec – Rachael's email:**
+  - It now says where each change is (tab, column) and comes with two screenshots made from sample data: the WO Suggestions columns numbered 1–5, and the two Overview tiles.
+  - Send it after the deploy and a Regenerate.
+- **Regeneration:** James runs the SSMS extracts after month end (2 Dec, or later today). The checklist is above and on SCRUM-362.
