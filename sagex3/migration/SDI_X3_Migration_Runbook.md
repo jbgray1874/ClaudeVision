@@ -6230,3 +6230,22 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - a Build straight after shows the typed rebate in Est. rebates, Total and AM gross;
     - no script errors.
   - **The "No settings file at C:\ProgramData\SDI\daily_sales.json" seen at James's first Build:** every step (settings, mapping, inputs, build) now passes the same settings file explicitly. If it shows again, check `Test-Path C:\ProgramData\SDI\daily_sales.json` and `DAILY_SALES_CONFIG` in the portal's `.env`.
+- **1 Dec, ~17:45 – Daily Sales ready for Selina's testing: guide, wording, and two workbook tabs.**
+  - **Page wording.** The drop box is now **"Finance's spreadsheet - set-up only, not daily"**. It says when to drop it:
+    - at set-up;
+    - after the November and December month-ends (those months are in Access, so they come in closed);
+    - or if the report lines change.
+  - Step 1 is "Set it up - once". The button is "Take its settings: report lines, closed months, forecast, rebates, budget"; its question warns that the spreadsheet's figures replace typed Finance inputs for the same months.
+  - The mapping button says: add it again when customers move account manager or new customers are added. The in-page guide has a "When to load them again" table.
+  - **Workbook:**
+    - new **SO PIVOT** tab: open order value by customer and SO by month of customer date, as the spreadsheet's pivot;
+    - new **"About this report"** tab: every tab, what it shows, where its data comes from (Sage X3 only) and its spreadsheet equivalent (`daily_sales.ABOUT`).
+    - The spreadsheet's tabs: Summary, OS Orders, Invoiced, DNI, Instructions, SO PIVOT, POR_TBL, Sheet3 (empty). Instructions (daily refresh, Forecast 26 file, month-end paste) isn't carried over: Build, automatic month end and Finance inputs replace it.
+  - **`DS_PULL=0`:** Build doesn't pull invoices and deliveries first, for when X3 is down, or a demo.
+  - **Selina's guide:** `sagex3/user_guides/Daily_Sales_how_to.html` + `.pdf`, made by `make_daily_sales_guide.py`. It covers:
+    - where it stands; at a glance;
+    - 7 steps with screenshots: open, check, Finance inputs, Build, months ahead / past, tabs / search / Excel, download / reports built;
+    - every tab and its source; when to load the spreadsheet / mapping again;
+    - what to try; good to know; tell us.
+  - Screenshots are of a demo copy with made-up lines, customers and figures: no real rebates or sales.
+  - Email drafted for James to send. Charlotte's OK is needed first, as the report shows rebates (finance only).

@@ -698,7 +698,22 @@ def write_report(rep, data, path, source, notes=()):
     ws.column_dimensions["B"].width = 40
     for i in range(3, 10):
         ws.column_dimensions[get_column_letter(i)].width = 16
+    # About this report: every tab, where it comes from, and its spreadsheet equivalent
+    ab = wb.create_sheet("About this report")
+    ab.append(["Tab", "What it shows", "Where the data comes from (Sage X3 only)", "In today's spreadsheet"])
+    for c in ab[1]:
+        c.font, c.fill = hf, hfill
+    for row in ABOUT:
+        ab.append(list(row))
+    for col, w in zip("ABCD", (24, 60, 48, 52)):
+        ab.column_dimensions[col].width = w
+    for row in ab.iter_rows(min_row=2):
+        for c in row:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+    ab.freeze_panes = "A2"
     for tab, cols in TABS.items():
+        if tab == "POR_TBL":
+            _so_pivot(wb, data.get("OS Orders", []), hf, hfill, money)
         t = wb.create_sheet(tab)
         extra = [c for c in ACCESS_COLS.get(tab, []) if any(c in x for x in data.get(tab, []))]
         allc = cols + extra
@@ -720,6 +735,87 @@ def write_report(rep, data, path, source, notes=()):
                                 for t in TABS})
     Path(path).with_suffix(".json").write_text(json.dumps(side, indent=1, default=str), encoding="utf-8")
     return path
+
+
+# What each tab is and where it comes from (1 Dec, James: "we need to provide an explanation for all the tabs
+# generated - where the data comes from"). Written into every workbook as "About this report", and in the guide.
+ABOUT = [
+    ("Summary", "The reporting month by report line (account manager): Forecast (frozen), Loaded, Est. rebates, Invoiced, "
+                "DNI, Total sales, AM gross; the totals; cumulative outstanding; the three months ahead; the past months "
+                "(frozen at each month end) and the five headline figures.",
+     "Worked out from the tabs below, as the spreadsheet's SUMIFS do, plus Finance's inputs (forecast, rebates, "
+     "budget) and the closed months.",
+     "Summary: formulas on the data tabs; forecast linked from the Forecast 26 file; rebates typed; past months pasted "
+     "as values at month end."),
+    ("OS Orders", "Open sales order lines: what is ordered and not yet delivered. OS Value = the balance x the price. "
+                  "Sales Year / Month = the customer (requested delivery) date.",
+     "Sage X3 sales order lines, read-only (the pull Live Orders makes).",
+     "OS Orders: Access view UDEF_AOI_OUTSTANDING_SALES_ORDERS_V2, through Power Query."),
+    ("Invoiced", "This year's invoice and credit note lines, net of VAT, in pounds (credit notes as minus). Period = the "
+                 "invoice month.",
+     "Sage X3 sales invoices, read-only - pulled when Build is pressed.",
+     "Invoiced: Access view UDEF_SALES_HISTORY_VIEW_V2, this year (NET Value = Adjusted Nett)."),
+    ("DNI", "Delivered, not yet invoiced: delivery lines confirmed (validated) but not invoiced. OS Value = the quantity "
+            "not yet invoiced x the price.",
+     "Sage X3 sales deliveries, read-only - pulled when Build is pressed.",
+     "DNI: Access view UDEF_DNI (Del Status = DNI)."),
+    ("SO PIVOT", "Open order value by customer and sales order, by month of the customer date - the forward order book.",
+     "Worked out from the OS Orders tab.",
+     "SO PIVOT: an Excel pivot table on OS Orders."),
+    ("POR_TBL", "Purchase order lines, with how much is received (Fully Received / Part Delivered / Outstanding).",
+     "Sage X3 purchase order lines, read-only (the pull Live Orders makes).",
+     "POR_TBL: Access table POR_TBL, through Power Query."),
+    ("Account Manager (column)", "Which report line each customer adds up on.",
+     "The account manager mapping (each Sage X3 customer's label) - until Sage X3 holds the sales rep and report line "
+     "on the customer.",
+     "The customer's account manager label in Access (CRM)."),
+    ("Customer Name (column)", "The customer's name.", "Sage X3 customers, read-only - pulled when Build is pressed.",
+     "Access customer record."),
+    ("Access ... Number (columns)", "The old Access sales order / invoice / purchase order number beside Sage X3's.",
+     "The register built from the migration files straight after the go-live load (it doesn't read Access).",
+     "- (in the spreadsheet these are the only numbers)."),
+    ("Instructions / Sheet3", "Not carried over: there is no Refresh All, no Forecast 26 file to open and no month-end "
+                              "copy and paste. Build reads Sage X3; each month freezes itself; forecast, rebates and "
+                              "budget are typed on the page (Finance inputs).", "-",
+     "Instructions: the daily refresh and month-end routine. Sheet3: empty."),
+]
+
+
+def _so_pivot(wb, rows, hf, hfill, money):
+    """The spreadsheet's SO PIVOT: open order value by customer and sales order, by month of the customer date."""
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+    key = lambda d: d.strftime("%Y-%m") if isinstance(d, (dt.date, dt.datetime)) else "(no date)"
+    months = sorted({key(x.get("Customer Date")) for x in rows}, key=lambda k: (k == "(no date)", k))
+    piv = {}
+    for x in rows:
+        k = (str(x.get("Customer Name") or x.get("Cus Code") or ""), str(x.get("SO Number") or ""))
+        piv.setdefault(k, {})
+        mo = key(x.get("Customer Date"))
+        piv[k][mo] = piv[k].get(mo, 0) + num(x.get("OS Value"))
+    t = wb.create_sheet("SO PIVOT")
+    head = ["Customer Name", "SO Number"] + [m if m == "(no date)" else label_of(int(m[:4]), int(m[5:])) for m in months] \
+        + ["Grand Total"]
+    t.append(head)
+    for c in t[1]:
+        c.font, c.fill = hf, hfill
+    last = None
+    for (cn, so) in sorted(piv):
+        vals = [round(piv[(cn, so)].get(m, 0), 2) or None for m in months]
+        t.append([cn if cn != last else None, so] + vals + [round(sum(v or 0 for v in vals), 2)])
+        last = cn
+    tot = [round(sum(piv[k].get(m, 0) for k in piv), 2) for m in months]
+    t.append(["Grand Total", None] + tot + [round(sum(tot), 2)])
+    for c in t[t.max_row]:
+        c.font = Font(bold=True)
+    for row in t.iter_rows(min_row=2, min_col=3):
+        for c in row:
+            c.number_format = money
+    t.column_dimensions["A"].width, t.column_dimensions["B"].width = 36, 16
+    for i in range(3, len(head) + 1):
+        t.column_dimensions[get_column_letter(i)].width = 13
+    t.freeze_panes = "C2"
+    return t
 
 
 # ---------------------------------------------------------------------------------------------- commands

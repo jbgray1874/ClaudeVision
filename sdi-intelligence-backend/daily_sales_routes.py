@@ -46,6 +46,7 @@ Endpoints (X-SDI-Key on all but the page and the architecture page, which hold n
     DAILY_SALES_CONFIG   the private settings file (C:\\ProgramData\\SDI\\daily_sales.json)
     DAILY_SALES_PASS_HASH   pbkdf2$<rounds>$<salt hex>$<hash hex> - never the passcode itself
     LEGACY_NUMBERS the register (C:\\ProgramData\\SDI\\legacy_numbers\\legacy_numbers.csv)
+    DS_PULL        0 = Build doesn't pull invoices / deliveries first (X3 down, or a demo); default 1
 """
 import asyncio
 import datetime as dt
@@ -319,7 +320,8 @@ async def build(source: str, x_sdi_key: str | None = Header(default=None),
     if source not in SOURCES:
         raise HTTPException(status_code=400, detail="source is uat (We are SDI) or mig (SDI Mig) - Sage X3 only")
     RUNS.mkdir(parents=True, exist_ok=True)
-    args = ["--json", "x3", "--env", source, "--out", str(RUNS), "--pull"] + _conf_arg()   # invoices + deliveries first
+    args = ["--json", "x3", "--env", source, "--out", str(RUNS)] + _conf_arg() \
+        + ([] if os.getenv("DS_PULL", "1") == "0" else ["--pull"])   # invoices + deliveries first (DS_PULL=0: not)
     if not _build_lock.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Another report is being built - try again in a minute")
     try:

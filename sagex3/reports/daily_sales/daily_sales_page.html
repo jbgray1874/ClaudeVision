@@ -120,7 +120,7 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
   <p>The report shows sales by customer and the <b>estimated customer rebates, which are finance only</b>. The portal has no sign-in per person, so this page asks for the <b>Finance passcode</b> as well. It is checked on the server, which keeps only a scrambled (hashed) copy, never the passcode itself. Five wrong tries lock the page for a minute. <b>🔒 Lock</b> forgets the passcode in this browser tab; closing the tab does the same.</p>
   <h3>The three steps</h3>
   <ol>
-    <li><b>Set it up</b> (once, then when things change). Drop today's <i>Daily Sales &amp; Invoice Report Automated.xlsx</i> on the box: the page checks its rules against the figures Excel saved in it, to the penny. Then <b>Take its forecast, rebates and budget</b> - Finance's own inputs - into the report's settings. Also add the <b>account manager mapping</b> (the workbook Charlotte is checking), so each Sage X3 customer adds up on the right report line.</li>
+    <li><b>Set it up - once.</b> Drop Finance's <i>Daily Sales &amp; Invoice Report Automated.xlsx</i> on the box: the page checks the rules against the figures Excel saved in it, to the penny, then <b>Take its settings</b> brings in the report lines, closed months, forecast, rebates and budget. Add the <b>account manager mapping</b>, so each Sage X3 customer adds up on the right report line. After that, the spreadsheet isn't needed day to day (see <i>When to load them again</i>).</li>
     <li><b>Build the report.</b> Pick the Sage X3 system at the top - <b>We are SDI (UAT)</b> or <b>SDI Mig (test)</b> - and press <b>Build</b>. It reads Sage X3's newest pull (the one Live Orders makes). Every report is kept and listed under <b>Reports built</b>.</li>
     <li><b>Look through it.</b> The tabs show the Summary, the months ahead, the closed months, the four data tabs (searchable) and the old Access numbers. <b>⬇ Download workbook</b> gives the same report as an Excel file.</li>
   </ol>
@@ -131,6 +131,10 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
     <tr><td>Report lines (account managers)</td><td>Each Sage X3 customer's line, from the account manager mapping - until Sage X3 holds the sales rep and report line on the customer itself.</td></tr>
     <tr><td>Forecast, rebates, budget, closed months</td><td>Finance's own figures, taken from the spreadsheet into the private settings.</td></tr>
     <tr><td>Old Access numbers</td><td>The register built from the migration files after the go-live load. It doesn't read Access.</td></tr></table>
+  <h3>When to load them again</h3>
+  <table><tr><th>What</th><th>Load it again when…</th></tr>
+    <tr><td>Finance's spreadsheet</td><td>Only after Finance's <b>November</b> and <b>December</b> month-ends (so those months, which are in Access, come in as closed months), or if Finance change the <b>report lines</b>. Not for rebates, forecast or budget - type those in Finance inputs. Loading it replaces those figures for the months it has.</td></tr>
+    <tr><td>Account manager mapping</td><td>Whenever customers move to a different account manager, or new customers are added - until Sage X3 holds each customer's sales rep and report line itself.</td></tr></table>
   <h3>Finance inputs - rebates, forecast, budget</h3>
   <p>Some figures are in no system: Finance decides them. Type them in <b>✏️ Finance inputs</b>: the <b>estimated rebates</b> and the <b>forecast</b> per report line for the reporting month and the three months ahead, and the year's <b>budget</b>. Type your name first; <b>Save changes</b> keeps them, and the <b>Changes</b> tab shows who changed what and when, with the old and new figure. The next <b>Build</b> uses them. The spreadsheet is only needed once, to bring in the report lines and today's figures (and the closed months).</p>
   <p><b>The daily routine:</b> open the page (passcode), update the rebates if they've changed, press <b>Build</b>, look through it, <b>⬇ Download workbook</b> if you want it in Excel.</p>
@@ -180,12 +184,12 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
 <div id="app" class="hide">
   <div class="grid">
     <section class="card">
-      <div class="steps"><div class="stp on" id="st1"><b>1</b><span>Set it up</span><small>the spreadsheet's settings, the account managers</small></div>
+      <div class="steps"><div class="stp on" id="st1"><b>1</b><span>Set it up - once</span><small>Finance's spreadsheet, the account managers</small></div>
         <div class="stp" id="st2"><b>2</b><span>Build the report</span><small>from Sage X3: We are SDI or SDI Mig</small></div>
         <div class="stp" id="st3"><b>3</b><span>Look through it</span><small>Summary, tabs, Access numbers</small></div></div>
-      <div id="drop" tabindex="0"><b>Drop today's Daily Sales spreadsheet here</b><div class="muted">.xlsx - or click to choose it. It checks the rules and gives the report Finance's forecast, rebates and budget. The report itself is built from Sage X3.</div><input type="file" id="file" accept=".xlsx,.xlsm" class="hide"></div>
+      <div id="drop" tabindex="0"><b>Finance's spreadsheet - set-up only, not daily</b><div class="muted">Drop the Daily Sales spreadsheet here only: when the report is first set up; after Finance's November and December month-ends (until go-live, so those months come in closed); or if Finance change the report lines. It brings in the report lines and closed months and checks the rules. The report itself is always built from Sage X3. Rebates, forecast and budget: type them in ✏️ Finance inputs.</div><input type="file" id="file" accept=".xlsx,.xlsm" class="hide"></div>
       <div id="chk"></div>
-      <div class="btnrow"><button id="mapbtn" title="The workbook of customers and their account managers (MIG-AM)">＋ Add the account manager mapping</button><input type="file" id="mapfile" accept=".xlsx,.xlsm" class="hide"><span id="mapmsg" class="muted"></span></div>
+      <div class="btnrow"><button id="mapbtn" title="The workbook of customers and their account managers (MIG-AM)">＋ Add the account manager mapping</button><input type="file" id="mapfile" accept=".xlsx,.xlsm" class="hide"><span id="mapmsg" class="muted">Add it again whenever customers move to a different account manager, or new customers are added (until Sage X3 holds each customer's sales rep).</span></div>
       <div class="btnrow"><button class="y" id="buildbtn">Build from We are SDI</button><span id="buildnote" class="muted"></span></div>
     </section>
     <section class="card">
@@ -271,8 +275,8 @@ function check(f){if(!/\.(xlsx|xlsm)$/i.test(f.name)){$('#chk').innerHTML='<p cl
     const d=c.different||[],ok=!d.length;$('#st1').classList.add('done');
     $('#chk').innerHTML=`<div class="banner ${ok?'ok':'no'}" style="margin-top:12px"><b>${ok?'THE SAME TO THE PENNY':d.length+' DIFFERENT'}</b><span>${esc(f.name)}: ${c.checked} figures checked (${esc(c.month)}), ${c.same} the same${ok?'':', '+d.length+' different'}.</span></div>`+
       (d.length?`<div class="tbl" style="max-height:240px"><table><tr><th>Figure</th><th class="n">Rebuild</th><th class="n">Spreadsheet</th><th class="n">Difference</th></tr>${d.map(x=>`<tr><td>${esc(x.where)}</td><td class="n">${gbp(x.ours)}</td><td class="n">${gbp(x.spreadsheet)}</td><td class="n">${gbp(x.difference)}</td></tr>`).join('')}</table></div>`:'')+
-      `<p class="note" style="margin-top:8px">${esc(c.note||'')}</p><div class="btnrow"><button class="fast" id="takeset">Take its forecast, rebates and budget</button></div><div id="setmsg"></div>`;
-    $('#takeset').onclick=()=>{if(!confirm('Take the report lines, forecast, rebates, budget and closed months from this spreadsheet into the report\'s settings? Months it doesn\'t have are kept.'))return;
+      `<p class="note" style="margin-top:8px">${esc(c.note||'')}</p><div class="btnrow"><button class="fast" id="takeset">Take its settings: report lines, closed months, forecast, rebates, budget</button></div><div id="setmsg"></div>`;
+    $('#takeset').onclick=()=>{if(!confirm('Take the report lines, closed months, forecast, rebates and budget from this spreadsheet into the report\'s settings?\n\nFor the months it has, its figures replace any typed in Finance inputs. Months it doesn\'t have are kept.'))return;
       $('#takeset').disabled=true;api('/settings?upload='+encodeURIComponent(UP),{method:'POST'}).then(s=>{$('#setmsg').innerHTML=`<p class="ok">Settings taken: ${s.lines} report lines, forecast ${s.forecast_months} months, rebates ${s.rebate_months}, closed months ${s.history_months}.</p>`;loadStatus();loadInputs()}).catch(e=>{if(!guard(e))$('#setmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}).finally(()=>{$('#takeset').disabled=false})}
   }).catch(e=>{if(!guard(e))$('#chk').innerHTML=`<p class="err">${esc(e.message)}</p>`})}
 
