@@ -395,7 +395,7 @@
   views.review = async el => {
     state.freezes = (await api("/api/m2f/freezes")).freezes;
     const opts = state.freezes.map(f => `<option value="${f.id}">${esc(f.label)} · ${esc(f.frozen_at.slice(0, 10))}${f.frozen_by ? " · " + esc(f.frozen_by) : ""}</option>`).join("");
-    el.innerHTML = `<h1>What moved this week?</h1><p class="sub">Freeze the forecast, then compare the live tracker with it: what moved, by how much, why, and who acts next. Changes to agreed scope live in the variations register below.</p>
+    el.innerHTML = `<h1>What moved this week?</h1><p class="sub">Freeze the forecast, then compare ${isMaster() ? "today's forecast" : "the latest import"} with it: what moved, by how much, why, and who acts next. Changes to agreed scope live in the variations register below.</p>
       <div class="card"><div class="row"><span class="muted">Compare with</span>${state.freezes.length ? `<select id="fz">${opts}</select>` : '<span class="dim">No freeze yet.</span>'}<span style="flex:1"></span>
       ${isAdmin() ? `<input id="fzLabel" placeholder="Name for a new freeze, e.g. Forecast freeze 5 Mar"><button class="btn" id="fzBtn">Freeze forecast now</button>` : '<span class="muted">Only this workspace\'s admins can freeze the forecast.</span>'}</div></div><div id="rvBody"></div>`;
     if ($("fzBtn")) $("fzBtn").onclick = async () => {
@@ -409,7 +409,7 @@
     const id = $("fz").value, d = await api(withAsof("/api/m2f/review/" + id));
     const cmp = c => `<div class="card kpi"><div class="lab">${esc(c.label)}</div><div class="big">${short(c.now)}</div><div class="note">At freeze ${short(c.at_freeze)} · <b style="color:${num(c.change) < 0 ? "var(--fail)" : num(c.change) > 0 ? "var(--ok)" : "var(--ink-dim)"}">${num(c.change) ? signed(c.change) : "no change"}</b></div></div>`;
     const mv = d.movements.length ? `<table><thead><tr><th>Account / project</th><th>Movement</th><th class="num">Net</th><th>Reason</th><th>Next action</th><th>Owner</th><th></th></tr></thead><tbody>${d.movements.map((m, i) => `<tr>
-        <td><a class="click" data-pid="${esc(m.pid)}" style="cursor:pointer"><b>${esc(m.project)}</b></a><div class="muted">${esc(m.account)}${m.removed_from_tracker ? " · no longer in the tracker" : ""}</div></td>
+        <td><a class="click" data-pid="${esc(m.pid)}" style="cursor:pointer"><b>${esc(m.project)}</b></a><div class="muted">${esc(m.account)}${m.removed_from_tracker ? " · no longer in the forecast" : ""}</div></td>
         <td>${esc(m.summary)}</td><td class="num">${signed(m.net)}</td>
         <td><input data-n="reason" data-i="${i}" value="${esc(m.reason || "")}" placeholder="Why it moved"></td>
         <td><input data-n="next_action" data-i="${i}" value="${esc(m.next_action || "")}" placeholder="What happens next"></td>
@@ -831,7 +831,7 @@
       store.set("m2f_tpl", $("mTpl").value);
       const e = await api(withAsof("/api/m2f/projects/" + encodeURIComponent(p.pid) + "/email"), {method: "POST", json: {template: $("mTpl").value, by: needUser()}});
       $("mTo").value = e.to; $("mSub").value = e.subject; $("mBody").value = e.body;
-      $("mMissing").innerHTML = e.missing.length ? `<div class="notice" style="margin:8px 0 0">Not on the project yet: ${e.missing.map(m => esc(m.replace(/_/g, " "))).join(", ")}. Fill it in here, or add it to the project with Edit details.</div>` : "";
+      $("mMissing").innerHTML = e.missing.length ? `<div class="notice" style="margin:8px 0 0">Not on the project yet: ${e.missing.map(m => esc(m.replace(/_/g, " "))).join(", ")}. Fill it in here, or add it to the project so it's there next time.</div>` : "";
     };
     const record = how => api("/api/m2f/projects/" + encodeURIComponent(p.pid) + "/emails", {method: "POST",
       json: {template: $("mTpl").selectedOptions[0].textContent + (how ? " (" + how + ")" : ""), to: $("mTo").value, subject: $("mSub").value, by: needUser()}}).catch(() => {});

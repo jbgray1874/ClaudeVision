@@ -430,8 +430,10 @@ class Workspace:
             old_lines = [l for l in self.lines if l["pid"] == pid and l["period"] == period]
             old_amt = sum((l["amount"] for l in old_lines if l["amount"] is not None), ZERO)
             old_status = next((l["status"] for l in old_lines if l["amount"] is not None), None)
-            old = f"£{old_amt:,.2f} {old_status or UNCLASSIFIED}" if old_lines else None
-            new = f"£{value:,.2f} {status or UNCLASSIFIED}" if value is not None else None
+            names = self.status_labels()
+            shown = lambda st: names.get(st or UNCLASSIFIED, st or UNCLASSIFIED)
+            old = f"£{old_amt:,.2f} {shown(old_status)}" if old_lines else None
+            new = f"£{value:,.2f} {shown(status)}" if value is not None else None
             if old == new and len(old_lines) <= 1:
                 return self.project_detail(pid)
             steps = [("DELETE FROM master_line WHERE pid = ? AND period = ?", (pid, period), False)]
@@ -472,8 +474,9 @@ class Workspace:
                      ("INSERT INTO master_line (pid, period, amount, status, cell, raw, fill) "
                       "VALUES (?, ?, ?, ?, 'Monday2Friday', ?, 'none')", (pid, to, str(total), status, str(total)), False),
                      ("UPDATE master_project SET updated_at = ?, updated_by = ? WHERE pid = ?", (at, by, pid), False)]
-            self._log(steps, at, by, pid, self.projects[pid]["name"], f"Forecast moved",
-                      f"£{moved:,.2f} {status or UNCLASSIFIED} in {month_label(period)}",
+            shown = self.status_labels().get(status or UNCLASSIFIED, status or UNCLASSIFIED)
+            self._log(steps, at, by, pid, self.projects[pid]["name"], "Forecast moved",
+                      f"£{moved:,.2f} {shown} in {month_label(period)}",
                       f"{month_label(to)}" + (f" (now £{total:,.2f})" if dst else ""))
             self.store.transaction(steps)
             self._load_master()

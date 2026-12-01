@@ -703,3 +703,19 @@ def test_weekly_review_uses_the_workspaces_status_names(tracker, tmp_path, monke
     alpha = next(m for m in c.get(f"{W}/review/{freeze['id']}").json()["movements"] if m["pid"] == pid)
     assert alpha["summary"] == "Oct 2026 Delivery Risk to PO received"
     m2f_routes.set_platform(None)
+
+
+def test_the_change_log_uses_the_workspaces_status_names(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    write_workspace(tmp_path / "ws", workspace_definition(
+        tracker, statuses={"order": ["Invoiced", "Confirmed", "TBC", "Risk"], "risk": ["Risk"],
+                           "labels": {"Confirmed": "PO received", "Risk": "Delivery Risk"}}))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    c.post(f"{W}/adopt", json={"confirm": True})
+    pid = next(p["pid"] for p in c.get(f"{W}/projects").json()["projects"] if p["name"] == "Alpha display")
+    c.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "amount": 100, "status": "Confirmed"})
+    c.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "move_to": "2026-11"})
+    h = c.get(f"{W}/projects/{pid}/history").json()["history"]
+    assert h[1]["old"] == "£100.00 Delivery Risk" and h[1]["new"] == "£100.00 PO received"
+    assert h[0]["old"] == "£100.00 PO received in Oct 2026"
+    m2f_routes.set_platform(None)
