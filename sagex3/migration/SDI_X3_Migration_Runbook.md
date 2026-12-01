@@ -6101,3 +6101,22 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - The installer adds our parts and keeps the rest of `app.py` and the portal page, so that deploy's own changes stay.
   - Restarted at ~14:50. Anyone using Live Orders or Commercial Invoices between ~14:11 and the restart may have seen the older version.
   - **Rule:** after any deploy of the main portal to the server, run `add_live_orders_to_portal.py --apply` and restart.
+- **1 Dec, ~15:20 – account manager mapping (MIG-AM, SCRUM-373) checked for Charlotte.** James: "check the work for Charlotte for customer to account manager."
+  - **Found in the first cut:**
+    - 1,275 sales lines (496 in 24 months) have **no customer code**. They had been listed as one blank "customer". They're now counted on a Questions sheet instead.
+    - **No customer names:** the first run came before the SQL fix, and the CRM part wasn't read. Re-running the current `customer_account_managers.sql` brings both.
+    - "Other labels seen" is always empty, and that's expected: the sales views give every line the customer's current label.
+  - **Builder now adds two sheets for Charlotte (it's her Daily Sales report):**
+    - **Report lines:** 14 key accounts (the part of the label before the dash), the labels and people each covers, and yellow X3 columns: statistical-group code, keep / merge / leave out, notes.
+    - **Questions:** 12, each with a yellow answer:
+      - do the key accounts match the Daily Sales Summary lines?
+      - one label with no person and 35 trading customers: who is the rep?
+      - two labels with two people: one rep, or rep 1 and rep 2?
+      - two spellings of "unassigned";
+      - what EXCLUDE (11 customers) and Discontinued (24) mean;
+      - two people each on three report lines: one rep per person, with the report line kept separately?
+      - 5 trading customers with no account manager; 13 trading with no X3 code;
+      - the lines with no customer code.
+  - Counts now: 456 customers, 18 labels, 14 report lines, 18 checks.
+  - The example in the builder's docstring was a customer name; it's now neutral.
+  - **Next:** James re-runs the SQL (names + CRM). Rebuild, then send to Charlotte with the cover email.

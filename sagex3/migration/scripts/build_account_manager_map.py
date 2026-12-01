@@ -12,9 +12,16 @@ Output: Account_manager_mapping.xlsx
   * Customers        - one row per Access customer: its X3 code, the CRM account manager, the label the sales views
                        give it (the one the Daily Sales report adds up by), recent trade, and the X3 sales rep it gets
                        (looked up from the Account managers sheet, or typed in the yellow override column)
+  * Report lines     - one row per key account (the label before the dash): the line the Daily Sales report adds up by,
+                       which labels and people it covers, and YELLOW columns for its Sage X3 equivalent (2 Dec: for
+                       Charlotte, whose report it is)
+  * Questions        - the decisions the data raises (labels with no person or two people, two spellings of
+                       "unassigned", EXCLUDE / Discontinued, trading customers with no label or no X3 code, sales lines
+                       with no customer code), each with a YELLOW answer column
   * Checks           - customers whose CRM manager and sales label differ, customers with more than one label in the
                        last 24 months, and customers trading in the last 24 months with no X3 code
   * Read me          - what each column is, and which CRM columns were used
+Sales lines with no customer code are counted on Questions, not listed as a customer (1 Dec check).
 Nothing is guessed: a label is taken as Access gives it (spaces trimmed); the CRM columns used are named on Read me.
 The workbook holds customer names: keep it out of git.
 
@@ -52,7 +59,7 @@ NO_PERSON = {"UNASSIGNED", "NON-ASSIGNED", "OTHER", "EXCLUDE", "DISCONTINUED", "
 
 
 def split_label(label):
-    """'M&S - A. MORRANS' -> ('M&S', 'A. Morrans'): Access's labels are '<key account> - <person>' (1 Dec, first run).
+    """'RETAIL - A. PERSON' -> ('RETAIL', 'A. Person'): Access's labels are '<key account> - <person>' (1 Dec, first run).
     No person ('OTHER - UNASSIGNED', 'EXCLUDE') -> (label part, '')."""
     m = re.match(r"^\s*(.*?)\s*[-\u2013]\s*(.+?)\s*$", label or "")           # at the first dash
     if not m:
@@ -101,12 +108,18 @@ def main():
     # the sales views' labels, per customer
     lab = defaultdict(lambda: defaultdict(lambda: dict(inv=0, inv24=0, open=0, last="")))
     names = {}                                   # the customer's name from the sales views (when the CRM isn't read)
+    nocode = dict(inv=0, inv24=0, open=0, labels=Counter())   # sales lines with no customer code: counted, not a customer
     for r in g.get("LABEL", []):
         if len(r) < 4:
             continue
         src, code, label = r[0], r[1].strip().upper(), r[2].strip()
         n = int(float(r[3] or 0))
         n24 = int(float(r[4] or 0)) if len(r) > 4 and r[4] else 0
+        if not code:
+            nocode["inv" if src == "invoiced" else "open"] += n
+            nocode["inv24"] += n24 if src == "invoiced" else 0
+            nocode["labels"][label or "(none)"] += n
+            continue
         x = lab[code][label]
         if len(r) > 7 and r[7] and code not in names:
             names[code] = r[7]
@@ -124,7 +137,7 @@ def main():
         best = max(ls.items(), key=lambda kv: (kv[1]["inv24"] + kv[1]["open"], kv[1]["inv"], kv[1]["last"]))[0]
         return best, sorted(k for k in ls if k != best)
 
-    codes = sorted(set(crm) | set(lab) | set(xref))
+    codes = sorted((set(crm) | set(lab) | set(xref)) - {""})
     rows = []
     for c in codes:
         rec = crm.get(c, {})
@@ -204,6 +217,73 @@ def main():
     for i in range(2, cu.max_row + 1):            # the rep follows the label; an override wins
         cu.cell(i, 11).value = (f'=IF(L{i}<>"",L{i},IF(E{i}="","",IFERROR(VLOOKUP(E{i},\'Account managers\'!$A$2:$I${n_am},'
                                 f'9,FALSE),"")))')
+    # Report lines: one per key account (case-insensitive), what Charlotte's report adds up by
+    lines = defaultdict(lambda: dict(names=Counter(), labels=set(), people=set(), customers=0, active=0, inv24=0, open=0))
+    for _, b in labels:
+        main = b["names"].most_common(1)[0][0]
+        acct, person = split_label(main)
+        x = lines[acct.upper()]
+        x["names"][acct] += b["customers"]
+        x["labels"].add(main)
+        if person:
+            x["people"].add(person)
+        for k in ("customers", "active", "inv24", "open"):
+            x[k] += b[k]
+    rl = sorted(lines.values(), key=lambda x: (-x["inv24"], x["names"].most_common(1)[0][0]))
+    sheet(wb, "Report lines",
+          ["Report line / key account (from the labels)", "Account manager labels it covers", "People on it",
+           "Customers", "Of them trading in the last 24 months", "Invoice lines, 24 months", "Open order lines",
+           "X3 report line (statistical group) code", "Keep / merge / leave out", "Notes"],
+          [30, 44, 28, 11, 14, 12, 12, 20, 18, 36],
+          [[x["names"].most_common(1)[0][0], "; ".join(sorted(x["labels"])), ", ".join(sorted(x["people"])) or "(no person)",
+            x["customers"], x["active"], x["inv24"], x["open"], "", "", ""] for x in rl],
+          yellow=(8, 9, 10))
+
+    # Questions: the decisions the data raises
+    pl = lambda n, w: f"{n:,} {w}{'' if n == 1 else 's'}"
+    qs = [["Report lines", f"{len(rl)} key accounts, taken from the labels (the part before the dash) - see Report lines",
+           "Do they match the lines on the Daily Sales Summary? (the report adds labels up with wildcards, so one line "
+           "can cover several labels)"]]
+    for _, b in labels:
+        main = b["names"].most_common(1)[0][0]
+        acct, person = split_label(main)
+        up = main.upper()
+        if not person and b["active"] and not any(w in up for w in ("UNASSIGNED", "NON-ASSIGNED", "EXCLUDE", "DISCONTINUED")):
+            qs.append([main, f"{pl(b['customers'], 'customer')} ({b['active']} trading) have no person in their label",
+                       "Who is their X3 sales rep?"])
+        if person and re.search(r"/|&|\band\b", person):
+            qs.append([main, f"Two people in one label: {person} ({pl(b['customers'], 'customer')})",
+                       "One X3 sales rep (which?), or rep 1 and rep 2 on the customer?"])
+    un = [b["names"].most_common(1)[0][0] for _, b in labels if re.search(r"UN-?ASSIGNED|NON-ASSIGNED", b["names"].most_common(1)[0][0], re.I)]
+    if len(un) > 1:
+        qs.append(["; ".join(un), "Two spellings of 'unassigned'", "The same thing? Merge them into one in X3?"])
+    for _, b in labels:
+        main = b["names"].most_common(1)[0][0]
+        if re.search(r"EXCLUDE|DISCONTINUED", main, re.I):
+            qs.append([main, f"{pl(b['customers'], 'customer')} ({b['active']} trading, {pl(b['inv24'], 'invoice line')} in 24 months)",
+                       "What does it mean on the report (left out?) - and which X3 report line and rep do they get?"])
+    people = defaultdict(set)
+    for x in rl:
+        for pe in x["people"]:
+            people[pe.lower()].add(x["names"].most_common(1)[0][0])
+    for pe, ls in sorted(people.items()):
+        if len(ls) > 1:
+            qs.append([pe.title(), f"On {len(ls)} report lines: {', '.join(sorted(ls))}",
+                       "One X3 sales rep for the person, with the report line kept separately - right?"])
+    nolabel = sum(1 for r in rows if not r["label"] and not r["crm_mgr"] and (r["inv24"] or r["open"]))
+    nox3 = sum(1 for r in rows if (r["inv24"] or r["open"]) and not r["x3"])
+    if nolabel:
+        qs.append(["(see Checks)", f"{pl(nolabel, 'customer')} trading with no account manager in Access", "Which account manager / report line?"])
+    if nox3:
+        qs.append(["(see Checks)", f"{pl(nox3, 'customer')} trading in the last 24 months with no X3 code",
+                   "Should they be in X3? (they are not in the migration's customer list)"])
+    if nocode["inv"] or nocode["open"]:
+        qs.append(["(no customer code)", f"{pl(nocode['inv'], 'invoice line')} ({nocode['inv24']:,} in 24 months) and "
+                   f"{pl(nocode['open'], 'open order line')} have no customer code in the sales views; labels on them: "
+                   + ", ".join(f"{k} ({v})" for k, v in nocode["labels"].most_common(5)),
+                   "Where do these come from in the report, and do they matter for X3?"])
+    sheet(wb, "Questions", ["About", "What the data shows", "Question", "Answer"], [30, 70, 56, 40], qs, yellow=(4,))
+
     chk = []
     for r in rows:
         if r["crm_mgr"] and r["label"] and r["crm_mgr"].lower() != r["label"].lower():
@@ -239,14 +319,20 @@ def main():
         "  the Daily Sales report adds up by. Where a customer has several, the one on most recent trade is shown.",
         "  X3 code: the migration's cross-reference (Access code -> X3 code).",
         "",
-        f"Customers: {len(rows)}; account managers: {len(labels)}; checks: {len(chk)}.",
+        f"Customers: {len(rows)}; account managers: {len(labels)}; report lines: {len(rl)}; questions: {len(qs)}; "
+        f"checks: {len(chk)}.",
+        "  'Other labels seen' is normally empty: the sales views give every line the customer's CURRENT label,",
+        "  so a customer whose manager changed shows only the new one.",
     ] + ([f"Not read: {' / '.join(p)}" for p in problems] if problems else []):
         rm.append([line])
     rm.column_dimensions["A"].width = 120
     rm["A1"].font = Font(bold=True, size=13)
     path = out / "Account_manager_mapping.xlsx"
     wb.save(path)
-    print(f"{len(rows)} customers, {len(labels)} account managers, {len(chk)} checks -> {path}")
+    print(f"{len(rows)} customers, {len(labels)} account managers, {len(rl)} report lines, {len(qs)} questions, "
+          f"{len(chk)} checks -> {path}")
+    if not any(names.values()) and not crm:
+        print("NOTE: no customer names in this extract - re-run the current customer_account_managers.sql for them")
     print(f"CRM columns used: code={crm_code} name={crm_name} manager={crm_mgr} status={crm_status}")
     for p in problems:
         print("NOT READ:", " / ".join(p))
