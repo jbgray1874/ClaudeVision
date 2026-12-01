@@ -73,7 +73,7 @@ tr.sum td{font-weight:800;background:var(--soft)}
 <body>
 <header><div class="w hd"><div class="brand">we.are.sdi · Shipping</div><h1>Commercial Invoices</h1>
   <div class="sub">One commercial invoice for several sales orders and pick notes. Type the pick notes (one by one, or ranges such as 40015360-40015365),
-    fill the shipment details, check the lines, then <b>print or save as PDF</b> and keep the Excel copy. Nothing here changes Access or Sage X3.</div></div></header>
+    fill the shipment details, check the lines, then <b>print or save as PDF</b> and keep the Excel copy. It reads Sage X3; it never changes it.</div></div></header>
 <main><div class="w">
   <div class="grid">
     <div class="card">
@@ -81,7 +81,7 @@ tr.sum td{font-weight:800;background:var(--soft)}
       <p class="note">One per line, or separated by commas. A range: <b>40015360-40015365</b>.</p>
       <textarea id="picks" rows="5" placeholder="40015356&#10;40015360-40015365"></textarea>
       <div class="chips" id="chips"></div>
-      <div class="f2"><div><label for="src">Read from</label><select id="src"><option value="access">Access SupplyChain</option><option value="demo">Demo (made-up lines)</option></select></div>
+      <div class="f2"><div><label for="src">Read from</label><select id="src"><option value="x3">Sage X3</option><option value="demo">Demo (made-up lines)</option></select></div>
         <div style="align-self:end"><button class="y" id="find" style="width:100%">Find the lines</button></div></div>
       <p class="note" id="srcnote" style="margin-top:8px"></p>
       <div id="findmsg"></div>
@@ -149,12 +149,12 @@ async function loadSettings(){try{S=await (await api('/settings')).json()}catch(
   if(!$('#incoterms').dataset.set){$('#incoterms').value=d.incoterms||'DDP';$('#incoterms').dataset.set=1}
   if(!$('#collection_date').value)$('#collection_date').value=new Date().toISOString().slice(0,10);
   try{const me=localStorage.getItem('ciRaisedBy');if(me&&!$('#raised_by').value)$('#raised_by').value=me}catch(e){}
-  const s=S.sources;$('#srcnote').innerHTML=s.access?'Access is connected (read-only).':
-    `<span class="err">Access isn't connected yet</span>: ${!s.access_query?'the Access report\'s query is still to come (find_commercial_invoice_query.sql)':''}${!s.access_query&&!s.access_conn?' and ':''}${!s.access_conn?'the read-only SQL connection isn\'t set up on the server':''}. Use <b>Demo</b> to try the screen.`;
-  if(!s.access)$('#src').value='demo'}
+  const s=S.sources;$('#srcnote').innerHTML=s.x3?'Reading Sage X3 (read-only).':
+    `<span class="err">Sage X3 isn't connected to this screen yet</span>: its pick-ticket / delivery data is being set up (read-only, as Live Orders). Use <b>Demo</b> to try the screen.`;
+  if(!s.x3)$('#src').value='demo'}
 function othersView(o){const box=$('#others');if(!o.length){box.innerHTML='';return}
   box.innerHTML=`<div class="note" style="margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">
-    <b>This customer has ${o.length} more pick note${o.length==1?'':'s'} picked and not yet invoiced</b> (Access's commercial invoice takes these too). Click one to add it, or
+    <b>This customer has ${o.length} more pick note${o.length==1?'':'s'} picked and not yet invoiced</b> (as today's Access commercial invoice does). Click one to add it, or
     <button class="dk" id="addall" style="padding:3px 10px;margin-left:4px">Add all ${o.length}</button>
     <div class="chips" style="margin-top:6px">${o.map(x=>`<span class="chip" data-add="${x.pick}" style="cursor:pointer" title="SO ${esc(x.so)}, ${x.lines} line${x.lines==1?'':'s'}, picked ${esc(x.pick_date)}">＋ ${x.pick}</span>`).join('')}</div></div>`;
   const add=list=>{const t=$('#picks').value.trim();$('#picks').value=(t?t+'\n':'')+list.join('\n');$('#find').click()};
@@ -163,7 +163,7 @@ function othersView(o){const box=$('#others');if(!o.length){box.innerHTML='';ret
 $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='<p class="err">Type at least one pick note number.</p>';return}
   $('#find').disabled=true;$('#findmsg').innerHTML='<p class="muted">Reading…</p>';
   try{const d=await (await api('/lines',{method:'POST',body:JSON.stringify({picks:$('#picks').value,source:$('#src').value})})).json();
-    // carriage is an order line in Access but not goods: left off (unticked) by default - tick to include (1 Dec)
+    // carriage is an order line but not goods: left off (unticked) by default - tick to include (1 Dec)
     const isCarr=l=>/^CARRIAGE\b/i.test(String(l.part||'').trim());
     L=d.lines.map(l=>({...l,use:!isCarr(l)}));FOUND=d.found;chips();
     $('#findmsg').innerHTML=`<p class="${d.missing.length?'err':'ok'}">${d.found.length} of ${d.picks.length} pick notes found, ${L.length} lines${d.missing.length?` - not found: ${d.missing.slice(0,12).join(', ')}${d.missing.length>12?'…':''}`:''}.</p>`;
@@ -171,10 +171,10 @@ $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='
     const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
     if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, reason and statement - check them.</p>`;
     if(L.some(isCarr))$('#findmsg').innerHTML+=`<p class="note">Carriage is left off (unticked) - tick it in the lines to include it.</p>`;
-    // the customer's default Incoterms (Access customer record) when nothing was remembered for them
+    // the customer's default Incoterms (customer record) when nothing was remembered for them
     if(!p.incoterms&&f.incoterms&&[...$('#incoterms').options].some(o=>o.value===f.incoterms))$('#incoterms').value=f.incoterms;
     othersView(d.others||[]);
-    // Materials used: worked out from the parts' Metal / Joinery / Acrylic flags, as Access does (1 Dec) - not typed
+    // Materials used: worked out from the parts (metal / joinery / acrylic), as today's Access invoice does (1 Dec) - not typed
     const MAT=['METAL','JOINERY','ACRYLIC'],mats=MAT.filter(m=>L.some(l=>String(l.materials||'').toUpperCase().includes(m)));
     if(mats.length)$('#materials').value=mats.join(', ');
     render()}catch(e){$('#findmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}finally{$('#find').disabled=false}};

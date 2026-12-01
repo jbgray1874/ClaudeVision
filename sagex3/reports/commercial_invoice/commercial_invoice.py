@@ -18,10 +18,11 @@ EORI and Incoterms. This takes any number of pick notes - typed one by one or as
 Gross weight = the lines' weight + pallets x the pallet weight (the 21 Sep sample: 6,127 kg + 33 x 25 kg = 6,952 kg).
 
 Where the lines come from (--source):
-  access   SDILive, read-only (SDI_SQL_CONN, ApplicationIntent=ReadOnly), with commercial_invoice_access.sql - the
-           Access report's own query, from find_commercial_invoice_query.sql (James runs it in SSMS). Until that file
-           is in place, this source says it isn't set up.
-  x3       Sage X3's pick tickets / deliveries, after go-live (to add with the X3 node names).
+  x3       Sage X3, read-only, the same way Live Orders reads X3: pick tickets / deliveries with their order lines,
+           products (commodity code, country of origin, weight) and customers (addresses, Incoterms). To add once the
+           X3 data names are found (x3_api.py schema). Nothing here reads Access SupplyChain (James, 1 Dec: like every
+           SDI solution, it replicates today's Access process on Sage X3). How Access builds today's invoice - and so
+           the rules to rebuild - is in access_reference/.
   demo     made-up lines, for trying the screen.
 
 Private settings (C:\\ProgramData\\SDI\\commercial_invoice.json, not in git): the customs statement / bank lines and,
@@ -42,8 +43,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SETTINGS = Path(os.getenv("CI_SETTINGS", r"C:\ProgramData\SDI\commercial_invoice.json"))
-ACCESS_SQL = HERE / "commercial_invoice_access.sql"
-OPEN_SQL = HERE / "commercial_invoice_open_picks.sql"          # the customer's other picked, not-invoiced pick notes
+
 MAX_PICKS = 500
 INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"]
 DEFAULTS = {
@@ -146,86 +146,32 @@ def open_picks_demo(picks):
                  customer="DEMO100") for k, n in ((30, 2), (41, 4)) if base + k not in picks]
 
 
-def _connect():
-    conn_str = os.getenv("SDI_SQL_CONN", "")
-    if not conn_str:
-        raise RuntimeError("No Access connection on the server (SDI_SQL_CONN) - see the Daily Sales set-up")
-    if "applicationintent=readonly" not in conn_str.lower().replace(" ", ""):
-        conn_str = conn_str.rstrip(";") + ";ApplicationIntent=ReadOnly"
-    import pyodbc                                     # only for this source
-    return pyodbc.connect(conn_str, readonly=True, timeout=30)
-
-
-def _query(path, picks):
-    """Run a read-only query with one ? per pick note wherever /*PICKS*/ is. Rows as dicts (lower-case names)."""
-    sql = path.read_text(encoding="utf-8")
-    n = sql.count("/*PICKS*/")
-    sql = sql.replace("/*PICKS*/", ",".join("?" * len(picks)))
-    with _connect() as cn:
-        cur = cn.cursor()
-        cur.execute(sql, *(list(picks) * n))
-        cols = [c[0].lower() for c in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
-
-
 def _txt(v):
     return str(v).strip() if v is not None else ""
 
 
 def _address(r, pre):
-    parts = [_txt(r.get(f"{pre}_{k}")) for k in ("name", "1", "2", "3", "4", "postcode", "country")]
+    """Address lines from parts {pre}_name, _1 .. _4, _postcode, _country - no blanks, no repeats."""
     out = []
-    for x in parts:                                   # no blanks, no repeats (Access often repeats the postcode)
+    for k in ("name", "1", "2", "3", "4", "postcode", "country"):
+        x = _txt(r.get(f"{pre}_{k}"))
         if x and x not in out:
             out.append(x)
     return "\n".join(out)
 
 
-def access_row(r):
-    """One SDILive row (commercial_invoice_access.sql) -> one screen line."""
-    so = _txt(r.get("so"))
-    per = _num(r.get("price_per")) or 1
-    mats = [m for m, f in (("METAL", "mat_metal"), ("JOINERY", "mat_joinery"), ("ACRYLIC", "mat_acrylic"))
-            if _txt(r.get(f)).upper() == "Y"]
-    cur = _txt(r.get("currency"))
-    return dict(pick=int(r["pick"]), so=so.lstrip("0") or so, customer_po=_txt(r.get("customer_po")),
-                part=_txt(r.get("part")), description=_txt(r.get("description")), commodity=_txt(r.get("commodity")),
-                cpc="", origin=_txt(r.get("origin")).upper(), qty=_num(r.get("qty")),
-                weight_per=_num(r.get("weight_per")), currency=CURRENCY.get(cur.upper(), cur.upper()),
-                unit_value=round(_num(r.get("unit_price")) / per, 5), customer=_txt(r.get("customer")),
-                customer_name=_txt(r.get("customer_name")), delivery_address=_address(r, "del"),
-                invoice_address=_address(r, "inv"), pick_date=_txt(r.get("pick_date"))[:10],
-                materials=", ".join(mats), incoterms=_txt(r.get("incoterms")), vat_no=_txt(r.get("vat_no")))
+def open_picks(picks, source="x3"):
+    """The same customer's other pick notes, picked and not yet invoiced - offered on the screen to add, as Access's
+    own invoice gathers them from one pick note (access_reference/). Demo only until the X3 source is in."""
+    return open_picks_demo(picks) if source == "demo" else []
 
 
-def lines_access(picks):
-    if not ACCESS_SQL.exists():
-        raise RuntimeError("The Access query (commercial_invoice_access.sql) is missing from the server's copy")
-    return [access_row(r) for r in _query(ACCESS_SQL, picks)]
-
-
-def open_picks(picks, source="access"):
-    """The same customer's other pick notes, picked and not yet invoiced - offered on the screen to add (Access's own
-    commercial invoice gathers them from one pick note). [] when there are none or the source can't say."""
-    if source == "demo":
-        return open_picks_demo(picks)
-    if source != "access" or not OPEN_SQL.exists():
-        return []
-    out = []
-    for r in _query(OPEN_SQL, picks):
-        so = _txt(r.get("so"))
-        out.append(dict(pick=int(r["pick"]), pick_date=_txt(r.get("pick_date"))[:10], so=so.lstrip("0") or so,
-                        lines=int(_num(r.get("lines"))), customer=_txt(r.get("customer"))))
-    return out
-
-
-def lines_for(picks, source="access"):
+def lines_for(picks, source="x3"):
     if source == "demo":
         return lines_demo(picks)
-    if source == "access":
-        return lines_access(picks)
     if source == "x3":
-        raise RuntimeError("Sage X3 pick tickets / deliveries come after go-live (the X3 node names are to confirm)")
+        raise RuntimeError("Sage X3 isn't connected to this screen yet: its pick-ticket / delivery data is being set up "
+                           "(read-only, as Live Orders). Use Demo to try the screen.")
     raise RuntimeError(f"Unknown source {source}")
 
 

@@ -39,20 +39,20 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 @media print{{body{{background:#fff;font-size:12.5px}}.card{{break-inside:avoid;border:0;padding:0 0 10px}}figure{{break-inside:avoid}}header{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
 </style></head><body>
 <header><div class="w"><div class="brand">we.are.sdi · Shipping</div><h1>Commercial Invoices: how to use it</h1>
-<p class="sub">One commercial invoice for several pick notes, in the same layout as the Access report. A step-by-step guide for testing. 1 December 2026.</p></div></header>
+<p class="sub">Today's Access commercial invoice, rebuilt on Sage X3, with several pick notes on one invoice. A step-by-step guide for testing. 1 December 2026.</p></div></header>
 <main class="w">
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen, with <b>Demo</b> (made-up) lines: pick notes, shipment details, checks, print / PDF, Excel, invoices made.</div>
-<div class="next"><span class="t">Next</span>Real pick notes from Access. Two set-up steps on our side: Access's own report query, and a read-only link from the portal to Access.</div>
-<div class="later"><span class="t">After go-live</span>Pick tickets and deliveries from Sage X3 instead of Access.</div></div>
-<p class="muted" style="margin:10px 0 0">Nothing on this screen changes Access or Sage X3. It only reads them, and writes the invoice and its Excel copy.</p></section>
+<div class="next"><span class="t">Next</span>Real pick tickets and deliveries from <b>Sage X3</b>, read the same way Live Orders reads Sage X3. First on the Sage X3 test system.</div>
+<div class="later"><span class="t">From go-live</span>Your commercial invoices made from Sage X3, with several pick notes on one invoice.</div></div>
+<p class="muted" style="margin:10px 0 0">The screen reads Sage X3 and never changes it. It only writes the invoice and its Excel copy. It works the way today's Access commercial invoice does, so nothing about the invoice itself should feel new.</p></section>
 <section class="card"><h2>At a glance</h2>
 <p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Commercial Invoices</b> (in the menu, under Estimate → X3).</p>
 <div class="glance">
 <div><span class="t">Pick notes</span><ul>
 <li>As many as you like: one per line, commas, or a range (40015360-40015365), up to 500.</li>
 <li>Green = found, red = not found.</li>
-<li>The customer's other picked, not-yet-invoiced pick notes are offered to add, as in Access.</li></ul></div>
+<li>The customer's other picked, not-yet-invoiced pick notes are offered to add, as Access does today.</li></ul></div>
 <div><span class="t">Shipment details</span><ul>
 <li>Invoice no, collection date, raised by, pallets and pallet weight (25 kg).</li>
 <li>Shipped by, Incoterms (the customer's own, e.g. DDP), EORI, reason for sale.</li>
@@ -64,27 +64,27 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <li>Missing details show amber and can be typed in. Untick a line to leave it off. Carriage starts unticked.</li>
 <li>Stops for more than one customer. Warns for several delivery addresses, mixed currencies, missing customs details, no EORI.</li></ul></div>
 <div><span class="t">The invoice</span><ul>
-<li>Preview in the Access layout. Print or save as PDF (A4 landscape).</li>
+<li>Preview in the same layout as today's Access invoice. Print or save as PDF (A4 landscape).</li>
 <li>Gross weight = lines + pallets × pallet weight.</li>
 <li>Kept with an Excel copy, listed under Invoices made to reprint or download.</li></ul></div>
 </div></section>
 <section class="card"><h2>Before you start</h2>
 <ol><li>Open <b>SDI Intelligence</b> (<b>http://10.0.0.5:8071</b>) and choose <b>Commercial Invoices</b> from the menu.</li>
-<li>Until Access is connected, the <b>Read from</b> box is set to <b>Demo (made-up lines)</b>. Any pick note number you type gives made-up lines, so you can try every step.</li></ol>
+<li>Until Sage X3 is connected to the screen, the <b>Read from</b> box is set to <b>Demo (made-up lines)</b>. Any pick note number you type gives made-up lines, so you can try every step.</li></ol>
 {fig("0_page_top.png", "The Commercial Invoices screen: pick notes on the left, shipment details on the right.", "The Commercial Invoices screen")}
 </section>
 <section class="card"><h2><span class="n">1</span> Type the pick notes</h2>
 <ul><li>One per line, or separated by commas.</li><li>A range: <b>40015360-40015365</b> (up to 500 at once).</li>
 <li>Press <b>Find the lines</b>. Each pick note shows as a chip: <b>green</b> = found, <b>red</b> = not found.</li></ul>
 <div class="where">You choose which pick notes go on the invoice; there's no limit to how they're grouped. Each pick note keeps its own lines and sales order.</div>
-<div class="where"><b>The customer's other pick notes:</b> like the Access commercial invoice, the screen looks for the same customer's other pick notes that are picked and not yet invoiced, and offers them in a box under the pick notes. Click one to add it, or <b>Add all</b>. Nothing is added unless you click.</div>
+<div class="where"><b>The customer's other pick notes:</b> like today's Access commercial invoice, the screen looks for the same customer's other pick notes that are picked and not yet invoiced, and offers them in a box under the pick notes. Click one to add it, or <b>Add all</b>. Nothing is added unless you click.</div>
 {fig("1_picks.png", "One pick note and a range, found - and the customer's other picked, not-yet-invoiced pick notes offered underneath.", "Pick notes typed and found, with the other pick notes offered")}
 </section>
 <section class="card"><h2><span class="n">2</span> Fill the shipment details</h2>
 <ul><li><b>Invoice no</b>: the first pick note, unless you type another.</li>
 <li><b>Collection date</b>, <b>Raised by</b>, <b>Number of pallets</b> and <b>Pallet weight</b> (25 kg each by default). The gross weight is the lines' weight plus pallets × pallet weight, as in Access (e.g. 6,127 kg + 33 × 25 kg = 6,952 kg).</li>
 <li><b>Shipped by</b>, <b>Incoterms</b> (DDP by default), <b>EORI</b> and <b>Reason for sale</b> (Point of Sale Goods by default).</li>
-<li><b>Materials used</b> fills itself in from the parts (metal, joinery, acrylic), as on the Access invoice. You don't need to type it.</li>
+<li><b>Materials used</b> fills itself in from the parts (metal, joinery, acrylic), as on today's Access invoice. You don't need to type it.</li>
 <li><b>Delivery</b> and <b>invoice addresses</b> come from the order. <b>Consignee</b> starts as SDI. All three can be changed.</li>
 <li><b>Customs statement and bank details</b>: printed at the foot (e.g. the Regime 40 statement and the clearance agent).</li></ul>
 <div class="where">The EORI, shipped by, Incoterms, reason and statement are <b>remembered for each customer</b>, so the next invoice for that customer starts with them filled in.</div>
@@ -116,18 +116,19 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <li>Fill the shipment details as you would for a real shipment.</li>
 <li>Clear a commodity code and see the warning, then type it back.</li>
 <li>Untick a line and check the totals change.</li>
-<li>Preview, then save as PDF. Compare it with an Access commercial invoice.</li>
+<li>Preview, then save as PDF. Compare it with one of today's Access commercial invoices.</li>
 <li>Make the invoice, then open it again from Invoices made and download the Excel.</li>
 <li>Make a second invoice for the same customer and check your details were remembered.</li></ol>
 <p class="muted">Test invoices made in Demo show "Demo Customer GmbH", so they're easy to tell apart.</p>
 </section>
 <section class="card"><h2>Where the details come from</h2>
-<p>The same places as the Access commercial invoice:</p>
-<ul><li><b>Weight per unit, commodity code and country of origin</b>: the part record.</li>
-<li><b>Unit value</b>: the price on the sales order line.</li>
-<li><b>Materials used</b> (metal, joinery, acrylic): from the parts' Metal / Joinery / Acrylic ticks, filled in for you.</li>
-<li><b>CPC code</b> 10 00 001 and <b>25 kg</b> per pallet, as on the Access invoice. Both can be changed.</li></ul>
-<p class="muted">So if a weight, commodity code or origin is missing, it's missing on the part record in Access, and that's the place to fix it for next time.</p></section>
+<p>In Sage X3, the equivalents of where today's Access invoice gets them:</p>
+<ul><li><b>Weight per unit, commodity code and country of origin</b>: the product record.</li>
+<li><b>Unit value</b>: the price on the sales order line, in the order's currency.</li>
+<li><b>Delivery address</b>: the order. <b>Invoice address</b> and default <b>Incoterms</b>: the customer.</li>
+<li><b>Materials used</b> (metal, joinery, acrylic): from the products, filled in for you.</li>
+<li><b>CPC code</b> 10 00 001 and <b>25 kg</b> per pallet, as on today's invoice. Both can be changed.</li></ul>
+<p class="muted">So if a weight, commodity code or origin is missing, it's missing on the product in Sage X3, and that's the place to fix it for next time.</p></section>
 <section class="card q"><h2>Questions for you</h2>
 <p>Four things to confirm:</p>
 <ol><li><b>Invoice number:</b> is the first pick note number right when there are several? After go-live, Sage X3 numbers its deliveries differently. Which number should the invoice carry then?</li>

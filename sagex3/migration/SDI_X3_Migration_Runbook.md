@@ -6042,3 +6042,15 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - **Live on real pick notes once:** IT grants read access to `SDI\SDI-APP01$`, then `--sql-connection` and a restart.
   - **Deploy now:** pull, robocopy, `--apply`, restart.
 - **1 Dec, 13:25 – Commercial Invoices deployed** (pull; `--apply` copied commercial_invoice_routes.py and the page; restart). The module and SQL files come with the robocopy. Check: in Demo, a CARRIAGE line starts unticked and the "other pick notes" box shows. The full cover email to Lee is drafted, with the guide attached.
+- **1 Dec, 13:40 – direction corrected (James): "this, like all other solutions, is NOT anything to do with Access SupplyChain. We merely have to understand what happens with Access today and replicate it into Sage X3, like estimating and Live Orders."**
+  - **Commercial Invoices now reads Sage X3** (read-only, as Live Orders), or Demo. The Access source code is removed. The Access queries moved to `sagex3/reports/commercial_invoice/access_reference/`, with a README of the findings, as the record of today's rules.
+  - **The IT request for SQL Server read access (`SDI\SDI-APP01$`) isn't needed for this. Hold it.** Daily Sales also rebuilds the report for Sage X3. Its Access build was there to prove the logic against Finance's spreadsheet.
+  - **What X3 needs for commercial invoices** (Jira **SCRUM-374, MIG-CI**):
+    - ZSDIITM already carries weight (WEU / ITMWEI from Access);
+    - it has **no commodity code or country of origin**;
+    - YA004BPC has no **Incoterms or EORI**.
+    - Ethan to give the X3 fields; SDI adds them from Access's part and customer records at the regeneration.
+  - **Next for the screen:**
+    - find X3's pick-ticket / delivery data names (`x3_api.py schema delivery pick shipment` on the server, read-only);
+    - then build the X3 source, with the same rules (several pick notes; the customer's picked, not-invoiced ones offered; order-currency price; materials from the product).
+  - Lee's guide (HTML + PDF) and cover email are reworded for X3, with new screenshots. 162 tracker items.

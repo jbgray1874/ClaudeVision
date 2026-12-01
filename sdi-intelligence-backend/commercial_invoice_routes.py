@@ -5,11 +5,12 @@ One commercial invoice for several sales orders / pick notes - typed one by one 
     from commercial_invoice_routes import router as commercial_invoice_router
     app.include_router(commercial_invoice_router)          (add_live_orders_to_portal.py does it)
 
-The work is done by sagex3/reports/commercial_invoice/commercial_invoice.py (CI_HOME), imported here. It reads Access
-read-only (SDI_SQL_CONN) once the Access report's own query is in place, Sage X3 after go-live, or made-up demo lines.
+The work is done by sagex3/reports/commercial_invoice/commercial_invoice.py (CI_HOME), imported here. It reads Sage X3
+read-only, as Live Orders does (being set up), or made-up demo lines. It never reads Access SupplyChain: today's Access
+invoice was studied (access_reference/) only to rebuild the same process on Sage X3.
 Invoices made are kept in CI_RUNS (json + Excel); the customs statement and each customer's last EORI / shipped by /
 Incoterms are kept in the private settings file (CI_SETTINGS, C:\\ProgramData\\SDI\\commercial_invoice.json).
-Nothing here writes to Access or Sage X3.
+Nothing here writes to Sage X3.
 
 Endpoints (X-SDI-Key on all but the page):
     GET  /api/commercial-invoice/page
@@ -72,9 +73,7 @@ def settings(x_sdi_key: str = Header(default="")):
     s = ci.settings()
     return {"incoterms": ci.INCOTERMS, "shipped_by": s["shipped_by"], "raised_by": s["raised_by"],
             "defaults": {k: s[k] for k in ("consignee", "pallet_kg", "cpc", "incoterms", "materials", "reason", "statement")},
-            "sources": {"access": ci.ACCESS_SQL.exists() and bool(os.getenv("SDI_SQL_CONN")),
-                        "access_query": ci.ACCESS_SQL.exists(), "access_conn": bool(os.getenv("SDI_SQL_CONN")),
-                        "x3": False, "demo": True}}
+            "sources": {"x3": False, "demo": True}}           # 1 Dec: Sage X3 (as Live Orders) - not Access
 
 
 @router.post("/lines")
@@ -86,7 +85,7 @@ async def lines(request: Request, x_sdi_key: str = Header(default="")):
         picks = ci.parse_picks(b.get("picks"))
         if not picks:
             raise ValueError("Type at least one pick note number")
-        got = ci.lines_for(picks, b.get("source") or "access")
+        got = ci.lines_for(picks, b.get("source") or "x3")
     except (ValueError, RuntimeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:                                  # the database: say what went wrong, plainly
@@ -95,7 +94,7 @@ async def lines(request: Request, x_sdi_key: str = Header(default="")):
     custs = sorted({l.get("customer") or "" for l in got} - {""})
     preset = ci.settings().get("customers", {}).get(custs[0], {}) if len(custs) == 1 else {}
     try:                                                    # 1 Dec: the customer's other picked, not-invoiced pick notes
-        others = ci.open_picks(picks, b.get("source") or "access") if found and hasattr(ci, "open_picks") else []
+        others = ci.open_picks(picks, b.get("source") or "x3") if found and hasattr(ci, "open_picks") else []
     except Exception:                                       # noqa: BLE001 - a suggestion only; the lines still stand
         others = []
     return {"picks": picks, "found": found, "missing": [p for p in picks if p not in found], "lines": got,

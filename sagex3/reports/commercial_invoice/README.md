@@ -32,17 +32,17 @@ The gross weight is the lines' weight plus pallets × pallet weight. The 21 Sep 
 
 ## Where the lines come from
 
+**Sage X3, not Access** (James, 1 Dec). Like Live Orders and Estimate → X3, this screen replicates today's Access process on Sage X3. Today's Access invoice was studied read-only (the `access_reference/` folder and its README) to learn the rules:
+- a pick note is one sales order;
+- one pick note gathers the customer's picked, not-yet-invoiced lines;
+- the price is in the order currency;
+- commodity / origin / weight / materials come from the part;
+- the delivery address comes from the order; the invoice address and Incoterms come from the customer.
+
 | Source | State |
 |---|---|
-| Access SupplyChain (read-only) | **Written 1 Dec** from `UDEF_COMMERCIAL_INVOICE` and the `check_pick_*.sql` results. `commercial_invoice_access.sql` gives the lines of the pick notes typed:
-  - a pick note is `SO_PICKNOTE.SPCK_NUMBER`: one sales order, one row per line;
-  - the quantity is the despatched, else confirmed, else picked quantity;
-  - the unit value is `COR_FOREIGN_PRICE` in `COR_CURRENCY` (priced per 1);
-  - from the part record: commodity code, origin (PMA_ANAL_FIELD5), weight, and Metal / Joinery / Acrylic, which give "Materials used";
-  - the delivery address is the order's `CORDEL`; the invoice address, VAT no and default Incoterms (`CUS_DEL_TERMS`) are the customer's `CUS_TBL`.
-  `commercial_invoice_open_picks.sql` finds the same customer's **other pick notes, picked and not yet invoiced** (last 90 days), which the screen offers to add. That's how Access's own invoice works from one "From pick note number": the 21 Sep sample = pick 40015356 + 40015386. Both need the read-only SQL connection (`SDI_SQL_CONN`, as Daily Sales). Tested with a stand-in driver, not yet on SDILive |
-| Sage X3 | After go-live: pick tickets / deliveries (node names to confirm) |
-| Demo | Made-up lines, to try the screen |
+| Sage X3 (read-only, as Live Orders) | **Next.** X3's pick tickets / deliveries, their order lines, the products (commodity code, country of origin, weight) and the customers (addresses, Incoterms, EORI). The X3 data names are to be found with `x3_api.py schema` on the server. The customs details must be in X3 first: SCRUM-374 (MIG-CI). |
+| Demo | Made-up lines, to try the screen. Includes a carriage line and two "other pick notes". |
 
 ## Files
 
@@ -51,7 +51,7 @@ The gross weight is the lines' weight plus pallets × pallet weight. The 21 Sep 
 | `commercial_invoice.py` | Pick-note parsing (numbers and ranges, at most 500), the sources, the invoice (totals, checks), the Excel |
 | `commercial_invoice_page.html` | The screen (copied into the portal by `add_live_orders_to_portal.py`) |
 | `sdi-intelligence-backend/commercial_invoice_routes.py` | `/api/commercial-invoice` (portal key) |
-| `find_commercial_invoice_query.sql` | Read-only: finds the Access report's query and its fields |
+| `access_reference/` | Reference only: how today's Access invoice is built (read-only queries and findings) |
 | Server: `CI_RUNS` | The invoices made (json + Excel) |
 | Server: `CI_SETTINGS` (`C:\ProgramData\SDI\commercial_invoice.json`) | **Private, not in git:** the statement / bank lines, and each customer's last EORI and shipment details |
 
