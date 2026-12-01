@@ -1,7 +1,11 @@
-# Daily Sales & Invoice Report – Access spreadsheet rebuilt for Sage X3 (REP-26)
+# Daily Sales & Invoice Report – rebuilt on Sage X3 only (REP-26)
 
 The Finance spreadsheet `Daily Sales & Invoice Report Automated.xlsx` was taken apart on 29 Nov 2026 and rebuilt
-as code. The code runs on Access today and on Sage X3 after go-live, and keeps the Access document numbers.
+as code. **It runs on Sage X3 only** (James, 1 Dec: "in the same way we've built the solutions for Sage X3 ONLY, this
+needs also to be a Sage X3 only solution"). Like Live Orders and Estimate → X3, it reads Sage X3 read-only (We are SDI
+and SDI Mig in test, live X3 from go-live) and **never reads Access**. Today's spreadsheet and its Access queries were
+studied only to learn the rules; the queries are kept in `access_reference/` as that record. The old Access document
+numbers show beside X3's from the legacy-number register, which is built from the migration files, not from Access.
 
 **Proof:** `daily_sales.py prove` rebuilds the Summary from the workbook's own tabs. It matches all **160 figures to
 the penny**: the current month by report line, the totals, the cumulative outstanding row, the three months ahead
@@ -74,7 +78,7 @@ Access number. The logic is the proven code above, so X3 and Access can be compa
 | Invoiced | sales invoice lines (an `x3Sales` invoice node) | **node name to confirm** – `x3_api.py schema invoice` on the server |
 | DNI | delivery lines not yet invoiced (`salesDelivery` node) | **node name to confirm** – `x3_api.py schema deliver` |
 | POR_TBL | purchase order lines (`x3Purchasing.purchaseOrderLine`, pulled for Live Orders) | **built** (SO / WO / project links to confirm) |
-| Account Manager | X3 has no such label. The Access save-down records each X3 customer's label through the migration's cross-reference (`migration.XREF_SAGE_BPC`). New X3 customers count as unassigned until a label is added (later: the X3 sales rep) | **built** |
+| Account Manager | X3 has no such label. Each X3 customer's report line comes from the **account manager mapping** (MIG-AM, SCRUM-373: X3 code → label), taken in on the page (`daily_sales.py labels`), until X3 holds the sales rep and report line on the customer itself. Customers not in it count as unassigned | **built** |
 | Forecast, rebates, budget | the private settings file. `daily_sales.py config` reads them from today's spreadsheet | **built** |
 
 ## 3. The Access numbers – how they are kept
@@ -83,10 +87,7 @@ X3 gives every migrated open **sales order, purchase order and works order a new
 MFGNUM are blank in the load files. Open **customer and supplier items keep the number we load**: Document = the
 Access order number; Source document = the Access invoice number.
 
-1. **Save-down (now, and the final one on 31 Dec):**
-   - `daily_sales.py access --out <folder>` reads the four Access views (read-only).
-   - It saves the report with every Access number: SO, invoice, customer PO, PO, WO and project.
-   - Kept on the share, this is the permanent record of the numbers on today's spreadsheet.
+1. **No Access save-down** (1 Dec: Sage X3 only). The old numbers come from the migration's own files.
 2. **Legacy-number register (straight after the go-live load):**
    - `sagex3/migration/scripts/legacy_numbers.py build --run <run folder> --x3 <X3 pull>` pairs each Access
      document with the X3 document the load created.
@@ -112,10 +113,11 @@ in Access before the final extract, or listed and handled by hand in X3. The DNI
 The **Daily Sales** menu item sits under Estimate → X3. Its page (`daily_sales_page.html`) and endpoints
 (`sdi-intelligence-backend/daily_sales_routes.py`, `/api/daily-sales`) follow Estimate → X3:
 
-1. **Bring in the spreadsheet:**
-   - Drop today's workbook; the page checks the rebuild against it (160 figures, to the penny).
-   - Then either **build from it**, or **take its forecast, rebates and budget** into the private settings.
-2. **Build the report** from **Access (today)**, **SDI Mig** or **We are SDI**. Every report is kept and listed.
+1. **Set it up:**
+   - Drop today's workbook; the page checks the rules against it (160 figures, to the penny), then **take its
+     forecast, rebates and budget** into the private settings. Reports are never built from it.
+   - **＋ Add the account manager mapping** (MIG-AM workbook): each X3 customer's report line.
+2. **Build the report** from Sage X3: **We are SDI** (the default) or **SDI Mig**. Every report is kept and listed.
 3. **Look through it:**
    - Summary, months ahead and past months (click one for its lines);
    - the four data tabs, searched on the server (Invoiced runs to 13,000+ rows);
@@ -138,10 +140,10 @@ passcode**:
 ```powershell
 & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\reports\daily_sales\daily_sales.py prove "<the spreadsheet>"
 & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\reports\daily_sales\daily_sales.py config "<the spreadsheet>"
-& "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\reports\daily_sales\daily_sales.py access --out "<folder>"
-& "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\reports\daily_sales\daily_sales.py x3 --exports "<X3 pull day folder>" --out "<folder>" --register C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv --env "We are SDI"
+& "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\reports\daily_sales\daily_sales.py labels "<the account manager mapping.xlsx>"
+& "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\reports\daily_sales\daily_sales.py x3 --env uat --out "<folder>" --register C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv
 ```
 
-`access` needs `SDI_SQL_CONN`, the same read-only connection as the rebate app (`ApplicationIntent=ReadOnly`).
-`daily_sales_view_definitions.sql` prints the three views' own code (read-only), so the X3 rules can follow them
-exactly: OS Value price and currency, where Account Manager comes from, what *Adjusted* Nett adjusts.
+**Reference only** (`access_reference/`): `daily_sales_access.sql` (the spreadsheet's four queries) and
+`daily_sales_view_definitions.sql` (the views' own code: OS Value price and currency, where Account Manager comes
+from, what *Adjusted* Nett adjusts). They record today's Access rules so the X3 report follows them; nothing runs them.

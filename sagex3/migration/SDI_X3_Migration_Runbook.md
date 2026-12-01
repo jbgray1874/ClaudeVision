@@ -6134,3 +6134,31 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - the 5 "trading with no account manager" are all codes no longer in Access's customer list (one invoice each, last June 2025);
     - of the 13 "trading with no X3 code", 5 are those, and 8 are live customers. These are probably new since the cross-reference was built; `add_new_accounts_to_xref.sql` at the regeneration should give them X3 codes.
   - The workbook (customer names, not in git) goes to James for Charlotte, with the cover email.
+- **1 Dec, ~15:50 – Daily Sales re-pointed to Sage X3 only (REP-26, SCRUM-348).** James: "in the same way we've built the solutions for Sage X3 ONLY, this needs also to be a Sage X3 only solution."
+  - **Engine (`daily_sales.py`):**
+    - removed the `access` build (the pyodbc read of SDILive) and the `sheet` build (reports from the spreadsheet's own tabs);
+    - kept `prove`, which checks the rules against the spreadsheet (160 of 160), and `config`, which takes Finance's own forecast, rebates, budget and closed months;
+    - `x3` now defaults to We are SDI.
+  - **Report lines:** new `labels <mapping.xlsx>` takes each X3 customer's line from the account manager mapping (MIG-AM). The old way, recording them in the Access save-down, is gone.
+  - **Access queries:** `daily_sales_access.sql` and `daily_sales_view_definitions.sql` moved to `access_reference/` (with a README), as the record of today's rules only.
+  - **Routes:**
+    - sources `uat` and `mig` only; `access` and `sheet` are refused;
+    - new `POST /mapping`;
+    - no `SDI_SQL_CONN`.
+  - **Page:**
+    - We are SDI / SDI Mig switch (no Access);
+    - step 1 "Set it up": the spreadsheet check, its settings, **＋ Add the account manager mapping**;
+    - status tile "Report lines for Sage X3 customers";
+    - guide rewritten.
+  - **Architecture page:** the Daily Sales lane "Access SupplyChain" is now "Private settings"; the text says Sage X3 only.
+  - **Tested here** (local server, test passcode):
+    - check 160/160;
+    - settings taken (13 lines);
+    - mapping taken (335 X3 customers, 18 labels), and a non-mapping workbook is refused;
+    - `access` and `sheet` are refused;
+    - a We are SDI build works, with the Invoiced / DNI "not pulled yet" notes;
+    - the page works end to end with no script errors.
+  - **Still to do:**
+    1. The X3 invoice and delivery lines for the Invoiced and DNI tabs. They need the schema search on the server (`$env:X3_API_CONFIG = "C:\ProgramData\SDI\x3_api.json"` first).
+    2. Report lines on the X3 customer itself (sales rep / statistical group; Acuity).
+  - The SQL Server request stays on hold: nothing needs it now.

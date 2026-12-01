@@ -67,7 +67,7 @@ EST_SECTION = ('    <section class="view" id="estx3">\n'
 EST_FRAME_JS = ('  // Estimate -> X3: the page calls /api/estimate-x3 with the portal key (after #, never sent to the server)\n'
                 '  (function(){const f=document.getElementById("est-frame");'
                 'if(f)f.src="/api/estimate-x3/page#key="+encodeURIComponent(API_KEY||"");})();\n')
-DS_MOUNT = ('# -- Daily Sales & Invoice Report (Access / Sage X3, read-only; finance only: passcode) --\n'
+DS_MOUNT = ('# -- Daily Sales & Invoice Report (Sage X3 only, read-only; finance only: passcode) --\n'
             'from daily_sales_routes import router as daily_sales_router\n'
             'app.include_router(daily_sales_router)\n')
 DS_NAV = ('      <a data-view="dailysales"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '

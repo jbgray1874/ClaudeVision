@@ -6,10 +6,11 @@
 <title>Daily Sales</title>
 <!--
   SDI Intelligence - Daily Sales & Invoice Report (29 Nov 2026). Finance's daily sales spreadsheet, rebuilt as code
-  (sagex3/reports/daily_sales/daily_sales.py): check the rebuild against today's spreadsheet, take its settings, build
-  the report from Access (the save-down of the Access document numbers), from Sage X3 (SDI Mig / We are SDI) or from the
-  spreadsheet's own tabs, look through it, and turn an Access number into the X3 one. FINANCE ONLY: every figure needs
-  the Finance passcode as well as the portal key. Read-only to Access and Sage X3.
+  (sagex3/reports/daily_sales/daily_sales.py), on SAGE X3 ONLY (1 Dec): check the rules against today's spreadsheet,
+  take Finance's settings and the account manager mapping, build the report from Sage X3 (We are SDI / SDI Mig, the
+  Live Orders pull), look through it, and turn an old Access number into the X3 one (the register from the migration
+  files). It never reads Access. FINANCE ONLY: every figure needs the Finance passcode as well as the portal key.
+  Read-only to Sage X3.
   In the portal: /api/daily-sales/page#key=<key> (the key after # never reaches the server).
 -->
 <style>
@@ -102,8 +103,8 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
 </head>
 <body>
 <header><div class="w hd"><div><div class="brand">we.are.sdi · Finance</div><h1>Daily Sales &amp; Invoice Report</h1>
-<div class="sub">Finance's daily sales by account manager - loaded, invoiced, delivered not invoiced, rebates, forecast and budget - rebuilt from the spreadsheet so it runs on Access today and on Sage X3 after go-live, keeping the Access document numbers. <b>Finance only.</b></div></div>
-<div><span class="srcsw" id="srcsw" title="Where the report reads its data from"><button data-src="access">Access (today)</button><button data-src="mig">SDI Mig (test)</button><button data-src="uat">We are SDI (UAT)</button></span><button class="ghost" id="ugbtn" title="How to use this page and how every figure is worked out">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Access, Sage X3 and how they connect">🏗 Architecture</button><button class="ghost hide" id="lockbtn" title="Lock the page again (the passcode is forgotten in this tab)">🔒 Lock</button></div></div></header>
+<div class="sub">Finance's daily sales by account manager - loaded, invoiced, delivered not invoiced, rebates, forecast and budget - rebuilt on <b>Sage X3 only</b> (read-only, like Live Orders), with the old Access document numbers beside X3's. Tested on We are SDI until go-live. <b>Finance only.</b></div></div>
+<div><span class="srcsw" id="srcsw" title="Where the report reads its data from"><button data-src="uat">We are SDI (UAT)</button><button data-src="mig">SDI Mig (test)</button></span><button class="ghost" id="ugbtn" title="How to use this page and how every figure is worked out">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button><button class="ghost hide" id="lockbtn" title="Lock the page again (the passcode is forgotten in this tab)">🔒 Lock</button></div></div></header>
 <main class="w">
 <div id="archscrim" class="hide" title="Close"></div>
 <div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders, Estimate → X3 and Daily Sales</span><button id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
@@ -112,20 +113,22 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
   <div class="ask" id="ask"><b>💬 Ask the guide</b> <span class="muted">- e.g. "how is Loaded worked out?", "what happens at month end?", "how do I find the X3 number for an old order?"</span>
     <div class="row"><input id="askq" placeholder="Type a question and press Enter" maxlength="600"><button class="y" id="askgo">Ask</button></div><div id="asklog"></div></div>
   <h3>What this page is</h3>
-  <p>The Daily Sales &amp; Invoice Report is Finance's daily view of sales by account manager: what is loaded on open orders, what is invoiced, what is delivered but not yet invoiced, rebates, and how the year is going against forecast and budget. Until now it was a spreadsheet refreshed by hand from Access. This page runs the same report as code: checked against the spreadsheet to the penny (160 of 160 figures), it can be built from <b>Access</b> today and from <b>Sage X3</b> after go-live, and it keeps the old Access document numbers.</p>
+  <p>The Daily Sales &amp; Invoice Report is Finance's daily view of sales by account manager: what is loaded on open orders, what is invoiced, what is delivered but not yet invoiced, rebates, and how the year is going against forecast and budget. Until now it was a spreadsheet refreshed by hand from Access. This page runs the same report as code, on <b>Sage X3 only</b>, the same way Live Orders and Estimate → X3 work. It reads Sage X3 and never changes it, and it doesn't read Access at all. Its rules were checked against today's spreadsheet to the penny (160 of 160 figures). Until go-live it runs on the Sage X3 test systems, <b>We are SDI</b> and <b>SDI Mig</b>; Access carries on as normal meanwhile.</p>
   <h3>Finance only - the passcode</h3>
   <p>The report shows sales by customer and the <b>estimated customer rebates, which are finance only</b>. The portal has no sign-in per person, so this page asks for the <b>Finance passcode</b> as well. It is checked on the server, which keeps only a scrambled (hashed) copy, never the passcode itself. Five wrong tries lock the page for a minute. <b>🔒 Lock</b> forgets the passcode in this browser tab; closing the tab does the same.</p>
   <h3>The three steps</h3>
   <ol>
-    <li><b>Bring in the spreadsheet</b> (optional). Drop today's <i>Daily Sales &amp; Invoice Report Automated.xlsx</i> on the box. The page checks the rebuild against the figures Excel saved in it and says how many are the same to the penny. Then you can <b>Build from this spreadsheet</b> (the same report, rebuilt from its own tabs) or <b>Take its forecast, rebates and budget</b> into the report's settings.</li>
-    <li><b>Build the report.</b> Pick the source at the top - <b>Access (today)</b>, <b>SDI Mig (test)</b> or <b>We are SDI (UAT)</b> - and press <b>Build</b>. It takes seconds to a couple of minutes. Every report is kept and listed under <b>Reports built</b>.</li>
-    <li><b>Look through it.</b> The tabs show the Summary, the months ahead, the closed months, the four data tabs (searchable) and the Access numbers. <b>⬇ Download workbook</b> gives the same report as an Excel file.</li>
+    <li><b>Set it up</b> (once, then when things change). Drop today's <i>Daily Sales &amp; Invoice Report Automated.xlsx</i> on the box: the page checks its rules against the figures Excel saved in it, to the penny. Then <b>Take its forecast, rebates and budget</b> - Finance's own inputs - into the report's settings. Also add the <b>account manager mapping</b> (the workbook Charlotte is checking), so each Sage X3 customer adds up on the right report line.</li>
+    <li><b>Build the report.</b> Pick the Sage X3 system at the top - <b>We are SDI (UAT)</b> or <b>SDI Mig (test)</b> - and press <b>Build</b>. It reads Sage X3's newest pull (the one Live Orders makes). Every report is kept and listed under <b>Reports built</b>.</li>
+    <li><b>Look through it.</b> The tabs show the Summary, the months ahead, the closed months, the four data tabs (searchable) and the old Access numbers. <b>⬇ Download workbook</b> gives the same report as an Excel file.</li>
   </ol>
   <h3>Where the data comes from</h3>
-  <table><tr><th>Source</th><th>What it reads</th></tr>
-    <tr><td>Access (today)</td><td>The four Access views the spreadsheet reads, read-only: open sales order lines, this year's invoices, delivered-not-invoiced lines and purchase order lines. This is also the <b>save-down of the Access numbers</b>.</td></tr>
-    <tr><td>SDI Mig / We are SDI</td><td>Sage X3's newest pull (the one Live Orders makes): open sales order lines and purchase order lines. Invoices and deliveries follow once their X3 data is added - until then those tabs are empty and the report says so.</td></tr>
-    <tr><td>The spreadsheet</td><td>A spreadsheet you dropped in: its own four tabs, forecast, rebates and history.</td></tr></table>
+  <table><tr><th>What</th><th>Where it comes from</th></tr>
+    <tr><td>OS Orders, POR_TBL</td><td>Sage X3's newest pull for We are SDI or SDI Mig (the one Live Orders makes): open sales order lines and purchase order lines. Read-only.</td></tr>
+    <tr><td>Invoiced, DNI</td><td>Sage X3's invoice and delivery lines - <b>being added next</b> (read-only, as Live Orders). Until then those tabs are empty and the report says so.</td></tr>
+    <tr><td>Report lines (account managers)</td><td>Each Sage X3 customer's line, from the account manager mapping - until Sage X3 holds the sales rep and report line on the customer itself.</td></tr>
+    <tr><td>Forecast, rebates, budget, closed months</td><td>Finance's own figures, taken from the spreadsheet into the private settings.</td></tr>
+    <tr><td>Old Access numbers</td><td>The register built from the migration files after the go-live load. It doesn't read Access.</td></tr></table>
   <h3>How the Summary is worked out</h3>
   <p>One row per <b>report line</b> (an account manager, or a key account under one). Each figure adds up the rows whose <b>Account Manager</b> label matches that line - capitals or not, and a label ending in * takes every label starting that way, exactly as the spreadsheet's SUMIFS do. The <b>reporting month</b> is this month from its first working day (Monday to Friday), otherwise last month.</p>
   <table><tr><th>Column</th><th>How it is worked out</th></tr>
@@ -141,25 +144,25 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
   <h3>Months ahead and the headline</h3>
   <p><b>Months ahead</b> show forecast, loaded, estimated rebates and loaded less rebates for the next three months. In the next calendar year, loaded is open orders only (the invoices are this year's). The <b>headline</b> tiles: <b>Total Sales YTD</b> (closed months' total sales plus this month's), <b>Sales Loaded YTD</b> (loaded less rebates), <b>Sales Forecast FY</b> (closed months' AM gross less non-sales income, plus this month's and the rest of the year's forecast), <b>Sales Loaded FY</b> (loaded YTD plus the year's months ahead less rebates) and <b>Loaded Vs Budget FY</b>.</p>
   <h3>Month end - automatic</h3>
-  <p>In the spreadsheet, someone had to copy each closed month and paste it as values into the history before the first working day of the next month. Here every build keeps that month's figures, so <b>a closed month freezes itself</b> and appears under <b>Past months</b>. Access, SDI Mig and We are SDI each keep their own months, so they never mix.</p>
+  <p>In the spreadsheet, someone had to copy each closed month and paste it as values into the history before the first working day of the next month. Here every build keeps that month's figures, so <b>a closed month freezes itself</b> and appears under <b>Past months</b>. We are SDI and SDI Mig each keep their own months, so they never mix.</p>
   <h3>The data tabs</h3>
   <p><b>OS Orders</b>, <b>Invoiced</b>, <b>DNI</b> and <b>POR_TBL</b> have the spreadsheet's own columns. Type in the search box - a customer, an order, invoice or part number, several words - and the server looks through the whole tab (Invoiced runs to 13,000+ rows); the first 300 matches are shown with the full count. On a Sage X3 report each tab also shows the <b>old Access number</b> beside X3's.</p>
   <h3>Access numbers</h3>
-  <p>Sage X3 gives every migrated open sales order, purchase order and works order a <b>new number</b>. Open customer and supplier invoices keep the number loaded. To keep the old numbers usable: (1) building from <b>Access</b> saves every Access number as it stands - run it now and a final time on 31 December; (2) straight after the go-live load a <b>register</b> pairs each Access document with its new X3 number; (3) the <b>Access numbers</b> tab looks a number up either way. Until the register is built the lookup says so.</p>
+  <p>Sage X3 gives every migrated open sales order, purchase order and works order a <b>new number</b>. Open customer and supplier invoices keep the number loaded. To keep the old numbers usable: (1) straight after the go-live load a <b>register</b> pairs each Access document with its new X3 number, from the migration's own files (nothing reads Access); (2) every Sage X3 report shows the old number beside X3's; (3) the <b>Access numbers</b> tab looks a number up either way. Until the register is built the lookup says so.</p>
   <h3>Things for Finance to confirm</h3>
   <ul><li>The spreadsheet's <i>Sales Forecast FY</i> formula takes off a typed <b>112</b>. The check includes it; the report leaves it out until Finance says what it is for.</li>
     <li>The year 2026 is typed into two of the spreadsheet's queries; here it is a setting.</li>
     <li>Anything delivered in Access but not invoiced by cut-over has no delivery in Sage X3 to invoice from. The DNI tab is that list.</li></ul>
   <h3>Questions</h3>
-  <p><b>Why do the X3 figures differ from Access?</b> In test, Sage X3 holds the migrated open orders plus whatever testers have entered, and its invoices are not read yet. Compare like with like: open orders against OS Orders.<br>
-  <b>Why is a report line 0 on an X3 report?</b> X3 has no Account Manager label. The Access build records each customer's label against their X3 code; until it has run once, every X3 customer counts as unassigned.<br>
+  <p><b>Why do the figures differ from my spreadsheet?</b> In test, Sage X3 holds the migrated open orders plus whatever testers have entered, and its invoices are not read yet. Compare like with like: open orders against OS Orders.<br>
+  <b>Why is a report line 0?</b> Sage X3 has no "Account Manager" label. Each customer's line comes from the account manager mapping; until it is added, every Sage X3 customer counts as unassigned. The Status box shows how many customers have a line.<br>
   <b>Where are the reports kept?</b> On the portal server, with the dropped-in spreadsheets, behind the passcode - not on a shared drive, because of the rebates.</p>
   <h3>Setting it up (James, on the server)</h3>
   <ol><li>The portal installer adds this page, its menu item and its settings: <code>add_live_orders_to_portal.py --apply</code>.</li>
     <li>The Finance passcode: run the installer with <code>--finance-passcode</code>; it asks for the passcode twice (nothing shows as you type) and stores only a hash in the portal's .env. Restart the SDIIntelligence service.</li>
-    <li>The Access build needs the read-only SQL Server connection (SDI_SQL_CONN) and pyodbc in the portal's Python.</li>
-    <li>Drop today's spreadsheet and press <b>Take its forecast, rebates and budget</b> once, so the report has its settings.</li></ol>
-  <p class="muted">How it is built, and how it connects to Access and Sage X3: <a class="lk" data-arch>🏗 System architecture</a>.</p>
+    <li>Drop today's spreadsheet and press <b>Take its forecast, rebates and budget</b> once, so the report has its settings. Add the account manager mapping.</li>
+    <li>Sage X3's data comes from Live Orders' pull: press <b>Regenerate</b> on Live Orders for We are SDI first, if Status shows no pull.</li></ol>
+  <p class="muted">How it is built, and how it connects to Sage X3: <a class="lk" data-arch>🏗 System architecture</a>.</p>
 </details>
 
 <section id="lockcard" class="card">
@@ -172,12 +175,13 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
 <div id="app" class="hide">
   <div class="grid">
     <section class="card">
-      <div class="steps"><div class="stp on" id="st1"><b>1</b><span>Bring in the spreadsheet</span><small>check it, take its settings</small></div>
-        <div class="stp" id="st2"><b>2</b><span>Build the report</span><small>Access, SDI Mig or We are SDI</small></div>
+      <div class="steps"><div class="stp on" id="st1"><b>1</b><span>Set it up</span><small>the spreadsheet's settings, the account managers</small></div>
+        <div class="stp" id="st2"><b>2</b><span>Build the report</span><small>from Sage X3: We are SDI or SDI Mig</small></div>
         <div class="stp" id="st3"><b>3</b><span>Look through it</span><small>Summary, tabs, Access numbers</small></div></div>
-      <div id="drop" tabindex="0"><b>Drop today's Daily Sales spreadsheet here</b><div class="muted">.xlsx - or click to choose it. Optional: the report builds without it.</div><input type="file" id="file" accept=".xlsx,.xlsm" class="hide"></div>
+      <div id="drop" tabindex="0"><b>Drop today's Daily Sales spreadsheet here</b><div class="muted">.xlsx - or click to choose it. It checks the rules and gives the report Finance's forecast, rebates and budget. The report itself is built from Sage X3.</div><input type="file" id="file" accept=".xlsx,.xlsm" class="hide"></div>
       <div id="chk"></div>
-      <div class="btnrow"><button class="y" id="buildbtn">Build from Access</button><span id="buildnote" class="muted"></span></div>
+      <div class="btnrow"><button id="mapbtn" title="The workbook of customers and their account managers (MIG-AM)">＋ Add the account manager mapping</button><input type="file" id="mapfile" accept=".xlsx,.xlsm" class="hide"><span id="mapmsg" class="muted"></span></div>
+      <div class="btnrow"><button class="y" id="buildbtn">Build from We are SDI</button><span id="buildnote" class="muted"></span></div>
     </section>
     <section class="card">
       <h2>Status</h2><p class="note">What the report has to work with. Counts only.</p>
@@ -201,8 +205,8 @@ let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.s
 let fin='';try{fin=sessionStorage.getItem('sdiFin')||''}catch(e){}
 const API='/api/daily-sales';
 const HD=(f=fin)=>({...(key?{'X-SDI-Key':key}:{}),...(f?{'X-SDI-Finance':f}:{})});
-const SRCL={access:'Access',mig:'SDI Mig',uat:'We are SDI'};
-let SRC='access';try{SRC=localStorage.getItem('dsSrc')||'access'}catch(e){}if(!SRCL[SRC])SRC='access';
+const SRCL={uat:'We are SDI',mig:'SDI Mig'};   // Sage X3 only (1 Dec)
+let SRC='uat';try{SRC=localStorage.getItem('dsSrc')||'uat'}catch(e){}if(!SRCL[SRC])SRC='uat';
 let R=null,tab='sum',UP='';
 function api(path,opt={},f){return fetch(API+path,{...opt,headers:{...HD(f),...(opt.headers||{})}}).then(r=>r.json().catch(()=>({detail:r.statusText})).then(j=>{if(!r.ok){const e=new Error(j.detail||('error '+r.status));e.status=r.status;throw e}return j}))}
 function guard(e){if(e&&e.status===403&&/passcode/i.test(e.message)){lock(e.message);return true}return false}
@@ -221,18 +225,18 @@ $('#lockbtn').onclick=()=>lock('Locked. Type the passcode to open it again.');
 
 // ------------------------------------------------ source switch
 function showSrc(){$$('#srcsw button').forEach(b=>b.classList.toggle('on',b.dataset.src===SRC));$('#buildbtn').textContent='Build from '+SRCL[SRC];
-  $('#buildnote').textContent=SRC==='access'?'Reads Access read-only - this is also the save-down of the Access numbers.':'Reads Sage X3\'s newest pull for '+SRCL[SRC]+' (read-only).'}
+  $('#buildnote').textContent='Reads Sage X3\'s newest pull for '+SRCL[SRC]+' (read-only).'}
 $('#srcsw').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;SRC=b.dataset.src;try{localStorage.setItem('dsSrc',SRC)}catch(x){}showSrc()});
 
 // ------------------------------------------------ status and reports
 function tile(v,l,c=''){return `<div class="tile ${c}"><b>${v}</b><span>${l}</span></div>`}
-function loadStatus(){return api('/status').then(s=>{const st=s.settings||{},a=s.access||{},x=s.x3||{},g=s.register||{};
+function loadStatus(){return api('/status').then(s=>{const st=s.settings||{},x=s.x3||{},g=s.register||{},lf=st.labels_from||{};
   $('#stat').innerHTML=
     (st.exists?tile(`${st.lines} lines`,`Settings: forecast ${(st.forecast_months||[]).length} months, rebates ${(st.rebate_months||[]).length}, closed months ${(st.history_months||[]).length}`,'good')
               :tile('Not set up','Settings: drop today\'s spreadsheet, then take its settings','warn'))+
-    tile(a.connection&&a.pyodbc?'Ready':'Not set up','Access (read-only)'+(a.connection&&a.pyodbc?'':a.connection?' - pyodbc missing':' - no SQL connection on the server'),a.connection&&a.pyodbc?'good':'warn')+
-    tile(esc((x.mig||{}).day||'No pull'),'Sage X3 SDI Mig - newest pull',(x.mig||{}).day?'':'warn')+
+    tile(st.x3_customers?`${st.x3_customers.toLocaleString('en-GB')} customers`:'Not yet','Report lines for Sage X3 customers'+(lf.file?' - from '+esc(lf.file):': add the account manager mapping'),st.x3_customers?'good':'warn')+
     tile(esc((x.uat||{}).day||'No pull'),'Sage X3 We are SDI - newest pull',(x.uat||{}).day?'':'warn')+
+    tile(esc((x.mig||{}).day||'No pull'),'Sage X3 SDI Mig - newest pull',(x.mig||{}).day?'':'warn')+
     tile(g.exists?`${(g.rows||0).toLocaleString('en-GB')}`:'Not yet','Access → X3 numbers register'+(g.exists?'':' (built after the go-live load)'),g.exists?'good':'')
   }).catch(e=>{if(!guard(e))$('#stat').innerHTML=`<p class="err">${esc(e.message)}</p>`})}
 function loadReports(){return api('/reports').then(h=>{const L=h.reports||[];
@@ -255,17 +259,23 @@ function check(f){if(!/\.(xlsx|xlsm)$/i.test(f.name)){$('#chk').innerHTML='<p cl
     const d=c.different||[],ok=!d.length;$('#st1').classList.add('done');
     $('#chk').innerHTML=`<div class="banner ${ok?'ok':'no'}" style="margin-top:12px"><b>${ok?'THE SAME TO THE PENNY':d.length+' DIFFERENT'}</b><span>${esc(f.name)}: ${c.checked} figures checked (${esc(c.month)}), ${c.same} the same${ok?'':', '+d.length+' different'}.</span></div>`+
       (d.length?`<div class="tbl" style="max-height:240px"><table><tr><th>Figure</th><th class="n">Rebuild</th><th class="n">Spreadsheet</th><th class="n">Difference</th></tr>${d.map(x=>`<tr><td>${esc(x.where)}</td><td class="n">${gbp(x.ours)}</td><td class="n">${gbp(x.spreadsheet)}</td><td class="n">${gbp(x.difference)}</td></tr>`).join('')}</table></div>`:'')+
-      `<p class="note" style="margin-top:8px">${esc(c.note||'')}</p><div class="btnrow"><button class="fast" id="frombook">Build from this spreadsheet</button><button id="takeset">Take its forecast, rebates and budget</button></div><div id="setmsg"></div>`;
-    $('#frombook').onclick=()=>build('sheet');
+      `<p class="note" style="margin-top:8px">${esc(c.note||'')}</p><div class="btnrow"><button class="fast" id="takeset">Take its forecast, rebates and budget</button></div><div id="setmsg"></div>`;
     $('#takeset').onclick=()=>{if(!confirm('Take the report lines, forecast, rebates, budget and closed months from this spreadsheet into the report\'s settings? Months it doesn\'t have are kept.'))return;
       $('#takeset').disabled=true;api('/settings?upload='+encodeURIComponent(UP),{method:'POST'}).then(s=>{$('#setmsg').innerHTML=`<p class="ok">Settings taken: ${s.lines} report lines, forecast ${s.forecast_months} months, rebates ${s.rebate_months}, closed months ${s.history_months}.</p>`;loadStatus()}).catch(e=>{if(!guard(e))$('#setmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}).finally(()=>{$('#takeset').disabled=false})}
   }).catch(e=>{if(!guard(e))$('#chk').innerHTML=`<p class="err">${esc(e.message)}</p>`})}
 
 // ------------------------------------------------ 2. build
-function build(src){const b=$('#buildbtn'),fb=$('#frombook');b.disabled=true;if(fb)fb.disabled=true;
-  $('#buildnote').innerHTML=`<span class="spin"></span> Building from ${esc(src==='sheet'?'the spreadsheet':SRCL[src])}… this can take a minute or two.`;
-  api(`/build?source=${src}`+(src==='sheet'?'&upload='+encodeURIComponent(UP):''),{method:'POST'}).then(j=>{$('#st2').classList.add('done');show(j);loadReports();$('#result').scrollIntoView({behavior:'smooth'})})
-    .catch(e=>{if(!guard(e))$('#buildnote').innerHTML=`<span class="err">${esc(e.message)}</span>`}).finally(()=>{b.disabled=false;if(fb)fb.disabled=false;if(!$('#buildnote .err'))showSrc()})}
+function build(src){const b=$('#buildbtn');b.disabled=true;
+  $('#buildnote').innerHTML=`<span class="spin"></span> Building from Sage X3 - ${esc(SRCL[src])}… this can take a minute or two.`;
+  api(`/build?source=${src}`,{method:'POST'}).then(j=>{$('#st2').classList.add('done');show(j);loadReports();$('#result').scrollIntoView({behavior:'smooth'})})
+    .catch(e=>{if(!guard(e))$('#buildnote').innerHTML=`<span class="err">${esc(e.message)}</span>`}).finally(()=>{b.disabled=false;if(!$('#buildnote .err'))showSrc()})}
+// the account manager mapping (MIG-AM): each Sage X3 customer's report line
+$('#mapbtn').onclick=()=>$('#mapfile').click();
+$('#mapfile').onchange=()=>{const f=$('#mapfile').files[0];$('#mapfile').value='';if(!f)return;
+  $('#mapmsg').innerHTML=`<span class="spin"></span> Reading <b>${esc(f.name)}</b>…`;
+  api('/mapping?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f})
+    .then(m=>{$('#mapmsg').innerHTML=`<span class="ok">Report lines taken for ${m.customers.toLocaleString('en-GB')} Sage X3 customers (${m.lines} account manager labels).</span>`;$('#st1').classList.add('done');loadStatus()})
+    .catch(e=>{if(!guard(e))$('#mapmsg').innerHTML=`<span class="err">${esc(e.message)}</span>`})};
 $('#buildbtn').onclick=()=>build(SRC);
 
 // ------------------------------------------------ 3. the report

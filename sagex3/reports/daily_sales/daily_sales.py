@@ -1,5 +1,8 @@
-"""Daily Sales & Invoice Report - the Access spreadsheet rebuilt as code, so it runs on Access today and on Sage X3
-after go-live, and keeps the Access document numbers.
+"""Daily Sales & Invoice Report - Finance's spreadsheet rebuilt as code on SAGE X3 ONLY (James, 1 Dec: "in the same way
+we've built the solutions for Sage X3 ONLY, this needs also to be a Sage X3 only solution"). Like Live Orders and
+Estimate -> X3 it reads Sage X3 (read-only) and never Access SupplyChain. Today's Access spreadsheet was studied only
+to learn the rules (below; its queries are kept in access_reference/ as the record). Tested on We are SDI / SDI Mig;
+live Sage X3 from go-live.
 
 What the spreadsheet does (reverse-engineered 29 Nov 2026 from Daily_Sales__Invoice_Report_Automated.xlsx):
   * four Power Query tabs read SQL Server SDILive (Access SupplyChain), read-only:
@@ -18,17 +21,19 @@ What the spreadsheet does (reverse-engineered 29 Nov 2026 from Daily_Sales__Invo
   * Month end: someone pastes the month's figures as values into a history block. This code keeps a snapshot of
     every month it reports instead, so a closed month is frozen automatically.
 
-Commands (run on the server; nothing here writes to Access or X3):
-  prove <workbook.xlsx> --config <json>     rebuild the Summary from the workbook's own tabs, compare to the penny
-  config <workbook.xlsx> --out <json>       read report lines, criteria, forecast, rebates, budget and history
-                                            from today's spreadsheet into the PRIVATE settings file (never in git)
-  access --out <folder> [--year 2026]       read the four Access views (read-only) and build the report - the
-                                            save-down of the Access numbers (SO, invoice, PO, WO). It also
-                                            records each X3 customer's Account Manager label (via the
-                                            migration cross-reference) for the X3 build
-  x3 --exports <day folder> --out <folder>  build from the X3 pulls (open SO lines and PO lines today; invoices and
-                                            deliveries once their X3 data sets are confirmed), with Access numbers
-                                            from the legacy-number register
+Commands (run on the server; nothing here reads Access or writes to X3):
+  prove <workbook.xlsx> --config <json>     check the rules: rebuild the Summary from a copy of today's spreadsheet
+                                            (its own saved tabs) and compare to the penny - a test of the logic only
+  config <workbook.xlsx> --out <json>       take Finance's own inputs - report lines, criteria, forecast, rebates,
+                                            budget and closed months - from the spreadsheet into the PRIVATE
+                                            settings file (never in git)
+  labels <mapping.xlsx>                     each X3 customer's report line, from the account manager mapping (MIG-AM,
+                                            SCRUM-373: X3 code -> label), until Sage X3 holds the sales rep and the
+                                            report line on the customer itself
+  x3 --env uat|mig --out <folder>           build from Sage X3's newest pull (open SO lines and PO lines today;
+                                            invoices and deliveries once their X3 data names are confirmed), with the
+                                            old Access numbers beside X3's from the legacy-number register (built
+                                            from the migration files after the go-live load - not from Access)
 
 The private settings file (default C:\\ProgramData\\SDI\\daily_sales.json, or DAILY_SALES_CONFIG) holds customer
 names, forecast and rebates. It is finance data: never in git, Jira, email or screenshots.
@@ -414,52 +419,30 @@ def print_proof(res):
               f"difference {b_['difference']:,.2f}")
 
 
-# ---------------------------------------------------------------------------------------------- Access (read-only)
-SQL = HERE / "daily_sales_access.sql"
-
-
-def read_access(year: int):
-    """The four tabs straight from SDILive, as the spreadsheet's queries read them. Read-only connection."""
-    import pyodbc
-    conn = os.environ.get("SDI_SQL_CONN")
-    if not conn:
-        sys.exit("Set SDI_SQL_CONN first (the read-only SQL Server connection string - see the README).")
-    if "applicationintent=readonly" not in conn.replace(" ", "").lower():
-        conn += ";ApplicationIntent=ReadOnly"
-    parts = {}
-    for block in re.split(r"^-- TAB: ", SQL.read_text(encoding="utf-8"), flags=re.M)[1:]:
-        name, body = block.split("\n", 1)
-        parts[name.strip()] = body.replace("@YEAR", str(int(year)))
-    data = {}
-    with pyodbc.connect(conn, readonly=True, timeout=60) as cn:
-        for tab in list(TABS) + ["XREF"]:
-            cur = cn.cursor()
-            cur.execute(parts[tab])
-            cols = [d[0] for d in cur.description]
-            data[tab] = [dict(zip(cols, r)) for r in cur.fetchall()]
-    for r in data["POR_TBL"]:   # the spreadsheet's added column
-        o, d = num(r.get("POR_QTY_ORDERED")), num(r.get("POR_QTY_DELIVERED"))
-        r["Delivery Status"] = "Fully Received" if d == o else "Part Delivered" if d > 0 else "Outstanding"
-    for tab in ("OS Orders", "DNI"):
-        for r in data[tab]:
-            for k in ("Sales Year", "Sales Month", "Del Year", "Del Month"):
-                if isinstance(r.get(k), float) and r[k].is_integer():
-                    r[k] = int(r[k])
-    return data
-
-
-def customer_labels(data):
-    """{X3 customer code: the Account Manager label Access gives that customer} - the most used label across the
-    tabs, through the migration's cross-reference. X3 has no such label: this keeps the Summary's report lines."""
-    from collections import Counter
-    xref = {str(r["ACCESS_CODE"]).strip().upper(): str(r["SAGE_CODE"]).strip().upper() for r in data.get("XREF", [])}
-    seen = {}
-    for tab in ("Invoiced", "OS Orders", "DNI"):
-        for r in data.get(tab, []):
-            c, am = str(r.get("Cus Code") or "").strip().upper(), str(r.get("Account Manager") or "").strip()
-            if c and am:
-                seen.setdefault(c, Counter())[am.upper()] += 1
-    return {xref[c]: n.most_common(1)[0][0] for c, n in seen.items() if c in xref}
+def labels_from_mapping(path):
+    """{X3 customer code: report-line label} from the account manager mapping workbook (MIG-AM): its Customers sheet,
+    'X3 code' and the 'Sales label (Daily Sales report)' (else the 'CRM account manager'). It is the migration's own
+    mapping, like the customer cross-reference - the bridge until Sage X3 holds the rep and report line itself."""
+    from openpyxl import load_workbook
+    wb = load_workbook(path, read_only=True, data_only=True)
+    try:
+        if "Customers" not in wb.sheetnames:
+            raise ValueError("this isn't the account manager mapping workbook (no Customers sheet)")
+        it = wb["Customers"].iter_rows(values_only=True)
+        head = [str(h or "").strip() for h in next(it, [])]
+        col = lambda *names: next((head.index(n) for n in names if n in head), None)
+        cx, cl, cc = col("X3 code"), col("Sales label (Daily Sales report)"), col("CRM account manager")
+        if cx is None or (cl is None and cc is None):
+            raise ValueError("the Customers sheet has no 'X3 code' / account manager columns")
+        out = {}
+        for r in it:
+            x3 = str(r[cx] or "").strip().upper() if len(r) > cx else ""
+            lab = next((str(r[c]).strip() for c in (cl, cc) if c is not None and len(r) > c and r[c]), "")
+            if x3 and lab:
+                out[x3] = lab.upper()
+        return out
+    finally:
+        wb.close()
 
 
 # ---------------------------------------------------------------------------------------------- X3 (read-only pulls)
@@ -677,15 +660,9 @@ def status(conf_path=None, register=None):
             out["settings"].update(lines=len(c.get("lines", [])), forecast_months=sorted(c.get("forecast", {})),
                                    rebate_months=sorted(c.get("rebates", {})), history_months=sorted(c.get("history", {})),
                                    x3_customers=len(c.get("x3_customer_labels", {})), budget=bool(c.get("budget_fy")),
-                                   source=c.get("source", ""))
+                                   source=c.get("source", ""), labels_from=c.get("x3_labels_from", {}))
         except ValueError as e:
             out["settings"]["error"] = f"the settings file can't be read: {e}"
-    try:
-        import pyodbc  # noqa: F401
-        has_odbc = True
-    except ImportError:
-        has_odbc = False
-    out["access"] = dict(connection=bool(os.environ.get("SDI_SQL_CONN")), pyodbc=has_odbc)
     out["x3"] = {e: (lambda d: dict(day=d.name if d else None))(x3_day(e)) for e in ENV_LABEL}
     reg = Path(register) if register else Path(os.environ.get(
         "LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
@@ -698,7 +675,7 @@ def status(conf_path=None, register=None):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Daily Sales & Invoice Report (Access today, Sage X3 after go-live)")
+    ap = argparse.ArgumentParser(description="Daily Sales & Invoice Report (Sage X3 only)")
     ap.add_argument("--json", action="store_true", help="print the result as JSON (for the portal page)")
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("prove", help="check the rebuild against a spreadsheet's own saved figures")
@@ -707,15 +684,11 @@ def main(argv=None):
     c = sp.add_parser("config", help="take the report lines, forecast, rebates, budget and history from a spreadsheet")
     c.add_argument("workbook")
     c.add_argument("--out", default=str(CONFIG))
-    w = sp.add_parser("sheet", help="build the report from a spreadsheet's own data tabs")
-    w.add_argument("workbook")
-    w.add_argument("--out", required=True)
-    a = sp.add_parser("access", help="build from Access (read-only) - the save-down of the Access numbers")
-    a.add_argument("--out", required=True)
-    a.add_argument("--year", type=int, default=dt.date.today().year)
-    a.add_argument("--config")
+    lb = sp.add_parser("labels", help="each X3 customer's report line, from the account manager mapping (MIG-AM)")
+    lb.add_argument("workbook")
+    lb.add_argument("--config")
     x = sp.add_parser("x3", help="build from the newest X3 pull of an environment")
-    x.add_argument("--env", choices=sorted(ENV_LABEL), default="mig")
+    x.add_argument("--env", choices=sorted(ENV_LABEL), default="uat")
     x.add_argument("--exports", help="a day's X3 pull folder; default the newest for --env")
     x.add_argument("--out", required=True)
     x.add_argument("--register", help="legacy_numbers.csv (Access -> X3 numbers)")
@@ -744,7 +717,7 @@ def main(argv=None):
             old = json.loads(out.read_text(encoding="utf-8"))
             for k in ("forecast", "rebates", "history"):       # keep months typed in since; the workbook wins
                 conf[k] = {**old.get(k, {}), **conf[k]}
-            for k in ("x3_customer_labels", "x3_default_label"):   # recorded by the Access save-down: kept
+            for k in ("x3_customer_labels", "x3_default_label", "x3_labels_from"):   # from the mapping: kept
                 if k in old:
                     conf[k] = old[k]
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -755,35 +728,25 @@ def main(argv=None):
                  f"forecast, {res['rebate_months']} of rebates, {res['history_months']} closed months. FINANCE ONLY - "
                  f"keep it out of git, Jira and email.")
         return 0
+    if a_.cmd == "labels":
+        p = Path(a_.config) if a_.config else CONFIG
+        conf = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        try:
+            labels = labels_from_mapping(a_.workbook)
+        except (ValueError, OSError, KeyError) as e:
+            say(dict(ok=False, error=str(e)), f"Not taken: {e}")
+            return 1
+        conf["x3_customer_labels"] = labels
+        shown = re.sub(r"^\d{8}-\d{6}_", "", Path(a_.workbook).name)
+        conf["x3_labels_from"] = dict(file=shown, at=dt.datetime.now().isoformat(timespec="seconds"), customers=len(labels))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(conf, indent=1), encoding="utf-8")
+        res = dict(ok=True, customers=len(labels), lines=len({v for v in labels.values()}), file=shown)
+        say(res, f"Report lines for {len(labels)} X3 customers ({res['lines']} labels) taken from {shown} into {p}")
+        return 0
     out = Path(a_.out)
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    if a_.cmd == "sheet":       # the spreadsheet's own tabs, forecast, rebates and history: the same report, rebuilt
-        conf, blocks = config_from_workbook(a_.workbook)
-        data = read_workbook(a_.workbook)
-        v = _Grid(summary_grid(a_.workbook, True))
-        cur = next((month_of(v(r0, 2)) for r0, k in blocks if k == "current"), None)
-        rep = build(data, conf, today=dt.date(cur[0], cur[1], 28) if cur else None)
-        shown = re.sub(r"^\d{8}-\d{6}_", "", Path(a_.workbook).name)      # the portal keeps uploads as <stamp>_<name>
-        f = write_report(rep, data, out / f"Daily_Sales_Spreadsheet_{stamp}.xlsx", f"the spreadsheet {shown} (its own tabs)")
-        res = dict(ok=True, file=f.name, json=f.with_suffix(".json").name, rows={t: len(data.get(t, [])) for t in TABS})
-        say(res, f"Saved {f}")
-        return 0
     conf = load_conf(a_.config)
-    if a_.cmd == "access":
-        data = read_access(a_.year)
-        labels = customer_labels(data)
-        if labels:      # kept in the private settings for the X3 build: X3 customer -> Access's report line label
-            conf["x3_customer_labels"] = {**conf.get("x3_customer_labels", {}), **labels}
-            Path(a_.config or CONFIG).write_text(json.dumps(conf, indent=1), encoding="utf-8")
-        conf["history"] = history_from(out / "months_access", conf)
-        rep = build(data, conf)
-        snapshot(rep, out / "months_access")
-        f = write_report(rep, data, out / f"Daily_Sales_Access_{stamp}.xlsx", "Access SupplyChain (SDILive, read-only)")
-        res = dict(ok=True, file=f.name, json=f.with_suffix(".json").name, rows={t: len(data.get(t, [])) for t in TABS},
-                   x3_customers=len(labels))
-        say(res, f"Saved {f}: OS Orders {len(data['OS Orders'])}, Invoiced {len(data['Invoiced'])}, "
-                 f"DNI {len(data['DNI'])}, POR {len(data['POR_TBL'])} rows - the Access numbers as they stand today.")
-        return 0
     day = Path(a_.exports) if a_.exports else x3_day(a_.env)
     if not day or not day.exists():
         msg = f"No X3 pull with sales order lines for {ENV_LABEL[a_.env]} yet - run Live Orders' Regenerate first"
@@ -796,8 +759,8 @@ def main(argv=None):
                           conf.get("x3_default_label", "OTHER - UNASSIGNED"))
     notes.insert(0, f"X3 pull of {day.name}")
     if reps == {}:
-        notes.append("no X3 customer -> report line labels in the settings yet: run the Access save-down once "
-                     "('access'), which records them; until then every X3 customer counts as unassigned")
+        notes.append("no report lines for X3 customers yet: add the account manager mapping (MIG-AM) on the page; "
+                     "until then every X3 customer counts as unassigned")
     folder = out / f"months_x3_{a_.env}"
     conf["history"] = history_from(folder, conf)
     rep = build(data, conf)

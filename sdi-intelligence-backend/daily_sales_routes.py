@@ -14,18 +14,22 @@ X-SDI-Finance header. The server keeps only a salted PBKDF2 hash of it (DAILY_SA
 add_live_orders_to_portal.py --finance-passcode, which asks for it, hidden, twice). With no passcode set up,
 the data endpoints refuse. Five wrong passcodes in a row lock them for a minute.
 
-Nothing here writes to Access or Sage X3: daily_sales.py reads Access read-only (SDI_SQL_CONN, ApplicationIntent=
-ReadOnly) and X3 through the Live Orders pulls; it writes only report files to DS_RUNS and the private settings file.
+SAGE X3 ONLY (James, 1 Dec): like Live Orders and Estimate -> X3, the report reads Sage X3 (read-only, through the Live
+Orders pulls) and never Access SupplyChain. Today's spreadsheet is used only to check the rules (to the penny) and to
+take Finance's own inputs (report lines, forecast, rebates, budget). Each X3 customer's report line comes from the
+account manager mapping (MIG-AM) until Sage X3 holds it on the customer. Nothing here writes to Sage X3; it writes only
+report files to DS_RUNS and the private settings file.
 
 Endpoints (X-SDI-Key on all but the page and the architecture page, which hold no data; X-SDI-Finance where marked F):
     GET  /api/daily-sales/page                   the page (shown in the portal's frame)
     GET  /api/daily-sales/architecture           the shared System architecture page
     POST /api/daily-sales/ask                    Ask the guide (the page's user guide only - no figures)
     POST /api/daily-sales/unlock              F  is this the Finance passcode?
-    GET  /api/daily-sales/status              F  settings (counts only), Access connection, newest X3 pulls, register
-    POST /api/daily-sales/check?name=         F  body = the spreadsheet: keep it, check the rebuild against it
+    GET  /api/daily-sales/status              F  settings (counts only), newest X3 pulls, report lines, register
+    POST /api/daily-sales/check?name=         F  body = the spreadsheet: keep it, check the rules against it
     POST /api/daily-sales/settings?upload=    F  take report lines, forecast, rebates, budget, history from an upload
-    POST /api/daily-sales/build?source=       F  access | mig | uat | sheet (&upload=): build a report
+    POST /api/daily-sales/mapping?name=       F  body = the account manager mapping (MIG-AM): each X3 customer's line
+    POST /api/daily-sales/build?source=       F  uat | mig: build a report from Sage X3
     GET  /api/daily-sales/reports             F  every report built, newest first
     GET  /api/daily-sales/report/{name}       F  one report's figures (its JSON)
     GET  /api/daily-sales/report/{name}/file  F  the workbook
@@ -38,7 +42,6 @@ Endpoints (X-SDI-Key on all but the page and the architecture page, which hold n
     DS_PYTHON   python to run it with (default LIVE_ORDERS_PYTHON, else the portal's own)
     DAILY_SALES_CONFIG   the private settings file (C:\\ProgramData\\SDI\\daily_sales.json)
     DAILY_SALES_PASS_HASH   pbkdf2$<rounds>$<salt hex>$<hash hex> - never the passcode itself
-    SDI_SQL_CONN   the read-only SQL Server connection for the Access build
     LEGACY_NUMBERS the register (C:\\ProgramData\\SDI\\legacy_numbers\\legacy_numbers.csv)
 """
 import asyncio
@@ -69,8 +72,7 @@ PYTHON = os.getenv("DS_PYTHON") or os.getenv("LIVE_ORDERS_PYTHON") or sys.execut
 PAGE = Path(os.getenv("DS_PAGE", str(Path(__file__).with_name("daily_sales_page.html"))))
 REPORT = re.compile(r"^Daily_Sales_[A-Za-z0-9]+(_[A-Z]{3})?_\d{4}-\d\d-\d\d_\d{6}$")
 UPLOAD = re.compile(r"^\d{8}-\d{6}_[\w.\- ]{1,80}\.(xlsx|xlsm)$")
-SOURCES = {"access": "Access SupplyChain (read-only)", "mig": "Sage X3 - SDI Mig (test)",
-           "uat": "Sage X3 - We are SDI (UAT)", "sheet": "the spreadsheet's own tabs"}
+SOURCES = {"uat": "Sage X3 - We are SDI (UAT)", "mig": "Sage X3 - SDI Mig (test)"}   # Sage X3 only (1 Dec)
 MAX_BYTES = 60 * 1024 * 1024
 _build_lock = threading.Lock()
 _fails = {"n": 0, "until": 0.0}
@@ -129,8 +131,6 @@ def _run(args, timeout, script=None):
         return json.loads(line)
     except ValueError:
         err = (r.stderr or r.stdout).strip()
-        if "pyodbc" in err:
-            err = "The portal's Python can't reach SQL Server (pyodbc isn't installed) - see 'Setting it up'"
         raise HTTPException(status_code=500, detail=err[-700:] or f"{script.name} said nothing")
 
 
@@ -141,6 +141,18 @@ def _report_paths(name):
     if not j.exists():
         raise HTTPException(status_code=404, detail="No such report")
     return j, x
+
+
+async def _keep_upload(request, base):
+    body = await request.body()
+    if not body or len(body) > MAX_BYTES:
+        raise HTTPException(status_code=400, detail="Empty file, or over 60 MB")
+    up = RUNS / "uploads"
+    up.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^\w.\- ]+", "_", base)[-80:]
+    f = up / f"{dt.datetime.now():%Y%m%d-%H%M%S}_{safe}"
+    f.write_bytes(body)
+    return f
 
 
 def _upload_path(upload):
@@ -187,8 +199,7 @@ async def ask_guide(request: Request, x_sdi_key: str | None = Header(default=Non
     return await asyncio.to_thread(guide_ask.ask, body.get("q"), body.get("history"),
                                    guide_ask.with_architecture(_guide_cache["text"]),
                                    "Daily Sales & Invoice Report - Finance's daily sales by account manager, rebuilt "
-                                   "from the Access spreadsheet for Access and Sage X3, keeping the Access document "
-                                   "numbers")
+                                   "on Sage X3 only (read-only), with the old Access document numbers beside X3's")
 
 
 # ------------------------------------------------------------------ finance: status, the spreadsheet, builds
@@ -209,20 +220,13 @@ async def status(x_sdi_key: str | None = Header(default=None), x_sdi_finance: st
 @router.post("/check")
 async def check(request: Request, name: str, x_sdi_key: str | None = Header(default=None),
                 x_sdi_finance: str | None = Header(default=None)):
-    """The spreadsheet is the request body. It is kept (so it can be built from, or its settings taken) and the
-    rebuild is checked against the figures Excel saved in it, to the penny."""
+    """The spreadsheet is the request body. It is kept (so its settings can be taken) and the rules are checked
+    against the figures Excel saved in it, to the penny. Reports are built from Sage X3 only, never from it."""
     _check(x_sdi_key, x_sdi_finance)
     base = Path(name).name
     if not re.search(r"\.(xlsx|xlsm)$", base, re.I):
         raise HTTPException(status_code=400, detail="The Daily Sales report is an .xlsx workbook")
-    body = await request.body()
-    if not body or len(body) > MAX_BYTES:
-        raise HTTPException(status_code=400, detail="Empty file, or over 60 MB")
-    up = RUNS / "uploads"
-    up.mkdir(parents=True, exist_ok=True)
-    safe = re.sub(r"[^\w.\- ]+", "_", base)[-80:]
-    f = up / f"{dt.datetime.now():%Y%m%d-%H%M%S}_{safe}"
-    f.write_bytes(body)
+    f = await _keep_upload(request, base)
     try:
         res = await asyncio.to_thread(_run, ["--json", "prove", str(f)], 300)
     except HTTPException as e:
@@ -243,21 +247,33 @@ async def settings(upload: str, x_sdi_key: str | None = Header(default=None),
     return await asyncio.to_thread(_run, args, 120)
 
 
+@router.post("/mapping")
+async def mapping(request: Request, name: str, x_sdi_key: str | None = Header(default=None),
+                  x_sdi_finance: str | None = Header(default=None)):
+    """The account manager mapping workbook (MIG-AM, SCRUM-373) is the request body: each X3 customer's report line
+    goes into the private settings, so the X3 report adds up by the same lines as Finance's spreadsheet."""
+    _check(x_sdi_key, x_sdi_finance)
+    base = Path(name).name
+    if not re.search(r"\.(xlsx|xlsm)$", base, re.I):
+        raise HTTPException(status_code=400, detail="The account manager mapping is an .xlsx workbook")
+    f = await _keep_upload(request, base)
+    args = ["--json", "labels", str(f)] + (["--config", os.environ["DAILY_SALES_CONFIG"]]
+                                           if os.getenv("DAILY_SALES_CONFIG") else [])
+    res = await asyncio.to_thread(_run, args, 120)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Not taken")
+    return res
+
+
 @router.post("/build")
-async def build(source: str, upload: str = "", year: int = 0, x_sdi_key: str | None = Header(default=None),
+async def build(source: str, x_sdi_key: str | None = Header(default=None),
                 x_sdi_finance: str | None = Header(default=None)):
-    """Build a report: access (the save-down of the Access numbers), mig / uat (Sage X3, the newest pull), or sheet
-    (a kept spreadsheet's own tabs). One build at a time."""
+    """Build a report from Sage X3's newest pull: uat (We are SDI) or mig (SDI Mig). One build at a time."""
     _check(x_sdi_key, x_sdi_finance)
     if source not in SOURCES:
-        raise HTTPException(status_code=400, detail="source is access, mig, uat or sheet")
+        raise HTTPException(status_code=400, detail="source is uat (We are SDI) or mig (SDI Mig) - Sage X3 only")
     RUNS.mkdir(parents=True, exist_ok=True)
-    if source == "sheet":
-        args = ["--json", "sheet", str(_upload_path(upload)), "--out", str(RUNS)]
-    elif source == "access":
-        args = ["--json", "access", "--out", str(RUNS)] + (["--year", str(year)] if year else [])
-    else:
-        args = ["--json", "x3", "--env", source, "--out", str(RUNS)]
+    args = ["--json", "x3", "--env", source, "--out", str(RUNS)]
     if not _build_lock.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Another report is being built - try again in a minute")
     try:
@@ -356,7 +372,8 @@ async def report_rows(name: str, tab: str, q: str = "", limit: int = 300, x_sdi_
 @router.get("/find")
 async def find(number: str, x_sdi_key: str | None = Header(default=None),
                x_sdi_finance: str | None = Header(default=None)):
-    """An Access or X3 document number -> the other one (legacy_numbers.py, read-only)."""
+    """An old Access or an X3 document number -> the other one (legacy_numbers.py: the register built from the
+    migration files after the go-live load - it doesn't read Access)."""
     _check(x_sdi_key, x_sdi_finance)
     n = number.strip()
     if not re.fullmatch(r"[\w\-/. ]{1,40}", n):
