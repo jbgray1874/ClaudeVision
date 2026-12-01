@@ -6162,3 +6162,10 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     1. The X3 invoice and delivery lines for the Invoiced and DNI tabs. They need the schema search on the server (`$env:X3_API_CONFIG = "C:\ProgramData\SDI\x3_api.json"` first).
     2. Report lines on the X3 customer itself (sales rep / statistical group; Acuity).
   - The SQL Server request stays on hold: nothing needs it now.
+- **1 Dec, 16:10 – schema search done (read-only), and the portal files overwritten a second time.**
+  - **X3 has the data we need:**
+    - **Daily Sales:** `x3Sales.salesInvoice` / `salesInvoiceLine` (Invoiced), `x3Sales.salesDelivery` / `salesDeliveryLine` (DNI);
+    - **Commercial Invoices:** `x3Stock.pickTicket` / `pickTicketLine` / `pickList`;
+    - **Account managers:** `x3MasterData.customerSalesReps` and `customerStatisticalGroups`. So X3's customer carries both the sales rep and the statistical groups (report line) – the answer to the "which field" question, to confirm with Acuity. Invoices and deliveries carry them too (`salesInvoiceHeaderSalesReps`, `salesDeliverySalesReps` …).
+  - **New read-only command:** `x3_api.py fields <nodes> [--out file]` lists a node's field names from the saved schema. No data, no call to X3. Next: James runs it for these nodes; then the data sets (fields named, never guessed) are added to the pull.
+  - **The 16:09 `--apply` again re-copied the Live Orders and Estimate files, `app.py`'s mounts and the menu.** Something replaced them between 14:49 and 16:09 too. It is recurring: find what is copying files into `C:\ClaudeVision\sdi-intelligence-backend` on the server.

@@ -560,6 +560,38 @@ def draft(a):
         print("api_datasets.json already exists - kept. Use  draft --force  to replace it.")
 
 
+def fields_cmd(a):
+    """The field names of X3 nodes (1 Dec: invoices, deliveries, pick tickets, customer reps for Daily Sales and
+    Commercial Invoices) - from the schema `schema` saved, so no call to X3 and no data. Linked records show their code
+    fields, e.g. salesRep { code }. Lists of lines are not shown (they are nodes of their own)."""
+    c = load_conf()
+    root, types = load_schema(c)
+    tops = {f["name"]: _base(f["type"])["name"] for f in types[root]["fields"] or []}
+    out = []
+    for want in a.nodes:
+        top, _, node = want.partition(".")
+        holder = types.get(tops.get(top, ""), {})
+        f = next((x for x in holder.get("fields") or [] if x["name"] == node), None)
+        node_t = _node_type(types, _base(f["type"])["name"]) if f else None
+        if not node_t:
+            out.append(f"{want}: not in this X3's schema")
+            continue
+        sel = selection(types, node_t, 1)
+        out.append(f"{want}: {len(sel)} fields")
+        line = "   "
+        for item in sel:
+            if len(line) + len(item) + 3 > 118 and line.strip():
+                out.append(line.rstrip(" |"))
+                line = "   "
+            line += item + " | "
+        out.append(line.rstrip(" |"))
+    text = "\n".join(out)
+    print(text)
+    if a.out:
+        Path(a.out).write_text(text + "\n", encoding="utf-8")
+        print(f"Saved in {a.out}")
+
+
 def _node_type(types, conn_t):
     """X3 node -> query(...) -> edges -> node: return the node's type name."""
     t = types.get(conn_t, {})
@@ -828,6 +860,10 @@ def main(argv=None):
     s = sp.add_parser("schema")
     s.add_argument("words", nargs="*")
     s.set_defaults(fn=schema)
+    fl = sp.add_parser("fields", help="the field names of X3 nodes, from the saved schema (no data): e.g. x3Sales.salesInvoiceLine")
+    fl.add_argument("nodes", nargs="+")
+    fl.add_argument("--out", help="also save the list in this text file")
+    fl.set_defaults(fn=fields_cmd)
     d = sp.add_parser("draft")
     d.add_argument("--force", action="store_true")
     d.add_argument("--all", action="store_true", help="every field (exploring only, with pull --limit)")
