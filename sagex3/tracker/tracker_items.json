@@ -23,7 +23,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-09-09"
+   "jira_updated": "2026-09-09",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-41",
@@ -41,7 +42,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-19"
+   "jira_updated": "2026-10-19",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-42",
@@ -59,7 +61,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-19"
+   "jira_updated": "2026-10-19",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-43",
@@ -77,7 +80,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-07-03"
+   "jira_updated": "2026-07-03",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-44",
@@ -95,7 +99,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-19"
+   "jira_updated": "2026-10-19",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-45",
@@ -113,7 +118,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-19"
+   "jira_updated": "2026-10-19",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-46",
@@ -131,7 +137,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-19"
+   "jira_updated": "2026-10-19",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-114",
@@ -149,7 +156,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-23"
+   "jira_updated": "2026-10-23",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-115",
@@ -167,7 +175,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-23"
+   "jira_updated": "2026-10-23",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-154",
@@ -185,7 +194,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-160",
@@ -203,7 +213,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-161",
@@ -221,7 +232,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-162",
@@ -239,7 +251,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-163",
@@ -257,7 +270,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-164",
@@ -275,7 +289,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-165",
@@ -293,7 +308,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-166",
@@ -311,7 +327,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-19"
+   "jira_updated": "2026-11-19",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-167",
@@ -329,7 +346,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-168",
@@ -347,7 +365,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-169",
@@ -365,7 +384,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-170",
@@ -383,7 +403,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02"
+   "jira_updated": "2026-11-02",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-208",
@@ -401,7 +422,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-13"
+   "jira_updated": "2026-11-13",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-209",
@@ -419,7 +441,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-210",
@@ -437,7 +460,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-211",
@@ -455,7 +479,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-212",
@@ -473,7 +498,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-16"
+   "jira_updated": "2026-11-16",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-213",
@@ -491,7 +517,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-214",
@@ -509,7 +536,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-215",
@@ -527,7 +555,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-216",
@@ -545,7 +574,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-217",
@@ -563,7 +593,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-218",
@@ -581,7 +612,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-219",
@@ -599,7 +631,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-220",
@@ -623,7 +656,8 @@
    "guide": "Ready to try",
    "coverage": "Partly",
    "tools": "Live Orders > Late POs (late or due within 7 days, works orders waiting, chase text); next PO date per component on Exploded BOMs",
-   "gap": "A full list of open PO lines by date, beyond 7 days"
+   "gap": "A full list of open PO lines by date, beyond 7 days",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-221",
@@ -647,7 +681,8 @@
    "guide": "Ready to try",
    "coverage": "Not",
    "tools": "",
-   "gap": "All of it - Sage X3 standard screens only"
+   "gap": "All of it - Sage X3 standard screens only",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-222",
@@ -671,7 +706,8 @@
    "guide": "Ready to try",
    "coverage": "Partly",
    "tools": "Live Orders > Exploded BOMs: every open works order, up to 8 levels, with stock, on PO and next PO date, on WO, made / bought, cost; call-off materials flagged",
-   "gap": "Parts with no open works order still need X3's Multi-level; the call-off list is provisional"
+   "gap": "Parts with no open works order still need X3's Multi-level; the call-off list is provisional",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-223",
@@ -695,7 +731,8 @@
    "guide": "Ready to try",
    "coverage": "Partly",
    "tools": "Live Orders > Late POs (a subset) with CSV",
-   "gap": "The full open-PO list for Purchasing; the Excel add-in"
+   "gap": "The full open-PO list for Purchasing; the Excel add-in",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-224",
@@ -719,7 +756,8 @@
    "guide": "To define",
    "coverage": "Not",
    "tools": "",
-   "gap": "Ewa's sample and definition - is it the commercial invoice (REP-27)?"
+   "gap": "Ewa's sample and definition - is it the commercial invoice (REP-27)?",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-225",
@@ -743,7 +781,8 @@
    "guide": "Ready to try",
    "coverage": "Not",
    "tools": "",
-   "gap": "All of it - Sage X3 standard screens only"
+   "gap": "All of it - Sage X3 standard screens only",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-226",
@@ -767,7 +806,8 @@
    "guide": "Ready to try (tested 17 Nov, changes asked)",
    "coverage": "Partly",
    "tools": "Live Orders > Order lookup: every open SO line, no date filter, customer order ref, the works orders making it, CSV",
-   "gap": "Manufactured / Purchased / Ignored; a clear part-shipped marker; customer PO on the X3 screen; no date filter on the X3 screen"
+   "gap": "Manufactured / Purchased / Ignored; a clear part-shipped marker; customer PO on the X3 screen; no date filter on the X3 screen",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-227",
@@ -791,7 +831,8 @@
    "guide": "Being confirmed",
    "coverage": "Partly",
    "tools": "Live Orders > WO Suggestions and PO Suggestions (read-only)",
-   "gap": "Live Orders' own sum of orders, works orders, stock and POs - not X3 MRP (no reorder points, minimum order quantities, pack sizes); PO Suggestions to agree with Purchasing"
+   "gap": "Live Orders' own sum of orders, works orders, stock and POs - not X3 MRP (no reorder points, minimum order quantities, pack sizes); PO Suggestions to agree with Purchasing",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-228",
@@ -815,7 +856,8 @@
    "guide": "Ready to try (screen being added)",
    "coverage": "Not",
    "tools": "",
-   "gap": "All of it"
+   "gap": "All of it",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-229",
@@ -839,7 +881,8 @@
    "guide": "Ready to try",
    "coverage": "Not",
    "tools": "",
-   "gap": "All of it - Sage X3 standard screen only"
+   "gap": "All of it - Sage X3 standard screen only",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-230",
@@ -863,7 +906,8 @@
    "guide": "To define",
    "coverage": "Not",
    "tools": "Live Orders has route hours and BOM cost, no revenue",
-   "gap": "Simon's definition"
+   "gap": "Simon's definition",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-231",
@@ -887,7 +931,8 @@
    "guide": "To define",
    "coverage": "Partly",
    "tools": "Daily Sales & Invoice Report: invoiced sales by month and report line, proven against Finance's spreadsheet (Finance only)",
-   "gap": "Simon's definition; X3 invoice lines not pulled yet"
+   "gap": "Simon's definition; X3 invoice lines not pulled yet",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-232",
@@ -911,7 +956,8 @@
    "guide": "Ready to try",
    "coverage": "Not",
    "tools": "",
-   "gap": "All of it - Sage X3 standard screens only"
+   "gap": "All of it - Sage X3 standard screens only",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-233",
@@ -935,7 +981,8 @@
    "guide": "To define (most urgent)",
    "coverage": "Partly",
    "tools": "Live Orders board: every open works order",
-   "gap": "The production / prototype split (Simon) - then the Prototype Live Orders board (LO-10)"
+   "gap": "The production / prototype split (Simon) - then the Prototype Live Orders board (LO-10)",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-234",
@@ -959,7 +1006,8 @@
    "guide": "To define",
    "coverage": "Not",
    "tools": "",
-   "gap": "The current layout from Simon"
+   "gap": "The current layout from Simon",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-235",
@@ -983,7 +1031,8 @@
    "guide": "To define",
    "coverage": "Not",
    "tools": "Live Orders' made rule (BOM or route, or FGML) is a ready candidate",
-   "gap": "Definition of manufactured"
+   "gap": "Definition of manufactured",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-236",
@@ -1007,7 +1056,8 @@
    "guide": "To define",
    "coverage": "Not",
    "tools": "Live Orders flags works orders due after the customer's date (forward-looking)",
-   "gap": "Definition and history"
+   "gap": "Definition and history",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-237",
@@ -1031,7 +1081,8 @@
    "guide": "Being confirmed",
    "coverage": "Partly",
    "tools": "Live Orders: red / amber / green per works order and SO line, Shortages, WO Suggestions",
-   "gap": "A filter by who entered the order (with Acuity)"
+   "gap": "A filter by who entered the order (with Acuity)",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-238",
@@ -1055,7 +1106,8 @@
    "guide": "Ready to try (tested 17 Nov, changes asked)",
    "coverage": "Not",
    "tools": "Daily Sales' DNI tab - Finance only, Access only",
-   "gap": "No date filter, customer PO, Excel export, and a list Customer Services can open on X3 data"
+   "gap": "No date filter, customer PO, Excel export, and a list Customer Services can open on X3 data",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-239",
@@ -1073,7 +1125,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-240",
@@ -1091,7 +1144,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-241",
@@ -1109,7 +1163,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-242",
@@ -1127,7 +1182,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-243",
@@ -1145,7 +1201,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-244",
@@ -1163,7 +1220,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-245",
@@ -1181,7 +1239,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-246",
@@ -1199,7 +1258,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-247",
@@ -1217,7 +1277,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-248",
@@ -1235,7 +1296,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-249",
@@ -1253,7 +1315,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-250",
@@ -1271,7 +1334,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-251",
@@ -1289,7 +1353,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-252",
@@ -1307,7 +1372,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-253",
@@ -1325,7 +1391,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-254",
@@ -1343,7 +1410,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-255",
@@ -1361,7 +1429,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-256",
@@ -1379,7 +1448,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-257",
@@ -1397,7 +1467,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-258",
@@ -1415,7 +1486,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-259",
@@ -1433,7 +1505,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-260",
@@ -1451,7 +1524,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-10"
+   "jira_updated": "2026-11-10",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-275",
@@ -1469,7 +1543,8 @@
    "answer": "",
    "finance_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-11-16"
+   "jira_updated": "2026-11-16",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-276",
@@ -1487,7 +1562,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-13"
+   "jira_updated": "2026-11-13",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-277",
@@ -1505,7 +1581,8 @@
    "answer": "",
    "finance_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-11-16"
+   "jira_updated": "2026-11-16",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-329",
@@ -1523,7 +1600,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-332",
@@ -1541,7 +1619,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20"
+   "jira_updated": "2026-11-20",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-333",
@@ -1559,7 +1638,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-26"
+   "jira_updated": "2026-11-26",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-334",
@@ -1577,7 +1657,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-24"
+   "jira_updated": "2026-11-24",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-335",
@@ -1595,7 +1676,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": true
   },
   {
    "id": "SCRUM-336",
@@ -1613,7 +1695,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-23"
+   "jira_updated": "2026-11-23",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-337",
@@ -1631,7 +1714,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-22"
+   "jira_updated": "2026-11-22",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-339",
@@ -1649,7 +1733,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-26"
+   "jira_updated": "2026-11-26",
+   "sdi_only": true
   },
   {
    "id": "SCRUM-340",
@@ -1667,7 +1752,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-26"
+   "jira_updated": "2026-11-26",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-348",
@@ -1691,7 +1777,8 @@
    "guide": "-",
    "coverage": "Covered",
    "tools": "Daily Sales & Invoice Report in the portal (Finance passcode), proven 160/160 against the spreadsheet",
-   "gap": "The Access connection on the server; X3 invoice and delivery data"
+   "gap": "The Access connection on the server; X3 invoice and delivery data",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-362",
@@ -1709,7 +1796,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-363",
@@ -1727,7 +1815,8 @@
    "answer": "Built 30 Nov: Excel export (Summary, Tracker, Reports, Read me) and a read-only web page export, for Acuity or SDI. To deploy, then Marc's first export.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-364",
@@ -1745,7 +1834,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-365",
@@ -1763,7 +1853,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-366",
@@ -1787,7 +1878,8 @@
    "guide": "-",
    "coverage": "Partly",
    "tools": "Commercial Invoices in the portal: several pick notes / orders on one invoice, print / PDF, Excel",
-   "gap": "The Access report's query (James, SSMS) and the read-only connection; X3 pick tickets after go-live"
+   "gap": "The Access report's query (James, SSMS) and the read-only connection; X3 pick tickets after go-live",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-367",
@@ -1805,7 +1897,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-368",
@@ -1823,7 +1916,8 @@
    "answer": "Built 30 Nov (21:30): a Comments column on WO Suggestions, shared, with who and when, kept after each Regenerate and written to the workbook. To deploy, then Rachael to try it.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-369",
@@ -1841,7 +1935,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "SCRUM-370",
@@ -1856,10 +1951,11 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": "Done: SO loaded, Live order date, Drawing, two no-BOM tiles, Comments (LO-11), Loaded by (who entered the order, if this X3 gives it). Open: what OS in Shops means; Dave's drawing-revision check needs the production folder path.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30"
+   "jira_updated": "2026-11-30",
+   "sdi_only": false
   },
   {
    "id": "R5-BPC",
@@ -1877,7 +1973,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-BPCDL",
@@ -1895,7 +1992,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-BPS",
@@ -1913,7 +2011,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-BPSC",
@@ -1931,7 +2030,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-ITM",
@@ -1949,7 +2049,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-ITMSUP",
@@ -1967,7 +2068,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-ROU",
@@ -1985,7 +2087,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-YITC",
@@ -2003,7 +2106,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "R5-REGEN",
@@ -2021,7 +2125,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-01",
@@ -2039,7 +2144,8 @@
    "answer": "Existing data will be imported - some clean up will be done in some areas beforehand Our SDI data will be available in the test system from 19.10.26",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-02",
@@ -2057,7 +2163,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-03",
@@ -2075,7 +2182,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-04",
@@ -2093,7 +2201,8 @@
    "answer": "Miscellaneous Stock Receipts. Call on 19.11.26 at 14.48",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-05",
@@ -2111,7 +2220,8 @@
    "answer": "Marc ran through credits to remind us how to do these",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-06",
@@ -2129,7 +2239,8 @@
    "answer": "Raise a standalone invoice - process unclear",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-07",
@@ -2147,7 +2258,8 @@
    "answer": "Stock Enquiries / Product Sites to check allocations / Stock transactions. Call on 19.11.26",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-08",
@@ -2165,7 +2277,8 @@
    "answer": "Update has come out from the business that multiple depts will create project codes. Training to be provided by Acuity",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-09",
@@ -2183,7 +2296,8 @@
    "answer": "Common data - BPs - Customers - Classificatoins Tab - Sales Rep 1 - Arrow to lhs of box to add",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-10",
@@ -2201,7 +2315,8 @@
    "answer": "As per Marc's call - we only need to complete the boxes we have been asked to complete",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-11",
@@ -2219,7 +2334,8 @@
    "answer": "There are 3/4 profiles which come with Sage as standard (based on Acuity best guess). This will be switched on in December to test",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-12",
@@ -2237,7 +2353,8 @@
    "answer": "Have you tested this - if so what happens currently?",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-13",
@@ -2255,7 +2372,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-14",
@@ -2273,7 +2391,8 @@
    "answer": "These will be widgets based on reports James G is currently working on",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-15",
@@ -2291,7 +2410,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-16",
@@ -2309,7 +2429,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-17",
@@ -2327,7 +2448,8 @@
    "answer": "Update payment terms on orders - but how do we know if an invoice has been paid and the order can be released",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-18",
@@ -2345,7 +2467,8 @@
    "answer": "Yes",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-19",
@@ -2363,7 +2486,8 @@
    "answer": "Yes - this will be turned on at the next update",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-20",
@@ -2381,7 +2505,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-21",
@@ -2399,7 +2524,8 @@
    "answer": "We will no longer use \"&\" sign. key account products codes will now be XX-",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-22",
@@ -2417,7 +2543,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-23",
@@ -2435,7 +2562,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-24",
@@ -2453,7 +2581,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-25",
@@ -2471,7 +2600,8 @@
    "answer": "Call on 19.11.26. We can do this a number of ways - ideally want to leave the sales order line on the order and invoice a non-managed product but need to see how that would affect finance",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-26",
@@ -2489,7 +2619,8 @@
    "answer": "Change payment terms",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-27",
@@ -2507,7 +2638,8 @@
    "answer": "James R and Charlotte to decide business process",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-28",
@@ -2525,7 +2657,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-29",
@@ -2543,7 +2676,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-30",
@@ -2561,7 +2695,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-31",
@@ -2579,7 +2714,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-32",
@@ -2597,7 +2733,8 @@
    "answer": "There are fields for product dims, just need a new field for pallet count - Marc to action",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-33",
@@ -2615,7 +2752,8 @@
    "answer": "Can either set up a product or create a standalone credit",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-34",
@@ -2633,7 +2771,8 @@
    "answer": "This will be a finance process - nothing required of CS",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-35",
@@ -2651,7 +2790,8 @@
    "answer": "Jim was unsure and was going to test",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-36",
@@ -2669,7 +2809,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-37",
@@ -2687,7 +2828,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-38",
@@ -2705,7 +2847,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-39",
@@ -2723,7 +2866,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-40",
@@ -2741,7 +2885,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-41",
@@ -2759,7 +2904,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-42",
@@ -2777,7 +2923,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-43",
@@ -2795,7 +2942,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-44",
@@ -2813,7 +2961,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-45",
@@ -2831,7 +2980,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-46",
@@ -2849,7 +2999,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-47",
@@ -2867,7 +3018,8 @@
    "answer": "Common data - BPs - Customers - Classificatoins Tab - Sales Rep 1 - Arrow to lhs of box to add",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-48",
@@ -2885,7 +3037,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-46b",
@@ -2903,7 +3056,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-47b",
@@ -2921,7 +3075,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-48b",
@@ -2939,7 +3094,8 @@
    "answer": "We no longer need to record niminal codes on stock records",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-49",
@@ -2957,7 +3113,8 @@
    "answer": "Marc to pick up so we can record the drarwing number at parent product level",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-50",
@@ -2975,7 +3132,8 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
   },
   {
    "id": "CSQ-51",
@@ -2993,7 +3151,27 @@
    "answer": "",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": ""
+   "jira_updated": "",
+   "sdi_only": false
+  },
+  {
+   "id": "SCRUM-372",
+   "ref": "MIG-B2B",
+   "jira": "SCRUM-372",
+   "parent": "SCRUM-40",
+   "group": "Data migration",
+   "area": "",
+   "title": "Back-to-back flag on products, with their PO price and preferred supplier",
+   "status": "To Do",
+   "priority": "P1",
+   "owner": "SDI",
+   "raised_by": "Ethan (Acuity)",
+   "raised": "01.12.26",
+   "answer": "Candidate list from Access (read-only) for Customer Services to confirm; then the flag, a PO price and the preferred supplier in the load files. Asking Ethan for the X3 field and templates.",
+   "finance_only": false,
+   "sdi_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-01"
   }
  ]
 }

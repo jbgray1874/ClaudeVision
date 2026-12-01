@@ -171,7 +171,7 @@ function render(){const L=shown();$('#cnt').textContent=`${L.length} of ${ITEMS.
   $('#rows').innerHTML=L.map(i=>`<tr data-id="${esc(i.id)}"><td><b>${esc(i.ref||i.id)}</b></td>
     <td class="k">${i.jira?`<a href="${esc((D.jira_url||'')+i.jira)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(i.jira)}</a>`:'<span class="muted">-</span>'}</td>
     <td>${esc(i.group)}${i.area?`<br><span class="muted">${esc(i.area)}</span>`:''}</td>
-    <td class="t">${esc(i.title)}${i.finance_only?' <span class="pill fin">finance only - not in Acuity\'s copy</span>':''}</td>
+    <td class="t">${esc(i.title)}${i.finance_only?' <span class="pill fin">finance only - not in Acuity\'s copy</span>':''}${i.sdi_only?' <span class="pill fin">SDI only - not in Acuity\'s copy</span>':''}</td>
     <td><span class="pill ${stCls(i.status)}">${esc(i.status||'-')}</span></td>
     <td>${i.priority?`<span class="pill ${esc(i.priority.toLowerCase())}">${esc(i.priority)}</span>`:''}</td>
     <td>${esc(i.owner)}</td><td class="x">${esc(i.next_action)}</td><td class="x">${esc((i.answer||'').slice(0,220))}${(i.answer||'').length>220?'…':''}</td>
@@ -187,7 +187,7 @@ async function openItem(id,msg){const i=ITEMS.find(x=>x.id===id);if(!i)return;le
   $('#panel').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px"><div><div class="muted">${esc(i.group)}${i.area?' · '+esc(i.area):''}</div>
     <h3>${esc(i.ref||i.id)}</h3></div><button onclick="closeP()">✕ Close</button></div>
     <p style="margin:6px 0">${esc(i.title)}</p>
-    <p class="muted" style="margin:0">${i.jira?`Jira <a href="${esc((D.jira_url||'')+i.jira)}" target="_blank" rel="noopener">${esc(i.jira)}</a>`:'Not in Jira yet'}${i.raised_by?` · raised by ${esc(i.raised_by)} ${esc(i.raised)}`:''}${i.finance_only?' · <b>finance only</b>: left out of Acuity\'s copy':''}</p>
+    <p class="muted" style="margin:0">${i.jira?`Jira <a href="${esc((D.jira_url||'')+i.jira)}" target="_blank" rel="noopener">${esc(i.jira)}</a>`:'Not in Jira yet'}${i.raised_by?` · raised by ${esc(i.raised_by)} ${esc(i.raised)}`:''}${i.finance_only?' · <b>finance only</b>: left out of Acuity\'s copy':''}${i.sdi_only?' · <b>SDI only</b>: left out of Acuity\'s copy':''}</p>
     <div class="two f"><div><label>Status</label>${sel('status',STATUSES)}</div><div><label>Priority</label>${sel('priority',['P1','P2','P3'])}</div></div>
     <div class="f"><label>Owner</label><input id="e_owner" value="${esc(i.owner)}" placeholder="e.g. SDI - James, Acuity - Marc"></div>
     <div class="f"><label>Next action</label><textarea id="e_next_action">${esc(i.next_action)}</textarea></div>

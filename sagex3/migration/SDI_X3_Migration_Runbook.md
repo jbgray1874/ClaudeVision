@@ -5830,3 +5830,60 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - Finance-only items stay out of both Acuity copies (tested).
   - New file `sdi-intelligence-backend/tracker_export.py`; the installer now copies it.
 - **Deploy for both** (PC window: pull, robocopy; server window: `--apply`, then restart, because `live_orders_routes.py` and `tracker_routes.py` changed).
+
+### 1 Dec – where things stand, and the full regeneration for this week's runs
+
+- **Rachael's seven WO Suggestions points (LO-12, SCRUM-370):**
+
+  | Her point | State |
+  |---|---|
+  | Date the order was loaded | Done: **SO loaded** column |
+  | Initials of who loaded it | **Built 1 Dec (commit ba386656): "Loaded by"** on the page, "SO Loaded By" in the workbook. X3's creation user is tried as an optional field (its GraphQL name isn't confirmed; each likely spelling is tried once, and one X3 doesn't know is left out). If the column stays blank after a Regenerate, the field name needs finding on the server |
+  | "Suggested start" → "Live order date" | Done |
+  | Drawing number | Done |
+  | Comments ("don't raise") | Built 30 Nov (LO-11) |
+  | OS symbol in Shops | **Question for Rachael:** what OS marks in the Access report (work sent to a subcontractor?). Sage X3's work-centre list has no outsourced centre, so there's nothing to show yet |
+  | Dashboard said no lines without BOM / route | Fixed: two tiles |
+
+  - Comments and Loaded by need the deploy (pull, robocopy, `--apply`, restart), then a Regenerate.
+- **Tracker:**
+  - SCRUM-335 (load an estimate into X3 from the portal) and SCRUM-339 (raising POs from the tool) are now **SDI only**. Like the finance items, they're left out of Acuity's copies, because the portal's direct loading isn't raised with Acuity (James).
+  - New item **SCRUM-372 MIG-B2B** (Ethan, 1 Dec), the back-to-back flag on products:
+    - the flag itself, a default PO price (price list) and the preferred supplier (ITMBPS);
+    - Customer Services may need to provide the list;
+    - plan: a read-only candidate list from Access for Selina to confirm.
+  - 160 items.
+  - The email to Simon, Lee, Rachael, Dave, Tim and Selina (cc Marc) is drafted. Send it after the deploy, with the Acuity Excel and web page exported from the live portal.
+- **Commercial Invoices (REP-27) and Daily Sales (REP-26)** both wait on the same thing: the **read-only SQL connection** on the server.
+  - The steps:
+    1. pyodbc in the server's Python;
+    2. its ODBC driver list;
+    3. `--sql-connection` from the clipboard (Trusted_Connection, ApplicationIntent=ReadOnly).
+  - The service account also needs read access to SDILive.
+  - Commercial Invoices also needs the Access report's query (`find_commercial_invoice_query.sql`, James in SSMS).
+- **Full regeneration for this week's runs** (Ethan's chaser, 1 Dec):
+  - **James, in SSMS on SDILive, in this order** (Results To File, tab-delimited, whole output):
+    1. `sql/add_new_accounts_to_xref.sql` and `sql/views_v2.sql`. These change only SDI's own `migration` tables and views.
+    2. `rebuild/sql/extract_accounts.sql`;
+    3. `rebuild/sql/extract_products.sql`;
+    4. `sql/product_suppliers_v4.sql`;
+    5. `rebuild/sql/extract_routes.sql`;
+    6. `rebuild/sql/extract_transactions.sql` (after step 1 has committed);
+    7. `sql/branch_addresses.sql`.
+  - **Upload them with the Run 5 files that were loaded:** YA004BPC, YA004BPCDL, YA004BPS, YA004BPSC, ZSDIITM and YITC. Also say the big supermarket account's X3 code(s).
+  - **Claude then runs:**
+    - `rebuild/run.py` (products with the PHANT S copies, BOMs, routes, costs, product-suppliers);
+    - `scripts/run_transactions.py`;
+    - `scripts/apply_run5_customer_fixes.py`;
+    - `scripts/renumber_branch_addresses.py`.
+  - Each of Run 5's 197 refused product-supplier rows will be checked against the new product file:
+    - a PHANT's rows go to its S code;
+    - CARRIAGE (155 rows), CLOTHING, SUBMETAL and the others will be looked at one by one (not a product in the file, or a category that takes no supplier).
+  - **Still needed from others:**
+    - Finance: the FR / ES VAT and SIRET, and the BAL500 / LKW500 IBANs.
+    - Ethan:
+      - the ZSDIROU2 error's details;
+      - the PT county;
+      - the cost year for production;
+      - whether PHANT transactions move to the S codes;
+      - the back-to-back field and templates.

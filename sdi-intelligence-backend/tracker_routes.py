@@ -230,7 +230,7 @@ def export(x_sdi_key: str = Header(default=""), audience: str = "acuity", format
     _check_key(x_sdi_key)
     doc, its = _merged()
     if audience != "sdi":
-        its = [i for i in its if not i.get("finance_only")]
+        its = [i for i in its if not (i.get("finance_only") or i.get("sdi_only"))]   # sdi_only: 1 Dec
     import tracker_export as tx                                # 30 Nov: the presentable copies
     its.sort(key=lambda i: (tx.group_key(i["group"]), i.get("ref") or i["id"]))
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M")

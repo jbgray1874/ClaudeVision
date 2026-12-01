@@ -39,6 +39,9 @@ GROUP_BY_REF = [("REP", "Reports"), ("LO", "Live Orders"), ("INT-X3-06", "Live O
                 ("MIG", "Data migration"), ("INT-X3", "Integrations")]
 FINANCE_ONLY = {"SCRUM-275": "REP-22 Rebate report (finance only)",
                 "SCRUM-277": "REP-23 Partnership rebate tracking (finance only)"}
+# SDI's own items, left out of Acuity's copy like the finance ones (1 Dec, James: the portal's direct loading into
+# Sage X3 isn't raised with Acuity)
+SDI_ONLY = {"SCRUM-335", "SCRUM-339"}
 # Customer names never go in git or to Acuity. The patterns live in a PRIVATE file (not in git): --names
 # <file.json>, a list of [regex, replacement]. Without it the build stops, so titles are never written unscrubbed.
 NAMES = []
@@ -91,7 +94,8 @@ def from_jira(rows):
         ref, title = split_ref(FINANCE_ONLY.get(key, summary))
         out.append(dict(id=key, ref=ref, jira=key, parent=parent or "", group=group_of(key, parent, ref),
                         area="", title=clean(title), status=r.get("status") or "", priority="", owner="",
-                        raised_by="", raised="", answer="", finance_only=fin, kind="Jira item",
+                        raised_by="", raised="", answer="", finance_only=fin, sdi_only=key in SDI_ONLY,
+                        kind="Jira item",
                         jira_updated=(r.get("updated") or "")[:10]))
     return out
 
