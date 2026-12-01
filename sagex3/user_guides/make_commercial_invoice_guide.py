@@ -50,16 +50,17 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <section class="card"><h2><span class="n">1</span> Type the pick notes</h2>
 <ul><li>One per line, or separated by commas.</li><li>A range: <b>40015360-40015365</b> (up to 500 at once).</li>
 <li>Press <b>Find the lines</b>. Each pick note shows as a chip: <b>green</b> = found, <b>red</b> = not found.</li></ul>
-<div class="where">One Access pick note can already hold several sales orders. This screen puts <b>several pick notes</b> on one invoice, e.g. everything on one lorry.</div>
+<div class="where">You choose which pick notes go on the invoice; there's no limit to how they're grouped. Each pick note keeps its own lines and sales order.</div>
 {fig("1_picks.png", "One pick note and a range: 5 pick notes found, 9 lines.", "Pick notes typed and found")}
 </section>
 <section class="card"><h2><span class="n">2</span> Fill the shipment details</h2>
 <ul><li><b>Invoice no</b>: the first pick note, unless you type another.</li>
 <li><b>Collection date</b>, <b>Raised by</b>, <b>Number of pallets</b> and <b>Pallet weight</b> (25 kg each by default). The gross weight is the lines' weight plus pallets × pallet weight, as in Access (e.g. 6,127 kg + 33 × 25 kg = 6,952 kg).</li>
-<li><b>Shipped by</b>, <b>Incoterms</b> (DDP by default), <b>EORI</b>, <b>Materials used</b> (from the parts once Access is connected), <b>Reason for sale</b>.</li>
+<li><b>Shipped by</b>, <b>Incoterms</b> (DDP by default), <b>EORI</b> and <b>Reason for sale</b> (Point of Sale Goods by default).</li>
+<li><b>Materials used</b> fills itself in from the parts (metal, joinery, acrylic), as on the Access invoice. You don't need to type it.</li>
 <li><b>Delivery</b> and <b>invoice addresses</b> come from the order. <b>Consignee</b> starts as SDI. All three can be changed.</li>
 <li><b>Customs statement and bank details</b>: printed at the foot (e.g. the Regime 40 statement and the clearance agent).</li></ul>
-<div class="where">The EORI, shipped by, Incoterms, materials, reason and statement are <b>remembered for each customer</b>, so the next invoice for that customer starts with them filled in.</div>
+<div class="where">The EORI, shipped by, Incoterms, reason and statement are <b>remembered for each customer</b>, so the next invoice for that customer starts with them filled in.</div>
 {fig("2_shipment.png", "Shipment details filled in (sample values).", "Shipment details form")}
 </section>
 <section class="card"><h2><span class="n">3</span> Check the lines</h2>
@@ -96,15 +97,13 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <p>The same places as the Access commercial invoice:</p>
 <ul><li><b>Weight per unit, commodity code and country of origin</b>: the part record.</li>
 <li><b>Unit value</b>: the price on the sales order line.</li>
-<li><b>Materials used</b> (metal, joinery, acrylic): from the parts' flags. With Demo it's typed; once the screen reads Access it is filled in from the parts.</li>
+<li><b>Materials used</b> (metal, joinery, acrylic): from the parts' Metal / Joinery / Acrylic ticks, filled in for you.</li>
 <li><b>CPC code</b> 10 00 001 and <b>25 kg</b> per pallet, as on the Access invoice. Both can be changed.</li></ul>
 <p class="muted">So if a weight, commodity code or origin is missing, it's missing on the part record in Access, and that's the place to fix it for next time.</p></section>
 <section class="card q"><h2>Questions for you</h2>
-<p>Only you can answer these, because they're about putting <b>several pick notes</b> on one invoice, which Access can't do today:</p>
-<ol><li><b>How many pick notes</b> typically go on one invoice, and what ties them together (one lorry, one collection, one customer)?</li>
-<li><b>The same part on two pick notes:</b> keep two lines (as now), or add them into one line?</li>
-<li><b>Invoice number:</b> is the first pick note number right when there are several? After go-live, Sage X3 numbers its deliveries differently. Which number should the invoice carry then?</li>
-<li><b>Statement and bank details at the foot:</b> do they change by customer, or by destination country (e.g. a different clearance agent)?</li>
+<p>Three things to confirm, because Access can only take one pick note today:</p>
+<ol><li><b>Invoice number:</b> is the first pick note number right when there are several? After go-live, Sage X3 numbers its deliveries differently. Which number should the invoice carry then?</li>
+<li><b>Statement and bank details at the foot:</b> are they the same on every invoice, or do they change by customer or destination country (e.g. a different clearance agent)?</li>
 <li><b>One customer per invoice:</b> right? Can one invoice cover several delivery addresses?</li></ol>
 </section>
 </main>

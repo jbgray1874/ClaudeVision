@@ -97,7 +97,7 @@ tr.sum td{font-weight:800;background:var(--soft)}
         <div><label for="shipped_by">Shipped by</label><input id="shipped_by" list="sbl"><datalist id="sbl"></datalist></div>
         <div><label for="incoterms">Incoterms</label><select id="incoterms"></select></div>
         <div><label for="eori">EORI</label><input id="eori"></div>
-        <div><label for="materials">Materials used</label><input id="materials"></div>
+        <div><label for="materials">Materials used <span class="muted">(from the parts)</span></label><input id="materials"></div>
       </div>
       <div class="f3">
         <div><label for="delivery_address">Delivery address</label><textarea id="delivery_address" rows="5"></textarea></div>
@@ -157,8 +157,11 @@ $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='
     L=d.lines.map(l=>({...l,use:true}));FOUND=d.found;chips();
     $('#findmsg').innerHTML=`<p class="${d.missing.length?'err':'ok'}">${d.found.length} of ${d.picks.length} pick notes found, ${L.length} lines${d.missing.length?` - not found: ${d.missing.slice(0,12).join(', ')}${d.missing.length>12?'…':''}`:''}.</p>`;
     const f=L[0]||{};if(f.delivery_address)$('#delivery_address').value=f.delivery_address;if(f.invoice_address)$('#invoice_address').value=f.invoice_address;
-    const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','materials','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
-    if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, materials, reason and statement - check them.</p>`;
+    const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
+    if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, reason and statement - check them.</p>`;
+    // Materials used: worked out from the parts' Metal / Joinery / Acrylic flags, as Access does (1 Dec) - not typed
+    const MAT=['METAL','JOINERY','ACRYLIC'],mats=MAT.filter(m=>L.some(l=>String(l.materials||'').toUpperCase().includes(m)));
+    if(mats.length)$('#materials').value=mats.join(', ');
     render()}catch(e){$('#findmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}finally{$('#find').disabled=false}};
 function header(){const h={};for(const k of HDR)h[k]=$('#'+k).value;h.picks=PICKS;return h}
 function used(){return L.filter(l=>l.use)}

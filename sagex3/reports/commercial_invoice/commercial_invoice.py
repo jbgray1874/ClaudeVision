@@ -25,7 +25,8 @@ Where the lines come from (--source):
   demo     made-up lines, for trying the screen.
 
 Private settings (C:\\ProgramData\\SDI\\commercial_invoice.json, not in git): the customs statement / bank lines and,
-per customer, the last EORI, shipped by, Incoterms, materials, reason for sale and statement used - so the next
+per customer, the last EORI, shipped by, Incoterms, reason for sale and statement used (materials come from the parts,
+as in Access: 1 Dec) - so the next
 invoice for that customer starts with them.
 
     python commercial_invoice.py lines --picks "40015356, 40015360-40015365" [--source access|x3|demo]
@@ -90,7 +91,7 @@ def remember(customer, used):
     """Keep what this customer's invoice used, so the next one starts with it (private file)."""
     s = settings()
     c = s.setdefault("customers", {}).setdefault(customer or "?", {})
-    for k in ("eori", "shipped_by", "incoterms", "materials", "reason", "statement"):
+    for k in ("eori", "shipped_by", "incoterms", "reason", "statement"):   # materials: from the parts (1 Dec)
         if used.get(k) is not None:
             c[k] = used[k]
     for k in ("shipped_by", "raised_by"):
@@ -103,7 +104,16 @@ def remember(customer, used):
 
 # ------------------------------------------------------------------ where the lines come from
 FIELDS = ["pick", "so", "customer_po", "part", "description", "commodity", "cpc", "origin", "qty", "weight_per",
-          "currency", "unit_value", "customer", "customer_name", "delivery_address", "invoice_address", "pick_date"]
+          "currency", "unit_value", "customer", "customer_name", "delivery_address", "invoice_address", "pick_date",
+          "materials"]
+MATERIALS = ("METAL", "JOINERY", "ACRYLIC")
+
+
+def materials_of(lines):
+    """'Materials Used' as Access works it out (1 Dec, UDEF_COMMERCIAL_INVOICE): from each part's Metal / Joinery /
+    Acrylic flags - not typed. The lines' own materials, in that order, e.g. 'METAL, ACRYLIC'."""
+    seen = {m for l in lines for m in MATERIALS if m in str(l.get("materials") or "").upper()}
+    return ", ".join(m for m in MATERIALS if m in seen)
 
 
 def lines_demo(picks):
@@ -115,6 +125,7 @@ def lines_demo(picks):
             out.append(dict(pick=p, so=str(so), customer_po=f"PO{4800000 + p % 9973}", part=f"DEMO-{100 + k}",
                             description=f"Demo display unit {k + 1}", commodity="9403991090", cpc="",
                             origin="UNITED KINGDOM" if k else "CHINA", qty=10 * (k + 1), weight_per=7.5 + k,
+                            materials=MATERIALS[k % 3],
                             currency="EUR", unit_value=88.0 + 10 * k, customer="DEMO100", customer_name="Demo Customer GmbH",
                             delivery_address="Demo Customer GmbH\nc/o Demo Logistics\nDemostrasse 1\n12345 Demostadt\nGermany",
                             invoice_address="Demo Customer GmbH\nInvoice Street 2\n12345 Demostadt\nGermany",
@@ -208,7 +219,7 @@ def make(inp, lines):
         "delivery_address": inp.get("delivery_address") or (dels[0] if dels else ""),
         "invoice_address": inp.get("invoice_address") or first.get("invoice_address") or "",
         "consignee": inp.get("consignee") or s["consignee"],
-        "incoterms": inp.get("incoterms") or s["incoterms"], "materials": inp.get("materials") or s["materials"],
+        "incoterms": inp.get("incoterms") or s["incoterms"], "materials": inp.get("materials") or materials_of(lines) or s["materials"],
         "reason": inp.get("reason") or s["reason"], "eori": inp.get("eori", ""),
         "statement": inp.get("statement") if inp.get("statement") is not None else s["statement"],
         "lines": out_lines, "total_qty": tot_q, "total_value": tot_v,

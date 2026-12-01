@@ -5971,3 +5971,22 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - one customer, and several delivery addresses.
   - The guide is updated with a "Where the details come from" section.
   - **Planned with the Access query:** "Materials used" filled from the parts' flags, as Access does.
+- **1 Dec, 13:40 – James's answers, and Access's report options** (screenshots of "Report Options – Commercial invoice").
+  - Access takes **six options only**:
+    - from pick note number (one, "Equal to", no range);
+    - no of pallets, shipped by (e.g. a carrier for one customer), raised by, EORI, Incoterms (DDP).
+  - **Not typed in Access:**
+    - **Materials used** is worked out from the parts' Metal / Joinery / Acrylic flags, as the view shows.
+    - "Reason for sale" (Point of Sale Goods) and the footer are fixed on the report.
+  - **Answers:**
+    - Lee chooses which pick notes go on an invoice, with no rule to build;
+    - each pick note is independent, with its own sales order, so the **lines stay per pick note**.
+  - **Changed (commercial_invoice.py and the page):**
+    - "Materials used" fills itself from the lines' parts (METAL, JOINERY, ACRYLIC), and is no longer remembered per customer;
+    - Demo lines carry a material, so it shows when testing.
+    - Tested: Find fills it, and it reaches the invoice.
+  - **Lee's questions now 3:**
+    - the invoice number with several picks, and after go-live;
+    - whether the footer is the same on every invoice or changes by customer / destination;
+    - one customer per invoice, and several delivery addresses.
+  - Guide rebuilt. **Deploy before Lee tests:** pull and robocopy (commercial_invoice.py); `--apply` (the page); restart (the module is loaded at start).
