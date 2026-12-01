@@ -338,7 +338,7 @@
   views.am = async el => {
     await loadPeople();
     const chosen = store.get("m2f_am");
-    el.innerHTML = `<h1>My forecast and projects</h1><p class="sub">An AM's forecast, what moved since the last freeze, and their live projects. Ownership comes from the account owners set in Settings, or an AM named on the project.</p>
+    el.innerHTML = `<h1>My forecast and projects</h1><p class="sub">An AM's forecast, what moved since the last freeze, and their live projects. A project's AM is the one named on it; where none is named, it's the account's owner set in Settings.</p>
       <div class="row" style="margin-bottom:16px"><span class="muted">AM</span>${personPicker("amPick", "am", chosen)}<a class="btn ghost small" data-go="settings">Set account owners</a></div><div id="amBody"></div>`;
     $("amPick").onchange = () => { store.set("m2f_am", $("amPick").value); renderAm(); };
     renderAm();

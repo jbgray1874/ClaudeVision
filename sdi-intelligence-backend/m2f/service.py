@@ -689,13 +689,16 @@ class Workspace:
         return [self._person(n, aliases) for n in names if norm(n) not in {"tbc", "na", "n/a"}]
 
     def am_of(self, project: dict, a: dict) -> str | None:
+        """The AM named on the project wins; the account's owner (or its group's) fills in where none is."""
         if project["pid"] in a["project_am"]:
             return a["project_am"][project["pid"]]
+        raw = project.get("am_raw")
+        if raw and norm(str(raw)) not in {"tbc", "na", "n/a"}:
+            return self._person(str(raw), a["alias"])
         for account in (project["account"], project.get("parent")):
             if account and account in a["account_am"]:
                 return a["account_am"][account]
-        raw = project.get("am_raw")
-        return self._person(str(raw), a["alias"]) if raw and norm(str(raw)) not in {"tbc", "na"} else None
+        return None
 
     def project_rows(self, include_hidden: bool = True) -> list[dict]:
         a = self.assignments()
@@ -943,7 +946,7 @@ class Workspace:
             net = sum((Decimal(c["after"]) - Decimal(c["before"]) for c in changes), ZERO)
             movements.append({
                 "pid": pid, "project": project, "account": account, "changes": changes, "net": money(net),
-                "summary": describe(changes), "removed_from_tracker": p is None,
+                "summary": describe(changes, self.status_labels()), "removed_from_tracker": p is None,
                 "am": self.am_of(p, a) if p else None, "pms": self.pms_of(p, a["alias"]) if p else [],
                 "reason": notes.get(pid, {}).get("reason"), "next_action": notes.get(pid, {}).get("next_action"),
                 "owner": notes.get(pid, {}).get("owner"),
@@ -1292,7 +1295,7 @@ def _num(v):
         return v
 
 
-def describe(changes: list[dict]) -> str:
+def describe(changes: list[dict], labels: dict | None = None) -> str:
     """Plain words for one project's movement since the freeze."""
     deltas = [(c, Decimal(c["after"]) - Decimal(c["before"])) for c in changes]
     moved = [(c, d) for c, d in deltas if d]
@@ -1308,7 +1311,8 @@ def describe(changes: list[dict]) -> str:
         elif d:
             parts.append(f"{c['label']} {'up' if d > 0 else 'down'} £{abs(d):,.0f}")
         elif c["status_before"] != c["status_after"]:
-            parts.append(f"{c['label']} {c['status_before'] or 'Unclassified'} to {c['status_after'] or 'Unclassified'}")
+            name = lambda st: (labels or {}).get(st or UNCLASSIFIED, st or UNCLASSIFIED)
+            parts.append(f"{c['label']} {name(c['status_before'])} to {name(c['status_after'])}")
     return "; ".join(parts)
 
 

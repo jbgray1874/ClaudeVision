@@ -245,7 +245,7 @@
         "am",
         "owners"
       ],
-      "a": "Account owners haven't been set yet. An admin or the account director sets them in Settings and data under Account owners."
+      "a": "No project names that AM and no account owners are set for them yet. Pick the AM on each project (Edit details), or set account owners in Settings and data under Accounts and owners."
     },
     {
       "id": "set-owner",

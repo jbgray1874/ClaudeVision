@@ -678,3 +678,28 @@ def test_status_names_and_team_come_from_the_definition(tracker, tmp_path, monke
     c.put(f"{W}/projects/{pid}/forecast", json={"period": "2027-02", "amount": 75, "status": "Awaiting PO"})
     assert c.get(f"{W}/dashboard?asof=2027-01").json()["cards"]["next_month"]["by_status"]["Awaiting PO"] == "75.00"
     m2f_routes.set_platform(None)
+
+
+def test_the_am_named_on_a_project_wins_over_the_account_owner(client):
+    _adopt(client)
+    client.put(f"{W}/assignments", json={"kind": "account_am", "subject": "Boots UK", "person": "Selina"})
+    pid = _pid(client, "Alpha display")
+    assert client.get(f"{W}/projects/{pid}").json()["am"] == "Selina"         # from the account
+    client.patch(f"{W}/projects/{pid}", json={"am": "Izzie"})
+    assert client.get(f"{W}/projects/{pid}").json()["am"] == "Izzie"          # named on the project
+    assert pid in {p["pid"] for p in client.get(f"{W}/am/Izzie").json()["projects"]}
+
+
+def test_weekly_review_uses_the_workspaces_status_names(tracker, tmp_path, monkeypatch):
+    _signed_in(monkeypatch)
+    write_workspace(tmp_path / "ws", workspace_definition(
+        tracker, statuses={"order": ["Invoiced", "Confirmed", "TBC", "Risk"], "risk": ["Risk"],
+                           "labels": {"Confirmed": "PO received", "Risk": "Delivery Risk"}}))
+    c = _app(tmp_path / "ws", tmp_path / "data")
+    freeze = c.post(f"{W}/freezes", json={"label": "Week 1"}).json()
+    c.post(f"{W}/adopt", json={"confirm": True})
+    pid = next(p["pid"] for p in c.get(f"{W}/projects").json()["projects"] if p["name"] == "Alpha display")
+    c.put(f"{W}/projects/{pid}/forecast", json={"period": "2026-10", "amount": 100, "status": "Confirmed"})
+    alpha = next(m for m in c.get(f"{W}/review/{freeze['id']}").json()["movements"] if m["pid"] == pid)
+    assert alpha["summary"] == "Oct 2026 Delivery Risk to PO received"
+    m2f_routes.set_platform(None)
