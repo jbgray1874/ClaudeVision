@@ -462,16 +462,55 @@ def _date(v):
         return None
 
 
-def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGNED"):
-    """The tabs from a day's X3 pull (the Live Orders exports). Open sales order lines and purchase order lines are
-    pulled today; invoice and delivery lines need their X3 data sets added (see the README) - until then those tabs
-    are empty and say so. register: legacy numbers {(kind, x3 number): access number}. reps: customer -> label."""
+def _true(v, default=False):
+    """X3's yes / no as GraphQL gives it (true / false), or as a CSV gives it back."""
+    if v in (None, ""):
+        return default
+    if isinstance(v, bool):
+        return v
+    return str(v).strip().lower() in ("true", "yes", "y", "1")
+
+
+def _sign(h):
+    """-1 for a credit note, else 1 - X3 keeps credit note amounts positive with a debit / credit marker."""
+    v = h.get("debitOrCredit")
+    try:
+        return -1 if float(v) < 0 else 1
+    except (TypeError, ValueError):
+        pass
+    t = f"{v or ''} {h.get('category') or ''}".lower()
+    return -1 if "credit" in t else 1
+
+
+def _rate(h, doc, company):
+    """The document's rate to company currency (GBP): its company-currency total over its own total."""
+    d, c = num(h.get(doc)), num(h.get(company))
+    return c / d if d and c else 1.0
+
+
+def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGNED", year=None):
+    """The tabs from Sage X3's pulls (the Live Orders exports, read-only). Each data set comes from the newest day that
+    has it: open sales order and purchase order lines from Live Orders' pull; invoice and delivery lines (1 Dec) from
+    the pull the Build makes. register: legacy numbers {(kind, x3 number): access number}. reps: customer -> label.
+    year: the reporting year - the Invoiced tab holds that year, as the spreadsheet's query does."""
     from importlib import util
     sp = util.spec_from_file_location("x3_source", HERE.parent.parent / "production" / "live_orders" / "x3_source.py")
     xs = util.module_from_spec(sp)
     sp.loader.exec_module(xs)
     register, reps, notes = register or {}, reps or {}, []
-    rows = lambda name: xs.read_rows(xs.find(day, name)) if xs.find(day, name) else None
+    days = sorted((d for d in day.parent.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name)),
+                  reverse=True) if day.parent.exists() else [day]
+    used = {}
+
+    def rows(name):
+        for d in ([day] if name in ("so_lines", "po_lines") else days):
+            f = xs.find(d, name)
+            if f:
+                used[name] = d.name
+                return xs.read_rows(f)
+        return None
+    label = lambda cus: reps.get(str(cus or "").split("|")[0].upper(), default_label)
+    year = year or report_month(dt.date.today())[0]
     data = {t: [] for t in TABS}
     so = rows("so_lines")
     if so is None:
@@ -485,7 +524,7 @@ def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGN
         num_ = _first(r, "salesOrder.id", "salesOrder._id")
         data["OS Orders"].append({
             "Sales Year": d.year if d else None, "Sales Month": d.month if d else None,
-            "Account Manager": reps.get(str(cus or "").split("|")[0].upper(), default_label), "Cus Code": cus,
+            "Account Manager": label(cus), "Cus Code": cus,
             "Customer Name": "",
             "OS Value": round(bal * num(r.get("grossPrice")), 2), "SO Number": num_, "Order Qty": ordered,
             "Assigned": "", "Curr": _first(r, "salesOrder.currency.code", "currency.code"),
@@ -508,9 +547,68 @@ def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGN
             "POR_FORN_PRICE": num(r.get("grossPrice")), "POR_UOO_QTY_DELIVERED": rc,
             "Delivery Status": "Fully Received" if rc == o else "Part Delivered" if rc > 0 else "Outstanding",
             "Access PO Number": register.get(("PO", str(pnum)), "")})
-    for name, tab in (("sales_invoice_lines", "Invoiced"), ("delivery_lines", "DNI")):
-        if rows(name) is None:
-            notes.append(f"{tab}: X3 data set '{name}' not pulled yet - tab empty (README: 'X3 data still to add')")
+    # Invoiced (1 Dec): sales invoice lines of the reporting year, net of tax, in GBP, credit notes negative
+    heads = {str(_first(h, "id", "_id")): h for h in rows("sales_invoices") or []}
+    il = rows("sales_invoice_lines")
+    if il is None:
+        notes.append("Invoiced: no sales invoice lines pulled from Sage X3 yet - tab empty")
+    for r in il or []:
+        no = _first(r, "salesInvoice.id", "salesInvoice._id")
+        h = heads.get(str(no), {})
+        d = _date(r.get("invoiceDate") or h.get("invoiceDate") or h.get("accountingDate"))
+        if not d or d.year != year:
+            continue
+        amount = num(r.get("lineAmountExcludingTax")) or num(r.get("quantityInSalesUnitInvoiced")) * num(r.get("netPrice"))
+        cus = _first(h, "soldToCustomer._id", "billToCustomer._id") or r.get("billToCustomer._id")
+        so = _first(r, "salesOrder.id", "salesOrder._id")
+        data["Invoiced"].append({
+            "Period": d.month, "Account Manager": label(cus), "Cus Code": cus, "Customer Name": "",
+            "NET Value": round(_sign(h) * amount * _rate(h, "totalAmountExcludingTax",
+                                                         "totalAmountExcludingTaxInCompanyCurrency"), 2),
+            "Type": _first(h, "invoiceType.code", "category") or "", "Inv No": no, "Part Code": r.get("product.code"),
+            "SO Number": so, "Order No": h.get("customerSourceDocument") or "", "Date": d,
+            "Access Inv No": register.get(("INV", str(no)), ""), "Access SO Number": register.get(("SO", str(so)), "")})
+    if il is not None and not heads:
+        notes.append("Invoiced: no invoice headers pulled - credit notes can't be told apart and values stay in the "
+                     "invoice's own currency")
+    # DNI (1 Dec): validated delivery lines not yet invoiced, at the line's net price, in GBP
+    dh = {str(_first(h, "id", "_id")): h for h in rows("deliveries") or []}
+    dl = rows("delivery_lines")
+    if dl is None:
+        notes.append("DNI: no delivery lines pulled from Sage X3 yet - tab empty")
+    not_valid = 0
+    for r in dl or []:
+        no = _first(r, "salesDelivery.id", "salesDelivery._id")
+        h = dh.get(str(no), {})
+        if h and not _true(h.get("isValidated"), default=True):
+            not_valid += 1                               # not validated: not yet out of stock, so not delivered
+            continue
+        deliv = num(r.get("quantityInSalesUnitDelivered"))
+        invd = num(r.get("quantityInStockUnitInvoiced")) / (num(r.get("salesUnitToStockUnitConversionFactor")) or 1)
+        if _true(h.get("isInvoiced")) and not invd:
+            invd = deliv
+        bal = round(deliv - invd, 6)
+        if bal <= 0:
+            continue
+        d = _date(r.get("shipmentDate") or h.get("shipmentDate"))
+        cus = r.get("soldToCustomer._id") or h.get("soldToCustomer._id")
+        so = _first(r, "salesOrder.id", "salesOrder._id")
+        data["DNI"].append({
+            "Del Year": d.year if d else None, "Del Month": d.month if d else None, "Account Manager": label(cus),
+            "Cus Code": cus, "Customer Name": "",
+            "OS Value": round(bal * num(r.get("netPrice")) * _rate(h, "linesAmountExcludingTax",
+                                                                     "linesAmountExcludingTaxInCompanyCurrency"), 2),
+            "SO Number": so, "PO No": "", "Proc Code": "", "Part Code": r.get("product.code"), "Order Qty": "",
+            "Qty Delivered": deliv, "Qty Invoiced": invd, "Balance": bal,
+            "Description": r.get("productDescriptionInUserLanguage"), "Project code": r.get("project.id") or "",
+            "Customer Date": "", "OS Curr": h.get("currency.code") or "", "Del Status": "DNI",
+            "Access SO Number": register.get(("SO", str(so)), "")})
+    if not_valid:
+        notes.append(f"DNI: {not_valid} delivery line{'s' if not_valid != 1 else ''} not validated in Sage X3 yet - "
+                     f"left out (not yet out of stock)")
+    for n, d in sorted(used.items()):
+        if n not in ("so_lines", "po_lines") and d != day.name:
+            notes.append(f"{n} from the X3 pull of {d}")
     return data, notes
 
 
@@ -650,6 +748,27 @@ def x3_day(env):
     return days[0] if days else None
 
 
+PULL_SETS = ["sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines"]
+
+
+def pull_sales(env):
+    """Pull Sage X3's sales invoices and deliveries for the environment, read-only (x3_api.py pull), into today's
+    exports folder - the Build does this first. Returns notes; a failed pull never stops the build."""
+    import subprocess
+    api = HERE.parent.parent / "integration" / "x3_api" / "x3_api.py"
+    try:
+        r = subprocess.run([sys.executable, str(api), "pull", *PULL_SETS, "--env", env], capture_output=True,
+                           text=True, timeout=1200, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    except subprocess.TimeoutExpired:
+        return ["Sage X3 pull of invoices and deliveries took over 20 minutes - stopped; the newest earlier pull is used"]
+    got = [ln.strip() for ln in r.stdout.splitlines() if any(ln.startswith(n + ":") for n in PULL_SETS)]
+    bad = [g for g in got if "FAILED" in g]
+    if r.returncode and not got:
+        return ["Sage X3 pull of invoices and deliveries didn't run: " + (r.stderr or r.stdout).strip()[-300:]]
+    return [f"Sage X3 pull: {g}" for g in got if "optional fields" not in g] if bad else \
+           ["Sage X3 pulled just now: " + "; ".join(g.split(" (")[0] for g in got)]
+
+
 def status(conf_path=None, register=None):
     """What the portal page shows before anything is run: counts only, never a figure."""
     p = Path(conf_path) if conf_path else CONFIG
@@ -693,6 +812,7 @@ def main(argv=None):
     x.add_argument("--out", required=True)
     x.add_argument("--register", help="legacy_numbers.csv (Access -> X3 numbers)")
     x.add_argument("--config")
+    x.add_argument("--pull", action="store_true", help="first pull Sage X3's invoices and deliveries (read-only)")
     st = sp.add_parser("status", help="settings, connections and the register - counts only")
     st.add_argument("--config")
     st.add_argument("--register")
@@ -747,6 +867,7 @@ def main(argv=None):
     out = Path(a_.out)
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     conf = load_conf(a_.config)
+    pulled = pull_sales(a_.env) if a_.pull else []
     day = Path(a_.exports) if a_.exports else x3_day(a_.env)
     if not day or not day.exists():
         msg = f"No X3 pull with sales order lines for {ENV_LABEL[a_.env]} yet - run Live Orders' Regenerate first"
@@ -758,6 +879,7 @@ def main(argv=None):
     data, notes = read_x3(day, read_register(a_.register or os.environ.get("LEGACY_NUMBERS")), reps,
                           conf.get("x3_default_label", "OTHER - UNASSIGNED"))
     notes.insert(0, f"X3 pull of {day.name}")
+    notes[1:1] = pulled
     if reps == {}:
         notes.append("no report lines for X3 customers yet: add the account manager mapping (MIG-AM) on the page; "
                      "until then every X3 customer counts as unassigned")

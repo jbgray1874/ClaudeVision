@@ -1768,7 +1768,7 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "Rebuilt as code on Sage X3 only (1 Dec), like Live Orders: reads We are SDI / SDI Mig, never Access. Rules checked against Finance's spreadsheet to the penny (160 of 160). Report lines from the account manager mapping (SCRUM-373) until X3 holds them. Open orders and PO lines built; invoices and deliveries next (X3 data names from the schema search).",
+   "answer": "Rebuilt as code on Sage X3 only (1 Dec), like Live Orders: reads We are SDI / SDI Mig, never Access. Rules checked against Finance's spreadsheet to the penny (160 of 160). Open orders, PO lines, invoices (Invoiced) and delivered-not-invoiced (DNI) all from Sage X3; every tab exports to Excel. Report lines from the account manager mapping (SCRUM-373) until X3 holds them.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-01",
@@ -1777,7 +1777,7 @@
    "guide": "-",
    "coverage": "Partly",
    "tools": "Daily Sales in the portal (Finance passcode): Sage X3 only, Summary, months ahead, closed months, data tabs, old Access numbers",
-   "gap": "X3 invoice and delivery lines (schema search); report lines on the X3 customer (Acuity: rep / statistical group)",
+   "gap": "Customer names on the tabs (X3 customer fields); report lines on the X3 customer (sales rep / statistical group); Charlotte's OK",
    "sdi_only": false
   },
   {

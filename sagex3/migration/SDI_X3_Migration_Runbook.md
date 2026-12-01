@@ -6169,3 +6169,30 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - **Account managers:** `x3MasterData.customerSalesReps` and `customerStatisticalGroups`. So X3's customer carries both the sales rep and the statistical groups (report line) – the answer to the "which field" question, to confirm with Acuity. Invoices and deliveries carry them too (`salesInvoiceHeaderSalesReps`, `salesDeliverySalesReps` …).
   - **New read-only command:** `x3_api.py fields <nodes> [--out file]` lists a node's field names from the saved schema. No data, no call to X3. Next: James runs it for these nodes; then the data sets (fields named, never guessed) are added to the pull.
   - **The 16:09 `--apply` again re-copied the Live Orders and Estimate files, `app.py`'s mounts and the menu.** Something replaced them between 14:49 and 16:09 too. It is recurring: find what is copying files into `C:\ClaudeVision\sdi-intelligence-backend` on the server.
+- **1 Dec, ~16:25 – Daily Sales: Invoiced and DNI from Sage X3; export to a spreadsheet** (James: "she will also need to export to a s/sheet").
+  - **Field names** come from `x3_api.py fields` on We are SDI (`C:\SDI_X3\x3_fields.txt`). None are guessed.
+  - **New X3 data sets (read-only), pulled on request, not by Live Orders:**
+    - `sales_invoices`, `sales_invoice_lines`, `deliveries`, `delivery_lines`;
+    - for Commercial Invoices next: `pick_tickets`, `pick_ticket_lines`;
+    - `customer_reps`, `customer_stat_groups`.
+    - `load_datasets` now adds data sets defined in the code to an existing `api_datasets.json`.
+  - **Build** first pulls invoices and deliveries for the environment (`daily_sales.py x3 --pull`). A failed pull never stops the build; it's noted. Each data set comes from the newest day that has it.
+  - **Invoiced:**
+    - sales invoice lines of the reporting year, net of tax, in GBP (the invoice's company-currency total over its own total);
+    - credit notes negative (debitOrCredit / category);
+    - Type = the invoice type; Order No = the customer's document.
+  - **DNI:**
+    - validated delivery lines with quantity delivered minus invoiced (stock units over the conversion factor), at the net price, in GBP;
+    - deliveries not validated are left out and counted in a note.
+  - **Tested on made-up pulls:**
+    - EUR invoice 600 / 400 → £516 / £344;
+    - credit note −£50;
+    - last year's invoice left out;
+    - DNI £172; one unvalidated delivery and one invoiced delivery left out;
+    - Summary invoiced £810.
+  - **Export:** "⬇ Excel" on each data tab saves every row matching the search, with real dates, as its own workbook (`GET /report/{name}/rows.xlsx`). "⬇ Download workbook" still gives the whole report.
+  - **For Charlotte (found in testing):** in the spreadsheet, the FMCG line's DNI column counts only "ACCOUNTS-ANDY/IZZIE", not "FMCG ACCOUNT - OTHER", although its Loaded and Invoiced columns count both. It looks like a slip; the rebuild follows the spreadsheet until she says.
+  - **Still to do:**
+    - customer names on the tabs (the X3 customer node: `fields x3MasterData.customer`);
+    - who is the account manager in X3 (`customer_reps` / `customer_stat_groups`, once loaded);
+    - a check against a real credit note in We are SDI.

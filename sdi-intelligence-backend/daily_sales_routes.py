@@ -34,6 +34,7 @@ Endpoints (X-SDI-Key on all but the page and the architecture page, which hold n
     GET  /api/daily-sales/report/{name}       F  one report's figures (its JSON)
     GET  /api/daily-sales/report/{name}/file  F  the workbook
     GET  /api/daily-sales/report/{name}/rows?tab=&q=    F  a data tab, searched on the server
+    GET  /api/daily-sales/report/{name}/rows.xlsx?tab=&q=   F  the same rows (all that match) as a spreadsheet
     GET  /api/daily-sales/find?number=        F  Access <-> X3 document number (the legacy-number register)
 
 .env (written by add_live_orders_to_portal.py; all optional except the passcode):
@@ -273,11 +274,11 @@ async def build(source: str, x_sdi_key: str | None = Header(default=None),
     if source not in SOURCES:
         raise HTTPException(status_code=400, detail="source is uat (We are SDI) or mig (SDI Mig) - Sage X3 only")
     RUNS.mkdir(parents=True, exist_ok=True)
-    args = ["--json", "x3", "--env", source, "--out", str(RUNS)]
+    args = ["--json", "x3", "--env", source, "--out", str(RUNS), "--pull"]   # invoices + deliveries first (1 Dec)
     if not _build_lock.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Another report is being built - try again in a minute")
     try:
-        res = await asyncio.to_thread(_run, args, 900)
+        res = await asyncio.to_thread(_run, args, 1500)
     finally:
         _build_lock.release()
     if not res.get("ok"):
@@ -330,7 +331,7 @@ def report_file(name: str, x_sdi_key: str | None = Header(default=None),
 TABS = ("OS Orders", "Invoiced", "DNI", "POR_TBL")
 
 
-def _rows(x, tab, q, limit):
+def _rows(x, tab, q, limit, raw=False):
     """One tab of a report: its heading and the rows holding q (any cell, no case), up to limit."""
     from openpyxl import load_workbook
     wb = load_workbook(x, read_only=True, data_only=True)
@@ -342,9 +343,10 @@ def _rows(x, tab, q, limit):
         for r in it:
             if not r or all(v in (None, "") for v in r):
                 continue
-            vals = [v.strftime("%d/%m/%Y") if isinstance(v, (dt.date, dt.datetime)) else v for v in r]
+            vals = list(r) if raw else [v.strftime("%d/%m/%Y") if isinstance(v, (dt.date, dt.datetime)) else v for v in r]
             if qs:
-                text = " ".join("" if v is None else str(v) for v in vals).lower()
+                text = " ".join("" if v is None else (v.strftime("%d/%m/%Y") if isinstance(v, (dt.date, dt.datetime))
+                                                      else str(v)) for v in vals).lower()
                 if not all(w in text for w in qs):
                     continue
             n += 1
@@ -367,6 +369,51 @@ async def report_rows(name: str, tab: str, q: str = "", limit: int = 300, x_sdi_
     if not x.exists():
         raise HTTPException(status_code=404, detail="The workbook isn't there any more")
     return await asyncio.to_thread(_rows, x, tab, q[:80], max(10, min(limit, 2000)))
+
+
+def _rows_xlsx(x, tab, q):
+    """Every row of a tab holding q, as its own workbook (1 Dec, James: "she will also need to export to a s/sheet")."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    r = _rows(x, tab, q, 1_000_000, raw=True)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = tab[:31]
+    ws.append(r["head"])
+    for i in range(1, len(r["head"]) + 1):
+        c = ws.cell(1, i)
+        c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F3864")
+        ws.column_dimensions[get_column_letter(i)].width = max(10, min(40, len(str(r["head"][i - 1])) + 4))
+    for row in r["rows"]:
+        ws.append(row)
+        for c in ws[ws.max_row]:
+            if isinstance(c.value, (dt.date, dt.datetime)):
+                c.number_format = "dd/mm/yyyy"
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue(), r["matched"]
+
+
+@router.get("/report/{name}/rows.xlsx")
+async def report_rows_xlsx(name: str, tab: str, q: str = "", x_sdi_key: str | None = Header(default=None),
+                           x_sdi_finance: str | None = Header(default=None)):
+    """A data tab's rows holding every word of q (all of them, not just the first 300) as an Excel file."""
+    from fastapi.responses import Response
+    _check(x_sdi_key, x_sdi_finance)
+    if tab not in TABS:
+        raise HTTPException(status_code=400, detail="tab is OS Orders, Invoiced, DNI or POR_TBL")
+    _, x = _report_paths(name)
+    if not x.exists():
+        raise HTTPException(status_code=404, detail="The workbook isn't there any more")
+    body, n = await asyncio.to_thread(_rows_xlsx, x, tab, q[:80])
+    fn = f"{name}_{tab.replace(' ', '_')}" + (f"_{re.sub(r'[^A-Za-z0-9]+', '-', q)[:30]}" if q else "") + ".xlsx"
+    return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{fn}"', "X-Rows": str(n),
+                             "Cache-Control": "no-store"})
 
 
 @router.get("/find")

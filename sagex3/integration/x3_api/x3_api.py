@@ -470,6 +470,16 @@ NODES = {
     "boms":          ["x3ManufacturingData", "manufacturingBomLine"],
     "routes":        ["x3Manufacturing", "routingOperation"],
     "work_centres":  ["x3ManufacturingData", "workCenter"],
+    # 1 Dec (schema + fields on We are SDI): Daily Sales' Invoiced and DNI tabs, Commercial Invoices' pick tickets,
+    # and the customer's sales reps / statistical groups (the account manager and report line in X3)
+    "sales_invoices":       ["x3Sales", "salesInvoice"],
+    "sales_invoice_lines":  ["x3Sales", "salesInvoiceLine"],
+    "deliveries":           ["x3Sales", "salesDelivery"],
+    "delivery_lines":       ["x3Sales", "salesDeliveryLine"],
+    "pick_tickets":         ["x3Stock", "pickTicket"],
+    "pick_ticket_lines":    ["x3Stock", "pickTicketLine"],
+    "customer_reps":        ["x3MasterData", "customerSalesReps"],
+    "customer_stat_groups": ["x3MasterData", "customerStatisticalGroups"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "stock", "so_lines", "po_lines", "products", "boms", "routes"}
 # Only the fields Live Orders uses (x3_columns.json) - asking for all 159-182 fields with their linked records
@@ -500,7 +510,32 @@ LEAN = {
     "routes":        "product { code } site { code } routing { _id } operationNumber alternateIndex mainWorkCenter { code } "
                      "operationDescription setupTime runTime rate baseQuantity managementUnit runTimeType",
     "work_centres":  "code description manufacturingSite { code } workCenterGroup { code }",
+    # 1 Dec: only names `fields` listed on We are SDI (x3_fields.txt) - none guessed
+    "sales_invoices":       "id invoiceType { code } category debitOrCredit status invoiceDate accountingDate "
+                            "currency { code } soldToCustomer { _id } billToCustomer { _id } totalAmountExcludingTax "
+                            "totalAmountExcludingTaxInCompanyCurrency salesSite { code } customerSourceDocument",
+    "sales_invoice_lines":  "salesInvoice { id } lineNumber salesOrder { id } salesOrderLineNumber salesDelivery { id } "
+                            "billToCustomer { _id } product { code } productDescriptionInUserLanguage salesRep1 { name } "
+                            "quantityInSalesUnitInvoiced netPrice lineAmountExcludingTax invoiceDate lineType project { id }",
+    "deliveries":           "id shipmentDate deliveryDate soldToCustomer { _id } currency { code } isInvoiced isValidated "
+                            "salesInvoice { id } linesAmountExcludingTax linesAmountExcludingTaxInCompanyCurrency "
+                            "salesOrder { id } shippingSite { code }",
+    "delivery_lines":       "salesDelivery { id } lineNumber salesOrder { id } salesOrderLineNumber soldToCustomer { _id } "
+                            "product { code } productDescriptionInUserLanguage shipmentDate quantityInSalesUnitDelivered "
+                            "quantityInStockUnitInvoiced salesUnitToStockUnitConversionFactor netPrice salesRep1 { name } "
+                            "project { id } lineType",
+    "pick_tickets":         "id stockSite { code } pickListNumber salesDelivery deliveryType { code } soldToCustomer { code } "
+                            "shipToCustomerAddress { _id } shipmentDate deliveryDate pickTicketStatus isPacked "
+                            "numberOfPackages grossWeight netWeight weightUnit { code }",
+    "pick_ticket_lines":    "pickTicket pickTicketLine sourcePickTicketType sourcePickTicket sourcePickTicketLine lineType "
+                            "product { code } productDescription quantityInStockUnit stockUnit { code } allocatedQuantity "
+                            "canceledLine",
+    "customer_reps":        "code denormalizedIndex salesRep { _id name }",
+    "customer_stat_groups": "code denormalizedIndex value { code description }",
 }
+# Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
+ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
+              "pick_ticket_lines", "customer_reps", "customer_stat_groups"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order
@@ -741,9 +776,13 @@ def write_rows(rows, path):
 def load_datasets():
     """api_datasets.json if there (written by  draft , may be edited); otherwise the Live Orders data sets straight from
     NODES / LEAN above - so a fresh copy of the repo (e.g. on the portal server, 20 Nov) can pull without a draft."""
+    code = {n: {"path": NODES[n], "fields": LEAN[n], "filter": "", "enabled": n in LIVE_ORDERS} for n in NODES if n in LEAN}
     if DATASETS.exists():
-        return json.loads(DATASETS.read_text())
-    return {n: {"path": NODES[n], "fields": LEAN[n], "filter": "", "enabled": n in LIVE_ORDERS} for n in NODES if n in LEAN}
+        sets = json.loads(DATASETS.read_text())
+        for n, d in code.items():                    # 1 Dec: data sets added in the code since the file was drafted
+            sets.setdefault(n, d)                    # (not enabled: pulled only when asked for by name)
+        return sets
+    return code
 
 
 def pull(a):

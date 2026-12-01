@@ -125,7 +125,7 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
   <h3>Where the data comes from</h3>
   <table><tr><th>What</th><th>Where it comes from</th></tr>
     <tr><td>OS Orders, POR_TBL</td><td>Sage X3's newest pull for We are SDI or SDI Mig (the one Live Orders makes): open sales order lines and purchase order lines. Read-only.</td></tr>
-    <tr><td>Invoiced, DNI</td><td>Sage X3's invoice and delivery lines - <b>being added next</b> (read-only, as Live Orders). Until then those tabs are empty and the report says so.</td></tr>
+    <tr><td>Invoiced, DNI</td><td>Sage X3's sales invoice lines (this year, net of tax, in pounds, credit notes as minus) and its validated delivery lines not yet invoiced. <b>Build</b> pulls them from Sage X3 first (read-only), so they are as of that moment.</td></tr>
     <tr><td>Report lines (account managers)</td><td>Each Sage X3 customer's line, from the account manager mapping - until Sage X3 holds the sales rep and report line on the customer itself.</td></tr>
     <tr><td>Forecast, rebates, budget, closed months</td><td>Finance's own figures, taken from the spreadsheet into the private settings.</td></tr>
     <tr><td>Old Access numbers</td><td>The register built from the migration files after the go-live load. It doesn't read Access.</td></tr></table>
@@ -146,7 +146,7 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
   <h3>Month end - automatic</h3>
   <p>In the spreadsheet, someone had to copy each closed month and paste it as values into the history before the first working day of the next month. Here every build keeps that month's figures, so <b>a closed month freezes itself</b> and appears under <b>Past months</b>. We are SDI and SDI Mig each keep their own months, so they never mix.</p>
   <h3>The data tabs</h3>
-  <p><b>OS Orders</b>, <b>Invoiced</b>, <b>DNI</b> and <b>POR_TBL</b> have the spreadsheet's own columns. Type in the search box - a customer, an order, invoice or part number, several words - and the server looks through the whole tab (Invoiced runs to 13,000+ rows); the first 300 matches are shown with the full count. On a Sage X3 report each tab also shows the <b>old Access number</b> beside X3's.</p>
+  <p><b>OS Orders</b>, <b>Invoiced</b>, <b>DNI</b> and <b>POR_TBL</b> have the spreadsheet's own columns. Type in the search box - a customer, an order, invoice or part number, several words - and the server looks through the whole tab (Invoiced runs to 13,000+ rows); the first 300 matches are shown with the full count. <b>⬇ Excel</b> saves every row that matches (all of them) as a spreadsheet, and <b>⬇ Download workbook</b> saves the whole report - Summary, months ahead, closed months and the four tabs. On a Sage X3 report each tab also shows the <b>old Access number</b> beside X3's.</p>
   <h3>Access numbers</h3>
   <p>Sage X3 gives every migrated open sales order, purchase order and works order a <b>new number</b>. Open customer and supplier invoices keep the number loaded. To keep the old numbers usable: (1) straight after the go-live load a <b>register</b> pairs each Access document with its new X3 number, from the migration's own files (nothing reads Access); (2) every Sage X3 report shows the old number beside X3's; (3) the <b>Access numbers</b> tab looks a number up either way. Until the register is built the lookup says so.</p>
   <h3>Things for Finance to confirm</h3>
@@ -154,7 +154,7 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
     <li>The year 2026 is typed into two of the spreadsheet's queries; here it is a setting.</li>
     <li>Anything delivered in Access but not invoiced by cut-over has no delivery in Sage X3 to invoice from. The DNI tab is that list.</li></ul>
   <h3>Questions</h3>
-  <p><b>Why do the figures differ from my spreadsheet?</b> In test, Sage X3 holds the migrated open orders plus whatever testers have entered, and its invoices are not read yet. Compare like with like: open orders against OS Orders.<br>
+  <p><b>Why do the figures differ from my spreadsheet?</b> In test, Sage X3 holds the migrated open orders plus whatever testers have entered - and only the invoices and deliveries made in the test system, because history isn't migrated. Compare like with like: open orders against OS Orders.<br>
   <b>Why is a report line 0?</b> Sage X3 has no "Account Manager" label. Each customer's line comes from the account manager mapping; until it is added, every Sage X3 customer counts as unassigned. The Status box shows how many customers have a line.<br>
   <b>Where are the reports kept?</b> On the portal server, with the dropped-in spreadsheets, behind the passcode - not on a shared drive, because of the rebates.</p>
   <h3>Setting it up (James, on the server)</h3>
@@ -310,14 +310,21 @@ function render(){const j=R,v=$('#view');if(!j)return;
         .catch(e=>{if(!guard(e))$('#numres').innerHTML=`<p class="err">${esc(e.message)}</p>`})};
     $('#numgo').onclick=go;$('#numq').addEventListener('keydown',e=>{if(e.key==='Enter')go()});return}
   // a data tab, searched on the server
-  const T=tab;v.innerHTML=`<div class="bar"><input id="tq" placeholder="Search ${esc(T)} - a customer, order, invoice or part number; several words narrow it"><button class="y" id="tgo">Search</button><span id="tcount" class="muted"></span></div><div id="trows"><p><span class="spin"></span> Reading…</p></div>`;
+  const T=tab;v.innerHTML=`<div class="bar"><input id="tq" placeholder="Search ${esc(T)} - a customer, order, invoice or part number; several words narrow it"><button class="y" id="tgo">Search</button><button id="txl" title="Every row that matches the search (all of them) as a spreadsheet">⬇ Excel</button><span id="tcount" class="muted"></span></div><div id="trows"><p><span class="spin"></span> Reading…</p></div>`;
   const load=()=>{const q=$('#tq').value.trim();$('#tcount').innerHTML='<span class="spin"></span>';
     api(`/report/${encodeURIComponent(R.name)}/rows?tab=${encodeURIComponent(T)}&q=${encodeURIComponent(q)}&limit=300`).then(r=>{if(tab!==T)return;
       $('#tcount').textContent=`${r.matched.toLocaleString('en-GB')} row${r.matched==1?'':'s'}${q?' match':''}${r.matched>r.shown?` - the first ${r.shown} shown`:''}`;
       const num=r.head.map((h,i)=>r.rows.length&&r.rows.every(x=>x[i]===''||typeof x[i]==='number'));
       $('#trows').innerHTML=r.rows.length?`<div class="tbl"><table><tr>${r.head.map((h,i)=>`<th${num[i]?' class="n"':''}>${esc(h)}</th>`).join('')}</tr>${r.rows.map(x=>tr(x.map((c,i)=>td(typeof c==='number'?(Math.abs(c)>=1000||!Number.isInteger(c)?c.toLocaleString('en-GB',{maximumFractionDigits:2}):c):esc(c),num[i])))).join('')}</table></div>`:'<p class="muted">Nothing matches.</p>'})
       .catch(e=>{if(!guard(e))$('#trows').innerHTML=`<p class="err">${esc(e.message)}</p>`})};
-  $('#tgo').onclick=load;$('#tq').addEventListener('keydown',e=>{if(e.key==='Enter')load()});load()}
+  $('#tgo').onclick=load;$('#tq').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
+  // the rows that match (all of them) as a spreadsheet (1 Dec)
+  $('#txl').onclick=()=>{const q=$('#tq').value.trim(),b=$('#txl');b.disabled=true;
+    fetch(`${API}/report/${encodeURIComponent(R.name)}/rows.xlsx?tab=${encodeURIComponent(T)}&q=${encodeURIComponent(q)}`,{headers:HD()})
+      .then(r=>{if(!r.ok)throw new Error('error '+r.status);return r.blob()}).then(bl=>{const a=document.createElement('a');a.href=URL.createObjectURL(bl);
+        a.download=`${R.name}_${T.replace(/ /g,'_')}${q?'_'+q.replace(/[^A-Za-z0-9]+/g,'-').slice(0,30):''}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)})
+      .catch(e=>alert(e.message)).finally(()=>{b.disabled=false})};
+  load()}
 $('#view').addEventListener('click',e=>{const t=e.target.closest('tr.hist');if(!t||!R)return;const k=t.dataset.k,h=(R.history||{})[k];
   const open=!t.classList.contains('open');$$('#view tr.hist').forEach(x=>x.classList.remove('open'));
   $('#histlines').innerHTML=open&&h?`<h2 style="margin:12px 0 6px">${esc(h.label||monthName(k))}</h2>`+sumTable({rows:h.rows||[],total:h.total||{}}):'';if(open)t.classList.add('open')});
