@@ -8,18 +8,22 @@ One commercial invoice for several sales orders / pick notes - typed one by one 
 The work is done by sagex3/reports/commercial_invoice/commercial_invoice.py (CI_HOME), imported here. It reads Sage X3
 read-only, as Live Orders does (being set up), or made-up demo lines. It never reads Access SupplyChain: today's Access
 invoice was studied (access_reference/) only to rebuild the same process on Sage X3.
-Invoices made are kept in CI_RUNS (json + Excel); the customs statement and each customer's last EORI / shipped by /
-Incoterms are kept in the private settings file (CI_SETTINGS, C:\\ProgramData\\SDI\\commercial_invoice.json).
-Nothing here writes to Sage X3.
+Invoices made are kept on the server (CI_RUNS: data, Excel, printable page, PDF) and on K: (CI_SHARE =
+K:\\Logistics\\Commercial Invoices: PDF, Excel, data and a running list; Test\\ until go-live) - ci_store.py (1 Dec).
+The customs statement and each customer's last EORI / shipped by / Incoterms are kept in the private settings file
+(CI_SETTINGS, C:\\ProgramData\\SDI\\commercial_invoice.json). Nothing here writes to Sage X3 or Access.
 
 Endpoints (X-SDI-Key on all but the page):
     GET  /api/commercial-invoice/page
-    GET  /api/commercial-invoice/settings          lists, defaults, which sources are set up
+    GET  /api/commercial-invoice/settings          lists, defaults, which sources are set up, where invoices are saved
+    GET  /api/commercial-invoice/storage           can the server save to K: (and make PDFs)
     POST /api/commercial-invoice/lines             {picks: "40015356, 40015360-40015365", source}
-    POST /api/commercial-invoice/make              {header..., lines: [...]}: save the invoice (json + Excel)
-    GET  /api/commercial-invoice/invoices          every invoice made, newest first
+    POST /api/commercial-invoice/doc               {invoice}: the invoice layout (one layout for screen, PDF, print)
+    POST /api/commercial-invoice/make              {header..., source, lines: [...]}: make and keep the invoice
+    GET  /api/commercial-invoice/invoices          past invoices: ?q= &frm= &to= (YYYY-MM-DD) &kind=real|test &offset= &limit=
     GET  /api/commercial-invoice/invoice/{name}    one invoice
     GET  /api/commercial-invoice/invoice/{name}/file   its Excel
+    GET  /api/commercial-invoice/invoice/{name}/pdf    its PDF (made now if it's missing)
 """
 import datetime as dt
 import importlib.util
@@ -41,6 +45,7 @@ RUNS = Path(os.getenv("CI_RUNS", str(Path.home() / "SDI_X3_runs" / "commercial_i
 PAGE = Path(os.getenv("CI_PAGE", str(Path(__file__).with_name("commercial_invoice_page.html"))))
 NAME = re.compile(r"^Commercial_invoice_[A-Za-z0-9-]*_\d{4}-\d\d-\d\d_\d{6}$")
 _lock = threading.Lock()
+_index_cache = {}                                          # past invoices: path -> (mtime, summary)
 
 
 def _check_key(key):
@@ -54,6 +59,17 @@ def _ci():
     if not f.exists():
         raise HTTPException(status_code=500, detail=f"commercial_invoice.py not found in {HOME} (CI_HOME)")
     spec = importlib.util.spec_from_file_location("commercial_invoice", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _store():
+    """Where invoices are kept and the past-invoices search (ci_store.py), loaded fresh like the builder."""
+    f = HOME / "ci_store.py"
+    if not f.exists():
+        raise HTTPException(status_code=500, detail=f"ci_store.py not found in {HOME} (CI_HOME)")
+    spec = importlib.util.spec_from_file_location("ci_store", f)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -73,7 +89,23 @@ def settings(x_sdi_key: str = Header(default="")):
     s = ci.settings()
     return {"incoterms": ci.INCOTERMS, "shipped_by": s["shipped_by"], "raised_by": s["raised_by"],
             "defaults": {k: s[k] for k in ("consignee", "pallet_kg", "cpc", "incoterms", "materials", "reason", "statement")},
-            "sources": {"x3": False, "demo": True}}           # 1 Dec: Sage X3 (as Live Orders) - not Access
+            "sources": {"x3": False, "demo": True},           # 1 Dec: Sage X3 (as Live Orders) - not Access
+            "share_user": _store().SHARE_USER}
+
+
+@router.get("/storage")
+def storage(x_sdi_key: str = Header(default="")):
+    _check_key(x_sdi_key)
+    return _store().status()
+
+
+@router.post("/doc")
+async def doc(request: Request, x_sdi_key: str = Header(default="")):
+    _check_key(x_sdi_key)
+    inv = await request.json()
+    if not isinstance(inv, dict):
+        raise HTTPException(status_code=400, detail="Send the invoice")
+    return {"html": _store().doc_html(inv)}
 
 
 @router.post("/lines")
@@ -113,32 +145,28 @@ async def make(request: Request, x_sdi_key: str = Header(default="")):
     inv = ci.make(b, b["lines"])
     if inv["stop"]:
         raise HTTPException(status_code=400, detail="; ".join(c[1] for c in inv["checks"] if c[0] == "STOP"))
+    inv["source"] = str(b.get("source") or "demo")[:10]   # demo / x3 (test) - "live" only after go-live
+    store = _store()
     with _lock:
-        RUNS.mkdir(parents=True, exist_ok=True)
         stem = f"Commercial_invoice_{re.sub(r'[^A-Za-z0-9-]', '', inv['invoice_no']) or 'draft'}_{dt.datetime.now():%Y-%m-%d_%H%M%S}"
-        (RUNS / f"{stem}.json").write_text(json.dumps(inv, indent=1, default=str), encoding="utf-8")
-        ci.write_xlsx(inv, RUNS / f"{stem}.xlsx")
+        saved = store.save(inv, stem, ci, RUNS)             # server copy, PDF, then K: and the running list
         try:
             ci.remember(inv["customer"], b)
         except OSError:
             pass                                            # the settings file is a convenience, not the invoice
-    return {"ok": True, "name": stem, "invoice": inv}
+    return {"ok": True, "name": stem, "invoice": inv, "saved": saved, "html": store.doc_html(inv)}
 
 
 @router.get("/invoices")
-def invoices(x_sdi_key: str = Header(default="")):
+def invoices(q: str = "", frm: str = "", to: str = "", kind: str = "", offset: int = 0, limit: int = 50,
+             x_sdi_key: str = Header(default="")):
+    """Past invoices, newest first: every word of q must match (invoice no, pick note, sales order, customer,
+    customer PO, part, raised by, shipped by); frm / to are dates made (YYYY-MM-DD); kind real / test / all."""
     _check_key(x_sdi_key)
-    out = []
-    for f in sorted(RUNS.glob("Commercial_invoice_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:300]:
-        try:
-            inv = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        out.append({"name": f.stem, "invoice_no": inv.get("invoice_no"), "made": inv.get("made"),
-                    "customer": inv.get("customer_name") or inv.get("customer"), "picks": inv.get("picks", []),
-                    "sales_orders": inv.get("sales_orders", []), "lines": len(inv.get("lines", [])),
-                    "total_value": inv.get("total_value", {}), "raised_by": inv.get("raised_by")})
-    return {"invoices": out}
+    for d in (frm, to):
+        if d and not re.fullmatch(r"\d{4}-\d\d-\d\d", d):
+            raise HTTPException(status_code=400, detail="Dates are YYYY-MM-DD")
+    return _store().search(q[:200], frm, to, kind, offset, limit, RUNS, _index_cache)
 
 
 def _file(name, ext):
@@ -162,3 +190,17 @@ def invoice_file(name: str, x_sdi_key: str = Header(default="")):
     f = _file(name, "xlsx")
     return FileResponse(f, filename=f.name, headers={"Cache-Control": "no-store"},
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.get("/invoice/{name}/pdf")
+def invoice_pdf(name: str, x_sdi_key: str = Header(default="")):
+    _check_key(x_sdi_key)
+    j = _file(name, "json")
+    pdf = j.with_suffix(".pdf")
+    if not pdf.exists():                                    # made before 1 Dec, or Edge failed then: try now
+        with _lock:
+            notes = _store()._local_files(RUNS, name, _ci(), json.loads(j.read_text(encoding="utf-8")))
+        if not pdf.exists():
+            raise HTTPException(status_code=404, detail="The server couldn't make the PDF (" + "; ".join(notes) +
+                                "). Open the invoice and use Print / save as PDF instead.")
+    return FileResponse(pdf, filename=pdf.name, media_type="application/pdf", headers={"Cache-Control": "no-store"})

@@ -24,11 +24,25 @@ orders / pick notes**. Access SupplyChain's report takes one pick note only.
      - stop: more than one customer, or no lines;
      - warn: several delivery addresses, mixed currencies, missing customs data, no EORI.
 4. **Preview / print:** the invoice in the Access layout, laid out better. **Print / save as PDF** gives A4 landscape.
-5. **Make the invoice:** it's kept with an Excel copy and listed under "Invoices made", where it can be opened and
-   printed again.
+5. **Make the invoice:** it's saved as a PDF, an Excel copy and its data in **K:\Logistics\Commercial Invoices** (below).
+6. **Past invoices:** search every invoice made (invoice, pick note, sales order, customer, customer PO, part; dates
+   made; real / test), open one to reprint it, or download its PDF or Excel.
 
 The gross weight is the lines' weight plus pallets × pallet weight. The 21 Sep Access sample: 6,127 kg + 33 × 25 kg =
 6,952 kg.
+
+## Where invoices are kept (1 Dec)
+
+James: "K:\Logistics\Commercial Invoices - set it up". `ci_store.py` keeps each invoice twice:
+
+| Where | What |
+|---|---|
+| **K:\Logistics\Commercial Invoices** (`CI_SHARE`, the network path `\\sdi-dc01\shareddata$\Shared\Logistics\Commercial Invoices`; services don't see K:) | Each invoice's **PDF**, **Excel** and data (.json). `Test\` holds everything made before go-live (Demo, SDI Mig, We are SDI); from go-live, real invoices go in a folder per year. A running list, `Commercial invoices list.xlsx` (`... - test.xlsx` in `Test\`), is rebuilt with every invoice made. |
+| The server (`CI_RUNS`) | The same, plus the printable page (.html). The portal lists and searches these, so Past invoices is quick and works even if K: is down. |
+
+- **The PDF** is made on the server from the same layout as the preview (`ci_store.doc_html`: one layout for screen, PDF and print), with Microsoft Edge in headless mode. It uses its own temporary profile, and only that one process is ever stopped. If Edge is missing or fails, the invoice is still made, the printable page goes to K: instead, and the page says so.
+- **If K: can't be reached**, the invoice is kept on the server and the page says so. The next invoice made copies anything missing (20 at a time). `python ci_store.py sync` copies all of them; `python ci_store.py status` checks K: and Edge.
+- **Access SupplyChain** isn't touched. Whether Access itself keeps anything when it prints a commercial invoice: `access_reference/check_access_saves_invoice.sql` (read-only; names and counts only).
 
 ## Where the lines come from
 
@@ -49,10 +63,12 @@ The gross weight is the lines' weight plus pallets × pallet weight. The 21 Sep 
 | File | What |
 |---|---|
 | `commercial_invoice.py` | Pick-note parsing (numbers and ranges, at most 500), the sources, the invoice (totals, checks), the Excel |
+| `ci_store.py` | Where invoices are kept (server + K:), the PDF, the running list, the Past invoices search |
 | `commercial_invoice_page.html` | The screen (copied into the portal by `add_live_orders_to_portal.py`) |
 | `sdi-intelligence-backend/commercial_invoice_routes.py` | `/api/commercial-invoice` (portal key) |
 | `access_reference/` | Reference only: how today's Access invoice is built (read-only queries and findings) |
-| Server: `CI_RUNS` | The invoices made (json + Excel) |
+| Server: `CI_RUNS` | The invoices made (json, Excel, printable page, PDF), and `shared.json` (which are on K:) |
+| `K:\Logistics\Commercial Invoices` (`CI_SHARE`) | The team's copy: PDF, Excel, data; `Test\` until go-live; the running list |
 | Server: `CI_SETTINGS` (`C:\ProgramData\SDI\commercial_invoice.json`) | **Private, not in git:** the statement / bank lines, and each customer's last EORI and shipment details |
 
 Nothing here writes to Access or Sage X3.

@@ -284,7 +284,10 @@ def plan(target, runs, opts):
             "TRACKER_RUNS": str(Path.home() / "SDI_X3_runs" / "tracker"),
             "CI_HOME": str(REPO / "sagex3" / "reports" / "commercial_invoice"),     # Commercial Invoices (30 Nov)
             "CI_RUNS": str(Path.home() / "SDI_X3_runs" / "commercial_invoice"),
-            "CI_SETTINGS": r"C:\ProgramData\SDI\commercial_invoice.json"}
+            "CI_SETTINGS": r"C:\ProgramData\SDI\commercial_invoice.json",
+            # 1 Dec: invoices also saved to K:\Logistics\Commercial Invoices (network path: services don't see K:)
+            "CI_SHARE": r"\\sdi-dc01\shareddata$\Shared\Logistics\Commercial Invoices",
+            "CI_SHARE_USER": r"K:\Logistics\Commercial Invoices"}
     bad = [m for m in re.finditer(r"(?m)^LIVE_ORDERS_ROUTES=(.*)$", e)   # a route file that isn't there (e.g. a
            if not Path(m.group(1).strip().strip('"')).is_file()]            # placeholder pasted): comment it out
     if bad:

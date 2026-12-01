@@ -30,7 +30,7 @@ per customer, the last EORI, shipped by, Incoterms, reason for sale and statemen
 as in Access: 1 Dec) - so the next
 invoice for that customer starts with them.
 
-    python commercial_invoice.py lines --picks "40015356, 40015360-40015365" [--source access|x3|demo]
+    python commercial_invoice.py lines --picks "40015356, 40015360-40015365" [--source x3|demo]
     python commercial_invoice.py make --input invoice.json --out <folder>      (the portal sends this)
 """
 import argparse
@@ -323,7 +323,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     a1 = sub.add_parser("lines")
     a1.add_argument("--picks", required=True)
-    a1.add_argument("--source", default="access", choices=("access", "x3", "demo"))
+    a1.add_argument("--source", default="x3", choices=("x3", "demo"))
     a2 = sub.add_parser("make")
     a2.add_argument("--input", required=True, help="JSON: {header..., lines: [...]}")
     a2.add_argument("--out", required=True)

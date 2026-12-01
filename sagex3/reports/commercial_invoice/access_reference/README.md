@@ -27,4 +27,5 @@ What they showed (1 Dec 2026):
 | `find_commercial_invoice_query.sql` | The report's view and the fields it uses |
 | `check_pick_fields.sql`, `check_pick_rule.sql`, `check_pick_rule2.sql` | Where pick notes live, the quantity, the price, the "From" rule, the address fields |
 | `find_pick_number.sql` | Not needed in the end |
+| `check_access_saves_invoice.sql` | Whether Access keeps anything when it prints a commercial invoice: the report's source (a view stores nothing), any table with columns like EORI / pallets / shipped by / raised by / Incoterms, and when such tables were last written. Names and counts only. Best run just after Lee prints one. |
 | `commercial_invoice_access.sql`, `commercial_invoice_open_picks.sql` | The same logic written out as queries, as a precise record of the rules to rebuild on Sage X3 |

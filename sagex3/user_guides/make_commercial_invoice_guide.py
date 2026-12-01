@@ -1,7 +1,7 @@
 """Makes Commercial_Invoices_how_to.html: Lee's step-by-step guide to the portal's Commercial Invoices screen, with the
 screenshots built in (made on a test copy with the screen's Demo lines - no real customer, part or price).
 
-    python make_commercial_invoice_guide.py <folder with 0_page_top.png .. 5_invoices_made.png> <out.html>
+    python make_commercial_invoice_guide.py <folder with 0_page_top.png .. 4_preview.png, 5_past_invoices.png> <out.html>
 """
 import base64
 import html
@@ -42,11 +42,11 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <p class="sub">Today's Access commercial invoice, rebuilt on Sage X3, with several pick notes on one invoice. A step-by-step guide for testing. 1 December 2026.</p></div></header>
 <main class="w">
 <section class="card"><h2>Where it stands</h2>
-<div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen, with <b>Demo</b> (made-up) lines: pick notes, shipment details, checks, print / PDF, Excel, invoices made.</div>
+<div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen, with <b>Demo</b> (made-up) lines: pick notes, shipment details, checks, print / PDF, Excel, and past invoices saved in K:\Logistics\Commercial Invoices.</div>
 <div class="next"><span class="t">Next</span>Real pick tickets and deliveries from <b>We are SDI</b>, the Sage X3 test system, read the same way Live Orders and Estimating use it.</div>
 <div class="later"><span class="t">From go-live (4 January)</span>Your commercial invoices made from live Sage X3, with several pick notes on one invoice.</div></div>
 <p style="margin:10px 0 0"><b>Nothing changes for you yet:</b> keep making commercial invoices in Access as normal until the end of the year. This screen is for testing only and has no link to Access.</p>
-<p class="muted" style="margin:6px 0 0">The screen reads Sage X3 and never changes it. It only writes the invoice and its Excel copy. It works the way today's Access commercial invoice does, so nothing about the invoice itself should feel new.</p></section>
+<p class="muted" style="margin:6px 0 0">The screen reads Sage X3 and never changes it. It only saves the invoice (PDF, Excel and its data) in K:\Logistics\Commercial Invoices. It works the way today's Access commercial invoice does, so nothing about the invoice itself should feel new.</p></section>
 <section class="card"><h2>At a glance</h2>
 <p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Commercial Invoices</b> (in the menu, under Estimate → X3).</p>
 <div class="glance">
@@ -67,7 +67,8 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <div><span class="t">The invoice</span><ul>
 <li>Preview in the same layout as today's Access invoice. Print or save as PDF (A4 landscape).</li>
 <li>Gross weight = lines + pallets × pallet weight.</li>
-<li>Kept with an Excel copy, listed under Invoices made to reprint or download.</li></ul></div>
+<li>Saved as a PDF and an Excel copy in <b>K:\Logistics\Commercial Invoices</b> (test ones in its <b>Test</b> folder), with a running list of every invoice.</li>
+<li><b>Past invoices:</b> search by invoice, pick note, sales order, customer, PO or part; open one to reprint it, or get its PDF or Excel.</li></ul></div>
 </div></section>
 <section class="card"><h2>Before you start</h2>
 <ol><li>Open <b>SDI Intelligence</b> (<b>http://10.0.0.5:8071</b>) and choose <b>Commercial Invoices</b> from the menu.</li>
@@ -108,9 +109,15 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 {fig("4_preview.png", "The invoice preview: header, addresses, Incoterms / EORI, the lines and totals.", "Invoice preview")}
 </section>
 <section class="card"><h2><span class="n">5</span> Make the invoice</h2>
-<ul><li>Press <b>Make the invoice</b>. A copy is kept with its Excel file.</li>
-<li>It's listed under <b>Invoices made</b>, newest first. <b>Open</b> one to print it again or download its Excel.</li></ul>
-{fig("5_invoices_made.png", "Invoices made: open one to print it again or get its Excel copy.", "Invoices made list")}
+<ul><li>Press <b>Make the invoice</b>. It's saved as a <b>PDF</b>, an <b>Excel</b> copy and its data in <b>K:\Logistics\Commercial Invoices</b>. The message under the button says where.</li>
+<li>Until go-live, everything goes in the <b>Test</b> folder there. From go-live, real invoices go in a folder for each year.</li>
+<li>A running list of every invoice made (<b>Commercial invoices list.xlsx</b>) is kept in the same place: number, date, customer, pick notes, sales orders, POs, weights, value and who raised it.</li></ul>
+<h3 style="margin:14px 0 4px;font-size:15px">Finding an invoice again: Past invoices</h3>
+<ul><li>At the bottom of the screen, <b>Past invoices</b> lists every invoice made, newest first.</li>
+<li><b>Search</b> by invoice number, pick note, sales order, customer, customer PO or part. Type several words to narrow it down. You can also pick the dates made, and show <b>Real</b>, <b>Test</b> or <b>All</b>.</li>
+<li><b>Open</b> shows the invoice to print it again. <b>PDF</b> and <b>Excel</b> download its copies.</li>
+<li><b>📋 Copy path</b> copies the folder's address, to paste into File Explorer.</li></ul>
+{fig("5_past_invoices.png", "Past invoices: search, then open one to reprint it, or get its PDF or Excel. Test invoices are marked Test.", "Past invoices list with search")}
 </section>
 <section class="card"><h2>What to try</h2>
 <ol><li>A single pick note, then a list, then a range.</li>
@@ -118,7 +125,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <li>Clear a commodity code and see the warning, then type it back.</li>
 <li>Untick a line and check the totals change.</li>
 <li>Preview, then save as PDF. Compare it with one of today's Access commercial invoices.</li>
-<li>Make the invoice, then open it again from Invoices made and download the Excel.</li>
+<li>Make the invoice, then find it under Past invoices by one of its pick notes, open it, and download the PDF and Excel. Look for it in K:\Logistics\Commercial Invoices\Test too.</li>
 <li>Make a second invoice for the same customer and check your details were remembered.</li></ol>
 <p class="muted">Test invoices made in Demo show "Demo Customer GmbH", so they're easy to tell apart.</p>
 </section>

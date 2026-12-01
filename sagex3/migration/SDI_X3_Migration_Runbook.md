@@ -6071,3 +6071,23 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - The schema search (`invoic`, `deliver`, `pick`) unblocks both Daily Sales (Invoiced and DNI tabs) and Commercial Invoices (pick tickets and deliveries).
   - Then take the Access build off the Daily Sales page, as with Commercial Invoices.
   - Report lines come from the X3 customer's sales rep (SCRUM-373).
+- **1 Dec, ~15:00 – Commercial Invoices saved to K:, and a Past invoices search** (James: "K:\Logistics\Commercial Invoices - set it up as you suggest ... Can we change the web form to allow him to look through historical ones?").
+  - **Where:** each invoice is kept twice by `ci_store.py`.
+    - **K:\Logistics\Commercial Invoices** (`CI_SHARE` = `\\sdi-dc01\shareddata$\Shared\Logistics\Commercial Invoices`): its **PDF**, **Excel** and data (.json).
+      - `Test\` until go-live (Demo, SDI Mig, We are SDI); then a folder for each year.
+      - A running list, `Commercial invoices list.xlsx` (`- test` in `Test\`), rebuilt with every invoice.
+    - **The server** (`CI_RUNS`, `C:\Users\administrator.SDI\SDI_X3_runs\commercial_invoice`): the same plus the printable page. Past invoices searches these.
+  - **PDF made on the server** with Microsoft Edge (headless, its own temporary profile; only that process is ever stopped), from the same layout as the preview. The page now gets that layout from the server, so screen, PDF and print match.
+  - **If K: or Edge isn't available**, the invoice is still made and the page says why. Missing copies go across with the next invoice; `python ci_store.py sync` does them all, and `python ci_store.py status` checks K: and Edge.
+  - **Past invoices** (replaces "Invoices made"):
+    - search by invoice, pick note, sales order, customer, customer PO or part (every word must match);
+    - dates made; Real / Test / All; 50 at a time;
+    - Open (reprint), PDF, Excel; Copy path.
+  - **Installer:** adds `CI_SHARE` and `CI_SHARE_USER` to `.env` (only if missing). Restart needed (routes changed).
+  - **Tested here** on a stand-in K: folder:
+    - two invoices made; an older one copied across with its PDF;
+    - search, filters, open, PDF and Excel downloads;
+    - the list written; no empty "real" list before go-live;
+    - with K: and Edge unavailable, the invoice is still kept on the server, with both reasons shown.
+  - **Does Access keep anything when it prints one?** Known so far: the report reads a view (`UDEF_COMMERCIAL_INVOICE`), and the options are typed at print time. `access_reference/check_access_saves_invoice.sql` (read-only, names and counts only) checks for any table holding EORI, pallets, shipped by and similar, and when it was last written. Best run just after Lee prints one. Either way, saving to K: is separate and safe: the portal never writes to Access.
+  - Lee's guide: step 5 and "Past invoices" rewritten, new screenshots (HTML + PDF, 10 pages).
