@@ -6091,3 +6091,13 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - with K: and Edge unavailable, the invoice is still kept on the server, with both reasons shown.
   - **Does Access keep anything when it prints one?** Known so far: the report reads a view (`UDEF_COMMERCIAL_INVOICE`), and the options are typed at print time. `access_reference/check_access_saves_invoice.sql` (read-only, names and counts only) checks for any table holding EORI, pallets, shipped by and similar, and when it was last written. Best run just after Lee prints one. Either way, saving to K: is separate and safe: the portal never writes to Access.
   - Lee's guide: step 5 and "Past invoices" rewritten, new screenshots (HTML + PDF, 10 pages).
+- **1 Dec, 14:49 – the K: deploy found the portal's files overwritten.** `--apply` (from `C:\ClaudeVision\sdi-intelligence-backend`) also re-copied the Live Orders and Estimate files, re-added the Commercial Invoices mount to `app.py`, and re-added the menu.
+  - The replaced copies (`*.bak-20261201-144911`) were last written at:
+    - portal page: **1 Dec 14:11**;
+    - `app.py`: 30 Nov 18:07, without the Commercial Invoices mount, which it had at 13:45;
+    - Live Orders and Estimate files: 20 Nov.
+  - The Commercial Invoices files (13:44) were ours.
+  - So at about 14:11 a whole set of portal files was copied in from another copy, with the old dates kept, as a copy (not a git pull) does. It was most likely a deploy of the main SDI Intelligence portal.
+  - The installer adds our parts and keeps the rest of `app.py` and the portal page, so that deploy's own changes stay.
+  - Restarted at ~14:50. Anyone using Live Orders or Commercial Invoices between ~14:11 and the restart may have seen the older version.
+  - **Rule:** after any deploy of the main portal to the server, run `add_live_orders_to_portal.py --apply` and restart.
