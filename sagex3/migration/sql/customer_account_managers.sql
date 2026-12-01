@@ -11,6 +11,8 @@
 --   COLUMN  the CRM view's columns, so its rows can be read by name
 --   XREF    the migration's cross-reference, Access customer code -> Sage X3 customer code (migration.XREF_SAGE_BPC)
 --   CHECK   as at, and any part that could not be read (with SQL Server's message) - the other parts still run
+-- 1 Dec, first run: the CRM part stopped on "Target string size is too small to represent the XML instance" (an XML
+-- column). XML, binary and image columns are now left out, and text is cut to 400 characters after converting.
 --
 -- Run in SSMS against SDILive, Results To File (tab delimited), saved as customer_account_managers.txt.
 -- scripts/build_account_manager_map.py turns it into the mapping workbook. The output holds customer names: it is
@@ -30,12 +32,17 @@ BEGIN TRY
     ELSE
     BEGIN
         SELECT 'COLUMN' AS grid, 'CRM' AS label, c.column_id, c.name AS [column]
-        FROM sys.columns c WHERE c.object_id = OBJECT_ID('dbo.AA_CRM_ACCOUNT_VIEW') ORDER BY c.column_id;
+        FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+        WHERE c.object_id = OBJECT_ID('dbo.AA_CRM_ACCOUNT_VIEW')
+          AND ty.name NOT IN ('xml', 'image', 'varbinary', 'binary', 'timestamp', 'sql_variant', 'geography', 'geometry', 'hierarchyid')
+        ORDER BY c.column_id;
         SET @cols = STUFF((
-            SELECT N', LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(CAST(v.' + QUOTENAME(c.name)
-                   + N' AS nvarchar(400)), CHAR(9), N'' ''), CHAR(13), N'' ''), CHAR(10), N'' ''))) AS '
-                   + QUOTENAME(c.name)
-            FROM sys.columns c WHERE c.object_id = OBJECT_ID('dbo.AA_CRM_ACCOUNT_VIEW') ORDER BY c.column_id
+            SELECT N', LEFT(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(CONVERT(nvarchar(max), v.' + QUOTENAME(c.name)
+                   + N'), CHAR(9), N'' ''), CHAR(13), N'' ''), CHAR(10), N'' ''))), 400) AS ' + QUOTENAME(c.name)
+            FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+            WHERE c.object_id = OBJECT_ID('dbo.AA_CRM_ACCOUNT_VIEW')
+              AND ty.name NOT IN ('xml', 'image', 'varbinary', 'binary', 'timestamp', 'sql_variant', 'geography', 'geometry', 'hierarchyid')
+            ORDER BY c.column_id
             FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, N'');
         SET @sql = N'SELECT ''CRM'' AS grid, ' + @cols + N' FROM dbo.AA_CRM_ACCOUNT_VIEW v;';
         EXEC sp_executesql @sql;
@@ -52,7 +59,8 @@ BEGIN TRY
            LTRIM(RTRIM([Account Manager])) AS account_manager, COUNT(*) AS lines,
            SUM(CASE WHEN [Date] >= DATEADD(month, -24, GETDATE()) THEN 1 ELSE 0 END) AS lines_24_months,
            CONVERT(varchar(10), MIN(CAST([Date] AS date)), 23) AS first_date,
-           CONVERT(varchar(10), MAX(CAST([Date] AS date)), 23) AS last_date
+           CONVERT(varchar(10), MAX(CAST([Date] AS date)), 23) AS last_date,
+           MAX(LTRIM(RTRIM([Customer name]))) AS customer_name
     FROM dbo.UDEF_SALES_HISTORY_VIEW_V2
     GROUP BY LTRIM(RTRIM([Cuscode])), LTRIM(RTRIM([Account Manager]));';
     EXEC sp_executesql @sql;
@@ -65,7 +73,7 @@ BEGIN TRY
     SET @sql = N'
     SELECT ''LABEL'' AS grid, ''open orders'' AS source, LTRIM(RTRIM([Cus Code])) AS access_code,
            LTRIM(RTRIM([Account Manager])) AS account_manager, COUNT(*) AS lines, COUNT(*) AS lines_24_months,
-           '''' AS first_date, '''' AS last_date
+           '''' AS first_date, '''' AS last_date, MAX(LTRIM(RTRIM([Customer Name]))) AS customer_name
     FROM dbo.UDEF_AOI_OUTSTANDING_SALES_ORDERS_V2
     GROUP BY LTRIM(RTRIM([Cus Code])), LTRIM(RTRIM([Account Manager]));';
     EXEC sp_executesql @sql;

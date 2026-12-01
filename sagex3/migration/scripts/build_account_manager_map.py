@@ -48,6 +48,21 @@ def pick(cols, *patterns):
     return None
 
 
+NO_PERSON = {"UNASSIGNED", "NON-ASSIGNED", "OTHER", "EXCLUDE", "DISCONTINUED", ""}
+
+
+def split_label(label):
+    """'M&S - A. MORRANS' -> ('M&S', 'A. Morrans'): Access's labels are '<key account> - <person>' (1 Dec, first run).
+    No person ('OTHER - UNASSIGNED', 'EXCLUDE') -> (label part, '')."""
+    m = re.match(r"^\s*(.*?)\s*[-\u2013]\s*(.+?)\s*$", label or "")           # at the first dash
+    if not m:
+        return (label or "").strip(), ""
+    acct, person = m.group(1).strip(), m.group(2).strip()
+    if person.upper() in NO_PERSON or not re.search(r"[A-Za-z]", person):
+        return label.strip(), ""
+    return acct, person.title() if person.isupper() else person
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("extract", help="customer_account_managers.sql's output")
@@ -66,8 +81,9 @@ def main():
     cols = [r[2] for r in sorted(g.get("COLUMN", []), key=lambda r: int(r[1]) if r[1].isdigit() else 0) if len(r) > 2]
     crm_code = pick(cols, r"^(AC_?)?(CUS_?)?CODE$", r"ACC(OUNT)?_?(CODE|NO)$", r"^ACCOUNT$", r"CODE")
     crm_name = pick(cols, r"^(AC_?)?(CUS(TOMER)?_?)?NAME$", r"ACC(OUNT)?_?NAME", r"NAME")
-    crm_mgr = pick(cols, r"MANAGER", r"ANALYSIS", r"(^|_)REP($|_)", r"SALES_?PERSON")
-    crm_status = pick(cols, r"STATUS")
+    crm_mgr = pick(cols, r"^SalesAnalysisName$", r"MANAGER", r"ANALYSIS", r"(^|_)REP($|_)", r"SALES_?PERSON")
+    crm_assigned = pick(cols, r"^AssignedToName$", r"ASSIGNED")
+    crm_status = pick(cols, r"^(AC_?)?STATUS$", r"^OnStop$")
     if g.get("CRM") and not crm_code:
         raise SystemExit("STOP: can't tell which CRM column is the customer code. Columns: " + ", ".join(cols))
     crm = {}
@@ -84,6 +100,7 @@ def main():
 
     # the sales views' labels, per customer
     lab = defaultdict(lambda: defaultdict(lambda: dict(inv=0, inv24=0, open=0, last="")))
+    names = {}                                   # the customer's name from the sales views (when the CRM isn't read)
     for r in g.get("LABEL", []):
         if len(r) < 4:
             continue
@@ -91,6 +108,8 @@ def main():
         n = int(float(r[3] or 0))
         n24 = int(float(r[4] or 0)) if len(r) > 4 and r[4] else 0
         x = lab[code][label]
+        if len(r) > 7 and r[7] and code not in names:
+            names[code] = r[7]
         if src == "invoiced":
             x["inv"] += n
             x["inv24"] += n24
@@ -112,8 +131,9 @@ def main():
         label, others = main_label(c)
         ls = lab.get(c, {})
         inv24 = sum(v["inv24"] for v in ls.values())
-        rows.append(dict(code=c, name=rec.get(crm_name, "") if crm_name else "", x3=xref.get(c, ""),
+        rows.append(dict(code=c, name=(rec.get(crm_name, "") if crm_name else "") or names.get(c, ""), x3=xref.get(c, ""),
                          crm_mgr=(rec.get(crm_mgr, "") if crm_mgr else "").strip(), label=label,
+                         assigned=(rec.get(crm_assigned, "") if crm_assigned else "").strip(),
                          others="; ".join(others), inv=sum(v["inv"] for v in ls.values()), inv24=inv24,
                          last=max((v["last"] for v in ls.values()), default=""),
                          open=sum(v["open"] for v in ls.values()),
@@ -163,25 +183,27 @@ def main():
     wb.remove(wb.active)
     labels = sorted(by_label.items(), key=lambda kv: (-kv[1]["active"], kv[0]))
     am = sheet(wb, "Account managers",
-               ["Account manager (as Access gives it)", "Other spellings in Access", "Customers (sales label)",
+               ["Account manager label (as Access gives it)", "Other spellings in Access", "Customers (sales label)",
                 "Of them trading in the last 24 months", "Invoice lines, 24 months", "Open order lines",
+                "Key account / report line (from the label)", "Person (from the label)",
                 "X3 sales rep code", "X3 sales rep name", "Notes"],
-               [34, 30, 12, 14, 12, 12, 16, 24, 40],
+               [32, 26, 12, 14, 12, 12, 22, 18, 16, 22, 36],
                [[b["names"].most_common(1)[0][0], "; ".join(n for n, _ in b["names"].most_common()[1:]), b["customers"],
-                 b["active"], b["inv24"], b["open"], "", "", ""] for _, b in labels],
-               yellow=(7, 8, 9))
+                 b["active"], b["inv24"], b["open"], *split_label(b["names"].most_common(1)[0][0]), "", "", ""]
+                for _, b in labels],
+               yellow=(9, 10, 11))
     n_am = am.max_row
     cu = sheet(wb, "Customers",
                ["Access code", "Customer", "X3 code", "CRM account manager", "Sales label (Daily Sales report)",
                 "Other labels seen", "Invoice lines, 24 months", "Last invoice", "Open order lines", "CRM status",
-                "X3 sales rep (from Account managers)", "X3 sales rep - override", "Notes"],
-               [12, 36, 12, 26, 26, 26, 11, 11, 10, 12, 18, 16, 30],
+                "X3 sales rep (from Account managers)", "X3 sales rep - override", "Notes", "CRM assigned to"],
+               [12, 36, 12, 26, 26, 26, 11, 11, 10, 12, 18, 16, 30, 20],
                [[r["code"], r["name"], r["x3"], r["crm_mgr"], r["label"], r["others"], r["inv24"], r["last"], r["open"],
-                 r["status"], "", "", ""] for r in rows],
+                 r["status"], "", "", "", r["assigned"]] for r in rows],
                yellow=(12, 13))
     for i in range(2, cu.max_row + 1):            # the rep follows the label; an override wins
-        cu.cell(i, 11).value = (f'=IF(L{i}<>"",L{i},IF(E{i}="","",IFERROR(VLOOKUP(E{i},\'Account managers\'!$A$2:$G${n_am},'
-                                f'7,FALSE),"")))')
+        cu.cell(i, 11).value = (f'=IF(L{i}<>"",L{i},IF(E{i}="","",IFERROR(VLOOKUP(E{i},\'Account managers\'!$A$2:$I${n_am},'
+                                f'9,FALSE),"")))')
     chk = []
     for r in rows:
         if r["crm_mgr"] and r["label"] and r["crm_mgr"].lower() != r["label"].lower():
@@ -201,15 +223,18 @@ def main():
         f"From customer_account_managers.sql, run {as_at or '(date not in the file)'}. Read only.",
         "",
         "How to use it:",
-        "  1. Account managers: fill the yellow X3 sales rep code (and name) once per account manager.",
+        "  1. Account managers: fill the yellow X3 sales rep code (and name) once per account manager label.",
+        "     Access's labels are '<key account> - <person>': the person is suggested as the sales rep, the key account",
+        "     is the Daily Sales report line (in X3 likely a customer statistical group - to agree with Acuity).",
         "     Labels in capitals and mixed case are one row (the Daily Sales report ignores case too).",
         "  2. Customers: the X3 sales rep then fills in from the label. Type in the override column where a",
         "     customer should have a different rep.",
         "  3. Look at Checks: where the CRM and the sales label disagree, decide which is right.",
         "",
         "Where the account manager comes from:",
-        f"  CRM account manager: the CRM account view, column {crm_mgr or '(none found)'}"
-        f" (customer code {crm_code or '-'}, name {crm_name or '-'}, status {crm_status or '-'}).",
+        (f"  CRM account manager: the CRM account view, column {crm_mgr or '(none found)'}"
+         f" (customer code {crm_code or '-'}, name {crm_name or '-'}, assigned to {crm_assigned or '-'}).")
+        if g.get("CRM") else "  CRM account manager: the CRM view was not read this time (see 'Not read' below).",
         "  Sales label: the 'Account Manager' the sales views give the customer's invoices and open orders - the label",
         "  the Daily Sales report adds up by. Where a customer has several, the one on most recent trade is shown.",
         "  X3 code: the migration's cross-reference (Access code -> X3 code).",

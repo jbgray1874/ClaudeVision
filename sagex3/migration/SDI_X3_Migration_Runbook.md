@@ -5916,3 +5916,19 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
   - It covers every point, where to find it, and six screenshots (sample data) built into the file. It opens in any browser, works as an email attachment, and fits a phone.
   - Made by `make_live_orders_whats_new.py`.
 - **1 Dec – SQL connection:** the server is **SDI-APP01**, so the portal's SQL Server login would be `SDI\SDI-APP01$` (LocalSystem). pyodbc is confirmed on the server (its ODBC driver list printed there).
+- **1 Dec, 11:50 – first run of `customer_account_managers.sql`:**
+  - **Read:** labels and the cross-reference (518 label rows, 335 cross-reference rows).
+  - **Not read:** the CRM part stopped on "Target string size is too small to represent the XML instance". The view has an XML column.
+  - **Fixed in the SQL:** XML, binary and image columns are left out, and text is cut to 400 characters after converting. The label rows now carry the customer's name too.
+  - **Mapping workbook, first cut** (to James, not git):
+    - 457 Access customers, 335 with an X3 code, 312 trading in the last 24 months;
+    - **18 account-manager labels**, once capitals and mixed case are merged;
+    - 20 checks: 14 customers trading with no X3 code, and 6 trading with no account manager.
+  - **The labels are "<key account> - <person>".** So each one maps to two things in X3:
+    - the **person**, who becomes the X3 sales rep. There are about 7 people, plus "unassigned".
+    - the **key account / report line**, which the Daily Sales report adds up by. In X3 this is likely a customer statistical group; to agree with Acuity.
+  - The builder now splits each label into these two (suggested columns), and takes the CRM's SalesAnalysisName and AssignedToName.
+  - **Next:**
+    - James re-runs the fixed SQL (pull first) for the CRM view and customer names.
+    - SDI fills in the X3 sales rep for each label.
+    - Acuity: the sales rep codes and the field for the report line.
