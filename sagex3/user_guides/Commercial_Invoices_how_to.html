@@ -15,11 +15,15 @@ figure{margin:12px 0 4px}figure img{width:100%;height:auto;border:1px solid var(
 figcaption{color:var(--muted);font-size:13px;margin-top:6px}ul,ol{margin:6px 0 0 20px;padding:0}li{margin:3px 0}
 .state{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
 .state div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.state .t{display:block;font-weight:700}
+.glance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.glance>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.glance .t{display:block;font-weight:700;margin-bottom:2px}.glance ul{margin:4px 0 0 18px}.glance li{margin:2px 0}
+@media (max-width:700px){.glance{grid-template-columns:1fr}}
 .ok{border-top:4px solid #1e7a3a!important}.next{border-top:4px solid #a06400!important}.later{border-top:4px solid #8a8f8b!important}
 @media (max-width:700px){.state{grid-template-columns:1fr}}
 .q{background:#fff8d6;border:1px solid #efd77a}.q ol li{margin:7px 0}.muted{color:var(--muted)}
 footer{color:var(--muted);font-size:13px;padding:0 20px 30px}
-@media print{body{background:#fff}.card{break-inside:avoid;border:0;padding:0 0 10px}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@page{size:A4;margin:12mm}
+@media print{body{background:#fff;font-size:12.5px}.card{break-inside:avoid;border:0;padding:0 0 10px}figure{break-inside:avoid}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <header><div class="w"><div class="brand">we.are.sdi · Shipping</div><h1>Commercial Invoices: how to use it</h1>
 <p class="sub">One commercial invoice for several pick notes, in the same layout as the Access report. A step-by-step guide for testing. 1 December 2026.</p></div></header>
@@ -29,6 +33,28 @@ footer{color:var(--muted);font-size:13px;padding:0 20px 30px}
 <div class="next"><span class="t">Next</span>Real pick notes from Access. Two set-up steps on our side: Access's own report query, and a read-only link from the portal to Access.</div>
 <div class="later"><span class="t">After go-live</span>Pick tickets and deliveries from Sage X3 instead of Access.</div></div>
 <p class="muted" style="margin:10px 0 0">Nothing on this screen changes Access or Sage X3. It only reads them, and writes the invoice and its Excel copy.</p></section>
+<section class="card"><h2>At a glance</h2>
+<p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Commercial Invoices</b> (in the menu, under Estimate → X3).</p>
+<div class="glance">
+<div><span class="t">Pick notes</span><ul>
+<li>As many as you like: one per line, commas, or a range (40015360-40015365), up to 500.</li>
+<li>Green = found, red = not found.</li>
+<li>The customer's other picked, not-yet-invoiced pick notes are offered to add, as in Access.</li></ul></div>
+<div><span class="t">Shipment details</span><ul>
+<li>Invoice no, collection date, raised by, pallets and pallet weight (25 kg).</li>
+<li>Shipped by, Incoterms (the customer's own, e.g. DDP), EORI, reason for sale.</li>
+<li>Delivery address from the order, invoice address from the customer, consignee SDI.</li>
+<li>Materials used filled in from the parts.</li>
+<li>Remembered per customer: EORI, shipped by, Incoterms, reason, statement.</li></ul></div>
+<div><span class="t">Lines and checks</span><ul>
+<li>Pick note, sales order, customer PO, part, commodity code, origin, quantity, weight, value (order currency).</li>
+<li>Missing details show amber and can be typed in. Untick a line to leave it off. Carriage starts unticked.</li>
+<li>Stops for more than one customer. Warns for several delivery addresses, mixed currencies, missing customs details, no EORI.</li></ul></div>
+<div><span class="t">The invoice</span><ul>
+<li>Preview in the Access layout. Print or save as PDF (A4 landscape).</li>
+<li>Gross weight = lines + pallets × pallet weight.</li>
+<li>Kept with an Excel copy, listed under Invoices made to reprint or download.</li></ul></div>
+</div></section>
 <section class="card"><h2>Before you start</h2>
 <ol><li>Open <b>SDI Intelligence</b> (<b>http://10.0.0.5:8071</b>) and choose <b>Commercial Invoices</b> from the menu.</li>
 <li>Until Access is connected, the <b>Read from</b> box is set to <b>Demo (made-up lines)</b>. Any pick note number you type gives made-up lines, so you can try every step.</li></ol>
