@@ -6008,3 +6008,20 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     Most of these are likely home orders that need no commercial invoice, but the screen's amber boxes will show the gaps on export lines.
   - The deliveries part failed on a collation conflict; fixed with COLLATE DATABASE_DEFAULT.
   - **Next:** `check_pick_rule.sql` (read-only) lists pick notes 40015350–40015375 with their SO line, part and customer, the pick statuses, lines per pick number, despatch records, prices, and the CORDEL / CUS_TBL records. Then `commercial_invoice_access.sql` gets written. `find_pick_number.sql` isn't needed now.
+- **1 Dec, ~14:45 – `check_pick_rule.sql` results (the data stays out of git):**
+  - **A pick note = one sales order, one or more of its lines.** 9,297 numbers have 1 line; the largest has 48. Statuses: 4 = 38,066, 3 = 323, 2 = 2, 1 = 12.
+  - **The quantity:** SPCK_QTY = CONFIRMED = DESPATCHED on despatched (status 4) picks.
+  - **The price is `COR_FOREIGN_PRICE` in `COR_CURRENCY`** ("£" or "EUR"): EUR 125 on the sample. `COR_PRICE_PER` is the GBP equivalent (108.04), though `UDEF_COMMERCIAL_INVOICE` labels it "Price Per".
+  - **Weight:** SPCK_NETT_WEIGHT = part weight × qty (200 × 25 = 5,000), and is 0 where the part has no weight. One free-of-charge line was seen (customer PO "FOC", price 0). CARRIAGE appears as an order line on some picks.
+  - **COR_OUR_NUMBER** is zero-padded ("0000010015186"); the invoice prints 10015186.
+  - **CORDEL** (the order's delivery record) gives the sample's delivery address. **CUS_TBL** gives the invoice address, plus a default Incoterms (DDP), the VAT number and the **account manager label** (useful for MIG-AM).
+  - **The "From pick note number" rule is NOT "the next pick notes":**
+    - 40015357–40015362 belong to another account;
+    - the sample's other four lines (SO 10015632) aren't in 40015350–40015375.
+    - Likely rule: every line of the same customer that's picked and not yet invoiced.
+  - **Next:** `check_pick_rule2.sql` (read-only):
+    - the CORDEL / CUS_TBL column names;
+    - the picks of SO 10015632;
+    - the customer's picks a week either side of the sample;
+    - the price-per values in use.
+    Then `commercial_invoice_access.sql` gets written.
