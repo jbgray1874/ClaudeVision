@@ -5990,3 +5990,7 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - whether the footer is the same on every invoice or changes by customer / destination;
     - one customer per invoice, and several delivery addresses.
   - Guide rebuilt. **Deploy before Lee tests:** pull and robocopy (commercial_invoice.py); `--apply` (the page); restart (the module is loaded at start).
+- **1 Dec, ~14:00 – deployed and checked:**
+  - `--apply` on the server (hostname **SDI-App01**) copied the Live Orders page, the Tracker files and the Commercial Invoices page; restarted.
+  - `check_pick_fields.sql` "didn't bring back a lot" (the file isn't uploaded yet). The likely cause: the sample's pick note isn't on the SO line's COR_PCK_PICK_NO.
+  - `find_pick_number.sql` (read-only) searches every pick / despatch / delivery-note column of every table for 40015356. It returns counts only.
