@@ -6196,3 +6196,24 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - customer names on the tabs (the X3 customer node: `fields x3MasterData.customer`);
     - who is the account manager in X3 (`customer_reps` / `customer_stat_groups`, once loaded);
     - a check against a real credit note in We are SDI.
+- **1 Dec, ~16:50 – three findings.**
+  - **Why the portal's files kept going back: the main portal's deploy.** `tools/start/push-to-server.ps1` (portal branch `claude/app-portal-main-2026`) runs on the laptop with `-Apply`. It copies the tracked files under `sdi-intelligence-backend/` to `\\10.0.0.5\C$\ClaudeVision`, with their old dates (`Copy-Item`).
+    - Those include `app.py` and `sdi-intelligence-portal.html`, which on that branch have no Live Orders / Estimate / Commercial Invoices / Daily Sales / Tracker lines. The 14:11 menu page is a laptop copy.
+    - `start-service.ps1` (the "SDI Intelligence Service" task, port 8072) copies nothing, and the restart wasn't the cause: files were current after the 16:30 restart.
+    - **Rule:** after every `push-to-server.ps1 -Apply`, run `add_live_orders_to_portal.py --apply` on the server, then restart.
+  - **The uploaded `Account_manager_mapping.xlsx`** is our 15:27 workbook, edited:
+    - an "Account managers" column, **New Ones**: 14 new account manager / report-line names;
+    - 144 customers given one of them in "X3 sales rep - override" (98 of them trading).
+    - **Mostly renamed:** M&S → "Marks and Spencer - Andy Morrans/Daniella Ward" (52), TTI/Ryobi → "TTI - Nick Hedge" (29), Other N. Hedge → "Other Accounts - Nick Hedge" (20), Tesco (17), Boots → "Boots (UK, Sigma, BOPs)" (7), Impact Food (6), TPS → "The Perfume Shop" (1).
+    - **Really new:**
+      - "Fanatics - Ian Wright and Dan Jarvis" (4 customers, from OTHER - UNASSIGNED);
+      - FMCG split between two people: Stacey (8) and Kassie (none yet);
+      - "Luxury - Izzie Rudd", "Beauty - Chloe Freer", "Other Accounts - Andy" and "Other Accounts - Nick Garrish", not given to any customer yet.
+    - **Not done yet:** 213 trading customers, mostly ACCOUNTS - C. FREER 45, ACCOUNTS - I.RUDD 35, FMCG 30, OTHER - N. GARRISH 28, OTHER - UNASSIGNED 28, BOOTS 20, ANDY BAXTER 10, EXCLUDE 9.
+    - These are the lines X3 should carry (sales rep + statistical group) and Daily Sales should add up by, once complete. Finance's report lines (13 today) would change to match.
+  - **X3 fields, second list (`x3_fields2.txt`):**
+    - customer: name `companyName1`, **EORI `economicOperatorRegistrationAndIdNumber`**, VAT `europeanUnionVatNumber` / `vatNumber`;
+    - product: **commodity code `intrastatCommodity`**, `productWeight` + `weightUnit`;
+    - **no country of origin on the product node** (SCRUM-374: ask Acuity where it lives);
+    - Incoterms is on invoices and deliveries (`incoterm`), not on the customer node.
+    - New data sets `customers` and `products_customs`. Daily Sales now shows customer names from X3 on OS Orders, Invoiced and DNI (the Build pulls `customers` too).

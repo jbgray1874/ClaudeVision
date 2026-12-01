@@ -510,6 +510,9 @@ def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGN
                 return xs.read_rows(f)
         return None
     label = lambda cus: reps.get(str(cus or "").split("|")[0].upper(), default_label)
+    names = {str(_first(c, "_id", "code") or "").upper(): c.get("companyName1") or c.get("shortCompanyName") or ""
+             for c in rows("customers") or []}                     # 1 Dec: customer names from Sage X3
+    name = lambda cus: names.get(str(cus or "").split("|")[0].upper(), "")
     year = year or report_month(dt.date.today())[0]
     data = {t: [] for t in TABS}
     so = rows("so_lines")
@@ -525,7 +528,7 @@ def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGN
         data["OS Orders"].append({
             "Sales Year": d.year if d else None, "Sales Month": d.month if d else None,
             "Account Manager": label(cus), "Cus Code": cus,
-            "Customer Name": "",
+            "Customer Name": name(cus),
             "OS Value": round(bal * num(r.get("grossPrice")), 2), "SO Number": num_, "Order Qty": ordered,
             "Assigned": "", "Curr": _first(r, "salesOrder.currency.code", "currency.code"),
             "Order Number": r.get("salesOrder.customerOrderReference"), "Part Code": r.get("product.code"),
@@ -562,7 +565,7 @@ def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGN
         cus = _first(h, "soldToCustomer._id", "billToCustomer._id") or r.get("billToCustomer._id")
         so = _first(r, "salesOrder.id", "salesOrder._id")
         data["Invoiced"].append({
-            "Period": d.month, "Account Manager": label(cus), "Cus Code": cus, "Customer Name": "",
+            "Period": d.month, "Account Manager": label(cus), "Cus Code": cus, "Customer Name": name(cus),
             "NET Value": round(_sign(h) * amount * _rate(h, "totalAmountExcludingTax",
                                                          "totalAmountExcludingTaxInCompanyCurrency"), 2),
             "Type": _first(h, "invoiceType.code", "category") or "", "Inv No": no, "Part Code": r.get("product.code"),
@@ -595,7 +598,7 @@ def read_x3(day: Path, register=None, reps=None, default_label="OTHER - UNASSIGN
         so = _first(r, "salesOrder.id", "salesOrder._id")
         data["DNI"].append({
             "Del Year": d.year if d else None, "Del Month": d.month if d else None, "Account Manager": label(cus),
-            "Cus Code": cus, "Customer Name": "",
+            "Cus Code": cus, "Customer Name": name(cus),
             "OS Value": round(bal * num(r.get("netPrice")) * _rate(h, "linesAmountExcludingTax",
                                                                      "linesAmountExcludingTaxInCompanyCurrency"), 2),
             "SO Number": so, "PO No": "", "Proc Code": "", "Part Code": r.get("product.code"), "Order Qty": "",
@@ -748,7 +751,7 @@ def x3_day(env):
     return days[0] if days else None
 
 
-PULL_SETS = ["sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines"]
+PULL_SETS = ["sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "customers"]
 
 
 def pull_sales(env):

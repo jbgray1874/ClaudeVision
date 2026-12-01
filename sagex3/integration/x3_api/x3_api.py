@@ -480,6 +480,11 @@ NODES = {
     "pick_ticket_lines":    ["x3Stock", "pickTicketLine"],
     "customer_reps":        ["x3MasterData", "customerSalesReps"],
     "customer_stat_groups": ["x3MasterData", "customerStatisticalGroups"],
+    # 1 Dec (x3_fields2.txt): customer names / EORI / VAT for Daily Sales and Commercial Invoices; the product's
+    # weight and commodity code (intrastatCommodity) for Commercial Invoices. Country of origin isn't on the product
+    # node - SCRUM-374.
+    "customers":            ["x3MasterData", "customer"],
+    "products_customs":     ["x3MasterData", "product"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "stock", "so_lines", "po_lines", "products", "boms", "routes"}
 # Only the fields Live Orders uses (x3_columns.json) - asking for all 159-182 fields with their linked records
@@ -532,10 +537,13 @@ LEAN = {
                             "canceledLine",
     "customer_reps":        "code denormalizedIndex salesRep { _id name }",
     "customer_stat_groups": "code denormalizedIndex value { code description }",
+    "customers":            "_id companyName1 shortCompanyName country { code } currency { code } customerCategory { code } "
+                            "europeanUnionVatNumber vatNumber economicOperatorRegistrationAndIdNumber isActive",
+    "products_customs":     "code localizedDescription1 productWeight weightUnit { code } intrastatCommodity",
 }
 # Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
 ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
-              "pick_ticket_lines", "customer_reps", "customer_stat_groups"}
+              "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order
