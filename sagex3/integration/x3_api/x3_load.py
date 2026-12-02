@@ -657,7 +657,8 @@ def load(run_dir, confirm, by="", update=False):
     run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     log = {"when": dt.datetime.now().isoformat(timespec="seconds"), "by": by, "code": run.get("code"),
            "estimate": run.get("estimate"), "ok": False, "results": []}
-    if confirm != run.get("code"):
+    same = lambda s: "".join(str(s or "").split()).upper()     # 2 Dec: capitals and spaces don't matter
+    if not run.get("code") or same(confirm) != same(run.get("code")):
         log["error"] = f"Not loaded: type the part code ({run.get('code')}) to confirm"
         return _save_log(run_dir, run, log)
     env = run_env(run)

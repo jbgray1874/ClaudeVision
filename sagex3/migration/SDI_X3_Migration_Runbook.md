@@ -6535,3 +6535,21 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - **Claire's request:** Finance runs Access's aged debtors and creditors (with transactions) at the same time, so the sign-off has no timing differences. `extract_transactions.sql` records its own "as at" time.
   - **All nine are run,** though Acuity reload transactions only. The transaction files are checked against this run's account and product build, and the master files are ready for December's exercise.
 - **SDI Sage X3 Search showed `{"detail":"Not Found"}`.** That's FastAPI's answer for a route the running service doesn't have; a missing page gives a different message. The 13:47 `--apply` had copied the routes file, but the service hadn't restarted. Fix: `Restart-Service SDIIntelligence -Force`, then check that `/api/live-orders/search/page` returns 200.
+
+### 2 Dec, 14:45 – Dave's DAVE5: "Not loaded: the part code didn't match"; Search screen live
+
+- **Search:** after `Restart-Service SDIIntelligence -Force`, `/api/live-orders/search/page` returns 200. The screen is live.
+- **Dave (DAVE5, 14:07):**
+  - The check had passed (14:04, "1 create to send"); pressing 2 then gave "Not loaded: the part code didn't match".
+  - He removed three sheet-steel descriptions, tried again, and it loaded.
+- **Cause: the confirm prompt, not the sheet steel.**
+  - The message comes only from the "Type the part code to confirm" prompt after 2. It needed an exact match, so a code typed in small letters, with a space, or partly was refused. Nothing was sent to X3.
+  - The part code comes from the estimate's header, labour block or Parent box, never from the sheet-steel rows. Removing the descriptions just meant a second, correctly typed attempt.
+- **Fixed:**
+  - `est_x3_page.html`:
+    - the prompt shows the code on its own line and ignores capitals and spaces;
+    - X3 is still sent the estimate's own code;
+    - a mismatch now says what was typed, what the code is, and that nothing was sent.
+  - `x3_load.py load`: the same compare, and a blank code is still refused.
+  - Tested: "dave5" for DAVE5 and " 402179-00-ga " for 402179-00-GA load; a partial code is refused; the page script parses.
+- **Deploy:** pull, robocopy, `--apply` (copies the page). No restart needed: the page is read fresh, and x3_load.py runs from the repo.

@@ -471,10 +471,13 @@ function x3Box(j){const bx=$('#x3box');bx.classList.remove('hide');PLAN=null;con
   $('#x3upd').onchange=()=>{if(PLAN)$('#x3plan').click()};
   $('#x3load').onclick=()=>{if(!PLAN||!PLAN.ok)return;
     const mk=PLAN.records.filter(r=>r.action==='create'||r.action==='import').map(r=>r.label),up=PLAN.records.filter(r=>r.action==='update').map(r=>r.label);
-    const c=prompt(`For ${j.code} in Sage X3 - ${ENVS[je]} (${(PLAN.target||{}).endpoint||''}):\n`+(mk.length?`CREATE ${mk.join(', ')}\n`:'')+(up.length?`UPDATE ${up.join(', ')} to match the estimate (X3's version is kept first)\n`:'')+`\nType the part code to confirm:`);
-    if(c===null)return;if(c.trim()!==j.code){$('#x3msg').innerHTML='<span class="err">Not loaded: the part code didn\'t match.</span>';return}
+    const c=prompt(`For ${j.code} in Sage X3 - ${ENVS[je]} (${(PLAN.target||{}).endpoint||''}):\n`+(mk.length?`CREATE ${mk.join(', ')}\n`:'')+(up.length?`UPDATE ${up.join(', ')} to match the estimate (X3's version is kept first)\n`:'')+`\nType the part code to confirm (capitals and spaces don't matter):\n${j.code}`);
+    // 2 Dec (Dave, DAVE5): an exact match was needed, so a code typed in small letters or with a space was refused.
+    // Capitals and spaces are ignored now; X3 is still sent the estimate's own code.
+    const nm=s=>String(s||'').replace(/\s+/g,'').toUpperCase();
+    if(c===null)return;if(nm(c)!==nm(j.code)){$('#x3msg').innerHTML=`<span class="err">Not loaded - nothing was sent to Sage X3. You typed <b>${esc(c.trim()||'(nothing)')}</b>; the part code is <b>${esc(j.code)}</b>. Press 2 again and type the part code.</span>`;return}
     $('#x3load').disabled=true;$('#x3plan').disabled=true;$('#x3msg').innerHTML='<span class="spin"></span> loading into Sage X3…';
-    fetch(`${base(j)}/x3-load?confirm=${enc(c.trim())}${PLAN.upd?'&update=true':''}`,{method:'POST',headers:HD()}).then(r=>r.json().then(k=>{if(!r.ok)throw new Error(k.detail||r.status);return k})).then(L=>{$('#x3msg').textContent='';$('#x3out').innerHTML=loadResult(L);loadHist();if(!$('#savedcard').classList.contains('hide'))loadSaved()})
+    fetch(`${base(j)}/x3-load?confirm=${enc(j.code)}${PLAN.upd?'&update=true':''}`,{method:'POST',headers:HD()}).then(r=>r.json().then(k=>{if(!r.ok)throw new Error(k.detail||r.status);return k})).then(L=>{$('#x3msg').textContent='';$('#x3out').innerHTML=loadResult(L);loadHist();if(!$('#savedcard').classList.contains('hide'))loadSaved()})
      .catch(e=>{$('#x3msg').innerHTML=`<span class="err">${esc(e.message)}</span>`}).finally(()=>{$('#x3plan').disabled=false})}}
 const ACT={create:['CREATE','g'],import:['CREATE','g'],update:['UPDATE','a'],differs:['X3 HAS A DIFFERENT ONE','a'],skip:['ALREADY IN X3 - left as it is','m'],stop:['STOP','r'],none:['nothing to load','m'],manual:['IMPORT BY HAND','a']};
 // 30 Nov: X3's own words under a step it refused, or warned about but did (checked by reading X3 back)
