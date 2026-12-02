@@ -6273,3 +6273,37 @@ They're grouped as **Customer Services** in Jira and on the tracker page.
     - other pick tickets offered (the invoiced one and another customer's left out);
     - the invoice made with the warnings; the screen end to end with no script errors.
   - **Later:** pulling every pick ticket and product on Find is fine on We are SDI, but after go-live needs X3 filters (only open pick tickets) or the overnight refresh for products.
+
+### 2 Dec – Prototype Live Orders, Dave's estimate part codes, and the regeneration made self-contained
+
+James: "3 things today. 1. a Prototype live orders screen … a project ID … part codes, check stock levels, associate works orders, purchase orders. 2. Create all the master data files, finance files – everything from Access SupplyChain. 3. Estimating: Dave said some part codes weren't matching the estimate BOMs and he was getting error messages."
+
+**1. Prototype Live Orders built (LO-10, SCRUM-367; commit 1aaa83c5).**
+- **Portal menu: Prototype Orders**, under Live Orders. Read-only, from the same Sage X3 data Live Orders' Regenerate pulls (no pull of its own); We are SDI / SDI Mig switch.
+- **Which lines:** open SO lines with a **project**, plus lines whose part or description says PROTO. The page narrows it by project code / prefix. The production / prototype rule is still REP-14 (Simon).
+- **Each line, in due-date order** (stock and POs are never counted twice):
+  - free stock (status A, less allocated);
+  - made parts: the works order made for the line and X3's own material shortages on it (or the BOM when there's no works order yet), against stock and open POs;
+  - bought parts: open POs;
+  - other works orders / POs for the same part or project listed.
+- **Red** = no works order, a component short with nothing on order, nothing on order to buy, or overdue. **Amber** = covered but late or loose. **Green** = in stock or on track. Reasons shown per line.
+- **Page:** tiles that filter, projects that expand, details per line (works orders, POs, components), search, **agreed action** per line (kept with Production's notes as `PRJ|order|line`, who and when), Excel (Projects, Order lines, Works orders, Purchase orders, Components), Regenerate.
+- **Project field:** `project { id }` is tried as an optional field on SO lines, works orders and PO lines (confirmed on We are SDI's invoice and delivery lines; on these nodes it's tried, and left out if X3 doesn't know it).
+- **Files:** `production/live_orders/prototype_orders.py` and `prototype_orders_page.html` (read from the repo, so pull + robocopy updates them); endpoints in `live_orders_routes.py` (`/prototypes`, `/prototypes/xlsx`, `/prototypes/page`); the installer adds the menu item.
+- **Tested locally** on made-up X3 data: every case as expected, agreed action saved, filters, light / dark / phone width, no script errors; installer on a stand-in portal, second run does nothing.
+
+**2. Estimate → X3: Dave's part codes (SCRUM-210; commit 6bb5a871).** Two causes:
+- The pre-check's product list is read overnight (05:30) and at a Live Orders Regenerate, so a material set up by hand in X3 today stayed "not a product in X3". **Fix:** codes not on the list are asked of Sage X3 directly (read-only, at most 40 a run); found ones are used, with an INFO line.
+- Old .xls estimates give numbers as decimals: a code typed as 11673 became "11673.0" → "11673-0". **Fix:** whole numbers lose the ".0" (codes, drawing, revision). A code X3 holds exactly as typed is used as typed; otherwise the migration's code rule, as before.
+- Tim's estimate gives the same load files as before; Dave's is READY through the live check.
+- **`estimating/est_runs_report.py`** (read-only, server window): the latest runs' STOP / WARN checks, codes as typed → as loaded, and X3's answers on each load. Run it to see exactly what Dave got.
+
+**3. The regeneration (MIG-R5, SCRUM-362; commit cda76db0).**
+- **Found:** the opening-transactions chain still read Acuity's Track 1 guides, Marc's X3 location list, the bins extract and the 27 Oct Track 2 set from the session scratchpad, lost on 19 Nov. It would have failed this week.
+- **Fixed:** `run_transactions.py` takes them from the run folder: the five guides from the repo's own template zip (or `<run>/ref/templates`); `<run>/ref` for Marc's location list (any spreadsheet with "location" in its name), the `bins_and_delivery.sql` output and the Run 5 YA004BPC / YA004BPS files; the BOM and routes from the same run's build. A STOP names anything missing. `build_sheets.py` skips the old Track 2 part when its inputs aren't there.
+- **James, SSMS on SDILive, one morning** (Results To File, tab-delimited, whole output): `add_new_accounts_to_xref.sql` + `views_v2.sql`; `extract_accounts.sql`; `extract_products.sql`; `product_suppliers_v4.sql`; `extract_routes.sql`; `extract_transactions.sql`; `branch_addresses.sql`; **and `bins_and_delivery.sql` (new to the list)**.
+- **Upload with them:** Run 5's YA004BPC, YA004BPCDL, YA004BPS, YA004BPSC, ZSDIITM, YITC; Marc's X3 location list (22 Oct); the supermarket account's X3 code(s).
+- **Then Claude runs:** `rebuild/run.py`, `run_transactions.py`, `apply_run5_customer_fixes.py`, `renumber_branch_addresses.py`, and returns the full set with the change report.
+- If `extract_accounts` shows accounts opened since 18 Nov, `build_new_customers` / `build_new_suppliers` still read the old scratchpad; fix them the same way on the day.
+
+**Deploy:** PC window: pull, robocopy. Server window: `--apply`, restart. Then one Regenerate on We are SDI (adds the project field).
