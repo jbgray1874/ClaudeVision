@@ -6421,3 +6421,44 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - Red on both tabs? Missing drawing amber?
   - **For James:** the 15 Nov drawing-source rule says "Never W:\Production" (for TTi / the AI runner). If Dave's folder is W:\Production, it's James's call whether Live Orders may list its file names (read-only, names only, no drawing opened).
 - **Deploy:** pull and robocopy, `--apply` (the dashboard page), Regenerate.
+
+### 2 Dec, 13:30 – SDI Sage X3 Search (LO-13, SCRUM-375)
+
+- **Asked:**
+  - Dave (email "SDI Intelligence - SEARCH TOOLS"): Access's Stock - Part List, searchable in every column, and the same for the purchase order and sales order lists.
+  - James: explore the BOM and route of **any** part, not only a live order's. Sage X3 shows one level at a time.
+- **Built (commit 305a206f):** a new portal screen, **SDI Sage X3 Search**. It sits under Prototype Orders in the menu.
+  - It is read-only, from the Sage X3 data Live Orders already pulls: products, BOMs and routes at 05:30 and at Regenerate; orders and stock at Regenerate. It has no pull of its own.
+  - It has the We are SDI / SDI Mig switch.
+  - **Parts list** columns: Part, Description 1–3, Category, Drawing, Rev (on open orders), Made / bought, Unit, Physical, Free, Due in on POs, Needed for sales, Needed for works orders, Due in on works orders, BOM, Route, Status.
+  - **The parts list, PO lines and SO lines** each have a filter box under every heading:
+    - contains (several words must all match);
+    - `=` exact, `!` not;
+    - numbers `>0 <10 >= <= != =`;
+    - dates dd/mm/yy.
+  - **Sort and download:** click a heading to sort. Up to 400 rows show; the CSV has every matching row.
+  - **BOM & route explorer:**
+    - Any part's BOM through every level (up to 12), with the quantity per one of the part and each component's free stock, PO and WO quantities. A loop is marked and not followed.
+    - Where it's used.
+    - Route operations with set-up and run times.
+    - Open works orders, SO and PO lines.
+    - Click a part anywhere to explore it; ← Back.
+  - **Not shown:** material cost. X3's standard costs aren't in the data we read. Add it if Dave needs it, once we confirm the field from `fields`.
+- **Files:**
+  - `sagex3/production/live_orders/x3_search.py` (engine) and `x3_search_page.html`.
+  - Routes `/api/live-orders/search/{data,part,page,guide}` in `live_orders_routes.py`. The engine is loaded from the repo and reloaded when the file or the newest pull changes.
+  - Menu item in `add_live_orders_to_portal.py`.
+  - "How SDI Sage X3 Search works" in `system_architecture.html` (`arch_diagrams.py`).
+  - Guide `sagex3/user_guides/SDI_Sage_X3_Search_how_to.html` / `.pdf` (`make_x3_search_guide.py`).
+- **Tested** on mock X3 data (293 parts, 45 PO lines, 223 SO lines):
+  - filters combined;
+  - an 11-line, 2-level BOM with drill-down and Back;
+  - route, where used, open WOs;
+  - an unknown part gives suggestions;
+  - order-number click-through;
+  - phone width;
+  - the guide and architecture buttons.
+  - No script errors.
+  - Fixed during the test: an open works order's "Left" read 0 when X3 gives no remaining quantity; it now uses expected less completed, as the totals do.
+- **Deploy:** pull, robocopy, `--apply` (routes, menu item, architecture page), restart. If a list is empty, Regenerate on Live Orders first.
+- **Next:** Dave to try it against what he used Access's lists for.

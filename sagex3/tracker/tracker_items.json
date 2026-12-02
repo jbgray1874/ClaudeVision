@@ -1958,6 +1958,25 @@
    "sdi_only": false
   },
   {
+   "id": "SCRUM-375",
+   "ref": "LO-13",
+   "jira": "SCRUM-375",
+   "parent": "SCRUM-241",
+   "group": "Live Orders",
+   "area": "",
+   "title": "SDI Sage X3 Search: parts list, BOM / route explorer, PO and SO lists (Dave)",
+   "status": "In Progress",
+   "priority": "",
+   "owner": "",
+   "raised_by": "Dave",
+   "raised": "2026-12-02",
+   "answer": "2 Dec: built (menu: SDI Sage X3 Search). Parts list like Access's Stock - Part List, a filter under every heading; any part's BOM through every level, where used, route, open orders; every PO and SO line, searchable the same way; CSV; User guide and Architecture. Material cost not shown (X3 standard costs aren't in the data read). To deploy, then Dave to try it.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-02",
+   "sdi_only": false
+  },
+  {
    "id": "R5-BPC",
    "ref": "MIG-R5 BPC",
    "jira": "SCRUM-362",
