@@ -492,6 +492,8 @@ NODES = {
     "delivery_address_lines": ["x3Sales", "salesDeliveryShipToCustomerAddressLines"],
     # 2 Dec (x3_fields on We are SDI): the project - name, category, status - for Prototype Orders
     "projects":               ["x3ProjectManagement", "project"],
+    # 2 Dec (fields x3MasterData.supplier on SDI Mig): the suppliers a target holds, for the transaction reload's check
+    "suppliers":              ["x3MasterData", "supplier"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "stock", "so_lines", "po_lines", "products", "boms", "routes"}
 # Only the fields Live Orders uses (x3_columns.json) - asking for all 159-182 fields with their linked records
@@ -549,6 +551,8 @@ LEAN = {
     "customer_stat_groups": "code denormalizedIndex value { code description }",
     "customers":            "_id companyName1 shortCompanyName country { code } currency { code } customerCategory { code } "
                             "europeanUnionVatNumber vatNumber economicOperatorRegistrationAndIdNumber isActive",
+    "suppliers":            "_id companyName1 shortCompanyName country { code } currency { code } isActive "
+                            "accountingCode { _id } europeanUnionVatNumber vatNumber siteIdentificationNumber",
     "products_customs":     "code localizedDescription1 productWeight weightUnit { code } intrastatCommodity",
     "customer_addresses":     "customer { _id } code description zipCode city countryName country { code } isDefault",
     "customer_address_lines": "customer code denormalizedIndex addressLine",
@@ -562,7 +566,7 @@ LEAN = {
 # Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
 ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
               "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs",
-              "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines", "projects"}
+              "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines", "projects", "suppliers"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order

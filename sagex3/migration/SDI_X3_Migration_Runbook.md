@@ -6667,3 +6667,28 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
 - **Needs:**
   - his DAVE4 / DAVE5 workbook, to see which cell and how it's labelled;
   - the X3 fields for drawing number and revision on the product. Still unanswered by Acuity: no ZSDIITM column. The product version (`majorProductVersion`) is what orders carry as the revision.
+
+### 2 Dec, 17:00 – SDI Mig's lists pulled; suppliers added; Ethan's Run 5 list checked
+
+- **Pulled from SDI Mig (read-only, 15:5x):** products 20,133 rows; customers 303 rows. Saved in the server's exports folder, 2026-12-02. To upload for the check: `products.csv`, `customers.csv`.
+- **Suppliers:** `fields x3MasterData.supplier` lists 133 fields. The new data set `suppliers` (`x3_api.py`, on request) reads only confirmed ones:
+  - `_id`, `companyName1`, `shortCompanyName`, `country.code`, `currency.code`, `isActive`;
+  - `accountingCode._id`;
+  - `europeanUnionVatNumber`, `vatNumber`, `siteIdentificationNumber`.
+  - It also shows whether the FR / ES VAT and SIRET placeholders are what SDI Mig holds.
+  - Customers' accounting code isn't in the confirmed customer field list yet: `fields x3MasterData.customer` first.
+- **Ethan's Import Run 5 list (20 Nov; resent today: "ensure as many of these have been completed as possible"):**
+
+  | File | Ethan | Where it stands |
+  |---|---|---|
+  | YA004BPC / BPCDL | 26 held addresses back in, 8 fixed (PER101, TEC100, TEC105, MAR101, DRE100, UNI103) | Built: `apply_run5_customer_fixes.py` (his tested lines, the CA / PT / AE / BR rules on every row, a log). Open: PT county (summary says fill it, tested lines leave it blank). Needs the Run 5 files + his two attachments |
+  | YA004BPS | Real VAT / SIRET for the 11 FR / ES suppliers | Built (`apply_supplier_ids.py`, refuses placeholders); **waiting on Finance** |
+  | YA004BPSC | BAL500 (FR), LKW500 (AT) bank formats | **Waiting on Finance** for the IBANs |
+  | ZSDIITM | PHANT S copies, FGML | Built (`rebuild/products.py`) |
+  | ZSDIITMSUP | Use the S codes | Built (`product_suppliers.py`) |
+  | YA004BOM | – | – |
+  | ZSDIROU2 | 1 unclear error | **Waiting on Ethan** for the details |
+  | YITC | Costs for the new S products | Built (`costs.py`) |
+
+  - All of it is master data, so with Acuity's 2 Dec scope it goes in with December's master-data exercise.
+  - **Except the six customers** (the same six as the 17 Nov £1.1m): if SDI Mig doesn't hold them, their open items are held back again. Check SDI Mig's customer list; if missing, ask Ethan to load those six first.
