@@ -6557,7 +6557,9 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
 ### 2 Dec, 15:00 – SQL Server on SDI-APP01 (10.0.0.5): two named instances, neither ours
 
 - **Seen with `Get-Service` (read-only):**
-  - **`MSSQL$SWPDM`** is running (Automatic). SWPDM is the usual name for SOLIDWORKS PDM's vault database instance.
+  - **`MSSQL$SWPDM`** is running (Automatic). SWPDM is the name SOLIDWORKS's installer gives the PDM database instance.
+    **SDI doesn't use PDM (James).** It's most likely a leftover from a SOLIDWORKS install or trial, still holding memory.
+    Check its DATA folder: only master / model / msdb / tempdb means it's empty, and IT can decide whether to disable or remove it.
   - **`MSSQL$TRUMPFSQL2`** is running (Automatic), with its Full-text launcher. That's the TRUMPF machine software's database (TruTops).
   - **SQL Server Agent** for both: Stopped, Disabled. No scheduled SQL jobs run on this box.
   - **Also running:** SQL Server Browser (named instances are found by name), the CEIP telemetry services and the VSS Writer.
@@ -6565,4 +6567,4 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
 - **Rules:**
   - Never start, stop, restart or change either instance. They belong to the design and machine-shop systems.
   - They share the server's memory with the portal. SQL Server takes memory as it needs it unless capped, so if the server runs short, `sqlservr` will be near the top of the memory list. Capping it is IT's / the vendor's call.
-- **Possible later source (James's decision; needs IT and the PDM owner):** the PDM vault knows each drawing's current revision. A read-only look-up could answer Dave's "Sage revision ≠ drawing" (LO-12 part 2) without listing W:\Production. Nothing has been connected.
+- **No PDM at SDI**, so LO-12 part 2 (Sage revision ≠ drawing) still needs Dave's answer on where the current drawings and revisions are kept.
