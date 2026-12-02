@@ -264,6 +264,12 @@
         "Created by",
         "Creation user"
       ],
+      "SOREV": [
+        "majorProductVersion.code",
+        "SOREV",
+        "Revision",
+        "Product version"
+      ],
       "STOFCY": [
         "shippingSite.code",
         "STOFCY",

@@ -577,6 +577,7 @@ OPTIONAL = {
     "stock":    ["product { code }"],
     "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }",
                  "shipmentDate",                         # 2 Dec (Rachael): the line's ship date = the live order date
+                 "majorProductVersion { code }",         # 2 Dec (Dave): the revision ordered on the line
                  "_createUser { code name }",           # 2 Dec: who entered the line - the name `fields` lists on
                  "project { id localizedDescription }"],  # We are SDI (the 1 Dec guesses on the header didn't exist)
     "po_lines": ["project { id localizedDescription }"],

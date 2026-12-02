@@ -6409,3 +6409,15 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - The in-page "How it works" text and the workbook banner say so.
 - **Tested** on the mock X3 data: 35 suggestions take the X3 ship date, 27 are estimated (due − 14), and the page has no script errors.
 - **Deploy:** pull and robocopy, `--apply` (the dashboard page), then Regenerate.
+
+### 2 Dec, 12:15 – Dave's drawing revision (LO-12): part 1 built, part 2 needs answers
+
+- **Part 1 – the revision on WO Suggestions: built.**
+  - The sales-order line's product version (`majorProductVersion { code }`, listed by `fields` on salesOrderLine) is pulled (optional field), mapped (SOREV) and shown as **Rev** after Drawing on the page, and as **Drawing Rev** in the workbook (last column, so no other column moves).
+  - The Live Orders tab already shows each works order's revision (its product version).
+  - Tested on mock X3 data: 62 suggestions with their revisions; no script errors.
+- **Part 2 – red when Sage's revision ≠ the drawing in the production folder: needs Dave's answers.**
+  - Which folder, and how does the revision show in the file name? Several revisions side by side, or only the current one?
+  - Red on both tabs? Missing drawing amber?
+  - **For James:** the 15 Nov drawing-source rule says "Never W:\Production" (for TTi / the AI runner). If Dave's folder is W:\Production, it's James's call whether Live Orders may list its file names (read-only, names only, no drawing opened).
+- **Deploy:** pull and robocopy, `--apply` (the dashboard page), Regenerate.

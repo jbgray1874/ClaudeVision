@@ -312,16 +312,16 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
     ws.sheet_properties.tabColor = "1E8E3E"
     sh = ["Part code", "Description", "Order No", "MRP Qty", "Metal", "Joinery", "Acrylics", "Live order date",
           "SO Due Date", "BOM", "Route", "SO Qty", "Drawing No", "SO Created", "SO Loaded By", "Cus Code", "Flag",
-          "Comments"]
+          "Comments", "Drawing Rev"]
     _banner(ws, "WO Suggestions", f"sales-order lines for made parts with no works order or stock to cover them · "
                                   f"red = no BOM or no route · live order date = the ship date in Sage X3 (≈ estimated: due less 14 days) · "
                                   f"lines due over {stale_days} days ago are on Checks", len(sh))
-    _header(ws, 5, sh, [20, 32, 14, 8, 6, 7, 8, 11, 11, 6, 6, 7, 16, 10, 10, 9, 8, 40])
+    _header(ws, 5, sh, [20, 32, 14, 8, 6, 7, 8, 11, 11, 6, 6, 7, 16, 10, 10, 9, 8, 40, 9])
     for i, s in enumerate(sug, 6):
         vals = [s["code"], s["des"], s["so"], s["mrp_qty"], *["●" if f in s["families"] else "" for f in FAMILY],
                 s["start"], s["due"], "Yes" if s["bom"] else "No", "Yes" if s["route"] else "No", s["so_qty"],
                 s["drawing"], s["ordered"], s.get("by", ""), s["account"], "RED" if not (s["bom"] and s["route"]) else "",
-                s.get("comment", "")]
+                s.get("comment", ""), s.get("rev", "")]
         for j, v in enumerate(vals, 1):
             ws.cell(i, j, v).font = Font(size=9)
         for j, fam in zip((5, 6, 7), FAMILY):
@@ -334,12 +334,12 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
             ws.cell(i, 8).font = Font(size=9, italic=True, color="8A8F8B")
     if sug:
         e = 5 + len(sug)
-        ws.conditional_formatting.add(f"A6:R{e}", FormulaRule(formula=['$Q6="RED"'], fill=F(RAG["RED"][1])))
+        ws.conditional_formatting.add(f"A6:S{e}", FormulaRule(formula=['$Q6="RED"'], fill=F(RAG["RED"][1])))
         ws.conditional_formatting.add(f"H6:H{e}", FormulaRule(formula=["AND(ISNUMBER(H6),H6<TODAY())"],
                                                               font=Font(bold=True, color=RAG["RED"][0])))
         ws.conditional_formatting.add(f"J6:K{e}", CellIsRule(operator="equal", formula=['"No"'],
                                                              font=Font(bold=True, color=RAG["RED"][0])))
-        ws.auto_filter.ref = f"A5:R{e}"
+        ws.auto_filter.ref = f"A5:S{e}"
     ws.freeze_panes = "B6"
     _print(ws, 5)
 
