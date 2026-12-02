@@ -6514,3 +6514,24 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
     - whether SDI Mig is reset first;
     - whether the master-data exercise comes before the transactions (if not, PHANT lines and new-account items wait).
 - **The extracts James runs are unchanged.** The master-data builds can wait for the December exercise.
+
+### 2 Dec, 14:30 – Claire's two further files; tonight's extract; the Search screen's "Not Found"
+
+- **Claire's files (kept in the scratchpad, never in git):**
+  - `SL_PL_signoff_reconciliation_4Nov_FINANCIAL.xlsx` is our own 17 Nov workbook, unchanged: created and saved 17 Nov 15:38 by the builder, with no edits or comments. It's the earlier draft that went, which still says "all 20 payments"; it's 18 of 20 (see 17 Nov).
+  - `YBALAGEHIST_19.pdf` is the **creditors** half of the same SDI Mig aged report (`YBALAGEHIST_CrDII_SDIMIG`, 11 Nov 16:35, 93 pages). Its total is £5,588,058.58, the figure reconciled on 17 Nov.
+  - It shows Claire's point: one supplier's Access invoice 147303 (£3,518.64) is document 5029404 in X3, its PO number. Several invoices on one PO show as 5027675, 5027675-2 … -4. Items with no PO show the supplier's ref (e.g. INV-009198, DEPOSIT).
+  - Nothing new to reconcile. The 12 Nov BISY layout and today's BICY change answer both points from the next load.
+- **Tonight, after close of business: James runs the extracts** (SSMS on SDILive, Results To File, tab-delimited, in this order):
+  1. `add_new_accounts_to_xref.sql`;
+  2. `views_v2.sql` (steps 1 and 2 change only `migration.*`);
+  3. `extract_accounts.sql`;
+  4. `extract_products.sql`;
+  5. `product_suppliers_v4.sql`;
+  6. `extract_routes.sql`;
+  7. `extract_transactions.sql`;
+  8. `branch_addresses.sql`;
+  9. `bins_and_delivery.sql`.
+  - **Claire's request:** Finance runs Access's aged debtors and creditors (with transactions) at the same time, so the sign-off has no timing differences. `extract_transactions.sql` records its own "as at" time.
+  - **All nine are run,** though Acuity reload transactions only. The transaction files are checked against this run's account and product build, and the master files are ready for December's exercise.
+- **SDI Sage X3 Search showed `{"detail":"Not Found"}`.** That's FastAPI's answer for a route the running service doesn't have; a missing page gives a different message. The 13:47 `--apply` had copied the routes file, but the service hadn't restarted. Fix: `Restart-Service SDIIntelligence -Force`, then check that `/api/live-orders/search/page` returns 200.
