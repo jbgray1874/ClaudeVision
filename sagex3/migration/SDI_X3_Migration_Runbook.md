@@ -6769,3 +6769,18 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
   - **No PHANT S copies** (expected: master data is December's). PHANT lines can't load, so tonight's build runs with `--hold-phant` and lists them, unless Ethan says otherwise.
   - Whether FGSL is stock-managed isn't in this data.
 - **For tonight's build:** `run_transactions.py --x3-lists <scratchpad>/sdimig_lists --target "SDI Mig" --hold-phant`.
+
+### 2 Dec, 18:30 – SDI Mig's customer accounting codes don't all match Finance's list
+
+- **What the code holds:** `accountingCode.localizedDescription` gives the code:
+  - "Customer - Assigned" (ID): 180 customers;
+  - "Customer - Unassigned" (STD): 121;
+  - "Customer - Assigned EUR" (EU): 2.
+  - All 736 suppliers are "Supplier Standard".
+- **Against Finance's list** (Claire's column T, as in the 17 Nov workbook): 239 the same, **40 different**, 4 to choose, 20 not on her list.
+  - The 40 are all STD in SDI Mig: 25 that Finance has as ID and 15 that Finance has as EU. Only 2 of the 21 EUR customers are on EU.
+  - **12 of the 40 had open balances at 4 Nov: £853,134.64**, the largest TEC103 at £438,634. Loaded as they are, these items post to the wrong debtors control account.
+- **Workbook for Claire:** `scratchpad/acccod/Customer_accounting_codes_Sage_vs_Finance_2Dec.xlsx`, private (names and balances), with tabs Different / To choose / Not on your list / All 303.
+- **Ask:**
+  - Claire confirms the 40, chooses the 4 and codes the 20.
+  - Ethan sets the agreed codes on SDI Mig's existing customers before the sales ledger goes in. It's a field update, the one master-data change this reload needs.
