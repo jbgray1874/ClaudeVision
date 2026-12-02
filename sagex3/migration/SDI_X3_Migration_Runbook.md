@@ -6692,3 +6692,18 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
 
   - All of it is master data, so with Acuity's 2 Dec scope it goes in with December's master-data exercise.
   - **Except the six customers** (the same six as the 17 Nov £1.1m): if SDI Mig doesn't hold them, their open items are held back again. Check SDI Mig's customer list; if missing, ask Ethan to load those six first.
+
+### 2 Dec, 17:15 – Live Orders: resizable columns
+
+- **James:** "pull across to the right to expand the column view of the columns, that needs to be expandable".
+- **Built** in `live_orders_dashboard.html`, for every table on every tab:
+  - Drag the right-hand edge of a column heading to widen or narrow that column; the cursor changes on the edge. Double-click the edge to put it back.
+  - Widths are kept on the PC (browser storage) per table and heading, and re-applied whenever a table is redrawn (filters, refresh, Regenerate).
+  - The week bands and opened rows aren't squeezed.
+  - A drag doesn't count as a click.
+  - The Live Orders tab says how, above the table.
+- **Tested** on mock data:
+  - Live Orders' Description went 220 → 440 px, stayed after a reload, and went back to 220 on double-click.
+  - On WO Suggestions at 70% zoom, a 140-pixel drag gave +200 page px, as it should.
+  - No page errors.
+- **Deploy:** pull, robocopy, `--apply` (copies the dashboard), Ctrl + F5. Today's restart (for the menu names) covers it.
