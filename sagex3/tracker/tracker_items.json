@@ -1894,7 +1894,7 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "2 Dec: on the server (menu: Prototype Orders). Projects with name, category and X3 status; each project's invoices and deliveries; agreed action per line; Excel; User guide and Architecture buttons. Waiting on REP-14 (Simon) for the prototype rule.",
+   "answer": "2 Dec: on the server (menu: Prototype Orders Sage X3). Charlotte: everything except repeat / standard-line orders will have a project code, so the board covers all project work - the prototype view needs the project category (REP-14). Migrated open orders carry one generic project (P00003) - asked of Ethan.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-02",
@@ -1951,10 +1951,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "Done: SO loaded, Live order date, Drawing, two no-BOM tiles, Comments (LO-11), Loaded by (who entered the order, if this X3 gives it). Open: what OS in Shops means; Dave's drawing-revision check needs the production folder path.",
+   "answer": "2 Dec: Rachael has everything she needs on WO Suggestions (ship date as live order date, Loaded by, Rev); OS question parked. Still open: Dave's part 2 (red when Sage's revision differs from the drawing) and his parent-part request on Estimate -> X3.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30",
+   "jira_updated": "2026-12-02",
    "sdi_only": false
   },
   {
