@@ -90,6 +90,33 @@ PT_SECTION = ("<!-- prototype-orders -->\n<h2 id=\"prototype-orders\">How Protot
 </ol>
 <!-- /prototype-orders -->
 """)
+XS = diagram("xs", "SDI Sage X3 Search, from the page to the answer, step by step",
+    [("Anyone", "SDI Sage X3 Search (browser)"), ("SDI Intelligence portal", "server SDI-APP01"),
+     ("Exports folder", "the newest X3 pull · server"), ("Sage X3", "SDI Mig or We are SDI")],
+    [("msg", 1, 3, "read", "Live Orders' Regenerate and the 05:30\nread pull products, BOMs, routes, stock,\norders"),
+     ("msg", 1, 2, "file", "Keep the newest pull of each\ndata set"),
+     ("msg", 0, 1, "user", "Open the screen; choose\nthe environment"),
+     ("msg", 1, 2, "file", "Read the newest pull (kept in\nmemory until a newer one lands)"),
+     ("msg", 1, 0, "user", "Parts list, PO lines and SO lines,\nfor searching column by column"),
+     ("msg", 0, 1, "user", "Type in the column boxes,\nor click a part"),
+     ("note", 1, "user", "Explode its BOM through every\nlevel, find where it's used, its\nroute and its open orders"),
+     ("msg", 1, 0, "user", "BOM, where used, route,\nworks orders, SO and PO lines")])
+
+XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search works</h2>\n"
+              '<p class="muted">Searching parts, exploring a BOM and route, looking up orders. Numbers follow the order '
+              "things happen; read down the page.</p>\n" + KEY_READ + "\n" + XS + """
+<ol class="flow">
+<li><b>No pull of its own:</b> it reads the Sage X3 data Live Orders already pulls - products, BOMs, routes and stock overnight at 05:30 and at Regenerate; works orders, stock, purchase and sales order lines at every Regenerate.</li>
+<li><b>Parts list:</b> one row per part - descriptions, category, drawing, made or bought, physical and free stock, due in on purchase orders, needed for sales and for works orders, due in on works orders, BOM and route - searchable column by column, as Access's part list.</li>
+<li><b>BOM and route explorer:</b> any part's BOM through every level (quantities per one of the part), where it's used, its route operations and times, and its open works orders, sales and purchase order lines. Click a component to explore it in turn.</li>
+<li><b>Purchase and sales orders:</b> every order line in the pull, open and closed, searchable column by column; click an order number to see all its lines.</li>
+<li><b>Nothing is written to Sage X3, and Access isn't read.</b> Material cost isn't shown: Sage X3's standard costs aren't in the data we read.</li>
+</ol>
+<!-- /x3-search -->
+""")
+PART_XS = ("<tr><td>SDI Sage X3 Search</td><td>Reads Sage X3's newest pull (read-only): a parts list searchable column by "
+           "column, any part's BOM through every level, where used and route, and every purchase and sales order line"
+           "</td><td>SDI-APP01</td></tr>")
 PART = ("<tr><td>Prototype Orders builder</td><td>Reads Sage X3's newest pull (read-only): the open order lines that carry a "
         "project, with their stock, works orders and X3's shortages, purchase orders, and each project's invoices and "
         "deliveries; red / amber / green with the reasons; the workbook</td><td>SDI-APP01</td></tr>")
@@ -104,13 +131,23 @@ def main(argv=None):
     anchor = "<h2>Safety built in</h2>"
     assert anchor in s, "no 'Safety built in' heading to put the section before"
     s = s.replace(anchor, PT_SECTION + anchor, 1)
+    a2, b2 = "<!-- x3-search -->", "<!-- /x3-search -->\n"
+    if a2 in s:
+        s = s[:s.index(a2)] + s[s.index(b2) + len(b2):]
+    s = s.replace(anchor, XS_SECTION + anchor, 1)
+    if "<td>SDI Sage X3 Search</td>" not in s:
+        s = s.replace("<tr><td>Access-number register</td>", PART_XS + "\n<tr><td>Access-number register</td>", 1)
     if "Prototype Orders builder" not in s:
         s = s.replace("<tr><td>Access-number register</td>", PART + "\n<tr><td>Access-number register</td>", 1)
     s = s.replace("The Live Orders, Estimate → X3 and Daily Sales screens, user guides, this page",
-                  "The Live Orders, Prototype Orders, Estimate → X3, Commercial Invoices and Daily Sales screens, user "
+                  "The Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate → X3, Commercial Invoices and Daily Sales screens, user "
                   "guides, this page", 1)
     p.write_text(s, encoding="utf-8")
-    print(f"{p}: Prototype Orders section in place")
+    s = s.replace("The Live Orders, Prototype Orders, Estimate → X3, Commercial Invoices and Daily Sales screens",
+                  "The Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate → X3, Commercial Invoices and Daily "
+                  "Sales screens", 1)
+    p.write_text(s, encoding="utf-8")
+    print(f"{p}: Prototype Orders and SDI Sage X3 Search sections in place")
 
 
 if __name__ == "__main__":

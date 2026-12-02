@@ -1,0 +1,270 @@
+"""SDI Sage X3 Search (2 Dec 2026) - search parts, explore any part's BOM and route, and look up purchase and sales
+orders, from the Sage X3 data Live Orders already pulls. Read-only: nothing here changes Sage X3.
+
+Dave, 2 Dec: "The search function on SAGE is not great - could SDI Intelligence have a search function for PARTS LIST
+similar to the below? Access is very good for searching for items using multiple column searching (same required for
+Purchase Order List and Sales Order List)." James: "explore the BOMs and Routes for a given part ... for any part.
+Sage X3 doesn't have this level of detail ... in the same screen, lower down."
+
+    parts(data)        one row per part: descriptions, category, drawing, made / bought, physical, free, due in on POs,
+                       needed for sales, needed for works orders, due in on works orders, BOM, route, revision seen
+    explore(data, c)   one part: its multi-level BOM (quantities per one of the part), where it's used, its route,
+                       and its open works orders, sales-order and purchase-order lines
+    pos(data), sos(data)   every purchase / sales order line in the pull (open and closed), for the PO and SO lists
+
+The figures follow the same rules as Live Orders and Prototype Orders (stock status A is free, less allocated; planned
+and suggested works orders left out). Material cost isn't in the Sage X3 data we read, so it isn't shown.
+
+    python x3_search.py --exports <folder> [--part CODE]          (a test copy)
+"""
+import argparse
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from prototype_orders import closed, day, exports_root, g, newest, num, q, rows_of, yes  # noqa: E402
+
+SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_materials", "boms", "routes", "customers",
+        "work_centres"]
+
+
+def drawing_of(code):
+    """As Live Orders: a customer prefix comes off the code (ABC-9149-00-GA1 -> 9149-00-GA1)."""
+    m = re.match(r"^[A-Z&]{2,5}-(\d.*)$", code)
+    return m.group(1) if m else code
+
+
+class Data:
+    """The newest pull of each data set for one environment, read once and indexed."""
+
+    def __init__(self, root):
+        self.files = {n: newest(root, n) for n in SETS}
+        d = {n: rows_of(f) for n, f in self.files.items()}
+        self.prod = {}
+        for r in d["products"]:
+            c = str(g(r, "code")).strip()
+            if c:
+                self.prod[c] = r
+        self.cust = {str(g(r, "_id", "code")): g(r, "companyName1", "shortCompanyName") for r in d["customers"]}
+        self.wc = {str(g(r, "code")): g(r, "description") for r in d["work_centres"]}
+        # stock: physical (every status), free (status A less allocated)
+        self.phys, self.free, self.alloc = collections.Counter(), collections.Counter(), collections.Counter()
+        for r in d["stock"]:
+            p = str(g(r, "product.code", "product._id")).strip()
+            qty = num(r.get("quantityInStockUnit"))
+            self.phys[p] += qty
+            if str(g(r, "status.code", "status")).upper() in ("A", ""):
+                self.free[p] += qty - num(r.get("allocatedQuantity"))
+                self.alloc[p] += num(r.get("allocatedQuantity"))
+        # BOMs (first BOM code of each parent, as Live Orders) and where-used
+        alt, self.bom, self.used_in = {}, collections.defaultdict(list), collections.defaultdict(set)
+        for r in d["boms"]:
+            par, cpn = str(g(r, "parentProduct.code")).strip(), str(g(r, "componentProduct.code")).strip()
+            if not par or not cpn:
+                continue
+            a = str(g(r, "bomCode._id", "bomCode") or "")
+            alt.setdefault(par, a)
+            if a == alt[par]:
+                self.bom[par].append(dict(seq=g(r, "sequence"), cpn=cpn, qty=num(g(r, "linkQuantity", "linkQuantityInBomUnit")),
+                                          unit=g(r, "unit.code"), start=day(r.get("validityStartDate")),
+                                          end=day(r.get("validityEndDate"))))
+            self.used_in[cpn].add(par)
+        for v in self.bom.values():
+            v.sort(key=lambda x: num(x["seq"]))
+        self.route = collections.defaultdict(list)
+        for r in d["routes"]:
+            p = str(g(r, "product.code")).strip()
+            if p:
+                self.route[p].append(r)
+        for v in self.route.values():
+            v.sort(key=lambda r: num(r.get("operationNumber")))
+        # orders
+        self.so, self.po, self.wo, self.wom = d["so_lines"], d["po_lines"], d["wo_products"], d["wo_materials"]
+        self.on_po, self.for_sales = collections.Counter(), collections.Counter()
+        self.for_wo, self.on_wo, self.rev = collections.Counter(), collections.Counter(), {}
+        for r in self.po:
+            if not (yes(r.get("isClosed")) or closed(r.get("lineStatus"))):
+                self.on_po[str(g(r, "product.code")).strip()] += max(0.0, _po_left(r))
+        for r in self.so:
+            if not closed(r.get("lineStatus")):
+                p = str(g(r, "product.code")).strip()
+                self.for_sales[p] += max(0.0, num(r.get("quantityInSalesUnitOrdered")) - num(r.get("quantityInSalesUnitDelivered")))
+                if g(r, "majorProductVersion.code"):
+                    self.rev.setdefault(p, g(r, "majorProductVersion.code"))
+        open_wo = set()
+        for r in self.wo:
+            st = str(g(r, "workOrderStatus")).lower()
+            if closed(r.get("lineStatus")) or closed(st) or st in ("planned", "suggested", "2", "3"):
+                continue
+            p = str(g(r, "product.code")).strip()
+            open_wo.add(str(g(r, "workOrder.number", "workOrder")))
+            self.on_wo[p] += _wo_left(r)
+            if g(r, "majorProductVersion.code"):
+                self.rev[p] = g(r, "majorProductVersion.code")      # a works order's version wins
+        for r in self.wom:
+            wo = str(g(r, "number.number", "workOrder.number", "number"))
+            if wo in open_wo and not closed(r.get("materialStatus")):
+                self.for_wo[str(g(r, "product.code")).strip()] += max(0.0, num(r.get("requiredQuantity"))
+                                                                       - num(r.get("consumedQuantity")))
+        self.days = {n: f.parent.name for n, f in self.files.items() if f}
+
+
+def _wo_left(r):
+    if r.get("remainingQuantity") not in (None, ""):
+        return max(0.0, num(r.get("remainingQuantity")))
+    return max(0.0, num(r.get("expectedQuantity")) - num(r.get("totalCompletedQuantity")))
+
+
+def _po_left(r):
+    if r.get("remainingQuantityToReceiveInPurchaseUnit") not in (None, ""):
+        return num(r.get("remainingQuantityToReceiveInPurchaseUnit"))
+    return num(r.get("quantityInPurchaseUnitOrdered")) - num(r.get("quantityInPurchaseUnitReceived"))
+
+
+def _mb(p):
+    return "Made" if yes(p.get("isManufactured")) else "Bought" if yes(p.get("isPurchased")) else ""
+
+
+PART_COLS = [("Part", "t"), ("Description", "t"), ("Description 2", "t"), ("Description 3", "t"), ("Category", "t"),
+             ("Drawing", "t"), ("Rev (open orders)", "t"), ("Made / bought", "t"), ("Unit", "t"), ("Physical", "n"),
+             ("Free", "n"), ("Due in on POs", "n"), ("Needed for sales", "n"), ("Needed for works orders", "n"),
+             ("Due in on works orders", "n"), ("BOM", "t"), ("Route", "t"), ("Status", "t")]
+
+
+def parts(D):
+    codes = set(D.prod) | set(D.phys) | set(D.on_po) | set(D.for_sales) | set(D.on_wo)
+    rows = []
+    for c in sorted(codes):
+        p = D.prod.get(c, {})
+        rows.append([c, g(p, "localizedDescription1"), g(p, "localizedDescription2"), g(p, "localizedDescription3"),
+                     g(p, "productCategory.code"), drawing_of(c), D.rev.get(c, ""), _mb(p), g(p, "stockUnit.code"),
+                     q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
+                     "Y" if D.bom.get(c) else "", "Y" if D.route.get(c) else "",
+                     g(p, "productStatus") if p else "not in the product list"])
+    return dict(cols=PART_COLS, rows=rows)
+
+
+PO_COLS = [("PO", "t"), ("Line", "t"), ("Supplier", "t"), ("Order date", "d"), ("Part", "t"), ("Description", "t"),
+           ("Ordered", "n"), ("Received", "n"), ("Left to receive", "n"), ("Unit", "t"), ("Expected", "d"),
+           ("Price", "n"), ("Currency", "t"), ("Open", "t"), ("Line status", "t"), ("Project", "t")]
+
+
+def pos(D):
+    rows = []
+    for r in D.po:
+        op = not (yes(r.get("isClosed")) or closed(r.get("lineStatus")))
+        rows.append([str(g(r, "purchaseOrder.id", "purchaseOrder")), g(r, "lineNumber"),
+                     str(g(r, "orderFromSupplier._id", "orderFromSupplier")), day(r.get("orderDate")),
+                     str(g(r, "product.code")), g(r, "productDescriptionInUserLanguage"),
+                     q(num(r.get("quantityInPurchaseUnitOrdered"))), q(num(r.get("quantityInPurchaseUnitReceived"))),
+                     q(max(0.0, _po_left(r)) if op else 0), g(r, "purchaseUnit.code"), day(r.get("expectedReceiptDate")),
+                     num(r.get("grossPrice")), g(r, "currency.code"), "Y" if op else "", g(r, "lineStatus"),
+                     g(r, "project.id")])
+    rows.sort(key=lambda x: (x[0], num(x[1])), reverse=False)
+    return dict(cols=PO_COLS, rows=rows)
+
+
+SO_COLS = [("SO", "t"), ("Line", "t"), ("Customer", "t"), ("Customer name", "t"), ("Customer ref", "t"),
+           ("Order date", "d"), ("Required", "d"), ("Ship date", "d"), ("Part", "t"), ("Description", "t"), ("Rev", "t"),
+           ("Ordered", "n"), ("Delivered", "n"), ("Outstanding", "n"), ("Unit", "t"), ("Price", "n"), ("Currency", "t"),
+           ("Open", "t"), ("Line status", "t"), ("Project", "t"), ("Loaded by", "t")]
+
+
+def sos(D):
+    rows = []
+    for r in D.so:
+        cust = str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer"))
+        out = max(0.0, num(r.get("quantityInSalesUnitOrdered")) - num(r.get("quantityInSalesUnitDelivered")))
+        op = not closed(r.get("lineStatus")) and out > 0
+        rows.append([str(g(r, "salesOrder.id", "salesOrder")), g(r, "lineNumber"), cust, D.cust.get(cust, ""),
+                     g(r, "salesOrder.customerOrderReference"), day(r.get("orderDate")),
+                     day(r.get("requestedDeliveryDate")), day(r.get("shipmentDate")), str(g(r, "product.code")),
+                     g(r, "productDescriptionInUserLanguage"), g(r, "majorProductVersion.code"),
+                     q(num(r.get("quantityInSalesUnitOrdered"))), q(num(r.get("quantityInSalesUnitDelivered"))), q(out),
+                     g(r, "salesUnit.code"), num(r.get("grossPrice")), g(r, "salesOrder.currency.code", "currency.code"),
+                     "Y" if op else "", g(r, "lineStatus"), g(r, "project.id"), g(r, "_createUser.code", "_createUser.name")])
+    rows.sort(key=lambda x: (x[0], num(x[1])))
+    return dict(cols=SO_COLS, rows=rows)
+
+
+def _stock(D, c):
+    return dict(physical=q(D.phys[c]), free=q(D.free[c]), on_po=q(D.on_po[c]), for_sales=q(D.for_sales[c]),
+                for_wo=q(D.for_wo[c]), on_wo=q(D.on_wo[c]))
+
+
+def explore(D, code, max_levels=12):
+    """Everything about one part: its BOM through every level, where it's used, its route and its open orders."""
+    code = str(code or "").strip().upper()
+    hit = code if code in D.prod or code in D.bom or code in D.route or code in D.used_in else \
+        next((c for c in D.prod if c.upper() == code), None)
+    if not hit:
+        like = sorted(c for c in D.prod if code and code in c.upper())[:25]
+        return dict(found=False, code=code, like=like)
+    code = hit
+    p = D.prod.get(code, {})
+    tree = []
+
+    def walk(par, per_top, level, path):
+        for b in D.bom.get(par, []):
+            c = b["cpn"]
+            cp = D.prod.get(c, {})
+            need = per_top * b["qty"]
+            loop = c in path
+            tree.append(dict(level=level, part=c, desc=g(cp, "localizedDescription1"), cat=g(cp, "productCategory.code"),
+                             mb=_mb(cp), link=q(b["qty"]), per_top=q(need), unit=b["unit"], seq=b["seq"],
+                             has_bom=bool(D.bom.get(c)), has_route=bool(D.route.get(c)), loop=loop, **_stock(D, c)))
+            if not loop and level < max_levels:
+                walk(c, need, level + 1, path | {c})
+    walk(code, 1.0, 1, {code})
+    route = [dict(op=g(r, "operationNumber"), wc=g(r, "mainWorkCenter.code"), wc_name=D.wc.get(g(r, "mainWorkCenter.code"), ""),
+                  desc=g(r, "operationDescription"), setup=q(num(r.get("setupTime"))), run=q(num(r.get("runTime"))),
+                  rate=g(r, "rate"), base=g(r, "baseQuantity"), run_type=g(r, "runTimeType"), unit=g(r, "managementUnit"),
+                  alt=g(r, "alternateIndex"), routing=g(r, "routing._id")) for r in D.route.get(code, [])]
+    used = [dict(part=u, desc=g(D.prod.get(u, {}), "localizedDescription1"),
+                 qty=q(sum(b["qty"] for b in D.bom.get(u, []) if b["cpn"] == code)),
+                 cat=g(D.prod.get(u, {}), "productCategory.code")) for u in sorted(D.used_in.get(code, []))]
+    wos = [dict(wo=str(g(r, "workOrder.number", "workOrder")), status=g(r, "workOrderStatus"), line_status=g(r, "lineStatus"),
+                qty=q(num(r.get("expectedQuantity"))), done=q(num(r.get("totalCompletedQuantity"))),
+                left=q(_wo_left(r)), start=day(r.get("startDate")), end=day(r.get("endDate")),
+                so=str(g(r, "salesOrder.id", "salesOrder") or ""), rev=g(r, "majorProductVersion.code"))
+           for r in D.wo if str(g(r, "product.code")).strip() == code and not closed(r.get("lineStatus"))]
+    so_rows = [r for r in sos(D)["rows"] if r[8] == code]
+    po_rows = [r for r in pos(D)["rows"] if r[4] == code]
+    total_run = sum(num(r.get("runTime")) for r in D.route.get(code, []))
+    total_setup = sum(num(r.get("setupTime")) for r in D.route.get(code, []))
+    return dict(found=True, code=code, desc=[g(p, "localizedDescription1"), g(p, "localizedDescription2"),
+                                             g(p, "localizedDescription3")],
+                cat=g(p, "productCategory.code"), mb=_mb(p), unit=g(p, "stockUnit.code"), status=g(p, "productStatus"),
+                drawing=drawing_of(code), rev=D.rev.get(code, ""), stock=_stock(D, code), bom=tree,
+                levels=max((t["level"] for t in tree), default=0), route=route,
+                route_totals=dict(setup=q(total_setup), run=q(total_run), ops=len(route)), used_in=used, wos=wos,
+                so_cols=SO_COLS, so=so_rows, po_cols=PO_COLS, po=po_rows)
+
+
+def meta(D, env=""):
+    return dict(env=env, days=D.days, parts=len(D.prod), boms=len(D.bom), routes=len(D.route), po_lines=len(D.po),
+                so_lines=len(D.so), missing=[n for n in ("products", "stock", "po_lines", "so_lines", "boms", "routes")
+                                             if not D.files.get(n)])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--env", default="uat")
+    ap.add_argument("--exports", default="")
+    ap.add_argument("--part", default="")
+    a = ap.parse_args(argv)
+    D = Data(Path(a.exports) if a.exports else exports_root(a.env))
+    print(json.dumps(meta(D, a.env)))
+    print(len(parts(D)["rows"]), "parts;", len(pos(D)["rows"]), "PO lines;", len(sos(D)["rows"]), "SO lines")
+    if a.part:
+        e = explore(D, a.part)
+        print(json.dumps({k: e[k] for k in e if k not in ("so", "po", "so_cols", "po_cols")}, default=str)[:3000])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

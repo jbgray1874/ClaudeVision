@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SDI Sage X3 Search</title>
+<!--
+  SDI Sage X3 Search (2 Dec 2026). Dave: "The search function on SAGE is not great - could SDI Intelligence have a
+  search function for PARTS LIST similar to [Access's] ... multiple column searching (same for Purchase Order List and
+  Sales Order List)". James: and explore the BOMs and routes of any part, lower down the same screen.
+  Reads /api/live-orders/search/* (x3_search.py) - the Sage X3 data Live Orders pulls. Read-only. The portal key comes
+  after # in the address and is never sent to the server in the address.
+-->
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:2200px;margin:0 auto;padding:0 16px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.brand{color:var(--y);font-weight:800;letter-spacing:.3px;font-size:13px}h1{margin:2px 0 2px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#cfd1ce;font-size:13px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
+button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
+.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
+.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.tabs a{padding:7px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap;text-decoration:none}nav.tabs a:hover{background:var(--card);color:var(--t)}
+main{padding:16px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0;box-shadow:var(--sh);margin-bottom:18px;scroll-margin-top:60px}
+.card h2{font-size:17px;margin:0 0 4px}.note{color:var(--muted);font-size:12.5px;margin:0 0 8px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}.tools .cnt{color:var(--muted);font-size:12.5px;margin-left:auto}
+.tbl{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.8px}
+th,td{padding:5px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
+thead th{position:sticky;top:0;background:#7fbfc4;color:#102022;font-weight:700;z-index:2;cursor:pointer;user-select:none}
+:root[data-theme="dark"] thead th{background:#2d5a5e;color:#e9f5f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) thead th{background:#2d5a5e;color:#e9f5f5}}
+thead tr.flt td{position:sticky;top:31px;background:var(--card);z-index:2;padding:3px 4px;border-bottom:2px solid var(--line)}
+thead tr.flt input{width:100%;min-width:60px;padding:3px 6px;font-size:12px;border-radius:6px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{background:var(--soft)}
+tbody tr.click{cursor:pointer}a.pl{color:var(--m);font-weight:600;cursor:pointer;text-decoration:none}a.pl:hover{text-decoration:underline}
+.zero{color:var(--muted)}.pos{color:var(--g);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0 12px}
+.tile{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tile b{display:block;font-size:22px}.tile span{color:var(--muted);font-size:12px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px;font-size:13px}.kv b{color:var(--muted);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:14px}
+.lv{display:inline-block;min-width:22px;padding:0 5px;border-radius:6px;background:var(--soft);border:1px solid var(--line);font-size:11px;text-align:center;margin-right:4px}
+.pill{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700}.pill.y1{background:var(--gb);color:var(--g)}.pill.n1{background:var(--rb);color:var(--r)}
+.warn{border-left:4px solid var(--a);background:var(--ab);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side iframe{flex:1;border:0;width:100%;background:var(--bg)}
+.hide{display:none!important}.muted{color:var(--muted)}h3{font-size:14px;margin:14px 0 6px}
+</style>
+</head>
+<body>
+<div id="scrim" class="hide" title="Close"></div>
+<div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
+<header><div class="w hd">
+  <div><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Sage X3 Search</h1>
+    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
+  <div class="bar">
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
+    <button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button>
+    <button id="reload" class="ghost" title="Read the latest Sage X3 data again (Live Orders' Regenerate pulls fresh data)">⟳ Refresh</button>
+  </div>
+</div></header>
+<nav class="tabs"><div class="w"><a href="#parts">🔎 Parts list</a><a href="#explore">🧩 BOM &amp; route explorer</a><a href="#pos">🛒 Purchase orders</a><a href="#sos">🧾 Sales orders</a></div></nav>
+<main class="w">
+  <div id="msgs"></div>
+  <section class="card" id="parts"><h2>🔎 Parts list</h2>
+    <p class="note">Type in the boxes under any heading to search that column - as many columns as you like at once. Text finds anything containing it; start with <b>=</b> for an exact match. Numbers take <b>&gt;0</b>, <b>&lt;10</b>, <b>=5</b>, <b>!=0</b>. Click a heading to sort. Click a part to explore its BOM and route below.</p>
+    <div class="tools"><button data-clear="parts">Clear filters</button><button data-csv="parts">⬇ Excel (CSV)</button><span class="cnt" id="parts-cnt"></span></div>
+    <div class="tbl" id="parts-grid"></div></section>
+
+  <section class="card" id="explore"><h2>🧩 BOM &amp; route explorer</h2>
+    <p class="note">Any part: its bill of materials through every level (quantities per one of the part), where it's used, its route, and its open works orders, sales and purchase orders. Click a part code to explore that part.</p>
+    <div class="tools"><input id="xcode" placeholder="Part code, e.g. 11881-00-GA" style="min-width:260px" aria-label="Part code"><button id="xgo" class="y">Explore</button><button id="xback" class="hide">← Back</button>
+      <label class="muted">Show BOM levels <select id="xlv"><option value="99">all</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label></div>
+    <div id="xout"><p class="muted">Type a part code, or click a part in the list above.</p></div></section>
+
+  <section class="card" id="pos"><h2>🛒 Purchase orders</h2>
+    <p class="note">Every purchase order line in the Sage X3 data: type a PO number, supplier, part or date in the boxes. Click a PO number to see all its lines.</p>
+    <div class="tools"><label><input type="checkbox" id="po-open" checked> open lines only</label><button data-clear="pos">Clear filters</button><button data-csv="pos">⬇ Excel (CSV)</button><span class="cnt" id="pos-cnt"></span></div>
+    <div class="tbl" id="pos-grid"></div></section>
+
+  <section class="card" id="sos"><h2>🧾 Sales orders</h2>
+    <p class="note">Every sales order line in the Sage X3 data: type an SO number, customer, part, project or date in the boxes. Click an SO number to see all its lines.</p>
+    <div class="tools"><label><input type="checkbox" id="so-open" checked> open lines only</label><button data-clear="sos">Clear filters</button><button data-csv="sos">⬇ Excel (CSV)</button><span class="cnt" id="sos-cnt"></span></div>
+    <div class="tbl" id="sos-grid"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+let sdiKey='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q}catch(e){}
+const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
+const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
+const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
+const ukd=d=>d&&/^\d{4}-\d\d-\d\d/.test(d)?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):(d||'');
+const fmt=n=>n===''||n==null?'':(+n).toLocaleString('en-GB',{maximumFractionDigits:3});
+const MAX=400;
+
+// ---------------------------------------------------------------- a grid with a filter box under every heading
+const G={};
+function grid(id,data,opt={}){
+  const g=G[id]={id,cols:data.cols,rows:data.rows,f:data.cols.map(()=>''),sort:null,opt};
+  const el=$('#'+id+'-grid');
+  el.innerHTML=`<table><thead><tr>${g.cols.map(([c,t],i)=>`<th data-i="${i}" class="${t==='n'?'n':''}" title="Click to sort">${esc(c)} <span class="muted"></span></th>`).join('')}</tr>
+    <tr class="flt">${g.cols.map(([c,t],i)=>`<td><input data-i="${i}" aria-label="Search ${esc(c)}" placeholder="${t==='n'?'>0, =5':t==='d'?'dd/mm/yy':'contains…'}"></td>`).join('')}</tr></thead><tbody></tbody></table>`;
+  let tm;el.querySelectorAll('tr.flt input').forEach(inp=>inp.addEventListener('input',()=>{g.f[+inp.dataset.i]=inp.value;clearTimeout(tm);tm=setTimeout(()=>body(id),120)}));
+  el.querySelectorAll('thead th').forEach(th=>th.addEventListener('click',()=>{const i=+th.dataset.i;g.sort=g.sort&&g.sort.i===i?{i,dir:-g.sort.dir}:{i,dir:1};
+    el.querySelectorAll('thead th span').forEach((s,k)=>s.textContent=k===i?(g.sort.dir>0?'▲':'▼'):'');body(id)}));
+  el.querySelector('tbody').addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a&&g.opt.go){g.opt.go(a.dataset.go,a.dataset.col);return}
+    const tr=e.target.closest('tr[data-r]');if(tr&&g.opt.row)g.opt.row(g.view[+tr.dataset.r])});
+  body(id)}
+function test(v,f,t){f=f.trim();if(!f)return true;
+  if(t==='n'){const m=f.match(/^(>=|<=|!=|<>|>|<|=)?\s*(-?[\d.,]+)$/);if(m){const x=+String(m[2]).replace(/,/g,''),y=+v||0;
+      switch(m[1]){case '>':return y>x;case '<':return y<x;case '>=':return y>=x;case '<=':return y<=x;case '!=':case '<>':return y!==x;default:return y===x}}
+    return String(v).includes(f)}
+  const s=(t==='d'?ukd(v)+' '+String(v||''):String(v??'')).toLowerCase(),q=f.toLowerCase();
+  if(q.startsWith('='))return s.trim()===q.slice(1).trim()||(t==='d'&&ukd(v)===q.slice(1).trim());
+  if(q.startsWith('!'))return !s.includes(q.slice(1));
+  return q.split(/\s+/).every(w=>s.includes(w))}
+function filtered(id){const g=G[id];let r=g.rows;
+  if(g.opt.pre)r=r.filter(g.opt.pre);
+  g.f.forEach((f,i)=>{if(f.trim())r=r.filter(x=>test(x[i],f,g.cols[i][1]))});
+  if(g.sort){const {i,dir}=g.sort,t=g.cols[i][1];r=[...r].sort((a,b)=>t==='n'?((+a[i]||0)-(+b[i]||0))*dir:String(a[i]??'').localeCompare(String(b[i]??''),'en',{numeric:true})*dir)}
+  return r}
+function cell(g,x,i){const [c,t]=g.cols[i],v=x[i];
+  if(g.opt.link&&g.opt.link[i])return `<td><a class="pl" data-go="${esc(v)}" data-col="${i}">${esc(v)}</a></td>`;
+  if(t==='n')return `<td class="n ${+v?'':'zero'}">${fmt(v)}</td>`;
+  if(t==='d')return `<td>${ukd(v)}</td>`;
+  return `<td>${esc(v)}</td>`}
+function body(id){const g=G[id],r=filtered(id);g.view=r.slice(0,MAX);
+  $('#'+id+'-grid tbody').innerHTML=g.view.map((x,k)=>`<tr data-r="${k}" class="${g.opt.row?'click':''}">${x.map((_,i)=>cell(g,x,i)).join('')}</tr>`).join('')||`<tr><td colspan="${g.cols.length}" class="muted">Nothing matches.</td></tr>`;
+  $('#'+id+'-cnt').textContent=`${r.length.toLocaleString('en-GB')} of ${g.rows.length.toLocaleString('en-GB')}`+(r.length>MAX?` - showing the first ${MAX}: add a filter to narrow it`:'');g.n=r.length}
+function setFilter(id,i,v){const g=G[id];if(!g)return;g.f[i]=v;const inp=$(`#${id}-grid tr.flt input[data-i="${i}"]`);if(inp)inp.value=v;body(id)}
+function csv(id){const g=G[id];if(!g)return;const r=filtered(id),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const text='﻿'+[g.cols.map(c=>c[0]),...r].map(x=>x.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`SDI_X3_${id}_${ENV.toUpperCase()}_${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+$$('[data-clear]').forEach(b=>b.onclick=()=>{const id=b.dataset.clear,g=G[id];if(!g)return;g.f=g.f.map(()=>'');$$(`#${id}-grid tr.flt input`).forEach(i=>i.value='');body(id)});
+$$('[data-csv]').forEach(b=>b.onclick=()=>csv(b.dataset.csv));
+
+// ---------------------------------------------------------------- the BOM & route explorer
+let XSTACK=[],XCUR='';
+function tbl(head,rows){return `<div class="tbl" style="max-height:none"><table><thead><tr>${head.map(h=>`<th style="cursor:default" class="${h.startsWith('#')?'n':''}">${esc(h.replace(/^#/,''))}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${head.length}" class="muted">None.</td></tr>`}</tbody></table></div>`}
+const yn=v=>v?'<span class="pill y1">✓</span>':'<span class="pill n1">no</span>';
+const pl=c=>`<a class="pl" data-x="${esc(c)}">${esc(c)}</a>`;
+function explore(code,push=true){code=String(code||'').trim();if(!code)return;$('#xcode').value=code;
+  if(push&&XCUR&&XCUR!==code)XSTACK.push(XCUR);$('#xback').classList.toggle('hide',!XSTACK.length);
+  $('#xout').innerHTML='<p class="muted">Reading…</p>';$('#explore').scrollIntoView({behavior:'smooth'});
+  get('/api/live-orders/search/part?code='+encodeURIComponent(code)).then(d=>{XCUR=d.code;
+    if(!d.found){$('#xout').innerHTML=`<div class="warn"><b>${esc(code)}</b> isn't in the Sage X3 product list, BOMs or routes.${d.like.length?' Did you mean: '+d.like.map(pl).join(', ')+'?':''}</div>`;return}
+    const s=d.stock,lv=+$('#xlv').value;
+    const bom=d.bom.filter(b=>b.level<=lv).map(b=>`<tr><td><span class="lv">${b.level}</span>${'&nbsp;&nbsp;'.repeat(b.level-1)}${pl(b.part)}${b.loop?' <span class="pill n1">loop</span>':''}</td><td>${esc(b.desc)}</td><td>${esc(b.cat)}</td><td>${esc(b.mb)}</td><td class="n">${fmt(b.link)}</td><td class="n">${fmt(b.per_top)}</td><td>${esc(b.unit)}</td><td>${b.has_bom?'✓':''}</td><td>${b.has_route?'✓':''}</td><td class="n">${fmt(b.free)}</td><td class="n">${fmt(b.on_po)}</td><td class="n">${fmt(b.on_wo)}</td></tr>`);
+    const rt=d.route.map(o=>`<tr><td class="n">${esc(o.op)}</td><td>${esc(o.wc)}</td><td>${esc(o.wc_name)}</td><td>${esc(o.desc)}</td><td class="n">${fmt(o.setup)}</td><td class="n">${fmt(o.run)}</td><td>${esc(o.run_type)}</td><td class="n">${esc(o.base)}</td></tr>`);
+    const used=d.used_in.map(u=>`<tr><td>${pl(u.part)}</td><td>${esc(u.desc)}</td><td>${esc(u.cat)}</td><td class="n">${fmt(u.qty)}</td></tr>`);
+    const wos=d.wos.map(w=>`<tr><td><b>${esc(w.wo)}</b></td><td>${esc(w.status)}</td><td class="n">${fmt(w.qty)}</td><td class="n">${fmt(w.done)}</td><td class="n">${fmt(w.left)}</td><td>${ukd(w.start)}</td><td>${ukd(w.end)}</td><td>${esc(w.rev)}</td><td>${esc(w.so)}</td></tr>`);
+    const so=d.so.filter(r=>r[17]==='Y').map(r=>`<tr><td><a class="pl" data-so="${esc(r[0])}">${esc(r[0])}</a></td><td>${esc(r[1])}</td><td>${esc(r[3]||r[2])}</td><td>${ukd(r[6])}</td><td>${ukd(r[7])}</td><td class="n">${fmt(r[13])}</td><td>${esc(r[19])}</td></tr>`);
+    const po=d.po.filter(r=>r[13]==='Y').map(r=>`<tr><td><a class="pl" data-po="${esc(r[0])}">${esc(r[0])}</a></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${fmt(r[8])}</td><td>${ukd(r[10])}</td></tr>`);
+    $('#xout').innerHTML=`<div class="grid2"><div><div style="font-size:20px;font-weight:800">${esc(d.code)}</div><div class="kv" style="margin-top:6px">
+        <b>Description</b><span>${esc(d.desc.filter(Boolean).join(' · '))||'-'}</span><b>Category</b><span>${esc(d.cat)||'-'}</span><b>Made / bought</b><span>${esc(d.mb)||'-'}</span>
+        <b>Drawing</b><span>${esc(d.drawing)}${d.rev?' · rev '+esc(d.rev):''}</span><b>Unit</b><span>${esc(d.unit)||'-'}</span><b>BOM</b><span>${d.bom.length?d.levels+' level'+(d.levels>1?'s':'')+', '+d.bom.filter(b=>b.level===1).length+' component(s) at the top':'none'}</span>
+        <b>Route</b><span>${d.route.length?d.route_totals.ops+' operations, set-up '+fmt(d.route_totals.setup)+', run '+fmt(d.route_totals.run)+' (X3 time units)':'none'}</span></div></div>
+      <div class="tiles"><div class="tile"><b>${fmt(s.physical)}</b><span>Physical</span></div><div class="tile"><b>${fmt(s.free)}</b><span>Free</span></div><div class="tile"><b>${fmt(s.on_po)}</b><span>Due in on POs</span></div><div class="tile"><b>${fmt(s.for_sales)}</b><span>Needed for sales</span></div><div class="tile"><b>${fmt(s.for_wo)}</b><span>Needed for works orders</span></div><div class="tile"><b>${fmt(s.on_wo)}</b><span>Due in on works orders</span></div></div></div>
+      <h3>Bill of materials - every level (${d.bom.length} line${d.bom.length===1?'':'s'})</h3>${tbl(['Part','Description','Category','Made / bought','#Qty per','#Qty per 1 '+d.code,'Unit','BOM','Route','#Free','#On PO','#On WO'],bom)}
+      <h3>Route (${d.route.length} operation${d.route.length===1?'':'s'})</h3>${tbl(['#Op','Work centre','','Description','#Set-up','#Run','Run type','#Base qty'],rt)}
+      <div class="grid2"><div><h3>Where it's used (${d.used_in.length})</h3>${tbl(['Used in','Description','Category','#Qty'],used)}</div>
+        <div><h3>Open works orders (${d.wos.length})</h3>${tbl(['Works order','Status','#Qty','#Done','#Left','Start','End','Rev','Sales order'],wos)}</div></div>
+      <div class="grid2"><div><h3>Open sales order lines (${so.length})</h3>${tbl(['SO','Line','Customer','Required','Ship date','#Outstanding','Project'],so)}</div>
+        <div><h3>Open purchase order lines (${po.length})</h3>${tbl(['PO','Line','Supplier','#Left to receive','Expected'],po)}</div></div>`;
+  }).catch(e=>{$('#xout').innerHTML=`<div class="err">Couldn't read it: ${esc(e.message)}</div>`})}
+$('#xout').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){explore(x.dataset.x);return}
+  const s=e.target.closest('[data-so]');if(s){$('#so-open').checked=false;setFilter('sos',0,'='+s.dataset.so);$('#sos').scrollIntoView({behavior:'smooth'});return}
+  const p=e.target.closest('[data-po]');if(p){$('#po-open').checked=false;setFilter('pos',0,'='+p.dataset.po);$('#pos').scrollIntoView({behavior:'smooth'})}});
+$('#xgo').onclick=()=>explore($('#xcode').value);$('#xcode').addEventListener('keydown',e=>{if(e.key==='Enter')explore($('#xcode').value)});
+$('#xback').onclick=()=>{const c=XSTACK.pop();if(c)explore(c,false);$('#xback').classList.toggle('hide',!XSTACK.length)};
+$('#xlv').onchange=()=>{if(XCUR)explore(XCUR,false)};
+
+// ---------------------------------------------------------------- loading
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function load(){showEnv();$('#asat').textContent='Loading…';$('#msgs').innerHTML='';['parts','pos','sos'].forEach(id=>{$('#'+id+'-grid').innerHTML='<p class="muted" style="padding:10px">Reading…</p>';$('#'+id+'-cnt').textContent=''});
+  get('/api/live-orders/search/data?what=parts').then(d=>{const m=d.meta,days=Object.values(m.days||{}).sort();
+    $('#asat').textContent=days.length?`Sage X3 data of ${ukd(days.slice(-1)[0])} · ${m.parts.toLocaleString('en-GB')} parts, ${m.boms.toLocaleString('en-GB')} BOMs, ${m.routes.toLocaleString('en-GB')} routes`:'No Sage X3 data yet';
+    if(m.missing.length)$('#msgs').innerHTML=`<div class="warn">Not in the Sage X3 data yet for ${esc(ENVS[ENV])}: ${esc(m.missing.join(', '))}. Press Regenerate on Live Orders to pull them.</div>`;
+    grid('parts',d,{row:x=>explore(x[0])})}).catch(e=>{$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load:</b> ${esc(e.message)}</div>`});
+  get('/api/live-orders/search/data?what=pos').then(d=>grid('pos',d,{pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}})).catch(()=>{});
+  get('/api/live-orders/search/data?what=sos').then(d=>grid('sos',d,{pre:x=>!$('#so-open').checked||x[17]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})).catch(()=>{})}
+$('#po-open').onchange=()=>G.pos&&body('pos');$('#so-open').onchange=()=>G.sos&&body('sos');
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}XSTACK=[];XCUR='';$('#xout').innerHTML='<p class="muted">Type a part code, or click a part in the list above.</p>';load()});
+$('#reload').onclick=load;
+function side(url,title){$('#sideframe').src=url;$('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide')}
+function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide')}
+$('#ugbtn').onclick=()=>side('/api/live-orders/search/guide','📖 SDI Sage X3 Search - user guide');
+$('#archbtn').onclick=()=>side('/api/live-orders/architecture#x3-search','🏗 System architecture - SDI Sage X3 Search');
+$('#sx').onclick=sideClose;$('#scrim').onclick=sideClose;document.addEventListener('keydown',e=>{if(e.key==='Escape')sideClose()});
+load();
+</script>
+</body>
+</html>

@@ -34,6 +34,10 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/prototypes/xlsx   the same as a workbook
     GET  /api/live-orders/prototypes/page   its page (no data)
     GET  /api/live-orders/prototypes/guide  its user guide (no data)
+    GET  /api/live-orders/search/data       SDI Sage X3 Search (2 Dec): ?what=parts|pos|sos - the parts list, PO lines,
+                                            SO lines from the same X3 pull, for the page's multi-column search
+    GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
+    GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
 
 .env (written by add_live_orders_to_portal.py; all optional):
@@ -565,6 +569,69 @@ def prototypes_page():
     if not PROTO_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Prototype page not found: {PROTO_PAGE} (set PROTO_PAGE)")
     return FileResponse(PROTO_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+# ---------------------------------------------------------------- SDI Sage X3 Search (2 Dec)
+# Dave: "The search function on SAGE is not great - could SDI Intelligence have a search function for PARTS LIST
+# similar to [Access's] ... multiple column searching (same for Purchase Order List and Sales Order List)". James: and
+# explore the BOMs and routes of any part, lower down the same screen. Read-only, from the X3 pull Live Orders makes;
+# x3_search.py is read from the repo (LIVE_ORDERS_HOME), so a pull + robocopy updates it.
+SEARCH_PAGE = Path(os.getenv("SEARCH_PAGE", str(HOME / "x3_search_page.html")))
+SEARCH_GUIDE = Path(os.getenv("SEARCH_GUIDE", str(HOME.parent.parent / "user_guides" / "SDI_Sage_X3_Search_how_to.html")))
+_search_cache = {}
+
+
+def _search(env):
+    import importlib.util
+    f = HOME / "x3_search.py"
+    if not f.exists():
+        raise HTTPException(status_code=500, detail=f"x3_search.py not found in {HOME} (LIVE_ORDERS_HOME)")
+    spec = importlib.util.spec_from_file_location("x3_search", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    root = mod.exports_root(env)
+    key = (env, f.stat().st_mtime, tuple((str(x), x.stat().st_mtime) for x in (mod.newest(root, n) for n in mod.SETS) if x))
+    hit = _search_cache.get(env)
+    if hit and hit[0] == key:
+        return hit[1], hit[2]
+    D = mod.Data(root)
+    D.cache = {}
+    _search_cache[env] = (key, mod, D)
+    return mod, D
+
+
+@router.get("/search/data")
+def search_data(env: str = "uat", what: str = "parts", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod, D = _search(_env(env))
+    if what not in ("parts", "pos", "sos"):
+        raise HTTPException(status_code=400, detail="what is parts, pos or sos")
+    if what not in D.cache:
+        D.cache[what] = getattr(mod, what)(D)
+    return {"meta": dict(mod.meta(D, env), label=ENVS[env]["label"]), **D.cache[what]}
+
+
+@router.get("/search/part")
+def search_part(code: str, env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    if len(code) > 60:
+        raise HTTPException(status_code=400, detail="A part code is at most 60 characters")
+    mod, D = _search(_env(env))
+    return mod.explore(D, code)
+
+
+@router.get("/search/page", response_class=HTMLResponse)
+def search_page():
+    if not SEARCH_PAGE.exists():
+        raise HTTPException(status_code=404, detail=f"Search page not found: {SEARCH_PAGE} (set SEARCH_PAGE)")
+    return FileResponse(SEARCH_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/search/guide", response_class=HTMLResponse)
+def search_guide():
+    if not SEARCH_GUIDE.exists():
+        raise HTTPException(status_code=404, detail=f"User guide not found: {SEARCH_GUIDE} (set SEARCH_GUIDE)")
+    return FileResponse(SEARCH_GUIDE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/architecture", response_class=HTMLResponse)
