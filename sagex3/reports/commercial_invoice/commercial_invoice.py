@@ -373,13 +373,31 @@ def open_picks(picks, source="x3", lines=None):
     return open_picks_x3(picks, lines or []) if source == "x3" else []
 
 
+CARRIAGE = re.compile(r"^CARRIAGE", re.I)
+
+
+def is_carriage(line):
+    """Lee, 2 Dec: "Carriage is not something we add to a commercial invoice, the invoice only covers the sale of
+    physical goods ... can you write something in, so carriage is never pulled through?" - a CARRIAGE part, or a line
+    described as carriage."""
+    return bool(CARRIAGE.match(str(line.get("part") or "").strip())
+                or str(line.get("description") or "").strip().lower().startswith("carriage"))
+
+
 def lines_for(picks, source="x3"):
-    """(lines, notes)."""
+    """(lines, notes). Carriage lines are never pulled through (Lee, 2 Dec)."""
     if source == "demo":
-        return lines_demo(picks), []
-    if source == "x3":
-        return lines_x3(picks)
-    raise RuntimeError(f"Unknown source {source}")
+        lines, notes = lines_demo(picks), []
+    elif source == "x3":
+        lines, notes = lines_x3(picks)
+    else:
+        raise RuntimeError(f"Unknown source {source}")
+    keep = [l for l in lines if not is_carriage(l)]
+    if len(keep) < len(lines):
+        n = len(lines) - len(keep)
+        notes = list(notes) + [f"{n} carriage line{'s' if n > 1 else ''} left off - a commercial invoice covers the "
+                               "physical goods only"]
+    return keep, notes
 
 
 # ------------------------------------------------------------------ the invoice
@@ -394,6 +412,7 @@ def make(inp, lines):
     """inp: the header the user typed; lines: from lines_for (with any edits made on the page). Returns the invoice,
     with totals and the checks to look at before it goes out."""
     s = settings()
+    lines = [l for l in lines if not is_carriage(l)]   # never on a commercial invoice (Lee, 2 Dec)
     pk = lambda x: (not str(x).isdigit(), int(x) if str(x).isdigit() else 0, str(x))
     picks = sorted({str(l["pick"]) for l in lines if l.get("pick") not in (None, "")}, key=pk) \
         or [str(x) for x in inp.get("picks", [])]
@@ -478,6 +497,8 @@ def write_xlsx(inv, path):
         ws.cell(r, 2, v)
         r += 1
     ws.cell(r, 1, "Signature:").font = bold
+    if inv.get("raised_by"):                           # Lee, 2 Dec: signed electronically by the raised-by name
+        ws.cell(r, 2, f"{inv['raised_by']} (signed electronically)")
     r += 2
     for c, (k, v) in zip((1, 4, 7), (("Delivery Address", inv["delivery_address"]), ("Invoice Address", inv["invoice_address"]),
                                        ("Consignee", inv["consignee"]))):

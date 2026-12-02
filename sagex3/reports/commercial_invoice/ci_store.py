@@ -68,6 +68,8 @@ DOC_CSS = """
 .doc .desc{color:#444;font-size:10.5px}.doc .tot td{font-weight:700;background:#f3f3ef}
 .doc .stmt{white-space:pre-line;margin-top:14px;font-size:10.5px;border-top:1px solid #ccc;padding-top:8px}
 .doc .sig{margin-top:6px}.doc .sig span{display:inline-block;min-width:220px;border-bottom:1px solid #333}
+.doc .sig .esig{font-family:'Segoe Script','Lucida Handwriting','Brush Script MT','Bradley Hand',cursive;font-size:17px;
+  padding:0 10px 1px;min-width:200px;color:#1b2a59}.doc .sig small{display:block;color:#555;font-size:9.5px;margin-top:2px}
 """
 
 
@@ -85,6 +87,20 @@ def _n2(v):
 def _q(v):
     s = _n2(v)
     return s[:-3] if s.endswith(".00") else s
+
+
+def _sig(inv):
+    """The signature box (Lee, 2 Dec: "a digital signature to match the name of the 'raised by' person, so we don't
+    need to print a copy and scan it back in"): the raised-by name in a handwriting style, with the date and time
+    it was made. An electronic signature (typed name), not a certificate-based one. No name, no signature."""
+    who = str(inv.get("raised_by") or "").strip()
+    if not who:
+        return '<div class="sig"><b>Raised by:</b> &nbsp; <b>Signature:</b> <span>&nbsp;</span></div>'
+    made = str(inv.get("made") or "")
+    when = (f"{made[8:10]}/{made[5:7]}/{made[:4]} {made[11:16]}" if len(made) >= 16 else
+            dt.datetime.now().strftime("%d/%m/%Y %H:%M"))
+    return (f'<div class="sig"><b>Raised by:</b> {_e(who)} &nbsp; <b>Signature:</b> <span class="esig">{_e(who)}</span>'
+            f'<small>Signed electronically by {_e(who)}, {_e(when)}</small></div>')
 
 
 def doc_html(inv):
@@ -105,7 +121,7 @@ def doc_html(inv):
         f'<b>Customer:</b><span>{_e(inv.get("customer_name") or inv.get("customer"))}</span>'
         f'<b>Pick notes:</b><span>{_e(", ".join(str(p) for p in inv.get("picks") or []))}</span>'
         f'<b>Sales orders:</b><span>{_e(", ".join(str(s) for s in inv.get("sales_orders") or []))}</span></div>'
-        f'<div class="sig"><b>Raised by:</b> {_e(inv.get("raised_by"))} &nbsp; <b>Signature:</b> <span>&nbsp;</span></div></div>'
+        + _sig(inv) + '</div>'
         f'<div class="kv" style="align-content:start"><b>Collection Date:</b><span>{_e("/".join(reversed(d.split("-"))) if d else "")}</span>'
         f'<b>Number of Pallets:</b><span>{_n2(inv.get("pallets"))}</span>'
         f'<b>Total Gross Weight (KG):</b><span>{_n2(inv.get("gross_weight"))}</span>'

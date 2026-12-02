@@ -185,9 +185,8 @@ function othersView(o){const box=$('#others');if(!o.length){box.innerHTML='';ret
 $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='<p class="err">Type at least one pick note number.</p>';return}
   $('#find').disabled=true;$('#findmsg').innerHTML=`<p class="muted">Reading${$('#src').value==='x3'?' Sage X3 (We are SDI)… this can take a minute or two':''}…</p>`;
   try{const d=await (await api('/lines',{method:'POST',body:JSON.stringify({picks:$('#picks').value,source:$('#src').value})})).json();
-    // carriage is an order line but not goods: left off (unticked) by default - tick to include (1 Dec)
-    const isCarr=l=>/^CARRIAGE\b/i.test(String(l.part||'').trim());
-    L=d.lines.map(l=>({...l,use:!isCarr(l)}));FOUND=d.found;chips();
+    // 2 Dec (Lee): carriage is never pulled through - the server leaves it off and says so in the notes
+    L=d.lines.map(l=>({...l,use:true}));FOUND=d.found;chips();
     $('#findmsg').innerHTML=`<p class="${d.missing.length?'err':'ok'}">${d.found.length} of ${d.picks.length} pick notes found, ${L.length} lines${d.missing.length?` - not found: ${d.missing.slice(0,12).join(', ')}${d.missing.length>12?'…':''}`:''}.</p>`;
     const f=L[0]||{};if(f.delivery_address)$('#delivery_address').value=f.delivery_address;if(f.invoice_address)$('#invoice_address').value=f.invoice_address;
     const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
@@ -195,7 +194,6 @@ $('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='
     if(!p.eori&&f.eori&&!$('#eori').value.trim())$('#eori').value=f.eori;
     if((d.notes||[]).length)$('#findmsg').innerHTML+=`<p class="note">${(d.notes||[]).map(esc).join('<br>')}</p>`;
     if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, reason and statement - check them.</p>`;
-    if(L.some(isCarr))$('#findmsg').innerHTML+=`<p class="note">Carriage is left off (unticked) - tick it in the lines to include it.</p>`;
     // the customer's default Incoterms (customer record) when nothing was remembered for them
     if(!p.incoterms&&f.incoterms&&[...$('#incoterms').options].some(o=>o.value===f.incoterms))$('#incoterms').value=f.incoterms;
     othersView(d.others||[]);

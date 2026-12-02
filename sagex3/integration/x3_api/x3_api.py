@@ -576,8 +576,8 @@ ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_l
 OPTIONAL = {
     "stock":    ["product { code }"],
     "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }",
-                 "salesOrder { createUser }", "salesOrder { createUser { code } }", "salesOrder { creationUser }",
-                 "project { id localizedDescription }"],
+                 "_createUser { code name }",           # 2 Dec: who entered the line - the name `fields` lists on
+                 "project { id localizedDescription }"],  # We are SDI (the 1 Dec guesses on the header didn't exist)
     "po_lines": ["project { id localizedDescription }"],
 }
 # (2 Dec, fields on We are SDI: salesOrderLine and purchaseOrderLine have project { id _id localizedDescription };
