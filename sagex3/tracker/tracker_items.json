@@ -2141,10 +2141,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "2 Dec: everything coded and the chain no longer depends on the lost scratchpad. Waiting on the fresh extracts (8 SQL files) and uploads.",
+   "answer": "2 Dec: Acuity's SDI Mig reload is transactions only (SL, PL, POs, SOs, WOs, opening stock); customer / supplier / product / BOM changes go to a separate December exercise. Debtors' Document is now the Access invoice number (Claire, 1 Dec), the sales order in Source Document. Waiting on James's extracts and Ethan's answers.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-02",
    "sdi_only": false
   },
   {

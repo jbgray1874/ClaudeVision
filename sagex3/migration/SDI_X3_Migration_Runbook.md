@@ -205,6 +205,9 @@ comments, Line, Site, Plan code, General accounts, Distribution, Comment, Transa
     filled with 0 by hand.
   `SWAP=0` keeps B and N as built. **Ask Ethan whether X3 needs NUM unique**; if it doesn't, the
   suffixes can go.
+- **2 Dec: SUPERSEDED for BICY (Claire Newall, 1 Dec).** The swap is off: Document (B) = the Access invoice /
+  credit note number or payment reference (ST_HEADER_REF), Source Document (N) = the sales order number. A receipt
+  or journal with no order takes its own reference in N. `SWAP_BICY=1` brings the old swap back. See "2 Dec, 14:00".
 
 **YA004BISY – supplier open items (24 columns, one heading row only). Was YA004BISX (renamed 28 Oct).**
 As BICY, with Supplier and Paying Supplier, and general account 999200. Columns: Invoice Type,
@@ -6462,3 +6465,52 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - Fixed during the test: an open works order's "Left" read 0 when X3 gives no remaining quantity; it now uses expected less completed, as the totals do.
 - **Deploy:** pull, robocopy, `--apply` (routes, menu item, architecture page), restart. If a list is empty, Regenerate on Live Orders first.
 - **Next:** Dave to try it against what he used Access's lists for.
+
+### 2 Dec, 14:00 – Claire: X3's aged reports show the order numbers, not the invoice numbers; Acuity's reload scope
+
+**1. Claire Newall (1 Dec 12:03): "the invoice number on the Acuity debtors report is actually the sales order … the creditors report … the PO number".**
+- **Checked** against her Access aged reports (as at 4 Nov: debtors £7,876,626.13 / 821 items, creditors £6,483,733.01 / 2,691 items, the same reports reconciled on 17 Nov) and YBALAGEHIST (31 Oct, printed 11 Nov). The files are private, in the scratchpad only.
+  - **Debtors: she's right.** X3's Document Number is the Access sales order. For example, one customer's invoice 5018579 (£6,090) is document 10016050 in X3. Orders with several invoices show as 10015703, 10015703-2 … -6.
+    - Cause: the Run 2 swap (section 3). Acuity put the order number in Document and the invoice number in Source Document.
+    - Acuity's own BICX guide says the opposite: Document = "Current System Unique Reference", Source Document = "Supplementary Reference, e.g. Order No. of an Invoice".
+  - **Creditors: she's right about the file X3 holds now.** It's the Run 4 BISY, where Document = the PO number. That layout was replaced on 12 Nov (agreed with Ethan / Jim):
+    - Document = the Access transaction number (PT_PRIMARY);
+    - Source Document = the supplier's invoice reference, i.e. **column D of Access's aged creditors**;
+    - Comments = the PO number.
+    - PT_PRIMARY is not Access's "Audit No." (column M). one supplier's invoice 1209156 is Audit No. 70242 but PT_PRIMARY 70265.
+- **Fixed for debtors (`scripts/build_bicy_bisy.py`):** no swap for BICY.
+  - Document (B) = the Access invoice / credit note number or payment reference (ST_HEADER_REF, column D of Access's aged debtors). BACS and FP references that repeat keep -2, -3, as before.
+  - Source Document (N) = the sales order number. A receipt or journal with no order (0 or blank) takes its own reference.
+  - `SWAP_BICY=1` brings the Run 2 layout back.
+  - The checks: Document never blank, never used twice; nothing else changes.
+  - `legacy_numbers.py` (the Access-number register) reads the layout from the guide's Notes tab, so old and new files are both read correctly.
+  - **Tested** on made-up rows. Invoices keep their own numbers, with their orders in N; two invoices on one order no longer need a -2. With `SWAP_BICY=1` the output is the old layout (10014224, 10014224-2), the same pattern as Claire's report.
+- **Creditors: no build change.** The next BISY already carries column D, in X3's Source Document (the supplier document number). For Claire to see it on the aged creditors, YBALAGEHIST needs that column. **Ask Ethan.**
+  - Alternative, if Claire would rather have column D as the document number itself: Document = the supplier's reference, with -2 where it repeats (DD, FP, BACS and 5 others in the 4 Nov data). This needs Ethan / Jim to agree, as it changes the 12 Nov layout.
+- **Takes effect** at the next build of the open-item files (`run_transactions.py`), from a fresh extract.
+
+**2. Acuity: what the SDI Mig reload covers.**
+- In Acuity's words: "In SDIMIG you will be loading Sales Ledger, Purchase Ledger, Purchase Orders, Sales orders, Works orders, Opening Stock Position. We will not be planning on any Customer/Supplier/Product/BOM etc updates. If new master data has been added since our last runs in October then that will be done as a separate exercise(s) during December."
+- **What it means for the regeneration:**
+  - **This run:** the transaction files only: YA004BICY, YA004BISY, YA004POH, YA004SOHPJ, YA004MFG, YA004SMR.
+  - **Moves to the December master-data exercise:**
+    - the PHANT S copies and their suppliers and costs;
+    - the Run 5 customer fixes (PT county, CA postcodes, the state field);
+    - the branch renumbering;
+    - ZSDIROU2;
+    - back-to-back;
+    - commodity code / origin columns;
+    - the FR / ES VAT, SIRET and IBANs;
+    - the cost year;
+    - new accounts and products since October.
+  - **Every transaction must name a customer, supplier and product SDI Mig already holds.** Anything else is rejected. In particular:
+    - lines on PHANT products: X3 holds no sales, purchase or stock data on a PHANT, and the S copies won't be there;
+    - items for accounts or products created since October.
+    - **Before the files go:** check every code against SDI Mig's own lists, and hold back and list what won't load.
+  - **Ask Ethan:**
+    - which run's master data SDI Mig holds;
+    - who loads the files ("you will be loading");
+    - the accounting date and stock date for this run;
+    - whether SDI Mig is reset first;
+    - whether the master-data exercise comes before the transactions (if not, PHANT lines and new-account items wait).
+- **The extracts James runs are unchanged.** The master-data builds can wait for the December exercise.

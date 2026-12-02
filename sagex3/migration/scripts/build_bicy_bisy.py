@@ -25,11 +25,20 @@ What changed from BICX / BISX (James, 28 Oct):
     transaction number (PT_PRIMARY), Source Document = the supplier's reference, Comments2 = the PO
     number (blank if none), Line = 1. The build checks every Document is unique, all digits and
     never equal to the Source Document. SWAP_BISY=1 restores the old swap (only for an old extract).
+  * BICY from 2 Dec (Claire Newall, 1 Dec): NO swap either. X3's aged debtors showed the sales order
+    number as the document number; Finance knows an item by its Access invoice number (5xxxxxx, column
+    D of Access's aged debtors). Acuity's own guide says the same: Document = "Current System Unique
+    Reference", Source Document = "Supplementary Reference, e.g. Order No. of an Invoice". So Document =
+    the Access reference (ST_HEADER_REF: the invoice / credit note number, or a payment's reference,
+    with -2, -3 where Access repeats one, e.g. BACS) and Source Document = the sales order number. A
+    receipt or journal with no order (blank or 0) takes its own reference there, as BISY does.
+    SWAP_BICY=1 restores the Run 2 swap.
 Everything else is the BICX / BISX file exactly as built (populate_guides.py): same rows,
 same values, same order. The build reads every data row back and checks that.
 
 Usage:
-    python build_bicy_bisy.py          (COMPANY=<code> to override C01; SWAP=0 to keep B and N as built)
+    python build_bicy_bisy.py          (COMPANY=<code> to override C01; SWAP_BICY=1 / SWAP_BISY=1 for the
+                                        old Run 2 swap of B and N - neither is swapped by default)
 """
 import os
 import re
@@ -49,6 +58,7 @@ OUT = os.environ.get("OUT_DIR", f"{BASE}/out_mapped")
 COMPANY = os.environ.get("COMPANY", "C01")
 SWAP = os.environ.get("SWAP", "1") != "0"
 SWAP_BISY = os.environ.get("SWAP_BISY", "0") == "1"   # 12 Nov: BISY takes the view's columns as they are
+SWAP_BICY = os.environ.get("SWAP_BICY", "0") == "1"   # 2 Dec (Claire): BICY too - Document = the Access invoice number
 LINES = os.environ.get("LINES", "0") == "1"   # off (12 Nov): the 5xxxxxx number is the PO number, not the invoice - see runbook 19.12
 ONLY = os.environ.get("ONLY")             # e.g. ONLY=YA004BISY rebuilds just that file
 ACCESS_DOC = re.compile(r"5\d{6}")      # an Access purchase document number: 5 and six digits
@@ -170,8 +180,14 @@ def build(old, new, bp, drop_curled):
     for r in range(2, d.max_row + 1):
         if d.cell(r, 1).value is not None:
             d.cell(r, 4, COMPANY or None)
-    do_swap = SWAP and (new != "YA004BISY" or SWAP_BISY)
+    do_swap = SWAP and (SWAP_BISY if new == "YA004BISY" else SWAP_BICY)
     swapped = swap(d) if do_swap else Counter()
+    own_ref = 0
+    if new == "YA004BICY" and not do_swap:   # a receipt / journal with no order: its own reference
+        for r in range(2, d.max_row + 1):
+            if d.cell(r, 1).value is not None and str(d.cell(r, BPRVCR).value or "").strip() in ("", "0"):
+                d.cell(r, BPRVCR, str(d.cell(r, NUM).value or "")[:20])
+                own_ref += 1
     multi = None
     if LINES and new == "YA004BISY" and do_swap:
         multi = lines(d)
@@ -216,6 +232,14 @@ def build(old, new, bp, drop_curled):
         assert all(str(a[NUM - 1] or "").strip() not in ("", "0") for a in after), new
         expect = [e[:NUM - 1] + [a[NUM - 1]] + e[NUM:BPRVCR - 1] + [a[BPRVCR - 1]] + e[BPRVCR:]
                   for e, a in zip(expect, after)]
+    if new == "YA004BICY" and not do_swap:   # Document = Access invoice / reference (2 Dec)
+        docs = [str(a[NUM - 1] or "").strip() for a in after]
+        assert all(x not in ("", "0") for x in docs), new + ": a Document is blank"
+        assert len(set(docs)) == len(docs), new + ": a Document is used twice"
+        for e, a in zip(expect, after):          # only a blank / 0 Source Document changed: to its own reference
+            if str(e[BPRVCR - 1] or "").strip() in ("", "0"):
+                assert a[BPRVCR - 1] == str(a[NUM - 1])[:20], new
+                e[BPRVCR - 1] = a[BPRVCR - 1]
     if new == "YA004BISY" and not do_swap:   # Document = Access transaction number (12 Nov)
         docs = [str(a[NUM - 1]) for a in after]
         assert all(x.isdigit() for x in docs), new + ": a Document is not an Access transaction number (old extract? see SWAP_BISY)"
@@ -261,6 +285,10 @@ def build(old, new, bp, drop_curled):
                      if multi else "")
                   + (". 12 Nov (Ethan / Jim): Document = Access transaction number, Source Document = supplier "
                      "reference, Comments (P) = PO number, Line = 1" if new == "YA004BISY" and not do_swap else "")
+                  + (". 2 Dec (Claire Newall): Document (B) = the Access invoice / credit note number or payment "
+                     "reference (column D of Access's aged debtors), Source Document (N) = the sales order number; "
+                     f"{own_ref} receipt(s) / journal(s) with no order take their own reference in N"
+                     if new == "YA004BICY" and not do_swap else "")
                   + (". Document (B) and Source Document (N) swapped, as Acuity did for Run 2: "
                      f"{swapped['repeat']} repeated values took -2, -3 and {swapped['blank']} blank or 0 took "
                      "the Access invoice number, so every Document is unique" if do_swap else "")

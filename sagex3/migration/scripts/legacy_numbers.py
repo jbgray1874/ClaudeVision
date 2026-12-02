@@ -156,19 +156,30 @@ def access_works_orders(run: Path):
 
 
 def access_open_items(run: Path, name: str):
-    """BICY / BISY guide: Document (B) = the X3 document number as loaded, Source document (N) = the Access
-    invoice / supplier reference. From Run 2 the build swaps them (runbook section 3): Document = the Access ORDER
-    number. Kept as loaded - X3 keeps a number we give it."""
+    """BICY / BISY guide: Document (B) = the X3 document number as loaded (X3 keeps a number we give it),
+    Source document (N). Which Access number is where depends on the build (its Notes tab says):
+      * Run 2 swap (BICY to 1 Dec, BISY to 11 Nov): B = the Access ORDER number, N = the invoice / supplier ref;
+      * BISY from 12 Nov: B = the Access transaction number, N = the supplier's reference;
+      * BICY from 2 Dec (Claire): B = the Access invoice / credit note number or payment ref, N = the sales order."""
     from openpyxl import load_workbook
     f = next(iter(sorted(run.glob(f"**/{name}_guide_MAPPED.xlsx"))), None)
     if not f:
         return None, []
-    ws = load_workbook(f, read_only=True, data_only=True)["Data with Headings"]
+    wb = load_workbook(f, read_only=True, data_only=True)
+    notes = " ".join(str(c) for r in wb["Notes"].iter_rows(values_only=True) for c in r if c) if "Notes" in wb.sheetnames else ""
+    swapped = "swapped, as Acuity did for Run 2" in notes
     out = []
-    for r in ws.iter_rows(min_row=2, values_only=True):
+    for r in wb["Data with Headings"].iter_rows(min_row=2, values_only=True):
         if not r or not r[1]:
             continue
-        out.append(dict(x3=str(r[1]).strip(), access=str(r[13] or "").strip(), account=code(r[2]),
+        b, n = str(r[1]).strip(), str(r[13] or "").strip()
+        if swapped:
+            access, link, note = n, b.split("-")[0], "Document = the Access order number (Run 2 layout); check one in X3"
+        elif name == "YA004BICY":
+            access, link, note = b, n, "Document = the Access invoice number (2 Dec layout); Access link = its sales order"
+        else:
+            access, link, note = n, b, "Document = the Access transaction number (12 Nov layout); Access number = supplier's ref"
+        out.append(dict(x3=b, access=access, link=link, note=note, account=code(r[2]),
                         date=ymd(r[9] if len(r) > 9 else ""), qty=q(r[7] if len(r) > 7 else 0)))
     return f, out
 
@@ -256,9 +267,9 @@ def build(run: Path, day: Path, out: Path):
         f, items = access_open_items(run, name)
         for it in items:
             rows.append({"Kind": kind, "Access number": it["access"], "X3 number": it["x3"], "Account": it["account"],
-                         "Date": it["date"], "Lines": 1, "Quantity": "", "Access link": it["x3"].split("-")[0],
+                         "Date": it["date"], "Lines": 1, "Quantity": "", "Access link": it["link"],
                          "How matched": "as loaded (X3 keeps the document number we give it)",
-                         "Note": "Document = the Access order number since Run 2; check one in X3"})
+                         "Note": it["note"]})
         report.append(f"{KINDS[kind]}: {len(items)} as loaded" + ("" if f else f" - no {name} guide in the run"))
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "legacy_numbers.csv", "w", newline="", encoding="utf-8-sig") as fh:
