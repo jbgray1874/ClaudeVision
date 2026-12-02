@@ -551,9 +551,10 @@ LEAN = {
     "customer_stat_groups": "code denormalizedIndex value { code description }",
     "customers":            "_id companyName1 shortCompanyName country { code } currency { code } customerCategory { code } "
                             "europeanUnionVatNumber vatNumber economicOperatorRegistrationAndIdNumber isActive "
-                            "accountingCode { _id }",   # 2 Dec (fields x3MasterData.customer): STD / EU / ID
+                            "accountingCode { _id localizedDescription }",   # 2 Dec (fields x3MasterData.customer): _id is a
+                            # record key (one per customer), so the description says which code (STD / EU / ID)
     "suppliers":            "_id companyName1 shortCompanyName country { code } currency { code } isActive "
-                            "accountingCode { _id } europeanUnionVatNumber vatNumber siteIdentificationNumber",
+                            "accountingCode { _id localizedDescription } europeanUnionVatNumber vatNumber siteIdentificationNumber",
     "products_customs":     "code localizedDescription1 productWeight weightUnit { code } intrastatCommodity",
     "customer_addresses":     "customer { _id } code description zipCode city countryName country { code } isDefault",
     "customer_address_lines": "customer code denormalizedIndex addressLine",

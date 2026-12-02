@@ -6750,3 +6750,22 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   1. Parent = the Drawing No. box (D5), revision = Rev (G5)?
   2. Do the made parts (…M), joinery parts (…J) and sub-assemblies (…-101) each become an X3 product with its own BOM (its sheet / board) and route (its operations), with the parent's BOM listing them? Or is everything flattened onto the parent?
   3. The SDI drawing number and revision into X3: which product fields? There's no ZSDIITM column yet (Acuity, December list). Until then the revision goes in Description 2.
+
+### 2 Dec, 18:15 – SDI Mig's own lists, read (products, customers, suppliers)
+
+The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT numbers).
+
+- **Customers: 303.**
+  - **All six that failed on addresses are in:** MAR101, TEC105, UNI103, TEC100, PER101, DRE100. Their open items (£1.12m at 4 Nov) can load this time.
+  - `accountingCode._id` is a record key, different for each of the 303 customers, not STD / EU / ID. `accountingCode.localizedDescription` (confirmed by `fields`) is now in the pull, to read the code.
+  - Many ROW customers have no country code.
+- **Suppliers: 736** (686 GB, 18 CN, 10 FR, 7 PL, 3 US, 3 HK, 2 BE, 1 CH, 1 AT …).
+  - **All 10 French suppliers are in**, so SOG500 / ECO500 / BAL500's items (≈£34k at 4 Nov) can load this time.
+  - **7 carry placeholder numbers:** AGE500, AMG500, BAL500, ECO500, GRO500, SOG500, VUS500 (FR…000000…, SIRET 000000…). These are to be replaced with Finance's real numbers before go-live, never loaded to production as they are.
+  - BUR500, GAL500 and ICE500 have their real FR VAT numbers.
+  - **PLS500 (ES) is not in SDI Mig:** anything on it is held back.
+  - LKW500 (AT) is in, with no VAT number.
+- **Products: 20,133:** RAWML 8,248, FGSL 4,651, PHANT 3,775, FGML 3,459.
+  - **No PHANT S copies** (expected: master data is December's). PHANT lines can't load, so tonight's build runs with `--hold-phant` and lists them, unless Ethan says otherwise.
+  - Whether FGSL is stock-managed isn't in this data.
+- **For tonight's build:** `run_transactions.py --x3-lists <scratchpad>/sdimig_lists --target "SDI Mig" --hold-phant`.
