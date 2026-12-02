@@ -29,6 +29,10 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     POST /api/live-orders/notes             save one (wo, key, value, by)
     POST /api/live-orders/ask               ask the user guide (guide_ask.py: Claude, or the matching guide sections)
     GET  /api/live-orders/dashboard         the dashboard page
+    GET  /api/live-orders/prototypes        Prototype Live Orders (2 Dec, LO-10): open lines with a project - stock,
+                                            works orders, purchase orders, shortages - from the same X3 pull
+    GET  /api/live-orders/prototypes/xlsx   the same as a workbook
+    GET  /api/live-orders/prototypes/page   its page (no data)
 
 .env (written by add_live_orders_to_portal.py; all optional):
     LIVE_ORDERS_SHARE      \\\\sdi-dc01\\shareddata$\\Shared\\Operations\\Reporting\\LiveOrders  (network path: services
@@ -308,6 +312,8 @@ NOTE_KEYS = ("comments", "prog", "tube", "mat", "notes")
 WO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/_.\-]{0,39}$")
 # 30 Nov (Rachael, LO-11): a comment on a WO suggestion - keyed by its sales order and part, so it stays with the line
 SUG_RE = re.compile(r"^SUG\|[^|<>\x00-\x1f]{1,40}\|[^|<>\x00-\x1f]{1,40}$")   # part codes can hold spaces, &, +
+# 2 Dec (Prototype Live Orders, LO-10): the agreed action on a prototype order line - keyed by sales order and line
+PRJ_RE = re.compile(r"^PRJ\|[^|<>\x00-\x1f]{1,40}\|[^|<>\x00-\x1f]{1,12}$")
 _notes_lock = threading.Lock()
 
 
@@ -336,7 +342,7 @@ def notes_post(body: dict = Body(...), env: str = "mig", x_sdi_key: str | None =
     _env(env)
     wo, key = str(body.get("wo") or "").strip(), str(body.get("key") or "")
     value, by = str(body.get("value") or "").strip(), str(body.get("by") or "").strip()[:60]
-    if not (WO_RE.match(wo) or SUG_RE.match(wo)):
+    if not (WO_RE.match(wo) or SUG_RE.match(wo) or PRJ_RE.match(wo)):
         raise HTTPException(status_code=400, detail="Not a works-order number or a suggestion")
     if key not in NOTE_KEYS:
         raise HTTPException(status_code=400, detail=f"key is one of {', '.join(NOTE_KEYS)}")
@@ -468,6 +474,59 @@ def ask_guide(body: dict = Body(...), x_sdi_key: str | None = Header(default=Non
     import guide_ask
     return guide_ask.ask(body.get("q"), body.get("history"), guide_ask.with_architecture(_guide_text()),
                          "Live Orders - Production's board of open works orders, built from Sage X3 (read-only)")
+
+
+# ---------------------------------------------------------------- Prototype Live Orders (2 Dec, LO-10 / SCRUM-367)
+# James: "a Prototype live orders screen ... a project ID associated with it ... part codes, we will have to check
+# stock levels, associate works orders, purchase orders". Built on request from the newest X3 data Live Orders'
+# Regenerate (and the overnight read) already pulled - read-only, no pull of its own. prototype_orders.py does the
+# work; it's read from the repo (LIVE_ORDERS_HOME) so a pull + robocopy updates it.
+PROTO_PAGE = Path(os.getenv("PROTO_PAGE", str(HOME / "prototype_orders_page.html")))
+_proto_cache = {}
+
+
+def _proto(env):
+    import importlib.util
+    f = HOME / "prototype_orders.py"
+    if not f.exists():
+        raise HTTPException(status_code=500, detail=f"prototype_orders.py not found in {HOME} (LIVE_ORDERS_HOME)")
+    spec = importlib.util.spec_from_file_location("prototype_orders", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    root = mod.exports_root(env)
+    key = (env, f.stat().st_mtime, dt.date.today().isoformat(),
+           tuple((str(x), x.stat().st_mtime) for x in (mod.newest(root, n) for n in mod.SETS) if x))
+    hit = _proto_cache.get(env)
+    if hit and hit[0] == key:
+        return mod, hit[1]
+    board = mod.build(root, env=env)
+    board["meta"]["label"] = ENVS[env]["label"]
+    _proto_cache[env] = (key, board)
+    return mod, board
+
+
+@router.get("/prototypes")
+def prototypes(env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    return _proto(_env(env))[1]
+
+
+@router.get("/prototypes/xlsx")
+def prototypes_xlsx(env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod, board = _proto(_env(env))
+    name = f"SDI_Prototype_Orders_{ENVS[env]['tag']}_{dt.datetime.now():%Y-%m-%d_%H%M}.xlsx"
+    out = _runs(env) / "prototypes" / name
+    mod.write_xlsx(board, out)
+    return FileResponse(out, filename=name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.get("/prototypes/page", response_class=HTMLResponse)
+def prototypes_page():
+    if not PROTO_PAGE.exists():
+        raise HTTPException(status_code=404, detail=f"Prototype page not found: {PROTO_PAGE} (set PROTO_PAGE)")
+    return FileResponse(PROTO_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/architecture", response_class=HTMLResponse)

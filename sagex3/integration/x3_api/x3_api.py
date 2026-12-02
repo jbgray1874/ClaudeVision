@@ -564,10 +564,16 @@ ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_l
 #  - so_lines: the customer's order reference and the currency, from the order header (or the line); and who entered
 #    the order (1 Dec, Rachael: "indicate by initials who has loaded the job") - X3's creation user, its GraphQL name
 #    unconfirmed, so each likely spelling is tried
+#  - 2 Dec (Prototype Live Orders, LO-10): the project on sales-order lines, works orders and purchase-order lines.
+#    "project { id }" is the name X3 lists on We are SDI's invoice and delivery lines (x3_fields.txt, 1 Dec); on
+#    these nodes it's tried, not assumed
 OPTIONAL = {
     "stock":    ["product { code }"],
     "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }",
-                 "salesOrder { createUser }", "salesOrder { createUser { code } }", "salesOrder { creationUser }"],
+                 "salesOrder { createUser }", "salesOrder { createUser { code } }", "salesOrder { creationUser }",
+                 "project { id }", "salesOrder { project { id } }"],
+    "wo_products": ["project { id }"],
+    "po_lines": ["project { id }"],
 }
 
 

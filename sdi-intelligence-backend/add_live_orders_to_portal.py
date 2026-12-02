@@ -26,6 +26,8 @@ Default target: C:\\ClaudeVision\\sdi-intelligence-backend (the folder the SDIIn
      copy (robocopy).
   7. Commercial Invoices (30 Nov): commercial_invoice_routes.py + commercial_invoice_page.html, its mount, menu item
      (under Estimate -> X3), page and label, and CI_HOME / CI_RUNS / CI_SETTINGS in .env.
+  8. Prototype Orders (2 Dec, LO-10): a menu item under Live Orders, its page (the repo's prototype_orders_page.html,
+     served by live_orders_routes.py) and its label. No new mount or setting: it reads Live Orders' Sage X3 data.
 Every changed file is backed up first as <name>.bak-<date time>. Safe to run twice: anything already there is skipped.
 Nothing else is touched. Restart the SDIIntelligence service afterwards so app.py is re-read.
 """
@@ -116,6 +118,16 @@ RP_SECTION = ('    <section class="view" id="reports">\n'
 RP_FRAME_JS = ('  // Reports: the Tracker page opened on its Reports view (portal key after #)\n'
                '  (function(){const f=document.getElementById("rp-frame");'
                'if(f)f.src="/api/tracker/page#view=reports&key="+encodeURIComponent(API_KEY||"");})();\n')
+PT_NAV = ('      <a data-view="protoorders"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/>'
+          '<path d="M7.5 15h9"/></svg>Prototype Orders</a>\n')
+PT_SECTION = ('    <section class="view" id="protoorders">\n'
+              '      <iframe id="pt-frame" title="Prototype Live Orders" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+PT_FRAME_JS = ('  // Prototype Orders (2 Dec, LO-10): reads /api/live-orders/prototypes with the portal key (after #)\n'
+               '  (function(){const f=document.getElementById("pt-frame");'
+               'if(f)f.src="/api/live-orders/prototypes/page#key="+encodeURIComponent(API_KEY||"");})();\n')
 FRAME_JS = ('  // Live Orders: the dashboard reads /api/live-orders/latest with the portal key (after #, never sent to the server)\n'
             '  (function(){const f=document.getElementById("lo-frame");'
             'if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();\n')
@@ -267,8 +279,20 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',comminv:'Commercial Invoices',", 1)
     if 'getElementById("ci-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", CI_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="protoorders"' not in p2:                 # Prototype Orders, just under Live Orders (2 Dec)
+        anchor = '<a data-view="estx3">'
+        if anchor in p2:
+            p2 = p2.replace(anchor, PT_NAV.strip() + "\n      " + anchor, 1)
+        else:
+            p2 = p2.replace('<div class="grp">AI Services</div>', PT_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="protoorders"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', PT_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "protoorders:'Prototype Orders'" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',protoorders:'Prototype Orders',", 1)
+    if 'getElementById("pt-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", PT_FRAME_JS + "  function _hdr(){", 1)
     if p2 != p:
-        changes.append((page, p2, None, "portal page: Live Orders / Estimate -> X3 / Commercial Invoices / Daily Sales / Reports / Tracker menu items, pages and labels"))
+        changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / Estimate -> X3 / Commercial Invoices / Daily Sales / Reports / Tracker menu items, pages and labels"))
 
     e = env.read_text(encoding="utf-8") if env.exists() else ""
     want = {"LIVE_ORDERS_RUNS": runs, "LIVE_ORDERS_SHARE": opts.share, "LIVE_ORDERS_SHARE_USER": opts.share_user,
@@ -417,7 +441,7 @@ def main():
                   f'user folder, so it installs where the service can see it)')
     changes = plan(target, a.runs, a)
     if not changes:
-        print("Nothing to do - Live Orders, Estimate -> X3, Commercial Invoices, Daily Sales, Reports and the Tracker are already in the portal.")
+        print("Nothing to do - Live Orders, Prototype Orders, Estimate -> X3, Commercial Invoices, Daily Sales, Reports and the Tracker are already in the portal.")
         return
     print(("APPLYING" if a.apply else "PREVIEW (nothing changed - add --apply to make these changes)") + f" in {target}:")
     for f, _, _, desc in changes:
