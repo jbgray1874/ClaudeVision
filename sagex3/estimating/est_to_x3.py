@@ -273,6 +273,21 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                             how=f"60 ÷ {clean(v(f'I{r}'))} per hour (I{r}) × {clean(v(f'H{r}'))} per unit (H{r})",
                             setup_cell=f"L{r}"))
     head["labour_parent"] = parent
+    # 2 Dec (Dave, DAVE4 / DAVE5): the LONGER layout - Sheet Steel from row 98 and Labour from row 161, every made part,
+    # joinery part and sub-assembly with its own code in column A and its own operations. Read as the standard layout it
+    # gave 15 of the materials, no route, and the customer's number in A87 as the parent - and DAVE5 loaded like that.
+    # Until that layout is supported (agreed with Dave: which sub-parts become X3 products), it stops, saying why.
+    heads = {str(v(f"C{r}") or "").strip().lower(): r for r in range(ws.max_row, 0, -1)}
+    ss, lab = heads.get("sheet steel"), heads.get("labour")
+    if (ss and ss > 60) or (lab and lab > 104):
+        head["labour_parent"] = ""                          # not A87 etc.: those rows aren't the labour block here
+        head["layout"] = "Estimating template (longer layout)"
+        pre.append(["STOP", f"C{ss or ''} / C{lab or ''}".strip(" /"),
+                    f"This is the longer estimate layout (Sheet Steel at row {ss}, Labour at row {lab}): each made part, "
+                    "joinery part and sub-assembly has its own code in column A and its own operations",
+                    "the page reads the standard layout only (sheet steel rows 38-48, labour 63-102), so it would load "
+                    "part of the BOM and no route. Nothing can be loaded from this estimate yet - the longer layout is "
+                    "being added with Dave; send the estimate to James Gray"])
     return head, bom, ops, pre
 
 
@@ -416,8 +431,12 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         check("INFO", "C5 / F5", f"Parent = the drawing number ({head['drawing'] or '(blank)'}), compact estimate layout",
               f"rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
     elif head["layout"] != "IMPORT":
-        check("INFO", "A63 / D5", f"Parent = the part code in the labour block ({head['labour_parent'] or '(blank)'})",
-              f"drawing {head['drawing_full']} rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
+        if head["labour_parent"]:
+            check("INFO", "A63 / D5", f"Parent = the part code in the labour block ({head['labour_parent']})",
+                  f"drawing {head['drawing_full']} rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
+        else:                                                # 2 Dec: no labour-block code, so the base is the drawing number
+            check("INFO", "D5", f"Parent = the drawing number ({head['drawing'] or '(blank)'})",
+                  f"rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
     exists = code in prods
     if not exists:
         missing.append(code)

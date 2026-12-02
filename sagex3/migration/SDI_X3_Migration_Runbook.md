@@ -6724,3 +6724,29 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - suppliers 736 rows;
   - `fields x3MasterData.customer` confirms `accountingCode { _id }`, now in the customers data set. A re-pull of customers shows each customer's STD / EU / ID as SDI Mig holds it.
 - **Deploy:** pull, robocopy, `--apply`, **restart** (new route), Ctrl + F5.
+
+### 2 Dec, 18:00 – Dave's DAVE4: the longer estimate layout; the page now stops on it
+
+- **DAVE4.xls (kept in the scratchpad: customer estimate):** the estimating template's header is as normal (C3 Customer, C4 Description, C5 Drawing No. = DAVE4, F5 Rev = H, D6 quantity). The blocks are the **longer layout**:
+
+  | Block | Standard layout | DAVE4 |
+  |---|---|---|
+  | Standard materials | rows 11–25 | rows 10–87 |
+  | Wire | rows 28–35 | from row 88 |
+  | Sheet steel | rows 38–48 | rows 100–141, each a made part with its own code in column A (…M) |
+  | Other sheet material | rows 51–58 | rows 147–152 (…J joinery parts) |
+  | Labour | rows 63–102 | rows 163–345: each operation names its part in column A (…M, …J, sub-assemblies …-101) |
+
+- **What happened:**
+  - Read as the standard layout, the page took 15 materials, no route, and as parent the first code in column A rows 63–102: A87, a customer part number.
+  - So the confirm prompt expected that, and Dave typed his drawing number (D5).
+  - DAVE5 was then loaded the same way: **We are SDI (test) got a 15-line BOM on that customer-numbered product, from part of the estimate.** It's test data; it can stay or be removed by hand in X3 (the portal never deletes).
+- **Fixed now (`est_to_x3.py`):**
+  - The template reader spots the longer layout (Sheet Steel after row 60, or Labour after row 104) and **STOPs** with the reason, so nothing partial can be loaded.
+  - The parent falls back to the drawing number (D5), not a code from those rows.
+  - The parent INFO line says which cell the parent came from.
+  - Tested on DAVE4: STOP with the reason, parent = DAVE4. A standard template and Dave's compact estimate are unaffected.
+- **To support the longer layout (with Dave):**
+  1. Parent = the Drawing No. box (D5), revision = Rev (G5)?
+  2. Do the made parts (…M), joinery parts (…J) and sub-assemblies (…-101) each become an X3 product with its own BOM (its sheet / board) and route (its operations), with the parent's BOM listing them? Or is everything flattened onto the parent?
+  3. The SDI drawing number and revision into X3: which product fields? There's no ZSDIITM column yet (Acuity, December list). Until then the revision goes in Description 2.
