@@ -6334,3 +6334,31 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - each build script's rules in its own words;
   - the runbook's rule sections 1, 4–9 and 11;
   - what to confirm: the stock posted date (`--stock-date` still defaults to 20261031), the cost year, PHANT transactions, PT county, Finance's VAT / IBANs, customs data, the ZSDIROU2 error and new accounts.
+
+### 2 Dec, late morning – Dave's estimate runs read, the live check fixed; Prototype Orders' guide, architecture and project names
+
+**Dave's runs** (`est_runs_report.py` on the server; 54 runs, the newest of today's):
+- **The live product check never worked.** Its GraphQL query had one "}" too many ("Syntax Error: Unexpected }"), so MISCMATL0014 was never asked of X3.
+  - **Fixed** (`est_run.py`), with `test_live_query()` checking the query text.
+  - After the deploy, Dave pre-checks again: if X3 has MISCMATL0014 it's found; if not, it really needs setting up in X3.
+- **"No parent code … --parent"** (MS-0352249.xls at 10:24 / 10:25, and "Blank Estimate Sheet 2027.xls" twice): the drawing number and the labour block's part code were both blank.
+  - The message now says which cells, and to type the part code in the Parent box.
+  - The 2027 blank sheet may be a new layout: its file is needed.
+- **"MS-0352249 - 11941-00-GA _Rev B_ BOM _ ROUTE.xls":**
+  - sheet-steel rows read as "4505 x 0 x 0.0mm" (no gauge or width);
+  - the labour rows hold part names (Top, Back, Sides …) with numbers (19, 45, 445) where the department belongs.
+  - So it isn't laid out as the estimating template. The messages now say this plainly. Its file is needed to teach the converter the layout.
+- **Already fine:** codes typed with dots (246.26.720 → 246-26-720, the migration's rule) are now found in X3. The tubes and castors missing on 30 Nov have been set up.
+- **Files needed** (from the PC, File Explorer): `\\10.0.0.5\c$\ProgramData\SDI\Estimating\<run>\in\` for the 10:12 run (11941) and the 10:23 run (Blank Estimate Sheet 2027).
+
+**`fields` on We are SDI (2 Dec):**
+- `salesOrderLine` and `purchaseOrderLine` have `project { id _id localizedDescription }`.
+- `workOrderProductLine` has no project, only `projectTaskNumber`, so works orders link through their sales order.
+- `x3ProjectManagement.project` has 64 fields, among them id, localizedDescription, category { code description }, customer, salesRepresentative, projectStatus, type, isClosed and the dates.
+
+**Prototype Orders (commit 002186d5):**
+- **Project data:** a `projects` data set (those fields only) gives each project its **name, category, X3 status and sales rep**. There's a **category filter**, and search finds names. SO / PO lines also carry the project name.
+- **📖 User guide** and **🏗 Architecture** buttons open in a side panel, as on Live Orders:
+  - the guide is `sagex3/user_guides/Prototype_Orders_how_to.html` (+ PDF), made by `make_prototype_orders_guide.py` with screenshots of a test copy on made-up data. It's served at `/api/live-orders/prototypes/guide` and also works as an email attachment;
+  - `system_architecture.html` has **How Prototype Orders works** (a step-by-step diagram and the flow) and a parts-table row. `arch_diagrams.py` keeps the diagram code in git; re-running it replaces the section rather than adding another.
+- **Deploy:** pull, robocopy, `--apply` (live_orders_routes.py, system_architecture.html), restart. Then Regenerate on Prototype Orders, which pulls projects too.
