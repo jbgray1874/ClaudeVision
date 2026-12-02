@@ -6784,3 +6784,18 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
 - **Ask:**
   - Claire confirms the 40, chooses the 4 and codes the 20.
   - Ethan sets the agreed codes on SDI Mig's existing customers before the sales ledger goes in. It's a field update, the one master-data change this reload needs.
+
+### 2 Dec, 18:45 – Tonight's extract for the SDI Mig transaction reload: six scripts, not nine
+
+- **Needed** (Acuity reload transactions only; the master extracts still feed the Access → X3 product code map and the BOM / route files the chain checks against):
+  1. `sql/add_new_accounts_to_xref.sql` (changes only `migration.*`);
+  2. `sql/views_v2.sql` (changes only `migration.*`; carries the 17 Nov sign fix and the BISY document numbers);
+  3. `rebuild/sql/extract_products.sql`;
+  4. `rebuild/sql/extract_routes.sql`;
+  5. `rebuild/sql/extract_transactions.sql`;
+  6. `sql/bins_and_delivery.sql`.
+- **Not needed tonight** (master data, December's exercise): `extract_accounts.sql`, `product_suppliers_v4.sql`, `branch_addresses.sql`.
+- **Run 5 BPC / BPS files no longer needed for this run:** `run_transactions.py` reads only their account codes. When they aren't supplied, it now takes the codes from the target's own lists (`<run>/ref/x3` or `--x3-lists`), which are what SDI Mig really holds, and says so in the run summary.
+- **Build:**
+  - `rebuild/run.py <run>` (products, BOMs, routes, for the code map);
+  - then `run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant`.

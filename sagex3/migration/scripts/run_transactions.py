@@ -407,6 +407,18 @@ def main():
         if bad:
             summary.append("\n**STOP check: rows dropped for want of an account - " + "; ".join(f"{r[0]} {r[1]}" for r in bad)
                            + ". Only the accounts left out on purpose may be here (runbook section 9).**")
+    xdir = Path(a.x3_lists) if a.x3_lists else run / "ref" / "x3"
+    lists = x3_lists(xdir) if xdir.is_dir() else {}
+    # 2 Dec: the chain reads only the account codes (column B) from the Run 5 BPC / BPS load files. With the target's own
+    # lists, those codes stand in when the Run 5 files aren't supplied - they are what the target really holds.
+    for attr, kind, stem in (("customers", "customers", "BPC"), ("suppliers", "suppliers", "BPS")):
+        have = getattr(a, attr) or next((x for x in sorted((run / "ref").glob("*.txt")) if x.name.upper().startswith("YA004" + stem)
+                                         and not x.name.upper().startswith("YA004" + stem + ("DL" if stem == "BPC" else "C"))), None)
+        if not have and kind in lists:
+            f = work / "x3ref" / f"{stem.lower()}_from_target.txt"
+            semi(f, [[stem, c] for c in sorted(lists[kind])])
+            setattr(a, attr, str(f))
+            summary.append(f"{kind.capitalize()}: {len(lists[kind]):,} codes from {a.target}'s own list (no Run 5 {stem} file given)")
     problems = reference_inputs(run, work, a)
     if problems:
         raise SystemExit("STOP - not everything the opening transactions need is here:\n  - " + "\n  - ".join(problems))
@@ -441,8 +453,6 @@ def main():
     summary.append(f"\n## Files (products from {run / 'out'}: {n_products:,} products, {n_codes:,} codes mapped)\n")
     summary.append("| File | Rows | Held back | Why held back |")
     summary.append("|---|---|---|---|")
-    xdir = Path(a.x3_lists) if a.x3_lists else run / "ref" / "x3"
-    lists = x3_lists(xdir) if xdir.is_dir() else {}
     # with the target's own lists, PHANT is judged by its categories (in check_x3 below), not this run's build
     cats = ({r[1]: r[0] for r in data_rows(run / "out" / "ZSDIITM_products_MAPPED.xlsx", "Data with Headings", 4)}
             if a.hold_phant and "products" not in lists else {})
