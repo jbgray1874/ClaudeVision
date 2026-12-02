@@ -6362,3 +6362,14 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - the guide is `sagex3/user_guides/Prototype_Orders_how_to.html` (+ PDF), made by `make_prototype_orders_guide.py` with screenshots of a test copy on made-up data. It's served at `/api/live-orders/prototypes/guide` and also works as an email attachment;
   - `system_architecture.html` has **How Prototype Orders works** (a step-by-step diagram and the flow) and a parts-table row. `arch_diagrams.py` keeps the diagram code in git; re-running it replaces the section rather than adding another.
 - **Deploy:** pull, robocopy, `--apply` (live_orders_routes.py, system_architecture.html), restart. Then Regenerate on Prototype Orders, which pulls projects too.
+
+### 2 Dec, 11:00 – Dave's MS-0352249: the live check works; a needless BOM update stopped
+
+- **10:54:** the live check found MISCMATL0014 in X3 (made today), so MS-0352249 is **READY**: 14 BOM lines, 40 operations. The fix is proven on real data.
+- **10:51 publish (the 10:43 run):**
+  - product skipped (already in X3); route the same (skipped); no cost file (product already in X3).
+  - **BOM "update":** X3 answered "Error 10\MS-0352249\2 Table modification in progress" three times. Reading X3 back, the BOM matched the estimate except **PALLET1**, which X3 has on line 10 and the estimate doesn't.
+  - **Cause:** the plan sent an update when the only difference was a line X3 has extra. An import never removes such a line (by design: reported, not removed), so the update could change nothing.
+  - **Fixed** (`x3_soap.prepare`): only a NEW or CHANGED line makes an update. A line only X3 has is reported ("X3 also has PALLET1 … left in X3; remove it there by hand if it should go"). Tested both ways.
+  - "Table modification in progress" usually means the record was being changed in X3 at the same moment (e.g. the BOM open for editing): close it in X3 before publishing.
+- **Deploy:** pull and robocopy (no restart: the loader runs from the repo).

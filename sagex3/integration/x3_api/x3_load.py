@@ -783,7 +783,10 @@ def _plan_soap(run_dir, run, c, pool, out, update, keep):
             rec.update(action="skip", why="X3 already has this product - left as it is (products are never changed)"
                        if what == "product" else "; ".join(P["notes"]) or "nothing to send")
         elif P["action"] == "same":
-            rec.update(action="skip", why=f"X3 already has this {what}, the same as the estimate")
+            extra = [d.split(":", 1)[-1].split("(not in")[0].strip() for d in P.get("x3_only") or []]
+            rec.update(action="skip", why=f"X3 already has this {what}, the same as the estimate"
+                       + (f" - X3 also has {', '.join(extra)}, which isn't in the estimate: left in X3 (remove it there "
+                          "by hand if it should go)" if extra else ""))
         elif P["action"] == "create":
             rec.update(action="import", why=f"new in X3 - {n} line{'s' if n != 1 else ''} through template {tpl}")
             product_coming = product_coming or what == "product"

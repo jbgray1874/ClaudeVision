@@ -342,7 +342,12 @@ def prepare(c, template, lines, keep_numbers=False, product_coming=False):
             if what == "bom" and not keep_numbers:
                 P["lines"], P["notes"], P["gone"] = align(lines, now)
             P["diff"] = differences(what, now, from_file(what, P["lines"]))
-        P["action"] = "update" if P["diff"] else "same"
+        # 2 Dec (Dave, MS-0352249 10:51): an update was sent when the only difference was a line X3 has and the
+        # estimate doesn't (PALLET1) - which an import never removes, so it could change nothing, and X3 answered
+        # "Table modification in progress". A line only X3 has is reported, not a reason to send.
+        real = [d for d in P["diff"] if not d.startswith("X3 ONLY")]
+        P["action"] = "update" if real else "same"
+        P["x3_only"] = [d for d in P["diff"] if d.startswith("X3 ONLY")]
     else:
         P["action"] = "create"
     if P["stops"]:
