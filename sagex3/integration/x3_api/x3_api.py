@@ -490,6 +490,8 @@ NODES = {
     "customer_address_lines": ["x3MasterData", "customerAddressAddressLines"],
     "ship_to_addresses":      ["x3MasterData", "shipToCustomerAddress"],
     "delivery_address_lines": ["x3Sales", "salesDeliveryShipToCustomerAddressLines"],
+    # 2 Dec (x3_fields on We are SDI): the project - name, category, status - for Prototype Orders
+    "projects":               ["x3ProjectManagement", "project"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "stock", "so_lines", "po_lines", "products", "boms", "routes"}
 # Only the fields Live Orders uses (x3_columns.json) - asking for all 159-182 fields with their linked records
@@ -552,11 +554,15 @@ LEAN = {
     "customer_address_lines": "customer code denormalizedIndex addressLine",
     "ship_to_addresses":      "customer { _id } shipToAddress { code } incoterm { code } europeanUnionVatNumber isActive",
     "delivery_address_lines": "id denormalizedIndex addressLine",
+    # 2 Dec: only names `fields` listed for x3ProjectManagement.project on We are SDI
+    "projects":               "id localizedDescription localizedShortDescription category { code description } "
+                              "customer { _id } salesRepresentative { name } projectStatus type isClosed isActive "
+                              "openingDate startDate endDate dueDate",
 }
 # Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
 ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
               "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs",
-              "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines"}
+              "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines", "projects"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order
@@ -564,17 +570,18 @@ ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_l
 #  - so_lines: the customer's order reference and the currency, from the order header (or the line); and who entered
 #    the order (1 Dec, Rachael: "indicate by initials who has loaded the job") - X3's creation user, its GraphQL name
 #    unconfirmed, so each likely spelling is tried
-#  - 2 Dec (Prototype Live Orders, LO-10): the project on sales-order lines, works orders and purchase-order lines.
-#    "project { id }" is the name X3 lists on We are SDI's invoice and delivery lines (x3_fields.txt, 1 Dec); on
-#    these nodes it's tried, not assumed
+#  - 2 Dec (Prototype Live Orders, LO-10): the project, with its name, on sales-order and purchase-order lines -
+#    "project { id localizedDescription }", as `fields` lists it on We are SDI (2 Dec). Kept optional so a folder
+#    without it (SDI Mig) still pulls
 OPTIONAL = {
     "stock":    ["product { code }"],
     "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }",
                  "salesOrder { createUser }", "salesOrder { createUser { code } }", "salesOrder { creationUser }",
-                 "project { id }", "salesOrder { project { id } }"],
-    "wo_products": ["project { id }"],
-    "po_lines": ["project { id }"],
+                 "project { id localizedDescription }"],
+    "po_lines": ["project { id localizedDescription }"],
 }
+# (2 Dec, fields on We are SDI: salesOrderLine and purchaseOrderLine have project { id _id localizedDescription };
+#  workOrderProductLine has no project - only projectTaskNumber - so works orders link through their sales order)
 
 
 def with_optional(c, name, ds):

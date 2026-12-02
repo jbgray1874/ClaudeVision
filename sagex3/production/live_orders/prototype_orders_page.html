@@ -36,7 +36,7 @@ button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
 .envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
 #rstat{color:#cfd1ce;font-size:12px;max-width:520px}
 main{padding:18px 0 48px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:12px;margin-bottom:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:16px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--sh);position:relative;overflow:hidden;cursor:pointer;text-align:left}
 .tile b{display:block;font-size:28px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
 .tile::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
@@ -52,7 +52,7 @@ main{padding:18px 0 48px}
 .pj{border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:12px;box-shadow:var(--sh);overflow:hidden}
 .pjh{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 16px;cursor:pointer;border-left:5px solid var(--line)}
 .pjh.red{border-left-color:var(--r)}.pjh.amber{border-left-color:var(--a)}.pjh.green{border-left-color:var(--g)}
-.pjh .code{font-size:17px;font-weight:800}.pjh .meta{color:var(--muted);font-size:12.5px}.pjh .tw{width:14px;display:inline-block;color:var(--muted)}
+.pjh .code{font-size:17px;font-weight:800}.pjh .pname{font-weight:700}.pjh .meta{color:var(--muted);font-size:12.5px}.pjh .tw{width:14px;display:inline-block;color:var(--muted)}
 .mini{display:inline-flex;height:8px;border-radius:99px;overflow:hidden;width:120px;background:var(--line)}.mini i{display:block;height:100%}
 .tbl{overflow:auto;border-top:1px solid var(--line)}
 table{border-collapse:collapse;width:100%;font-size:13px}
@@ -70,16 +70,26 @@ td.ed:hover{outline:1px dashed var(--a);outline-offset:-2px}td.ed.saved{animatio
 td.ed textarea{width:100%;min-width:160px;min-height:52px;font:inherit;font-size:13px;padding:4px 6px;border:2px solid var(--y);border-radius:6px}
 th.ed{background:#5a4d00}.by{display:block;color:var(--muted);font-size:11px}
 .empty{padding:40px 16px;text-align:center;color:var(--muted)}.hide{display:none!important}
-details.help summary{cursor:pointer;font-weight:700}details.help p,details.help li{font-size:13px}
+details.help summary{cursor:pointer;font-weight:700}
+/* 2 Dec: User guide and System architecture in a side panel, as on Live Orders */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side .sbar button{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+#side iframe{flex:1;border:0;width:100%;background:var(--bg)}details.help p,details.help li{font-size:13px}
 </style>
 </head>
 <body>
+<div id="scrim" class="hide" title="Close"></div>
+<div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx" aria-label="Close">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
 <header><div class="w hd">
   <div><div class="brand">we.are.sdi · Production</div><h1>Prototype Live Orders</h1>
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
   <div class="bar">
     <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
     <span id="rstat"></span>
+    <button id="ugbtn" class="ghost" title="How to use Prototype Orders, step by step, with pictures">📖 User guide</button>
+    <button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button>
     <button id="reload" class="ghost" title="Read the board again from the latest Sage X3 data">⟳ Refresh</button>
     <button id="xlsx" class="ghost" title="The board as an Excel workbook: projects, order lines, works orders, purchase orders, components">⬇ Excel</button>
     <button id="regen" class="y" title="Pull fresh data from Sage X3 (the same Regenerate as Live Orders), then show it here">↻ Regenerate</button>
@@ -94,6 +104,7 @@ details.help summary{cursor:pointer;font-weight:700}details.help p,details.help 
       <label>Projects <input id="pf" placeholder="e.g. 400, 4021" title="Only projects starting with any of these (comma-separated). Remembered on this PC." style="width:150px"></label>
       <label><input id="noproj" type="checkbox" checked> lines marked PROTO with no project</label>
       <label><input id="done" type="checkbox" checked> projects with nothing open (invoiced / delivered)</label>
+      <select id="cf" aria-label="Project category" title="The project's category in Sage X3"><option value="">All categories</option></select>
       <select id="sf" aria-label="Status"><option value="">All statuses</option><option value="red">Red</option><option value="amber">Amber</option><option value="green">Green</option></select>
       <button id="expand">Expand all</button>
     </div>
@@ -120,7 +131,7 @@ let sdiKey='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorag
 let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q}catch(e){}
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
-let B=null,NOTES={},OPEN=new Set(),LOPEN=new Set(),TILE='';
+let B=null,NOTES={},OPEN=new Set(),LOPEN=new Set(),TILE='',PN={};
 const ukd=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
 const fmt=n=>n===''||n==null?'':(+n).toLocaleString('en-GB',{maximumFractionDigits:3});
 try{$('#pf').value=localStorage.getItem('protoPf')||'';$('#noproj').checked=localStorage.getItem('protoNoProj')!=='0';$('#done').checked=localStorage.getItem('protoDone')!=='0'}catch(e){}
@@ -129,7 +140,10 @@ function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.data
 function load(){showEnv();$('#asat').textContent='Loading…';$('#board').innerHTML='';
   Promise.all([fetch(U('/api/live-orders/prototypes'),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})),
     fetch(U('/api/live-orders/notes'),{headers:HD()}).then(r=>r.ok?r.json():{notes:{}}).catch(()=>({notes:{}}))])
-  .then(([b,n])=>{B=b;NOTES=n.notes||{};render()})
+  .then(([b,n])=>{B=b;NOTES=n.notes||{};PN={};(B.projects||[]).forEach(p=>PN[p.project]=p.name||'');
+    const cats=[...new Map((B.projects||[]).filter(p=>p.category).map(p=>[p.category,p.category_name||p.category])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+    const cur=$('#cf').value;$('#cf').innerHTML='<option value="">All categories</option>'+cats.map(([c,n])=>`<option value="${esc(c)}">${esc(n)}</option>`).join('');$('#cf').value=cats.some(c=>c[0]===cur)?cur:'';
+    render()})
   .catch(e=>{B=null;$('#asat').textContent='Not loaded';$('#tiles').innerHTML='';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load the board:</b> ${esc(e.message)}</div>`})}
 
 function visible(){if(!B)return[];const q=$('#q').value.trim().toLowerCase(),sf=$('#sf').value,np=$('#noproj').checked;
@@ -140,7 +154,7 @@ function visible(){if(!B)return[];const q=$('#q').value.trim().toLowerCase(),sf=
     if(TILE==='nowo'&&!x.reasons.includes('No works order'))return false;
     if(TILE==='short'&&!(x.comps.some(c=>c.short>0)||x.reasons.some(r=>r.includes('nothing on order'))))return false;
     if(!q)return true;
-    const hay=[x.project,x.so,x.part,x.desc,x.customer,x.customer_name,x.cust_ref,...x.wos.map(w=>w.wo),...x.pos.map(p=>p.po),...x.comps.map(c=>c.part)].join(' ').toLowerCase();
+    const hay=[x.project,PN[x.project]||'',x.so,x.part,x.desc,x.customer,x.customer_name,x.cust_ref,...x.wos.map(w=>w.wo),...x.pos.map(p=>p.po),...x.comps.map(c=>c.part)].join(' ').toLowerCase();
     return hay.includes(q)})}
 
 function tiles(){const t=B.tiles||{};const T=[['projects','Projects','',''],['lines','Order lines','',''],['red','Red','r','red'],['amber','Amber','a','amber'],['green','Green','g','green'],
@@ -172,15 +186,17 @@ function render(){if(!B)return;const m=B.meta||{};
   // 2 Dec: a project also shows its sales invoices and deliveries; one with nothing open is "done"
   const q=$('#q').value.trim().toLowerCase(),pf=$('#pf').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean),plain=!$('#sf').value&&!TILE;
   const pfOK=p=>!pf.length||pf.some(x=>p.project.toLowerCase().startsWith(x));
-  const histHit=p=>!!q&&[...(p.invoices||[]).flatMap(x=>[x.invoice,x.part,x.so]),...(p.deliveries||[]).flatMap(x=>[x.delivery,x.part,x.so])].join(' ').toLowerCase().includes(q);
-  const P=(B.projects||[]).filter(p=>by.has(p.project)||(plain&&pfOK(p)&&(p.status!=='done'||$('#done').checked)&&(histHit(p)||(p.status==='done'&&(!q||p.project.toLowerCase().includes(q)||p.customers.join(' ').toLowerCase().includes(q))))));
+  const cf=$('#cf').value;
+  const histHit=p=>!!q&&[p.name||'',...(p.invoices||[]).flatMap(x=>[x.invoice,x.part,x.so]),...(p.deliveries||[]).flatMap(x=>[x.delivery,x.part,x.so])].join(' ').toLowerCase().includes(q);
+  const P=(B.projects||[]).filter(p=>by.has(p.project)||(plain&&pfOK(p)&&(p.status!=='done'||$('#done').checked)&&(histHit(p)||(p.status==='done'&&(!q||p.project.toLowerCase().includes(q)||p.customers.join(' ').toLowerCase().includes(q))))))
+    .filter(p=>!cf||p.category===cf);
   if(!P.length){$('#board').innerHTML=`<div class="card empty">${B.lines.length||(B.projects||[]).length?'Nothing matches the filters.':'No open order lines with a project (or marked PROTO), and no invoices or deliveries with a project, in this Sage X3 data.'}</div>`;return}
   $('#board').innerHTML=P.map(p=>{const ls=by.get(p.project)||[],n=ls.length,c={red:0,amber:0,green:0};ls.forEach(x=>c[x.status]++);
     const st=n?(c.red?'red':c.amber?'amber':'green'):'done',open=OPEN.has(p.project);
     const inv=new Set((p.invoices||[]).map(x=>x.invoice)).size,dlv=new Set((p.deliveries||[]).map(x=>x.delivery)).size,tot=Object.entries(p.invoiced||{}).map(([c,v])=>`${esc(c)} ${(+v).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}`).join(', ');
-    return `<div class="pj"><div class="pjh ${st}" data-p="${esc(p.project)}"><span class="tw">${open?'▾':'▸'}</span><span class="code">${esc(p.project)}</span><span class="st ${st}">${st==='done'?'nothing open':st}</span>
+    return `<div class="pj"><div class="pjh ${st}" data-p="${esc(p.project)}"><span class="tw">${open?'▾':'▸'}</span><span class="code">${esc(p.project)}</span>${p.name?`<span class="pname">${esc(p.name)}</span>`:''}${p.category?`<span class="pill" title="Project category in Sage X3">${esc(p.category_name||p.category)}</span>`:''}<span class="st ${st}">${st==='done'?'nothing open':st}</span>
       ${n?`<span class="mini" title="${c.red} red, ${c.amber} amber, ${c.green} green"><i style="width:${c.red/n*100}%;background:var(--r)"></i><i style="width:${c.amber/n*100}%;background:var(--a)"></i><i style="width:${c.green/n*100}%;background:var(--g)"></i></span>`:''}
-      <span class="meta">${n?`${n} open line${n>1?'s':''} · first due ${ukd(p.first_due)||'-'} · `:''}${esc(p.customers.join(', '))}${p.orders.length?' · orders '+esc(p.orders.join(', ')):''}${inv?` · ${inv} invoice${inv>1?'s':''} (${tot})`:''}${dlv?` · ${dlv} deliver${dlv>1?'ies':'y'}`:''}</span></div>
+      <span class="meta">${n?`${n} open line${n>1?'s':''} · first due ${ukd(p.first_due)||'-'} · `:''}${esc(p.customers.join(', '))}${p.orders.length?' · orders '+esc(p.orders.join(', ')):''}${inv?` · ${inv} invoice${inv>1?'s':''} (${tot})`:''}${dlv?` · ${dlv} deliver${dlv>1?'ies':'y'}`:''}${p.rep?' · '+esc(p.rep):''}${p.project_status?' · X3 status '+esc(p.project_status):''}</span></div>
       ${open&&n?`<div class="tbl"><table><thead><tr><th>Status</th><th>Order / line</th><th>Part</th><th>Make / buy</th><th class="n">Outstanding</th><th>Due</th><th class="n">Free stock</th><th>Works orders</th><th>Purchase orders</th><th>Why</th><th class="ed">✎ Agreed action</th></tr></thead><tbody>${
         ls.map(x=>{const k=x.so+'|'+x.line,lo=LOPEN.has(k);
           return `<tr class="ln" data-l="${esc(k)}"><td><span class="st ${x.status}">${x.status}</span></td><td><b>${esc(x.so)}</b> / ${esc(x.line)}<br><span class="muted">${esc(x.customer_name||x.customer)}</span></td>
@@ -204,7 +220,7 @@ $('#board').addEventListener('click',e=>{const ed=e.target.closest('td.ed');if(e
 $('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const f=t.dataset.f;
   if(['red','amber','green'].includes(f)){$('#sf').value=$('#sf').value===f?'':f;TILE=''}else{TILE=TILE===f?'':f}
   if(f)B.projects.forEach(p=>OPEN.add(p.project));render()});
-['q','sf','noproj','pf','done'].forEach(id=>$('#'+id).addEventListener('input',()=>{try{localStorage.setItem('protoPf',$('#pf').value);localStorage.setItem('protoNoProj',$('#noproj').checked?'1':'0');localStorage.setItem('protoDone',$('#done').checked?'1':'0')}catch(e){}render()}));
+['q','sf','noproj','pf','done','cf'].forEach(id=>$('#'+id).addEventListener('input',()=>{try{localStorage.setItem('protoPf',$('#pf').value);localStorage.setItem('protoNoProj',$('#noproj').checked?'1':'0');localStorage.setItem('protoDone',$('#done').checked?'1':'0')}catch(e){}render()}));
 $('#expand').onclick=()=>{const all=B&&B.projects.every(p=>OPEN.has(p.project));if(!B)return;all?OPEN.clear():B.projects.forEach(p=>OPEN.add(p.project));$('#expand').textContent=all?'Expand all':'Collapse all';render()};
 
 function myName(){let n='';try{n=localStorage.getItem('sdiName')||''}catch(e){}
@@ -237,6 +253,11 @@ function poll(){fetch(U('/api/live-orders/regenerate'),{headers:HD()}).then(r=>r
 $('#regen').onclick=()=>{if(!confirm('Pull fresh data from Sage X3 (read-only)? First the same pull as Live Orders, then the projects\' invoices and deliveries - a few minutes.'))return;
   $('#regen').disabled=true;STAGE='lo';post('/api/live-orders/regenerate').then(()=>{$('#rstat').textContent='Starting…';setTimeout(poll,1500)})
   .catch(e=>{$('#regen').disabled=false;STAGE='';$('#rstat').textContent='Could not start: '+e.message})};
+function side(url,title){const f=$('#sideframe');f.src=url;$('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide')}
+function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide')}
+$('#ugbtn').onclick=()=>side('/api/live-orders/prototypes/guide','📖 Prototype Orders - user guide');
+$('#archbtn').onclick=()=>side('/api/live-orders/architecture#prototype-orders','🏗 System architecture - Prototype Orders');
+$('#sx').onclick=sideClose;$('#scrim').onclick=sideClose;document.addEventListener('keydown',e=>{if(e.key==='Escape')sideClose()});
 load();
 </script>
 </body>

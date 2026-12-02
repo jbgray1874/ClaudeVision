@@ -39,8 +39,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "integration" / "x3_api"))
 
 SETS = ["so_lines", "products", "stock", "wo_products", "wo_materials", "boms", "po_lines", "customers",
-        "sales_invoice_lines", "sales_invoices", "delivery_lines"]       # 2 Dec: the project's invoices and deliveries
-HISTORY_SETS = ["sales_invoice_lines", "sales_invoices", "delivery_lines", "customers"]     # pulled by the page
+        "sales_invoice_lines", "sales_invoices", "delivery_lines",        # 2 Dec: the project's invoices and deliveries
+        "projects"]                                                       # 2 Dec: name, category, status (X3 projects)
+HISTORY_SETS = ["sales_invoice_lines", "sales_invoices", "delivery_lines", "customers", "projects"]  # pulled by the page
 PROTO_WORD = re.compile(r"PROTO", re.I)
 SCHEMA = "sdi.prototype_orders/1"
 
@@ -144,6 +145,22 @@ def build(root, today=None, env=""):
             prod[c] = dict(desc=g(r, "localizedDescription1", "ITMDES1"), cat=g(r, "productCategory.code", "TCLCOD"),
                            unit=g(r, "stockUnit.code"), made=yes(r.get("isManufactured")), bought=yes(r.get("isPurchased")))
     names = {str(g(r, "_id", "code")): g(r, "companyName1", "shortCompanyName") for r in data["customers"]}
+    # the X3 project record (x3ProjectManagement.project: fields listed on We are SDI, 2 Dec)
+    pinfo_by = {}
+    for r in data["projects"]:
+        pid = str(g(r, "id", "_id"))
+        if pid:
+            pinfo_by[pid] = dict(name=g(r, "localizedDescription", "localizedShortDescription"),
+                                 category=g(r, "category.code"), category_name=g(r, "category.description"),
+                                 project_status=g(r, "projectStatus"), type=g(r, "type"), closed=yes(r.get("isClosed")),
+                                 customer=str(g(r, "customer._id")), rep=g(r, "salesRepresentative.name"),
+                                 start=day(g(r, "startDate", "openingDate")), end=day(r.get("endDate")),
+                                 due=day(r.get("dueDate")))
+    pname = {}                                         # names carried on the lines, when the projects aren't pulled
+    for r in data["so_lines"] + data["po_lines"]:
+        pid, nm = str(g(r, "project.id") or ""), g(r, "project.localizedDescription")
+        if pid and nm:
+            pname.setdefault(pid, nm)
 
     # stock: status A (or blank), on hand less allocated
     stock = collections.defaultdict(lambda: [0.0, 0.0])          # part -> [on hand, allocated]
@@ -419,6 +436,13 @@ def build(root, today=None, env=""):
             tot[x["currency"] or "?"] += x["amount"]
         p["invoiced"] = {k: round(v, 2) for k, v in tot.items()}
         p["last_invoice"] = p["invoices"][0]["date"] if p["invoices"] else ""
+        x = pinfo_by.get(p["project"], {})
+        p.update(name=x.get("name") or pname.get(p["project"], ""), category=x.get("category", ""),
+                 category_name=x.get("category_name", ""), project_status=x.get("project_status", ""),
+                 rep=x.get("rep", ""), start=x.get("start", ""), end=x.get("end", ""), due=x.get("due", ""),
+                 x3_closed=x.get("closed", False))
+        if x.get("customer") and not p["customers"]:
+            p["customers"] = [names.get(x["customer"]) or x["customer"]]
         projects.append(p)
     projects.sort(key=lambda p: ({"red": 0, "amber": 1, "green": 2, "done": 3}[p["status"]],
                                  p["first_due"] or "9999", "" if p["status"] != "done" else p["last_invoice"]))
@@ -486,13 +510,14 @@ def write_xlsx(board, path):
     ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 22, 120
     for row in ws.iter_rows(min_row=3):
         row[1].alignment = Alignment(wrap_text=True, vertical="top") if len(row) > 1 else None
-    sheet("Projects", ["Project", "Status", "Open lines", "Red", "Amber", "Green", "First due", "Customers",
+    sheet("Projects", ["Project", "Name", "Category", "X3 status", "Status", "Open lines", "Red", "Amber", "Green", "First due", "Customers",
                        "Sales orders", "Invoices", "Invoiced (excl. tax)", "Last invoice", "Deliveries"],
-          [[p["project"], p["status"], p["lines"], p["red"], p["amber"], p["green"], p["first_due"],
+          [[p["project"], p.get("name", ""), p.get("category_name") or p.get("category", ""), p.get("project_status", ""),
+            p["status"], p["lines"], p["red"], p["amber"], p["green"], p["first_due"],
             ", ".join(p["customers"]), ", ".join(p["orders"]), len({x["invoice"] for x in p.get("invoices", [])}),
             "; ".join(f"{c} {v:,.2f}" for c, v in (p.get("invoiced") or {}).items()), p.get("last_invoice", ""),
             len({x["delivery"] for x in p.get("deliveries", [])})] for p in board["projects"]],
-          [16, 9, 9, 6, 7, 7, 11, 30, 40, 9, 18, 11, 10], status_col=1)
+          [16, 30, 16, 12, 9, 9, 6, 7, 7, 11, 30, 40, 9, 18, 11, 10], status_col=4)
     sheet("Order lines", ["Project", "Status", "Why", "Sales order", "Line", "Customer", "Customer ref", "Part",
                           "Description", "Make / buy", "Ordered", "Delivered", "Outstanding", "Due", "Free stock",
                           "From stock", "To cover", "Works orders", "Purchase orders", "Reasons"],

@@ -33,6 +33,7 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
                                             works orders, purchase orders, shortages - from the same X3 pull
     GET  /api/live-orders/prototypes/xlsx   the same as a workbook
     GET  /api/live-orders/prototypes/page   its page (no data)
+    GET  /api/live-orders/prototypes/guide  its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
 
 .env (written by add_live_orders_to_portal.py; all optional):
@@ -546,6 +547,17 @@ def prototypes_pull(env: str = "uat", x_sdi_key: str | None = Header(default=Non
                                       env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         _proc.update(started=dt.datetime.now().isoformat(timespec="seconds"), env=env, what="prototypes")
     return {"started": _proc["started"], "env": env, "sets": mod.HISTORY_SETS}
+
+
+PROTO_GUIDE = Path(os.getenv("PROTO_GUIDE", str(HOME.parent.parent / "user_guides" / "Prototype_Orders_how_to.html")))
+
+
+@router.get("/prototypes/guide", response_class=HTMLResponse)
+def prototypes_guide():
+    """2 Dec: the Prototype Orders user guide (screenshots built in, made on made-up data), behind 📖 User guide."""
+    if not PROTO_GUIDE.exists():
+        raise HTTPException(status_code=404, detail=f"User guide not found: {PROTO_GUIDE} (set PROTO_GUIDE)")
+    return FileResponse(PROTO_GUIDE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/prototypes/page", response_class=HTMLResponse)
