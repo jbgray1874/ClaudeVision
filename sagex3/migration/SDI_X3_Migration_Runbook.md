@@ -6799,3 +6799,20 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
 - **Build:**
   - `rebuild/run.py <run>` (products, BOMs, routes, for the code map);
   - then `run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant`.
+
+### 2 Dec, 19:00 – Estimate → X3: blocks found by their headings, not row numbers (James)
+
+- **James:** "we have to match the data based off other indicators as the rows won't always match a standard layout of row numbers".
+- **`est_to_x3.template_blocks`:** each block of the estimating template is found by its heading in column C and runs to the next heading, skipping the column-heading row under it:
+  - Standard Materials, Wire, Sheet Steel, Other Sheet Material, Total Material Cost, Labour, Total Labour Cost.
+  - The columns within each block are the template's (checked on DAVE4: materials H/K/L/M, wire E/F/G/H/K, sheet steel E–M, other sheet D–M, labour C/D/G/H/I/L).
+  - If any heading is missing, or they're out of order, the standard rows are used as before (11–25, 28–35, 38–48, 51–58, 63–102).
+  - A new INFO line says which rows were read and how.
+- **The row-number check (17:45) is replaced by an indicator:** codes in column A of the sheet steel, other sheet and labour rows. More than one code means the estimate builds several parts, each with its own operations, and it STOPs until Dave agrees how they go into X3. The parent is then the drawing number (D5), not a sub-part's code.
+- **DAVE4 now reads:** standard materials 11–87, wire 90–97, sheet steel 100–144, other sheet 147–158, labour 163–345.
+  - 49 material lines and 167 operations, where before it read 15 and 0.
+  - STOP: "builds 74 parts".
+  - Two real points for Dave:
+    - H65 has a part code but no quantity;
+    - 167 operations is more than X3's 150 per route. One route for the whole job can't hold them, which points to each made part having its own route.
+- Single-part estimates in any layout length now read whole.

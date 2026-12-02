@@ -205,27 +205,62 @@ def sheet_index(path):
     return idx
 
 
+# The standard template's rows - used when an estimate's block headings can't all be found.
+TEMPLATE_ROWS = dict(std=(11, 25), wire=(28, 35), sheet=(38, 48), other=(51, 58), lab=(63, 102), totmat=59, totlab=103)
+BLOCK_HEADS = [("std", r"standard materials?"), ("wire", r"wire"), ("sheet", r"sheet steel"), ("other", r"other sheet( material)?"),
+               ("totmat", r"total material cost"), ("lab", r"labour"), ("totlab", r"total labour cost")]
+HEADER_WORDS = ("bill of material", "part description", "operation")
+
+
+def template_blocks(ws):
+    """2 Dec (James: "we have to match the data based off other indicators as the rows won't always match a standard
+    layout of row numbers"): each block's rows from its heading in column C (Standard Materials, Wire, Sheet Steel, Other
+    Sheet Material, Total Material Cost, Labour, Total Labour Cost) to the next heading, skipping the column-heading row
+    under it. The columns are the template's in every block (checked on Dave's DAVE4). If any heading is missing, the
+    standard template's fixed rows are used, as before. Returns (rows, how)."""
+    v = lambda a: ws[a].value
+    at = {}
+    for r in range(1, ws.max_row + 1):
+        t = re.sub(r"\s+", " ", str(v(f"C{r}") or "").strip().lower())
+        for key, pat in BLOCK_HEADS:
+            if key not in at and re.fullmatch(pat + r"(\s*\(.*\))?:?", t):
+                at[key] = r
+    if not all(k in at for k, _ in BLOCK_HEADS) or not (at["std"] < at["wire"] < at["sheet"] < at["other"] < at["totmat"]
+                                                        < at["lab"] < at["totlab"]):
+        return dict(TEMPLATE_ROWS), "the standard template's rows (not every block heading was found)"
+
+    def first(h):                                            # the row after the heading, or after its column headings
+        nxt = h + 1
+        words = " ".join(str(v(f"{c}{nxt}") or "").strip().lower() for c in "CDEH")
+        return nxt + 1 if any(w in words for w in HEADER_WORDS) or "part code" in words else nxt
+    rows = dict(std=(first(at["std"]), at["wire"] - 1), wire=(first(at["wire"]), at["sheet"] - 1),
+                sheet=(first(at["sheet"]), at["other"] - 1), other=(first(at["other"]), at["totmat"] - 1),
+                lab=(first(at["lab"]), at["totlab"] - 1), totmat=at["totmat"], totlab=at["totlab"])
+    return rows, "found by their headings"
+
+
 def read_template(ws, sheets, wcmap, material="CR4"):
     """The estimating template as used today. Same blocks one column to the left, no X3 columns."""
     v = lambda a: ws[a].value
+    R, how = template_blocks(ws)
     drawing = code_text(v("D5"))
     head = dict(drawing=re.sub(r"\s*\(.*\)\s*$", "", drawing), drawing_full=drawing, rev=code_text(v("G5")),
                 description=str(v("D4") or "").strip(), customer=str(v("D3") or "").strip(),
-                quantity=v("D6"), unit_cost=v("G6"), material=v("M59"), labour=v("M103"), layout="Estimating template")
+                quantity=v("D6"), unit_cost=v("G6"), material=v(f"M{R['totmat']}"), labour=v(f"M{R['totlab']}"), layout="Estimating template")
     pre, bom = [], []
-    for r in range(11, 26):                                  # standard materials: code H, qty per unit K, scrap L
+    for r in range(R["std"][0], R["std"][1] + 1):            # standard materials: code H, qty per unit K, scrap L
         if v(f"H{r}"):
             bom.append(dict(block="Standard materials", cell=f"H{r}", code=code_text(v(f"H{r}")), qty=v(f"K{r}"),
                             scrap=v(f"L{r}"), cost=v(f"M{r}"), note=str(v(f"C{r}") or ""), row=r,
                             text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}"))
         elif v(f"C{r}") and num(v(f"K{r}")) > 0:
             pre.append(["STOP", f"H{r}", f"'{v(f'C{r}')}': no part code", "Standard materials - type the code in H"])
-    for r in range(28, 36):                                  # wire: code H (gauge table), kg per unit K
+    for r in range(R["wire"][0], R["wire"][1] + 1):          # wire: code H (gauge table), kg per unit K
         if num(v(f"E{r}")) > 0:
             bom.append(dict(block="Wire", cell=f"H{r}", code=code_text(v(f"H{r}")), qty=v(f"K{r}"),
                             scrap=v(f"L{r}"), cost=v(f"M{r}"), note=f"gauge {v(f'F{r}')} x {v(f'G{r}')}mm x {v(f'E{r}')}",
                             row=r, text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}"))
-    for r in range(38, 49):                                  # sheet steel: no code - gauge H, sheet I x J, per sheet K
+    for r in range(R["sheet"][0], R["sheet"][1] + 1):        # sheet steel: no code - gauge H, sheet I x J, per sheet K
         if num(v(f"E{r}")) > 0:
             per = num(v(f"K{r}"))
             key = (int(num(v(f"I{r}"))), int(num(v(f"J{r}"))), round(num(v(f"H{r}")), 2))
@@ -252,7 +287,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                             row=r, text=str(v(f"C{r}") or "").strip(), parts=num(v(f"E{r}")), per=per,
                             size=f"{clean(v(f'F{r}'))} x {clean(v(f'G{r}'))}mm", sheet=key, material=material,
                             scrap_cell=f"L{r}"))
-    for r in range(51, 59):                                  # other sheet material: no code column
+    for r in range(R["other"][0], R["other"][1] + 1):        # other sheet material: no code column
         if num(v(f"D{r}")) > 0:
             txt = str(v(f"C{r}") or "").strip()
             per = num(v(f"J{r}"))
@@ -263,7 +298,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
             pre.append(["WARN", f"C{r}", f"Other sheet material: code taken from the description ('{first}')",
                         "the template has no code column for this block - check it"])
     ops, parent = [], ""
-    for r in range(63, 103):                                 # labour: type C, text D, Access dept G, qty H, rate/h I, set-up L
+    for r in range(R["lab"][0], R["lab"][1] + 1):            # labour: type C, text D, Access dept G, qty H, rate/h I, set-up L
         parent = parent or code_text(v(f"A{r}"))
         if v(f"C{r}") and num(v(f"H{r}")) > 0 and num(v(f"I{r}")) > 0:
             dept = str(v(f"G{r}") or "").strip()
@@ -273,21 +308,30 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                             how=f"60 ÷ {clean(v(f'I{r}'))} per hour (I{r}) × {clean(v(f'H{r}'))} per unit (H{r})",
                             setup_cell=f"L{r}"))
     head["labour_parent"] = parent
-    # 2 Dec (Dave, DAVE4 / DAVE5): the LONGER layout - Sheet Steel from row 98 and Labour from row 161, every made part,
-    # joinery part and sub-assembly with its own code in column A and its own operations. Read as the standard layout it
-    # gave 15 of the materials, no route, and the customer's number in A87 as the parent - and DAVE5 loaded like that.
-    # Until that layout is supported (agreed with Dave: which sub-parts become X3 products), it stops, saying why.
-    heads = {str(v(f"C{r}") or "").strip().lower(): r for r in range(ws.max_row, 0, -1)}
-    ss, lab = heads.get("sheet steel"), heads.get("labour")
-    if (ss and ss > 60) or (lab and lab > 104):
-        head["labour_parent"] = ""                          # not A87 etc.: those rows aren't the labour block here
-        head["layout"] = "Estimating template (longer layout)"
-        pre.append(["STOP", f"C{ss or ''} / C{lab or ''}".strip(" /"),
-                    f"This is the longer estimate layout (Sheet Steel at row {ss}, Labour at row {lab}): each made part, "
-                    "joinery part and sub-assembly has its own code in column A and its own operations",
-                    "the page reads the standard layout only (sheet steel rows 38-48, labour 63-102), so it would load "
-                    "part of the BOM and no route. Nothing can be loaded from this estimate yet - the longer layout is "
-                    "being added with Dave; send the estimate to James Gray"])
+    head["blocks"] = (f"{how}: standard materials {R['std'][0]}-{R['std'][1]}, wire {R['wire'][0]}-{R['wire'][1]}, "
+                      f"sheet steel {R['sheet'][0]}-{R['sheet'][1]}, other sheet material {R['other'][0]}-{R['other'][1]}, "
+                      f"labour {R['lab'][0]}-{R['lab'][1]}")
+    pre.insert(0, ["INFO", "Blocks", "Rows read - " + head["blocks"], "each block is found by its heading in column C, "
+                   "so added or removed rows don't matter"])
+    # 2 Dec (Dave, DAVE4 / DAVE5): an estimate that builds several parts - each made part, joinery part and sub-assembly
+    # with its own code in column A of the sheet steel / other sheet / labour rows, and its own operations. Loaded as one
+    # part it would put every sub-part's sheet and operations under the main part (and DAVE5 did, under a customer number
+    # from column A). Until Dave agrees how these go into X3 (each as its own product with a BOM and route, or all under
+    # the main part), it stops, saying why. The indicator is the codes in column A, not where the rows are.
+    subs = []
+    for key in ("sheet", "other", "lab"):
+        for r in range(R[key][0], R[key][1] + 1):
+            c = code_text(v(f"A{r}"))
+            if c and c not in subs:
+                subs.append(c)
+    if len(subs) > 1:
+        head["labour_parent"] = ""                          # a sub-part's code, not the parent: the parent is D5
+        head["layout"] = "Estimating template (several parts)"
+        pre.append(["STOP", f"A{R['sheet'][0]}:A{R['lab'][1]}",
+                    f"This estimate builds {len(subs)} parts, each with its own code in column A and its own operations "
+                    f"({', '.join(subs[:3])}{' ...' if len(subs) > 3 else ''})",
+                    "how these go into Sage X3 - each as its own product with a BOM and route, or all under the main part - "
+                    "is being agreed with Dave. Nothing can be loaded from this estimate yet; send it to James Gray"])
     return head, bom, ops, pre
 
 
