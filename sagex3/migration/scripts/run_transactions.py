@@ -17,6 +17,7 @@ and control totals, rows and held-back reasons per file) and the change report a
 import argparse
 import datetime as dt
 import csv
+import json
 import os
 import shutil
 import subprocess
@@ -34,6 +35,11 @@ from products import load  # noqa: E402
 
 BASE = Path("/tmp/claude-0/-home-user-ClaudeVision/e9ffe9d9-c7dd-5e34-8a16-6cb3c65dadea/scratchpad")
 SET = BASE / "Current_mapped_set_2026-11-04"
+# 2 Dec: the reference files below lived in the session's scratchpad, which was lost on 19 Nov. A run now takes them
+# from <run>/ref (see reference_inputs), with Acuity's Track 1 guides from the repo's own template zip.
+TEMPLATES_ZIP = HERE.parent.parent / "Sage X3 Essentials Import Templates.zip"
+TRACK1 = ["YA004SOH", "YA004POH", "YA004SMR", "YA004BICX", "YA004BISX"]      # build_mapped_guides.py's guides
+LOC_TYPES = {"BARD", "GDSIN", "DESP", "EXT", "WH01"}                         # Marc's X3 location types (runbook 7)
 # the grids populate_guides reads, in its order, with the number of columns each view returns
 GRIDS = [("SOH", 20), ("POH", 15), ("SMR", 19), ("BICX", 23), ("BISX", 24)]
 CHAIN = ["map_bins.py", "build_mapped_guides.py", "populate_guides.py", "recode_ledgers_v7.py", "build_mfg.py",
@@ -129,6 +135,90 @@ def x3_rules(path, sheet, first, cats, required, order_floor="20240101", order_t
     return len(held), len(redated)
 
 
+def _first(folder, *patterns):
+    for pat in patterns:
+        hits = sorted(Path(folder).glob(pat)) if Path(folder).is_dir() else []
+        if hits:
+            return hits[0]
+    return None
+
+
+def locations(path):
+    """Marc's X3 location list (xlsx or csv) -> rows [type, code] as map_bins.py reads them (loc.json). The sheet and
+    columns are found by their contents: a column of location types (BARD, GDSIN, DESP, EXT, WH01) beside the code."""
+    rows = []
+    if str(path).lower().endswith(".csv"):
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            sheets = [list(csv.reader(f))]
+    else:
+        wb = load_workbook(path, read_only=True, data_only=True)
+        sheets = [[["" if v is None else str(v).strip() for v in r] for r in ws.iter_rows(values_only=True)]
+                  for ws in wb.worksheets]
+    for grid in sheets:
+        for i in range(max((len(r) for r in grid), default=0) - 1):
+            got = [[r[i].upper(), r[i + 1]] for r in grid if len(r) > i + 1 and r[i].upper() in LOC_TYPES and r[i + 1]]
+            if len(got) > len(rows):
+                rows = got
+    return rows
+
+
+def reference_inputs(run, work, a):
+    """Everything the chain reads besides the extract, from <run>/ref - never the session's scratchpad. Returns the
+    problems (empty = ready), each saying what to supply."""
+    ref, problems = run / "ref", []
+    tdir = work / "uploads_tmpl5"                                  # build_mapped_guides.py's SRC
+    tdir.mkdir(parents=True, exist_ok=True)
+    import zipfile
+    for code in TRACK1:
+        mine = _first(ref / "templates", f"{code}_guide.xlsx")
+        if mine:
+            shutil.copy(mine, tdir / mine.name)
+        elif TEMPLATES_ZIP.exists():
+            with zipfile.ZipFile(TEMPLATES_ZIP) as z:
+                hit = next((n for n in z.namelist() if n.endswith(f"/{code}_guide.xlsx")), None)
+                if hit:
+                    (tdir / f"{code}_guide.xlsx").write_bytes(z.read(hit))
+        if not (tdir / f"{code}_guide.xlsx").exists():
+            problems.append(f"Acuity's {code}_guide.xlsx: put it in {ref / 'templates'}")
+    (work / "loclist").mkdir(parents=True, exist_ok=True)
+    loc = _first(ref, "loc.json")
+    src = _first(ref, "*ocation*.xlsx", "*ocation*.csv")
+    if loc:
+        shutil.copy(loc, work / "loclist" / "loc.json")
+    elif src:
+        rows = locations(src)
+        if len(rows) < 100:
+            problems.append(f"{src.name}: only {len(rows)} X3 locations found (expected about 2,470: a type column "
+                            "BARD / GDSIN / DESP / EXT / WH01 beside the location code)")
+        else:
+            (work / "loclist" / "loc.json").write_text(json.dumps({"xl/worksheets/sheet2.xml": [["Type", "Location"]] + rows}),
+                                                       encoding="utf-8")
+    else:
+        problems.append(f"Marc's X3 location list (the 22 Oct spreadsheet, ~2,470 locations): put it in {ref} "
+                        "with 'location' in its name")
+    bins = Path(a.bins) if a.bins else _first(ref, "bins_and_delivery*.txt", "bins*.txt", "bins*.rpt")
+    if bins and bins.exists():
+        shutil.copy(bins, work / "bins" / "out.txt")
+    else:
+        problems.append(f"the output of sql/bins_and_delivery.sql (read-only): put it in {ref} as bins_and_delivery.txt")
+    for name, attr, stem, not_ in (("customers", "customers", "YA004BPC", "YA004BPCDL"),
+                                   ("suppliers", "suppliers", "YA004BPS", "YA004BPSC")):
+        f = Path(getattr(a, attr)) if getattr(a, attr) else next(
+            (p for p in sorted(ref.glob("*.txt")) if p.name.upper().startswith(stem)
+             and not p.name.upper().startswith(not_)), None)
+        if f and f.exists():
+            setattr(a, attr, str(f))
+        else:
+            problems.append(f"the {name} load file loaded in Run 5 ({'YA004BPC' if name == 'customers' else 'YA004BPS'}"
+                            f" .txt): put it in {ref}")
+    for attr, f in (("bom", run / "out" / "YA00408BOM_boms_MAPPED.xlsx"), ("routes", run / "out" / "ZSDIROU2_routes_MAPPED.xlsx")):
+        if not getattr(a, attr):
+            setattr(a, attr, str(f))
+        if not Path(getattr(a, attr)).exists():
+            problems.append(f"{Path(getattr(a, attr)).name}: run rebuild/run.py on this run folder first")
+    return problems
+
+
 def references(run, work, bom_file, route_file):
     """The product, BOM and route lists the chain checks against, from this run's product build.
     The views write product codes with the old cleansing; the chain maps old -> X3 code through
@@ -165,12 +255,13 @@ def main():
     ap.add_argument("--accounting-date", help="BICY / BISY Accounting Date (column F). Default: the extract's "
                     "'as at' date (James, 12 Nov) - go-live 20261231")
     ap.add_argument("--company", default="C01")
-    ap.add_argument("--customers", default=str(BASE / "out_run3" / "YA004BPC_customers_MAPPED.txt"))
-    ap.add_argument("--suppliers", default=str(BASE / "out_run3" / "YA004BPS_suppliers_MAPPED.txt"))
-    ap.add_argument("--bom", default=str(SET / "YA00408BOM_boms_MAPPED.xlsx"))
-    ap.add_argument("--routes", default=str(SET / "ZSDIROU2_routes_MAPPED.xlsx"))
-    ap.add_argument("--bins", default=str(BASE / "bins" / "out.txt"), help="bins_and_delivery.sql grid 1")
-    ap.add_argument("--previous", default=str(SET), help="the set to compare with")
+    # 2 Dec: defaults come from the run folder (<run>/ref and <run>/out), not the session's scratchpad (lost 19 Nov)
+    ap.add_argument("--customers", default="", help="default: <run>/ref/YA004BPC*.txt (the Run 5 file)")
+    ap.add_argument("--suppliers", default="", help="default: <run>/ref/YA004BPS*.txt (the Run 5 file)")
+    ap.add_argument("--bom", default="", help="default: <run>/out/YA00408BOM_boms_MAPPED.xlsx (this run's build)")
+    ap.add_argument("--routes", default="", help="default: <run>/out/ZSDIROU2_routes_MAPPED.xlsx (this run's build)")
+    ap.add_argument("--bins", default="", help="bins_and_delivery.sql output; default <run>/ref/bins_and_delivery.txt")
+    ap.add_argument("--previous", default="", help="the set to compare with (default: <run>/ref/previous if there)")
     ap.add_argument("--hold-phant", action="store_true",
                     help="hold back lines on PHANT products (off: James, 5 Nov - Ethan's fixes only)")
     ap.add_argument("--order-floor", default="20240101",
@@ -223,10 +314,11 @@ def main():
         if bad:
             summary.append("\n**STOP check: rows dropped for want of an account - " + "; ".join(f"{r[0]} {r[1]}" for r in bad)
                            + ". Only the accounts left out on purpose may be here (runbook section 9).**")
-    shutil.copy(a.bins, work / "bins" / "out.txt")
-    shutil.copytree(BASE / "loclist", work / "loclist")
-    for d in ("uploads_tmpl5", "tmpl_t2", "out_v8"):
-        os.symlink(BASE / d, work / d)
+    problems = reference_inputs(run, work, a)
+    if problems:
+        raise SystemExit("STOP - not everything the opening transactions need is here:\n  - " + "\n  - ".join(problems))
+    if not a.previous and (run / "ref" / "previous").is_dir():
+        a.previous = str(run / "ref" / "previous")
     n_products, n_codes = references(run, work, Path(a.bom), Path(a.routes))
 
     # ---- the chain ------------------------------------------------------------------------------
