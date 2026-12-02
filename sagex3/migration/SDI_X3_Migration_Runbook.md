@@ -6373,3 +6373,27 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - **Fixed** (`x3_soap.prepare`): only a NEW or CHANGED line makes an update. A line only X3 has is reported ("X3 also has PALLET1 … left in X3; remove it there by hand if it should go"). Tested both ways.
   - "Table modification in progress" usually means the record was being changed in X3 at the same moment (e.g. the BOM open for editing): close it in X3 before publishing.
 - **Deploy:** pull and robocopy (no restart: the loader runs from the repo).
+
+### 2 Dec, 11:30 – Lee's answers (Commercial Invoices) and Rachael's "Loaded by"
+
+**Lee (11:18):** "it works a treat" on real pick tickets.
+- **His answers:**
+  - **Invoice number:** leave as is; Logistics types its own unique shipment number (date, destination, loads that day).
+  - **Footer statement and bank details:** leave as set up; the free-text box for extra details is wanted.
+  - **One customer per invoice:** yes. The screen already stops on more than one customer.
+- **Carriage:** "never on a commercial invoice … can you write something in, so carriage is never pulled through?"
+  - **Done** (commit 58cc714a): a CARRIAGE part, or a line described as carriage, is left off at Find and at Make, and the page says how many.
+- **Signature:** "a digital signature to match the name of the 'raised by' person … so we don't need to print a copy and scan it back in".
+  - **Done:** the signature box shows the raised-by name in a handwriting style (Segoe Script on the server's Edge), with "Signed electronically by <name>, <date time>". The Excel says the same.
+  - It's a typed electronic signature, not a certificate-based one. Lee to confirm the forwarder / clearance agent accepts it.
+- **Commodity codes and origin, "once the parts are set up correctly, will they pull through?":**
+  - **Commodity code:** yes, it's read from the product (`intrastatCommodity`).
+  - **Country of origin:** not on X3's product record as we read it (SCRUM-374). Once Acuity says where X3 keeps it, it fills in too.
+  - **The migration:** ZSDIITM has no column for either, so Access's codes don't reach X3 yet (Ethan).
+- **Still to do:** Commercial_Invoices_how_to (guide) still says carriage starts unticked. Refresh it at its next rebuild.
+- **Deploy:** pull, robocopy, `--apply` (the page), restart (the module is loaded at start).
+
+**Rachael's "Loaded by" (LO-12):**
+- It was blank. The 1 Dec build tried `salesOrder { createUser }` and two other guesses, and X3 has none of them.
+- `fields` on We are SDI lists `_createUser { code _id name }` on the sales-order line. That's now the optional field; the existing column mapping (CREUSR) already matches it.
+- Pull and robocopy, then a Regenerate fills the column.
