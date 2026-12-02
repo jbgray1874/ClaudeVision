@@ -6307,3 +6307,30 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
 - If `extract_accounts` shows accounts opened since 18 Nov, `build_new_customers` / `build_new_suppliers` still read the old scratchpad; fix them the same way on the day.
 
 **Deploy:** PC window: pull, robocopy. Server window: `--apply`, restart. Then one Regenerate on We are SDI (adds the project field).
+
+### 2 Dec, 10:30 – deployed; pick tickets; projects' invoices; the regeneration review
+
+- **Deployed:** pull, robocopy, `--apply` (live_orders_routes.py, Prototype Orders menu item), restart (10:24).
+- **Commercial Invoices and Sage X3 pick tickets.** Simon's screenshot (We are SDI, Picking Ticket STD: Full entry) shows the X3 object the screen already reads (`x3Stock.pickTicket` / `pickTicketLine`):
+  - numbers like **PIC-S01A000032**: site S01A, 6 digits; the screen takes them as typed;
+  - each line carries its sales order (SON-S01A000065), product, quantity and unit;
+  - the delivery is SDH-S01A000045, status Delivered.
+  - James's screenshot showed "Sage X3 isn't connected", i.e. the old module. The files on the server already match the repo, so after today's restart it should offer "Sage X3 - We are SDI (test)". To check: Ctrl + F5, then Find with PIC-S01A000032.
+  - **Still between it and Lee's real use:**
+    - Lee testing it on real pick tickets;
+    - his 3 questions;
+    - **customs data on the products**: ZSDIITM has no commodity code or country of origin column, so Access's PMA_COMMODITY_CODE / origin don't reach X3 (Ethan, SCRUM-374);
+    - after go-live, the production X3 endpoint (only SDI Mig and We are SDI are set up) and a filter for open pick tickets;
+    - CARRIAGE lines on a pick ticket come through as lines (untick them, or a rule to leave them off: Lee to say).
+- **Prototype Orders: each project's history (commit 4b27622c).** James: "a Project Name / Code associates itself with a prototype job, and there will then be sales invoices, part numbers, etc."
+  - Each project now shows its **sales invoices** (credit notes negative, totals by currency) and **deliveries**, from X3's invoice and delivery lines' `project { id }`.
+  - A project with nothing open shows as "nothing open", with its history.
+  - Excel gets Invoices and Deliveries sheets.
+  - Regenerate now pulls Live Orders' data, then the invoice and delivery lines (`POST /prototypes/pull`, read-only).
+  - **Project name:** X3 has an `x3ProjectManagement.project` node; its field names are to be listed with `fields` before the name is added.
+- **`est_runs_report.py`** didn't find the runs: EST_RUNS is in the portal's .env, not the window's. It now reads `C:\ClaudeVision\sdi-intelligence-backend\.env`.
+- **The regeneration, for James to check: `scripts/make_regeneration_review.py`** writes one page, straight from the files that run (kept out of git: the cross-reference SQL holds account names). It has:
+  - the 9 SQL files in run order, each with its own description, what it writes (scanned: all read-only except 1a / 1b, which change only `migration.*`), its grids and its full text;
+  - each build script's rules in its own words;
+  - the runbook's rule sections 1, 4–9 and 11;
+  - what to confirm: the stock posted date (`--stock-date` still defaults to 20261031), the cost year, PHANT transactions, PT county, Finance's VAT / IBANs, customs data, the ZSDIROU2 error and new accounts.
