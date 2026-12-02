@@ -6707,3 +6707,20 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - On WO Suggestions at 70% zoom, a 140-pixel drag gave +200 page px, as it should.
   - No page errors.
 - **Deploy:** pull, robocopy, `--apply` (copies the dashboard), Ctrl + F5. Today's restart (for the menu names) covers it.
+
+### 2 Dec, 17:45 – A scroll bar above wide tables on every Sage X3 screen; SDI Mig's suppliers and customer codes
+
+- **James:** "for all the sage x3 screens … scroll bars top and bottom to move across the columns / attributes".
+- **Built:** `sagex3/production/live_orders/topscroll.js`, served at `/api/live-orders/topscroll.js` (`live_orders_routes.py`; no data, no key). Each of the seven pages loads it with one script tag:
+  - Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate → X3, Commercial Invoices, Daily Sales, Tracker.
+- **How it works:**
+  - Any box that scrolls sideways and holds a table gets a thin bar just above it, with a grey thumb so it always shows. The two move together.
+  - The bar shows only while the table is wider than its box, and follows tables as they're redrawn, filtered, resized or switched by tab.
+- **Tested** on mock data:
+  - Live Orders' Live Orders, WO Suggestions and Shortages tabs, and the Search page's parts, PO and SO lists, each get a bar the full width of the table.
+  - Moving the bar moves the table (300 → 300), and the other way (120 → 120).
+  - No page errors.
+- **SDI Mig's lists (read-only):**
+  - suppliers 736 rows;
+  - `fields x3MasterData.customer` confirms `accountingCode { _id }`, now in the customers data set. A re-pull of customers shows each customer's STD / EU / ID as SDI Mig holds it.
+- **Deploy:** pull, robocopy, `--apply`, **restart** (new route), Ctrl + F5.

@@ -418,5 +418,7 @@ try{if(new URLSearchParams(location.search).get('view')==='guide')$('#ugbtn').on
 showSrc();
 if(fin)api('/unlock',{method:'POST'}).then(opened).catch(e=>lock(e.status===403?'':e.message));else lock('');
 </script>
+<!-- 2 Dec: a scroll bar above wide tables too (shared by every Sage X3 screen) -->
+<script src="/api/live-orders/topscroll.js"></script>
 </body>
 </html>

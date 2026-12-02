@@ -282,5 +282,7 @@ $('#copypath').onclick=()=>{const t=$('#sharepath').textContent,done=()=>{$('#co
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done)}else{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){}a.remove()}};
 loadSettings();loadHist();loadStorage();chips();
 </script>
+<!-- 2 Dec: a scroll bar above wide tables too (shared by every Sage X3 screen) -->
+<script src="/api/live-orders/topscroll.js"></script>
 </body>
 </html>

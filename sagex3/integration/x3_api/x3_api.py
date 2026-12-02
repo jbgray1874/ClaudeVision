@@ -550,7 +550,8 @@ LEAN = {
     "customer_reps":        "code denormalizedIndex salesRep { _id name }",
     "customer_stat_groups": "code denormalizedIndex value { code description }",
     "customers":            "_id companyName1 shortCompanyName country { code } currency { code } customerCategory { code } "
-                            "europeanUnionVatNumber vatNumber economicOperatorRegistrationAndIdNumber isActive",
+                            "europeanUnionVatNumber vatNumber economicOperatorRegistrationAndIdNumber isActive "
+                            "accountingCode { _id }",   # 2 Dec (fields x3MasterData.customer): STD / EU / ID
     "suppliers":            "_id companyName1 shortCompanyName country { code } currency { code } isActive "
                             "accountingCode { _id } europeanUnionVatNumber vatNumber siteIdentificationNumber",
     "products_customs":     "code localizedDescription1 productWeight weightUnit { code } intrastatCommodity",

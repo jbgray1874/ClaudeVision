@@ -627,6 +627,15 @@ def search_page():
     return FileResponse(SEARCH_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/topscroll.js")
+def topscroll_js():
+    """2 Dec: the scroll bar above wide tables, shared by every Sage X3 screen (no data, so no key)."""
+    f = HOME / "topscroll.js"
+    if not f.exists():
+        raise HTTPException(status_code=404, detail=f"topscroll.js not found in {HOME}")
+    return FileResponse(f, media_type="text/javascript", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/search/guide", response_class=HTMLResponse)
 def search_guide():
     if not SEARCH_GUIDE.exists():
