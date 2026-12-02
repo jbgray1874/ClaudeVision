@@ -38,7 +38,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "integration" / "x3_api"))
 
-SETS = ["so_lines", "products", "stock", "wo_products", "wo_materials", "boms", "po_lines", "customers"]
+SETS = ["so_lines", "products", "stock", "wo_products", "wo_materials", "boms", "po_lines", "customers",
+        "sales_invoice_lines", "sales_invoices", "delivery_lines"]       # 2 Dec: the project's invoices and deliveries
+HISTORY_SETS = ["sales_invoice_lines", "sales_invoices", "delivery_lines", "customers"]     # pulled by the page
 PROTO_WORD = re.compile(r"PROTO", re.I)
 SCHEMA = "sdi.prototype_orders/1"
 
@@ -104,6 +106,16 @@ def yes(v):
 def uk(d):
     """yyyy-mm-dd -> dd/mm/yy, for the reasons people read."""
     return f"{d[8:10]}/{d[5:7]}/{d[2:4]}" if re.fullmatch(r"\d{4}-\d\d-\d\d", d or "") else (d or "")
+
+
+def sign(h):
+    """-1 for a credit note (X3 keeps its amounts positive, with a debit / credit marker), else 1 - as Daily Sales."""
+    v = h.get("debitOrCredit")
+    try:
+        return -1 if float(v) < 0 else 1
+    except (TypeError, ValueError):
+        pass
+    return -1 if "credit" in f"{v or ''} {h.get('category') or ''}".lower() else 1
 
 
 def q(x):
@@ -339,6 +351,42 @@ def build(root, today=None, env=""):
         for k in ("ordered", "delivered", "outstanding"):
             ln[k] = q(ln[k])
 
+    # 2 Dec (James: "a Project Name / Code associates itself with a prototype job, and there will then be sales
+    # invoices, part numbers, etc. associated with that job"): the project's invoices and deliveries, from the invoice
+    # and delivery lines' project { id } (confirmed on We are SDI, 1 Dec) - whatever the newest pull holds
+    heads = {str(g(r, "id")): r for r in data["sales_invoices"]}
+    hist = collections.defaultdict(lambda: dict(invoices=[], deliveries=[]))
+    for r in data["sales_invoice_lines"]:
+        pjc = str(g(r, "project.id", "project") or "")
+        if not pjc:
+            continue
+        inv = str(g(r, "salesInvoice.id", "salesInvoice"))
+        h = heads.get(inv, {})
+        sg = sign(h)
+        cust = str(g(r, "billToCustomer._id", "billToCustomer"))
+        part = str(g(r, "product.code")).strip()
+        hist[pjc]["invoices"].append(dict(
+            invoice=inv, date=day(g(r, "invoiceDate") or h.get("invoiceDate")), so=str(g(r, "salesOrder.id", "salesOrder")),
+            line=g(r, "salesOrderLineNumber"), customer=cust, customer_name=names.get(cust, ""), part=part,
+            desc=g(r, "productDescriptionInUserLanguage") or prod.get(part, {}).get("desc", ""),
+            qty=q(num(r.get("quantityInSalesUnitInvoiced")) * sg), amount=round(num(r.get("lineAmountExcludingTax")) * sg, 2),
+            currency=g(h, "currency.code"), credit=sg < 0))
+    for r in data["delivery_lines"]:
+        pjc = str(g(r, "project.id", "project") or "")
+        if not pjc:
+            continue
+        cust = str(g(r, "soldToCustomer._id", "soldToCustomer"))
+        part = str(g(r, "product.code")).strip()
+        hist[pjc]["deliveries"].append(dict(
+            delivery=str(g(r, "salesDelivery.id", "salesDelivery")), date=day(r.get("shipmentDate")),
+            so=str(g(r, "salesOrder.id", "salesOrder")), line=g(r, "salesOrderLineNumber"), customer=cust,
+            customer_name=names.get(cust, ""), part=part,
+            desc=g(r, "productDescriptionInUserLanguage") or prod.get(part, {}).get("desc", ""),
+            qty=q(num(r.get("quantityInSalesUnitDelivered")))))
+    if not files["sales_invoice_lines"] and not files["delivery_lines"]:
+        notes.append("No sales invoices or deliveries read yet for this environment: press Regenerate on this page "
+                     "(it pulls them after Live Orders' data) to see each project's invoices and deliveries.")
+
     # projects
     pj = collections.OrderedDict()
     for ln in sorted(lines, key=lambda x: x["project"]):
@@ -350,13 +398,30 @@ def build(root, today=None, env=""):
         p["orders"].add(ln["so"])
         if ln["due"] and (not p["first_due"] or ln["due"] < p["first_due"]):
             p["first_due"] = ln["due"]
+    for pjc, h in hist.items():                    # a project with history but nothing open: shown as done
+        if pjc not in pj:
+            pj[pjc] = dict(project=pjc, customers=set(), lines=0, red=0, amber=0, green=0, first_due="", orders=set(),
+                           value=0.0)
+        for x in h["invoices"] + h["deliveries"]:
+            pj[pjc]["customers"].add(x["customer_name"] or x["customer"])
+            if x["so"]:
+                pj[pjc]["orders"].add(x["so"])
     projects = []
     for p in pj.values():
         p["customers"], p["orders"] = sorted(c for c in p["customers"] if c), sorted(p["orders"])
-        p["status"] = "red" if p["red"] else "amber" if p["amber"] else "green"
+        p["status"] = ("red" if p["red"] else "amber" if p["amber"] else "green") if p["lines"] else "done"
         p.pop("value")
+        h = hist.get(p["project"], dict(invoices=[], deliveries=[]))
+        p["invoices"] = sorted(h["invoices"], key=lambda x: (x["date"], x["invoice"]), reverse=True)
+        p["deliveries"] = sorted(h["deliveries"], key=lambda x: (x["date"], x["delivery"]), reverse=True)
+        tot = collections.defaultdict(float)
+        for x in p["invoices"]:
+            tot[x["currency"] or "?"] += x["amount"]
+        p["invoiced"] = {k: round(v, 2) for k, v in tot.items()}
+        p["last_invoice"] = p["invoices"][0]["date"] if p["invoices"] else ""
         projects.append(p)
-    projects.sort(key=lambda p: ({"red": 0, "amber": 1, "green": 2}[p["status"]], p["first_due"] or "9999"))
+    projects.sort(key=lambda p: ({"red": 0, "amber": 1, "green": 2, "done": 3}[p["status"]],
+                                 p["first_due"] or "9999", "" if p["status"] != "done" else p["last_invoice"]))
 
     tiles = dict(projects=len(projects), lines=len(lines), red=sum(x["status"] == "red" for x in lines),
                  amber=sum(x["status"] == "amber" for x in lines), green=sum(x["status"] == "green" for x in lines),
@@ -365,7 +430,10 @@ def build(root, today=None, env=""):
                  short=sum(any(c["short"] > 0 for c in x["comps"]) or any("nothing on order" in r for r in x["reasons"])
                            for x in lines),
                  wos=len({w["wo"] for x in lines for w in x["wos"] if w["link"] == "this order"}),
-                 pos=len({p["po"] for x in lines for p in x["pos"]}))
+                 pos=len({p["po"] for x in lines for p in x["pos"]}),
+                 invoices=len({x["invoice"] for p in projects for x in p["invoices"]}),
+                 deliveries=len({x["delivery"] for p in projects for x in p["deliveries"]}),
+                 done=sum(p["status"] == "done" for p in projects))
     meta = dict(env=env, built=dt.datetime.now().isoformat(timespec="seconds"), today=tdy, project_field=has_project,
                 files={n: (dict(day=f.parent.name, rows=len(data[n])) if f else None) for n, f in files.items()},
                 notes=notes, rule="Open sales-order lines with a project, or whose part / description says PROTO "
@@ -418,10 +486,13 @@ def write_xlsx(board, path):
     ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 22, 120
     for row in ws.iter_rows(min_row=3):
         row[1].alignment = Alignment(wrap_text=True, vertical="top") if len(row) > 1 else None
-    sheet("Projects", ["Project", "Status", "Lines", "Red", "Amber", "Green", "First due", "Customers", "Sales orders"],
+    sheet("Projects", ["Project", "Status", "Open lines", "Red", "Amber", "Green", "First due", "Customers",
+                       "Sales orders", "Invoices", "Invoiced (excl. tax)", "Last invoice", "Deliveries"],
           [[p["project"], p["status"], p["lines"], p["red"], p["amber"], p["green"], p["first_due"],
-            ", ".join(p["customers"]), ", ".join(p["orders"])] for p in board["projects"]],
-          [16, 9, 7, 6, 7, 7, 11, 30, 40], status_col=1)
+            ", ".join(p["customers"]), ", ".join(p["orders"]), len({x["invoice"] for x in p.get("invoices", [])}),
+            "; ".join(f"{c} {v:,.2f}" for c, v in (p.get("invoiced") or {}).items()), p.get("last_invoice", ""),
+            len({x["delivery"] for x in p.get("deliveries", [])})] for p in board["projects"]],
+          [16, 9, 9, 6, 7, 7, 11, 30, 40, 9, 18, 11, 10], status_col=1)
     sheet("Order lines", ["Project", "Status", "Why", "Sales order", "Line", "Customer", "Customer ref", "Part",
                           "Description", "Make / buy", "Ordered", "Delivered", "Outstanding", "Due", "Free stock",
                           "From stock", "To cover", "Works orders", "Purchase orders", "Reasons"],
@@ -440,6 +511,15 @@ def write_xlsx(board, path):
                               "Taken for this line", "Expected"],
           [[x["project"], x["so"], p["why"], p["po"], p["line"], p["part"], p["supplier"], p["left"], p["taken"],
             p["due"]] for x in board["lines"] for p in x["pos"]], [14, 13, 18, 13, 6, 18, 12, 12, 12, 11])
+    sheet("Invoices", ["Project", "Invoice", "Date", "Customer", "Sales order", "Line", "Part", "Description", "Qty",
+                       "Amount (excl. tax)", "Currency", "Credit note"],
+          [[p["project"], x["invoice"], x["date"], x["customer_name"] or x["customer"], x["so"], x["line"], x["part"],
+            x["desc"], x["qty"], x["amount"], x["currency"], "yes" if x["credit"] else ""]
+           for p in board["projects"] for x in p.get("invoices", [])], [14, 16, 11, 22, 14, 6, 18, 28, 8, 14, 9, 9])
+    sheet("Deliveries", ["Project", "Delivery", "Shipped", "Customer", "Sales order", "Line", "Part", "Description", "Qty"],
+          [[p["project"], x["delivery"], x["date"], x["customer_name"] or x["customer"], x["so"], x["line"], x["part"],
+            x["desc"], x["qty"]] for p in board["projects"] for x in p.get("deliveries", [])],
+          [14, 16, 11, 22, 14, 6, 18, 28, 8])
     sheet("Components", ["Project", "Sales order", "Part", "Component", "Description", "From", "Needed", "From stock",
                          "On order", "Short", "PO due"],
           [[x["project"], x["so"], x["part"], c["part"], c["desc"], c["source"], c["need"], c["from_stock"], c["on_po"],

@@ -20,11 +20,28 @@ RUNS = [os.environ.get("EST_RUNS", ""), r"C:\Users\administrator.SDI\SDI_X3_runs
         str(Path.home() / "SDI_X3_runs" / "estimating")]
 
 
+ENV_FILES = [r"C:\ClaudeVision\sdi-intelligence-backend\.env"]     # the portal's settings (the service's EST_RUNS)
+
+
+def from_env_file(key):
+    """2 Dec: EST_RUNS is in the portal's .env, not in a PowerShell window's environment - read it from there."""
+    for f in ENV_FILES:
+        try:
+            for line in Path(f).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+                k, _, v = line.partition("=")
+                if k.strip() == key and v.strip():
+                    return v.strip().strip('"').strip("'")
+        except OSError:
+            continue
+    return ""
+
+
 def runs_folder(given):
-    for p in ([given] if given else RUNS):
+    for p in ([given] if given else [from_env_file("EST_RUNS")] + RUNS):
         if p and Path(p).is_dir():
             return Path(p)
-    sys.exit("No Estimate -> X3 run folder found. Give it with --runs <folder> (the portal's .env has EST_RUNS=...)")
+    sys.exit("No Estimate -> X3 run folder found (looked at EST_RUNS in C:\\ClaudeVision\\sdi-intelligence-backend\\.env "
+             "and the usual places). Give it with --runs <folder>")
 
 
 def load(p):

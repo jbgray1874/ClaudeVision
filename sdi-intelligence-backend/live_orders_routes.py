@@ -33,6 +33,7 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
                                             works orders, purchase orders, shortages - from the same X3 pull
     GET  /api/live-orders/prototypes/xlsx   the same as a workbook
     GET  /api/live-orders/prototypes/page   its page (no data)
+    POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
 
 .env (written by add_live_orders_to_portal.py; all optional):
     LIVE_ORDERS_SHARE      \\\\sdi-dc01\\shareddata$\\Shared\\Operations\\Reporting\\LiveOrders  (network path: services
@@ -183,6 +184,8 @@ def _doing(verb=True):
     lab = ENVS[_proc["env"]]["label"]
     if _proc.get("what") == "overnight":
         return f"reading products, BOMs and routes for {lab} (the overnight refresh)"
+    if _proc.get("what") == "prototypes":
+        return f"reading invoices and deliveries for {lab} (Prototype Orders)"
     return f"generating {lab}" if verb else lab
 
 
@@ -292,7 +295,7 @@ def regenerate_status(env: str = "mig", x_sdi_key: str | None = Header(default=N
     _check_key(x_sdi_key)
     runs = _runs(_env(env))
     mine = _running() and _proc["env"] == env and _proc.get("what") != "overnight"
-    log = runs / "regenerate.log"
+    log = runs / ("prototypes_pull.log" if _proc.get("what") == "prototypes" and _proc["env"] == env else "regenerate.log")
     tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-12:] if log.exists() else []
     st = {}
     if (runs / "status.json").exists():
@@ -520,6 +523,29 @@ def prototypes_xlsx(env: str = "uat", x_sdi_key: str | None = Header(default=Non
     mod.write_xlsx(board, out)
     return FileResponse(out, filename=name,
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.post("/prototypes/pull")
+def prototypes_pull(env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    """2 Dec: the projects' sales invoices and deliveries - Sage X3's invoice and delivery lines (with their project),
+    invoice headers and customers. Read-only, one pull at a time with Regenerate and the overnight read."""
+    _check_key(x_sdi_key)
+    _env(env)
+    with _lock:
+        if _running():
+            raise HTTPException(status_code=409, detail=f"Already {_doing()} since {_proc['started']} - one at a time, "
+                                                        f"try again when it's done")
+        if not X3_API.exists():
+            raise HTTPException(status_code=500, detail=f"x3_api.py not found: {X3_API}")
+        mod, _ = _proto(env)
+        runs = _runs(env)
+        runs.mkdir(parents=True, exist_ok=True)
+        log = open(runs / "prototypes_pull.log", "w", encoding="utf-8")
+        _proc["p"] = subprocess.Popen([PYTHON, "-u", str(X3_API), "pull", *mod.HISTORY_SETS, "--env", env],
+                                      cwd=str(X3_API.parent), stdout=log, stderr=subprocess.STDOUT,
+                                      env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        _proc.update(started=dt.datetime.now().isoformat(timespec="seconds"), env=env, what="prototypes")
+    return {"started": _proc["started"], "env": env, "sets": mod.HISTORY_SETS}
 
 
 @router.get("/prototypes/page", response_class=HTMLResponse)
