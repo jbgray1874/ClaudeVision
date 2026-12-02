@@ -3,8 +3,22 @@
   "wo_products": {
     "grid": "WOR",
     "instead_of": "works_orders",
-    "drop_if_contains": {"lineStatus": ["closed"], "workOrderStatus": ["closed"]},
-    "drop_if": {"workOrderStatus": ["planned", "suggested", "2", "3"]},
+    "drop_if_contains": {
+      "lineStatus": [
+        "closed"
+      ],
+      "workOrderStatus": [
+        "closed"
+      ]
+    },
+    "drop_if": {
+      "workOrderStatus": [
+        "planned",
+        "suggested",
+        "2",
+        "3"
+      ]
+    },
     "fields": {
       "works_order": [
         "workOrder.number"
@@ -162,8 +176,14 @@
   },
   "so_lines": {
     "grid": "SOH",
-    "drop_if_contains": {"lineStatus": ["closed"]},
-    "drop_if_not_positive": ["QTY"],
+    "drop_if_contains": {
+      "lineStatus": [
+        "closed"
+      ]
+    },
+    "drop_if_not_positive": [
+      "QTY"
+    ],
     "fields": {
       "SALFCY": [
         "salesSite.code",
@@ -219,6 +239,13 @@
         "Requested delivery date",
         "Requested date",
         "Delivery date"
+      ],
+      "SHIDAT": [
+        "shipmentDate",
+        "SHIDAT",
+        "lines.shipmentDate",
+        "Shipment date",
+        "Ship date"
       ],
       "CUSORDREF": [
         "salesOrder.customerOrderReference",
@@ -442,7 +469,9 @@
         "Currency"
       ]
     },
-    "drop_if_not_positive": ["QTYUOM"],
+    "drop_if_not_positive": [
+      "QTYUOM"
+    ],
     "drop_if": {
       "isClosed": [
         "true",

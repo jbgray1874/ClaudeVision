@@ -407,8 +407,13 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
             continue
         due = day(s["DEMDLVDAT"])
         rt = routes.get(code, [])
+        # 2 Dec (Rachael): "Live order date" is the line's ship date in Sage X3 (29/01 on her line), not the required
+        # date less 14 days (18/01) - the old "suggested start" kept its sum when it was renamed on 30 Nov. Only a
+        # line with no ship date in X3 falls back to the sum, and is marked as estimated.
+        ship = day(s.get("SHIDAT"))
+        start = ship or ((due - dt.timedelta(days=lead_days)) if due else None)
         sug.append(dict(code=code, des=s["ITMDES"] or prods.get(code, {}).get("des", ""), so=s["order_no"],
-                        mrp_qty=qty - use, so_qty=qty, due=due, start=(due - dt.timedelta(days=lead_days)) if due else None,
+                        mrp_qty=qty - use, so_qty=qty, due=due, start=start, start_est=bool(start and not ship),
                         bom=code in boms, route=bool(rt), account=s["BPCORD"], ordered=day(s["ORDDAT"]),
                         families=sorted({family(o[1]) for o in rt if family(o[1])}), drawing=drawing_of(code),
                         by=s.get("CREUSR", "")))
@@ -553,7 +558,7 @@ def write_xlsx_plain(path, meta, wos, wc_cols, wcnames, load, sug, checks, compa
                                   "still to call off; RED short with nothing due in time, or no BOM. The call-off list is provisional (LO-01)."],
               ["Work-centre hours", "Route run time x balance, plus set-up if nothing is made yet. Column = X3 work centre (Access dept)."],
               ["Work-centre load", "Those hours by week of the works order's due date; overdue counts in this week."],
-              ["WO Suggestions", "Sales-order lines for made parts not covered by stock or works orders. Start = due - lead days."],
+              ["WO Suggestions", "Sales-order lines for made parts not covered by stock or works orders. Live order date = the line's ship date in Sage X3 (due date less 14 days, marked estimated, when X3 has none)."],
               ["Exploded BOMs", "Every level, with stock, on PO (next due), on WO, make / buy, has BOM / route, department, and material cost (X3 standard cost x required). Click a part code on Live Orders to jump to its works order here."],
               ["Typed by Production", "Comments, Prog, Tube req and Production's material note are not in Access or X3 data. They are carried forward by WO from last week's sheet, so nothing is re-typed on Monday (LO-01)."]]:
         ws.append(r)
@@ -648,7 +653,7 @@ def write_html(path, meta, wos, wc_cols, wcnames, load, sug, compare, po_sug=Non
                 sug=[[s["code"], s["des"], s["so"], s["mrp_qty"], s["due"].isoformat() if s["due"] else "", s["bom"], s["route"],
                       s["account"], s["start"].isoformat() if s["start"] else "", [f[:1] for f in s["families"]],
                       s["so_qty"], s["drawing"], s["ordered"].isoformat() if s.get("ordered") else "",
-                      s.get("comment", ""), s.get("by", "")] for s in sug],
+                      s.get("comment", ""), s.get("by", ""), bool(s.get("start_est"))] for s in sug],
                 # PO Suggestions (26 Nov): dates as ISO text, works orders listed
                 pos=[{**s, "needed_by": s["needed_by"].isoformat() if s["needed_by"] else "",
                       "order_by": s["order_by"].isoformat() if s["order_by"] else "",

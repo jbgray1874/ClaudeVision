@@ -6397,3 +6397,15 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
 - It was blank. The 1 Dec build tried `salesOrder { createUser }` and two other guesses, and X3 has none of them.
 - `fields` on We are SDI lists `_createUser { code _id name }` on the sales-order line. That's now the optional field; the existing column mapping (CREUSR) already matches it.
 - Pull and robocopy, then a Regenerate fills the column.
+
+### 2 Dec, 12:00 – Rachael: "Live order date" didn't match Sage (LO-12)
+
+- **Rachael (1 Dec 13:41):** one line has ship date / live order date 29/01 and customer required date 01/02 in Sage, but WO Suggestions showed live order date 18/01. "Is there a buffer?"
+- **Cause:** "Live order date" was the old "Suggested start" renamed on 30 Nov, and it kept its sum: the required date less 14 days (01/02 − 14 = 18/01). It was never read from Sage X3.
+- **Fixed (commit below):**
+  - the sales-order line's **ship date** (`shipmentDate`, listed by `fields` on We are SDI) is pulled (optional field) and mapped (SHIDAT);
+  - WO Suggestions' Live order date is that ship date;
+  - only a line with no ship date in X3 falls back to due − 14, shown **≈** (page tooltip, grey italic "≈" in the workbook).
+  - The in-page "How it works" text and the workbook banner say so.
+- **Tested** on the mock X3 data: 35 suggestions take the X3 ship date, 27 are estimated (due − 14), and the page has no script errors.
+- **Deploy:** pull and robocopy, `--apply` (the dashboard page), then Regenerate.

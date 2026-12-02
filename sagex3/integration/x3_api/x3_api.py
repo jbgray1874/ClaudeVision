@@ -576,6 +576,7 @@ ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_l
 OPTIONAL = {
     "stock":    ["product { code }"],
     "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }",
+                 "shipmentDate",                         # 2 Dec (Rachael): the line's ship date = the live order date
                  "_createUser { code name }",           # 2 Dec: who entered the line - the name `fields` lists on
                  "project { id localizedDescription }"],  # We are SDI (the 1 Dec guesses on the header didn't exist)
     "po_lines": ["project { id localizedDescription }"],

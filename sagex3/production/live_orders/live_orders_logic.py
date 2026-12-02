@@ -63,7 +63,7 @@ LOGIC = [
      "Follows the hours."),
     ("WO Suggestions",
      "Open sales-order lines for made parts (has a BOM or route) not covered by stock or works orders. Live order date = "
-     "due date - 14 days. Red = no BOM or no route. Lines due more than 60 days ago go to Checks for Customer Services.",
+     "the line's ship date in Sage X3 (marked ≈ when X3 has none: then the due date - 14 days). Red = no BOM or no route. Lines due more than 60 days ago go to Checks for Customer Services.",
      "MRP report for WO suggestions (red = no BOM or route) - tab 2 of Production's sheet.",
      "Sales order lines with quantity still to deliver (salesOrderLine; closed lines left out - as Access), "
      "against works orders and stock.",
