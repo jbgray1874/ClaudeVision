@@ -68,7 +68,9 @@ def live_lookup(codes, env):
         lit = code.replace("\\", "\\\\").replace("'", "\\'")
         for form in forms:
             q = ("query { " + " { ".join(path) + f" {{ query(first: 5, filter: {json.dumps(form.format(c=lit))}) "
-                 "{ edges { node { code productCategory { code } localizedDescription1 } } } } " + "}" * len(path) + " }")
+                 "{ edges { node { code productCategory { code } localizedDescription1 } } } " + "}" * len(path) + " }")
+            # 2 Dec, first real run: one "}" too many here made every live check a GraphQL syntax error (Dave's
+            # MISCMATL0014 was never asked). Balanced now, and test_live_query() checks it.
             try:
                 d = x3_api.gql(c, q)
             except (Exception, SystemExit) as e:            # noqa: BLE001 - try the next form; keep the last reason
@@ -83,6 +85,20 @@ def live_lookup(codes, env):
             err = ""
             break
     return found, err
+
+
+def test_live_query():
+    """The live check's GraphQL text has balanced braces and the x3_load filter forms (no call to X3)."""
+    import x3_api
+    import x3_load
+    sent = []
+    x3_api.load_conf = lambda: {"endpoint": "X", "site": "https://t-trn.x.sagex3.com"}
+    x3_api.gql = lambda c, q: sent.append(q) or {"x3MasterData": {"product": {"query": {"edges": [
+        {"node": {"code": "MISCMATL0014", "productCategory": {"code": "RAWML"}, "localizedDescription1": "Misc"}}]}}}}
+    found, err = live_lookup(["MISCMATL0014"], "uat")
+    assert found == {"MISCMATL0014": ("RAWML", "Misc")} and not err, (found, err)
+    assert all(q.count("{") == q.count("}") and q.count("(") == q.count(")") for q in sent), sent
+    return sent[0]
 
 
 def publish(out, names, folder, folder_user, code, env="mig"):

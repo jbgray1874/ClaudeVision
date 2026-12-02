@@ -236,6 +236,13 @@ def read_template(ws, sheets, wcmap, material="CR4"):
             if len(pick) == 1:
                 pre.append(["INFO", f"H{r}", f"Sheet {key[0]} x {key[1]} x {key[2]}mm {material} -> {pick[0]}",
                             "other materials in X3: " + (", ".join(f"{c} {m}" for c, m in cands if c != pick[0]) or "none")])
+            elif not all(key):                                # 2 Dec (Dave, 11941): a row with no gauge / sheet size
+                pre.append(["STOP", f"H{r}", f"Sheet steel row {r}: no "
+                            + " and no ".join(w for w, v in (("gauge (H)", key[2]), ("sheet length (I)", key[0]),
+                                                             ("sheet width (J)", key[1])) if not v)
+                            + f" - read as {key[0]} x {key[1]} x {key[2]}mm",
+                            "fill the gauge and sheet size; or, if it isn't sheet steel (a tube, a bar), list it under "
+                            "Standard materials with its part code"])
             else:
                 pre.append(["STOP", f"H{r}", f"Sheet {key[0]} x {key[1]} x {key[2]}mm {material}: "
                             + ("no X3 sheet" if not pick else f"{len(pick)} X3 sheets ({', '.join(pick)})"),
@@ -378,7 +385,14 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         base = head["drawing"] + (head["rev"] if rev_in_code else "")
     code = product_code(parent or base)                                  # the migration's code rule
     if not code:
-        raise SystemExit("No parent code: no part code in the estimate and --parent was not given")
+        # 2 Dec (Dave's runs): the old wording named a command-line option nobody on the page can see
+        where = {"Estimating template": "the drawing number (D5) and the part code at the top of the labour block (A63)",
+                 "Compact estimate": "the drawing number (C5)", "IMPORT": "the SDI drawing number (E5)"}.get(
+            head.get("layout"), "the drawing number")
+        raise SystemExit(f"No part code to load: {where} {'are' if 'and' in where else 'is'} blank in this estimate. "
+                         "Type the part code in the Parent box on the page and pre-check again, or fill it in the "
+                         "estimate. If the estimate is filled in, it may be a layout the page doesn't know yet - send "
+                         "it to James Gray.")
     checks, stop = [], 0
 
     def check(level, where, what, detail=""):
@@ -459,8 +473,16 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
     rou_rows, n = [], 0
     for o in ops:
         if o["wc"] not in wcs:
+            dept = code_text(o["dept"]) if isinstance(o["dept"], (int, float)) else str(o["dept"] or "")
+            if head["layout"] != "IMPORT" and re.fullmatch(r"\d+(\.\d+)?", dept.replace(".0", "") or "x"):
+                # 2 Dec (Dave, 11941): a number where the department belongs - the labour block isn't laid out as
+                # the template's (department in G), so these rows aren't labour as the page reads it
+                check("STOP", o["cell"], f"{o['labour']}: '{dept}' where the department belongs (column "
+                      f"{o['cell'][0]})", "the labour rows don't look like the estimating template's (department code "
+                      "such as LASM in that column) - is this a different layout? Send the estimate to James Gray")
+                continue
             check("STOP", o["cell"], f"{o['labour']}: work centre '{o['wc'] or '(blank)'}'"
-                  + (f" (Access dept {o['dept']})" if head["layout"] != "IMPORT" else "") + " is not an X3 work centre",
+                  + (f" (Access dept {dept})" if head["layout"] != "IMPORT" else "") + " is not an X3 work centre",
                   "map it in work_centres.csv (OVEN has no X3 work centre yet)")
             continue
         if not o["text"]:
