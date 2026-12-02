@@ -6589,3 +6589,44 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - no supplier list, so suppliers are not checked.
 - **SDI Mig's lists (server window, read-only):** `x3_api.py pull products customers --env mig`, then upload `products.csv` and `customers.csv` from that day's exports folder.
 - **Suppliers:** there's no supplier data set yet. `x3_api.py fields x3MasterData.supplier` lists its field names from the saved schema; the node is added only from that output (field names are never guessed).
+
+### 2 Dec, 16:00 – The SDI Mig transaction reload: assumptions, and how the balances tie
+
+**What's loaded today (Run 4, 4 Nov extract):**
+- Sales and purchase ledger open items are in SDI Mig: X3 aged debtors £6,853,365.26 (733 items), creditors £5,588,058.58 (2,048), reconciled 17 Nov.
+- Stock, orders and works orders from the same run are also in.
+- **No general-ledger (nominal) balances have been loaded.** This runbook has no record of a TB load, and it isn't in Acuity's reload list.
+
+**How the ledgers relate to the balances:**
+- Each open item posts the customer or supplier control account, chosen by the customer's accounting code (STD / EU / ID), against a migration clearing account: **999100** for sales items, **999200** for purchase items (in BICY / BISY).
+- So the aged debtors equal the debtors control balance, and 999100 holds the same amount the other way. Creditors and 999200 work the same way.
+- The opening stock (SMR) posts the stock accounts, which the product category sets (e.g. 230000 / 230100 / 230500), against X3's stock-receipt account (to confirm with Ethan).
+- When the GL opening balances go in, their debtors, creditors and stock lines must post to the **same** clearing accounts. 999100 / 999200 / stock clearing then come back to zero, which proves the sub-ledgers match the GL. Ethan / Jim to confirm, plus when and how the TB is loaded.
+
+**Assumptions to confirm for this reload (asked of Ethan, 2 Dec):**
+- **Master data:**
+  - Every row names a customer, supplier and product SDI Mig already holds. Anything else is held back and listed.
+  - This includes the 6 address-failed customers (MAR101 alone was £1.1m in Run 4) and the 11 FR / ES suppliers.
+- **Accounting codes:** SDI Mig's customers need STD / EU / ID before the sales ledger goes in, or it all posts to one control account again. This is a field update on existing customers.
+  - Claire's column T gives 279 of 303.
+  - 4 merged-account conflicts and 20 unmatched are still with her. Her 2 Dec sheet came back blank.
+- **SDI Mig is reset** (its Run 4 transactions removed) before the reload; otherwise everything doubles.
+- **Dates:**
+  - accounting date = the extract's "as at";
+  - stock posted date: the same date is proposed. The runbook has both "the day loaded" (28 Oct) and "last day of the previous period" (Ethan, Run 2).
+- **Stock:**
+  - stock is at full Access lot cost (material + labour). Does X3 take the SMR price as the receipt cost, or its own standard (YITC, October's in SDI Mig)?
+  - is FGSL stock-managed in SDI Mig now? Register 21: 451 products, £1.72m, were rejected in Run 3.
+- **PHANT lines:** held back unless the S copies are loaded first.
+- **Works orders:**
+  - built as before: remaining quantity, all operations open;
+  - Q6–Q9 (16 Nov) still open;
+  - work in progress (material issued, labour booked in Access) isn't carried by the WO file, so it sits in the GL.
+- **Cut-off:**
+  - sales orders carry only the quantity still to deliver, so delivered-not-invoiced goods have no X3 line to invoice from;
+  - purchase orders carry only the quantity still to receive, so received-not-invoiced goods have no X3 receipt to match.
+  - Finance's lists (offered 18 Nov) cover go-live; for this test, note them.
+- **Currency:** EUR / USD items carry Access's GBP value; X3's rate on the accounting date may differ (revaluation).
+- **Left out on purpose:** 4 intercompany customers, ESD01, FSC01, IBS01; 72 employee-expense and 6 non-supplier accounts. Their rows stay out (Finance to confirm).
+- **CAP500:** the £22,500 "SAVINGS" journal direction is still open with Jim.
+- **Timing:** the extract runs after close of business, with Finance's Access aged reports at the same moment, and nothing posted in Access in between.
