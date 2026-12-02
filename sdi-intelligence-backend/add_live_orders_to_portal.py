@@ -145,6 +145,32 @@ FRAME_JS = ('  // Live Orders: the dashboard reads /api/live-orders/latest with 
             'if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();\n')
 
 
+# 2 Dec (James): the Sage X3 screens say so in the menu and the page title - "Live Orders Sage X3" ... "Tracker Sage X3".
+# SDI Sage X3 Search already has it; "reports" is left alone - the portal has its own Status Reports view with
+# that name. The page is turned back to the base names, changed as before, then renamed, so a
+# second run finds nothing to do and never adds a label twice.
+RENAME = {"liveorders": ("Live Orders", "Live Orders Sage X3"),
+          "protoorders": ("Prototype Orders", "Prototype Orders Sage X3"),
+          "estx3": ("Estimate → X3", "Estimate → Sage X3"),
+          "comminv": ("Commercial Invoices", "Commercial Invoices Sage X3"),
+          "dailysales": ("Daily Sales", "Daily Sales Sage X3"),
+          "tracker": ("Tracker", "Tracker Sage X3")}
+
+
+# 2 Dec (James: "pull across to the right to expand the column view"): the portal's .view is max-width:1180px, so on a
+# wide screen these pages stopped short with empty space to the right. Their sections get max-width:none.
+WIDE = ["liveorders", "protoorders", "x3search", "estx3", "comminv", "dailysales", "tracker"]
+
+
+def relabel(p, new=True):
+    """The menu text and the title label of each Sage X3 screen: base -> new name (new=True) or back."""
+    for view, (old, nw) in RENAME.items():
+        a, b = (old, nw) if new else (nw, old)
+        p = re.sub(r'(<a data-view="%s">.*?</svg>)%s(</a>)' % (view, re.escape(a)), lambda m: m.group(1) + b + m.group(2), p)
+        p = p.replace(f"{view}:'{a}'", f"{view}:'{b}'")
+    return p
+
+
 def plan(target, runs, opts):
     app, page, env = target / "app.py", target / "sdi-intelligence-portal.html", target / ".env"
     for f in (app, page):
@@ -225,7 +251,7 @@ def plan(target, runs, opts):
         changes.append((app, a2, None, "app.py: mount the portal endpoints (incl. Commercial Invoices)"))
 
     p = page.read_text(encoding="utf-8")
-    p2 = p
+    p2 = relabel(p, new=False)                               # base names, so the steps below work as written
     if 'data-view="liveorders"' not in p2:
         anchor = '<div class="grp">AI Services</div>'
         if anchor not in p2:
@@ -315,6 +341,11 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',x3search:'SDI Sage X3 Search',", 1)
     if 'getElementById("xs-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", XS_FRAME_JS + "  function _hdr(){", 1)
+    for v in WIDE:                                           # 2 Dec: use the whole width, not the portal's 1,180px
+        tag = f'<section class="view" id="{v}">'
+        if tag in p2:
+            p2 = p2.replace(tag, f'<section class="view" id="{v}" style="max-width:none">', 1)
+    p2 = relabel(p2, new=True)                               # 2 Dec: "... Sage X3" names
     if p2 != p:
         changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Reports / Tracker menu items, pages and labels"))
 

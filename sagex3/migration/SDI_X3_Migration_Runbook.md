@@ -6630,3 +6630,40 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
 - **Left out on purpose:** 4 intercompany customers, ESD01, FSC01, IBS01; 72 employee-expense and 6 non-supplier accounts. Their rows stay out (Finance to confirm).
 - **CAP500:** the £22,500 "SAVINGS" journal direction is still open with Jim.
 - **Timing:** the extract runs after close of business, with Finance's Access aged reports at the same moment, and nothing posted in Access in between.
+
+### 2 Dec, 16:30 – Menu names, full width, Rachael, Charlotte's project rule, Dave's parent part
+
+**Portal (`add_live_orders_to_portal.py`, `--apply`):**
+- **Names (James):** the Sage X3 screens now say so in the menu and the title bar:
+  - Live Orders Sage X3, Prototype Orders Sage X3, Estimate → Sage X3, Commercial Invoices Sage X3, Daily Sales Sage X3, Tracker Sage X3;
+  - SDI Sage X3 Search already had it.
+  - The installer turns the page back to the base names, makes its usual changes, then renames. A second run finds nothing to do and never adds a label twice.
+  - "reports" is left alone: the portal has its own Status Reports view with that key.
+- **Full width (James: "pull across to the right to expand the column view"):** the portal's `.view` is `max-width:1180px`, so on a wide screen Live Orders stopped short. The Sage X3 sections get `max-width:none`. Tested at 1920px: the Live Orders section went from 1,180 to the full 1,672 px.
+- **SDI Sage X3 Search reads Sage X3 only** (the newest read-only pull from We are SDI or SDI Mig), never Access.
+
+**Rachael (2 Dec 14:58, LO-12):**
+- WO Suggestions now has everything she needs.
+- The "OS" (Shops column) question is parked.
+- She'll look through the rest of Live Orders.
+
+**Charlotte (2 Dec 15:32, "Sage Customer set up"), to take into account wherever projects come up:**
+- "**Everything other than a repeat order or 'standard line' will have a project code.**" Agreed with James Ryan.
+- Standard lines stay on the customer's normal account. Charlotte's 23 Nov idea of separate standard-line customers (e.g. a second account per big customer) was dropped on 26 Nov in favour of project codes.
+- Still open (Selina): what counts as a project (store roll-outs and bespoke designs clearly do; a one-off order of standard goods?), and whether X3 should stop forcing a project on every order. Sage session on projects on Friday.
+- **What it means here:**
+  - **Prototype Orders** shows every open line with a project, so after go-live that's all non-standard work, not only prototypes. The prototype view needs the project's category (REP-14); the board already filters by category.
+  - **The migration:** YA004SOHPJ gives every migrated open order line the dimension CCE = P00003 (one generic project, 23 Oct). Under this rule, is P00003 right for migrated non-standard orders? Do they need their own projects? Is a project mandatory on import? (Ethan, 2 Dec.)
+  - **Reports by project** (Daily Sales, Prototype Orders) only work if project codes are used as agreed.
+
+**Dave (2 Dec 15:00, DAVE4 / DAVE5):**
+- The new message showed the problem plainly: the load expected a customer-prefixed drawing number as the part code, and Dave typed his own part code.
+- **Today's rule (estimating template):**
+  - the parent is the first part code in the labour block (column A, rows 63–102), else the drawing number (D5);
+  - D4 is read as the description.
+- **Dave asks for:**
+  - the parent part to come from his part-code cell;
+  - the drawing-number box to carry the SDI drawing number and revision into X3.
+- **Needs:**
+  - his DAVE4 / DAVE5 workbook, to see which cell and how it's labelled;
+  - the X3 fields for drawing number and revision on the product. Still unanswered by Acuity: no ZSDIITM column. The product version (`majorProductVersion`) is what orders carry as the revision.
