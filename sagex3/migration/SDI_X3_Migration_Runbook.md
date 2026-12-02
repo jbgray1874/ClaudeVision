@@ -6568,3 +6568,24 @@ James: "3 things today. 1. a Prototype live orders screen … a project ID … p
   - Never start, stop, restart or change either instance. They belong to the design and machine-shop systems.
   - They share the server's memory with the portal. SQL Server takes memory as it needs it unless capped, so if the server runs short, `sqlservr` will be near the top of the memory list. Capping it is IT's / the vendor's call.
 - **No PDM at SDI**, so LO-12 part 2 (Sage revision ≠ drawing) still needs Dave's answer on where the current drawings and revisions are kept.
+
+### 2 Dec, 15:30 – Tonight's run: checked against SDI Mig's own lists
+
+- **Why:** Acuity load no master data with this reload, so every row must name a product, customer and supplier SDI Mig already holds. Until now `run_transactions.py` checked only against this run's own master build, which includes the new accounts, new products and PHANT S copies SDI Mig won't have.
+- **New in `run_transactions.py`:**
+  - `--x3-lists` (default `<run>/ref/x3`): SDI Mig's `products`, `customers` and `suppliers` files, `.json` or `.csv` as `x3_api.py pull` writes them.
+  - `--target "SDI Mig"`: the name used in the reasons.
+- **What the check does:**
+  - Any row naming something not in the target's list goes to the file's "Held back" tab with the reason. This covers SMR / POH / SOHPJ / MFG by product, SOHPJ / BICY by customer, and POH / BISY by supplier.
+  - With `--hold-phant`, lines on products that are PHANT **in SDI Mig** are held too.
+  - Each order's remaining lines are renumbered 1000, 2000 …, so no order loses its line 1000 or merges with the one before.
+  - RUN_SUMMARY.md lists the held rows per file and reason, with GBP for BICY / BISY, for the ledger walk.
+  - A kind with no list is reported as not checked.
+- **Tested** on made-up files:
+  - a middle line held, with the order renumbered;
+  - a first line and a PHANT line held, with the order still starting at 1000;
+  - a missing customer, whose whole order is held;
+  - BICY held amounts totalled;
+  - no supplier list, so suppliers are not checked.
+- **SDI Mig's lists (server window, read-only):** `x3_api.py pull products customers --env mig`, then upload `products.csv` and `customers.csv` from that day's exports folder.
+- **Suppliers:** there's no supplier data set yet. `x3_api.py fields x3MasterData.supplier` lists its field names from the saved schema; the node is added only from that output (field names are never guessed).

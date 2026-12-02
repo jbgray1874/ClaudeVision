@@ -135,6 +135,96 @@ def x3_rules(path, sheet, first, cats, required, order_floor="20240101", order_t
     return len(held), len(redated)
 
 
+# 2 Dec (Acuity: "In SDIMIG you will be loading Sales Ledger, Purchase Ledger, Purchase Orders, Sales orders, Works
+# orders, Opening Stock Position. We will not be planning on any Customer/Supplier/Product/BOM etc updates"): every
+# row must name a product, customer and supplier the target X3 already holds. Its own lists, from the read-only pull
+# (x3_api.py pull products customers --env mig), go in <run>/ref/x3 as products / customers / suppliers .json or .csv.
+# Per file: product column, account column and kind, line-number column (0-based, as built).
+X3_CHECK = {"YA004SMR": (7, None, None, None), "YA004POH": (7, 3, "suppliers", 6), "YA004SOHPJ": (16, 3, "customers", 15),
+            "YA004MFG": (2, None, None, None), "YA004BICY": (None, 2, "customers", None),
+            "YA004BISY": (None, 2, "suppliers", None)}
+X3_KEYS = {"products": ("code", "ITMREF"), "customers": ("_id", "code", "BPCNUM", "Customer"),
+           "suppliers": ("_id", "code", "BPSNUM", "Supplier")}
+
+
+def x3_lists(folder):
+    """{'products': {code: category}, 'customers': {codes}, 'suppliers': {codes}} - a kind is left out when its file
+    isn't there (then that kind isn't checked)."""
+    out = {}
+    for kind, keys in X3_KEYS.items():
+        f = _first(folder, f"{kind}.json", f"{kind}.csv")
+        if not f:
+            continue
+        if f.suffix == ".json":
+            rows = json.loads(f.read_text(encoding="utf-8-sig"))
+            rows = rows if isinstance(rows, list) else rows.get("rows", [])
+        else:
+            with open(f, newline="", encoding="utf-8-sig") as fh:
+                rows = list(csv.DictReader(fh))
+        key = next((k for k in keys if rows and k in rows[0]), None)
+        if not key:
+            raise SystemExit(f"{f}: no code column ({' / '.join(keys)})")
+        if kind == "products":
+            out[kind] = {str(r.get(key) or "").strip(): str(r.get("productCategory.code") or "").strip() for r in rows
+                         if str(r.get(key) or "").strip()}
+        else:
+            out[kind] = {str(r.get(key) or "").strip() for r in rows if str(r.get(key) or "").strip()}
+    return out
+
+
+def x3_check(path, sheet, first, lists, label, hold_phant):
+    """Hold back, in place, every row the target X3 can't take for want of master data, and renumber what's left of each
+    order from 1000 (orders start at line 1000 - populate_guides.py). Returns {reason: (rows, GBP)}."""
+    stem = next((k for k in X3_CHECK if path.name.startswith(k + "_")), None)
+    if not stem or not lists:
+        return {}
+    pcol, acol, akind, lcol = X3_CHECK[stem]
+    prods, accts = lists.get("products"), lists.get(akind) if akind else None
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    rows = [[c.value for c in r] for r in ws.iter_rows(min_row=first) if r[0].value is not None]
+    s = lambda v: "" if v is None else (str(int(v)) if isinstance(v, float) and v.is_integer() else str(v).strip())
+    keep, held, got, order, n = [], [], {}, [], -1
+    for r in rows:
+        if lcol is not None and s(r[lcol]) == "1000":
+            n += 1                                   # a new order starts at line 1000
+        why = ""
+        if accts is not None and s(r[acol]) not in accts:
+            why = f"{akind[:-1]} is not in {label} (Acuity: master data is a separate December exercise)"
+        elif prods is not None and pcol is not None and s(r[pcol]) not in prods:
+            why = f"product is not in {label} (Acuity: master data is a separate December exercise)"
+        elif hold_phant and prods is not None and pcol is not None and prods.get(s(r[pcol])) == "PHANT":
+            why = f"product is PHANT in {label}: X3 takes no stock, sales, purchase or works-order lines on a PHANT"
+        if why:
+            held.append(r + [why])
+            c, v = got.get(why, (0, 0.0))
+            amt = r[7] if stem in ("YA004BICY", "YA004BISY") else 0     # GBP Amount (column H), for the ledger walk
+            try:
+                amt = float(amt or 0)
+            except (TypeError, ValueError):
+                amt = 0.0
+            got[why] = (c + 1, v + amt)
+        else:
+            keep.append(r)
+            order.append(n)
+    if not held:
+        return {}
+    if lcol is not None:                             # each order's remaining lines: 1000, 2000 ...
+        seq, last = 0, object()
+        for r, o in zip(keep, order):
+            seq = 1 if o != last else seq + 1
+            last = o
+            r[lcol] = seq * 1000 if isinstance(r[lcol], (int, float)) else str(seq * 1000)
+    ws.delete_rows(first, ws.max_row - first + 1)
+    for r in keep:
+        ws.append(r)
+    hb = wb["Held back"] if "Held back" in wb.sheetnames else wb.create_sheet("Held back")
+    for r in held:
+        hb.append(r)
+    wb.save(path)
+    return got
+
+
 def _first(folder, *patterns):
     for pat in patterns:
         hits = sorted(Path(folder).glob(pat)) if Path(folder).is_dir() else []
@@ -264,6 +354,9 @@ def main():
     ap.add_argument("--previous", default="", help="the set to compare with (default: <run>/ref/previous if there)")
     ap.add_argument("--hold-phant", action="store_true",
                     help="hold back lines on PHANT products (off: James, 5 Nov - Ethan's fixes only)")
+    ap.add_argument("--x3-lists", default="", help="the target X3's own products / customers / suppliers (.json or .csv "
+                    "from x3_api.py pull); default <run>/ref/x3 if there. Rows naming anything not in them are held back")
+    ap.add_argument("--target", default="SDI Mig", help="the X3 the files are for, as named in the held-back reasons")
     ap.add_argument("--order-floor", default="20240101",
                     help="an order date before this is outside X3's calendar (Ethan, 11 Nov) ...")
     ap.add_argument("--order-to", default="20260101", help="... and becomes this")
@@ -348,9 +441,12 @@ def main():
     summary.append(f"\n## Files (products from {run / 'out'}: {n_products:,} products, {n_codes:,} codes mapped)\n")
     summary.append("| File | Rows | Held back | Why held back |")
     summary.append("|---|---|---|---|")
+    xdir = Path(a.x3_lists) if a.x3_lists else run / "ref" / "x3"
+    lists = x3_lists(xdir) if xdir.is_dir() else {}
+    # with the target's own lists, PHANT is judged by its categories (in check_x3 below), not this run's build
     cats = ({r[1]: r[0] for r in data_rows(run / "out" / "ZSDIITM_products_MAPPED.xlsx", "Data with Headings", 4)}
-            if a.hold_phant else {})
-    applied = []
+            if a.hold_phant and "products" not in lists else {})
+    applied, checked = [], []
     for rel, sheet, first in OUTPUTS:
         src = work / rel
         dst = out / src.name
@@ -358,6 +454,8 @@ def main():
         h, d = x3_rules(dst, sheet, first, cats, a.required_date, a.order_floor, a.order_to)
         if h or d:
             applied.append(f"- {dst.name}: {h:,} lines held back on PHANT products; {d:,} past dates set to {a.required_date}")
+        for why, (c, v) in x3_check(dst, sheet, first, lists, a.target, a.hold_phant).items():
+            checked.append(f"- {dst.name}: {c:,} held back - {why}" + (f" (GBP {v:,.2f})" if v else ""))
         txt, n, _ = write_load(dst, sheet, first)
         wb = load_workbook(dst, read_only=True)
         held = []
@@ -368,6 +466,14 @@ def main():
     if applied:
         summary.append("\n## Ethan's Run 3 rules (5 Nov)\n")
         summary += applied
+    summary.append(f"\n## Checked against {a.target}'s own lists\n")
+    if lists:
+        summary.append("- From " + str(xdir) + ": " + ", ".join(f"{k} {len(v):,}" for k, v in lists.items())
+                       + ("" if len(lists) == 3 else " - not checked: " + ", ".join(k for k in X3_KEYS if k not in lists)))
+        summary += checked or ["- Every row names a product / account the target holds."]
+    else:
+        summary.append(f"- **Not checked**: no lists in {xdir}. Rows naming a product, customer or supplier the target "
+                       "doesn't hold will be rejected by the import.")
     (out / "RUN_SUMMARY.md").write_text("# Opening transactions - run summary\n\n" + "\n".join(summary) + "\n",
                                         encoding="utf-8")
     print("\n".join(summary))
