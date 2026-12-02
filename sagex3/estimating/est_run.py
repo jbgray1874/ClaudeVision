@@ -46,6 +46,45 @@ def find_products(explicit=None, env="mig"):
     return cands[-1]
 
 
+LIVE_MAX = 40          # codes asked of X3 live in one run - each is one small read
+
+
+def live_lookup(codes, env):
+    """Read-only: which of these codes Sage X3 has right now -> ({code: (category, description)}, error or "").
+
+    2 Dec (Dave: part codes not matching the estimate's BOM, with errors): the pre-check's product list is read
+    overnight (05:30) and at a Live Orders Regenerate, so a material set up by hand in X3 today - as Acuity asked for
+    new base materials - was still "not a product in X3" when he pre-checked again. Only the codes the list doesn't
+    have are asked, one small query each, with the filter forms x3_load.py already uses."""
+    try:
+        import x3_api
+        import x3_load
+        c = x3_api.for_env(x3_api.load_conf(), env)
+    except (Exception, SystemExit) as e:                    # noqa: BLE001 - no settings: the list's answer stands
+        return {}, f"no live check ({str(e)[:200] or e.__class__.__name__})"
+    path, _, forms = x3_load.EXISTS["product"]
+    found, err = {}, ""
+    for code in list(dict.fromkeys(codes))[:LIVE_MAX]:
+        lit = code.replace("\\", "\\\\").replace("'", "\\'")
+        for form in forms:
+            q = ("query { " + " { ".join(path) + f" {{ query(first: 5, filter: {json.dumps(form.format(c=lit))}) "
+                 "{ edges { node { code productCategory { code } localizedDescription1 } } } } " + "}" * len(path) + " }")
+            try:
+                d = x3_api.gql(c, q)
+            except (Exception, SystemExit) as e:            # noqa: BLE001 - try the next form; keep the last reason
+                err = str(e)[:200] or e.__class__.__name__
+                continue
+            for k in path + ["query", "edges"]:
+                d = (d or {}).get(k) if isinstance(d, dict) else d
+            for e in d or []:
+                n = e.get("node") or {}
+                if n.get("code") == code:
+                    found[code] = ((n.get("productCategory") or {}).get("code") or "", n.get("localizedDescription1") or "")
+            err = ""
+            break
+    return found, err
+
+
 def publish(out, names, folder, folder_user, code, env="mig"):
     """Copy a READY run's files into <folder>\<part>_<MIG|UAT>_<date>_<time>\ (seconds added if that minute is taken).
     The environment is in the name (22 Nov), so files checked against one X3 are never loaded into the other by hand."""
@@ -91,6 +130,23 @@ def main(argv=None):
         info["products"] = dict(file=str(products), as_at=dt.datetime.fromtimestamp(products.stat().st_mtime)
                                 .isoformat(timespec="minutes"))
         res = est_to_x3.build(a.estimate, out, products, a.parent or None, a.category, a.rev_in_code, a.sheet_material)
+        if res.get("missing") and not a.products:          # not on the list: ask Sage X3 itself (2 Dec)
+            found, err = live_lookup(res["missing"], a.env)
+            info["live_check"] = dict(asked=res["missing"][:LIVE_MAX], found=sorted(found), error=err,
+                                      at=dt.datetime.now().isoformat(timespec="seconds"))
+            if found:                                       # build again with them, from a clean out folder
+                shutil.rmtree(out, ignore_errors=True)
+                res = est_to_x3.build(a.estimate, out, products, a.parent or None, a.category, a.rev_in_code,
+                                      a.sheet_material, live=found)
+            still = [m for m in res.get("missing", []) if m not in found and m != res["code"]]   # a new parent is fine
+            if err and not found:
+                res["checks"].append(["INFO", "X3 live check", "Couldn't ask Sage X3 directly about the codes that "
+                                      "aren't on the product list", err])
+            elif still:
+                res["checks"].append(["INFO", "X3 live check", f"Asked Sage X3 directly: not there either - "
+                                      f"{', '.join(still[:12])}" + (" ..." if len(still) > 12 else ""),
+                                      f"the product list is as at {info['products']['as_at']}; X3 was asked at "
+                                      f"{info['live_check']['at'][11:16]}"])
         d = res["detail"]
         book = out / f"{est_workbook.stem_of(res['code'])}_estimate_to_SageX3.xlsx"
         est_workbook.write(res, book)

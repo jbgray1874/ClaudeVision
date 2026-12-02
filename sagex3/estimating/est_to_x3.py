@@ -89,6 +89,25 @@ def clean(v, places=6):
     return int(f) if f.is_integer() else f
 
 
+def code_text(v):
+    """A part-code cell as text (2 Dec, Dave: part codes not matching). Old .xls estimates give every number as a
+    float, so a code typed as a number (11673) came back as '11673.0', which the code rule turned into '11673-0' -
+    never an X3 product. Whole numbers lose the '.0'."""
+    if v is None or isinstance(v, bool):
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def x3_code(raw, prods):
+    """The X3 code for a part code from the estimate (2 Dec): the code as typed (upper case) when X3 has it - a
+    material made by hand in X3 can keep a '/' or '.' that the migration's rule changes - else the migration's rule
+    (spaces, &, / ...), which is how every migrated product was coded."""
+    typed = code_text(raw).upper()
+    return typed if typed and typed in prods else product_code(code_text(raw))
+
+
 def open_estimate(path):
     path = Path(path)
     if path.suffix.lower() == ".xls":                       # old Excel: values only
@@ -189,21 +208,21 @@ def sheet_index(path):
 def read_template(ws, sheets, wcmap, material="CR4"):
     """The estimating template as used today. Same blocks one column to the left, no X3 columns."""
     v = lambda a: ws[a].value
-    drawing = str(v("D5") or "").strip()
-    head = dict(drawing=re.sub(r"\s*\(.*\)\s*$", "", drawing), drawing_full=drawing, rev=str(v("G5") or "").strip(),
+    drawing = code_text(v("D5"))
+    head = dict(drawing=re.sub(r"\s*\(.*\)\s*$", "", drawing), drawing_full=drawing, rev=code_text(v("G5")),
                 description=str(v("D4") or "").strip(), customer=str(v("D3") or "").strip(),
                 quantity=v("D6"), unit_cost=v("G6"), material=v("M59"), labour=v("M103"), layout="Estimating template")
     pre, bom = [], []
     for r in range(11, 26):                                  # standard materials: code H, qty per unit K, scrap L
         if v(f"H{r}"):
-            bom.append(dict(block="Standard materials", cell=f"H{r}", code=str(v(f"H{r}")).strip(), qty=v(f"K{r}"),
+            bom.append(dict(block="Standard materials", cell=f"H{r}", code=code_text(v(f"H{r}")), qty=v(f"K{r}"),
                             scrap=v(f"L{r}"), cost=v(f"M{r}"), note=str(v(f"C{r}") or ""), row=r,
                             text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}"))
         elif v(f"C{r}") and num(v(f"K{r}")) > 0:
             pre.append(["STOP", f"H{r}", f"'{v(f'C{r}')}': no part code", "Standard materials - type the code in H"])
     for r in range(28, 36):                                  # wire: code H (gauge table), kg per unit K
         if num(v(f"E{r}")) > 0:
-            bom.append(dict(block="Wire", cell=f"H{r}", code=str(v(f"H{r}") or "").strip(), qty=v(f"K{r}"),
+            bom.append(dict(block="Wire", cell=f"H{r}", code=code_text(v(f"H{r}")), qty=v(f"K{r}"),
                             scrap=v(f"L{r}"), cost=v(f"M{r}"), note=f"gauge {v(f'F{r}')} x {v(f'G{r}')}mm x {v(f'E{r}')}",
                             row=r, text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}"))
     for r in range(38, 49):                                  # sheet steel: no code - gauge H, sheet I x J, per sheet K
@@ -238,7 +257,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                         "the template has no code column for this block - check it"])
     ops, parent = [], ""
     for r in range(63, 103):                                 # labour: type C, text D, Access dept G, qty H, rate/h I, set-up L
-        parent = parent or str(v(f"A{r}") or "").strip()
+        parent = parent or code_text(v(f"A{r}"))
         if v(f"C{r}") and num(v(f"H{r}")) > 0 and num(v(f"I{r}")) > 0:
             dept = str(v(f"G{r}") or "").strip()
             ops.append(dict(cell=f"G{r}", parent="", labour=str(v(f"C{r}")).strip(), text=str(v(f"D{r}") or "").strip(),
@@ -269,14 +288,14 @@ def is_compact(ws):
 def read_compact(ws, wcmap):
     """The compact estimate (30 Nov). Blocks found by their headings; the parent is the drawing number (C5)."""
     v = lambda a: ws[a].value
-    drawing = str(v("C5") or "").strip()
-    head = dict(drawing=re.sub(r"\s*\(.*\)\s*$", "", drawing), drawing_full=drawing, rev=str(v("F5") or "").strip(),
+    drawing = code_text(v("C5"))
+    head = dict(drawing=re.sub(r"\s*\(.*\)\s*$", "", drawing), drawing_full=drawing, rev=code_text(v("F5")),
                 description=str(v("C4") or "").strip(), customer=str(v("C3") or "").strip(),
                 quantity=v("C6"), unit_cost=v("F6"), material=None, labour=None, layout="Compact estimate")
     pre, bom, ops = [], [], []
     a, b = _rows_between(ws, "B", "Bill of Materials", "Total Material Cost")
     for r in range(a or 0, (b or -1) + 1):
-        code, qty, txt = str(v(f"G{r}") or "").strip(), num(v(f"J{r}")), str(v(f"B{r}") or "").strip()
+        code, qty, txt = code_text(v(f"G{r}")), num(v(f"J{r}")), str(v(f"B{r}") or "").strip()
         if code:
             bom.append(dict(block="Materials", cell=f"G{r}", code=code, qty=v(f"J{r}"), scrap=v(f"K{r}"),
                             cost=v(f"L{r}"), note=txt, row=r, text=txt, qty_cell=f"J{r}", scrap_cell=f"K{r}"))
@@ -302,29 +321,29 @@ def read_compact(ws, wcmap):
 def read(ws):
     """The yellow cells, block by block. Returns header, BOM lines and operations, each with its cell."""
     v = lambda a: ws[a].value
-    head = dict(drawing=str(v("E5") or "").strip(), rev=str(v("H5") or "").strip(),
+    head = dict(drawing=code_text(v("E5")), rev=code_text(v("H5")),
                 description=str(v("E4") or "").strip(), customer=str(v("E3") or "").strip(),
                 quantity=v("E6"), unit_cost=v("H6"), material=v("N59"), labour=v("N103"), layout="IMPORT")
     bom = []
     for r in range(11, 26):                                  # standard materials: code I, link qty L
         if v(f"I{r}"):
-            bom.append(dict(block="Standard materials", cell=f"I{r}", code=str(v(f"I{r}")).strip(),
+            bom.append(dict(block="Standard materials", cell=f"I{r}", code=code_text(v(f"I{r}")),
                             qty=v(f"L{r}"), scrap=v(f"M{r}"), cost=v(f"N{r}"), row=r, text=str(v(f"D{r}") or "").strip(),
                             qty_cell=f"L{r}", scrap_cell=f"M{r}"))
     for r in range(28, 36):                                  # wire: code B (from the gauge table), link qty C
         if num(v(f"F{r}")) > 0:
-            bom.append(dict(block="Wire", cell=f"B{r}", code=str(v(f"B{r}") or "").strip(), qty=v(f"C{r}"),
+            bom.append(dict(block="Wire", cell=f"B{r}", code=code_text(v(f"B{r}")), qty=v(f"C{r}"),
                             scrap=v(f"M{r}"), cost=v(f"N{r}"), note=f"gauge {v(f'G{r}')} x {v(f'H{r}')}mm x {v(f'F{r}')}",
                             row=r, text=str(v(f"D{r}") or "").strip(), qty_cell=f"C{r}", scrap_cell=f"M{r}"))
     for r in range(38, 49):                                  # sheet steel: code B, link qty C (sheets per unit)
         if v(f"B{r}") and num(v(f"F{r}")) > 0:
-            bom.append(dict(block="Sheet steel", cell=f"B{r}", code=str(v(f"B{r}")).strip(), qty=v(f"C{r}"),
+            bom.append(dict(block="Sheet steel", cell=f"B{r}", code=code_text(v(f"B{r}")), qty=v(f"C{r}"),
                             scrap=v(f"M{r}"), cost=v(f"N{r}"),
                             note=f"{v(f'G{r}')} x {v(f'H{r}')}mm, gauge {v(f'I{r}')}, {v(f'L{r}')} per sheet",
                             row=r, text=str(v(f"D{r}") or "").strip(), qty_cell=f"C{r}", scrap_cell=f"M{r}"))
     for r in range(51, 59):                                  # other sheet material: code B, link qty C
         if v(f"B{r}") and num(v(f"E{r}")) > 0:
-            bom.append(dict(block="Other sheet material", cell=f"B{r}", code=str(v(f"B{r}")).strip(), qty=v(f"C{r}"),
+            bom.append(dict(block="Other sheet material", cell=f"B{r}", code=code_text(v(f"B{r}")), qty=v(f"C{r}"),
                             scrap=v(f"L{r}"), cost=v(f"N{r}"),
                             note=f"{v(f'F{r}')} x {v(f'G{r}')}mm, {v(f'K{r}')} per sheet",
                             row=r, text=str(v(f"D{r}") or "").strip(), qty_cell=f"C{r}", scrap_cell=f"L{r}"))
@@ -332,16 +351,22 @@ def read(ws):
     for r in range(63, 101):                                 # labour: parent C, type D, text E, X3 WC R, run Q, set-up M
         if v(f"D{r}") and num(v(f"I{r}")) > 0 and num(v(f"J{r}")) > 0:
             text = str(v(f"E{r}") or "").strip()
-            ops.append(dict(cell=f"R{r}", parent=str(v(f"C{r}") or "").strip(), labour=str(v(f"D{r}")).strip(),
+            ops.append(dict(cell=f"R{r}", parent=code_text(v(f"C{r}")), labour=str(v(f"D{r}")).strip(),
                             text=text if text and not PLACEHOLDER.match(text) else "", wc=str(v(f"R{r}") or "").strip(),
                             dept=str(v(f"H{r}") or "").strip(), run=v(f"Q{r}"), setup=v(f"M{r}"), seq=v(f"S{r}"),
                             row=r, how=f"run minutes per unit from Q{r}", setup_cell=f"M{r}"))
     return head, bom, ops, []
 
 
-def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in_code=False, sheet_material="CR4"):
+def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in_code=False, sheet_material="CR4",
+          live=None):
+    """live: {code: (category, description)} that a live read of X3 found after the product list was made (est_run.py,
+    2 Dec) - a material set up by hand in X3 today isn't on the list until the overnight read."""
     ws = open_estimate(est_path)
     prods, wcs = x3_products(products_path), x3_work_centres()
+    live = dict(live or {})
+    prods.update(live)
+    missing = []                                                         # codes not found: est_run.py asks X3 live
     if str(ws["H10"].value or "").strip().lower() == "part code":         # the estimating template as used today
         head, bom, ops, pre = read_template(ws, sheet_index(products_path), access_work_centres(), sheet_material)
         base = head["labour_parent"] or head["drawing"]
@@ -380,6 +405,10 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         check("INFO", "A63 / D5", f"Parent = the part code in the labour block ({head['labour_parent'] or '(blank)'})",
               f"drawing {head['drawing_full']} rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
     exists = code in prods
+    if not exists:
+        missing.append(code)
+    if code in live:
+        check("INFO", "Parent", f"{code}: found in Sage X3 by a live check", "made after the product list was read")
     check("INFO", "E5 / H5" if head["layout"] == "IMPORT" else "A63", f"Parent {code}" + (f" ({head['rev']})" if head["rev"] else ""),
           f"already in X3 as {prods[code][0]} - '{prods[code][1]}': ZSDIITM is still written and X3 will reject that "
           f"line on import (expected); BOM / route are added to it" if exists
@@ -391,7 +420,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
 
     bom_rows, seq = [], 0
     for b in bom:
-        raw, b["code"] = b["code"], product_code(b["code"])     # Access-style code -> X3 code (spaces, & ...)
+        raw, b["code"] = b["code"], x3_code(b["code"], prods)   # Access-style code -> X3 code (spaces, & ...)
         b["raw"] = raw
         if raw != b["code"]:
             check("INFO", b["cell"], f"{raw} -> {b['code']}", "X3 code rule, as in the migration")
@@ -405,8 +434,13 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
             check("STOP", b["cell"], f"{b['code']}: no link quantity", b["block"])
             continue
         if not p:
+            missing += [b["code"]] + ([raw.upper()] if raw.upper() != b["code"] else [])
             check("STOP", b["cell"], f"{b['code']}: not a product in X3", f"{b['block']} - set it up in X3 by hand first, "
-                  "with its standard cost, then pre-check again (Acuity, 30 Nov: new base materials are made in X3)")
+                  "with its standard cost, then pre-check again (Acuity, 30 Nov: new base materials are made in X3)"
+                  + (f" - typed as '{raw}'" if raw != b["code"] else ""))
+        elif b["code"] in live:
+            check("INFO", b["cell"], f"{b['code']}: found in Sage X3 by a live check",
+                  "made after the product list was read - it's on tomorrow's list")
         elif re.search(r"(?i)don'?t use|do not use", str(p[1])):
             check("WARN", b["cell"], f"{b['code']}: X3 description says '{p[1]}'", b["block"])
         if num(b.get("scrap")):
@@ -526,7 +560,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                   cost_row=cost_row, cost_head=YITC_H3)
     return dict(code=code, new=not exists, bom=len(bom_rows), ops=len(rou_rows), stop=stop,
                 warn=sum(c[0] == "WARN" for c in checks), files=[f[0].name for f in files], checks=checks,
-                detail=detail)
+                detail=detail, missing=list(dict.fromkeys(m for m in missing if m)), live=sorted(live))
 
 
 if __name__ == "__main__":
