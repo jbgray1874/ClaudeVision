@@ -7275,3 +7275,9 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - then the load;
   - then Sage's aged reports, reconciled with `compare_access_reports.py` and the 2 Dec extract;
   - build SMR when the stock answers are in.
+- **Order dates and the load day (3 Dec):**
+  - The files sent move overdue required / expected dates to **04/12/2026** (`--required-date` defaults to the day after the build). X3 rejects past dates (Run 2: POH expected dates and SOHPJ DEMDLVDAT).
+  - **If Acuity load after 4 Dec, ~4,086 lines would fail** (3,928 SOHPJ, 158 POH).
+  - A rebuild with a fixed later date (18 Dec) was tried and set aside. It also moves orders genuinely due 4–17 Dec (316 POH and 348 SOHPJ lines would get a wrong date). BICY, BISY and MFG were byte-identical.
+  - **Rule:** POH and SOHPJ are regenerated **on the load morning** with `--required-date <load day>`, from the same 2 Dec extract; only the overdue dates change. BICY, BISY and MFG don't change.
+  - Ethan has been asked for the load date. `out/` = as sent; `out_try_18Dec/` = the set-aside rebuild.
