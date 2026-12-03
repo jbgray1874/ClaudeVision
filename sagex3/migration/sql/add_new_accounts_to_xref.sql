@@ -5,9 +5,13 @@
 --   1. the two version-3 corrections (WCP02 is WCP101; HCL02 is HOT100) - already in place
 --      on 27 Oct, so these change nothing
 --   2. widens the text columns, which an older build sized too small ('new account' did not fit)
---   3. the 86 new customer accounts and the 83 new supplier accounts
--- Re-runnable. Ends with two checks: 86 and 83 added, 0 clashing. Then re-export
--- views_v2.sql and product_suppliers_v3.sql grid 2.
+--   3. the 86 new customer accounts and the 83 new supplier accounts (27 Oct)
+-- Re-runnable and INSERT-ONLY (3 Dec): it adds an account only if it isn't there, and never deletes.
+-- Until 3 Dec it began each table with DELETE ... WHERE MATCHED_BY = 'new account', which also removed
+-- the 32 customers / 35 suppliers that add_new_accounts_2026-11-18.sql adds with the same label - so the
+-- 2 Dec 18:51 extract dropped their items and orders. Run add_new_accounts_2026-11-18.sql straight after
+-- this one. Ends with checks: 'new account' rows 86 / 83 after this script, 118 / 118 once the 18 Nov
+-- script has run too, 0 clashing. Then views_v2.sql.
 USE SDILive;
 GO
 SET NOCOUNT ON;
@@ -32,7 +36,7 @@ ALTER TABLE migration.XREF_SAGE_BPC ALTER COLUMN ACCESS_NAME nvarchar(100) COLLA
 ALTER TABLE migration.XREF_SAGE_BPC ALTER COLUMN SAGE_NAME nvarchar(100) COLLATE DATABASE_DEFAULT NULL;
 ALTER TABLE migration.XREF_SAGE_BPC ALTER COLUMN MATCHED_BY varchar(20) COLLATE DATABASE_DEFAULT NULL;
 GO
-DELETE FROM migration.XREF_SAGE_BPC WHERE MATCHED_BY = 'new account';
+-- (no DELETE: it removed the 18 Nov accounts too - see the top)
 INSERT INTO migration.XREF_SAGE_BPC (ACCESS_CODE, SAGE_CODE, ACCESS_NAME, SAGE_NAME, MATCHED_BY)
 SELECT p.ACCESS_CODE, p.SAGE_CODE, LTRIM(RTRIM(a.CUNAME)), LTRIM(RTRIM(a.CUNAME)), 'new account'
 FROM (VALUES
@@ -128,7 +132,7 @@ WHERE NOT EXISTS (SELECT 1 FROM migration.XREF_SAGE_BPC x
                    WHERE x.ACCESS_CODE = p.ACCESS_CODE COLLATE DATABASE_DEFAULT);
 
 -- Check: added = expected, and a new code must never already belong to another account
-SELECT COUNT(*) AS new_accounts_added, 86 AS expected,
+SELECT COUNT(*) AS new_account_rows, '86, or 118 with the 18 Nov accounts' AS expected,
        (SELECT COUNT(*) FROM migration.XREF_SAGE_BPC n JOIN migration.XREF_SAGE_BPC o
           ON o.SAGE_CODE = n.SAGE_CODE AND o.ACCESS_CODE <> n.ACCESS_CODE
         WHERE n.MATCHED_BY = 'new account') AS new_codes_clashing
@@ -142,7 +146,7 @@ ALTER TABLE migration.XREF_SAGE_BPS ALTER COLUMN ACCESS_NAME nvarchar(100) COLLA
 ALTER TABLE migration.XREF_SAGE_BPS ALTER COLUMN SAGE_NAME nvarchar(100) COLLATE DATABASE_DEFAULT NULL;
 ALTER TABLE migration.XREF_SAGE_BPS ALTER COLUMN MATCHED_BY varchar(20) COLLATE DATABASE_DEFAULT NULL;
 GO
-DELETE FROM migration.XREF_SAGE_BPS WHERE MATCHED_BY = 'new account';
+-- (no DELETE: it removed the 18 Nov accounts too - see the top)
 INSERT INTO migration.XREF_SAGE_BPS (ACCESS_CODE, SAGE_CODE, ACCESS_NAME, SAGE_NAME, MATCHED_BY)
 SELECT p.ACCESS_CODE, p.SAGE_CODE, LTRIM(RTRIM(a.SUNAME)), LTRIM(RTRIM(a.SUNAME)), 'new account'
 FROM (VALUES
@@ -235,7 +239,7 @@ WHERE NOT EXISTS (SELECT 1 FROM migration.XREF_SAGE_BPS x
                    WHERE x.ACCESS_CODE = p.ACCESS_CODE COLLATE DATABASE_DEFAULT);
 
 -- Check: added = expected, and a new code must never already belong to another account
-SELECT COUNT(*) AS new_accounts_added, 83 AS expected,
+SELECT COUNT(*) AS new_account_rows, '83, or 118 with the 18 Nov accounts' AS expected,
        (SELECT COUNT(*) FROM migration.XREF_SAGE_BPS n JOIN migration.XREF_SAGE_BPS o
           ON o.SAGE_CODE = n.SAGE_CODE AND o.ACCESS_CODE <> n.ACCESS_CODE
         WHERE n.MATCHED_BY = 'new account') AS new_codes_clashing
@@ -246,7 +250,7 @@ GO
 IF @@TRANCOUNT > 0 COMMIT TRANSACTION;
 GO
 SELECT 'AFTER COMMIT' AS [check],
-       (SELECT COUNT(*) FROM migration.XREF_SAGE_BPC WHERE MATCHED_BY = 'new account') AS new_customers_86,
-       (SELECT COUNT(*) FROM migration.XREF_SAGE_BPS WHERE MATCHED_BY = 'new account') AS new_suppliers_83,
+       (SELECT COUNT(*) FROM migration.XREF_SAGE_BPC WHERE MATCHED_BY = 'new account') AS new_customers_86_or_118,
+       (SELECT COUNT(*) FROM migration.XREF_SAGE_BPS WHERE MATCHED_BY = 'new account') AS new_suppliers_83_or_118,
        @@TRANCOUNT AS open_transactions_must_be_0;
 GO

@@ -3,6 +3,7 @@
 -- The live opening transactions for the six YA004 files, in one run, each grid labelled:
 --   CHECK   new accounts in the cross-reference (86 / 83) and rows the views drop for want of an
 --           account - STOP if not 0 or only the accounts left out on purpose
+--   DROPPED each dropped row (account, reference, amount as held in Access), for the reconciliation walk
 --   TOTALS  control totals for the reconciliation: items and GBP per ledger, stock lots and value
 --   SOH     open sales orders       -> YA004SOHPJ     (migration.vw_SOH_V2)
 --   POH     open purchase orders    -> YA004POH       (migration.vw_POH_V2)
@@ -12,7 +13,9 @@
 --   WOR     open works orders       -> YA004MFG       (ASC_WOR_TBL, as works_orders_extract.sql)
 --
 -- Before it, on the same morning (each changes only our own migration objects):
---   1. sql/add_new_accounts_to_xref.sql   - the 86 + 83 accounts added on 27 Oct
+--   1. sql/add_new_accounts_to_xref.sql   - the 86 + 83 accounts added on 27 Oct (insert-only since 3 Dec)
+--   1b. sql/add_new_accounts_2026-11-18.sql - the 32 + 35 accounts added on 18 Nov (CHECK 'new ... accounts'
+--       below then reads 118 / 118; on 2 Dec it read 86 / 83 because script 1 had deleted them)
 --   2. sql/views_v2.sql                   - the views this reads, current definitions
 -- Every extract is taken from live data on the day of the run (runbook, rule 1).
 --
@@ -52,6 +55,43 @@ SELECT 'CHECK', 'BISX items dropped - supplier has no Sage account', CAST(COUNT(
 FROM dbo.PL_TRANSACTIONS t
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
 WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) <> '' AND xs.SAGE_CODE IS NULL;
+
+-- DROPPED (3 Dec): every row counted as dropped above, one by one, so the reconciliation walk from Access's
+-- aged reports to what's loaded names each account and amount. It should hold only the accounts left out on
+-- purpose (intercompany, ledger accounts, staff expense accounts with nothing to load). On 2 Dec it also held
+-- the 18 Nov accounts, which script 1 had removed from the cross-reference. Amounts are as held in Access.
+SELECT 'DROPPED' AS grid, 'customer item' AS what, LTRIM(RTRIM(t.ST_COPYCUST)) AS access_account,
+       LTRIM(RTRIM(ISNULL(t.ST_TRANTYPE, ''))) AS type, LTRIM(RTRIM(ISNULL(t.ST_HEADER_REF, ''))) AS reference,
+       CONVERT(varchar(8), t.ST_DATE, 112) AS date, CAST(t.ST_UNALLOCATED AS decimal(18, 2)) AS amount_or_qty,
+       LTRIM(RTRIM(ISNULL(t.ST_CURRENCYCODE, ''))) AS currency
+FROM dbo.SL_TRANSACTIONS t
+LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT
+WHERE t.ST_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.ST_COPYCUST, ''))) <> '' AND xc.SAGE_CODE IS NULL
+UNION ALL
+SELECT 'DROPPED', 'supplier item', LTRIM(RTRIM(t.PT_COPYSUPP)), LTRIM(RTRIM(ISNULL(t.PT_TRANTYPE, ''))),
+       LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))), CONVERT(varchar(8), t.PT_DATE, 112),
+       CAST(t.PT_UNALLOCATED AS decimal(18, 2)), LTRIM(RTRIM(ISNULL(t.PT_CURRENCYCODE, '')))
+FROM dbo.PL_TRANSACTIONS t
+LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
+WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) <> '' AND xs.SAGE_CODE IS NULL
+UNION ALL
+SELECT 'DROPPED', 'SO line (qty outstanding)', LTRIM(RTRIM(c.COR_CUSTOMER_CODE)), ISNULL(c.COR_ORDER_STATUS, ''),
+       LTRIM(RTRIM(c.COR_OUR_NUMBER)) + '/' + CAST(c.COR_LINE_NUM AS varchar(10)), '',
+       CAST(c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) AS decimal(18, 2)), ''
+FROM dbo.ASC_COR_TBL c
+LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+  AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
+  AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) <> '' AND xc.SAGE_CODE IS NULL
+UNION ALL
+SELECT 'DROPPED', 'PO line (qty outstanding)', LTRIM(RTRIM(p.POR_SUP_CODE)), '',
+       LTRIM(RTRIM(CAST(p.POR_NUMBER AS varchar(20)))) + '/' + CAST(p.POR_LINE_NO AS varchar(10)), '',
+       CAST(p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) AS decimal(18, 2)), ''
+FROM dbo.ASC_POR_TBL p
+LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+  AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> '' AND xs.SAGE_CODE IS NULL
+ORDER BY what, access_account;
 
 SELECT 'TOTALS' AS grid, 'customer open items' AS what, COUNT(*) AS items, CAST(SUM(GBPAmount) AS decimal(18, 2)) AS gbp
 FROM migration.vw_BICX_V2

@@ -403,6 +403,20 @@ def main():
         summary.append("\n## Control totals (for the reconciliation)\n")
         summary += [f"- {r[0]}: {r[1]}" + (f", GBP {r[2]}" if len(r) > 2 and r[2] not in ("", "NULL") else "")
                     for r in g.get("TOTALS", [])]
+        if g.get("DROPPED"):     # 3 Dec: each dropped row, grouped by account, for the reconciliation walk
+            by = {}
+            for r in g["DROPPED"]:
+                k = (r[0], r[1]) if len(r) > 1 else (r[0], "")
+                n, v = by.get(k, (0, 0.0))
+                try:
+                    v += float(r[5]) if len(r) > 5 and r[5] not in ("", "NULL") else 0.0
+                except ValueError:
+                    pass
+                by[k] = (n + 1, v)
+            summary.append("\n## Dropped in the extract (no Sage account), by Access account\n")
+            summary.append("| What | Access account | Rows | Amount / qty (as held in Access) |")
+            summary.append("|---|---|---|---|")
+            summary += [f"| {k[0]} | {k[1]} | {n:,} | {v:,.2f} |" for k, (n, v) in sorted(by.items())]
         bad = [r for r in g["CHECK"] if "dropped" in r[0] and r[1] not in ("0", "")]
         if bad:
             summary.append("\n**STOP check: rows dropped for want of an account - " + "; ".join(f"{r[0]} {r[1]}" for r in bad)

@@ -6900,3 +6900,39 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
   - YBALAGEHIST's reference date to be the extract date. On 12 Nov it was 31 Oct against a 4 Nov extract, which caused most of the timing confusion.
   - The import log for any rejected row.
 - **Minor:** Claire's copy of the workbook is the draft wording "all 20 payments on account". It's 18 of 20 (the other 2, £5,069.40, were entered after the extract). The totals are unchanged.
+
+### 3 Dec – The 2 Dec 18:51 extract: script 1 removed the 18 Nov accounts; re-extract needed
+
+- **The extract ran** (James, 2 Dec, "as at" 2026-12-02 18:51:37):
+  - customer open items: 843, £8,815,011.55 gross / £8,739,502.93 net;
+  - supplier open items: 2,066, £6,473,838.76 gross;
+  - stock: 8,363 lots, £4,614,649.59;
+  - open SO lines 3,829 and open PO lines 917; works orders 686.
+- **But the CHECK lines weren't 0:**
+  - dropped for want of a Sage account: SOH 66 lines, POH 8 lines, BICX 9 items, BISX 34 items;
+  - "new accounts in the cross-reference" read 86 / 83, not 118 / 118.
+- **Cause: `sql/add_new_accounts_to_xref.sql` (script 1).**
+  - It began each table with `DELETE ... WHERE MATCHED_BY = 'new account'`, then re-added only its own 86 / 83 (27 Oct) accounts.
+  - The 18 Nov accounts (`add_new_accounts_2026-11-18.sql`, 32 customers / 35 suppliers) carry the same label, so they were deleted. Their items and orders were dropped, including the late-October invoices Claire asked about.
+  - This is the danger the 18 Nov note warned of. Script 1 should not have been on the 2 Dec list without the 18 Nov script after it.
+  - Only SDI's own `migration.*` tables were affected; no Access data.
+- **Fixed:**
+  - Script 1 is now **insert-only** (no DELETE). Its checks read 86 / 83, or 118 / 118 with the 18 Nov accounts.
+  - The run list adds **1b. `add_new_accounts_2026-11-18.sql`** (insert-only, re-adds the 32 / 35).
+  - `extract_transactions.sql` has a new **DROPPED** grid: every dropped item and order line, with its Access account, reference and amount. RUN_SUMMARY.md lists it by account, for the reconciliation walk. Tested on made-up rows.
+- **Other checks on the 2 Dec extract:**
+  - Every customer and supplier code in BICX / BISX / SOH / POH is in SDI Mig's own lists. Nothing would be held back on accounts, except that the 18 Nov accounts weren't in the extract at all.
+  - Products, BOMs, routes and costs built cleanly:
+    - 19,438 products (PHANT 3,492, 243 S copies);
+    - 31,878 BOM lines;
+    - 33,149 operations (3 routes over 150);
+    - 2,420 products at zero cost (194 of them stocked).
+  - The transaction build stops for want of Marc's X3 location list (the 22 Oct spreadsheet). The copy in the scratchpad is a test mock.
+- **So the 2 Dec extract isn't the sign-off run:**
+  1. it's missing the 18 Nov accounts' items;
+  2. Finance didn't run the Access aged reports at the same moment (the emails hadn't gone).
+  - It stays as the **dry run**: build all six files from it once Marc's list is in, to find anything else before the real extract.
+- **Re-extract, at a moment agreed with Finance**, in this order:
+  - 1 (insert-only), 1b (18 Nov accounts), 2 `views_v2`, 3 products, 4 routes, 5 transactions (CHECK dropped = only the accounts left out on purpose; DROPPED grid reviewed), 6 bins;
+  - 7, Selina's orders, optional.
+- **Before the build:** SDI Mig's customer, supplier and product lists are pulled again (after Ethan's reset, new accounts and accounting codes), so the hold-back check reflects what's really there.
