@@ -6857,3 +6857,8 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
     - asks Sue to leave Finance inputs alone;
     - says the passcode comes from James in person.
   - James to confirm she should have it (and Charlotte's OK, as for Selina) before giving it.
+- **Second, short email to Sue (drafted):** the Tracker (http://10.0.0.5:8071/#tracker) for the open issues.
+  - Customer Services' 54 questions: 10 answered, 4 in progress, 40 open. Sue raised 17 of them: 6 answered, 1 in progress, 10 open.
+  - How she can find them: Group "Customer Services - questions" and Status "Not done". Search doesn't cover "raised by".
+  - How she can update them: her name first, then click an item; ＋ New item for new questions.
+  - It also asks whether the Search screen's Sales orders list answers CSQ-03 and CSQ-13 (what's left on an order). They're only marked answered if she agrees.
