@@ -6841,3 +6841,19 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
 - Jim: a project code could be held on every product, and the SO line would inherit it.
 - The reply on the thread prefers a **"default" project code** for these (standard) orders, checked and updated every time an order is entered, because inheriting from the product leaves more room for human error. To talk through at the projects session.
 - This fits the migrated open orders carrying one default project (P00003, Ethan question 6).
+
+### 3 Dec – Published; Jira brought up to date; email to Sue (Customer Services) on Search and Daily Sales
+
+- **Published (James, 3 Dec):** pull + robocopy, so the server now has:
+  - Estimate → X3's heading-based blocks;
+  - `check_orders_for_selina.sql`.
+- **Jira:**
+  - SCRUM-362: the 2 Dec reload work (SDI Mig list check, six scripts, ledgers vs GL, accounting codes);
+  - SCRUM-335: heading blocks live;
+  - SCRUM-376: the script published;
+  - SCRUM-375 / SCRUM-348: the Sue email.
+- **Email to Sue Rogers (drafted):** a short guide to SDI Sage X3 Search and Daily Sales Sage X3, with use cases for Customer Services. It says where the guides are: the 📖 User guide button on each screen, plus the two PDFs attached from `sagex3/user_guides`.
+  - **Daily Sales is Finance only** (passcode; it shows sales by customer and the estimated rebates). So the email:
+    - asks Sue to leave Finance inputs alone;
+    - says the passcode comes from James in person.
+  - James to confirm she should have it (and Charlotte's OK, as for Selina) before giving it.
