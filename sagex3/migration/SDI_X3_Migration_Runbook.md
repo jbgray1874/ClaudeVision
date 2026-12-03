@@ -6975,3 +6975,17 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - work in progress on open works orders (stays in the GL);
   - delivered / received but not invoiced (Finance accruals);
   - works order history (operations done, Access WO number, SO link, made to date: Q6–Q9 open).
+- **`scripts/access_finance_reports.py` (new):** builds Finance's three Access reports from the extract (the AGEDDR, AGEDCR, STOCKVAL and SMR grids), as at the extract's own "as at" time:
+  - `Access_Aged_Debtors_with_Transactions_<date>.xlsx`: Read me, Summary by account, and Transactions (Access's layout: account, items, total);
+  - `Access_Aged_Creditors_with_Transactions_<date>.xlsx`: the same for suppliers;
+  - `Access_Stock_Valuation_<date>.xlsx`: Read me, By warehouse (material / labour / overhead / other / full), and Lots.
+  - Written to `<run>/finance_reports/`. They are private (names and balances), never in git.
+  - **Ageing follows Access exactly, read off Claire's 4 Nov reports:**
+    - by item date, in bands of 0–29, 30–59, 60–89 and 90+ days (Access heads them "Up to 30 / 31 to 60 / 61 to 90 / Over 91");
+    - payments, credit notes and credit adjustments go in Unallocated Credits (suppliers: payments, credit notes and debit adjustments go in Unallocated Debits);
+    - Balance = the four ages less Unallocated.
+  - **Tested on Claire's 4 Nov Access reports** (821 debtor and 2,691 creditor items fed through as AGEDDR / AGEDCR). Every figure matches to the penny:
+    - debtors £7,876,626.13 (3,883,932.05 / 1,786,490.95 / 1,042,862.64 / 1,433,882.86; unallocated 270,542.37);
+    - creditors £6,483,733.01 (1,996,857.57 / 2,007,253.46 / 2,086,366.63 / 1,320,697.13; unallocated 927,441.78).
+  - **Differences from Access's print:** no Period or Gross column, and the Access no. is the internal number, not the Audit No.
+  - **Run it after tonight's extract:** `python scripts/access_finance_reports.py <run>`. Send the three files to Claire, and save them with the run.
