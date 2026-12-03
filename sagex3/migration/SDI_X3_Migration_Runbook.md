@@ -7168,3 +7168,12 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - it is missing the 18 Nov accounts' items;
   - no Finance reports were taken at its moment.
 - **The files to upload** come from the fresh extract: 1b, 2 (the fixed views), then 5 and 6 at the sign-off moment. Build with `--without-stock` until Marc's list is in.
+- **Stock locations without Marc's list (James: "do we have the old stock bin locations?"):**
+  - We have Access's bins (script 6, `bins_and_delivery.sql`), but not the X3 locations they map to.
+  - **SDI Mig's own stock holds every X3 location Run 4 loaded into, from Marc's list.** `run_transactions.py` now takes the X3 locations from `<run>/ref/x3/stock.csv` (`x3_api.py pull stock --env mig`) when Marc's list isn't there:
+    - exact matches map;
+    - the rest go to A001 and are listed by map_bins;
+    - the run summary says the locations came from the target's stock.
+  - **The pull must be taken BEFORE Ethan resets SDI Mig**, or its stock (and the locations in use) is gone.
+  - Tested with made-up locations: the stock file built (8,135 lots; 205 held back as PHANT, 23 as products not in SDI Mig).
+  - Marc's full list replaces this when it comes.

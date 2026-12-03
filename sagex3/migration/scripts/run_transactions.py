@@ -283,6 +283,32 @@ def reference_inputs(run, work, a):
         else:
             (work / "loclist" / "loc.json").write_text(json.dumps({"xl/worksheets/sheet2.xml": [["Type", "Location"]] + rows}),
                                                        encoding="utf-8")
+    elif _first(ref / "x3", "stock.csv", "stock.json"):
+        # 3 Dec (James: "do we have the old stock bin locations?"): with no list from Marc, the X3 locations come from
+        # the target's own stock (x3_api.py pull stock --env mig) - the locations Run 4 loaded stock into, from his
+        # list. Bins matching none of them go to A001, listed, until his full list is in.
+        st = _first(ref / "x3", "stock.csv", "stock.json")
+        codes = set()
+        if st.suffix.lower() == ".csv":
+            with open(st, encoding="utf-8-sig", newline="") as fh:
+                rd = csv.DictReader(fh)
+                col = next((c for c in (rd.fieldnames or []) if c.lower() in ("location.code", "location_code", "location")), None)
+                for r in rd if col else []:
+                    if (r.get(col) or "").strip():
+                        codes.add(r[col].strip().upper())
+        else:
+            data = json.load(open(st, encoding="utf-8"))
+            for r in data if isinstance(data, list) else data.get("rows", []):
+                c = ((r.get("location") or {}).get("code") if isinstance(r.get("location"), dict) else r.get("location")) or ""
+                if c.strip():
+                    codes.add(c.strip().upper())
+        if len(codes) < 20:
+            problems.append(f"{st.name}: only {len(codes)} X3 locations found in the target's stock - pull it before the reset")
+        else:
+            (work / "loclist" / "loc.json").write_text(json.dumps({"xl/worksheets/sheet2.xml": [["Type", "Location"]]
+                                                                   + [["X3", c] for c in sorted(codes)]}), encoding="utf-8")
+            a.loc_note = (f"X3 locations: {len(codes):,} taken from {a.target}'s own stock ({st.name}), not Marc's full "
+                          "list - bins matching none of them go to A001 and are listed (map_bins)")
     elif getattr(a, "without_stock", False):
         # 3 Dec: the chain still runs (bins all go to A001), but YA004SMR is left out of the outputs below
         (work / "loclist" / "loc.json").write_text(json.dumps({"xl/worksheets/sheet2.xml": [["Type", "Location"],
@@ -442,6 +468,8 @@ def main():
             setattr(a, attr, str(f))
             summary.append(f"{kind.capitalize()}: {len(lists[kind]):,} codes from {a.target}'s own list (no Run 5 {stem} file given)")
     problems = reference_inputs(run, work, a)
+    if getattr(a, "loc_note", ""):
+        summary.append(a.loc_note)
     if problems:
         raise SystemExit("STOP - not everything the opening transactions need is here:\n  - " + "\n  - ".join(problems))
     if not a.previous and (run / "ref" / "previous").is_dir():
