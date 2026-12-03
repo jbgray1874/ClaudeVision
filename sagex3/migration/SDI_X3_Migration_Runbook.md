@@ -103,8 +103,10 @@ an old file. Read section 1 before every run.
 - CAP500;
 - the control-account balances (the trial balance can't be built from Access yet).
 
+**3 Dec late afternoon: the five files (BICY, BISY, POH, SOHPJ, MFG) are ready and go now.** Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
+
 **Still needed by SDI:**
-- Marc's X3 location list, for the stock file only (the other five build without it);
+- the X3 location list, for the stock file only;
 - the sign-off extract (scripts 2 and 5 after close of business);
 - re-pull SDI Mig's lists after Acuity's changes.
 
@@ -7199,3 +7201,24 @@ These are previews: products were matched by the V7 code rule, not the build's f
 - **Build from the 2 Dec extract:** `run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant --fix-credit-notes`.
   - Add `--without-stock` until SDI Mig's stock locations (`stock.csv`) or Marc's list are in `<run>/ref` (`ref/x3/stock.csv`).
 - **Finance reports:** Claire's and ours (3 Dec 10:41) are a later moment than the cut-off. The comparison classes the differences as timing.
+
+### 3 Dec, late afternoon – Five files go now; stock waits for Ethan (James: "we're miles behind")
+
+- **The five load files are ready**, from the 2 Dec 18:51 cut-off with `--fix-credit-notes` and `--without-stock`. They're in `scratchpad/runs/2026-12-02/out`: the .xlsx with Held back tabs, the .txt load files, and RUN_SUMMARY.md.
+
+| File | Loads | Held back |
+|---|---|---|
+| YA004BICY | 843 | 0 |
+| YA004BISY | 2,066 | 0 |
+| YA004POH | 849 | 68 |
+| YA004SOHPJ | 3,649 | 180 |
+| YA004MFG | 214 | 472 |
+
+- **Stock (YA004SMR) left for now:**
+  - the SDI Mig stock pull came back empty (no rows: SDI Mig holds no stock now);
+  - Marc's location list isn't to hand.
+  - Ethan is asked for the current X3 location list. SMR is built from the cut-off as soon as it's in, or from We are SDI's stock locations (`x3_api.py` exports_UAT stock.csv).
+- **Before the ledgers go in:**
+  - Acuity reset SDI Mig's earlier transactions;
+  - the customer accounting codes are set.
+- **Load order:** BISY, BICY, POH, SOHPJ, MFG.
