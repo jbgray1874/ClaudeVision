@@ -7222,3 +7222,22 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - Acuity reset SDI Mig's earlier transactions;
   - the customer accounting codes are set.
 - **Load order:** BISY, BICY, POH, SOHPJ, MFG.
+- **The five load files checked (James: "are those with all the fixes for special characters?"):**
+  - Ethan's character rule ran on every file (chain log: text and reference fixes on each file).
+  - A scan of the five .txt load files finds only letters, numbers, `- _ .`, spaces and the `;` separator.
+- **What's held back, and its value** (2 Dec cut-off):
+  - **POH, 68 lines:**
+    - 67 lines on products not in SDI Mig, £413,412.47;
+    - 1 negative line, −£206.61.
+  - **SOHPJ, 180 lines:**
+    - 102 PHANT, £324,461.57;
+    - 57 products not in SDI Mig, £632,551.70;
+    - 21 negative-value lines, −£1,045,766.70 (credits on orders; finance only).
+  - **MFG, 472 works orders:**
+    - 406 PHANT;
+    - 39 nothing left to make (fully made, not closed in Access);
+    - 14 products not in SDI Mig;
+    - 12 with no BOM on code 10, 1 with no route.
+  - **Reconciliation:**
+    - orders aren't ledger balances, so none of this changes debtors, creditors or stock. BICY / BISY hold nothing back;
+    - the order book reconciles with every held line named and valued.
