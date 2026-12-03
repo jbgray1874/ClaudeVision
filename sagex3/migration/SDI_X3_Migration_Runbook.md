@@ -7350,3 +7350,15 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - **commodity codes and origin from Access** into X3: ZSDIITM columns, December master data (in the Ethan email);
   - the guide (Commercial_Invoices_how_to) still says carriage "starts unticked". Re-take screenshot 3 and fix the text at its next rebuild.
 - From go-live the screen reads live X3. Until then Lee keeps using Access.
+
+### 3 Dec – SDI Intelligence quick guide (for Kayleigh)
+
+- **`sagex3/user_guides/make_sdi_intelligence_overview.py` → `SDI_Intelligence_overview.html` and `.pdf`** (3 pages, A4). It's a high-level guide for someone new to the portal:
+  - where it stands (We are SDI test data; Access until go-live);
+  - how to open it;
+  - a table of the seven Sage X3 screens: what each is for, who it's for, and a direct link (`http://10.0.0.5:8071/#<view>`);
+  - good to know;
+  - the portal's other pages;
+  - who to ask.
+- No screenshots and no real data. Each screen's 📖 User guide has the detail. The Daily Sales passcode is "given in person".
+- An email to Kayleigh with the PDF attached has been drafted.
