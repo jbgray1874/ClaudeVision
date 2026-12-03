@@ -80,6 +80,9 @@ CREATE TABLE IF NOT EXISTS email_template (
 CREATE TABLE IF NOT EXISTS email_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT, pid TEXT, project TEXT,
     template TEXT, to_addr TEXT, subject TEXT);
+CREATE TABLE IF NOT EXISTS project_link (
+    pid TEXT NOT NULL, system TEXT NOT NULL, ref TEXT NOT NULL, board_id TEXT, label TEXT,
+    linked_at TEXT NOT NULL, linked_by TEXT, PRIMARY KEY (pid, system));
 CREATE TABLE IF NOT EXISTS change_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT, pid TEXT, project TEXT,
     field TEXT NOT NULL, old TEXT, new TEXT);
@@ -190,6 +193,7 @@ class Workspace:
         self.projects: dict[str, dict] = {}
         self.lines: list[dict] = []
         self.issue_count: Counter = Counter()
+        self._monday = None
 
     # ── Loading the source ──────────────────────────────────────────────────
     def is_master(self) -> bool:
@@ -624,6 +628,74 @@ class Workspace:
     def emails(self, pid: str) -> list[dict]:
         return self.store.query("SELECT * FROM email_log WHERE pid = ? ORDER BY id DESC LIMIT 50", (pid,))
 
+    # ── monday.com, linked to projects (read-only) ──────────────────────────
+    def monday(self):
+        """The workspace's monday.com link, or None when the definition doesn't turn it on."""
+        spec = (self.definition.links or {}).get("monday")
+        if not spec:
+            return None
+        if self._monday is None:
+            from m2f.links.monday import MondayLink
+            self._monday = MondayLink(spec)
+        return self._monday
+
+    def links_of(self, pid: str) -> dict:
+        return {r["system"]: r for r in self.store.query("SELECT * FROM project_link WHERE pid = ?", (pid,))}
+
+    def monday_for(self, pid: str) -> dict:
+        """What the project panel shows: the linked item, or names on monday that look like this project."""
+        from m2f.links.monday import MondayError
+        if pid not in self.projects:
+            raise KeyError(pid)
+        link = self.monday()
+        if link is None:
+            return {"enabled": False}
+        out = {"enabled": True, "configured": link.configured(), "link": self.links_of(pid).get("monday")}
+        if not out["configured"]:
+            out["error"] = f"monday.com isn't connected yet: an admin sets {link.token_env} on the server."
+            return out
+        try:
+            if out["link"]:
+                out["item"] = link.item(out["link"]["ref"])
+            else:
+                out["suggestions"] = link.search(self.projects[pid]["name"], limit=6)
+        except MondayError as exc:
+            out["error"] = str(exc)
+        return out
+
+    def monday_search(self, text: str) -> list[dict]:
+        link = self.monday()
+        if link is None:
+            raise LookupError("monday")
+        return link.search(text, limit=12)
+
+    def link_monday(self, pid: str, item_id: str, by: str | None) -> dict:
+        """Link a project to a monday item. The item is looked up first, so only a real item is linked."""
+        if pid not in self.projects:
+            raise KeyError(pid)
+        link = self.monday()
+        if link is None:
+            raise LookupError("monday")
+        item = link.item(str(item_id).strip(), max_age=0)
+        at = now()
+        steps = [("INSERT INTO project_link (pid, system, ref, board_id, label, linked_at, linked_by) VALUES (?, 'monday', ?, ?, ?, ?, ?) "
+                  "ON CONFLICT(pid, system) DO UPDATE SET ref = excluded.ref, board_id = excluded.board_id, label = excluded.label, "
+                  "linked_at = excluded.linked_at, linked_by = excluded.linked_by",
+                  (pid, item["id"], item["board_id"], f"{item['board']}: {item['name']}", at, by), False)]
+        self._log(steps, at, by, pid, self.projects[pid]["name"], "Linked to monday.com", None, f"{item['board']}: {item['name']}")
+        self.store.transaction(steps)
+        return self.monday_for(pid)
+
+    def unlink_monday(self, pid: str, by: str | None) -> dict:
+        if pid not in self.projects:
+            raise KeyError(pid)
+        old = self.links_of(pid).get("monday")
+        if old:
+            steps = [("DELETE FROM project_link WHERE pid = ? AND system = 'monday'", (pid,), False)]
+            self._log(steps, now(), by, pid, self.projects[pid]["name"], "Unlinked from monday.com", old["label"], None)
+            self.store.transaction(steps)
+        return self.monday_for(pid)
+
     def history(self, pid: str | None = None, limit: int = 200) -> list[dict]:
         if pid:
             return self.store.query("SELECT * FROM change_log WHERE pid = ? ORDER BY id DESC LIMIT ?", (pid, limit))
@@ -705,6 +777,7 @@ class Workspace:
 
     def project_rows(self, include_hidden: bool = True) -> list[dict]:
         a = self.assignments()
+        linked = {r["pid"] for r in self.store.query("SELECT pid FROM project_link WHERE system = 'monday'")}
         totals = defaultdict(Decimal)
         for line in self.lines:
             if line["amount"] is not None:
@@ -716,7 +789,7 @@ class Workspace:
             rows.append({**{k: v for k, v in p.items() if k not in ("fields", "extra")},
                          "pms": self.pms_of(p, a["alias"]), "am": self.am_of(p, a),
                          "forecast_total": money(totals[p["pid"]]), "issues": self.issue_count.get(p["pid"], 0),
-                         **po_check(p, totals[p["pid"]])})
+                         "monday": p["pid"] in linked, **po_check(p, totals[p["pid"]])})
         return rows
 
     def people(self) -> list[dict]:
@@ -1087,7 +1160,7 @@ class Workspace:
                 "mode": "master" if self.is_master() else "source", "can_edit": self.is_master(),
                 "statuses": self.status_order(), "labels": self.status_labels() if self.result else {},
                 "tones": self.definition.statuses.get("tones") or {}, "team": self.team(),
-                "po_statuses": list(PO_STATUSES)}
+                "po_statuses": list(PO_STATUSES), "monday": bool((d.links or {}).get("monday"))}
 
     # ── Export to Excel ─────────────────────────────────────────────────────
     def export_workbook(self, exported_by: str | None = None, asof: str | None = None) -> bytes:

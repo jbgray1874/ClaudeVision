@@ -101,6 +101,16 @@
       "a": "An admin opens Settings and data. Each account's code (such as BOT03) goes next to it under Accounts and owners, and Add an account adds a new one with its code."
     },
     {
+      "id": "monday-link",
+      "q": "Can I see a project's monday.com item in Monday2Friday?",
+      "tags": [
+        "monday",
+        "link",
+        "integration"
+      ],
+      "a": "Yes. Open the project; under monday.com, click Link on the matching item (or search for it). The panel then shows the item's status, people, dates and latest updates, with Open in monday. It only reads from monday; nothing is changed there."
+    },
+    {
       "id": "edit-forecast",
       "q": "How do I change a forecast amount or its status?",
       "tags": [

@@ -36,6 +36,12 @@ One workspace (everything below is /api/m2f/w/{wid}/...):
     POST projects/{pid}/email           {template}: the template filled in from the project
     POST projects/{pid}/emails          {template, to, subject}: record that it was opened to send
 
+  monday.com, linked to projects (read-only; only GraphQL queries are sent to monday):
+    GET  projects/{pid}/monday          the linked item (board, group, columns, updates) or suggested items
+    GET  monday/search?q=               items on the workspace's monday boards whose names match
+    PUT  projects/{pid}/monday          {item_id}: link the project to that item
+    DELETE projects/{pid}/monday        unlink it
+
 Help:
     GET  /api/m2f/help/guide | /api/m2f/help/faq?q=&w=
     POST /api/m2f/help/ask {question, workspace} | /api/m2f/help/feedback {id, helpful}
@@ -282,6 +288,46 @@ def add_account(wid: str, payload: dict = Body(...), user: dict = Who):
     ws = _ws(wid, user, admin=True)
     return _edit(lambda: ws.add_account(str(payload.get("name") or ""), payload.get("parent"),
                                         str(payload.get("code") or "").strip() or None, _by(user, payload)))
+
+
+# ── monday.com, linked to projects ──────────────────────────────────────────
+def _monday(call):
+    from m2f.links.monday import MondayError
+    try:
+        return call()
+    except KeyError:                       # before LookupError, which KeyError is a kind of
+        raise HTTPException(status_code=404, detail="Project not found")
+    except LookupError:
+        raise HTTPException(status_code=404, detail="monday.com isn't linked to this workspace")
+    except MondayError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.get("/api/m2f/w/{wid}/projects/{pid}/monday")
+def project_monday(wid: str, pid: str, user: dict = Who):
+    ws = _ws(wid, user)
+    return _monday(lambda: ws.monday_for(pid))
+
+
+@router.get("/api/m2f/w/{wid}/monday/search")
+def monday_search(wid: str, q: str = Query(default="", max_length=200), user: dict = Who):
+    ws = _ws(wid, user, ready=False)
+    return {"items": _monday(lambda: ws.monday_search(q))}
+
+
+@router.put("/api/m2f/w/{wid}/projects/{pid}/monday")
+def link_monday(wid: str, pid: str, payload: dict = Body(...), user: dict = Who):
+    ws = _ws(wid, user)
+    item_id = str(payload.get("item_id") or "").strip()
+    if not item_id.isdigit():
+        raise HTTPException(status_code=400, detail="item_id must be a monday item number")
+    return _monday(lambda: ws.link_monday(pid, item_id, _by(user, payload)))
+
+
+@router.delete("/api/m2f/w/{wid}/projects/{pid}/monday")
+def unlink_monday(wid: str, pid: str, by: str = "", user: dict = Who):
+    ws = _ws(wid, user)
+    return _monday(lambda: ws.unlink_monday(pid, _by(user, {"by": by[:120]})))
 
 
 # ── Emails from a project ───────────────────────────────────────────────────

@@ -78,6 +78,10 @@
   tr.acct td{background:var(--surface-2);font-family:var(--disp);font-weight:700;font-size:12.5px;letter-spacing:.04em;color:var(--accent);padding-top:12px}
   .mail textarea{min-height:220px;font-family:var(--body);font-size:13.5px}
   .mail input{width:100%}
+  .mon{border:1px solid var(--line);border-left:3px solid #6161ff;border-radius:var(--r);padding:12px 14px;margin:14px 0}
+  .mon .hit{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line-soft)} .mon .hit:last-child{border-bottom:0}
+  .mon .upd{border-left:2px solid var(--line);padding:2px 0 2px 10px;margin:8px 0;font-size:13px}
+  .tag.mon-tag{color:#8f8fff;border-color:rgba(143,143,255,.45)}
   .rowbtn{background:none;border:0;color:var(--ink-faint);cursor:pointer;font-size:12px;padding:2px 4px} .rowbtn:hover{color:var(--accent)}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th{text-align:left;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -241,7 +245,7 @@
     const heads = ["Project"].concat(opts.group ? [] : ["Account"], opts.pm ? [] : ["PM"], opts.am ? [] : ["AM"],
       ["Stage", "Next step", "PO", "Project code", "Contact"]);
     const n = heads.length + 1;
-    const row = p => `<tr class="click" data-pid="${esc(p.pid)}"><td><b>${esc(p.name)}</b>${p.hidden ? ' <span class="tag">hidden</span>' : ""}${p.at_risk ? ` <span class="tag ${tone("Risk")}">${esc(label("Risk"))}</span>` : ""}${p.billing_soon ? ' <span class="tag info">billing soon</span>' : ""}${p.issues ? ` <span class="tag warn" title="Flagged by the import">${p.issues} to check</span>` : ""}</td>
+    const row = p => `<tr class="click" data-pid="${esc(p.pid)}"><td><b>${esc(p.name)}</b>${p.hidden ? ' <span class="tag">hidden</span>' : ""}${p.at_risk ? ` <span class="tag ${tone("Risk")}">${esc(label("Risk"))}</span>` : ""}${p.billing_soon ? ' <span class="tag info">billing soon</span>' : ""}${p.issues ? ` <span class="tag warn" title="Flagged by the import">${p.issues} to check</span>` : ""}${p.monday ? ' <span class="tag mon-tag" title="Linked to a monday.com item">monday</span>' : ""}</td>
         ${opts.group ? "" : `<td class="dim">${esc(p.account)}</td>`}${opts.pm ? "" : `<td>${people(p.pms) || dash}</td>`}${opts.am ? "" : `<td>${esc(p.am || "") || dash}</td>`}
         <td>${esc(p.stage || "") || dash}</td>
         <td class="wrap${ed ? " ns" : ""}" style="max-width:320px" ${ed ? `data-ns="${esc(p.pid)}" title="Click to change the next step"` : ""}><div class="clamp">${esc(p.next_step || "") || dash}</div></td>
@@ -749,6 +753,7 @@
       <table class="${ed ? "ed" : ""}"><thead><tr><th>Month</th><th class="num">Amount</th><th>Status</th><th>${ed ? "" : "Cell"}</th></tr></thead><tbody id="dLines">${lines || '<tr><td colspan="4" class="empty">No forecast on this project.</td></tr>'}</tbody>
       ${ed ? `<tfoot><tr id="dAdd"><td><input type="month" id="nPeriod" value="${esc(nextMonth)}" aria-label="Month to add"></td><td class="num"><input class="amt" id="nAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount to add"></td><td><select id="nSt" aria-label="Status to add">${opts("")}</select></td><td><button class="btn small" id="nAdd">Add month</button></td></tr></tfoot>` : ""}</table>
       ${balance}
+      ${state.manifest && state.manifest.monday ? '<div class="mon" id="dMonday"><span class="muted">Looking on monday.com…</span></div>' : ""}
       ${p.issues.length ? `<h2 style="margin-top:18px">Flagged by the import</h2>${p.issues.map(i => `<div class="item"><span class="tag ${i.severity === "decision" ? "fail" : "warn"}">${esc(i.severity)}</span> ${esc(i.message)} <span class="muted">${esc(i.cell)}</span></div>`).join("")}` : ""}
       <h2 style="margin-top:18px">Emails</h2>${mails ? `<table><thead><tr><th>When</th><th>Who</th><th>Template</th><th>To</th><th>Subject</th></tr></thead><tbody>${mails}</tbody></table>` : '<div class="empty">No emails from this project yet. Click Email at the top.</div>'}
       <h2 style="margin-top:18px">Variations</h2>${variationTable(p.variations, true)}
@@ -757,6 +762,7 @@
     $("drawer").classList.add("open");
     $("dClose").onclick = closeDrawer;
     $("dMailBtn").onclick = () => composeEmail(p).catch(e => toast(e.message));
+    if ($("dMonday")) showMonday(p).catch(e => { if ($("dMonday")) $("dMonday").innerHTML = `<span class="muted">monday.com: ${esc(e.message)}</span>`; });
     if (!ed) return;
 
     const put = async body => {
@@ -810,6 +816,52 @@
         catch (e) { toast(e.message); }
       };
     };
+  }
+
+  // ── monday.com, linked to the project (read-only) ────────────────────────
+  // Shows the linked monday item, or offers items whose names match. Linking is
+  // always a person's choice; nothing is written to monday.
+  async function showMonday(p, m) {
+    const box = $("dMonday"); if (!box) return;
+    const base = "/api/m2f/projects/" + encodeURIComponent(p.pid) + "/monday";
+    m = m || await api(base);
+    if (!$("dMonday")) return;
+    const head = extra => `<div class="row"><h2 style="margin:0">monday.com</h2><span style="flex:1"></span>${extra || ""}</div>`;
+    const hit = it => `<div class="hit"><div style="flex:1"><b>${esc(it.name)}</b><div class="muted">${esc(it.board)}${it.group ? " · " + esc(it.group) : ""}${it.score === 1 ? " · same name" : ""}</div></div>
+      ${it.url ? `<a class="rowbtn" href="${esc(it.url)}" target="_blank" rel="noopener">Open ↗</a>` : ""}<button class="btn small" data-link="${esc(it.id)}">Link</button></div>`;
+    if (m.error && !m.link) { box.innerHTML = head() + `<p class="muted" style="margin-top:6px">${esc(m.error)}</p>`; return; }
+    if (m.link) {
+      const it = m.item;
+      box.innerHTML = head(`${it && it.url ? `<a class="btn small" href="${esc(it.url)}" target="_blank" rel="noopener">Open in monday ↗</a>` : ""}<button class="rowbtn" id="monUnlink">Unlink</button>`)
+        + (it ? `<p class="muted" style="margin:4px 0 8px">${esc(it.board)}${it.group ? " · " + esc(it.group) : ""}${it.updated_at ? " · updated " + when(it.updated_at) : ""}</p>
+          <div class="kv" style="margin:6px 0">${["Item", it.name].concat(...it.columns.map(c => [c.title, c.text])).reduce((h, v, i, arr) => i % 2 ? h : h + `<div>${esc(v)}</div><div class="wrap">${esc(arr[i + 1])}</div>`, "")}</div>
+          ${it.updates.length ? `<div class="muted" style="margin-top:6px">Latest updates</div>${it.updates.map(u => `<div class="upd"><div class="muted">${esc(u.by || "")} · ${when(u.at)}</div><div class="wrap">${esc(u.text)}</div></div>`).join("")}` : ""}`
+          : `<p class="muted" style="margin-top:6px">Linked to ${esc(m.link.label)}. ${esc(m.error || "")}</p>`)
+        + `<p class="muted" style="margin-top:6px">Linked by ${esc(m.link.linked_by || "")} on ${when(m.link.linked_at)}. Read from monday.com; change it there.</p>`;
+      $("monUnlink").onclick = async () => {
+        if (!confirm("Unlink this project from its monday item? Nothing changes on monday.")) return;
+        try { await showMonday(p, await api(base + "?by=" + encodeURIComponent(needUser() || ""), {method: "DELETE"})); drawerDirty = true; toast("Unlinked."); } catch (e) { toast(e.message); }
+      };
+      return;
+    }
+    const sugg = m.suggestions || [];
+    box.innerHTML = head() + `<p class="muted" style="margin:4px 0 6px">Not linked to a monday item yet. ${sugg.length ? "These have similar names; link the right one:" : "No item on monday has a similar name. Search for it:"}</p>
+      <div id="monHits">${sugg.map(hit).join("")}</div>
+      <div class="row" style="margin-top:8px"><input id="monQ" placeholder="Search monday items by name" value="" style="flex:1;min-width:180px"><button class="btn ghost small" id="monGo">Search</button></div>`;
+    const wire = () => box.querySelectorAll("[data-link]").forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await showMonday(p, await api(base, {method: "PUT", json: {item_id: b.dataset.link, by: needUser()}})); drawerDirty = true; toast("Linked to monday.com."); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+    wire();
+    const search = async () => {
+      const q = $("monQ").value.trim(); if (!q) return;
+      try { const r = await api("/api/m2f/monday/search?q=" + encodeURIComponent(q));
+            $("monHits").innerHTML = r.items.length ? r.items.map(hit).join("") : '<p class="muted">Nothing on monday matches that.</p>'; wire(); }
+      catch (e) { toast(e.message); }
+    };
+    $("monGo").onclick = search;
+    $("monQ").onkeydown = e => { if (e.key === "Enter") search(); };
   }
 
   // ── Email from a project ─────────────────────────────────────────────────

@@ -63,6 +63,18 @@
       ]
     },
     {
+      "id": "monday",
+      "title": "monday.com on a project",
+      "body": [
+        "A project can be linked to its item on monday.com, so the project's panel shows what's happening there without leaving Monday2Friday.",
+        "- Open the project. Under monday.com, Monday2Friday suggests items with similar names. Click Link on the right one, or search for it by name.",
+        "- Once linked, the panel shows the item's board and group, its columns (status, people, dates and so on) and its latest updates, with Open in monday to go straight to it.",
+        "- It only reads from monday.com: nothing is changed there. To change the item, open it in monday.",
+        "- Unlink takes the link off; the item on monday is untouched. Linking and unlinking are recorded in the project's History.",
+        "- Projects linked to monday show a small monday tag in the project lists."
+      ]
+    },
+    {
       "id": "status",
       "title": "Forecast statuses and colours",
       "body": [

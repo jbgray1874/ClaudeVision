@@ -25,6 +25,7 @@ from m2f.modules import resolve_modules
 
 BUILT_IN = Path(__file__).with_name("workspaces")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
+LINK_KINDS = {"monday"}
 EVIDENCE_TYPES = {"status_totals", "unclassified_colours", "hidden_rows", "owner_coverage",
                   "people", "issues", "issue_cells"}
 
@@ -64,6 +65,7 @@ class WorkspaceDef:
     faq: list = field(default_factory=list)          # workspace-specific help entries {id, q, a, tags}
     team: list = field(default_factory=list)         # [{"name", "role"}]: the names AM/PM pickers offer
     email_templates: list = field(default_factory=list)   # [{"id", "name", "to", "subject", "body"}]
+    links: dict = field(default_factory=dict)        # other systems a project can link to: {"monday": {...}}
     source_file: str = ""
 
     # ── Access ───────────────────────────────────────────────────────────────
@@ -137,6 +139,11 @@ def _validate(data: dict, source: str) -> WorkspaceDef:
     for t in data.get("team") or []:
         if not (isinstance(t, dict) and t.get("name") and t.get("role")):
             raise WorkspaceError(where + "every team entry needs a 'name' and a 'role'")
+    for kind, spec in (data.get("links") or {}).items():
+        if kind not in LINK_KINDS:
+            raise WorkspaceError(where + f"unknown link '{kind}' (known: {', '.join(sorted(LINK_KINDS))})")
+        if kind == "monday" and not (isinstance(spec, dict) and (spec.get("workspace_ids") or spec.get("board_ids"))):
+            raise WorkspaceError(where + "links.monday needs 'workspace_ids' or 'board_ids'")
     for t in data.get("email_templates") or []:
         if not all(t.get(k) for k in ("id", "name", "subject", "body")):
             raise WorkspaceError(where + "every email template needs 'id', 'name', 'subject' and 'body'")

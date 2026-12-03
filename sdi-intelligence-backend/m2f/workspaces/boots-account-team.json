@@ -131,6 +131,15 @@
       "role": "PM"
     }
   ],
+  "links": {
+    "monday": {
+      "account": "wearesdipm",
+      "workspace_ids": [
+        6349011
+      ],
+      "token_env": "M2F_MONDAY_TOKEN"
+    }
+  },
   "modules": [
     "dashboard",
     "review",
