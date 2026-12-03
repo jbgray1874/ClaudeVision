@@ -7334,3 +7334,19 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - reservations kept in Live Orders (not a dummy WO in Sage);
   - capacity charts for Metal and Joinery, live, with editable available hours and contingency.
   - Asked for her two spreadsheets as attachments and a 30-minute session.
+
+### 3 Dec – Commercial Invoices (REP-27, SCRUM-366): where it stands after Lee's testing
+
+- **Lee (2 Dec 11:23):** "All tested prior to this email and works as should." His answers (2 Dec 11:18) were actioned the same day (see 2 Dec 11:30):
+  - carriage never pulled through;
+  - an electronic signature from "Raised by";
+  - invoice number as Logistics types it;
+  - footer and statement box as set up (the per-customer statement / bank details box is the free-text box);
+  - one customer per invoice.
+  - A reply covering all of it was drafted on 2 Dec. **Check it was sent.**
+- **Still open:**
+  - Lee to confirm the forwarder / clearance agents accept the typed electronic signature;
+  - **country of origin**: where X3 keeps it (SCRUM-374, Acuity);
+  - **commodity codes and origin from Access** into X3: ZSDIITM columns, December master data (in the Ethan email);
+  - the guide (Commercial_Invoices_how_to) still says carriage "starts unticked". Re-take screenshot 3 and fix the text at its next rebuild.
+- From go-live the screen reads live X3. Until then Lee keeps using Access.
