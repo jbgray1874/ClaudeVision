@@ -103,7 +103,7 @@ an old file. Read section 1 before every run.
 - CAP500;
 - the control-account balances (the trial balance can't be built from Access yet).
 
-**3 Dec: the five files (BICY, BISY, POH, SOHPJ, MFG) were SENT to Ethan (cc Marc, Jim), with every exclusion explained.** **Waiting on Ethan for the load day:** POH and SOHPJ are regenerated that morning (overdue dates → load day); December must be open in SDI Mig. Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
+**3 Dec: the five files (BICY, BISY, POH, SOHPJ, MFG) were SENT to Ethan (cc Marc, Jim), with every exclusion explained.** **Ethan loads on 3 Dec:** the 04/12 replacement date is still ahead, so all five stand as sent. December must be open in SDI Mig. Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
 
 **Still needed by SDI:**
 - the X3 location list, for the stock file only;
@@ -7301,3 +7301,8 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - 3 customers and 7 suppliers opened since 18 Nov have no Sage code.
   - Claire's outstanding asks from the 3 Dec morning email are unchanged.
   - **Send Finance the reconciliation after the load,** with these points in it.
+- **3 Dec – Ethan loads today (James).** The files' replacement date for overdue orders is 04/12/2026, which is still in the future today, so **POH and SOHPJ stand as sent**. No regeneration unless the load slips past 3 Dec.
+- **After the load:**
+  - Ethan's import logs: every rejected row is explained and fixed at source;
+  - Sage's aged debtors / creditors (reference date 2 Dec) reconciled against the loaded BICY / BISY and the 2 Dec extract;
+  - then the walk to Finance's 3 Dec reports (timing).
