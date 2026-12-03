@@ -95,7 +95,7 @@ an old file. Read section 1 before every run.
 - the stock date;
 - reports with reference date = extract date, the TB, the stock valuation and the import logs.
 
-**Finance (Claire, 3 Dec email):**
+**Finance (Claire, 3 Dec email). A short update on the cut-off and gaps is held until the load (James: leave Claire out of it for now):**
 - confirm the 40 differing accounting codes, choose the 4 merged accounts, code the 20 missing;
 - FR / ES VAT and SIRET, and IBANs;
 - the left-out accounts, and the 18 staff expense accounts going in as suppliers;
@@ -7293,3 +7293,11 @@ These are previews: products were matched by the V7 code rule, not the build's f
     ```
 
     Then send only the new YA004POH and YA004SOHPJ.
+- **3 Dec – Claire update NOT sent (James: "we leave Claire out of it for now").** A short update was drafted and is held until the load. It covers:
+  - the cut-off is 2 Dec 18:51;
+  - the 3 Dec 10:41 reports are a later moment, so differences are classed as timing;
+  - stock isn't in this load;
+  - the 18 Nov accounts' items aren't in this load (~£56k suppliers, ~£88k customers);
+  - 3 customers and 7 suppliers opened since 18 Nov have no Sage code.
+  - Claire's outstanding asks from the 3 Dec morning email are unchanged.
+  - **Send Finance the reconciliation after the load,** with these points in it.
