@@ -7041,3 +7041,6 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - **Fixed:** the view takes one part-master row per part (OUTER APPLY TOP 1).
   - The stock valuation script now lists lots straight from the lot table (LOTS grid), so its two tabs always agree.
   - **Check on the sign-off extract** (after hours): the SMR lot count must equal STOCKVAL's.
+- **3 Dec: the three reports were SENT to Claire** (James). Next steps:
+  - When her Access reports come back, run `compare_access_reports.py` for debtors and creditors. Every difference is classed as timing, client or population, and the walk must tie to 0.00.
+  - Before the sign-off extract: pull, robocopy and re-run script 2 (`views_v2.sql`: the credit-note and stock fixes), then script 5.
