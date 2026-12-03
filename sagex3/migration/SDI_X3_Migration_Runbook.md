@@ -713,8 +713,8 @@ the same.
 - A ship date before its order date is an Access typo (e.g. ordered 19 Aug 2026, ship 20 Jun
   2025). It takes the requested delivery date.
 - Order dates are never changed.
-- Credits sitting on orders (negative prices, £93,241.98 in the 22 Oct extract, largest an
-  M&S monthly credit of £75,023.49) are held back. They need raising as credit notes.
+- Credits sitting on orders (negative prices, £93,241.98 in the 22 Oct extract, largest a
+  customer's monthly credit of £75,023.49) are held back. They need raising as credit notes.
 - Multi-drop orders: Access has no delivery address on the order or the line, and the store
   allocation isn't recorded on the order. Still to find.
 
@@ -6816,3 +6816,28 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
     - H65 has a part code but no quantity;
     - 167 operations is more than X3's 150 per route. One route for the whole job can't hold them, which points to each made part having its own route.
 - Single-part estimates in any layout length now read whole.
+
+### 3 Dec – Selina: two "deferred" sales orders with negative lines (10017141, 10017198); projects (Jim)
+
+**Selina:** "a couple of deferred sales orders in Access SC … negative value lines and this is not something Sage allows. Is it possible for you to migrate one standalone order … 10017141 and the other one is 10017198".
+
+- **What the migration does today (`vw_SOH_V2`, `populate_guides.py`):**
+  - It takes a line only if it has something outstanding, has status blank, B or H, and has a part and a customer with a Sage account.
+  - **If "deferred" is another status, the order isn't migrated at all.**
+  - A **negative quantity** isn't outstanding, so the view drops it without a word.
+  - A **negative price** is held back ("a credit on an order, which X3 needs as a credit note") and listed on the Held back tab. It was 4 SO lines and 1 PO line in Run 4; "SDI to decide" is still open.
+- **`sql/check_orders_for_selina.sql` (new, read-only; tonight after `views_v2.sql`):** for the listed orders it gives three grids:
+  - LINES: every Access line, with what the migration does with it and why;
+  - VIEW: exactly what goes into YA004SOHPJ;
+  - ALL: every column, to see how Access marks "deferred" rather than guess it.
+- **Then:** the two orders are built through the same chain as tonight's run (the SOH grid narrowed to these orders), giving a standalone YA004SOHPJ for them plus a one-page "Access line → Sage" for Selina.
+  - Either James imports it by hand into **We are SDI** (Usage → Imports, YA004SOHPJ), or Selina sees the orders in SDI Mig after Acuity's reload.
+- **Ways to carry a negative line (for Selina / Finance to choose):**
+  1. leave it off the order and raise a credit note when invoicing;
+  2. take it off the price of another line on the same order;
+  3. a separate deferral item agreed with Finance.
+
+**Projects (Jim Hildreth / Selina, 3 Dec):**
+- Jim: a project code could be held on every product, and the SO line would inherit it.
+- The reply on the thread prefers a **"default" project code** for these (standard) orders, checked and updated every time an order is entered, because inheriting from the product leaves more room for human error. To talk through at the projects session.
+- This fits the migrated open orders carrying one default project (P00003, Ethan question 6).
