@@ -6945,3 +6945,33 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
   - **Still worth one Access-screen print** of the aged debtors and creditors at the same moment, by James or Finance:
     - debtors: the SQL matched Access's report on 4 Nov, with every difference explained;
     - creditors: the £859k "timing" was never proven. One matching print proves the SQL is Access's report.
+
+### 3 Dec – What can't be extracted or loaded in this reload (from the 2 Dec extract vs SDI Mig's lists)
+
+These are previews: products were matched by the V7 code rule, not the build's full code map. The dry-run build gives the exact figures.
+- **Products SDI Mig lacks:**
+  - SO lines 58 (~£623k);
+  - PO lines 69 (~£416k);
+  - stock lots 24 (~£51k);
+  - works orders 15.
+  - Held back and listed. They are new or changed products since October, for December's master data, unless Ethan adds them first.
+- **PHANT products** (no S copies in SDI Mig):
+  - **works orders 427 of 686**;
+  - SO lines 102 (~£324k);
+  - stock lots 205 (~£40k).
+  - Held back with `--hold-phant`. The works orders are the big one. Ask Ethan whether the S copies can be loaded before this reload.
+- **Order lines with a negative price:** SO 21 lines, PO 1 line. Held back: X3 needs a credit note. **Much larger in value than Run 4's 4 lines.** The value is kept out of this file (credits / rebates are finance only). Finance and Selina to decide.
+  - **Selina's two orders are in the extract** (status blank, so "deferred" isn't an Access status):
+    - 10017141: 19 lines, one negative (CUST-BOP);
+    - 10017198: 2 lines, CUST-DESIGN negative and DESIGN positive, of the same amount.
+  - The negative lines are held back and the rest load. `check_orders_for_selina.sql` isn't needed.
+- **Accounts:**
+  - the 18 Nov accounts, if SDI Mig doesn't get them;
+  - those left out on purpose;
+  - the Spanish supplier PLS500.
+- **Not in Access, or not in any of the six files:**
+  - the trial balance (table names not yet known);
+  - delivery addresses on orders (Access has none on the order or line; multi-drop not recorded);
+  - work in progress on open works orders (stays in the GL);
+  - delivered / received but not invoiced (Finance accruals);
+  - works order history (operations done, Access WO number, SO link, made to date: Q6–Q9 open).
