@@ -1793,7 +1793,7 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list. 3 Dec: Claire's points re-checked. Gaps: the 32 new customers from 18 Nov (7 with open items ~£98k, incl. the late-October invoices) aren't in SDI Mig - ask Ethan to load them first; the 18 expense accounts with open claims go in as suppliers (not 'stay out'). 3 Dec: 2 Dec extract run but script 1 had removed the 18 Nov accounts (fixed: insert-only; add script 1b). It's the dry run; re-extract with Finance's reports at the same moment.",
+   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list. 3 Dec: Claire's points re-checked. Gaps: the 32 new customers from 18 Nov (7 with open items ~£98k, incl. the late-October invoices) aren't in SDI Mig - ask Ethan to load them first; the 18 expense accounts with open claims go in as suppliers (not 'stay out'). 3 Dec: 2 Dec extract run but script 1 had removed the 18 Nov accounts (fixed: insert-only; add script 1b). It's the dry run; re-extract with Finance's reports at the same moment. 3 Dec: five transaction files SENT to Ethan (cut-off 2 Dec 18:51; BISY 2,066, BICY 843, POH 849, SOHPJ 3,649, MFG 214; every exclusion explained). Stock (SMR) on standby for Ethan's answers on locations, date, cost, PHANT, FGSL.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-03",

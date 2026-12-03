@@ -103,7 +103,7 @@ an old file. Read section 1 before every run.
 - CAP500;
 - the control-account balances (the trial balance can't be built from Access yet).
 
-**3 Dec late afternoon: the five files (BICY, BISY, POH, SOHPJ, MFG) are ready and go now.** Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
+**3 Dec: the five files (BICY, BISY, POH, SOHPJ, MFG) were SENT to Ethan (cc Marc, Jim), with every exclusion explained.** Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
 
 **Still needed by SDI:**
 - the X3 location list, for the stock file only;
@@ -7246,3 +7246,32 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - stock held back, with the questions it waits on: the location list, the stock date, cost vs standard, PHANT stock, the FGSL question;
   - SDI on standby to build YA004SMR from the same cut-off once answered.
   - It doesn't give the value of the negative order lines (finance only) and doesn't say SDI Mig's contents were read.
+
+### 3 Dec – SENT to Ethan (cc Marc, Jim): the five transaction files, cut-off 2 Dec 18:51; stock on standby
+
+- **Sent by James:**
+  - YA004BISY (2,066), YA004BICY (843), YA004POH (849 / 68 held), YA004SOHPJ (3,649 / 180 held), YA004MFG (214 / 472 held);
+  - each as a spreadsheet (Held back and Re-dated tabs) and a .txt load file, with RUN_SUMMARY.md.
+- **The email:**
+  - **Before loading:** reset SDI Mig; set the accounting codes. Load order BISY, BICY, POH, SOHPJ, MFG.
+  - **Every exclusion and why:**
+    - PHANT parts;
+    - products set up since October;
+    - negative-value order lines (count only);
+    - works orders with nothing left to make, or with no BOM / route on code 10.
+  - **The 18 Nov accounts:** a separate file once they're in SDI Mig.
+  - **Stock held back on five questions:**
+    - the location list;
+    - the stock date;
+    - lot cost vs standard cost;
+    - PHANT stock (205 lots);
+    - FGSL.
+    - SDI is on standby to build YA004SMR from the same cut-off.
+  - **After the load:** aged reports with the reference date 2 Dec, and the import logs.
+- **Where the files are:** `scratchpad/runs/2026-12-02/out/` (run folder `runs/2026-12-02`: `extract/` the SQL outputs, `ref/` bins and SDI Mig lists, `out/` the files and RUN_SUMMARY.md, `work/chain.log`).
+  - Private (names): kept out of git. James has them from the chat.
+- **Next:**
+  - Ethan's answers: reset done, codes set, stock questions, PHANT, the 116 products, the 32 / 35 accounts;
+  - then the load;
+  - then Sage's aged reports, reconciled with `compare_access_reports.py` and the 2 Dec extract;
+  - build SMR when the stock answers are in.
