@@ -7015,3 +7015,29 @@ These are previews: products were matched by the V7 code rule, not the build's f
     - identical copies (821 / 2,691 items) give 0 differences and a check of 0.00;
     - a changed copy (one account dropped, items cleared, part paid, moved, new, plus an account on one side only) has every item classed correctly and the walk ties to 0.00.
   - **Stock valuation:** Finance's Access stock valuation layout hasn't been seen yet. It will be compared by part (and lot) once one arrives.
+
+### 3 Dec, 10:41 – Finance's three reports from Access; two bugs found and fixed (credit notes loading as invoices; stock lots)
+
+- **The three reports** (James ran `access_aged_debtors / _creditors / access_stock_valuation.sql` at 10:41–10:43; private, in `scratchpad/finance_reports_3dec/`):
+  - **Debtors:** 87 accounts, 854 items, balance **£8,437,843.26** (ages 3,614,382.14 / 2,934,451.07 / 641,955.73 / 1,379,823.43; unallocated credits 132,769.11).
+  - **Creditors:** 275 accounts, 2,105 items, balance **£5,405,109.50** (ages 1,257,461.87 / 2,038,348.45 / 1,433,291.72 / 1,251,093.44; unallocated debits 575,085.98).
+  - **Stock:** 11 warehouses, 8,329 lots: material £4,590,708.74, labour £15,669.40, **full cost £4,606,378.14**.
+  - Each workbook has a cover page (Summary) with the headline figures and notes, the account / warehouse tabs, and the detail. They print landscape at one page wide.
+- **Access holds credit-type items as positive open amounts:** payments, credit notes and credit adjustments (for suppliers, debit adjustments too). The type gives the sign; Access's own aged report shows them as credits.
+  - Today: debtors PAY 11 and CRN 3; creditors PAY 26 and CRN 3, all positive.
+  - The report now signs them as Access does. The comparison does the same.
+  - Re-tested on Claire's 4 Nov reports, fed in Access's stored sign: still to the penny.
+- **BUG (since 17 Nov): positive credit notes went into BICY / BISY as invoices.**
+  - The 17 Nov sign fix also said "CRN with UNALLOCATED > 0 → MINV", but every normal credit note is positive.
+  - In the 2 Dec extract this affected 2 customer credit notes and 4 supplier credit notes.
+  - **Fixed in `sql/views_v2.sql`** (and the older `export_new_accounts_orders_invoices.sql`):
+    - INV < 0 → MCRN;
+    - CRN or PAY < 0 → MINV (a refund or reversal);
+    - otherwise CRN → MCRN and PAY → MREC / MPAY as before.
+  - **Script 2 (`views_v2.sql`) must be run again before the sign-off extract.**
+- **Stock view:**
+  - `vw_SMR_V2` joined the part master (ASC_PMA_TBL) to each lot, so a part held twice there would load its lots twice.
+  - At 10:43 the view gave 8,335 lots (£4,608,964.29) against 8,329 (£4,606,378.14) counted straight from the lot table. Part of that may be stock booked in between, as the queries ran a moment apart in the working day.
+  - **Fixed:** the view takes one part-master row per part (OUTER APPLY TOP 1).
+  - The stock valuation script now lists lots straight from the lot table (LOTS grid), so its two tabs always agree.
+  - **Check on the sign-off extract** (after hours): the SMR lot count must equal STOCKVAL's.

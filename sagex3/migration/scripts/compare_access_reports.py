@@ -58,8 +58,11 @@ def read_ours(path, kind):
     items = []
     for r in g[grid]:
         r = r + [""] * (11 - len(r))
-        items.append({"account": r[0].strip().upper(), "name": r[2].strip(), "type": r[3].strip().upper(),
-                      "ref": _ref(r[4]), "date": r[6].strip()[:8], "balance": _num(r[10])})
+        typ = r[3].strip().upper()
+        credit = {"PAY", "CRN", "ACR"} if kind == "debtors" else {"PAY", "CRN", "ADR"}
+        amt = _num(r[10])                     # Access holds credit-type items positive; its report shows them negative
+        items.append({"account": r[0].strip().upper(), "name": r[2].strip(), "type": typ,
+                      "ref": _ref(r[4]), "date": r[6].strip()[:8], "balance": -amt if typ in credit else amt})
     return items, asat
 
 

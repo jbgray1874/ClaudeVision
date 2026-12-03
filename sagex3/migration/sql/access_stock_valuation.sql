@@ -27,4 +27,16 @@ WHERE l.LOT_PHYSICAL > 0
 GROUP BY LTRIM(RTRIM(ISNULL(l.LOT_WH, '')))
 ORDER BY warehouse;
 
-SELECT 'SMR' AS grid, * FROM migration.vw_SMR_V2;
+-- Every lot with stock, straight from the lot table (as the warehouse totals above), so the two always agree
+SELECT 'LOTS' AS grid, LTRIM(RTRIM(l.LOT_PART_ONLY)) AS part, LTRIM(RTRIM(ISNULL(l.LOT_WH, ''))) AS warehouse,
+       LTRIM(RTRIM(ISNULL(l.LOT_BIN_ONLY, ''))) AS bin, CAST(l.LOT_NUM AS varchar(20)) AS lot_no,
+       CAST(l.LOT_SUB AS varchar(20)) AS lot_sub, CAST(l.LOT_PHYSICAL AS decimal(18, 5)) AS quantity,
+       CAST(ISNULL(l.LOT_COST_EACH, 0) + ISNULL(l.LOT_LAB_COST_EACH, 0) + ISNULL(l.LOT_OHD_COST_EA, 0)
+          + ISNULL(l.LOT_OTHER_COST_EA, 0) AS decimal(18, 5)) AS unit_cost_full,
+       CAST(l.LOT_PHYSICAL * ISNULL(l.LOT_COST_EACH, 0) AS decimal(18, 2)) AS material,
+       CAST(l.LOT_PHYSICAL * (ISNULL(l.LOT_COST_EACH, 0) + ISNULL(l.LOT_LAB_COST_EACH, 0) + ISNULL(l.LOT_OHD_COST_EA, 0)
+          + ISNULL(l.LOT_OTHER_COST_EA, 0)) AS decimal(18, 2)) AS full_cost,
+       LEFT(LTRIM(RTRIM(ISNULL(l.LOT_SUPP_REF, ''))), 20) AS supplier_lot_ref
+FROM dbo.ASC_LOT_TBL l
+WHERE l.LOT_PHYSICAL > 0
+ORDER BY part, warehouse, lot_no;

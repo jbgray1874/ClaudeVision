@@ -325,7 +325,7 @@ SELECT
     -- credit notes as INV with a negative amount (2 on the 4 Nov extract). As MINV with ABS() they
     -- loaded as invoices and overstated the ledger. INV < 0 is a credit note; CRN > 0 is a debit.
     CASE WHEN LTRIM(RTRIM(s.ST_TRANTYPE)) = 'INV' AND s.ST_UNALLOCATED < 0 THEN 'MCRN'
-         WHEN LTRIM(RTRIM(s.ST_TRANTYPE)) = 'CRN' AND s.ST_UNALLOCATED > 0 THEN 'MINV'
+         WHEN LTRIM(RTRIM(s.ST_TRANTYPE)) IN ('CRN', 'PAY') AND s.ST_UNALLOCATED < 0 THEN 'MINV'   -- 3 Dec: credits are held positive
          ELSE CASE LTRIM(RTRIM(s.ST_TRANTYPE))
          WHEN 'INV' THEN 'MINV'
          WHEN 'CRN' THEN 'MCRN'
@@ -396,7 +396,7 @@ SELECT
     -- credit notes as INV with a negative amount (2 on the 4 Nov extract). As MINV with ABS() they
     -- loaded as invoices and overstated the ledger. INV < 0 is a credit note; CRN > 0 is a debit.
     CASE WHEN LTRIM(RTRIM(s.PT_TRANTYPE)) = 'INV' AND s.PT_UNALLOCATED < 0 THEN 'MCRN'
-         WHEN LTRIM(RTRIM(s.PT_TRANTYPE)) = 'CRN' AND s.PT_UNALLOCATED > 0 THEN 'MINV'
+         WHEN LTRIM(RTRIM(s.PT_TRANTYPE)) IN ('CRN', 'PAY') AND s.PT_UNALLOCATED < 0 THEN 'MINV'   -- 3 Dec: credits are held positive
          ELSE CASE LTRIM(RTRIM(s.PT_TRANTYPE))
          WHEN 'INV' THEN 'MINV'
          WHEN 'CRN' THEN 'MCRN'
