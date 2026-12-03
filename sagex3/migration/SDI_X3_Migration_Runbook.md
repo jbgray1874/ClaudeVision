@@ -7241,3 +7241,8 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - **Reconciliation:**
     - orders aren't ledger balances, so none of this changes debtors, creditors or stock. BICY / BISY hold nothing back;
     - the order book reconciles with every held line named and valued.
+- **Email to Ethan with the five files drafted** (3 Dec):
+  - every exclusion and why: PHANT parts, products set up since October, negative-value lines, works orders with nothing left to make or no BOM / route;
+  - stock held back, with the questions it waits on: the location list, the stock date, cost vs standard, PHANT stock, the FGSL question;
+  - SDI on standby to build YA004SMR from the same cut-off once answered.
+  - It doesn't give the value of the negative order lines (finance only) and doesn't say SDI Mig's contents were read.
