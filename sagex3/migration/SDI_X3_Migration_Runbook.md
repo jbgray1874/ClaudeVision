@@ -7001,3 +7001,17 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - Not set up: 116 products;
   - PHANT parts: 469, with their S copy where there is one.
   - Each list shows the WO / SO / PO / stock lines and values on each part. From the 2 Dec trial extract.
+- **Finance's reports aren't at the same moment as ours (James, 3 Dec: "account for any timing differences / client differences or other population differences"). `scripts/compare_access_reports.py` (new)** matches Finance's Access aged report (saved to Excel) against ours, item by item: account + type + reference + date, with repeated references paired by amount. Every difference goes into one group:
+  - **Timing:** new since the earlier report / cleared since the earlier report / amount changed (part paid or allocated);
+  - **Client:** the same item on a different account;
+  - **Population:** a whole account on one report only (a filter on Access's report, or nothing open on one side).
+  - It writes `Compare_<kind>_<date>.xlsx` with four tabs:
+    - Read me, which includes Finance's report filters;
+    - Walk: Finance's total → each group → our total, with a check line that must be 0.00;
+    - By account;
+    - Differences.
+  - `--finance-time` says which report came later (default: ours).
+  - **Tested on Claire's 4 Nov reports:**
+    - identical copies (821 / 2,691 items) give 0 differences and a check of 0.00;
+    - a changed copy (one account dropped, items cleared, part paid, moved, new, plus an account on one side only) has every item classed correctly and the walk ties to 0.00.
+  - **Stock valuation:** Finance's Access stock valuation layout hasn't been seen yet. It will be compared by part (and lot) once one arrives.
