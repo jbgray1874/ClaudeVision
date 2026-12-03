@@ -7306,3 +7306,27 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - Ethan's import logs: every rejected row is explained and fixed at source;
   - Sage's aged debtors / creditors (reference date 2 Dec) reconciled against the loaded BICY / BISY and the 2 Dec extract;
   - then the walk to Finance's 3 Dec reports (timing).
+
+### 3 Dec – Rachael (Live Orders): reserved capacity, capacity charts on the Overview, available hours she can change
+
+- **Rachael, 11:58:**
+  - Production "reserve" capacity on the plan for upcoming jobs, so everyone sees what's pencilled in. Simon and Rachael had thought of a "reserved capacity" works order with notes.
+  - She asked for her **capacity charts** (metal and joinery; none for acrylics) on the Overview. They'd be **live from Live Orders**, with **available hours she can change** (holidays, sickness, breakdowns) and the **contingency hours** on bench and welding.
+  - She'd like a proper conversation.
+- **What exists:**
+  - the Overview's "Hours still to do, by week and shop" (route hours on open WOs by due week; overdue counts this week);
+  - the workbook's Work-centre load tab (hours per X3 work centre per week).
+  - X3 WO operation lines (`wo_operations`: expected work centre, set-up / run time, completed quantity) are in the API data sets, so the load can use each WO's own open operations.
+- **Missing:**
+  - capacity (available hours per shop / work centre per week, editable);
+  - reservations.
+- **Advice:** no dummy WO in Sage. It would be read as real work and real material demand (PO Suggestions, WO Suggestions, MRP, WIP), and needs a product with BOM / route. Reservations should be kept by the portal like the notes: job, customer, shop / work centre, hours, week, who, notes. They show as a separate "pencilled in" band on the capacity chart until the real WO exists.
+- **Proposed:**
+  - a Capacity view with load vs capacity per week for Metal and Joinery (and Acrylics when wanted);
+  - stacked bars of hours to do plus reservations, with an available-hours line;
+  - an editable available-hours table (standard week plus exceptions);
+  - contingency on bench and welding.
+- **Needed:**
+  - her two spreadsheets (the SharePoint links need her sign-in), to match the layout;
+  - a 30-minute session on how the hours and contingency are worked out today.
+- Reply drafted (3 Dec).
