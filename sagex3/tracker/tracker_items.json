@@ -1793,10 +1793,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list.",
+   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list. 3 Dec: Claire's points re-checked. Gaps: the 32 new customers from 18 Nov (7 with open items ~£98k, incl. the late-October invoices) aren't in SDI Mig - ask Ethan to load them first; the 18 expense accounts with open claims go in as suppliers (not 'stay out').",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-02",
+   "jira_updated": "2026-12-03",
    "sdi_only": false
   },
   {

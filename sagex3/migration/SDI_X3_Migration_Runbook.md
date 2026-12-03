@@ -6871,3 +6871,32 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
     - recording an agreed action;
     - a project's invoices and deliveries.
   - Excel, and the 📖 User guide button, with `Prototype_Orders_how_to.pdf` attached.
+
+### 3 Dec – Claire's sign-off files and emails (12–17 Nov) checked again against this reload: two gaps
+
+- **Files:** all five uploads are byte-for-byte the files already read on 2 Dec (`Finance_Customer_Accounting_Codes`, `YBALAGEHIST_18` debtors, `YBALAGEHIST_19` creditors, and our own 17 Nov workbook twice). Nothing new in them.
+- **Covered by the drafted Ethan / Claire emails or the build:**
+  - "assigned" = invoice discounting, and column T (ACCCOD: the 40 differing, the 4 merged, the 20 missing);
+  - credits (the sign fix: negative invoices load as credit notes; payments on account);
+  - running the Access reports at the same moment as the extract;
+  - Sage summary-by-account reports;
+  - the six address-failed customers (now in SDI Mig);
+  - the FR / ES suppliers (PLS500 not in SDI Mig);
+  - the creditor item dated 2 Nov (after the accounting date: the accounting date is now the extract date);
+  - CAP500;
+  - document numbers (1 Dec).
+- **GAP 1: the new accounts from 18 Nov aren't in SDI Mig.**
+  - The five late-October invoices (AFB01's is the one Claire asked about) were missing because their accounts had no Sage code. That was fixed in our cross-reference on 18 Nov (`add_new_accounts_2026-11-18.sql`), so they're in the extract.
+  - But their Sage customers (ALF100, MUN100, TOP103, BRI101, KOM100, INN102, LMB100, …) are Run 5 accounts. **SDI Mig holds 303 customers, the pre-Run 5 count (Run 5: 335). None of those 7 is there.** In a transactions-only reload, their items are held back again:
+    - 7 customers with open items, £97,961.53 at 18 Nov;
+    - 15 customers with open SO lines only.
+  - Suppliers: SDI Mig has 736 (Run 5's file 741). Most new codes are there; CON505 isn't. The build lists any that are missing.
+  - **Ask Ethan** whether the 32 new customers (YA004BPC / BPCDL) and the 35 new suppliers are in SDI Mig, and if not, to load them before the ledgers, with the accounting-code update. **Tell Claire** that otherwise they're listed as held back.
+- **GAP 2: employee expense accounts.**
+  - The 2 Dec assumptions and the Claire draft say "72 employee-expense accounts stay out". That's out of date.
+  - On 18 Nov the **18 with open claims (~£4.4k)** were added as suppliers so creditors reconcile 100% (Claire to confirm). Only the **56 with nothing open** stay out.
+  - Claire's point 5 is corrected.
+- **Also for Ethan:**
+  - YBALAGEHIST's reference date to be the extract date. On 12 Nov it was 31 Oct against a 4 Nov extract, which caused most of the timing confusion.
+  - The import log for any rejected row.
+- **Minor:** Claire's copy of the workbook is the draft wording "all 20 payments on account". It's 18 of 20 (the other 2, £5,069.40, were entered after the extract). The totals are unchanged.
