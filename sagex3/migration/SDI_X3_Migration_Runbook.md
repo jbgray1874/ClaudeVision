@@ -76,6 +76,10 @@ an old file. Read section 1 before every run.
 - The S copies cover only 64 of the 368 PHANT parts with open works orders (question to Ethan).
 - Negative-value order lines are held back as credits: 21 SO lines and 1 PO line (value is finance only).
 
+**Cut-off: 2 Dec 18:51:37 (James).** Build from that extract with `--fix-credit-notes`. Known differences from it:
+- the 18 Nov suppliers' 27 items (~£56k) and customers' 6 items (~£88k) aren't in it;
+- accounts opened since 18 Nov have no Sage code (3 customers ~£10.7k, 7 suppliers ~£1.6k).
+
 **Fixed on 3 Dec (would have spoiled the run):**
 1. Script 1's DELETE removed the 18 Nov accounts. It is now insert-only, with 1b added.
 2. Credit notes were loading as invoices (the 17 Nov "CRN > 0" rule). Fixed in `views_v2.sql`.
@@ -7177,3 +7181,21 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - **The pull must be taken BEFORE Ethan resets SDI Mig**, or its stock (and the locations in use) is gone.
   - Tested with made-up locations: the stock file built (8,135 lots; 205 held back as PHANT, 23 as products not in SDI Mig).
   - Marc's full list replaces this when it comes.
+
+### 3 Dec, afternoon – The cut-off stays at 2 Dec 18:51 (James); what that means
+
+- **James:** last night's extract (2 Dec 18:51:37) *is* the cut-off. The outputs re-uploaded this afternoon are byte-for-byte last night's.
+- **The three problems found today, against that extract:**
+  1. **Credit notes typed as invoices:** put right in the build. `run_transactions.py --fix-credit-notes` re-types each row whose Access type is CRN (MINV ↔ MCRN). On the 2 Dec extract: **6 re-typed (2 customer, 4 supplier)**. No re-run needed.
+  2. **The 18 Nov accounts' items aren't in the extract** (script 1 had removed their codes). Sized from the 3 Dec 10:41 reports:
+     - **suppliers:** 15 accounts, 27 items, ~£56,296. 31 of the 35 suppliers are in SDI Mig, so these would otherwise load;
+     - **customers:** 5 accounts, 6 items, ~£87,927. None of the 32 is in SDI Mig, so they would be held back anyway.
+     - Listed as a known difference unless a top-up or re-extract is agreed.
+  3. **Possible doubled stock lots** (part-master join): can't be checked from that extract. At most a handful of lots; it shows in the stock reconciliation.
+- **New: accounts opened since 18 Nov, with no Sage code at all** (3 Dec 10:41):
+  - customers EUL03, KUL02, TIE20: 3 items, ~£10,707;
+  - suppliers CBE01, DJE01, DWE02, LIA01, LTE01, MAL01, TTE01: 7 items, ~£1,574 (probably staff expense claims).
+  - These need Sage codes and adding to Sage, like the 18 Nov ones.
+- **Build from the 2 Dec extract:** `run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant --fix-credit-notes`.
+  - Add `--without-stock` until SDI Mig's stock locations (`stock.csv`) or Marc's list are in `<run>/ref` (`ref/x3/stock.csv`).
+- **Finance reports:** Claire's and ours (3 Dec 10:41) are a later moment than the cut-off. The comparison classes the differences as timing.

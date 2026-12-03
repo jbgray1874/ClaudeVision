@@ -373,6 +373,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("run_dir")
     ap.add_argument("--stock-date", default="20261031", help="SMR Posted Date (Run 3: 20261031; go-live 20261231)")
+    ap.add_argument("--fix-credit-notes", action="store_true",
+                    help="the extract was made with the views before 3 Dec: put credit notes' type right (MCRN, not MINV)")
     ap.add_argument("--without-stock", action="store_true",
                     help="build the other five files when Marc's X3 location list isn't here yet: YA004SMR is not built "
                          "(its bins can't be mapped) and the run summary says so. Re-run with the list for stock (3 Dec)")
@@ -425,6 +427,18 @@ def main():
                 raise SystemExit(f"{k}: rows of {dict(widths)} columns, the chain expects {n} - has the view changed?")
         # the views add reference columns (Access codes, document type) after the template's columns:
         # the chain takes the first n, as it did with the 27 Oct new-accounts export (checked 4 Nov)
+        if a.fix_credit_notes:
+            # 3 Dec: an extract made with the views before 3 Dec typed credit notes the wrong way round (the 17 Nov
+            # rule "CRN > 0 -> MINV"; Access holds credit notes positive). Each row still carries Access's own type
+            # (BICX column 25, BISX column 26 of the grid), so the type is put right here: a CRN typed MINV was a
+            # normal credit note (MCRN); a CRN typed MCRN was a negative one, i.e. a debit (MINV).
+            swapped = 0
+            for k, col in (("BICX", 24), ("BISX", 25)):
+                for r in g.get(k, []):
+                    if len(r) > col and r[col].strip().upper() == "CRN" and r[0] in ("MINV", "MCRN"):
+                        r[0] = "MCRN" if r[0] == "MINV" else "MINV"
+                        swapped += 1
+            summary.append(f"Credit notes re-typed (--fix-credit-notes, extract made with the pre-3 Dec views): {swapped}")
         blocks = [["X\t0"]] * 6 + [["\t".join(r[:n]) for r in g[k]] for k, n in GRIDS]
         n_accounts = {r[0]: r[1] for r in g["CHECK"]}
         if n_accounts.get("new customer accounts in the cross-reference") == "0":
