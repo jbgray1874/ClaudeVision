@@ -1,7 +1,9 @@
 # SDI Displays – Access SupplyChain to Sage X3: migration runbook
 
-Last updated 11 November 2026 (Run 4 results, SDI actions due Fri 13 Nov; integrations register; section 20 lists everything beyond the migration). Go-live run 31 Dec 2026; go-live 4 January 2027.
-**Start with section 19:** the current files, what was found on 4 Nov, and the open decisions.
+Last updated 3 December 2026. Go-live run 31 Dec 2026; go-live 4 January 2027.
+**Start with section 0 below:** where the SDI Mig sign-off reload stands today, the scripts, the reconciliation and
+what's open. The dated entries at the end of this file are the running log and are written at every change (James,
+3 Dec: "ensure that the .md file is up to date and being constantly written to").
 
 This is the record of how the migration files are built and every rule behind them, so each
 rerun between now and go-live starts from fresh Access data and the agreed rules, never from
@@ -11,6 +13,94 @@ an old file. Read section 1 before every run.
 - Target: Sage X3, UAT at `sdi-displays-trn.uk.sagex3.com`
 - Partner: Acuity24. Marc Davies (X3 consultant) and Ethan Davies (templates, import logs)
 - SDI: James Gray (AI and Systems Controller) builds and loads the files
+
+---
+
+## 0. Where it stands – 3 December 2026 (kept current; the running log is at the end of the file)
+
+**The sign-off reload into SDI Mig.**
+- **Scope (Acuity):** transactions only. Six files:
+  - YA004BICY (sales ledger);
+  - YA004BISY (purchase ledger);
+  - YA004POH (purchase orders);
+  - YA004SOHPJ (sales orders);
+  - YA004MFG (works orders);
+  - YA004SMR (opening stock).
+  - No customer, supplier, product or BOM changes. New master data is December's exercise.
+- **Aim:** debtors, creditors and stock reconcile to the penny, from Access to the files to Sage, with every difference named.
+- **We have the data under control:** every figure can be produced from Access at a given moment and walked to Sage.
+
+**Scripts, in run order** (SSMS on SDILive, Results To File):
+
+| # | Script | Changes | When |
+|---|---|---|---|
+| 1 | `sql/add_new_accounts_to_xref.sql` | `migration.*` only, **insert-only since 3 Dec** | before |
+| 1b | `sql/add_new_accounts_2026-11-18.sql` | `migration.*` only, insert-only (the 32 / 35 accounts of 18 Nov) | before |
+| 2 | `sql/views_v2.sql` | `migration.*` views. **Re-run after 3 Dec**: credit-note and stock fixes | before |
+| 3 | `rebuild/sql/extract_products.sql` | read-only | before |
+| 4 | `rebuild/sql/extract_routes.sql` | read-only | before |
+| 5 | `rebuild/sql/extract_transactions.sql` | read-only. Grids: CHECK, DROPPED, AGEDDR, AGEDCR, STOCKVAL, NLTABLES, TOTALS, SOH, POH, SMR, BICX, BISX, WOR | **the sign-off moment, after close of business** |
+| 6 | `sql/bins_and_delivery.sql` | read-only | straight after 5 |
+
+- **Checks on script 5's output:**
+  - "new accounts" reads 118 / 118;
+  - the dropped counts hold only the accounts left out on purpose (the DROPPED grid lists each);
+  - the SMR lot count equals STOCKVAL's.
+- **Finance's three reports on their own:** `sql/access_aged_debtors.sql`, `access_aged_creditors.sql` and `access_stock_valuation.sql` (or all three in `access_finance_reports.sql`). All read-only.
+
+**Build and reconcile:**
+1. `rebuild/run.py <run>` builds products, BOMs and routes, for the code map only. These are not loaded.
+2. `scripts/run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant` builds the six files. It needs Marc's X3 location list in `<run>/ref`.
+3. `scripts/access_finance_reports.py <output(s)>` turns the outputs into Finance's three reports, in Access's layout, with a cover page.
+   - The ageing matches Access: 0–29 / 30–59 / 60–89 / 90+ days.
+   - Credit-type items are held positive in Access and shown as credits.
+   - Proven to the penny on Claire's 4 Nov reports.
+4. `scripts/compare_access_reports.py --ours <ours> --access <Finance's xlsx>` compares item by item. Every difference is classed as Timing / Client / Population, and the walk must tie to 0.00.
+
+**Figures at 3 Dec 10:41–10:43** (sent to Claire):
+- Debtors: 87 accounts, 854 items, £8,437,843.26.
+- Creditors: 275 accounts, 2,105 items, £5,405,109.50.
+- Stock: 8,329 lots, £4,606,378.14 full cost (material £4,590,708.74).
+
+**What won't load unless set up first** (preview from the 2 Dec trial extract vs SDI Mig's own lists):
+
+| What | Works orders | SO lines | PO lines | Stock |
+|---|---|---|---|---|
+| PHANT parts | 427 of 686 | 102 (~£324k) | 0 | 205 lots (~£40k) |
+| Products SDI Mig lacks (116) | 15 | 58 (~£623k) | 69 (~£416k) | 24 lots (~£51k) |
+| The 18 Nov accounts | – | 15 customers' orders | 4 of 35 suppliers missing (31 in) | – |
+
+- None of the 32 new customers is in SDI Mig.
+- The S copies cover only 64 of the 368 PHANT parts with open works orders (question to Ethan).
+- Negative-value order lines are held back as credits: 21 SO lines and 1 PO line (value is finance only).
+
+**Fixed on 3 Dec (would have spoiled the run):**
+1. Script 1's DELETE removed the 18 Nov accounts. It is now insert-only, with 1b added.
+2. Credit notes were loading as invoices (the 17 Nov "CRN > 0" rule). Fixed in `views_v2.sql`.
+3. The stock view could double a lot through the part-master join. Fixed with one part-master row per part.
+
+**Before the load (Acuity)** – the email to Ethan, cc Marc and Jim, 3 Dec, asks for:
+- reset SDI Mig's Run 4 transactions;
+- who loads;
+- the PHANT S copies, plus a decision on PHANT works orders;
+- the 116 products;
+- the 32 customers and the missing suppliers;
+- the accounting codes (279 of 303 from Finance's list);
+- the stock date;
+- reports with reference date = extract date, the TB, the stock valuation and the import logs.
+
+**Finance (Claire, 3 Dec email):**
+- confirm the 40 differing accounting codes, choose the 4 merged accounts, code the 20 missing;
+- FR / ES VAT and SIRET, and IBANs;
+- the left-out accounts, and the 18 staff expense accounts going in as suppliers;
+- credits held on orders;
+- CAP500;
+- the control-account balances (the trial balance can't be built from Access yet).
+
+**Still needed by SDI:**
+- Marc's X3 location list, for the SMR build and the dry run;
+- the sign-off extract (scripts 2 and 5 after close of business);
+- re-pull SDI Mig's lists after Acuity's changes.
 
 ---
 
@@ -857,6 +947,13 @@ There is no data dictionary for Access; everything below was found by querying t
 ---
 
 ## 11. Traps we hit – don't hit them again
+
+**Lessons from 3 Dec – read before every extract:**
+- **An "add" script must never delete.** `add_new_accounts_to_xref.sql` deleted every 'new account' row before re-adding its own 86 / 83. On 2 Dec that silently removed the 32 / 35 accounts of 18 Nov, and their items and orders dropped out. Every cross-reference script is now insert-only. The CHECK lines (new accounts 118 / 118; dropped counts) must be read before any build.
+- **Access holds credit-type items positive.** PAY, CRN and ACR (for suppliers, ADR) have positive open amounts; the type gives the sign. Never infer "debit" from a positive amount on a credit type. The 17 Nov rule "CRN > 0 → MINV" turned every credit note into an invoice.
+- **A join to a master table can multiply rows.** Join masters with OUTER APPLY (TOP 1) unless the key is known to be unique. Prove the count: SMR lots must equal STOCKVAL's.
+- **Prove a report against the source's own report before trusting it.** The aged reports were run against Claire's 4 Nov Access reports until every band matched (Access bands are 0–29 / 30–59 / 60–89 / 90+ despite the headings).
+- **Reports and load files come from the same moment.** A report run later can only be compared, never reconciled. Use the comparison tool and class every difference.
 
 **Working lessons (5–11 Nov) – read before every run and every e-mail:**
 - **Every date you give someone, check the weekday.** On 11 Nov a deadline went out as "Friday 14 November"; Friday was the 13th. Run `python3 -c "import datetime;print(datetime.date(2026,11,13).strftime('%A'))"` before sending.
