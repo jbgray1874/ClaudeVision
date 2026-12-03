@@ -103,7 +103,7 @@ an old file. Read section 1 before every run.
 - CAP500;
 - the control-account balances (the trial balance can't be built from Access yet).
 
-**3 Dec: the five files (BICY, BISY, POH, SOHPJ, MFG) were SENT to Ethan (cc Marc, Jim), with every exclusion explained.** Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
+**3 Dec: the five files (BICY, BISY, POH, SOHPJ, MFG) were SENT to Ethan (cc Marc, Jim), with every exclusion explained.** **Waiting on Ethan for the load day:** POH and SOHPJ are regenerated that morning (overdue dates → load day); December must be open in SDI Mig. Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
 
 **Still needed by SDI:**
 - the X3 location list, for the stock file only;
@@ -7281,3 +7281,15 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - A rebuild with a fixed later date (18 Dec) was tried and set aside. It also moves orders genuinely due 4–17 Dec (316 POH and 348 SOHPJ lines would get a wrong date). BICY, BISY and MFG were byte-identical.
   - **Rule:** POH and SOHPJ are regenerated **on the load morning** with `--required-date <load day>`, from the same 2 Dec extract; only the overdue dates change. BICY, BISY and MFG don't change.
   - Ethan has been asked for the load date. `out/` = as sent; `out_try_18Dec/` = the set-aside rebuild.
+- **3 Dec – SENT to Ethan: order dates and the load day.**
+  - The files move overdue dates to 04/12/2026; loading after the 4th would reject ~4,086 lines.
+  - Asked: **when will you be loading?** SDI regenerates YA004SOHPJ and YA004POH that morning from the same 2 Dec cut-off, with the load day as the date. Only overdue lines move.
+  - BISY, BICY and MFG stand as sent.
+  - Asked Ethan to make sure December is open in SDI Mig (ledgers dated 02/12/2026).
+  - **On the load morning:**
+
+    ```
+    run_transactions.py <runs/2026-12-02> --target "SDI Mig" --hold-phant --without-stock --fix-credit-notes --required-date <load day yyyymmdd>
+    ```
+
+    Then send only the new YA004POH and YA004SOHPJ.
