@@ -64,23 +64,26 @@ WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) <> '' AN
 -- aged reports to what's loaded names each account and amount. It should hold only the accounts left out on
 -- purpose (intercompany, ledger accounts, staff expense accounts with nothing to load). On 2 Dec it also held
 -- the 18 Nov accounts, which script 1 had removed from the cross-reference. Amounts are as held in Access.
-SELECT 'DROPPED' AS grid, 'customer item' AS what, LTRIM(RTRIM(t.ST_COPYCUST)) AS access_account,
-       LTRIM(RTRIM(ISNULL(t.ST_TRANTYPE, ''))) AS type, LTRIM(RTRIM(ISNULL(t.ST_HEADER_REF, ''))) AS reference,
-       CONVERT(varchar(8), t.ST_DATE, 112) AS date, CAST(t.ST_UNALLOCATED AS decimal(18, 2)) AS amount_or_qty,
-       LTRIM(RTRIM(ISNULL(t.ST_CURRENCYCODE, ''))) AS currency
+SELECT 'DROPPED' AS grid, 'customer item' AS what, LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT AS access_account,
+       LTRIM(RTRIM(ISNULL(t.ST_TRANTYPE, ''))) COLLATE DATABASE_DEFAULT AS tran_type,
+       LTRIM(RTRIM(ISNULL(t.ST_HEADER_REF, ''))) COLLATE DATABASE_DEFAULT AS item_reference,
+       CONVERT(varchar(8), t.ST_DATE, 112) AS item_date, CAST(t.ST_UNALLOCATED AS decimal(18, 2)) AS amount_or_qty,
+       LTRIM(RTRIM(ISNULL(t.ST_CURRENCYCODE, ''))) COLLATE DATABASE_DEFAULT AS currency
 FROM dbo.SL_TRANSACTIONS t
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT
 WHERE t.ST_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.ST_COPYCUST, ''))) <> '' AND xc.SAGE_CODE IS NULL
 UNION ALL
-SELECT 'DROPPED', 'supplier item', LTRIM(RTRIM(t.PT_COPYSUPP)), LTRIM(RTRIM(ISNULL(t.PT_TRANTYPE, ''))),
-       LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))), CONVERT(varchar(8), t.PT_DATE, 112),
-       CAST(t.PT_UNALLOCATED AS decimal(18, 2)), LTRIM(RTRIM(ISNULL(t.PT_CURRENCYCODE, '')))
+SELECT 'DROPPED', 'supplier item', LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT,
+       LTRIM(RTRIM(ISNULL(t.PT_TRANTYPE, ''))) COLLATE DATABASE_DEFAULT,
+       LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))) COLLATE DATABASE_DEFAULT, CONVERT(varchar(8), t.PT_DATE, 112),
+       CAST(t.PT_UNALLOCATED AS decimal(18, 2)), LTRIM(RTRIM(ISNULL(t.PT_CURRENCYCODE, ''))) COLLATE DATABASE_DEFAULT
 FROM dbo.PL_TRANSACTIONS t
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
 WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) <> '' AND xs.SAGE_CODE IS NULL
 UNION ALL
-SELECT 'DROPPED', 'SO line (qty outstanding)', LTRIM(RTRIM(c.COR_CUSTOMER_CODE)), ISNULL(c.COR_ORDER_STATUS, ''),
-       LTRIM(RTRIM(c.COR_OUR_NUMBER)) + '/' + CAST(c.COR_LINE_NUM AS varchar(10)), '',
+SELECT 'DROPPED', 'SO line (qty outstanding)', LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT,
+       CAST(ISNULL(c.COR_ORDER_STATUS, '') AS varchar(10)) COLLATE DATABASE_DEFAULT,
+       CAST(LTRIM(RTRIM(c.COR_OUR_NUMBER)) AS varchar(20)) COLLATE DATABASE_DEFAULT + '/' + CAST(c.COR_LINE_NUM AS varchar(10)), '',
        CAST(c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) AS decimal(18, 2)), ''
 FROM dbo.ASC_COR_TBL c
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
@@ -88,7 +91,7 @@ WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) <> '' AND xc.SAGE_CODE IS NULL
 UNION ALL
-SELECT 'DROPPED', 'PO line (qty outstanding)', LTRIM(RTRIM(p.POR_SUP_CODE)), '',
+SELECT 'DROPPED', 'PO line (qty outstanding)', LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT, '',
        LTRIM(RTRIM(CAST(p.POR_NUMBER AS varchar(20)))) + '/' + CAST(p.POR_LINE_NO AS varchar(10)), '',
        CAST(p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) AS decimal(18, 2)), ''
 FROM dbo.ASC_POR_TBL p
@@ -103,9 +106,9 @@ ORDER BY what, access_account;
 -- Amounts as held in Access: amount_gbp = ST / PT_UNALLOCATED (the GBP the views load), amount_currency =
 -- ST / PT_CURR_UNAL. Ageing is done in the reconciliation workbook from date / due.
 SELECT 'AGEDDR' AS grid, LTRIM(RTRIM(ISNULL(t.ST_COPYCUST, ''))) AS access_account, ISNULL(xc.SAGE_CODE, '') AS sage_code,
-       ISNULL(n.name, '') AS name, LTRIM(RTRIM(ISNULL(t.ST_TRANTYPE, ''))) AS type,
-       LTRIM(RTRIM(ISNULL(t.ST_HEADER_REF, ''))) AS reference, CAST(t.ST_PRIMARY AS varchar(20)) AS access_number,
-       CONVERT(varchar(8), t.ST_DATE, 112) AS date, CONVERT(varchar(8), t.ST_DUEDATE, 112) AS due,
+       ISNULL(n.name, '') AS name, LTRIM(RTRIM(ISNULL(t.ST_TRANTYPE, ''))) AS tran_type,
+       LTRIM(RTRIM(ISNULL(t.ST_HEADER_REF, ''))) AS item_reference, CAST(t.ST_PRIMARY AS varchar(20)) AS access_number,
+       CONVERT(varchar(8), t.ST_DATE, 112) AS item_date, CONVERT(varchar(8), t.ST_DUEDATE, 112) AS due_date,
        LTRIM(RTRIM(ISNULL(t.ST_CURRENCYCODE, ''))) AS currency, CAST(t.ST_CURR_UNAL AS decimal(18, 2)) AS amount_currency,
        CAST(t.ST_UNALLOCATED AS decimal(18, 2)) AS amount_gbp
 FROM dbo.SL_TRANSACTIONS t
@@ -113,12 +116,12 @@ LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(t.ST_COPYCU
 OUTER APPLY (SELECT TOP 1 LTRIM(RTRIM(a.CUNAME)) AS name FROM dbo.SL_ACCOUNTS a
              WHERE LTRIM(RTRIM(a.CUCODE)) COLLATE DATABASE_DEFAULT = LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT) n
 WHERE t.ST_UNALLOCATED <> 0
-ORDER BY access_account, date;
+ORDER BY access_account, item_date;
 
 SELECT 'AGEDCR' AS grid, LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) AS access_account, ISNULL(xs.SAGE_CODE, '') AS sage_code,
-       ISNULL(n.name, '') AS name, LTRIM(RTRIM(ISNULL(t.PT_TRANTYPE, ''))) AS type,
-       LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))) AS reference, CAST(t.PT_PRIMARY AS varchar(20)) AS access_number,
-       CONVERT(varchar(8), t.PT_DATE, 112) AS date, CONVERT(varchar(8), t.PT_DUEDATE, 112) AS due,
+       ISNULL(n.name, '') AS name, LTRIM(RTRIM(ISNULL(t.PT_TRANTYPE, ''))) AS tran_type,
+       LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))) AS item_reference, CAST(t.PT_PRIMARY AS varchar(20)) AS access_number,
+       CONVERT(varchar(8), t.PT_DATE, 112) AS item_date, CONVERT(varchar(8), t.PT_DUEDATE, 112) AS due_date,
        LTRIM(RTRIM(ISNULL(t.PT_CURRENCYCODE, ''))) AS currency, CAST(t.PT_CURR_UNAL AS decimal(18, 2)) AS amount_currency,
        CAST(t.PT_UNALLOCATED AS decimal(18, 2)) AS amount_gbp
 FROM dbo.PL_TRANSACTIONS t
@@ -126,7 +129,7 @@ LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSU
 OUTER APPLY (SELECT TOP 1 LTRIM(RTRIM(a.SUNAME)) AS name FROM dbo.PL_ACCOUNTS a
              WHERE LTRIM(RTRIM(a.SUCODE)) COLLATE DATABASE_DEFAULT = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT) n
 WHERE t.PT_UNALLOCATED <> 0
-ORDER BY access_account, date;
+ORDER BY access_account, item_date;
 
 -- The stock valuation: every lot with stock (as the SMR view), by warehouse, with the cost split. Material alone
 -- is what a material-only valuation shows; full = material + labour + overhead + other, what SMR loads.
