@@ -7401,3 +7401,4 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - The TB load against 999100 / 999200 / stock clearing proves the ledgers equal the GL.
   - The same process runs again on the 31 Dec go-live run.
 - Emails drafted: Acuity (Jim, Marc, Ethan) and Claire.
+- **Loaded into SDI Mig on 3 Dec: FIVE files** (BISY, BICY, POH, SOHPJ, MFG). **Opening stock (YA004SMR) was NOT loaded.** It waits on Acuity's answers (locations, stock date, cost, PHANT stock, FGSL); SDI builds it from the same 2 Dec cut-off once answered.
