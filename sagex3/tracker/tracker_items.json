@@ -1894,10 +1894,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "2 Dec: on the server (menu: Prototype Orders Sage X3). Charlotte: everything except repeat / standard-line orders will have a project code, so the board covers all project work - the prototype view needs the project category (REP-14). Migrated open orders carry one generic project (P00003) - asked of Ethan.",
+   "answer": "2 Dec: on the server (menu: Prototype Orders Sage X3). Charlotte: everything except repeat / standard-line orders will have a project code, so the board covers all project work - the prototype view needs the project category (REP-14). Migrated open orders carry one generic project (P00003) - asked of Ethan. 3 Dec: email to Sue (Customer Services) drafted, with use cases and the user guide.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-02",
+   "jira_updated": "2026-12-03",
    "sdi_only": false
   },
   {

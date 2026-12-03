@@ -6862,3 +6862,12 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
   - How she can find them: Group "Customer Services - questions" and Status "Not done". Search doesn't cover "raised by".
   - How she can update them: her name first, then click an item; ＋ New item for new questions.
   - It also asks whether the Search screen's Sales orders list answers CSQ-03 and CSQ-13 (what's left on an order). They're only marked answered if she agrees.
+- **Third, short email to Sue (drafted):** Prototype Orders Sage X3. It covers:
+  - where it is, and that it's test data until go-live;
+  - Regenerate vs Refresh;
+  - four use cases:
+    - a customer asks about a prototype job;
+    - what needs chasing (the red tiles);
+    - recording an agreed action;
+    - a project's invoices and deliveries.
+  - Excel, and the 📖 User guide button, with `Prototype_Orders_how_to.pdf` attached.
