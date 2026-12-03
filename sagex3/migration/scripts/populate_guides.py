@@ -293,8 +293,15 @@ for tmpl, rows in DATA.items():
             r[4] = ACCOUNTING_DATE
         src = 8 if tmpl == "YA004BICX" else 9      # Source Date: BISX has CURLED before it
         assert all(len(r[src].strip()) == 8 and r[src].strip().isdigit() for r in good), tmpl
-        late = [r[1] for r in good if r[src].strip() > ACCOUNTING_DATE]
-        assert not late, f"{tmpl}: {len(late)} items dated after the accounting date {ACCOUNTING_DATE}: {late[:5]}"
+        # 3 Dec: an item dated after the extract (e.g. a supplier credit note keyed 12 Dec, "Date Error") would be
+        # rejected by X3. It keeps its amount and moves to the accounting date, so the ledger still equals Access;
+        # each one is named in the run's fixes for Finance to see.
+        late = [r for r in good if r[src].strip() > ACCOUNTING_DATE]
+        for r in late:
+            r[src] = ACCOUNTING_DATE
+        if late:
+            fixes[f"items dated after the accounting date moved to it ({ACCOUNTING_DATE}): "
+                  + ", ".join(r[1] for r in late[:20])] = len(late)
         fixes[f"accounting date (column F) = {ACCOUNTING_DATE}, the extract date"] = len(good)
 
     if tmpl == "YA004BISX":

@@ -283,9 +283,14 @@ def reference_inputs(run, work, a):
         else:
             (work / "loclist" / "loc.json").write_text(json.dumps({"xl/worksheets/sheet2.xml": [["Type", "Location"]] + rows}),
                                                        encoding="utf-8")
+    elif getattr(a, "without_stock", False):
+        # 3 Dec: the chain still runs (bins all go to A001), but YA004SMR is left out of the outputs below
+        (work / "loclist" / "loc.json").write_text(json.dumps({"xl/worksheets/sheet2.xml": [["Type", "Location"],
+                                                                                              ["WH01", "A001"]]}),
+                                                   encoding="utf-8")
     else:
         problems.append(f"Marc's X3 location list (the 22 Oct spreadsheet, ~2,470 locations): put it in {ref} "
-                        "with 'location' in its name")
+                        "with 'location' in its name - or build the other five files with --without-stock")
     bins = Path(a.bins) if a.bins else _first(ref, "bins_and_delivery*.txt", "bins*.txt", "bins*.rpt")
     if bins and bins.exists():
         shutil.copy(bins, work / "bins" / "out.txt")
@@ -342,6 +347,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("run_dir")
     ap.add_argument("--stock-date", default="20261031", help="SMR Posted Date (Run 3: 20261031; go-live 20261231)")
+    ap.add_argument("--without-stock", action="store_true",
+                    help="build the other five files when Marc's X3 location list isn't here yet: YA004SMR is not built "
+                         "(its bins can't be mapped) and the run summary says so. Re-run with the list for stock (3 Dec)")
     ap.add_argument("--accounting-date", help="BICY / BISY Accounting Date (column F). Default: the extract's "
                     "'as at' date (James, 12 Nov) - go-live 20261231")
     ap.add_argument("--company", default="C01")
@@ -471,7 +479,12 @@ def main():
     cats = ({r[1]: r[0] for r in data_rows(run / "out" / "ZSDIITM_products_MAPPED.xlsx", "Data with Headings", 4)}
             if a.hold_phant and "products" not in lists else {})
     applied, checked = [], []
+    if a.without_stock:
+        summary.append("\n**YA004SMR (opening stock) NOT BUILT: Marc's X3 location list isn't in this run, so the bins can't be "
+                       "mapped. Re-run with the list in <run>/ref for the stock file. The other five files are complete.**\n")
     for rel, sheet, first in OUTPUTS:
+        if a.without_stock and "YA004SMR" in rel:
+            continue
         src = work / rel
         dst = out / src.name
         shutil.copy(src, dst)

@@ -50,7 +50,9 @@ an old file. Read section 1 before every run.
 
 **Build and reconcile:**
 1. `rebuild/run.py <run>` builds products, BOMs and routes, for the code map only. These are not loaded.
-2. `scripts/run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant` builds the six files. It needs Marc's X3 location list in `<run>/ref`.
+2. `scripts/run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant` builds the six files.
+   - The stock file (YA004SMR) needs Marc's X3 location list in `<run>/ref`.
+   - Until the list is in, add `--without-stock` to build the other five (dry run on 2 Dec: all five built, nothing failed).
 3. `scripts/access_finance_reports.py <output(s)>` turns the outputs into Finance's three reports, in Access's layout, with a cover page.
    - The ageing matches Access: 0–29 / 30–59 / 60–89 / 90+ days.
    - Credit-type items are held positive in Access and shown as credits.
@@ -98,7 +100,7 @@ an old file. Read section 1 before every run.
 - the control-account balances (the trial balance can't be built from Access yet).
 
 **Still needed by SDI:**
-- Marc's X3 location list, for the SMR build and the dry run;
+- Marc's X3 location list, for the stock file only (the other five build without it);
 - the sign-off extract (scripts 2 and 5 after close of business);
 - re-pull SDI Mig's lists after Acuity's changes.
 
@@ -7141,3 +7143,28 @@ These are previews: products were matched by the V7 code rule, not the build's f
 - **3 Dec: the three reports were SENT to Claire** (James). Next steps:
   - When her Access reports come back, run `compare_access_reports.py` for debtors and creditors. Every difference is classed as timing, client or population, and the walk must tie to 0.00.
   - Before the sign-off extract: pull, robocopy and re-run script 2 (`views_v2.sql`: the credit-note and stock fixes), then script 5.
+
+### 3 Dec – The five files can be built without Marc's location list; dry run on the 2 Dec extract
+
+- **`run_transactions.py --without-stock` (new):**
+  - Marc's X3 location list is needed only for YA004SMR (bins → X3 locations).
+  - Without the list, the build makes the other five files and leaves SMR out. The run summary says so in bold.
+  - Re-run with the list in `<run>/ref` to make the stock file.
+- **`populate_guides.py`:**
+  - A ledger item dated after the accounting date (the extract date) no longer stops the build. It keeps its amount and moves to the accounting date, so the ledger still equals Access, and each one is named in the fixes.
+  - On 2 Dec this was one supplier credit note keyed for 12 Dec, described "Date Error" (Access no. 71254, £2,056.17); it had cleared by 3 Dec.
+- **Dry run** (2 Dec 18:51 extract, `--target "SDI Mig" --hold-phant --without-stock`). The whole chain ran; nothing failed.
+
+| File | Rows | Held back | Why |
+|---|---|---|---|
+| YA004BICY | 843 | 0 | |
+| YA004BISY | 2,066 | 0 | |
+| YA004POH | 849 | 68 | 67 product not in SDI Mig; 1 negative value |
+| YA004SOHPJ | 3,649 | 180 | 102 PHANT; 57 product not in SDI Mig; 21 negative value |
+| YA004MFG | 214 | 472 | 406 PHANT; 39 nothing left to make; 14 product not in SDI Mig |
+
+- **Not for loading:**
+  - this extract has the credit-note bug (from the old view);
+  - it is missing the 18 Nov accounts' items;
+  - no Finance reports were taken at its moment.
+- **The files to upload** come from the fresh extract: 1b, 2 (the fixed views), then 5 and 6 at the sign-off moment. Build with `--without-stock` until Marc's list is in.
