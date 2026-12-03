@@ -6989,3 +6989,15 @@ These are previews: products were matched by the V7 code rule, not the build's f
     - creditors £6,483,733.01 (1,996,857.57 / 2,007,253.46 / 2,086,366.63 / 1,320,697.13; unallocated 927,441.78).
   - **Differences from Access's print:** no Period or Gross column, and the Access no. is the internal number, not the Audit No.
   - **Run it after tonight's extract:** `python scripts/access_finance_reports.py <run>`. Send the three files to Claire, and save them with the run.
+- **PHANT works orders: the S copies don't cover them.**
+  - Run 5's S-copy rule makes an FGML copy only for a PHANT that is stocked, bought or sold (`products.py`).
+  - Of the **368 PHANT parts with open works orders (427 WOs), only 64 have an S copy.** So loading the S copies would not let most of these works orders load.
+  - They are sub-assemblies Access makes on their own works orders.
+  - **Question for Ethan (and production):**
+    - (a) give PHANT parts with open works orders an S copy too, so their WOs load against it; or
+    - (b) leave these WOs out, because X3 makes a phantom inside its parent's works order.
+  - Not changed until answered.
+- **For Ethan:** `scratchpad/ethan3dec/Products_to_set_up_before_the_SDI_Mig_reload_3Dec.xlsx` (private: part codes, descriptions). It has two lists:
+  - Not set up: 116 products;
+  - PHANT parts: 469, with their S copy where there is one.
+  - Each list shows the WO / SO / PO / stock lines and values on each part. From the 2 Dec trial extract.
