@@ -217,30 +217,36 @@ def stock_report(stockval, smr, asat, asat_text, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("src", help="the run folder (its extract/extract_transactions.txt) or the extract file itself")
-    ap.add_argument("--out", help="where to write the three workbooks (default <run>/finance_reports)")
+    ap.add_argument("src", nargs="+", help="the run folder (its extract/extract_transactions.txt), or one or more output "
+                                          "files: extract_transactions, access_finance_reports, or the three single-report "
+                                          "scripts (access_aged_debtors / access_aged_creditors / access_stock_valuation)")
+    ap.add_argument("--out", help="where to write the workbooks (default <run>/finance_reports, or beside the first file)")
     a = ap.parse_args()
-    src = Path(a.src)
-    f = src / "extract" / "extract_transactions.txt" if src.is_dir() else src
-    g, _ = read_grids(f)
-    missing = [k for k in ("CHECK", "AGEDDR", "AGEDCR", "STOCKVAL") if k not in g]
-    if missing:
-        raise SystemExit(f"{f.name}: no {missing} grid - was it made with the 3 Dec extract_transactions.sql, "
-                         "and the whole output saved?")
-    asat_row = next((r for r in g["CHECK"] if r and r[0].strip() == "as at"), None)
-    if not asat_row:
-        raise SystemExit(f"{f.name}: no 'as at' line in the CHECK grid")
-    asat_dt = datetime.strptime(asat_row[1].strip()[:19], "%Y-%m-%d %H:%M:%S")
-    asat, asat_text = asat_dt.date(), f"{asat_dt:%d/%m/%Y %H:%M}"
-    out = Path(a.out) if a.out else (src if src.is_dir() else f.parent.parent) / "finance_reports"
+    first = Path(a.src[0])
+    files = [first / "extract" / "extract_transactions.txt"] if first.is_dir() else [Path(x) for x in a.src]
+    out = Path(a.out) if a.out else (first / "finance_reports" if first.is_dir() else first.parent / "finance_reports")
     out.mkdir(parents=True, exist_ok=True)
-    for kind in ("AGEDDR", "AGEDCR"):
-        path, n_acc, n_items, tot = ledger_report(kind, g[kind], asat, asat_text, out)
-        print(f"{path.name}: {n_acc} accounts, {n_items} items, balance {tot[0]:,.2f} "
-              f"(ages {', '.join(f'{x:,.2f}' for x in tot[1:5])}; unallocated {tot[5]:,.2f})")
-    path, tot, n, v = stock_report(g["STOCKVAL"], g.get("SMR", []), asat, asat_text, out)
-    print(f"{path.name}: {int(tot[0])} lots, material {tot[3]:,.2f}, full cost {tot[7]:,.2f}"
-          f" (lots tab: {n} lots, {v:,.2f})")
+    made = 0
+    for f in files:
+        g, _ = read_grids(f)
+        asat_row = next((r for r in g.get("CHECK", []) if r and r[0].strip() == "as at"), None)
+        if not asat_row:
+            raise SystemExit(f"{f.name}: no 'as at' line - was the whole output saved?")
+        asat_dt = datetime.strptime(asat_row[1].strip()[:19], "%Y-%m-%d %H:%M:%S")
+        asat, asat_text = asat_dt.date(), f"{asat_dt:%d/%m/%Y %H:%M}"
+        for kind in ("AGEDDR", "AGEDCR"):
+            if kind in g:
+                path, n_acc, n_items, tot = ledger_report(kind, g[kind], asat, asat_text, out)
+                made += 1
+                print(f"{path.name}: {n_acc} accounts, {n_items} items, balance {tot[0]:,.2f} "
+                      f"(ages {', '.join(f'{x:,.2f}' for x in tot[1:5])}; unallocated {tot[5]:,.2f})")
+        if "STOCKVAL" in g:
+            path, tot, n, v = stock_report(g["STOCKVAL"], g.get("SMR", []), asat, asat_text, out)
+            made += 1
+            print(f"{path.name}: {int(tot[0])} lots, material {tot[3]:,.2f}, full cost {tot[7]:,.2f}"
+                  f" (lots tab: {n} lots, {v:,.2f})")
+    if not made:
+        raise SystemExit("no AGEDDR / AGEDCR / STOCKVAL grid in the file(s) - made with the 3 Dec scripts, whole output saved?")
 
 
 if __name__ == "__main__":
