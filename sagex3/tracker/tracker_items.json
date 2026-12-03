@@ -3229,6 +3229,25 @@
    "sdi_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-01"
+  },
+  {
+   "id": "SCRUM-376",
+   "ref": "MIG-SO-NEG",
+   "jira": "SCRUM-376",
+   "parent": "SCRUM-40",
+   "group": "Data migration",
+   "area": "",
+   "title": "Selina: show how two deferred Access sales orders with negative lines migrate (10017141, 10017198)",
+   "status": "To Do",
+   "priority": "P2",
+   "owner": "SDI",
+   "raised_by": "Selina",
+   "raised": "03.12.26",
+   "answer": "Today: only status blank/B/H lines with something outstanding are taken; a negative quantity is dropped, a negative price is held back as a credit. check_orders_for_selina.sql (read-only) runs tonight after views_v2; then a standalone YA004SOHPJ for the two orders and a line-by-line sheet for Selina. Selina / Finance to choose how negative lines are carried. Project codes: a default code checked at order entry (projects session, SCRUM-364).",
+   "finance_only": false,
+   "sdi_only": true,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-03"
   }
  ]
 }
