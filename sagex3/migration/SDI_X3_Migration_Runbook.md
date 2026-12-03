@@ -6936,3 +6936,12 @@ The lists are kept in the scratchpad, `sdimig_lists/` (they hold names and VAT n
   - 1 (insert-only), 1b (18 Nov accounts), 2 `views_v2`, 3 products, 4 routes, 5 transactions (CHECK dropped = only the accounts left out on purpose; DROPPED grid reviewed), 6 bins;
   - 7, Selina's orders, optional.
 - **Before the build:** SDI Mig's customer, supplier and product lists are pulled again (after Ethan's reset, new accounts and accounting codes), so the hold-back check reflects what's really there.
+- **Finance's reports, from the same run (James: "can we not run these?"):** `extract_transactions.sql` now also gives four new grids:
+  - **AGEDDR / AGEDCR:** Access's aged debtors and creditors "with transactions". Every open item on every account, with its Sage code where it has one, the reference, Access number, date, due date, currency amount and GBP.
+  - **STOCKVAL:** the stock valuation by warehouse, with lots, quantity and the cost split (material / labour / overhead / other / full).
+  - **NLTABLES:** the names of tables that look like a nominal ledger.
+  - Being in the same run, there's no timing difference at all.
+  - **The trial balance can't be built yet.** Access's nominal-ledger table and column names aren't confirmed (and aren't guessed). NLTABLES finds them, then a TB grid is added from the confirmed names. Until then, Finance gives the debtors control, creditors control and stock balances.
+  - **Still worth one Access-screen print** of the aged debtors and creditors at the same moment, by James or Finance:
+    - debtors: the SQL matched Access's report on 4 Nov, with every difference explained;
+    - creditors: the £859k "timing" was never proven. One matching print proves the SQL is Access's report.

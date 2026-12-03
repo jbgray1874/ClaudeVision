@@ -4,6 +4,10 @@
 --   CHECK   new accounts in the cross-reference (86 / 83) and rows the views drop for want of an
 --           account - STOP if not 0 or only the accounts left out on purpose
 --   DROPPED each dropped row (account, reference, amount as held in Access), for the reconciliation walk
+--   AGEDDR  Access aged debtors with transactions: every open customer item, every account (3 Dec)
+--   AGEDCR  Access aged creditors with transactions: every open supplier item, every account (3 Dec)
+--   STOCKVAL Access stock valuation by warehouse: lots, quantity, material / labour / overhead / other / full
+--   NLTABLES table names that look like a nominal ledger, to find the trial balance (names only)
 --   TOTALS  control totals for the reconciliation: items and GBP per ledger, stock lots and value
 --   SOH     open sales orders       -> YA004SOHPJ     (migration.vw_SOH_V2)
 --   POH     open purchase orders    -> YA004POH       (migration.vw_POH_V2)
@@ -92,6 +96,61 @@ LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_C
 WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
   AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> '' AND xs.SAGE_CODE IS NULL
 ORDER BY what, access_account;
+
+-- 3 Dec - Finance's reports, from the same data in the same run, so there is no timing difference at all
+-- (James: "can we not run these?"). Every open item in Access, on every account (with or without a Sage
+-- account), with its Sage code where it has one: the Access aged debtors / creditors "with transactions".
+-- Amounts as held in Access: amount_gbp = ST / PT_UNALLOCATED (the GBP the views load), amount_currency =
+-- ST / PT_CURR_UNAL. Ageing is done in the reconciliation workbook from date / due.
+SELECT 'AGEDDR' AS grid, LTRIM(RTRIM(ISNULL(t.ST_COPYCUST, ''))) AS access_account, ISNULL(xc.SAGE_CODE, '') AS sage_code,
+       ISNULL(n.name, '') AS name, LTRIM(RTRIM(ISNULL(t.ST_TRANTYPE, ''))) AS type,
+       LTRIM(RTRIM(ISNULL(t.ST_HEADER_REF, ''))) AS reference, CAST(t.ST_PRIMARY AS varchar(20)) AS access_number,
+       CONVERT(varchar(8), t.ST_DATE, 112) AS date, CONVERT(varchar(8), t.ST_DUEDATE, 112) AS due,
+       LTRIM(RTRIM(ISNULL(t.ST_CURRENCYCODE, ''))) AS currency, CAST(t.ST_CURR_UNAL AS decimal(18, 2)) AS amount_currency,
+       CAST(t.ST_UNALLOCATED AS decimal(18, 2)) AS amount_gbp
+FROM dbo.SL_TRANSACTIONS t
+LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT
+OUTER APPLY (SELECT TOP 1 LTRIM(RTRIM(a.CUNAME)) AS name FROM dbo.SL_ACCOUNTS a
+             WHERE LTRIM(RTRIM(a.CUCODE)) COLLATE DATABASE_DEFAULT = LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT) n
+WHERE t.ST_UNALLOCATED <> 0
+ORDER BY access_account, date;
+
+SELECT 'AGEDCR' AS grid, LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) AS access_account, ISNULL(xs.SAGE_CODE, '') AS sage_code,
+       ISNULL(n.name, '') AS name, LTRIM(RTRIM(ISNULL(t.PT_TRANTYPE, ''))) AS type,
+       LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))) AS reference, CAST(t.PT_PRIMARY AS varchar(20)) AS access_number,
+       CONVERT(varchar(8), t.PT_DATE, 112) AS date, CONVERT(varchar(8), t.PT_DUEDATE, 112) AS due,
+       LTRIM(RTRIM(ISNULL(t.PT_CURRENCYCODE, ''))) AS currency, CAST(t.PT_CURR_UNAL AS decimal(18, 2)) AS amount_currency,
+       CAST(t.PT_UNALLOCATED AS decimal(18, 2)) AS amount_gbp
+FROM dbo.PL_TRANSACTIONS t
+LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
+OUTER APPLY (SELECT TOP 1 LTRIM(RTRIM(a.SUNAME)) AS name FROM dbo.PL_ACCOUNTS a
+             WHERE LTRIM(RTRIM(a.SUCODE)) COLLATE DATABASE_DEFAULT = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT) n
+WHERE t.PT_UNALLOCATED <> 0
+ORDER BY access_account, date;
+
+-- The stock valuation: every lot with stock (as the SMR view), by warehouse, with the cost split. Material alone
+-- is what a material-only valuation shows; full = material + labour + overhead + other, what SMR loads.
+SELECT 'STOCKVAL' AS grid, LTRIM(RTRIM(ISNULL(l.LOT_WH, ''))) AS warehouse, COUNT(*) AS lots,
+       COUNT(DISTINCT l.LOT_PART_ONLY) AS parts, CAST(SUM(l.LOT_PHYSICAL) AS decimal(18, 2)) AS quantity,
+       CAST(SUM(l.LOT_PHYSICAL * ISNULL(l.LOT_COST_EACH, 0)) AS decimal(18, 2)) AS material,
+       CAST(SUM(l.LOT_PHYSICAL * ISNULL(l.LOT_LAB_COST_EACH, 0)) AS decimal(18, 2)) AS labour,
+       CAST(SUM(l.LOT_PHYSICAL * ISNULL(l.LOT_OHD_COST_EA, 0)) AS decimal(18, 2)) AS overhead,
+       CAST(SUM(l.LOT_PHYSICAL * ISNULL(l.LOT_OTHER_COST_EA, 0)) AS decimal(18, 2)) AS other,
+       CAST(SUM(l.LOT_PHYSICAL * (ISNULL(l.LOT_COST_EACH, 0) + ISNULL(l.LOT_LAB_COST_EACH, 0)
+          + ISNULL(l.LOT_OHD_COST_EA, 0) + ISNULL(l.LOT_OTHER_COST_EA, 0))) AS decimal(18, 2)) AS full_cost
+FROM dbo.ASC_LOT_TBL l
+WHERE l.LOT_PHYSICAL > 0
+GROUP BY LTRIM(RTRIM(ISNULL(l.LOT_WH, '')))
+ORDER BY warehouse;
+
+-- The trial balance: Access's nominal ledger table names aren't known yet (never guessed). This lists the tables
+-- whose names suggest one - names only, read from SQL Server's own catalogue - so the next extract can read
+-- the debtors control, creditors control and stock balances from confirmed names.
+SELECT 'NLTABLES' AS grid, TABLE_SCHEMA AS table_schema, TABLE_NAME AS table_name, TABLE_TYPE AS table_type
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_NAME LIKE 'NL[_]%' OR TABLE_NAME LIKE 'GL[_]%' OR TABLE_NAME LIKE '%NOMINAL%' OR TABLE_NAME LIKE '%LEDGER%'
+   OR TABLE_NAME LIKE '%TRIAL%' OR TABLE_NAME LIKE '%BALANCE%' OR TABLE_NAME LIKE 'NOM%'
+ORDER BY table_name;
 
 SELECT 'TOTALS' AS grid, 'customer open items' AS what, COUNT(*) AS items, CAST(SUM(GBPAmount) AS decimal(18, 2)) AS gbp
 FROM migration.vw_BICX_V2
