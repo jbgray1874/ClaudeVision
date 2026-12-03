@@ -7330,3 +7330,7 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - her two spreadsheets (the SharePoint links need her sign-in), to match the layout;
   - a 30-minute session on how the hours and contingency are worked out today.
 - Reply drafted (3 Dec).
+- **3 Dec – reply SENT to Rachael:**
+  - reservations kept in Live Orders (not a dummy WO in Sage);
+  - capacity charts for Metal and Joinery, live, with editable available hours and contingency.
+  - Asked for her two spreadsheets as attachments and a 30-minute session.
