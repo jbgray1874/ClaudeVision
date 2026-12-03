@@ -7362,3 +7362,42 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - who to ask.
 - No screenshots and no real data. Each screen's 📖 User guide has the detail. The Daily Sales passcode is "given in person".
 - An email to Kayleigh with the PDF attached has been drafted.
+
+### 3 Dec, evening – Loaded (James: "the load into Sage went extraordinarily well"); closing the differences to zero
+
+- **Kayleigh's guide landed** (she's an Account Director).
+- **What SDI Mig should show, as at 2 Dec 18:51** (from the extract, with credit notes corrected):
+  - **Debtors:** 843 items, **net £8,739,471.67**:
+    - invoices 828: £8,776,919.32;
+    - receipts 10: −£37,432.01;
+    - credit notes 3: −£337.93;
+    - debit adjustments 2: £322.29;
+    - 5 items in EUR.
+  - **Creditors:** 2,066 items, **net £5,362,643.00**:
+    - invoices 2,038: £5,918,240.88;
+    - payments 23: −£551,932.36;
+    - credit notes 4: −£3,665.51;
+    - 1 debit adjustment: £0.01;
+    - 67 items in USD, 17 in EUR.
+  - **Orders:** POH 849, SOHPJ 3,649, MFG 214.
+- **The reconciliation, item by item** (Access cut-off → files → SDI Mig). Every difference falls in one group:
+  1. rejected by X3 (import log);
+  2. held back by SDI (Held back tabs);
+  3. not yet set up (static data);
+  4. control account (accounting codes);
+  5. currency (X3 rate vs Access GBP);
+  6. timing (vs Finance's own reports, a later moment).
+- **To bring it to zero:**
+  - static data set up by Acuity:
+    - customers: the 32 (18 Nov) and 3 new since;
+    - accounting codes;
+    - suppliers: any of the 35 not in, 7 new since, FR VAT / SIRET, PLS500, IBANs;
+    - products: the 116, PHANT S copies plus the WO decision, FGSL, standard costs (2,420 at zero), commodity code / origin;
+    - the location list;
+    - BOM / route for 13 products;
+    - December open.
+  - SDI then sends **top-up files** with only the released lines (no duplicates), each with control totals.
+  - Re-reconcile until only agreed items remain (the left-out accounts, signed off by Finance).
+  - The TB load against 999100 / 999200 / stock clearing proves the ledgers equal the GL.
+  - The same process runs again on the 31 Dec go-live run.
+- Emails drafted: Acuity (Jim, Marc, Ethan) and Claire.
