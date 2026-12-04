@@ -42,7 +42,7 @@
   <div class="top"><span class="crumb">Monday2Friday / Architecture</span><span class="sp"></span><a class="btn" href="/m2f">Open Monday2Friday</a><a class="btn" href="/m2f/guide">User guide</a></div>
   <h1>How Monday2Friday is built, and how to extend it</h1>
   <p class="lead">Monday2Friday is one platform with a workspace per team. Nothing in the code belongs to any one team: a team is a definition file naming its data source, its screens, its people and its open questions. New data sources plug in as connectors, including any system with an MCP server, and Monday2Friday is itself an MCP server, so agents can read what it holds.</p>
-  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#data">Data and storage</a><a href="#master">Source or master</a><a href="#email">Emails</a><a href="#links">Links</a><a href="#invoicing">Invoicing rules</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
+  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#data">Data and storage</a><a href="#master">Source or master</a><a href="#email">Emails</a><a href="#portal">In the portal</a><a href="#links">Links</a><a href="#invoicing">Invoicing rules</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
 
   <h2 id="principles">Principles</h2>
   <ul>
@@ -228,6 +228,14 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
   <p><b>Failures</b> are shown on the panel in plain words, never as a broken screen: no token set (&ldquo;isn't connected yet&rdquo;), 401/403 (&ldquo;refused the API token&rdquo;), 429 (&ldquo;limiting requests&rdquo;), an item that has gone (&ldquo;no longer exists&rdquo;), or monday unreachable. The API returns these as HTTP 502 with the message.</p>
   <p><b>Network.</b> The server needs outbound HTTPS to <code>api.monday.com</code>.</p>
 
+  <h3>Next for monday.com</h3>
+  <ol>
+    <li>The API token on the server (<code>M2F_MONDAY_TOKEN</code>), from an account that can see workspace 6349011, and a check against the team's real boards and columns.</li>
+    <li>The account director decides what flows between the two (status, dates, next steps, forecast) and which side wins on a clash.</li>
+    <li>Two-way updates: GraphQL mutations (<code>change_multiple_column_values</code>) for Monday2Friday &rarr; monday, and monday webhooks or a scheduled read for monday &rarr; Monday2Friday, both through <code>project_link</code> and recorded in <code>change_log</code>. That needs a token with write access and a test against a copy board first.</li>
+    <li>Optional: link many projects at once (suggestions for every unlinked project, confirmed in one screen), monday status in the project lists, and creating the monday item from a new project.</li>
+  </ol>
+
   <h3>Adding another link</h3>
   <ol>
     <li>Write a module in <code>m2f/links/</code> with a search (names that match a project) and a read (one record), like <code>MondayLink</code>.</li>
@@ -235,6 +243,10 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
     <li>Add the workspace methods and routes alongside the monday ones; <code>project_link</code> already keys links by <code>system</code>.</li>
   </ol>
   <p><b>Two-way sync</b>, if wanted later, builds on the same link: the stored item id is what a write would target, and <code>change_log</code> already records every change that would need sending.</p>
+
+  <h2 id="portal">Where it sits in the portal</h2>
+  <p>Monday2Friday is part of SDI Intelligence: <code>app.py</code> mounts <code>m2f_routes.py</code>, the SDIIntelligence service serves it on 8071, and the portal deploy (<code>push-to-server.ps1</code>) carries it. In the portal menu it is moving from AI Services (its <code>services.json</code> entry) to sit with the Sage X3 screens, as <b>Monday2Friday CRM</b>: a menu item, a full-width section and a frame on <code>/m2f</code>, with no mount, key or setting of its own.</p>
+  <p>The Sage X3 screens are added to the server's own <code>app.py</code> and portal page by the Sage X3 installer (<code>add_live_orders_to_portal.py</code>, branch <code>claude/eloquent-babbage-o9etz3</code>), each inserted just above the AI Services heading, so a Monday2Friday item added to the committed page there would land above them. The Monday2Friday CRM item therefore goes in with the Sage X3 side's portal-branch commit and installer, directly under Tracker Sage X3. Once it's live, the <code>services.json</code> entry comes out. Until the Sage X3 menu is in the portal branch, <code>push-to-server.ps1</code> holds the server's portal page back, and any deploy that copies <code>app.py</code> ends with the installer (see the deploy notes).</p>
 
   <h2 id="invoicing">Invoicing rules</h2>
   <p>Company-wide, not one team's workspace: how each Sage customer is invoiced, for Sage X3's automatic invoicing (SCRUM-377). <code>m2f/invoicing.py</code> keeps one row per Sage customer code in <code>M2F_DATA_DIR/_invoicing.sqlite</code>: account, AM, Access code (until go-live), invoice per (Delivery / Order / Monthly), send by (Email / Customer portal) with the addresses or portal, PO required, terms (Standard / Stage / Advance) with detail, and invoicing (Automatic / Manual). Every change is a <code>change_log</code> row. &ldquo;Still needed&rdquo; is computed, not stored: the five choices, plus the email addresses or portal that the chosen route needs.</p>

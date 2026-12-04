@@ -7,6 +7,7 @@
       "title": "Getting in",
       "body": [
         "- On the SDI network, open the SDI Intelligence portal and choose SDI Monday2Friday, or go straight to /m2f.",
+        "- In the portal menu, Monday2Friday is moving to sit with the Sage X3 screens, as Monday2Friday CRM, and it opens inside the portal. Until then, open it from AI Services, or go straight to /m2f; that link keeps working either way.",
         "- Opened from the office address (http://10.0.0.5:8071/m2f) it doesn't ask you to sign in. Type your name under You in Settings and data once, and every change you make is recorded under it. Microsoft sign-in for the office address is planned.",
         "- If you belong to more than one team, choose your workspace from the list at the top left. You only see the workspaces you have been given.",
         "- The As of month at the top sets \"this month\" for every screen. It starts at the current month; change it to look back or ahead."
@@ -84,7 +85,11 @@
         "If the panel shows a message:",
         "- \"monday.com isn't connected yet\": an admin adds the monday API token on the server.",
         "- \"monday.com refused the API token\": the token has expired or been removed; an admin replaces it.",
-        "- \"That monday item no longer exists\": the item was deleted or moved somewhere the token can't see. Unlink it and link the right one."
+        "- \"That monday item no longer exists\": the item was deleted or moved somewhere the token can't see. Unlink it and link the right one.",
+        "Coming next for monday.com:",
+        "- Connecting it to SDI's monday.com and checking it against the team's real boards.",
+        "- Deciding with the account director what should flow between the two (status, dates, next steps, forecast) and which wins when both change; then two-way updates.",
+        "- Possibly: linking many projects at once, monday status in the project lists, and creating the monday item from a new project."
       ]
     },
     {

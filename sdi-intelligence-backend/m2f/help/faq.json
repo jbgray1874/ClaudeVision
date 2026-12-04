@@ -19,6 +19,16 @@
       "a": "Opened from the office address, http://10.0.0.5:8071/m2f, it doesn't ask you to sign in: type your name under You in Settings and data once and your changes are recorded under it. Microsoft sign-in for the office address is planned."
     },
     {
+      "id": "where-in-portal",
+      "q": "Where is Monday2Friday in the SDI Intelligence menu?",
+      "tags": [
+        "menu",
+        "portal",
+        "sage"
+      ],
+      "a": "It's moving to sit with the Sage X3 screens, as Monday2Friday CRM, and opens inside the portal. Until then, find it under AI Services, or go straight to /m2f."
+    },
+    {
       "id": "import",
       "q": "How do we get our spreadsheet in?",
       "tags": [
