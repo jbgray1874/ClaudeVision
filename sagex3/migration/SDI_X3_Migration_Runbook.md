@@ -7402,3 +7402,34 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - The same process runs again on the 31 Dec go-live run.
 - Emails drafted: Acuity (Jim, Marc, Ethan) and Claire.
 - **Loaded into SDI Mig on 3 Dec: FIVE files** (BISY, BICY, POH, SOHPJ, MFG). **Opening stock (YA004SMR) was NOT loaded.** It waits on Acuity's answers (locations, stock date, cost, PHANT stock, FGSL); SDI builds it from the same 2 Dec cut-off once answered.
+- **4 Dec – the email edits for five files, not six:** the Acuity and Claire emails say the five files were loaded and opening stock follows. "Six" in the Acuity draft meant the six groups of differences and was reworded.
+- **`scripts/expected_totals.py` (new) → `Expected_in_Sage_<cutoff>.xlsx`** (James: "do we not have other numbers to analyse … how about the balances?").
+  - It covers every control figure Sage should show, from the loaded files themselves:
+    - ledgers by document type, currency and age band;
+    - balance per customer / supplier;
+    - the clearing accounts;
+    - the debtors control-account split by accounting code (as the target holds the codes vs Finance's list);
+    - orders by customer / supplier and currency;
+    - works orders.
+  - **2 Dec cut-off, as loaded:**
+    - **Debtors:** net £8,739,471.67 (843 items: invoices £8,776,919.32; receipts −£37,432.01; credit notes −£337.93; debit adjustments £322.29); EUR 5 items (€362,931.71 = £313,683.41).
+      - **Ages:** 0–29 days £3,543,403.17; 30–59 £2,912,059.27; 60–89 £941,955.73; 90+ £1,379,823.44; unallocated £37,769.94.
+      - **999100** should stand at −£8,739,471.67.
+    - **Creditors:** net £5,362,643.00 (2,066 items: invoices £5,918,240.88; payments −£551,932.36; credit notes −£3,665.51; debit adjustment −£0.01); USD 67 items ($853,172.96 = £639,633.26); EUR 17 items (€137,376.92 = £118,735.45).
+      - **Ages:** 0–29 days £1,226,868.47; 30–59 £2,021,328.12; 60–89 £1,524,935.34; 90+ £1,145,108.95; unallocated £555,597.88.
+      - **999200** should stand at £5,362,643.00.
+    - **Sales order lines:** 3,649. GBP 3,359 lines, £11,980,226.26; EUR 290 lines, €3,678,238.43.
+    - **Purchase order lines:** 849. GBP 514 lines, £995,368.57; USD 308 lines, $2,981,549.68; EUR 27 lines, €372,774.00.
+    - **Works orders:** 214, 10,898 to make.
+  - **Debtors control-account split:**
+
+    | Code | As SDI Mig held the codes on 2 Dec | As Finance's list says |
+    |---|---|---|
+    | Assigned | £5,967,766.99 (55 customers) | £5,592,378.29 |
+    | Assigned EUR | £8,321.31 (2 customers) | £315,961.76 |
+    | Unassigned | £2,763,383.37 (22 customers) | £436,635.11 |
+    | "to follow" | | £2,394,496.51 |
+
+    - **£483,251.36** sits on customers whose code differs from Finance's list;
+    - **£2,394,496.51** sits on customers whose code Finance still has to give.
+    - The codes were read on 2 Dec: if Ethan set them before the load, re-pull before comparing.
