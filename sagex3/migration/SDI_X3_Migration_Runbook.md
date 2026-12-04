@@ -7500,4 +7500,9 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - The menu showed only "Live Orders" and "Estimate → X3", by their old names. Prototype Orders, SDI Sage X3 Search, Commercial Invoices, Daily Sales and Tracker were gone.
   - So the server's `sdi-intelligence-portal.html` had been replaced by an older copy. None of the repo branches holds these items: they are added on the server by `add_live_orders_to_portal.py`.
   - **Fix:** run `add_live_orders_to_portal.py` (preview, then `--apply`; it only adds and backs up first), then restart the service. Listing the page's file times first shows when it was replaced.
+  - **Done 4 Dec (James: "all back now good").**
+  - **What the file times showed:** before the fix the page was dated **1 Dec 14:11:25** (531,050 bytes), older than the last patch (2 Dec 15:56). A copied file keeps its original date, so an old copy had been put over it.
+    - The backups show it happened before too. The 1 Dec 14:49 and 16:09 backups are both that same 14:11 copy, so it was put back between those two runs as well.
+    - So some other deploy keeps copying a fixed copy of the page (dated 1 Dec 14:11) onto the server. The Monday2Friday work deploys to the same backend.
+  - **To prevent it:** that deploy should leave `sdi-intelligence-portal.html` alone (robocopy `/XF`), or run `add_live_orders_to_portal.py --apply` and restart after it. A note was drafted for that session; there was no route to message it directly.
 
