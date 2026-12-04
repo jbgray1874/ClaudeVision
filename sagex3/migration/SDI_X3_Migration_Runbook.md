@@ -7535,4 +7535,29 @@ These are previews: products were matched by the V7 code rule, not the build's f
     - **Live Orders:** a PROTO works order would show **red "No BOM in X3" and no hours**. Live Orders takes each works order's BOM and route from the product (`boms[code]`, `routes[code]`), and the prototype's BOM and route live under STDROUTE.
     - **Proposed fix (to agree):** Live Orders takes each works order's own components and operations, which Sage X3 copies onto the works order (the Components and Operations tabs). It falls back to the product's BOM and route when they're missing. That needs the works-order operations read on Regenerate. First, a read-only trial (`x3_api.py pull wo_operations --limit 3 --env uat`) confirms the field names.
     - **PROTOMISC also starts PROTO.** As a component it never reaches the Prototype board, but if it were ever sold it would count as prototype. One option is to count PROTO… only on FGML products, which Marc's PROTO000001 is.
+- **Prefix PROT, not only PROTO (James: "it might be PROT I think").** `PROTO_PREFIX` now defaults to **PROT**, and can be set in the service's environment without a code change.
+  - In SDI Mig (2 Dec, 20,133 products) only six codes start PROT, all prototype items: PROTMISC, PROTOMISC (FGSL), PROTOPART (RAWML), PROTOPRINT "Standard Proto Charge" (FGSL), PROTOS "Prototypes" (FGSL) and PROTOTUBE (FGSL). PROT catches nothing else, and covers PROTO000001.
+  - The tile is now "Prototype lines" (badge PROTO). The board's help, the user guide and Marc's write-up say "starting PROT"; question 2 asks Marc which prefix SDI will use, PROT or PROTO.
+
+### 4 Dec – CFO: different customer / supplier codes, and part-invoiced orders
+
+**Different codes:**
+- Every Access account is mapped to its Sage code in the cross-reference (`migration.XREF_SAGE_BPC` / `XREF_SAGE_BPS`: 335 customers, 742 suppliers). Every file is translated through it at extract time: the open invoices, the sales orders and the purchase orders. Works orders carry no account.
+- Merged Access accounts land on the one Sage account and their balances add; the reconciliation is done per Sage code.
+- An account with no Sage code at the cut-off can't load. Its items are held back and listed by account (the DROPPED grid), then go in as a top-up once the account is set up.
+- **Traceability:**
+  - each open item keeps its Access invoice number as its document number, with the order number alongside;
+  - sales orders keep the customer's order reference;
+  - Sage X3 numbers orders and works orders itself, so `legacy_numbers.py` pairs every Access order / PO / works order number with its Sage number straight after the load.
+
+**Part-delivered / part-invoiced:** the ledgers carry what's invoiced and unpaid. The orders carry what's not yet delivered (SO: ordered − delivered) or received (PO: ordered − received − rejected). Four cases fall between the two:
+1. **SO delivered, not invoiced:** there's no delivery in Sage X3 to invoice from. The plan agreed with Claire (18 Nov) is a hard invoicing cut-off, with everything delivered invoiced in Access. Anything left is invoiced by hand in Sage X3.
+2. **SO invoiced ahead of delivery** (stage or advance invoices): the invoice is in the ledger, and the open line migrates with its undelivered quantity, so Sage X3 would invoice it again on delivery. These lines must be marked; how is to agree with Acuity / Jim.
+3. **PO received, not invoiced (GRNI):** the supplier's invoice arrives after go-live with no receipt in Sage X3 to match, so it is posted against Finance's accrual.
+4. **PO invoiced ahead of receipt** (deposits, pro-formas): the invoice is in the ledger and the line migrates open; don't match a second invoice on receipt.
+- **New, read-only: `sql/access_part_invoiced_check.sql`.** It lists all four cases at the moment it runs: lines, value by currency, and the oldest order. It uses the load views' price rules and COR_QTY_INVOICED / POR_QTY_INVOICED, which the Daily Sales and Commercial Invoice scripts already read.
+  - Run it now for the size, and again at the cut-off.
+  - Finance clears what it can in Access before 31 Dec; the rest is the by-hand list.
+  - Not yet run: the counts aren't known.
+- **Open question for Jim:** how work in progress on part-made works orders comes across. The works orders carry only the quantity left to make.
 

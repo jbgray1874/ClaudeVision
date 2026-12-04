@@ -13,8 +13,8 @@ environment's exports folder; each data set from the newest day that has it), so
     boms         the part's components (one level), when no works order holds them yet
     po_lines     open purchase orders for the part, its components, or the project
 
-Which lines (REP-14, agreed 4 Dec): prototype work is a product code starting PROTO (e.g. PROTO000001; Access's
-placeholder PROTOS too). The board shows every open line for a PROTO part, plus the other open lines that carry a
+Which lines (REP-14, agreed 4 Dec): prototype work is a product code starting PROT (PROTO_PREFIX; e.g. PROTO000001,
+and Access's placeholder PROTOS). The board shows every open line for a PROTO part, plus the other open lines that carry a
 project (all project work, Charlotte); each line says which, and the Prototype (PROTO) tile shows only the prototype
 lines. The page narrows it further by project code or prefix.
 
@@ -32,6 +32,7 @@ import argparse
 import collections
 import datetime as dt
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -44,9 +45,11 @@ SETS = ["so_lines", "products", "stock", "wo_products", "wo_materials", "boms", 
         "projects"]                                                       # 2 Dec: name, category, status (X3 projects)
 HISTORY_SETS = ["sales_invoice_lines", "sales_invoices", "delivery_lines", "customers", "projects"]  # pulled by the page
 # 4 Dec (James, from Marc's demo of PROTO000001 in We are SDI): "for prototype, we will have PROTO as the starting 5
-# characters for product code". That is the prototype rule (REP-14): a line is prototype work when its product code
-# starts PROTO. Access's placeholder PROTOS starts PROTO too.
-PROTO_PREFIX = "PROTO"
+# characters for product code", then "it might be PROT I think". PROT covers both: in SDI Mig (2 Dec, 20,133 products)
+# only six codes start PROT, all prototype items (PROTMISC, PROTOMISC, PROTOPART, PROTOPRINT, PROTOS, PROTOTUBE), so
+# nothing else is caught. The prototype rule (REP-14): a line is prototype work when its product code starts PROT.
+# PROTO_PREFIX in the environment changes it without a code change.
+PROTO_PREFIX = (os.environ.get("PROTO_PREFIX") or "PROT").strip().upper()
 
 
 def is_proto(part):
@@ -267,7 +270,7 @@ def build(root, today=None, env=""):
     has_project = any(("project.id" in r or "salesOrder.project.id" in r) for r in data["so_lines"])
     if not has_project:
         notes.append("Sage X3 gave no project on the sales-order lines (the project field isn't in this X3's pull "
-                     "yet, or no line has one): only lines for PROTO parts (product code starting PROTO) are shown. Regenerate Live Orders "
+                     "yet, or no line has one): only lines for prototype parts (product code starting " + PROTO_PREFIX + ") are shown. Regenerate Live Orders "
                      "once to add the project field.")
     lines = []
     for r in data["so_lines"]:
@@ -283,7 +286,7 @@ def build(root, today=None, env=""):
         proto = is_proto(part)
         if not (proto or project):
             continue
-        why = "prototype (PROTO) part" if proto else "project"
+        why = "prototype part" if proto else "project"
         cust = str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer"))
         lines.append(dict(project=project or "(no project)", why=why, proto=proto, so=str(g(r, "salesOrder.id", "salesOrder")),
                           line=g(r, "lineNumber"), customer=cust, customer_name=names.get(cust, ""),
@@ -488,9 +491,9 @@ def build(root, today=None, env=""):
                  done=sum(p["status"] == "done" for p in projects))
     meta = dict(env=env, built=dt.datetime.now().isoformat(timespec="seconds"), today=tdy, project_field=has_project,
                 files={n: (dict(day=f.parent.name, rows=len(data[n])) if f else None) for n, f in files.items()},
-                notes=notes, rule="Prototype work = a product code starting PROTO (agreed 4 Dec). The board shows every open "
-                                  "sales-order line for a PROTO part, plus the other open lines that carry a project; "
-                                  "the Prototype (PROTO) tile shows only the prototype lines.")
+                notes=notes, rule=f"Prototype work = a product code starting {PROTO_PREFIX} (agreed 4 Dec, e.g. PROTO000001). The "
+                                  "board shows every open sales-order line for a prototype part, plus the other open "
+                                  "lines that carry a project; the Prototype lines tile shows only the prototype lines.")
     return {"schema": SCHEMA, "meta": meta, "tiles": tiles, "projects": projects, "lines": lines}
 
 

@@ -61,7 +61,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <section class="card"><h2>At a glance</h2>
 <p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Prototype Orders</b> (in the menu, under Live Orders).</p>
 <ul><li><b>One card per project</b> - its number, name and category from Sage X3, a red / amber / green bar, its open lines, first due date, customer, orders, invoices and deliveries.</li>
-<li><b>Prototype work is a product code starting PROTO</b> (e.g. PROTO000001; agreed 4 Dec). The board shows every open line for a PROTO part, plus the other open lines that carry a project. PROTO lines have a <b>PROTO</b> badge.</li>
+<li><b>Prototype work is a product code starting PROT</b> (e.g. PROTO000001; agreed 4 Dec). The board shows every open line for a prototype part, plus the other open lines that carry a project. Prototype lines have a <b>PROTO</b> badge.</li>
 <li><b>Each line says why</b> it's red, amber or green, in words.</li>
 <li><b>Click a line</b> for its works orders, purchase orders and components.</li>
 <li><b>Type the agreed action</b> on a line - everyone sees it, with who and when.</li>
@@ -76,11 +76,11 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 {fig("1_board.png", "The board: tiles at the top, filters, then one card per project. The coloured edge and the bar show how its lines stand.", "The Prototype Orders board")}</section>
 
 <section class="card"><h2><span class="n">2</span>Find what needs attention</h2>
-<ul><li><b>Click a tile</b> to see just those lines: <b>Prototype (PROTO) lines</b>, <b>Red</b>, <b>Amber</b>, <b>Green</b>, <b>Overdue</b>, <b>No works order</b>, or <b>Short, nothing on order</b>. Click it again to show everything.</li>
+<ul><li><b>Click a tile</b> to see just those lines: <b>Prototype lines</b>, <b>Red</b>, <b>Amber</b>, <b>Green</b>, <b>Overdue</b>, <b>No works order</b>, or <b>Short, nothing on order</b>. Click it again to show everything.</li>
 <li><b>Search</b> finds a project, its name, an order, a part, a customer, a works order, a PO, an invoice or a delivery number.</li>
 <li><b>Projects</b>: type project numbers or their start (e.g. <code>400, 4021</code>) to see only those. Remembered on your PC.</li>
 <li><b>Category</b>: the project's category in Sage X3 (e.g. Prototype).</li>
-<li>Tick boxes: PROTO lines that have no project, and projects with nothing open (only invoices or deliveries).</li></ul>
+<li>Tick boxes: prototype lines that have no project, and projects with nothing open (only invoices or deliveries).</li></ul>
 {fig("6_filter.png", "The Red tile clicked: only red lines show. The filters are underneath.", "Tiles and filters")}</section>
 
 <section class="card"><h2><span class="n">3</span>Open a project</h2>
