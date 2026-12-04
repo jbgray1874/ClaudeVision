@@ -13,7 +13,9 @@ So, like the installer, this adds its lines to the server's page in place:
 
   1. the menu item "Monday2Friday CRM", straight after the Tracker Sage X3 item;
   2. its section: the Monday2Friday app (/m2f) in a full-width frame, like the Sage X3 screens;
-  3. its label in the title bar.
+  3. its label in the title bar;
+  4. the AI Services list leaves out any service marked "ai_services": false in services.json,
+     which Monday2Friday is, so it's listed once, under the Sage X3 screens.
 
 It only ADDS, backs the page up first as sdi-intelligence-portal.html.bak-<date time>, and is
 safe to run twice (an item already there is left alone). It refuses if the Sage X3 menu isn't
@@ -44,6 +46,9 @@ SECTION = ('    <section class="view" id="m2f" style="max-width:none">\n'
 TRACKER = '<a data-view="tracker">'
 SECTION_ANCHOR = '    <section class="view" id="aisvc">'
 LABELS_ANCHOR = "const labels={dashboard:'Dashboard',"
+SVC_LOOP = "    SERVICES.forEach(s=>{\n      const a=document.createElement('a'); a.className='svc-link';"
+SVC_FILTERED = ("    SERVICES.filter(s=>s.ai_services!==false).forEach(s=>{\n      const a=document.createElement('a'); "
+                "a.className='svc-link';")
 
 
 class NotReady(Exception):
@@ -76,6 +81,12 @@ def patch(page: str) -> tuple[str, list[str]]:
             raise NotReady("Can't find the portal's title-bar labels.")
         page = page.replace(LABELS_ANCHOR, LABELS_ANCHOR + "m2f:'Monday2Friday CRM',", 1)
         done.append("its title-bar label")
+    if "s.ai_services!==false" not in page:
+        if SVC_LOOP in page:
+            page = page.replace(SVC_LOOP, SVC_FILTERED, 1)
+            done.append("Monday2Friday taken off the AI Services list (it has its own menu item now)")
+        else:
+            done.append("NOTE: couldn't find the AI Services list code, so Monday2Friday may still be listed there too")
     return page, done
 
 

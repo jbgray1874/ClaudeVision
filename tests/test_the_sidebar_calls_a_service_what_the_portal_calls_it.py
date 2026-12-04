@@ -67,7 +67,7 @@ def _portal_services():
         # intranet sidebars do not carry it.
         return [(s["id"], s["name"]) for s in
                 json.loads(_json.read_text(encoding="utf-8"))["services"]
-                if s.get("surface") != "app"]
+                if s.get("surface") != "app" and s.get("ai_services") is not False]
     out = []
     for m in re.finditer(r"\{id:'([a-z0-9-]+)',\s*name:'((?:[^'\\]|\\.)*)'", _PORTAL):
         name = _unescape_js(m.group(2)).replace("\\'", "'")

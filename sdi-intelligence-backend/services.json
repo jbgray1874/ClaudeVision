@@ -703,7 +703,7 @@
       "app_url": "voice-crm.html"
     },
     {
-      "id": "monday2friday",
+      "id": "monday2friday", "ai_services": false,
       "name": "SDI Monday2Friday",
       "status": "Pilot · Boots account team",
       "cls": "c-prog",

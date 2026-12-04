@@ -7,6 +7,7 @@
       "title": "Getting in",
       "body": [
         "- On the SDI network, open the SDI Intelligence portal and choose SDI Monday2Friday, or go straight to /m2f.",
+        "- Monday2Friday is private. On the office link it asks for the access code the first time; type it (case, spaces and dashes don't matter) and this browser remembers it for 30 days. Lock, at the bottom of the menu, asks again. Ask Kayleigh or James if you need the code. People signed in with their Microsoft account aren't asked.",
         "- In the SDI Intelligence menu, Monday2Friday CRM sits directly under the Sage X3 screens and opens inside the portal. The direct link, /m2f, works too.",
         "- Opened from the office address (http://10.0.0.5:8071/m2f) it doesn't ask you to sign in. Type your name under You in Settings and data once, and every change you make is recorded under it. Microsoft sign-in for the office address is planned.",
         "- If you belong to more than one team, choose your workspace from the list at the top left. You only see the workspaces you have been given.",
@@ -170,7 +171,8 @@
         "- Accounts and owners: each account's code (such as BOT03) and its AM; an admin adds a new account below the list. A division inherits its group's owner unless set. This drives the AM workspace.",
         "- People: join different spellings of the same person, and set each person's deputy for holiday cover.",
         "- Recent changes: once Monday2Friday is the master, every change made here, newest first, with who made it.",
-        "- Email templates: the emails sent from a project, and their wording."
+        "- Email templates: the emails sent from a project, and their wording.",
+        "- Access code (Monday2Friday admins): make a new code, type your own, or turn it off. A new code is shown once, to share by phone or Teams rather than email, and it signs everyone out until they type it."
       ]
     },
     {

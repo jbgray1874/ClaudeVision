@@ -42,7 +42,7 @@
   <div class="top"><span class="crumb">Monday2Friday / Architecture</span><span class="sp"></span><a class="btn" href="/m2f">Open Monday2Friday</a><a class="btn" href="/m2f/guide">User guide</a></div>
   <h1>How Monday2Friday is built, and how to extend it</h1>
   <p class="lead">Monday2Friday is one platform with a workspace per team. Nothing in the code belongs to any one team: a team is a definition file naming its data source, its screens, its people and its open questions. New data sources plug in as connectors, including any system with an MCP server, and Monday2Friday is itself an MCP server, so agents can read what it holds.</p>
-  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#data">Data and storage</a><a href="#master">Source or master</a><a href="#email">Emails</a><a href="#portal">In the portal</a><a href="#links">Links</a><a href="#invoicing">Invoicing rules</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
+  <div class="toc"><a href="#principles">Principles</a><a href="#layers">Layers</a><a href="#concepts">Building blocks</a><a href="#workspace">Workspace definition</a><a href="#connectors">Connectors</a><a href="#modules">Modules</a><a href="#mcp">MCP</a><a href="#help">Help</a><a href="#security">Identity and access</a><a href="#access">Access code</a><a href="#data">Data and storage</a><a href="#master">Source or master</a><a href="#email">Emails</a><a href="#portal">In the portal</a><a href="#links">Links</a><a href="#invoicing">Invoicing rules</a><a href="#config">Settings</a><a href="#api">API</a><a href="#rollout">Adding a team</a><a href="#deploy">Deploy and test</a><a href="#next">What's next</a></div>
 
   <h2 id="principles">Principles</h2>
   <ul>
@@ -184,6 +184,16 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
     <li>Monday2Friday is listed with <code>"surface": "intranet"</code> in <code>services.json</code>, and the public-surface guard keeps <code>/m2f</code> and <code>/mcp/m2f</code> off public hosts.</li>
     <li>Changes are recorded under the signed-in name, taken on the server, not from the page.</li>
     <li>Sources are opened read-only, uploads are limited to 25 MB of .xlsx, everything from a source is escaped before it is shown, and credit limits are never sent to the browser.</li>
+  </ul>
+
+  <h2 id="access">The access code</h2>
+  <p>On the office network nobody signs in (<code>auth.current_user</code> returns <code>kind: "anonymous"</code>), so without more, anyone who can reach the server could read the forecast, projects and invoicing rules. Once a Monday2Friday admin sets an access code (Settings and data), every Monday2Friday page and API asks an anonymous visitor for it (<code>m2f/access.py</code>, the <code>m2f_user</code> dependency in <code>m2f_routes.py</code>): pages show <code>unlock.html</code>, the APIs and <code>/mcp/m2f</code> answer 403 <code>ACCESS_CODE_REQUIRED</code>.</p>
+  <ul>
+    <li><b>Stored:</b> a salted PBKDF2-SHA256 hash (200,000 rounds) in <code>M2F_DATA_DIR/_access.json</code>. Takes effect at once; no restart, nothing in <code>.env</code>. Codes are compared ignoring case, spaces and dashes.</li>
+    <li><b>Remembered:</b> <code>POST /api/m2f/unlock</code> sets an HttpOnly, SameSite=Lax cookie (<code>m2f_access</code>) for 30 days (<code>M2F_ACCESS_DAYS</code>), signed with a key derived from the stored hash, so a new code signs everyone out. <code>/m2f/lock</code> clears it.</li>
+    <li><b>Guessing:</b> 8 wrong codes per address per 15 minutes, then 429.</li>
+    <li><b>Not asked:</b> people signed in with Microsoft (allow lists decide) and machine callers with <code>X-SDI-Key</code>.</li>
+    <li><b>Managed by:</b> <code>GET/POST /api/m2f/access</code> (admins): make a code (shown once), type one, or turn it off. Lost it with nobody unlocked: delete <code>_access.json</code> on the server.</li>
   </ul>
 
   <h2 id="data">Data and storage</h2>

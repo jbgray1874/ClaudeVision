@@ -78,6 +78,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 import auth
 from m2f import mcp_server
 from m2f.help import HelpDesk
+from m2f.access import COOKIE as ACCESS_COOKIE, REQUIRED as ACCESS_REQUIRED, AccessCode
 from m2f.service import NotMaster, Platform, Workspace
 from m2f.workspaces import _env_list
 
@@ -89,7 +90,16 @@ _PAGE_HEADERS = {"Cache-Control": "no-store, must-revalidate"}
 _platform: Platform | None = None
 _helpdesk: HelpDesk | None = None
 
-Who = Depends(auth.require_user)
+def m2f_user(request: Request) -> dict:
+    """Signed in (or on the office network) AND, when an access code is set, unlocked. Every
+    Monday2Friday API takes its user from here, so nothing is readable without the code."""
+    user = auth.require_user(request)
+    if access().locked_for(user, request.cookies.get(ACCESS_COOKIE)):
+        raise HTTPException(status_code=403, detail=ACCESS_REQUIRED)
+    return user
+
+
+Who = Depends(m2f_user)
 Month = Query(default=None, pattern=r"^\d{4}-\d{2}$")
 
 
@@ -151,8 +161,11 @@ def _ws(wid: str, user: dict, ready: bool = True, admin: bool = False) -> Worksp
 
 
 def _page(request: Request, name: str):
-    if auth.current_user(request) is None:
+    user = auth.current_user(request)
+    if user is None:
         return auth.login_redirect(request)
+    if access().locked_for(user, request.cookies.get(ACCESS_COOKIE)):
+        name = "unlock.html"                      # Monday2Friday is private: ask for the access code
     path = _PAGES / name
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"{name} is missing from m2f/web")
@@ -497,6 +510,73 @@ def export(wid: str, asof: str | None = Month, user: dict = Who):
 @router.get("/api/m2f/w/{wid}/roadmap")
 def roadmap(wid: str, user: dict = Who):
     return {"roadmap": _ws(wid, user, ready=False).roadmap()}
+
+
+# ── The access code ─────────────────────────────────────────────────────────
+_access = None
+
+
+def access() -> AccessCode:
+    global _access
+    root = platform().data_root
+    if _access is None or _access.path.parent != Path(root):
+        _access = AccessCode(root)
+    return _access
+
+
+def _with_pass(body: dict, request: Request) -> JSONResponse:
+    value, max_age = access().make_cookie()
+    resp = JSONResponse(body)
+    resp.set_cookie(ACCESS_COOKIE, value, max_age=max_age, httponly=True, samesite="lax",
+                    secure=request.url.scheme == "https", path="/")
+    return resp
+
+
+@router.get("/api/m2f/access")
+def access_status(request: Request, user: dict = Depends(auth.require_user)):
+    a = access()
+    locked = a.locked_for(user, request.cookies.get(ACCESS_COOKIE))
+    return {**a.info(), "applies_to_you": a.applies_to(user), "locked": locked,
+            "can_manage": not locked and _platform_admin(user)}
+
+
+@router.post("/api/m2f/unlock")
+def unlock(request: Request, payload: dict = Body(...), user: dict = Depends(auth.require_user)):
+    a = access()
+    if not a.configured():
+        return {"unlocked": True}
+    who = request.client.host if request.client else "unknown"
+    if a.too_many(who):
+        raise HTTPException(status_code=429, detail="Too many wrong codes. Wait a quarter of an hour, then try again.")
+    if not a.check(str(payload.get("code") or "")):
+        a.failed(who)
+        raise HTTPException(status_code=401, detail="That isn't the access code.")
+    a.succeeded(who)
+    return _with_pass({"unlocked": True}, request)
+
+
+@router.post("/api/m2f/access")
+def set_access_code(request: Request, payload: dict = Body(default={}), user: dict = Who):
+    """Set a new access code (generated unless one is typed), or turn it off. Admins only.
+    The new code is in the reply once and never again; the caller stays unlocked."""
+    if not _platform_admin(user):
+        raise HTTPException(status_code=403, detail="Only Monday2Friday admins can change the access code.")
+    if payload.get("off") is True:
+        access().turn_off()
+        return {"configured": False}
+    try:
+        code = access().set(payload.get("code"), _by(user, payload))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return _with_pass({"configured": True, "code": code, **access().info()}, request)
+
+
+@router.get("/m2f/lock", include_in_schema=False)
+def lock(request: Request):
+    from fastapi.responses import RedirectResponse
+    resp = RedirectResponse(url="/m2f", status_code=302)
+    resp.delete_cookie(ACCESS_COOKIE, path="/")
+    return resp
 
 
 # ── Invoicing rules ─────────────────────────────────────────────────────────

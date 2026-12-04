@@ -75,6 +75,7 @@
     const headers = {};
     if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
     const r = await fetch(path, {method: opts.method || "GET", headers, body: opts.body, credentials: "same-origin"});
+    if (r.status === 403) { const t = await r.clone().text(); if (t.includes("ACCESS_CODE_REQUIRED")) { location.reload(); throw new Error("Monday2Friday is locked"); } }
     if (r.status === 401) { location.href = "/auth/login?next=" + encodeURIComponent(location.pathname + location.search); throw new Error("Sign in required"); }
     if (!r.ok) { let d = await r.text(); try { d = JSON.parse(d).detail; } catch (e) {} throw new Error(d); }
     return r.json();

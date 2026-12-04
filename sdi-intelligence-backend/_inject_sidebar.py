@@ -68,8 +68,8 @@ def _services_from_the_portal():
     data = json.loads((HERE / "services.json").read_text(encoding="utf-8"))
     out = []
     for svc in data.get("services") or []:
-        if not isinstance(svc, dict) or svc.get("surface") == "app":
-            continue
+        if not isinstance(svc, dict) or svc.get("surface") == "app" or svc.get("ai_services") is False:
+            continue                                # ai_services:false = has its own menu item instead
         sid, name = str(svc.get("id") or ""), str(svc.get("name") or "")
         if sid and name:
             out.append((sid, name.replace("&", "&amp;")))

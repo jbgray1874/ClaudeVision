@@ -141,7 +141,7 @@
     <div class="brand"><div class="mark"><b>M2F</b></div><div><div class="t1">Monday2Friday</div><div class="t2">SDI Intelligence</div></div></div>
     <div class="wspick"><div class="lab">Workspace</div><select id="wsPick" aria-label="Workspace"></select></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span id="wsNote"></span><br><a href="/" target="_top">← SDI Intelligence portal</a></div>
+    <div class="side-foot"><span id="wsNote"></span><br><a href="/" target="_top">← SDI Intelligence portal</a><span id="lockWrap" style="display:none"> · <a href="/m2f/lock" title="Asks this browser for the access code again">Lock</a></span></div>
   </aside>
   <main>
     <div class="top">
@@ -200,10 +200,11 @@
     if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
     // Same-origin: the Entra session cookie goes with every call. Tokens never reach this page.
     // Workspace calls are written "/api/m2f/<call>" and scoped to the open workspace here.
-    if (path.startsWith("/api/m2f/") && !/^\/api\/m2f\/(workspaces|help|admin|w)(\/|\?|$)/.test(path)) {
+    if (path.startsWith("/api/m2f/") && !/^\/api\/m2f\/(workspaces|help|admin|w|access|invoicing)(\/|\?|$)/.test(path)) {
       path = "/api/m2f/w/" + encodeURIComponent(state.wid) + path.slice(8);
     }
     const r = await fetch(path, {method: opts.method || "GET", headers, body: opts.body, credentials: "same-origin"});
+    if (r.status === 403) { const t = await r.clone().text(); if (t.includes("ACCESS_CODE_REQUIRED")) { location.reload(); throw new Error("Monday2Friday is locked"); } }
     if (r.status === 401) { const err = new Error("Your sign-in has expired."); err.status = 401; throw err; }
     if (!r.ok) { let d = await r.text(); try { d = JSON.parse(d).detail; } catch (e) {} const err = new Error(typeof d === "string" ? d : JSON.stringify(d)); err.status = r.status; throw err; }
     return r.json();
@@ -623,15 +624,47 @@
     });
   }
 
+  // The access code that keeps Monday2Friday private on the office link (m2f/access.py).
+  async function renderAccessCard(box) {
+    let a; try { a = await api("/api/m2f/access"); } catch (e) { return ""; }
+    if (!a.can_manage) return "";
+    return `<div class="card" id="accessCard"><h2>Access code</h2>
+      <p class="muted" style="margin-bottom:10px">${a.configured
+        ? `Monday2Friday is <b>private</b>: anyone on the office link must type the access code. Set ${when(a.set_at)}${a.set_by ? " by " + esc(a.set_by) : ""}. People signed in with Microsoft aren't asked.`
+        : `Monday2Friday is <b>open</b> to anyone on the office network. Set an access code to make it private: it's shown once, for you to share.`}</p>
+      <div class="row"><button class="btn" id="acNew">${a.configured ? "Make a new code" : "Make an access code"}</button>
+        <input id="acOwn" placeholder="or type your own (8+ letters or numbers)" style="flex:1;min-width:200px"><button class="btn ghost small" id="acSet">Use my code</button>
+        ${a.configured ? '<button class="btn ghost small" id="acOff">Turn off</button>' : ""}</div>
+      <div id="acShow"></div>
+      ${a.configured ? '<p class="muted" style="margin-top:8px">A new code signs everyone out until they type it.</p>' : ""}</div>`;
+  }
+  function wireAccessCard() {
+    const set = async body => {
+      if (body.off && !confirm("Turn the access code off? Monday2Friday will be open to anyone on the office network.")) return;
+      if (!body.off && !confirm("Set a new access code? Everyone else will need the new code to get in.")) return;
+      try {
+        const r = await api("/api/m2f/access", {method: "POST", json: Object.assign(body, {by: needUser()})});
+        if (body.off) { toast("Access code turned off."); views.settings($("view")); return; }
+        $("acShow").innerHTML = `<div class="notice" style="margin-top:12px">The access code is <b style="font-family:var(--mono);font-size:18px;letter-spacing:.1em;color:var(--accent)">${esc(r.code)}</b><br>Write it down or copy it now: it isn't shown again. Share it with the people who should see Monday2Friday, by phone or Teams rather than email. Case, spaces and dashes don't matter.</div>`;
+        $("acOwn").value = "";
+      } catch (e) { toast(e.message); }
+    };
+    if ($("acNew")) $("acNew").onclick = () => set({});
+    if ($("acSet")) $("acSet").onclick = () => { const c = $("acOwn").value.trim(); if (!c) { toast("Type the code first."); return; } set({code: c}); };
+    if ($("acOff")) $("acOff").onclick = () => set({off: true});
+  }
+
   async function renderAdminBox() {
     const box = $("adminBox");
     if (!box || !state.platformAdmin) return;
+    const accessCard = await renderAccessCard(box);
     let log = [];
     try { log = (await api("/api/m2f/help/log?open_only=true")).questions; } catch (e) {}
-    box.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Monday2Friday admin</h2><span style="flex:1"></span><button class="btn small ghost" id="reloadBtn">Reload workspaces</button></div>
+    box.innerHTML = accessCard + `<div class="card"><div class="row"><h2 style="margin:0">Monday2Friday admin</h2><span style="flex:1"></span><button class="btn small ghost" id="reloadBtn">Reload workspaces</button></div>
       <p class="muted" style="margin:6px 0 10px">Re-reads every workspace definition, so a team added to M2F_WORKSPACES_DIR appears without a restart.</p>
       <h2 style="margin-top:14px">Help questions to look at</h2><p class="muted" style="margin-bottom:8px">Questions the guide didn't cover, or whose answer was marked not helpful. Each one is a gap in the guide.</p>
       ${log.length ? `<table><thead><tr><th>When</th><th>Who</th><th>Question</th><th>Answer given</th></tr></thead><tbody>${log.map(q => `<tr><td class="dim">${esc(q.asked_at.slice(0, 10))}</td><td>${esc(q.asked_by || "")}</td><td>${esc(q.question)}</td><td class="dim">${esc(q.answer || "none")}${q.helpful === 0 ? ' <span class="tag fail">not helpful</span>' : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">Nothing to look at.</div>'}</div>`;
+    wireAccessCard();
     $("reloadBtn").onclick = async () => {
       try { const r = await api("/api/m2f/admin/reload", {method: "POST"}); toast(`Loaded ${r.workspaces.length} workspace(s)` + (r.errors.length ? ` · ${r.errors.length} with errors: ${r.errors.join("; ")}` : "")); await loadWorkspaces(); }
       catch (e) { toast(e.message); }
@@ -1007,6 +1040,8 @@
   $("wsPick").onchange = () => openWorkspace($("wsPick").value).catch(e => toast(e.message));
   (async () => {
     state.me = await fetch("/api/me", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null).catch(() => null);
+    fetch("/api/m2f/access", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null)
+      .then(a => { if (a && a.configured && a.applies_to_you) $("lockWrap").style.display = "inline"; }).catch(() => {});
     let data;
     try { data = await loadWorkspaces(); }
     catch (e) { if (e.status === 401) signIn(); else $("view").innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; return; }

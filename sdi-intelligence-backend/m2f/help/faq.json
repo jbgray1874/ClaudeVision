@@ -16,7 +16,28 @@
         "access",
         "login"
       ],
-      "a": "Opened from the office address, http://10.0.0.5:8071/m2f, it doesn't ask you to sign in: type your name under You in Settings and data once and your changes are recorded under it. Microsoft sign-in for the office address is planned."
+      "a": "On the office link, http://10.0.0.5:8071/m2f (or Monday2Friday CRM in the portal menu), there's no Microsoft sign-in yet: type the access code the first time, then put your name under You in Settings and data so your changes are recorded as yours."
+    },
+    {
+      "id": "access-code",
+      "q": "Monday2Friday is asking for an access code. Where do I get it?",
+      "tags": [
+        "access",
+        "code",
+        "private",
+        "login"
+      ],
+      "a": "Monday2Friday holds confidential account and customer information, so on the office link it asks for a shared access code. Ask Kayleigh Thornhill or James Gray. Type it once and your browser remembers it for 30 days."
+    },
+    {
+      "id": "access-code-change",
+      "q": "How do I change the access code, or stop someone getting in?",
+      "tags": [
+        "access",
+        "code",
+        "admin"
+      ],
+      "a": "A Monday2Friday admin opens Settings and data, Access code, and makes a new code (or types one). Everyone is signed out until they type the new code, so share it again with the people who should have it."
     },
     {
       "id": "where-in-portal",

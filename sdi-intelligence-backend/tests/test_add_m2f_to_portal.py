@@ -14,14 +14,17 @@ X3 = ('      <a data-view="liveorders"><svg></svg>Live Orders Sage X3</a>\n'
 
 
 def _with_x3(text: str) -> str:
-    """The committed page as the Sage X3 installer leaves it on the server (menu part only)."""
+    """The page as the Sage X3 installer leaves it on the server (menu part only), as it was before
+    the committed page learnt to leave ai_services:false out of the AI Services list."""
+    text = text.replace("SERVICES.filter(s=>s.ai_services!==false).forEach(s=>{", "SERVICES.forEach(s=>{")
     return text.replace('      <div class="grp">AI Services</div>', X3, 1)
 
 
 def test_it_goes_directly_under_tracker_and_adds_section_and_label():
     page = _with_x3(PAGE.read_text(encoding="utf-8"))
     new, done = m.patch(page)
-    assert len(done) == 3
+    assert len(done) == 4 and "AI Services" in done[3]
+    assert "SERVICES.filter(s=>s.ai_services!==false).forEach" in new
     nav = new.split('<div class="grp">AI Services</div>')[0]
     assert nav.index('data-view="tracker"') < nav.index('data-view="m2f"')
     assert '      <a data-view="m2f">' in new                       # same indent as the other items

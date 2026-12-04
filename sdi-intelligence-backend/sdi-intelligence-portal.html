@@ -4373,7 +4373,8 @@
     const spark='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21M6 6l2.4 2.4M15.6 15.6 18 18M18 6l-2.4 2.4M8.4 15.6 6 18"/></svg>';
     const nav=document.getElementById('aisvc-nav'), grid=document.getElementById('aisvc-grid');
     const ov=document.createElement('a'); ov.className='svc-link'; ov.dataset.svc='overview-all'; ov.innerHTML=spark+'Overview'; nav.appendChild(ov);
-    SERVICES.forEach(s=>{
+    // ai_services:false keeps a service out of this list (Monday2Friday has its own menu item, under the Sage X3 screens).
+    SERVICES.filter(s=>s.ai_services!==false).forEach(s=>{
       const a=document.createElement('a'); a.className='svc-link'; a.dataset.svc=s.id; a.innerHTML=spark+s.name; nav.appendChild(a);
       const c=document.createElement('div'); c.className='tool';
       c.innerHTML='<div class="th"><span class="nm">'+s.name+'</span><span class="chip '+s.cls+'">'+s.status+'</span></div>'
