@@ -7560,4 +7560,13 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - Finance clears what it can in Access before 31 Dec; the rest is the by-hand list.
   - Not yet run: the counts aren't known.
 - **Open question for Jim:** how work in progress on part-made works orders comes across. The works orders carry only the quantity left to make.
+- **Explainer for Charlotte (she asked: "Is it covered but too complex to explain?").** `user_guides/make_finance_migration_note.py` → `Finance_data_migration_explained.html` / `.pdf`. Answer: covered, and not too complex.
+  - **Sections:**
+    1. what moves, and what it's made of;
+    2. different codes: the cross-reference, merged accounts, held back and topped up, invoice numbers kept, the order-number register, accounting codes;
+    3. part-delivered / part-invoiced: the rule, a worked example, and the four in-between cases with how each is handled;
+    4. the automatic reconciliation: three checks with where each stands, and the six reasons a difference can have;
+    5. what we need from Finance.
+  - Examples use made-up codes and numbers.
+  - It states plainly what's still to do: the files → Sage check for the ledger items, the decision on invoiced-ahead lines, and WIP (Jim).
 
