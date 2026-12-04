@@ -7605,4 +7605,24 @@ These are previews: products were matched by the V7 code rule, not the build's f
 - opening stock (8,363 lots, £4,614,649.59, waiting on Acuity's answers);
 - the trial balance;
 - the items and lines above (no Sage account, or held back with a reason).
+- **Charlotte's pack, redrafted to cover everything (4 Dec, v2):**
+  - **`Finance_data_migration_explained.pdf` (8 pages):**
+    - the short answer;
+    - what moves, with the rehearsal's own numbers;
+    - different codes, in the rehearsal: 98 / 92 / 79 / 252 accounts, no merges, 66 / 8 / 9 / 34 waiting;
+    - **sales orders and works orders** in detail, as she asked: what comes across, what changes, and what's held back;
+    - part-invoicing: what it means, how Access holds it, the rule, the four cases, and that the rehearsal didn't check them;
+    - everything that didn't move, with who closes it;
+    - the reconciliation;
+    - what Finance needs to do.
+  - **New `scripts/what_did_not_move.py <run>` → `What_did_not_move_<cutoff>.xlsx`:** a Summary, plus every SO / PO / works order line held back with its reason and value, the works orders Access ties to a sales order, and the works orders with booked cost.
+    - **2 Dec run:**
+      - SO held back: 102 PHANT (EUR 240,650.00; GBP 83,811.57), 57 not in SDI Mig (GBP 629,851.70; EUR 2,700.00), 21 credit lines;
+      - PO held back: 67 not in SDI Mig (GBP 404,826.78; USD 8,585.69), 1 credit line;
+      - works orders held back: 406 PHANT, 39 nothing left to make, 14 not in SDI Mig, 12 no BOM, 1 no route;
+      - 552 works orders tied to an SO;
+      - 56 works orders with £259,229.89 booked;
+      - re-dated: 2,897 SO lines (3,928 dates) and 156 PO lines (158 dates).
+    - The workbook stays with the run (codes and values).
+  - Drafted, not sent: the cover email to Charlotte, the works order → sales order question to Ethan (cc Marc), and the finance questions to Jim (cc Marc, Ethan): WIP, invoiced-ahead, DNI after the cut-off, GRNI, supplier invoiced ahead, TB.
 
