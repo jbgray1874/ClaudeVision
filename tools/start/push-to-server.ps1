@@ -184,7 +184,34 @@ foreach ($c in $changed) {
 }
 Write-Host ""
 
+# THE SAGE X3 SCREENS LIVE ONLY ON THE SERVER, SO THIS COPY REMOVES THEM.
+#
+# Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> X3, Commercial Invoices,
+# Daily Sales and Tracker are added to the server's own app.py and portal page by the Sage X3
+# installer (add_live_orders_to_portal.py, branch claude/eloquent-babbage-o9etz3, run on the
+# server from C:\SDI_X3\repo). No branch of this repository holds those lines, so copying
+# app.py or sdi-intelligence-portal.html over the server's takes the screens off the menu
+# and unmounts their APIs until the installer is run again. Said here every time, because on
+# 2 and 4 Dec the screens vanished after a deploy and nobody had been told to put them back.
+function Show-X3Warning([object[]]$Hits, [bool]$Applied) {
+    if (-not $Hits) { return }
+    $names = ($Hits | ForEach-Object { Split-Path -Leaf $_.Rel }) -join " and "
+    if ($Applied) {
+        Write-Host "  SAGE X3 SCREENS: $names were replaced, so the Sage X3 menu items and" -ForegroundColor Red
+        Write-Host "  their APIs are now OFF the server. Put them back ON THE SERVER (admin PowerShell):" -ForegroundColor Red
+    } else {
+        Write-Host "  SAGE X3 SCREENS: -Apply will replace $names, which takes the Sage X3 menu" -ForegroundColor Red
+        Write-Host "  items and their APIs off the server. Straight after -Apply, ON THE SERVER:" -ForegroundColor Red
+    }
+    Write-Host "      powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\deploy_live_orders_server.ps1" -ForegroundColor Red
+    Write-Host "  It previews, asks Y, adds them back (backing up first) and restarts the service," -ForegroundColor Red
+    Write-Host "  so the separate restart below isn't needed." -ForegroundColor Red
+    Write-Host ""
+}
+$x3Hits = @($changed | Where-Object { $_.Rel -in @("sdi-intelligence-backend/app.py", "sdi-intelligence-backend/sdi-intelligence-portal.html") })
+
 if (-not $Apply) {
+    Show-X3Warning $x3Hits $false
     Write-Host "  Re-run with -Apply to copy these."
     Write-Host ""
     return
@@ -245,6 +272,7 @@ if ($reqs) {
     Write-Host ""
 }
 
+Show-X3Warning $x3Hits $true
 if ($code) {
     Write-Host "  Python changed, so the service must be restarted ON THE SERVER before any" -ForegroundColor Yellow
     Write-Host "  of it is read:" -ForegroundColor Yellow

@@ -203,6 +203,20 @@ whole before any of it runs, so a failed check really does stop the push and the
       }
     }
 
+**SAGE X3 SCREENS ON THE SERVER (4 Dec 2026).** Live Orders, Prototype Orders, SDI Sage X3
+Search, Estimate -> X3, Commercial Invoices, Daily Sales and Tracker are added to SDI-APP01's own
+`app.py` and `sdi-intelligence-portal.html` by the Sage X3 installer
+(`add_live_orders_to_portal.py`, branch `claude/eloquent-babbage-o9etz3`, run on the server from
+`C:\SDI_X3\repo`). No branch here holds those lines, so a `push-to-server.ps1 -Apply` that
+copies either file takes the screens off the menu and unmounts their APIs. It happened on 2 Dec
+and was noticed on 4 Dec. So whenever the server copy lists `app.py` or
+`sdi-intelligence-portal.html`, the deploy instructions end with this, ON THE SERVER (admin
+PowerShell), which previews, asks, restores them with backups and restarts the service:
+
+    powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\deploy_live_orders_server.ps1
+
+`push-to-server.ps1` prints the same line in red whenever it applies.
+
 Do not start a job unless check-services.ps1 shows EVERY service that answers on HEAD
 (8071 included), and the job's report reads that commit on its "Engine build" line before a single
 number is read. 6 Nov 2026 lost a morning to this: the block restarted 8072 and the runner but not
