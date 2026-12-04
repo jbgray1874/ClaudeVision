@@ -222,7 +222,13 @@ of deploys, and for `.env` never to be touched.
       & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sdi-intelligence-backend\add_live_orders_to_portal.py --apply
       Restart-Service SDIIntelligence -Force
 
-`push-to-server.ps1` prints the same two lines in red whenever they're needed.
+Monday2Friday CRM sits directly under Tracker Sage X3 the same way: `add_m2f_to_portal.py`
+(in the backend folder, copied by the deploy) adds it to the server's page in place, backs the
+page up, and refuses until the Sage X3 menu is there. So after the Sage X3 installer, also run
+`& "C:\Program Files\Python310\python.exe" C:\ClaudeVision\sdi-intelligence-backend\add_m2f_to_portal.py --apply`
+(it does nothing if the item is still there).
+
+`push-to-server.ps1` prints these lines in red whenever they're needed.
 
 Do not start a job unless check-services.ps1 shows EVERY service that answers on HEAD
 (8071 included), and the job's report reads that commit on its "Engine build" line before a single

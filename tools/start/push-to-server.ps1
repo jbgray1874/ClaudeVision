@@ -239,6 +239,9 @@ function Show-X3Warning([object[]]$Hits, [bool]$Applied) {
     }
     Write-Host '      & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sdi-intelligence-backend\add_live_orders_to_portal.py --apply' -ForegroundColor Red
     Write-Host "      Restart-Service SDIIntelligence -Force" -ForegroundColor Red
+    Write-Host '      & "C:\Program Files\Python310\python.exe" C:\ClaudeVision\sdi-intelligence-backend\add_m2f_to_portal.py --apply' -ForegroundColor Red
+    Write-Host "  The last line puts Monday2Friday CRM back under the Sage X3 screens if it went" -ForegroundColor Red
+    Write-Host "  (it says 'Nothing to do' if it's still there)." -ForegroundColor Red
     Write-Host "  The installer only adds its own lines back (backing each file up first) and keeps" -ForegroundColor Red
     Write-Host "  everything this deploy brought. That restart also covers the one below." -ForegroundColor Red
     Write-Host ""
