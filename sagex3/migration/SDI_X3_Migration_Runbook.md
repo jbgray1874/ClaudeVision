@@ -7625,4 +7625,27 @@ These are previews: products were matched by the V7 code rule, not the build's f
       - re-dated: 2,897 SO lines (3,928 dates) and 156 PO lines (158 dates).
     - The workbook stays with the run (codes and values).
   - Drafted, not sent: the cover email to Charlotte, the works order → sales order question to Ethan (cc Marc), and the finance questions to Jim (cc Marc, Ethan): WIP, invoiced-ahead, DNI after the cut-off, GRNI, supplier invoiced ahead, TB.
+- **SENT (4 Dec):**
+  - to Charlotte: the v2 pack (`Finance_data_migration_explained.pdf` and `What_did_not_move_2026-12-02.xlsx`);
+  - to Ethan (cc Marc): carrying the works order → sales order link;
+  - to Jim (cc Marc, Ethan): WIP £259,229.89, invoiced-ahead lines, DNI after the cut-off, GRNI, supplier invoiced ahead, and the TB.
+- **Waiting on:**
+  - their answers;
+  - James running `access_part_invoiced_check.sql`, for the four cases' counts and values.
+
+### 4 Dec – Automatic invoicing and emailing from Sage X3 (SCRUM-377)
+
+James: "can I auto send out invoices based on various aspects in Sage, to save users having to send manually? SO based on delivery and contractual details."
+
+**What standard Sage X3 offers** (Acuity to confirm what's set up for SDI; function names to be checked on the training site, not assumed):
+- automatic invoicing of validated, uninvoiced deliveries, as a scheduled run, grouped by each customer's invoicing mode (per delivery / per order / per period);
+- the rules held on the customer: invoicing mode and period, payment terms, the invoice contact and email, invoicing elements such as carriage;
+- sending: invoices printed to an email destination, or a workflow rule that emails the invoice on validation;
+- stage or advance invoicing: prepayments or invoicing schedules, and project milestones if project billing is used.
+
+**SDI to capture per customer:** invoice per delivery / order / month; email address or portal; PO required; stage terms; and which cases stay manual (export / commercial invoices, credit holds, disputes).
+
+**What SDI's side can add:** a read-only daily exception list (delivered not invoiced, which the Daily Sales DNI tab already is; invoices not sent). The portal never writes invoices.
+
+**Next:** the question to Marc, and a requirements sheet for Finance and Customer Services.
 

@@ -1793,7 +1793,7 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list. 3 Dec: Claire's points re-checked. Gaps: the 32 new customers from 18 Nov (7 with open items ~£98k, incl. the late-October invoices) aren't in SDI Mig - ask Ethan to load them first; the 18 expense accounts with open claims go in as suppliers (not 'stay out'). 3 Dec: 2 Dec extract run but script 1 had removed the 18 Nov accounts (fixed: insert-only; add script 1b). It's the dry run; re-extract with Finance's reports at the same moment. 3 Dec: five transaction files SENT to Ethan (cut-off 2 Dec 18:51; BISY 2,066, BICY 843, POH 849, SOHPJ 3,649, MFG 214; every exclusion explained). Stock (SMR) on standby for Ethan's answers on locations, date, cost, PHANT, FGSL. 3 Dec: asked Ethan for the load day - POH / SOHPJ regenerated that morning (overdue dates to the load day); December to be open in SDI Mig. 3 Dec: the five files LOADED into SDI Mig by Ethan; stock (SMR) not loaded. 4 Dec: expected totals from the loaded files (expected_totals.py; figures in the runbook). 4 Dec: emails SENT to Ethan (cc Marc, Jim) and Claire (cc Charlotte): what Sage should show, the known differences and what closes each, the asks (import logs, aged reports at 2 Dec, TB lines, order counts; Finance's codes and confirmations). 4 Dec: check_sdi_mig_load.py - SDI reads SDI Mig itself through the portal's read-only X3 link and checks every order line and works order against the files sent; the open items once their X3 node is found. 4 Dec (CFO): different account codes are handled through the cross-reference (every file translated; no Sage code = held back and listed; the Access numbers paired to Sage's in the legacy register). Part-invoiced orders: new read-only access_part_invoiced_check.sql lists delivered-not-invoiced, invoiced-ahead, received-not-invoiced and supplier-invoiced-ahead lines with values, for clearing before the cut-off.",
+   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list. 3 Dec: Claire's points re-checked. Gaps: the 32 new customers from 18 Nov (7 with open items ~£98k, incl. the late-October invoices) aren't in SDI Mig - ask Ethan to load them first; the 18 expense accounts with open claims go in as suppliers (not 'stay out'). 3 Dec: 2 Dec extract run but script 1 had removed the 18 Nov accounts (fixed: insert-only; add script 1b). It's the dry run; re-extract with Finance's reports at the same moment. 3 Dec: five transaction files SENT to Ethan (cut-off 2 Dec 18:51; BISY 2,066, BICY 843, POH 849, SOHPJ 3,649, MFG 214; every exclusion explained). Stock (SMR) on standby for Ethan's answers on locations, date, cost, PHANT, FGSL. 3 Dec: asked Ethan for the load day - POH / SOHPJ regenerated that morning (overdue dates to the load day); December to be open in SDI Mig. 3 Dec: the five files LOADED into SDI Mig by Ethan; stock (SMR) not loaded. 4 Dec: expected totals from the loaded files (expected_totals.py; figures in the runbook). 4 Dec: emails SENT to Ethan (cc Marc, Jim) and Claire (cc Charlotte): what Sage should show, the known differences and what closes each, the asks (import logs, aged reports at 2 Dec, TB lines, order counts; Finance's codes and confirmations). 4 Dec: check_sdi_mig_load.py - SDI reads SDI Mig itself through the portal's read-only X3 link and checks every order line and works order against the files sent; the open items once their X3 node is found. 4 Dec (CFO): different account codes are handled through the cross-reference (every file translated; no Sage code = held back and listed; the Access numbers paired to Sage's in the legacy register). Part-invoiced orders: new read-only access_part_invoiced_check.sql lists delivered-not-invoiced, invoiced-ahead, received-not-invoiced and supplier-invoiced-ahead lines with values, for clearing before the cut-off. 4 Dec: SENT - Charlotte v2 pack (explainer + what-did-not-move workbook), Ethan (works order to sales order link), Jim (WIP, invoiced-ahead, DNI, GRNI, supplier invoiced ahead, TB).",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-04",
@@ -3267,6 +3267,25 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2026-12-03"
+  },
+  {
+   "id": "SCRUM-377",
+   "ref": "",
+   "jira": "SCRUM-377",
+   "parent": "",
+   "group": "Sage X3 set-up",
+   "area": "Sales invoicing",
+   "title": "Automatic invoicing and emailing from Sage X3 (by delivery and customer contract rules)",
+   "status": "To Do",
+   "priority": "",
+   "owner": "SDI / Acuity",
+   "raised_by": "James",
+   "raised": "04.12.26",
+   "answer": "4 Dec: Sage X3 standard can invoice validated deliveries automatically (scheduled, grouped by each customer's invoicing mode) and email invoices (print destination or workflow rule) - Acuity to confirm the set-up. SDI to capture per-customer rules (per delivery / order / month, email or portal, PO required, stage terms, manual exceptions). SDI adds a read-only exception list.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-04",
+   "sdi_only": false
   }
  ]
 }
