@@ -3281,7 +3281,7 @@
    "owner": "SDI / Acuity",
    "raised_by": "James",
    "raised": "04.12.26",
-   "answer": "4 Dec: Sage X3 standard can invoice validated deliveries automatically (scheduled, grouped by each customer's invoicing mode) and email invoices (print destination or workflow rule) - Acuity to confirm the set-up. SDI to capture per-customer rules (per delivery / order / month, email or portal, PO required, stage terms, manual exceptions). SDI adds a read-only exception list.",
+   "answer": "4 Dec: Sage X3 standard can invoice validated deliveries automatically (scheduled, grouped by each customer's invoicing mode) and email invoices (print destination or workflow rule) - Acuity to confirm the set-up. SDI to capture per-customer rules (per delivery / order / month, email or portal, PO required, stage terms, manual exceptions). SDI adds a read-only exception list. 4 Dec: James said yes - Monday2Friday builds the per-customer invoicing rules in Accounts (with bill-to, invoice contact, effective from); Prototype / Search links in Monday2Friday at go-live.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-04",

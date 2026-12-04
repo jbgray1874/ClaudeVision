@@ -7704,4 +7704,32 @@ James gave the say-so to push to the portal branch for this.
      - effective from.
 
      Acuity may refine the values. James to give the final yes.
+- **SENT to the Monday2Friday session (4 Dec).** James decided:
+  - **yes to the invoicing rules** in Monday2Friday's Accounts (SCRUM-377);
+  - **the Prototype Orders and Search links appear in Monday2Friday at go-live**;
+  - James and the Monday2Friday session will **move the Monday2Friday menu link to sit under the Sage X3 menu items**.
+
+### 4 Dec – Revenue by source: China / Poland / in-house / sub-con UK / design (James)
+
+James: "what would be the easiest way of reviewing revenue generated from China / Poland / In-house manufactured / sub-con UK / Design work? Would assigning a category type to each be the solution, or is there an easier way?" He wants it as a screen under the Sage X3 menu.
+
+This is the 17 Nov request to Acuity ("cost / sales by route", SCRUM-330, MIG-12), with design work added. Jim asked then: "would the same single product not potentially be shared across those 3 routes?" `sql/products_by_supplier_country.sql` (read-only, written 18 Nov) answers that from Access's purchase orders, but **it hasn't been run yet**.
+
+**What Sage X3 already holds:**
+- **In-house vs bought out:** the category. FGML / PHANT post sales to 600100; FGSL posts to 600500 (Jim, 18 Nov). So this split is already in the ledger.
+- **Which country a bought-out product came from:** the supplier's country on the purchase order. SDI Mig suppliers by country: GB 686, CN 18, FR 10, PL 7, HK 3, US 3, and others.
+- **Design work:** nothing reliable. A keyword search of the product list finds a handful of design / artwork / drawing charge codes among a lot of noise, so design needs an explicit flag.
+
+**Recommendation:**
+- **Derive** what Sage already knows: made = in-house; bought = the country of the supplier that supplied it (China, including Hong Kong?; Poland; UK = sub-con UK).
+- **Add one light tag** on the product only where needed: a product statistical group "Revenue source" for design work, and to override a derived answer. It's reporting only; unlike a category, it doesn't change postings or made / bought behaviour, and changing it is harmless.
+- **New categories** (a separate sales account per source) only if Finance wants the split in the ledger itself. That's with Jim, and it needs one source per product.
+
+**Screen (to build):** "Revenue by source Sage X3", built from the sales invoice lines (net of credit notes) by month and source, with drill-down to customer / product / invoice, an Unclassified list, and Excel.
+
+**Decisions needed:**
+- how design work is identified (a list of product codes, or the tag);
+- whether Hong Kong counts as China;
+- invoice date or accounting date;
+- whether raw materials sold on count by their supplier's country.
 
