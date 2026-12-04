@@ -7655,3 +7655,35 @@ James: "can I auto send out invoices based on various aspects in Sage, to save u
   - Prototype Orders and SDI Sage X3 Search as possible drop-in modules;
   - per-customer invoicing rules for SCRUM-377, which could live in its Accounts module.
 
+### 4 Dec – The portal deploy and the Sage X3 screens: the proposal from the main portal session
+
+**What the main portal session found:**
+- `push-to-server.ps1 -Apply` copies the laptop's `app.py` and `sdi-intelligence-portal.html` to the server.
+- Neither file holds the Sage X3 menu items or mounts, because `add_live_orders_to_portal.py` adds them on the server only. So every portal deploy that touches either file removes the screens and unmounts Daily Sales, Tracker and Commercial Invoices.
+- That's what happened with the Monday2Friday deploy: the laptop's page was dated 1 Dec 14:11.
+- No data was lost: the copy never touches `.env`, the X3 data, or our page and route files.
+
+**Their change (`main-2026` f664cfab):** `push-to-server.ps1` now warns in red whenever it copies either file, and gives the restore command. The handoff notes carry the same rule.
+
+**Their proposal:**
+1. Commit our menu items, sections, labels, frame scripts and CSS into the portal page on `claude/app-portal-main-2026`.
+2. Commit our mounts into its `app.py`, each guarded, as `install_sameday(app)` is.
+3. Keep copying in the route files and pages.
+4. Keep the installer for the `.env` settings and secrets.
+
+James gave the say-so to push to the portal branch for this.
+
+**Our answer:**
+- Agreed. Generate the edits with the installer itself, so the branch and the server can't drift.
+- Each mount guarded (an import failure is logged and skipped).
+- The installer accepts the old unguarded mounts and the new guarded ones, so it never adds a second mount.
+- Route files and pages stay ours, copied by the installer.
+- A new Sage X3 screen means one small commit to the portal branch as well.
+- This session to make the change once the portal session has pushed its pending `app.py` / page edits.
+
+**Confirmed:**
+- `deploy_live_orders_server.ps1` runs the current installer, so it restores all seven screens and the "… Sage X3" names. Its header now says so.
+- It only fills `.env` settings that are missing; the passcode and SQL connection aren't touched.
+- To check `C:\SDI_X3\repo` on the server is current, look for `PROTO_PREFIX` in `prototype_orders.py` (added 4 Dec).
+- The menu is back as of 4 Dec (James).
+

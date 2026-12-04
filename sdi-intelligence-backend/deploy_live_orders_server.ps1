@@ -1,6 +1,11 @@
 <#
-  deploy_live_orders_server.ps1 - puts Live Orders and Estimate -> X3 on the SDI Intelligence portal running on THIS
-  machine (the server, SDI-APP01). Written 20 Nov 2026 (Estimate -> X3 added the same evening).
+  deploy_live_orders_server.ps1 - puts the Sage X3 screens on the SDI Intelligence portal running on THIS machine (the
+  server, SDI-APP01): Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> Sage X3, Commercial Invoices,
+  Daily Sales and Tracker, with their "... Sage X3" menu names. Written 20 Nov 2026; it runs the current
+  add_live_orders_to_portal.py, so it restores every screen the installer knows.
+  4 Dec: run it after EVERY main portal deploy (push-to-server.ps1 -Apply copies the laptop's app.py and portal page,
+  which don't carry these screens) until they are committed into the portal branch. It only adds what's missing and
+  never changes .env values already there (the Finance passcode and the SQL connection stay as they are).
 
   Run ON the server, in Windows PowerShell (the blue console, NOT PowerShell ISE) as administrator:
       powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\deploy_live_orders_server.ps1
