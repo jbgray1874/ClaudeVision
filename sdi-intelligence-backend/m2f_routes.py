@@ -9,6 +9,7 @@ Pages (sign-in required, like every SDI Intelligence page):
     GET  /m2f                    the app; ?w=<workspace id> opens a workspace
     GET  /m2f/guide              user guide, FAQs and "ask a question"
     GET  /m2f/architecture       how it is built and how to extend it
+    GET  /m2f/invoicing          invoicing rules per customer (company-wide)
 
 Platform:
     GET  /api/m2f/workspaces                     the workspaces this person may open
@@ -41,6 +42,14 @@ One workspace (everything below is /api/m2f/w/{wid}/...):
     GET  monday/search?q=               items on the workspace's monday boards whose names match
     PUT  projects/{pid}/monday          {item_id}: link the project to that item
     DELETE projects/{pid}/monday        unlink it
+
+Invoicing rules (company-wide, one row per Sage customer code; see m2f/invoicing.py):
+    GET  /api/m2f/invoicing?q=&account=&incomplete=      the register, with what each customer still needs
+    PUT  /api/m2f/invoicing/{code}                         add or change a customer's rules
+    DELETE /api/m2f/invoicing/{code}                       remove a customer (admins)
+    GET  /api/m2f/invoicing/{code}/history                 who changed what
+    POST /api/m2f/invoicing/import?apply=                  read an "Invoicing rules" sheet (admins; preview first)
+    GET  /api/m2f/invoicing/export.xlsx                    the register as a workbook, for Acuity
 
 Help:
     GET  /api/m2f/help/guide | /api/m2f/help/faq?q=&w=
@@ -164,6 +173,11 @@ def page_guide(request: Request):
 @router.get("/m2f/architecture", include_in_schema=False)
 def page_architecture(request: Request):
     return _page(request, "architecture.html")
+
+
+@router.get("/m2f/invoicing", include_in_schema=False)
+def page_invoicing(request: Request):
+    return _page(request, "invoicing.html")
 
 
 # ── Platform ────────────────────────────────────────────────────────────────
@@ -483,6 +497,93 @@ def export(wid: str, asof: str | None = Month, user: dict = Who):
 @router.get("/api/m2f/w/{wid}/roadmap")
 def roadmap(wid: str, user: dict = Who):
     return {"roadmap": _ws(wid, user, ready=False).roadmap()}
+
+
+# ── Invoicing rules ─────────────────────────────────────────────────────────
+_invoicing = None
+
+
+def invoicing():
+    """The register lives beside the workspaces' stores, so tests that point the router at a
+    temporary platform get a temporary register too."""
+    global _invoicing
+    from m2f.invoicing import InvoicingRules
+    root = platform().data_root
+    if _invoicing is None or _invoicing.path.parent != Path(root):
+        _invoicing = InvoicingRules(root)
+    return _invoicing
+
+
+def _suggestions(user: dict) -> dict:
+    """Account names and team members from the workspaces this person can open, for the pickers."""
+    accounts, people = [], []
+    p = platform()
+    for definition in p.registry.visible_to(user):
+        try:
+            ws = p.workspace(definition.id)
+            people += [n for n in ws.team_names() if n not in people]
+            if ws.ready():
+                accounts += [a for a in ws.account_order() if a not in accounts]
+        except Exception:                                   # a workspace with no data yet still lets the page load
+            continue
+    return {"accounts": accounts, "people": people}
+
+
+def _rules(call):
+    try:
+        return call()
+    except KeyError:
+        raise HTTPException(status_code=404, detail="No such customer")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/api/m2f/invoicing")
+def invoicing_list(q: str = Query(default="", max_length=200), account: str = Query(default="", max_length=200),
+                   incomplete: bool = False, user: dict = Who):
+    from m2f.invoicing import CHOICES, COLUMNS
+    reg = invoicing()
+    return {"rows": reg.rows(q, account, incomplete), "summary": reg.summary(), "choices": CHOICES,
+            "columns": [{"field": f, "label": l} for f, l in COLUMNS], "suggestions": _suggestions(user),
+            "can_admin": _platform_admin(user)}
+
+
+@router.get("/api/m2f/invoicing/export.xlsx")
+def invoicing_export(user: dict = Who):
+    from datetime import date
+    data = invoicing().workbook(user.get("name"))
+    return Response(content=data, headers={"Content-Disposition": f'attachment; filename="invoicing-rules-{date.today():%Y-%m-%d}.xlsx"'},
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.post("/api/m2f/invoicing/import")
+async def invoicing_import(request: Request, apply: bool = False, by: str = "", user: dict = Who):
+    if not _platform_admin(user):
+        raise HTTPException(status_code=403, detail="Only Monday2Friday admins can import invoicing rules.")
+    data = await request.body()
+    if not data:
+        raise HTTPException(status_code=400, detail="Send the .xlsx or .csv file as the request body.")
+    if len(data) > _MAX_UPLOAD:
+        raise HTTPException(status_code=413, detail="The file is larger than 25 MB.")
+    return _rules(lambda: invoicing().import_sheet(data, _by(user, {"by": by[:120]}), apply))
+
+
+@router.get("/api/m2f/invoicing/{code}/history")
+def invoicing_history(code: str, user: dict = Who):
+    return {"history": _rules(lambda: invoicing().history(code))}
+
+
+@router.put("/api/m2f/invoicing/{code}")
+def invoicing_save(code: str, payload: dict = Body(...), user: dict = Who):
+    return _rules(lambda: invoicing().save(code, payload, _by(user, payload)))
+
+
+@router.delete("/api/m2f/invoicing/{code}")
+def invoicing_remove(code: str, by: str = "", user: dict = Who):
+    if not _platform_admin(user):
+        raise HTTPException(status_code=403, detail="Only Monday2Friday admins can remove a customer.")
+    _rules(lambda: invoicing().remove(code, _by(user, {"by": by[:120]})))
+    return {"removed": True}
 
 
 # ── Help ────────────────────────────────────────────────────────────────────

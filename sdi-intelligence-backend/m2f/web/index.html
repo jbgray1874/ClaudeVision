@@ -141,7 +141,7 @@
     <div class="brand"><div class="mark"><b>M2F</b></div><div><div class="t1">Monday2Friday</div><div class="t2">SDI Intelligence</div></div></div>
     <div class="wspick"><div class="lab">Workspace</div><select id="wsPick" aria-label="Workspace"></select></div>
     <nav class="nav" id="nav"></nav>
-    <div class="side-foot"><span id="wsNote"></span><br><a href="/">← SDI Intelligence portal</a></div>
+    <div class="side-foot"><span id="wsNote"></span><br><a href="/" target="_top">← SDI Intelligence portal</a></div>
   </aside>
   <main>
     <div class="top">
@@ -639,7 +639,10 @@
   }
 
   views.embed = async (el, mod) => {
-    el.innerHTML = `<h1>${esc(mod.title)}</h1><p class="sub"><a href="${esc(mod.url)}" target="_blank" rel="noopener" style="color:var(--accent)">Open in its own tab ↗</a></p><iframe class="embed" src="${esc(mod.url)}" title="${esc(mod.title)}"></iframe>`;
+    // Monday2Friday's own pages (e.g. /m2f/invoicing) carry their own heading; other systems get one here.
+    const own = mod.url.startsWith("/m2f/");
+    el.innerHTML = (own ? "" : `<h1>${esc(mod.title)}</h1><p class="sub"><a href="${esc(mod.url)}" target="_blank" rel="noopener" style="color:var(--accent)">Open in its own tab ↗</a></p>`)
+      + `<iframe class="embed" src="${esc(mod.url)}" title="${esc(mod.title)}" style="${own ? "height:calc(100vh - 90px);border:0;background:transparent" : ""}"></iframe>`;
   };
 
   // ── Project drawer ───────────────────────────────────────────────────────

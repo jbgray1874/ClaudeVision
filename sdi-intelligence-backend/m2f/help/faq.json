@@ -130,6 +130,26 @@
       "a": "No. Monday2Friday only reads from monday. Click Open in monday to change the item there; Monday2Friday shows the change within a minute."
     },
     {
+      "id": "invoicing-rules",
+      "q": "Where do I record how a customer is invoiced?",
+      "tags": [
+        "invoicing",
+        "sage",
+        "acuity"
+      ],
+      "a": "Invoicing rules, in the menu. Each customer has invoice per (delivery, order or monthly), how invoices are sent (email or the customer's portal), whether a PO number is required, the terms, and whether invoicing is automatic or manual. Still needed shows what Acuity needs before it can be set up."
+    },
+    {
+      "id": "invoicing-export",
+      "q": "How do I send the invoicing rules to Acuity?",
+      "tags": [
+        "invoicing",
+        "export",
+        "acuity"
+      ],
+      "a": "Open Invoicing rules and click Export to Excel. The workbook has one row per customer with the same columns Monday2Friday reads back in, drop-downs for each choice, and the change history."
+    },
+    {
       "id": "edit-forecast",
       "q": "How do I change a forecast amount or its status?",
       "tags": [

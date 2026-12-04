@@ -145,6 +145,13 @@
     "review",
     "variations",
     "accounts",
+    {
+      "id": "invoicing",
+      "kind": "embed",
+      "title": "Invoicing rules",
+      "url": "/m2f/invoicing",
+      "group": "Commercial"
+    },
     "am",
     "pm",
     "projects",

@@ -88,6 +88,25 @@
       ]
     },
     {
+      "id": "invoicing",
+      "title": "Invoicing rules",
+      "body": [
+        "How each customer is invoiced, so Sage X3 can invoice deliveries automatically and email the invoices (SCRUM-377). It's company-wide: one row per Sage customer code, whichever account it belongs to, kept by the account managers. Open it from Invoicing rules in the menu.",
+        "For each customer:",
+        "- Invoice per: each Delivery, each Order, or Monthly.",
+        "- Send invoices by: Email (with the invoice email addresses, separated by ;) or Customer portal (with the portal's name or link).",
+        "- PO number required: Yes or No.",
+        "- Terms: Standard, Stage or Advance, with the detail (for example 50% on order, 50% on install).",
+        "- Invoicing: Automatic, or Manual to keep the customer out of automatic invoicing.",
+        "- Account, AM and notes; the Access code too, for reference until go-live.",
+        "Still needed shows what Acuity needs before a customer can be set up. Tick \"still needs something\" to see only those customers.",
+        "- Add customer: the Sage customer code and a name, then fill in the rules.",
+        "- Click a customer to change its rules; every change is recorded under History with who and when.",
+        "- Export to Excel gives the register as a workbook for Acuity, with drop-downs for each choice and the change history.",
+        "- Admins can import a sheet with the same columns (for example the customer list from Sage). Preview first; blank cells leave a field as it is, so an import never wipes rules already filled in."
+      ]
+    },
+    {
       "id": "status",
       "title": "Forecast statuses and colours",
       "body": [
