@@ -204,18 +204,25 @@ whole before any of it runs, so a failed check really does stop the push and the
     }
 
 **SAGE X3 SCREENS ON THE SERVER (4 Dec 2026).** Live Orders, Prototype Orders, SDI Sage X3
-Search, Estimate -> X3, Commercial Invoices, Daily Sales and Tracker are added to SDI-APP01's own
-`app.py` and `sdi-intelligence-portal.html` by the Sage X3 installer
+Search, Estimate -> Sage X3, Commercial Invoices, Daily Sales and Tracker are added to SDI-APP01's
+own `sdi-intelligence-portal.html` (menu) and `app.py` (API mounts) by the Sage X3 installer
 (`add_live_orders_to_portal.py`, branch `claude/eloquent-babbage-o9etz3`, run on the server from
-`C:\SDI_X3\repo`). No branch here holds those lines, so a `push-to-server.ps1 -Apply` that
-copies either file takes the screens off the menu and unmounts their APIs. It happened on 2 Dec
-and was noticed on 4 Dec. So whenever the server copy lists `app.py` or
-`sdi-intelligence-portal.html`, the deploy instructions end with this, ON THE SERVER (admin
-PowerShell), which previews, asks, restores them with backups and restarts the service:
+`C:\SDI_X3\repo`). No branch here holds those lines. Copying the page over it took the menu away
+on 1 Dec and again between 2 and 4 Dec, and the Sage X3 side asked for the page to be left out
+of deploys, and for `.env` never to be touched.
 
-    powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\deploy_live_orders_server.ps1
+- `push-to-server.ps1` now HOLDS BACK the portal page whenever the server's copy has the Sage X3
+  menu and the laptop's doesn't, and says so. `-ReplacePortalPage` replaces it anyway.
+- `app.py` is still copied, because new features arrive in it, and copying it unmounts the Daily
+  Sales, Tracker and Commercial Invoices APIs.
+- So whenever a deploy copies `app.py`, or the page with `-ReplacePortalPage`, the instructions
+  end with the Sage X3 side's own commands, ON THE SERVER (admin PowerShell). The installer only
+  adds its lines back, backing each file up first:
 
-`push-to-server.ps1` prints the same line in red whenever it applies.
+      & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sdi-intelligence-backend\add_live_orders_to_portal.py --apply
+      Restart-Service SDIIntelligence -Force
+
+`push-to-server.ps1` prints the same two lines in red whenever they're needed.
 
 Do not start a job unless check-services.ps1 shows EVERY service that answers on HEAD
 (8071 included), and the job's report reads that commit on its "Engine build" line before a single

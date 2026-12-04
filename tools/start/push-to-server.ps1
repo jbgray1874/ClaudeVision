@@ -97,7 +97,11 @@ param(
 
     # Everything tracked. Here for the day the server's job changes; not the default,
     # because "copy the whole repo" is how a build box becomes a mystery.
-    [switch]$All
+    [switch]$All,
+
+    # The server's portal page carries the Sage X3 menu, added there by the Sage X3 installer
+    # and held in no branch here. It is left alone unless this is given (see below).
+    [switch]$ReplacePortalPage
 )
 
 $ErrorActionPreference = "Stop"
@@ -167,9 +171,39 @@ foreach ($rel in $considered) {
     }
 }
 
+# THE SERVER'S PORTAL PAGE IS LEFT ALONE WHEN IT CARRIES THE SAGE X3 MENU.
+#
+# add_live_orders_to_portal.py (branch claude/eloquent-babbage-o9etz3, run on the server from
+# C:\SDI_X3\repo) patches the server's own sdi-intelligence-portal.html with the Sage X3 menu:
+# Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> Sage X3, Commercial Invoices,
+# Daily Sales and Tracker. No branch here holds those lines, so copying the page over it took
+# them off the menu on 1 Dec and again between 2 and 4 Dec. The Sage X3 side asked (4 Dec) for
+# the page to be left out of deploys. So when the server's page has that menu and this
+# checkout's doesn't, it is held back unless -ReplacePortalPage is given, and then the
+# installer has to be run on the server straight after.
+$x3Menu = 'data-view="(protoorders|x3search|comminv|dailysales|tracker)"'
+$heldBack = @()
+$page = $changed | Where-Object { $_.Rel -eq "sdi-intelligence-backend/sdi-intelligence-portal.html" -and -not $_.New }
+if ($page -and -not $ReplacePortalPage) {
+    $serverHasX3 = (Get-Content -LiteralPath $page.Dst -Raw -Encoding UTF8) -match $x3Menu
+    $oursHasX3 = (Get-Content -LiteralPath $page.Src -Raw -Encoding UTF8) -match $x3Menu
+    if ($serverHasX3 -and -not $oursHasX3) {
+        [void]$changed.Remove($page)
+        $heldBack += $page
+    }
+}
+
 Write-Host ("  {0} tracked files considered, {1} differ ({2} not on the server at all)" -f `
     $considered.Count, $changed.Count, $missing)
 Write-Host ""
+
+if ($heldBack) {
+    Write-Host "  held back  sdi-intelligence-backend/sdi-intelligence-portal.html" -ForegroundColor Cyan
+    Write-Host "    The server's copy carries the Sage X3 menu (added there by the Sage X3 installer)" -ForegroundColor Cyan
+    Write-Host "    and this checkout's doesn't, so it is left as it is. To replace it anyway, run again" -ForegroundColor Cyan
+    Write-Host "    with -ReplacePortalPage, then run the Sage X3 installer on the server (shown below)." -ForegroundColor Cyan
+    Write-Host ""
+}
 
 if ($changed.Count -eq 0) {
     Write-Host "  The server already matches this checkout. Nothing to do." -ForegroundColor Green
@@ -189,10 +223,10 @@ Write-Host ""
 # Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> X3, Commercial Invoices,
 # Daily Sales and Tracker are added to the server's own app.py and portal page by the Sage X3
 # installer (add_live_orders_to_portal.py, branch claude/eloquent-babbage-o9etz3, run on the
-# server from C:\SDI_X3\repo). No branch of this repository holds those lines, so copying
-# app.py or sdi-intelligence-portal.html over the server's takes the screens off the menu
-# and unmounts their APIs until the installer is run again. Said here every time, because on
-# 2 and 4 Dec the screens vanished after a deploy and nobody had been told to put them back.
+# server from C:\SDI_X3\repo). No branch of this repository holds those lines. The portal page
+# is held back above; app.py is still copied, because new features arrive in it, and copying
+# it unmounts the Daily Sales, Tracker and Commercial Invoices APIs until the installer runs.
+# The command is the Sage X3 side's own (4 Dec), and it is said every time.
 function Show-X3Warning([object[]]$Hits, [bool]$Applied) {
     if (-not $Hits) { return }
     $names = ($Hits | ForEach-Object { Split-Path -Leaf $_.Rel }) -join " and "
@@ -203,9 +237,10 @@ function Show-X3Warning([object[]]$Hits, [bool]$Applied) {
         Write-Host "  SAGE X3 SCREENS: -Apply will replace $names, which takes the Sage X3 menu" -ForegroundColor Red
         Write-Host "  items and their APIs off the server. Straight after -Apply, ON THE SERVER:" -ForegroundColor Red
     }
-    Write-Host "      powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\deploy_live_orders_server.ps1" -ForegroundColor Red
-    Write-Host "  It previews, asks Y, adds them back (backing up first) and restarts the service," -ForegroundColor Red
-    Write-Host "  so the separate restart below isn't needed." -ForegroundColor Red
+    Write-Host '      & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sdi-intelligence-backend\add_live_orders_to_portal.py --apply' -ForegroundColor Red
+    Write-Host "      Restart-Service SDIIntelligence -Force" -ForegroundColor Red
+    Write-Host "  The installer only adds its own lines back (backing each file up first) and keeps" -ForegroundColor Red
+    Write-Host "  everything this deploy brought. That restart also covers the one below." -ForegroundColor Red
     Write-Host ""
 }
 $x3Hits = @($changed | Where-Object { $_.Rel -in @("sdi-intelligence-backend/app.py", "sdi-intelligence-backend/sdi-intelligence-portal.html") })
