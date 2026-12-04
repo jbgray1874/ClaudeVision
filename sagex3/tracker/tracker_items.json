@@ -3286,6 +3286,25 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-04",
    "sdi_only": false
+  },
+  {
+   "id": "SCRUM-378",
+   "ref": "",
+   "jira": "SCRUM-378",
+   "parent": "",
+   "group": "Reports",
+   "area": "Board / Finance",
+   "title": "Regional Revenue Generation Sage X3 - revenue by in-house / China / Poland / sub-con UK / design work (board)",
+   "status": "In Progress",
+   "priority": "High",
+   "owner": "SDI",
+   "raised_by": "James",
+   "raised": "04.12.26",
+   "answer": "4 Dec: built (repo; not yet on the server). Each sales invoice line gets one source: tag, then made (FGML / PHANT) = in-house, then the country of the supplier on the latest PO before the invoice (CN / HK = China, PL = Poland, GB = sub-con UK, else other overseas), else Unclassified with the reason. GBP ex tax, credits negative, migrated opening items left out. Finance passcode; read-only to Sage X3; only a product's tag is saved. Menu item under Daily Sales; user guide and board write-up done. Waiting on James Ryan: Hong Kong, which date, year start, raw materials, UK split, other overseas, design tagging, 2026 history from Access, board passcode. Follows SCRUM-330 part 2.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-04",
+   "sdi_only": false
   }
  ]
 }

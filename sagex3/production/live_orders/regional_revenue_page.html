@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regional Revenue Generation</title>
+<!--
+  Regional Revenue Generation Sage X3 (4 Dec 2026, for the board). Reads /api/live-orders/revenue (regional_revenue.py):
+  every Sage X3 sales invoice line with its source - in-house, China, Poland, sub-con UK, design work, other overseas,
+  unclassified. Needs the portal key (after #key=) and the Finance passcode (the same as Daily Sales). Read-only to
+  Sage X3; the only thing it saves is a product's Revenue source tag (who and when kept).
+  Colours: the six sources take the validated categorical slots in a fixed order (light and dark checked with the
+  data-viz validator: adjacent CVD dE >= 11.8 / 10.1); Unclassified is a neutral grey. Text never wears a series colour.
+-->
+<style>
+:root{color-scheme:light;--y:#F5D947;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;--line:#e3e4e0;--t:#191919;--t2:#666;--grid:#e7e7e7;
+  --axis:#c2c2c2;--up:#006c10;--down:#b42318;--ink:#1d1e1d;--hover:rgba(0,0,0,.04);
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#a8aaa6}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--bg:#0b0b0b;--card:#191919;
+  --soft:#222322;--line:#303030;--t:#efefef;--t2:#9c9c9c;--grid:#303030;--axis:#474747;--up:#53c556;--down:#ff8d84;
+  --hover:rgba(255,255,255,.05);--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#6b6d6a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b0b0b;--card:#191919;--soft:#222322;--line:#303030;--t:#efefef;--t2:#9c9c9c;
+  --grid:#303030;--axis:#474747;--up:#53c556;--down:#ff8d84;--hover:rgba(255,255,255,.05);
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#6b6d6a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.hw{padding:18px 22px;display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.brand{color:var(--y);font-weight:800;font-size:12px}h1{margin:2px 0 4px;font-size:26px;letter-spacing:-.3px}
+.sub{color:#d2d4d0;margin:0;font-size:13px}.badge{display:inline-block;background:#1e7a3a;color:#fff;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit;cursor:pointer;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:9px;padding:7px 12px;font-weight:600}
+button.y{background:var(--y);color:#1d1e1d;border-color:var(--y)}button:disabled{opacity:.5;cursor:default}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:9px;overflow:hidden}.envsw button{border:0;border-radius:0}
+.envsw button.on{background:var(--y);color:#1d1e1d}
+main{padding:16px 22px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.bar{position:sticky;top:0;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;
+  margin-bottom:16px;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.bar label{color:var(--t2);font-size:12.5px;display:inline-flex;gap:6px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{color:var(--t);border:0;border-right:1px solid var(--line);border-radius:0;padding:6px 10px;font-weight:600;font-size:12.5px}
+.seg button:last-child{border-right:0}.seg button.on{background:var(--ink);color:#fff}
+:root[data-theme="dark"] .seg button.on{background:#efefef;color:#191919}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .seg button.on{background:#efefef;color:#191919}}
+select,input{font:inherit;color:var(--t);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
+  border-radius:99px;padding:3px 6px 3px 10px;font-size:12.5px;background:var(--soft)}.chip button{color:var(--t2);border:0;padding:0 4px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+.hero{display:grid;grid-template-columns:minmax(260px,1.2fr) 3fr;gap:16px;margin-bottom:16px}
+@media (max-width:1000px){.hero{grid-template-columns:1fr}}
+.total .k{color:var(--t2);font-size:12.5px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+.total .v{font-size:40px;font-weight:800;letter-spacing:-1px;margin:4px 0}
+.delta{font-weight:700}.delta.up{color:var(--up)}.delta.down{color:var(--down)}.muted{color:var(--t2)}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:1250px){.cards{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
+.sc.sum{cursor:default;background:var(--soft)}.sc.sum:hover{background:var(--soft)}
+.sc.sum .share{display:flex;gap:2px;background:none}.sc.sum .share i{flex:none}
+.sc{border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;cursor:pointer;position:relative;background:var(--card)}
+.sc:hover{background:var(--hover)}.sc.on{outline:2px solid var(--t);outline-offset:-1px}
+.sc .top{display:flex;align-items:center;gap:7px;font-weight:700;font-size:12.5px}
+.sc .v{font-size:20px;font-weight:800;margin:4px 0 0}.sc .s{font-size:12px;color:var(--t2)}
+.sc .share{height:4px;border-radius:2px;background:var(--soft);margin:6px 0 4px;overflow:hidden}.sc .share i{display:block;height:100%;border-radius:2px}
+.grid2{display:grid;grid-template-columns:minmax(320px,1fr) 2fr;gap:16px}.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1000px){.grid2,.grid2b{grid-template-columns:1fr}}
+h2{font-size:15px;margin:0 0 2px}.cap{color:var(--t2);font-size:12.5px;margin:0 0 10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 2px;font-size:12.5px}.legend span{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.mix{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.mix svg{flex:none}
+.mixl{flex:1;min-width:180px}.mixl div{display:grid;grid-template-columns:14px 1fr auto auto;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line);cursor:pointer;font-size:13px}
+.mixl div:first-child{border-top:0}.mixl div:hover{background:var(--hover)}.num{font-variant-numeric:tabular-nums;text-align:right}
+svg text{fill:var(--t2);font-size:11px;font-family:inherit}svg .lab{fill:var(--t);font-weight:600}
+.hit{cursor:pointer}.hit:hover{opacity:.82}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--card);color:var(--t);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;font-size:12.5px;box-shadow:0 6px 24px rgba(0,0,0,.16);display:none;min-width:170px}
+#tip b{display:block;margin-bottom:4px}#tip .r{display:grid;grid-template-columns:12px 1fr auto;gap:6px;align-items:center}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 10px;flex-wrap:wrap}
+.tabs button{color:var(--t2);border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 10px}
+.tabs button.on{color:var(--t);border-bottom-color:var(--y)}
+.tw{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--ink);color:#fff;font-weight:600;cursor:pointer;user-select:none;z-index:1}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr.cl{cursor:pointer}tr.cl:hover td{background:var(--hover)}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.tools button{color:var(--t);border-color:var(--line)}
+.tag{font-size:11.5px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);background:var(--soft)}
+.hint{font-size:11.5px;color:var(--t2)}
+details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
+.lock{max-width:420px;margin:60px auto}.lock h2{margin-bottom:8px}.err{color:var(--down);min-height:18px;margin-top:6px}
+.hide{display:none!important}
+.note{background:var(--soft);border-left:4px solid var(--y);padding:8px 12px;border-radius:6px;margin:6px 0;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="hw">
+  <div><div class="brand">we.are.sdi · Board · Sage X3</div><h1>Regional Revenue Generation</h1>
+    <p class="sub" id="sub">Sage X3 sales by where the product comes from</p></div>
+  <div class="btns">
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <button id="ugbtn" title="How to use this screen">📖 User guide</button>
+    <button id="pull" title="Read the invoices, suppliers, customers and purchase orders fresh from Sage X3 (read-only)">↻ Read fresh from Sage X3</button>
+    <button id="csv">⬇ Excel (CSV)</button>
+    <button id="lockbtn" class="hide">🔒 Lock</button>
+  </div></div></header>
+<main>
+<section class="card lock" id="lockcard">
+  <h2>🔒 Finance passcode</h2>
+  <p class="muted" style="margin:0 0 10px">Revenue by customer is finance data. Enter the Finance passcode (the same one as Daily Sales).</p>
+  <div style="display:flex;gap:8px"><input id="pass" type="password" autocomplete="off" style="flex:1" aria-label="Finance passcode"><button class="y" id="unlock">Open</button></div>
+  <div class="err" id="lockmsg"></div>
+</section>
+<div id="app" class="hide">
+  <div class="bar" id="bar">
+    <div class="seg" id="presets"></div>
+    <span id="custom" class="hide"><label>From <input type="date" id="from"></label> <label>to <input type="date" id="to"></label></span>
+    <label>Year starts <select id="fy"></select></label>
+    <label>Date <span class="seg" id="basis"><button data-b="0" class="on">Invoice</button><button data-b="1">Accounting</button></span></label>
+    <label>Compare <select id="cmp"><option value="ly">same period last year</option><option value="prev">previous period</option></select></label>
+    <input id="q" type="search" placeholder="Search customer or product…" style="min-width:200px;flex:1" aria-label="Search">
+    <span class="chips" id="chips"></span>
+  </div>
+  <div class="hero">
+    <section class="card total" id="total"></section>
+    <section class="card"><div class="cards" id="cards"></div></section>
+  </div>
+  <div class="grid2">
+    <section class="card"><h2>Revenue mix</h2><p class="cap" id="mixcap"></p><div class="mix" id="mix"></div></section>
+    <section class="card"><h2>Revenue by month</h2><p class="cap">The rolling year to the end of the period, by source. The selected period is marked under the axis. Click a column segment to drill in.</p>
+      <div class="legend" id="leg1"></div><div id="monthly"></div></section>
+  </div>
+  <div class="grid2b">
+    <section class="card"><h2>Top customers</h2><p class="cap">The ten largest in the period, split by source. Click one to drill in.</p><div class="legend" id="leg2"></div><div id="topc"></div></section>
+    <section class="card"><h2>Top products</h2><p class="cap">The ten largest in the period, coloured by their source. Click one to drill in.</p><div class="legend" id="leg3"></div><div id="topp"></div></section>
+  </div>
+  <section class="card">
+    <div class="tabs" id="tabs"></div>
+    <div class="tools"><input id="tq" type="search" placeholder="Filter this table…" style="min-width:220px" aria-label="Filter the table"><span class="muted" id="tcount"></span></div>
+    <div class="tw"><table id="tbl"></table></div>
+  </section>
+  <section class="card"><details class="how" id="how"><summary>📖 How the source of each sale is worked out</summary><div id="howbody"></div></details></section>
+</div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let fin='';try{fin=sessionStorage.getItem('sdiFin')||''}catch(e){}
+let ENV='uat';try{ENV=localStorage.getItem('sdiX3Env')||'uat'}catch(e){}
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const HD=()=>({'X-SDI-Key':key,'X-SDI-Finance':fin,'Content-Type':'application/json'});
+const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
+function api(p,o){return fetch(U(p),Object.assign({headers:HD()},o||{})).then(r=>r.json().then(j=>{if(r.status===403||r.status===429){if(/passcode/i.test(j.detail||''))lock(j.detail);}if(!r.ok)throw new Error(j.detail||r.status);return j}))}
+const gbp=v=>'£'+Math.round(v).toLocaleString('en-GB');
+const gbpk=v=>{const a=Math.abs(v);return (v<0?'-':'')+'£'+(a>=1e6?(a/1e6).toFixed(a>=1e7?1:2)+'m':a>=1e3?(a/1e3).toFixed(a>=1e5?0:1)+'k':Math.round(a))};
+const pct=v=>(v*100).toFixed(v>=.995||v<.0995?0:1)+'%';
+const ukd=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+let B=null,SRC=[],SI={},COL={},F={src:null,cust:null,prod:null},PRESET=store('revPreset')||'ytd',BASIS=+(store('revBasis')||0),TAB='sources',SORT={};
+const PRESETS=[['mtd','Month to date'],['qtd','Quarter to date'],['ytd','Year to date'],['lm','Last month'],['lq','Last quarter'],['l12','Last 12 months'],['all','All'],['custom','Custom']];
+
+// ---------------------------------------------------------------- lock / load
+function lock(msg){fin='';try{sessionStorage.removeItem('sdiFin')}catch(e){}$('#app').classList.add('hide');$('#lockcard').classList.remove('hide');$('#lockbtn').classList.add('hide');$('#lockmsg').textContent=msg||'';$('#pass').value='';$('#pass').focus()}
+function tryUnlock(){const p=$('#pass').value;if(!p)return;fin=p;$('#unlock').disabled=true;
+  api('/api/live-orders/revenue/unlock',{method:'POST'}).then(()=>{try{sessionStorage.setItem('sdiFin',p)}catch(e){}load()}).catch(e=>{fin='';$('#lockmsg').textContent=e.message}).finally(()=>{$('#unlock').disabled=false})}
+$('#unlock').onclick=tryUnlock;$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock()});
+$('#lockbtn').onclick=()=>lock('Locked.');
+function load(){api('/api/live-orders/revenue').then(b=>{B=b;SRC=b.meta.sources;SI={};SRC.forEach((s,i)=>{SI[s.id]=i;COL[s.id]=`var(--s${i+1})`});
+  $('#lockcard').classList.add('hide');$('#app').classList.remove('hide');$('#lockbtn').classList.remove('hide');
+  const days=Object.values(b.meta.days||{}).filter(Boolean).sort();
+  $('#sub').innerHTML=`Sage X3 sales by where the product comes from · data of ${esc(days.length?ukd(days[days.length-1]):'-')} · <span class="badge">${esc(b.meta.label||ENV)}</span>`;
+  render()}).catch(e=>{if(!/passcode/i.test(e.message)){$('#lockcard').classList.remove('hide');$('#lockmsg').textContent=e.message}})}
+
+// ---------------------------------------------------------------- periods
+const iso=d=>d.toISOString().slice(0,10);
+const D=(y,m,d)=>new Date(Date.UTC(y,m,d));
+function fyStart(){return +(store('revFy')||1)-1}
+function period(){const t=new Date(),T=D(t.getFullYear(),t.getMonth(),t.getDate()),y=T.getUTCFullYear(),m=T.getUTCMonth(),fs=fyStart();
+  const qStart=()=>{const off=((m-fs)%3+3)%3;return D(y,m-off,1)};
+  const fyS=()=>D(m>=fs?y:y-1,fs,1);
+  switch(PRESET){
+    case 'mtd':return [D(y,m,1),T];
+    case 'qtd':return [qStart(),T];
+    case 'ytd':return [fyS(),T];
+    case 'lm':return [D(y,m-1,1),D(y,m,0)];
+    case 'lq':{const q=qStart();return [D(q.getUTCFullYear(),q.getUTCMonth()-3,1),D(q.getUTCFullYear(),q.getUTCMonth(),0)]}
+    case 'l12':return [D(y,m-11,1),T];
+    case 'all':{const a=B.meta.first||iso(T),b=B.meta.last||iso(T);return [new Date(a+'T00:00:00Z'),new Date(b+'T00:00:00Z')]}
+    default:{const a=$('#from').value||iso(fyS()),b=$('#to').value||iso(T);return [new Date(a+'T00:00:00Z'),new Date(b+'T00:00:00Z')]}}}
+function comparePeriod(a,b){if($('#cmp').value==='ly')return [D(a.getUTCFullYear()-1,a.getUTCMonth(),a.getUTCDate()),D(b.getUTCFullYear()-1,b.getUTCMonth(),b.getUTCDate())];
+  const len=Math.round((b-a)/864e5)+1;return [new Date(+a-len*864e5),new Date(+a-864e5)]}
+
+// ---------------------------------------------------------------- filtering
+function matchQ(r,q){if(!q)return true;const c=r[3],p=r[4];return (c+' '+(B.customers[c]||'')+' '+p+' '+((B.products[(p||'').toUpperCase()]||{}).d||'')).toLowerCase().includes(q)}
+function rowsIn(a,b,opts){const A=iso(a),Z=iso(b),q=$('#q').value.trim().toLowerCase();opts=opts||{};
+  return B.rows.filter(r=>{const d=r[BASIS];if(!d||d<A||d>Z)return false;
+    if(F.src&&!opts.allSrc&&r[5]!==F.src)return false;if(F.cust&&r[3]!==F.cust)return false;if(F.prod&&r[4]!==F.prod)return false;return matchQ(r,q)})}
+function bySrc(rows){const o={};SRC.forEach(s=>o[s.id]=0);rows.forEach(r=>o[r[5]]=(o[r[5]]||0)+r[7]);return o}
+const sum=rows=>rows.reduce((t,r)=>t+r[7],0);
+
+// ---------------------------------------------------------------- render
+function render(){if(!B)return;
+  $('#presets').innerHTML=PRESETS.map(([k,l])=>`<button data-p="${k}" class="${k===PRESET?'on':''}">${l}</button>`).join('');
+  $('#custom').classList.toggle('hide',PRESET!=='custom');
+  $('#basis').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.b===BASIS));
+  const [a,b]=period(),[ca,cb]=comparePeriod(a,b);
+  const cur=rowsIn(a,b),curAll=rowsIn(a,b,{allSrc:true}),prev=rowsIn(ca,cb),prevAll=rowsIn(ca,cb,{allSrc:true});
+  CMP_OK=!!B.meta.first&&iso(ca)>=B.meta.first;
+  chips();hero(cur,prev,a,b,ca,cb);cards(curAll,prevAll,b);mix(curAll);monthly(a,b);topCustomers(cur);topProducts(cur);table(cur);how()}
+function chips(){const c=[];if(F.src)c.push(['src',`<span class="sw" style="background:${COL[F.src]}"></span>${esc(SRC[SI[F.src]].label)}`]);
+  if(F.cust)c.push(['cust','Customer: '+esc(F.cust+' '+(B.customers[F.cust]||''))]);if(F.prod)c.push(['prod','Product: '+esc(F.prod)]);
+  $('#chips').innerHTML=c.map(([k,h])=>`<span class="chip">${h}<button data-x="${k}" aria-label="Remove filter">✕</button></span>`).join('')}
+let CMP_OK=true;   // the comparison period lies wholly inside the data read (it won't for the first year after go-live)
+function delta(v,p){if(!CMP_OK)return '<span class="muted">no comparison yet</span>';if(!p)return '<span class="muted">nothing to compare</span>';const d=(v-p)/Math.abs(p);const up=d>=0;
+  return `<span class="delta ${up?'up':'down'}">${up?'▲':'▼'} ${pct(Math.abs(d))}</span>`}
+function hero(cur,prev,a,b,ca,cb){const v=sum(cur),p=sum(prev),inv=new Set(cur.map(r=>r[2])).size,cu=new Set(cur.map(r=>r[3])).size;
+  const un=cur.filter(r=>r[5]==='unclassified'),unp=new Set(un.map(r=>r[4])).size;
+  $('#total').innerHTML=`<div class="k">Revenue ${F.src||F.cust||F.prod?'(filtered)':''}</div><div class="v">${gbp(v)}</div>
+   <div>${CMP_OK?`${delta(v,p)} <span class="muted">vs ${gbp(p)} (${ukd(iso(ca))} – ${ukd(iso(cb))})</span>`:`<span class="muted">No comparison yet: the Sage X3 data starts ${ukd(B.meta.first)}, after the comparison period (${ukd(iso(ca))} – ${ukd(iso(cb))}).</span>`}</div>
+   <p class="muted" style="margin:10px 0 0">${ukd(iso(a))} – ${ukd(iso(b))} · ${inv.toLocaleString()} invoices · ${cu.toLocaleString()} customers · ${cur.length.toLocaleString()} lines</p>
+   ${unp?`<p style="margin:8px 0 0"><a href="#" id="gotoun">${gbp(sum(un))} unclassified on ${unp} product${unp===1?'':'s'}: tag them</a></p>`:''}`;
+  const g=$('#gotoun');if(g)g.onclick=e=>{e.preventDefault();TAB='untag';render();$('#tbl').scrollIntoView({behavior:'smooth'})}}
+function spark(vals,col){const W=150,H=30,mx=Math.max(...vals.map(Math.abs),1);const pts=vals.map((v,i)=>[i*(W/(vals.length-1||1)),H-3-(Math.max(v,0)/mx)*(H-6)]);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" aria-hidden="true"><path d="M${pts.map(p=>p.join(',')).join('L')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${col}"/></svg>`}
+function months(endD,n){const out=[];for(let i=n-1;i>=0;i--){const d=D(endD.getUTCFullYear(),endD.getUTCMonth()-i,1);out.push(iso(d).slice(0,7))}return out}
+function cards(cur,prev,b){const t=sum(cur),cs=bySrc(cur),ps=bySrc(prev),ms=months(b,12);
+  const q=$('#q').value.trim().toLowerCase(),trend={};SRC.forEach(s=>trend[s.id]=ms.map(()=>0));
+  B.rows.forEach(r=>{const d=r[BASIS];if(!d)return;const k=ms.indexOf(d.slice(0,7));if(k<0||d>iso(b))return;if(F.cust&&r[3]!==F.cust)return;if(F.prod&&r[4]!==F.prod)return;if(!matchQ(r,q))return;trend[r[5]][k]+=r[7]});
+  $('#cards').innerHTML=SRC.map(s=>{const v=cs[s.id]||0;return `<div class="sc ${F.src===s.id?'on':''}" data-s="${s.id}" title="Click to show only ${esc(s.label)}">
+    <div class="top"><span class="sw" style="background:${COL[s.id]}"></span>${esc(s.label)}</div><div class="v">${gbpk(v)}</div>
+    <div class="share"><i style="width:${t?Math.max(0,v/t*100):0}%;background:${COL[s.id]}"></i></div>
+    <div class="s">${t?pct(v/t):'–'} of revenue · ${delta(v,ps[s.id]||0)}</div>${spark(trend[s.id],COL[s.id])}</div>`}).join('')
+    + (()=>{const made=cs.inhouse||0,bought=['china','poland','ukcon','overseas'].reduce((a,k)=>a+(cs[k]||0),0);
+      return `<div class="sc sum" title="Made in-house against bought in from every region (design work and unclassified sit outside both)">
+      <div class="top">Made vs bought in</div><div class="v">${t?pct(made/t):'–'} / ${t?pct(bought/t):'–'}</div>
+      <div class="share"><i style="width:${t?Math.max(0,made/t*100):0}%;background:${COL.inhouse}"></i><i style="width:${t?Math.max(0,bought/t*100):0}%;background:var(--t2)"></i></div>
+      <div class="s">Made ${gbpk(made)} · bought in ${gbpk(bought)} (China, Poland, sub-con UK, other overseas)</div></div>`})()}
+function legend(el,ids){$(el).innerHTML=(ids||SRC.map(s=>s.id)).map(id=>`<span data-s="${id}"><span class="sw" style="background:${COL[id]}"></span>${esc(SRC[SI[id]].label)}</span>`).join('')}
+
+// donut: thin ring, 2px surface gaps between segments, centre total, a list beside it as the legend + direct labels
+function mix(rows){const v=bySrc(rows),t=Object.values(v).reduce((a,b)=>a+Math.max(b,0),0);
+  $('#mixcap').textContent='Share of revenue in the period'+(F.cust||F.prod?' (filtered)':'')+'. Click a source to drill in.';
+  const R=78,r=54,cx=90,cy=90;let a0=-Math.PI/2,g='';
+  SRC.forEach(s=>{const x=Math.max(v[s.id]||0,0);if(!x||!t)return;const a1=a0+x/t*2*Math.PI,gap=Math.min(.012,(a1-a0)/4);
+    const p=(rr,a)=>[cx+rr*Math.cos(a),cy+rr*Math.sin(a)],large=(a1-a0-2*gap)>Math.PI?1:0,[x0,y0]=p(R,a0+gap),[x1,y1]=p(R,a1-gap),[x2,y2]=p(r,a1-gap),[x3,y3]=p(r,a0+gap);
+    g+=`<path class="hit" data-s="${s.id}" data-tip="${esc(`<b>${s.label}</b>${gbp(x)} · ${pct(x/t)}`)}" d="M${x0},${y0}A${R},${R} 0 ${large} 1 ${x1},${y1}L${x2},${y2}A${r},${r} 0 ${large} 0 ${x3},${y3}Z" fill="${COL[s.id]}"/>`;a0=a1});
+  if(!t)g=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="var(--grid)" stroke-width="${R-r}"/>`;
+  g+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" class="lab" style="font-size:17px;font-weight:800">${gbpk(t)}</text><text x="${cx}" y="${cy+14}" text-anchor="middle">total</text>`;
+  $('#mix').innerHTML=`<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Revenue mix by source">${g}</svg>
+   <div class="mixl">${SRC.map(s=>{const x=v[s.id]||0;return `<div data-s="${s.id}"><span class="sw" style="background:${COL[s.id]}"></span><span>${esc(s.label)}</span><span class="num">${gbp(x)}</span><span class="num muted">${t?pct(Math.max(x,0)/t):'–'}</span></div>`}).join('')}</div>`}
+
+// stacked monthly columns: 13 months to the period end, 2px surface gap between segments, rounded top
+function monthly(a,b){const ms=months(b,13),A=iso(a).slice(0,7),Z=iso(b).slice(0,7),q=$('#q').value.trim().toLowerCase();
+  const m={};ms.forEach(k=>{m[k]={};SRC.forEach(s=>m[k][s.id]=0)});
+  B.rows.forEach(r=>{const d=r[BASIS];if(!d||d>iso(b))return;const k=d.slice(0,7);if(!m[k])return;if(F.src&&r[5]!==F.src)return;if(F.cust&&r[3]!==F.cust)return;if(F.prod&&r[4]!==F.prod)return;if(!matchQ(r,q))return;m[k][r[5]]+=r[7]});
+  const tot=ms.map(k=>SRC.reduce((t,s)=>t+Math.max(m[k][s.id],0),0)),mx=Math.max(...tot,1),nice=niceMax(mx);
+  const W=760,H=290,L=54,Rr=8,T=12,Bm=44,pw=W-L-Rr,ph=H-T-Bm,bw=pw/ms.length,cw=Math.min(38,bw*.62);
+  let g='';for(let i=0;i<=4;i++){const y=T+ph-ph*i/4;g+=`<line x1="${L}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L-8}" y="${y+4}" text-anchor="end" style="font-variant-numeric:tabular-nums">${gbpk(nice*i/4)}</text>`}
+  g+=`<line x1="${L}" x2="${W-Rr}" y1="${T+ph}" y2="${T+ph}" stroke="var(--axis)"/>`;
+  ms.forEach((k,i)=>{const x=L+i*bw+(bw-cw)/2;let y=T+ph;const segs=SRC.filter(s=>m[k][s.id]>0);
+    segs.forEach((s,j)=>{const h=m[k][s.id]/nice*ph,top=j===segs.length-1;const hh=Math.max(h-(top?0:2),0);
+      const tip=`<b>${MON[+k.slice(5)-1]} ${k.slice(0,4)}</b>`+SRC.filter(z=>m[k][z.id]).map(z=>`<div class="r"><span class="sw" style="background:${COL[z.id]}"></span>${esc(z.label)}<span class="num">${gbp(m[k][z.id])}</span></div>`).join('')+`<div class="r" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span></span>Total<span class="num"><b style="display:inline">${gbp(tot[i])}</b></span></div>`;
+      g+=top?`<path class="hit" data-s="${s.id}" data-tip="${esc(tip)}" d="${roundTop(x,y-h,cw,hh,Math.min(4,hh))}" fill="${COL[s.id]}"/>`
+            :`<rect class="hit" data-s="${s.id}" data-tip="${esc(tip)}" x="${x}" y="${y-h+2}" width="${cw}" height="${hh}" fill="${COL[s.id]}"/>`;y-=h});
+    const inP=k>=A&&k<=Z;g+=`<text x="${x+cw/2}" y="${T+ph+16}" text-anchor="middle" ${inP?'class="lab"':''}>${MON[+k.slice(5)-1]}</text>`;
+    if(k.slice(5)==='01'||i===0)g+=`<text x="${x+cw/2}" y="${T+ph+30}" text-anchor="middle">${k.slice(0,4)}</text>`;
+    if(inP)g+=`<rect x="${L+i*bw+2}" y="${T+ph+36}" width="${bw-4}" height="3" rx="1.5" fill="var(--t)"/>`});
+  const li=ms.length-1;if(tot[li])g+=`<text x="${L+li*bw+bw/2}" y="${T+ph-tot[li]/nice*ph-6}" text-anchor="middle" class="lab">${gbpk(tot[li])}</text>`;
+  legend('#leg1');$('#monthly').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Revenue by month, stacked by source">${g}</svg>`}
+function roundTop(x,y,w,h,r){return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`}
+function roundRight(x,y,w,h,r){return `M${x},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h-r}Q${x+w},${y+h} ${x+w-r},${y+h}H${x}Z`}
+function niceMax(v){const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+
+// horizontal bars: customers stacked by source; products one colour (their source)
+function hbars(el,items,label,stack){const W=560,rowH=28,L=170,Rr=70,H=items.length*rowH+8;if(!items.length){$(el).innerHTML='<p class="muted">Nothing in the period.</p>';return}
+  const mx=niceMax(Math.max(...items.map(x=>x.t),1));let g='';
+  items.forEach((it,i)=>{const y=4+i*rowH,bh=16,by=y+(rowH-bh)/2;let x=L;
+    g+=`<text x="${L-8}" y="${by+12}" text-anchor="end" class="lab">${esc(it.lab.length>24?it.lab.slice(0,23)+'…':it.lab)}</text>`;
+    const segs=stack?SRC.filter(s=>it.v[s.id]>0):[{id:it.src}];const vals=stack?segs.map(s=>it.v[s.id]):[Math.max(it.t,0)];
+    segs.forEach((s,j)=>{const w=vals[j]/mx*(W-L-Rr),last=j===segs.length-1,ww=Math.max(w-(last?0:2),0);
+      const tip=`<b>${esc(it.lab)}</b>`+(stack?SRC.filter(z=>it.v[z.id]).map(z=>`<div class="r"><span class="sw" style="background:${COL[z.id]}"></span>${esc(z.label)}<span class="num">${gbp(it.v[z.id])}</span></div>`).join(''):`<div class="r"><span class="sw" style="background:${COL[it.src]}"></span>${esc(SRC[SI[it.src]].label)}<span class="num">${gbp(it.t)}</span></div>`)+(it.sub?`<div class="muted">${esc(it.sub)}</div>`:'');
+      g+=last?`<path class="hit" data-${it.kind}="${esc(it.k)}" data-tip="${esc(tip)}" d="${roundRight(x,by,ww,bh,Math.min(4,ww/2))}" fill="${COL[s.id]}"/>`:`<rect class="hit" data-${it.kind}="${esc(it.k)}" data-tip="${esc(tip)}" x="${x}" y="${by}" width="${ww}" height="${bh}" fill="${COL[s.id]}"/>`;x+=w});
+    g+=`<text x="${x+6}" y="${by+12}" style="font-variant-numeric:tabular-nums">${gbpk(it.t)}</text>`});
+  $(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}">${g}</svg>`}
+function topCustomers(rows){const c={};rows.forEach(r=>{const o=c[r[3]]||(c[r[3]]={t:0,v:{}});o.t+=r[7];o.v[r[5]]=(o.v[r[5]]||0)+r[7]});
+  const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>({k,kind:'cust',lab:B.customers[k]||k,sub:k,t:o.t,v:o.v}));
+  const used=new Set(items.flatMap(i=>Object.keys(i.v).filter(s=>i.v[s]>0)));legend('#leg2',SRC.map(s=>s.id).filter(id=>used.has(id)));hbars('#topc',items,'Top customers by revenue, split by source',true)}
+function topProducts(rows){const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]={t:0,src:r[5]});o.t+=r[7]});
+  const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>({k,kind:'prod',lab:k||'(no product)',sub:(B.products[(k||'').toUpperCase()]||{}).d||'',t:o.t,src:o.src,v:{}}));
+  const used=new Set(items.map(i=>i.src));legend('#leg3',SRC.map(s=>s.id).filter(id=>used.has(id)));hbars('#topp',items,'Top products by revenue, coloured by source',false)}
+
+// ---------------------------------------------------------------- tables
+const TABS=[['sources','Sources'],['cust','Customers'],['prod','Products'],['lines','Invoice lines'],['untag','Unclassified & tags']];
+let CUR=null;
+function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===TAB?'on':''}">${l}</button>`).join('');
+  const t=sum(rows),tq=$('#tq').value.trim().toLowerCase();let cols=[],data=[];
+  const P=c=>B.products[(c||'').toUpperCase()]||{};
+  if(TAB==='sources'){cols=[['Source','t'],['Revenue','n'],['Share','p'],['Invoices','n'],['Customers','n'],['Products','n'],['Lines','n']];
+    data=SRC.map(s=>{const rs=rows.filter(r=>r[5]===s.id);return {k:s.id,kind:'s',c:[s.label,sum(rs),t?sum(rs)/t:0,new Set(rs.map(r=>r[2])).size,new Set(rs.map(r=>r[3])).size,new Set(rs.map(r=>r[4])).size,rs.length],sw:s.id}})}
+  else if(TAB==='cust'){cols=[['Customer','t'],['Name','t'],['Revenue','n'],['Share','p'],...SRC.map(s=>[s.label,'n']),['Invoices','n']];
+    const c={};rows.forEach(r=>{const o=c[r[3]]||(c[r[3]]={t:0,v:{},i:new Set()});o.t+=r[7];o.v[r[5]]=(o.v[r[5]]||0)+r[7];o.i.add(r[2])});
+    data=Object.entries(c).map(([k,o])=>({k,kind:'cust',c:[k,B.customers[k]||'',o.t,t?o.t/t:0,...SRC.map(s=>o.v[s.id]||0),o.i.size]}))}
+  else if(TAB==='prod'){cols=[['Product','t'],['Description','t'],['Category','t'],['Source','t'],['How','t'],['Revenue','n'],['Share','p'],['Qty','n'],['Lines','n'],['Tag','t']];
+    const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]={t:0,q:0,n:0,src:r[5],why:r[6]});o.t+=r[7];o.q+=r[8];o.n++});
+    data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'prod',sw:o.src,c:[k,p.d||'',p.c||'',SRC[SI[o.src]].label,B.meta.reasons[o.why]||o.why,o.t,t?o.t/t:0,o.q,o.n,p.tag?(SRC[SI[p.tag.v]]||{}).label+' ('+p.tag.by+')':'']}})}
+  else if(TAB==='lines'){cols=[[BASIS?'Accounting date':'Invoice date','d'],['Invoice','t'],['Customer','t'],['Product','t'],['Source','t'],['How','t'],['Supplier','t'],['Country','t'],['Revenue','n']];
+    data=rows.map(r=>({k:r[2],kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':''),r[3]+' '+(B.customers[r[3]]||''),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
+  else{cols=[['Product','t'],['Description','t'],['Category','t'],['Why unclassified / tag','t'],['Revenue','n'],['Lines','n'],['Revenue source tag','x']];
+    const c={};rows.forEach(r=>{const p=P(r[4]);if(r[5]!=='unclassified'&&!p.tag&&!p.hint)return;const o=c[r[4]]||(c[r[4]]={t:0,n:0,why:r[6]});o.t+=r[7];o.n++});
+    data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'tag',c:[k,p.d||'',p.c||'',(p.tag?'Tagged '+(SRC[SI[p.tag.v]]||{}).label+' by '+p.tag.by+', '+(p.tag.at||'').slice(0,10):(B.meta.reasons[o.why]||o.why))+(p.hint&&!p.tag?' · looks like design work':''),o.t,o.n,p.tag?p.tag.v:'']}})}
+  if(tq)data=data.filter(d=>d.c.join(' ').toLowerCase().includes(tq));
+  const s=SORT[TAB]||{i:cols.findIndex(c=>c[1]==='n'),d:-1};if(s.i>=0)data.sort((a,b)=>{const x=a.c[s.i],y=b.c[s.i];return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'en',{numeric:true}))*s.d});
+  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged':'');
+  const fmt=(v,t)=>t==='n'?(Number.isInteger(v)?v.toLocaleString('en-GB'):(+v).toLocaleString('en-GB',{maximumFractionDigits:2})):t==='p'?pct(v):t==='d'?ukd(v):esc(v);
+  const money=i=>/Revenue|^In-house|^China|^Poland|^Sub-con|^Design|^Other|^Unclassified/.test(cols[i][0]);
+  const opts=v=>`<select data-tagp aria-label="Revenue source tag"><option value="">Derived (no tag)</option>${SRC.filter(s=>s.id!=='unclassified').map(s=>`<option value="${s.id}" ${s.id===v?'selected':''}>${esc(s.label)}</option>`).join('')}</select>`;
+  $('#tbl').innerHTML=`<thead><tr>${cols.map((c,i)=>`<th data-i="${i}" class="${c[1]==='n'||c[1]==='p'?'n':''}">${esc(c[0])}${s.i===i?(s.d<0?' ▾':' ▴'):''}</th>`).join('')}</tr></thead><tbody>${
+    data.slice(0,2000).map(d=>`<tr class="${['s','cust','prod'].includes(d.kind)?'cl':''}" data-${d.kind}="${esc(d.k)}">${d.c.map((v,i)=>{const t=cols[i][1];
+      if(t==='x')return `<td>${opts(v)}</td>`;
+      const sw=(i===0&&d.sw&&d.kind==='s')||(cols[i][0]==='Source'&&d.sw)?`<span class="sw" style="background:${COL[d.sw]};margin-right:6px"></span>`:'';
+      return `<td class="${t==='n'||t==='p'?'n':''}">${sw}${t==='n'&&money(i)?gbp(v):fmt(v,t)}</td>`}).join('')}</tr>`).join('')}</tbody>`+
+    (data.length>2000?`<caption class="muted" style="caption-side:bottom;padding:6px">First 2,000 of ${data.length.toLocaleString()} rows shown; ⬇ Excel has them all.</caption>`:'')}
+function how(){const m=B.meta;$('#howbody').innerHTML=`<ol>${(m.rules||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ol>
+  ${(m.notes||[]).map(n=>`<div class="note">${esc(n)}</div>`).join('')}
+  <p class="muted">Read-only to Sage X3. The only thing this screen saves is a product's Revenue source tag (with who and when), kept by the portal until Sage X3 has a product statistical group for it. Data read: ${Object.entries(m.days||{}).map(([k,v])=>esc(k)+' '+(v?ukd(v):'not read')).join(' · ')}.</p>`}
+
+// ---------------------------------------------------------------- events
+document.addEventListener('click',e=>{const t=e.target;
+  const p=t.closest('[data-p]');if(p){PRESET=p.dataset.p;store('revPreset',PRESET);render();return}
+  const bb=t.closest('#basis button');if(bb){BASIS=+bb.dataset.b;store('revBasis',BASIS);render();return}
+  const x=t.closest('[data-x]');if(x){F[x.dataset.x]=null;render();return}
+  const tb=t.closest('[data-t]');if(tb){TAB=tb.dataset.t;render();return}
+  const th=t.closest('th[data-i]');if(th){const i=+th.dataset.i,s=SORT[TAB];SORT[TAB]={i,d:s&&s.i===i?-s.d:-1};table(currentRows());return}
+  if(t.closest('select'))return;
+  const s=t.closest('[data-s]');if(s){F.src=F.src===s.dataset.s?null:s.dataset.s;render();return}
+  const c=t.closest('[data-cust]');if(c){F.cust=F.cust===c.dataset.cust?null:c.dataset.cust;render();return}
+  const pr=t.closest('[data-prod]');if(pr){F.prod=F.prod===pr.dataset.prod?null:pr.dataset.prod;render();return}});
+function currentRows(){const [a,b]=period();return rowsIn(a,b)}
+$('#cmp').value=store('revCmp')||'ly';$('#cmp').addEventListener('change',()=>{store('revCmp',$('#cmp').value);render()});
+['#q','#from','#to'].forEach(id=>$(id).addEventListener('input',()=>render()));
+$('#tq').addEventListener('input',()=>table(currentRows()));
+$('#fy').innerHTML=MON.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');$('#fy').value=store('revFy')||'1';
+$('#fy').onchange=()=>{store('revFy',$('#fy').value);render()};
+document.addEventListener('change',e=>{const s=e.target.closest('select[data-tagp]');if(!s)return;const prod=s.closest('tr').dataset.tag;
+  let by=store('sdiName')||'';if(!by){by=(prompt('Your name, so others can see who tagged it:')||'').trim();if(!by){render();return}store('sdiName',by)}
+  api('/api/live-orders/revenue/tags',{method:'POST',body:JSON.stringify({product:prod,source:s.value,by})}).then(()=>load()).catch(err=>{alert('Not saved: '+err.message);render()})});
+// tooltip: one per mark, follows the pointer
+const tip=$('#tip');document.addEventListener('mousemove',e=>{const h=e.target.closest('[data-tip]');if(!h){tip.style.display='none';return}
+  tip.innerHTML=h.dataset.tip;tip.style.display='block';const w=tip.offsetWidth,hh=tip.offsetHeight;
+  tip.style.left=Math.min(e.clientX+14,innerWidth-w-8)+'px';tip.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-hh-8))+'px'});
+// Excel (CSV) of the table on show, every row
+$('#csv').onclick=()=>{if(!CUR)return;const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const lines=[CUR.cols.map(c=>q(c[0])).join(','),...CUR.data.map(d=>d.c.map((v,i)=>q(CUR.cols[i][1]==='p'?(v*100).toFixed(1)+'%':typeof v==='number'?v.toFixed(2):v)).join(','))];
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
+  a.download=`SDI_Regional_Revenue_${TAB}_${iso(new Date())}.csv`;a.click()};
+// environments, read fresh, guide
+function envs(){document.querySelectorAll('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV))}
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ENV=b.dataset.env;store('sdiX3Env',ENV);envs();load()});
+function poll(){fetch(U('/api/live-orders/regenerate'),{headers:HD()}).then(r=>r.json()).then(s=>{
+  if(s.running){$('#pull').textContent='Reading… '+((s.log||[]).slice(-1)[0]||'').slice(0,40);setTimeout(poll,4000);return}
+  $('#pull').disabled=false;$('#pull').textContent='↻ Read fresh from Sage X3';load()}).catch(()=>setTimeout(poll,6000))}
+$('#pull').onclick=()=>{$('#pull').disabled=true;api('/api/live-orders/revenue/pull',{method:'POST'}).then(()=>setTimeout(poll,1500)).catch(e=>{alert(e.message);$('#pull').disabled=false})};
+$('#ugbtn').onclick=()=>window.open('/api/live-orders/revenue/guide','_blank','noopener');
+envs();if(fin)load();else lock('');
+</script>
+</body>
+</html>

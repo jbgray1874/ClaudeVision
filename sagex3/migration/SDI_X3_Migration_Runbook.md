@@ -140,6 +140,11 @@ an old file. Read section 1 before every run.
 - from Finance: Claire's six answers (asked 4 Dec);
 - SDI: the SDI Mig pull and check above; the open-items node; the stock file once answered; top-up files once the static data is in.
 
+**Regional Revenue Generation Sage X3 (4 Dec, for the board; SCRUM-330).** Built and in the repo; not yet on the server.
+- Sage X3 sales invoice lines, each given one source: tag → made (FGML / PHANT) → the country of the supplier on the latest PO before the invoice → else Unclassified (listed, never guessed). Read-only; the Finance passcode; the only thing saved is a product's tag.
+- To deploy: PC pull + robocopy; server `add_live_orders_to_portal.py --apply` (adds the menu item under Daily Sales) and restart.
+- Waiting on James Ryan's nine answers (Hong Kong, date, year start, raw materials, UK split, other overseas, design tagging, 2026 history from Access, board passcode). Built on the suggested answers meanwhile.
+
 ---
 
 ## 1. Golden rules – how not to reintroduce old data
@@ -7733,3 +7738,52 @@ This is the 17 Nov request to Acuity ("cost / sales by route", SCRUM-330, MIG-12
 - invoice date or accounting date;
 - whether raw materials sold on count by their supplier's country.
 
+
+### 4 Dec – Regional Revenue Generation Sage X3: built (board)
+
+James decided:
+- **Hong Kong:** a question for James Ryan. Built as China meanwhile.
+- **Which date:** a question for James Ryan. The screen offers month, quarter and year to date, last month, last quarter, last 12 months, all, and any date range, on invoice date or accounting date.
+- **Raw materials sold on:** count them by their supplier's country (assumed yes, stated, and put to James Ryan).
+- **Design work:** start with the suggested approach, a tag per product, set on the screen by Finance.
+- Build the screen as **"Regional Revenue Generation Sage X3"** for the board of directors: charts, drill-downs and tables.
+
+**Built (repo; not yet on the server):**
+- `sagex3/production/live_orders/regional_revenue.py`: the engine.
+  - Reads sales_invoice_lines, sales_invoices, products, po_lines, suppliers and customers (lean fields).
+  - Each line gets one source: tag → made (FGML / PHANT) → supplier country on the latest PO on or before the invoice (else the first after) → else Unclassified, with the reason.
+  - CN / HK = China; PL = Poland; GB / blank = Sub-con UK; anything else = Other overseas. A supplier missing from the supplier list is Unclassified, never assumed UK.
+  - GBP = line × header company-currency total ÷ header total. Credits are negative. Migrated opening items (MINV, MCRN, MREC, MJDT, MJCT) are left out.
+- `sdi-intelligence-backend/live_orders_routes.py`: `/api/live-orders/revenue` with `/unlock`, `/tags`, `/pull`, `/guide` and `/page`.
+  - Locked by the same Finance passcode hash as Daily Sales: 5 wrong tries lock it for 60 s.
+  - Tags are kept in `<runs>/<env>/revenue_tags.json`, with every change logged to `revenue_tags_log.jsonl`.
+  - "Read fresh from Sage X3" pulls sales_invoices, sales_invoice_lines, suppliers, customers and po_lines. It shares Live Orders' one-at-a-time lock.
+- `sagex3/production/live_orders/regional_revenue_page.html`: the screen.
+  - Period presets, year start, invoice / accounting date, and comparison with the same period last year or the previous period. It says "No comparison yet" when Sage X3 holds no data for the comparison period.
+  - A headline total and seven source cards, each with share, change and a 12-month trend.
+  - A "Made vs bought in" tile, the revenue mix ring, stacked monthly columns with hover, top customers (split by source) and top products.
+  - Tabs: Sources, Customers, Products, Invoice lines, and Unclassified & tags.
+  - Click anything to drill in. CSV export of the table on view. Light and dark themes, using the validated palette.
+- `add_live_orders_to_portal.py`: the menu item "Regional Revenue Generation Sage X3", under Daily Sales. Tested twice on a copy of the portal page; the second run had nothing to do.
+- `sagex3/user_guides/make_regional_revenue_docs.py` produces:
+  - `Regional_Revenue_how_to.html` / `.pdf`: the user guide, opened by the screen's 📖 button;
+  - `Regional_Revenue_for_the_Board.html` / `.pdf`: the board write-up, with the question, the rules, screenshots, assumptions and nine questions for James Ryan.
+  - All pictures use made-up test data.
+
+**Tested** on a local copy with mock data (425 invoices, 1,048 lines, 13 months): totals matched by hand; passcode, tags, drill-downs and both themes work, with no page errors.
+
+**Questions to James Ryan** (each with our suggestion):
+1. Hong Kong as China.
+2. Invoice or accounting date, and the opening period (we suggest year to date).
+3. The financial year start.
+4. Raw materials by supplier country.
+5. Whether UK sub-con should be split from UK bought-in.
+6. One "Other overseas" line.
+7. Who tags design work, and whether a design charge counts as design.
+8. Bringing 2026 in from Access, so comparisons work from day one.
+9. A board passcode of its own.
+
+**Deploy:**
+1. PC: `git pull`, then robocopy to the server.
+2. Server: `add_live_orders_to_portal.py --apply`, then `Restart-Service SDIIntelligence -Force`.
+3. Open the screen, enter the Finance passcode, then press Read fresh from Sage X3 on We are SDI.

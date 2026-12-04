@@ -30,6 +30,9 @@ Default target: C:\\ClaudeVision\\sdi-intelligence-backend (the folder the SDIIn
      by live_orders_routes.py) and its label. No new mount or setting: it reads Live Orders' Sage X3 data.
   8. Prototype Orders (2 Dec, LO-10): a menu item under Live Orders, its page (the repo's prototype_orders_page.html,
      served by live_orders_routes.py) and its label. No new mount or setting: it reads Live Orders' Sage X3 data.
+ 10. Regional Revenue Generation Sage X3 (4 Dec, board): a menu item under Daily Sales, its page (the repo's
+     regional_revenue_page.html, served by live_orders_routes.py) and its label. No new mount or setting: it reads
+     Sage X3's sales invoices through Live Orders' X3 settings and is locked by the same Finance passcode as Daily Sales.
 Every changed file is backed up first as <name>.bak-<date time>. Safe to run twice: anything already there is skipped.
 Nothing else is touched. Restart the SDIIntelligence service afterwards so app.py is re-read.
 """
@@ -140,6 +143,17 @@ XS_SECTION = ('    <section class="view" id="x3search">\n'
 XS_FRAME_JS = ('  // SDI Sage X3 Search (2 Dec): reads /api/live-orders/search with the portal key (after #)\n'
                '  (function(){const f=document.getElementById("xs-frame");'
                'if(f)f.src="/api/live-orders/search/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+RR_NAV = ('      <a data-view="regrevenue"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/>'
+          '<path d="M12 3a14 14 0 0 0 0 18"/></svg>Regional Revenue Generation</a>\n')
+RR_SECTION = ('    <section class="view" id="regrevenue">\n'
+              '      <iframe id="rr-frame" title="Regional Revenue Generation" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+RR_FRAME_JS = ('  // Regional Revenue Generation (4 Dec, board): reads /api/live-orders/revenue with the portal key (after #)\n'
+               '  // and, for any figure, the Finance passcode typed on the page itself\n'
+               '  (function(){const f=document.getElementById("rr-frame");'
+               'if(f)f.src="/api/live-orders/revenue/page#key="+encodeURIComponent(API_KEY||"");})();\n')
 FRAME_JS = ('  // Live Orders: the dashboard reads /api/live-orders/latest with the portal key (after #, never sent to the server)\n'
             '  (function(){const f=document.getElementById("lo-frame");'
             'if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();\n')
@@ -154,12 +168,13 @@ RENAME = {"liveorders": ("Live Orders", "Live Orders Sage X3"),
           "estx3": ("Estimate → X3", "Estimate → Sage X3"),
           "comminv": ("Commercial Invoices", "Commercial Invoices Sage X3"),
           "dailysales": ("Daily Sales", "Daily Sales Sage X3"),
-          "tracker": ("Tracker", "Tracker Sage X3")}
+          "tracker": ("Tracker", "Tracker Sage X3"),
+          "regrevenue": ("Regional Revenue Generation", "Regional Revenue Generation Sage X3")}   # 4 Dec, board
 
 
 # 2 Dec (James: "pull across to the right to expand the column view"): the portal's .view is max-width:1180px, so on a
 # wide screen these pages stopped short with empty space to the right. Their sections get max-width:none.
-WIDE = ["liveorders", "protoorders", "x3search", "estx3", "comminv", "dailysales", "tracker"]
+WIDE = ["liveorders", "protoorders", "x3search", "estx3", "comminv", "dailysales", "regrevenue", "tracker"]
 
 
 def relabel(p, new=True):
@@ -341,13 +356,25 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',x3search:'SDI Sage X3 Search',", 1)
     if 'getElementById("xs-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", XS_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="regrevenue"' not in p2:                  # Regional Revenue Generation, under Daily Sales (4 Dec)
+        anchor = '<a data-view="tracker">'
+        if anchor in p2:
+            p2 = p2.replace(anchor, RR_NAV.strip() + "\n      " + anchor, 1)
+        else:
+            p2 = p2.replace('<div class="grp">AI Services</div>', RR_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="regrevenue"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', RR_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "regrevenue:'Regional Revenue Generation'" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',regrevenue:'Regional Revenue Generation',", 1)
+    if 'getElementById("rr-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", RR_FRAME_JS + "  function _hdr(){", 1)
     for v in WIDE:                                           # 2 Dec: use the whole width, not the portal's 1,180px
         tag = f'<section class="view" id="{v}">'
         if tag in p2:
             p2 = p2.replace(tag, f'<section class="view" id="{v}" style="max-width:none">', 1)
     p2 = relabel(p2, new=True)                               # 2 Dec: "... Sage X3" names
     if p2 != p:
-        changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Reports / Tracker menu items, pages and labels"))
+        changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Regional Revenue Generation / Reports / Tracker menu items, pages and labels"))
 
     e = env.read_text(encoding="utf-8") if env.exists() else ""
     want = {"LIVE_ORDERS_RUNS": runs, "LIVE_ORDERS_SHARE": opts.share, "LIVE_ORDERS_SHARE_USER": opts.share_user,
@@ -496,7 +523,7 @@ def main():
                   f'user folder, so it installs where the service can see it)')
     changes = plan(target, a.runs, a)
     if not changes:
-        print("Nothing to do - Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> X3, Commercial Invoices, Daily Sales, Reports and the Tracker are already in the portal.")
+        print("Nothing to do - Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> X3, Commercial Invoices, Daily Sales, Regional Revenue Generation, Reports and the Tracker are already in the portal.")
         return
     print(("APPLYING" if a.apply else "PREVIEW (nothing changed - add --apply to make these changes)") + f" in {target}:")
     for f, _, _, desc in changes:

@@ -1,0 +1,222 @@
+"""Regional Revenue Generation (4 Dec, for the board): Sage X3 sales revenue by where the product came from - in-house,
+China, Poland, sub-con UK, design work, other overseas - from the sales invoice lines. Read-only.
+
+James, 4 Dec: "what would be the easiest way of reviewing revenue generated from China / Poland / In-house manufactured
+/ sub-con UK / Design work? Would assigning a category type to each be the solution, or is there an easier way?" and
+"build the revenue screen ... Regional Revenue Generation Sage X3 ... for the board of directors". Agreed approach
+(SCRUM-330): derive what Sage X3 already knows; a light tag only where it can't (design work, or to override).
+
+Each invoice line gets ONE source, first rule that applies:
+  1. tag        the product's Revenue source tag (held by the portal per product until Sage X3 has the product
+                statistical group "Revenue source"; Finance tag design work, and can override any derived answer)
+  2. in-house   the product is made: category FGML or PHANT (prototype_orders.made_bought)
+  3. supplier   the product is bought (FGSL / RAWML - raw materials sold on included, James 4 Dec): the country of the
+                supplier on the latest purchase order line for that product on or before the invoice date; failing
+                that the earliest after it; failing that a product -> country reference file (Access purchase
+                history, optional). CN = China, HK = China (ASSUMED - question to James Ryan), PL = Poland,
+                GB / blank = Sub-con UK, any other country = Other overseas
+  4. unclassified  no product, no category, or a bought product with no supplier found - listed, never guessed
+Revenue = the line's amount excluding tax, in GBP (the invoice header's company-currency total / its own-currency
+total, applied to the line); credit notes count negative. Migrated opening items (types MINV, MCRN, MREC, MJDT,
+MJCT) are not revenue and are left out. Both dates are kept (invoice date, accounting date): the page chooses.
+
+    python regional_revenue.py --env uat [--json out.json] [--exports <folder>]
+"""
+import argparse
+import collections
+import csv
+import datetime as dt
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "integration" / "x3_api"))
+from prototype_orders import day, exports_root, g, made_bought, newest, num, rows_of, yes  # noqa: E402
+
+SCHEMA = "sdi.regional_revenue/1"
+SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers"]
+PULL_SETS = ["sales_invoices", "sales_invoice_lines", "suppliers", "customers", "po_lines"]   # the page's "read fresh"
+# the board's sources, in this fixed order (the page colours them in the same order, never by rank)
+SOURCES = [("inhouse", "In-house manufactured"), ("china", "China"), ("poland", "Poland"), ("ukcon", "Sub-con UK"),
+           ("design", "Design work"), ("overseas", "Other overseas"), ("unclassified", "Unclassified")]
+SOURCE_IDS = {s for s, _ in SOURCES}
+COUNTRY = {"CN": "china", "HK": "china", "PL": "poland", "GB": "ukcon", "UK": "ukcon", "": "ukcon"}
+MIGRATION_TYPES = {"MINV", "MCRN", "MREC", "MJDT", "MJCT"}
+# words that suggest design work, for the Unclassified list's "looks like design" hint only - never classified by them
+DESIGN_HINT = re.compile(r"\bDESIGN|\bARTWORK\b|TECHNICAL DRAWING|\bVISUALS?\b|\bRENDER", re.I)
+REASONS = {"tag": "Revenue source tag", "made": "Made in-house (category)",
+           "po": "Supplier on the latest PO before the invoice", "po_after": "Supplier on the first PO after the invoice",
+           "ref": "Supplier country from the purchase history file", "no_po": "Bought, but no purchase order found",
+           "no_supplier": "The PO's supplier isn't in the supplier list",
+           "no_product": "No product on the line", "no_category": "Product has no category in Sage X3"}
+
+
+def credit_ids(heads):
+    return {str(g(h, "id")) for h in heads
+            if str(h.get("debitOrCredit")).strip().lower() in ("-1", "credit")
+            or "credit" in str(h.get("category") or "").lower()}
+
+
+def read_ref(path):
+    """An optional product -> supplier country file (columns product, country), e.g. from Access's purchase history."""
+    out = {}
+    if path and Path(path).exists():
+        with open(path, encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                p = str(r.get("product") or r.get("Product") or "").strip().upper()
+                c = str(r.get("country") or r.get("Country") or "").strip().upper()
+                if p:
+                    out[p] = c
+    return out
+
+
+def build(root, env="uat", tags=None, ref_file=None):
+    files = {n: newest(root, n) for n in SETS}
+    data = {n: rows_of(f) for n, f in files.items()}
+    tags = tags or {}
+    notes = []
+    built = dt.datetime.now().isoformat(timespec="seconds")
+    meta = dict(env=env, built=built, days={n: (f.parent.name if f else None) for n, f in files.items()},
+                sources=[{"id": s, "label": l} for s, l in SOURCES], reasons=REASONS, notes=notes,
+                rules=["Tag first, then made (category FGML / PHANT) = in-house, then the country of the supplier on "
+                       "the purchase order (latest before the invoice), else Unclassified.",
+                       "Hong Kong is counted as China (assumed - to confirm with James Ryan).",
+                       "Raw materials sold on count by their supplier's country.",
+                       "Design work = products tagged Design (no reliable marker in Sage X3 yet).",
+                       "Revenue = invoice line excluding tax, in GBP; credit notes negative; migrated opening "
+                       "items left out."])
+    if not files["sales_invoice_lines"]:
+        notes.append("No sales invoice lines read from Sage X3 yet for this environment - press Read fresh from "
+                     "Sage X3 (or Build on Daily Sales).")
+        return {"schema": SCHEMA, "meta": meta, "customers": {}, "products": {}, "rows": []}
+
+    # products: category and made / bought
+    prod = {}
+    for r in data["products"]:
+        c = str(g(r, "code")).strip()
+        if c:
+            cat = str(g(r, "productCategory.code") or "").strip().upper()
+            made, bought = made_bought(cat, yes(r.get("isManufactured")), yes(r.get("isPurchased")))
+            prod[c.upper()] = dict(code=c, d=g(r, "localizedDescription1"), cat=cat, made=made, bought=bought)
+    # suppliers: country; purchase order lines by product, oldest first
+    country = {str(g(r, "_id", "code")).strip().upper(): str(g(r, "country.code") or "").strip().upper()
+               for r in data["suppliers"]}
+    sup_name = {str(g(r, "_id", "code")).strip().upper(): g(r, "companyName1", "shortCompanyName") for r in data["suppliers"]}
+    pos = collections.defaultdict(list)
+    for r in data["po_lines"]:
+        p = str(g(r, "product.code")).strip().upper()
+        s = str(g(r, "orderFromSupplier._id", "orderFromSupplier.code", "orderFromSupplier")).strip().upper()
+        if p and s:
+            pos[p].append((day(r.get("orderDate")) or "0000-00-00", s))
+    for v in pos.values():
+        v.sort()
+    ref = read_ref(ref_file)
+    if not data["suppliers"]:
+        notes.append("Suppliers not read yet, so supplier countries are unknown - press Read fresh from Sage X3.")
+    cust = {str(g(r, "_id", "code")).strip(): g(r, "companyName1", "shortCompanyName") for r in data["customers"]}
+
+    heads = {str(g(h, "id")): h for h in data["sales_invoices"]}
+    credits = credit_ids(data["sales_invoices"])
+    rows, skipped, unconverted = [], 0, 0
+    for r in data["sales_invoice_lines"]:
+        inv = str(g(r, "salesInvoice.id", "salesInvoice"))
+        h = heads.get(inv, {})
+        if str(g(h, "invoiceType.code") or "").upper() in MIGRATION_TYPES:
+            skipped += 1
+            continue
+        amt = num(r.get("lineAmountExcludingTax"))
+        tot, tot_gbp = num(h.get("totalAmountExcludingTax")), num(h.get("totalAmountExcludingTaxInCompanyCurrency"))
+        cur = str(g(h, "currency.code") or "GBP").upper()
+        if tot and tot_gbp:
+            gbp = amt * tot_gbp / tot
+        elif cur == "GBP":
+            gbp = amt
+        else:
+            gbp, unconverted = amt, unconverted + 1
+        sign = -1 if inv in credits else 1
+        gbp = sign * abs(gbp) if gbp else 0.0
+        part = str(g(r, "product.code")).strip()
+        pu = part.upper()
+        idate = day(r.get("invoiceDate")) or day(h.get("invoiceDate"))
+        adate = day(h.get("accountingDate")) or idate
+        src, why, sup, ctry = "unclassified", "no_product", "", ""
+        p = prod.get(pu)
+        t = (tags.get(pu) or {}).get("v", "")
+        if t in SOURCE_IDS and t != "unclassified":
+            src, why = t, "tag"
+        elif not pu:
+            pass
+        elif not p or not p["cat"] and not (p["made"] or p["bought"]):
+            why = "no_category"
+        elif p["made"]:
+            src, why = "inhouse", "made"
+        else:
+            lst = pos.get(pu, [])
+            before = [x for x in lst if x[0] <= (idate or "9999")]
+            hit = (before[-1], "po") if before else ((lst[0], "po_after") if lst else (None, ""))
+            if hit[0]:
+                sup, why = hit[0][1], hit[1]
+                if sup in country:
+                    ctry = country[sup]
+                else:
+                    why = "no_supplier"                     # supplier not in the supplier list: never guessed
+            elif pu in ref:
+                ctry, why = ref[pu], "ref"
+            else:
+                why = "no_po"
+            if why in ("po", "po_after", "ref"):
+                src = COUNTRY.get(ctry, "overseas")        # a blank country on a supplier record is taken as GB
+        cc = str(g(r, "billToCustomer._id", "billToCustomer.code") or g(h, "billToCustomer._id", "soldToCustomer._id"))
+        rows.append([idate, adate, inv, cc, part, src, why, round(gbp, 2), num(r.get("quantityInSalesUnitInvoiced")),
+                     str(g(r, "salesOrder.id", "salesOrder") or ""), str(g(r, "project.id", "project") or ""), sup, ctry,
+                     1 if inv in credits else 0])
+    if skipped:
+        notes.append(f"{skipped:,} line{'' if skipped == 1 else 's'} on migrated opening items (MINV / MCRN ...) left out: "
+                     "they are balances, not sales.")
+    if unconverted:
+        notes.append(f"{unconverted} foreign-currency lines had no GBP total on their invoice: shown at the currency "
+                     "amount.")
+    used = {x[4].upper() for x in rows if x[4]}
+    products = {}
+    for pu in used:
+        p = prod.get(pu, {})
+        d = p.get("d", "") or next((g(r, "productDescriptionInUserLanguage") for r in data["sales_invoice_lines"]
+                                     if str(g(r, "product.code")).strip().upper() == pu), "")
+        products[pu] = {"d": d, "c": p.get("cat", ""), "hint": bool(DESIGN_HINT.search(f"{pu} {d}")),
+                        "tag": tags.get(pu)}
+    meta.update(lines=len(rows), credits=sum(x[13] for x in rows),
+                first=min((x[0] for x in rows if x[0]), default=""), last=max((x[0] for x in rows if x[0]), default=""),
+                suppliers={s: [sup_name.get(s, ""), country.get(s, "")] for s in {x[11] for x in rows if x[11]}})
+    return {"schema": SCHEMA, "meta": meta, "customers": {c: cust.get(c, "") for c in {x[3] for x in rows}},
+            "products": products,
+            "cols": ["invoice_date", "accounting_date", "invoice", "customer", "product", "source", "why", "gbp", "qty",
+                     "sales_order", "project", "supplier", "country", "credit"],
+            "rows": rows}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--env", default="uat")
+    ap.add_argument("--exports", default="")
+    ap.add_argument("--json", default="")
+    ap.add_argument("--tags", default="", help="a tags JSON file {product: {v: source}}")
+    ap.add_argument("--ref", default=os.environ.get("REVENUE_PRODUCT_COUNTRY", ""))
+    a = ap.parse_args(argv)
+    tags = json.loads(Path(a.tags).read_text(encoding="utf-8")) if a.tags else {}
+    board = build(Path(a.exports) if a.exports else exports_root(a.env), a.env, tags, a.ref)
+    tot = collections.Counter()
+    for x in board["rows"]:
+        tot[x[5]] += x[7]
+    print(json.dumps(board["meta"]["days"]), board["meta"]["lines"], "lines")
+    for s, l in SOURCES:
+        print(f"  {l:<22} {tot[s]:>14,.2f}")
+    if a.json:
+        Path(a.json).write_text(json.dumps(board, default=str), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
