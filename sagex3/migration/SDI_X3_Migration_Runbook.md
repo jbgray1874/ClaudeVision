@@ -7787,3 +7787,39 @@ James decided:
 1. PC: `git pull`, then robocopy to the server.
 2. Server: `add_live_orders_to_portal.py --apply`, then `Restart-Service SDIIntelligence -Force`.
 3. Open the screen, enter the Finance passcode, then press Read fresh from Sage X3 on We are SDI.
+
+### 4 Dec (late) – Sage X3 screens showing {"detail":"Not Found"}; Regional Revenue architecture; Sue's fixes in this release
+
+**Seen by James before today's release was deployed:** SDI Sage X3 Search, Commercial Invoices and most other Sage X3 screens showed `{"detail":"Not Found"}` inside the portal. The menu items were still there.
+
+**Cause:** the server's `app.py` had lost the Sage X3 mount lines (`live_orders_routes`, `estimating_routes`, `daily_sales_routes`, `tracker_routes`, `commercial_invoice_routes`).
+- The page frames call `/api/...`. With nothing mounted there, FastAPI answers 404.
+- This is the same failure as after the Monday2Friday deploy: a portal deploy that copies `app.py` from a copy without those lines.
+- The portal branch's own `app.py` has no Sage X3 mounts, and `Deploy-AMCRM.ps1` deliberately doesn't copy `app.py`. So it was replaced another way: by hand, or by the Monday2Friday push.
+
+**Fix:** `add_live_orders_to_portal.py --apply` puts back every missing mount (it checks each one), then restart. It's part of today's deploy.
+
+**So it can't look broken silently again:** the installer now adds `SDI_X3_GUARD` to the portal page.
+- Each Sage X3 frame first sends a HEAD to its page. A 404 means the endpoints aren't mounted; a mounted GET route answers 405.
+- When it gets a 404, the frame shows in words: "This Sage X3 screen is not switched on on the server ... run add_live_orders_to_portal.py --apply, then Restart-Service SDIIntelligence -Force".
+- Tested on a copy of the portal page: the missing screens showed the message, and the mounted ones loaded normally.
+
+**Still to agree:** a note to the Monday2Friday / portal session to keep the Sage X3 block when they deploy `app.py`. Alternatively, commit guarded mounts to the portal branch (James's earlier say-so, after the portal session's edits are pushed).
+
+**Regional Revenue: architecture and documents:**
+- `arch_diagrams.py` adds a "How Regional Revenue Generation works" section to `system_architecture.html`: a step-by-step diagram, plus the exact Sage X3 data read.
+  - Sales invoices: type, credit/debit, invoice and accounting dates, currency, customer, totals ex tax in currency and GBP.
+  - Sales invoice lines: product, quantity, net price, amount ex tax, SO and line, project.
+  - Products: category, made / bought flags.
+  - PO lines: supplier, order date, product.
+  - Suppliers and customers: country.
+- The section is in the parts table, and it has the same markers so a re-run replaces it.
+- The screen has a 🏗 Architecture button.
+- `Regional_Revenue_architecture.pdf` is that page cut down to this screen.
+- The board write-up gains a "How it links to Sage X3" table and the address `http://10.0.0.5:8071/#regrevenue`. The user guide gains the address and the Architecture button.
+
+**Sue's fixes (CSQ-03 / CSQ-13, commit 0c178076, 4 Dec morning) go live with this deploy:**
+- Made / bought comes from the category: FGML = made in-house, FGSL = bought out. X3 flags FGSL as manufactured too.
+- The Invoiced column on the Search Sales orders list.
+
+The email to Sue goes after the deploy.

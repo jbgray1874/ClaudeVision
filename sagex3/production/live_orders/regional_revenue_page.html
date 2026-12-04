@@ -96,6 +96,7 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
   <div class="btns">
     <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
     <button id="ugbtn" title="How to use this screen">📖 User guide</button>
+    <button id="archbtn" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button>
     <button id="pull" title="Read the invoices, suppliers, customers and purchase orders fresh from Sage X3 (read-only)">↻ Read fresh from Sage X3</button>
     <button id="csv">⬇ Excel (CSV)</button>
     <button id="lockbtn" class="hide">🔒 Lock</button>
@@ -360,6 +361,7 @@ function poll(){fetch(U('/api/live-orders/regenerate'),{headers:HD()}).then(r=>r
   $('#pull').disabled=false;$('#pull').textContent='↻ Read fresh from Sage X3';load()}).catch(()=>setTimeout(poll,6000))}
 $('#pull').onclick=()=>{$('#pull').disabled=true;api('/api/live-orders/revenue/pull',{method:'POST'}).then(()=>setTimeout(poll,1500)).catch(e=>{alert(e.message);$('#pull').disabled=false})};
 $('#ugbtn').onclick=()=>window.open('/api/live-orders/revenue/guide','_blank','noopener');
+$('#archbtn').onclick=()=>window.open('/api/live-orders/architecture#regional-revenue','_blank','noopener');
 envs();if(fin)load();else lock('');
 </script>
 </body>

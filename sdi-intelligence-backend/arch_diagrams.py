@@ -2,7 +2,7 @@
 
 29 Nov: Live Orders and Estimate -> X3 were drawn with this same code. 2 Dec: Prototype Orders - its section goes in
 between the markers <!-- prototype-orders --> ... <!-- /prototype-orders -->, so running this again replaces it
-rather than adding a second copy.
+rather than adding a second copy. 4 Dec: Regional Revenue Generation, between <!-- regional-revenue --> markers.
 
     python arch_diagrams.py [system_architecture.html]
 """
@@ -114,6 +114,38 @@ XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search w
 </ol>
 <!-- /x3-search -->
 """)
+RR = diagram("rr", "Regional Revenue Generation, from the passcode to the board's figures, step by step",
+    [("Board / Finance", "Regional Revenue page (browser)"), ("SDI Intelligence portal", "server SDI-APP01"),
+     ("Tags and exports", "server"), ("Sage X3", "SDI Mig or We are SDI")],
+    [("msg", 0, 1, "user", "Open the screen; type the\nFinance passcode"),
+     ("note", 1, "user", "Check it against the stored hash\n(5 wrong tries: locked 1 minute)"),
+     ("msg", 0, 1, "user", "↻ Read fresh from Sage X3"),
+     ("msg", 1, 3, "read", "Read sales invoices and their lines,\nsuppliers, customers and PO lines"),
+     ("msg", 1, 2, "file", "Keep the newest pull of each data set\n(products from the 05:30 read)"),
+     ("msg", 1, 2, "file", "Read the revenue source tags"),
+     ("note", 1, "user", "Give every invoice line one source:\ntag, made, the country of the\nsupplier on the PO before the\ninvoice - else Unclassified"),
+     ("msg", 1, 0, "user", "Every line in GBP, with its\nsource and the reason"),
+     ("note", 0, "user", "Periods, comparisons, charts and\ndrill-downs worked out in the\nbrowser; ⬇ Excel (CSV)"),
+     ("msg", 0, 1, "user", "Tag a product (Finance)"),
+     ("msg", 1, 2, "file", "Save the tag with who and when;\nlog every change")])
+
+RR_SECTION = ("<!-- regional-revenue -->\n<h2 id=\"regional-revenue\">How Regional Revenue Generation works</h2>\n"
+              '<p class="muted">Opening the screen, reading Sage X3 and tagging a product, step by step. Numbers follow '
+              "the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + RR + """
+<ol class="flow">
+<li><b>Finance only:</b> the screen opens with the Finance passcode (the same one as Daily Sales). Only a hash of it is kept on the server; the page sends the passcode with each request and forgets it when the tab closes.</li>
+<li><b>↻ Read fresh from Sage X3</b> reads, read-only: <b>sales invoices</b> (number, type, credit or debit, invoice date, accounting date, currency, customer, totals excluding tax in the invoice's currency and in pounds), <b>sales invoice lines</b> (invoice, line, product and description, quantity, net price, amount excluding tax, sales order and line, project), <b>suppliers</b> (code, name, <b>country</b>), <b>customers</b> (code, name, country) and <b>purchase order lines</b> (order, supplier, order date, product). Products (code, <b>category</b>, descriptions, made / bought flags) come from the overnight 05:30 read. One pull at a time, shared with Live Orders.</li>
+<li><b>One source per invoice line</b>, the first rule that applies: the product's <b>tag</b>; <b>made</b> (category FGML or PHANT) = in-house; <b>bought</b> (FGSL, RAWML) = the country of the supplier on the latest purchase order for that product on or before the invoice date (else the first one after): China (and Hong Kong), Poland, UK = sub-con UK, any other country = other overseas; otherwise <b>Unclassified</b>, with the reason - never guessed.</li>
+<li><b>Money:</b> the line's amount excluding tax, in pounds at the invoice's own rate (its total in pounds ÷ its total in its currency); credit notes negative; the migrated opening balances (types MINV, MCRN, MREC, MJDT, MJCT) left out.</li>
+<li><b>Tags</b> are the only thing the screen saves: per product, in the environment's runs folder on the server, with who and when and a log of every change - until Sage X3 has a product field for them.</li>
+<li><b>Nothing is written to Sage X3, and Access isn't read.</b></li>
+</ol>
+<!-- /regional-revenue -->
+""")
+PART_RR = ("<tr><td>Regional Revenue Generation</td><td>Reads Sage X3's newest pull (read-only): sales invoices and lines, "
+           "products, suppliers and their countries, purchase order lines; gives every invoice line one source (in-house, "
+           "China, Poland, sub-con UK, design work, other overseas) with the reason; keeps Finance's product tags"
+           "</td><td>SDI-APP01</td></tr>")
 PART_XS = ("<tr><td>SDI Sage X3 Search</td><td>Reads Sage X3's newest pull (read-only): a parts list searchable column by "
            "column, any part's BOM through every level, where used and route, and every purchase and sales order line"
            "</td><td>SDI-APP01</td></tr>")
@@ -135,6 +167,14 @@ def main(argv=None):
     if a2 in s:
         s = s[:s.index(a2)] + s[s.index(b2) + len(b2):]
     s = s.replace(anchor, XS_SECTION + anchor, 1)
+    a3, b3 = "<!-- regional-revenue -->", "<!-- /regional-revenue -->\n"     # 4 Dec: Regional Revenue Generation
+    if a3 in s:
+        s = s[:s.index(a3)] + s[s.index(b3) + len(b3):]
+    s = s.replace(anchor, RR_SECTION + anchor, 1)
+    if "<td>Regional Revenue Generation</td>" not in s:
+        s = s.replace("<tr><td>Access-number register</td>", PART_RR + "\n<tr><td>Access-number register</td>", 1)
+    s = s.replace("Commercial Invoices and Daily Sales screens, user guides", "Commercial Invoices, Daily Sales and "
+                  "Regional Revenue Generation screens, user guides", 1)
     if "<td>SDI Sage X3 Search</td>" not in s:
         s = s.replace("<tr><td>Access-number register</td>", PART_XS + "\n<tr><td>Access-number register</td>", 1)
     if "Prototype Orders builder" not in s:
@@ -147,7 +187,7 @@ def main(argv=None):
                   "The Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate → X3, Commercial Invoices and Daily "
                   "Sales screens", 1)
     p.write_text(s, encoding="utf-8")
-    print(f"{p}: Prototype Orders and SDI Sage X3 Search sections in place")
+    print(f"{p}: Prototype Orders, SDI Sage X3 Search and Regional Revenue Generation sections in place")
 
 
 if __name__ == "__main__":

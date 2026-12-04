@@ -154,6 +154,19 @@ RR_FRAME_JS = ('  // Regional Revenue Generation (4 Dec, board): reads /api/live
                '  // and, for any figure, the Finance passcode typed on the page itself\n'
                '  (function(){const f=document.getElementById("rr-frame");'
                'if(f)f.src="/api/live-orders/revenue/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+# 4 Dec: every Sage X3 screen showed {"detail":"Not Found"} after a portal deploy replaced app.py without the Sage X3
+# lines (the menu survived, the endpoints didn't). Each screen now checks its own page first (HEAD: 404 = not switched
+# on; 405 / 200 = there) and, when it's missing, says so in words, with the fix.
+X3_GUARD_JS = ('  // SDI_X3_GUARD (4 Dec): a Sage X3 screen whose endpoints are missing from app.py says so in words\n'
+               '  setTimeout(function(){["lo-frame","pt-frame","xs-frame","est-frame","ci-frame","ds-frame","rr-frame",'
+               '"tr-frame","rp-frame"].forEach(function(id){var f=document.getElementById(id);if(!f||!f.src)return;'
+               'fetch(f.src.split("#")[0],{method:"HEAD",cache:"no-store"}).then(function(r){if(r.status!==404)return;'
+               'f.srcdoc=\'<div style="font:15px/1.6 Segoe UI,Arial,sans-serif;margin:24px;padding:20px 22px;'
+               'border-radius:12px;background:#fff7d6;color:#3a2f12;border:1px solid #e8c95a"><b>This Sage X3 screen is not '
+               'switched on on the server.</b><br>The portal was updated without its Sage X3 lines, so the screen has '
+               'nothing to talk to. Nothing is lost.<br><br><b>To fix (server window):</b> run '
+               'add_live_orders_to_portal.py --apply, then Restart-Service SDIIntelligence -Force. '
+               'Or tell James Gray.</div>\';}).catch(function(){});});},0);\n')
 FRAME_JS = ('  // Live Orders: the dashboard reads /api/live-orders/latest with the portal key (after #, never sent to the server)\n'
             '  (function(){const f=document.getElementById("lo-frame");'
             'if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();\n')
@@ -368,6 +381,8 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',regrevenue:'Regional Revenue Generation',", 1)
     if 'getElementById("rr-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", RR_FRAME_JS + "  function _hdr(){", 1)
+    if "SDI_X3_GUARD" not in p2:                             # 4 Dec: say so when the endpoints are missing
+        p2 = p2.replace("  function _hdr(){", X3_GUARD_JS + "  function _hdr(){", 1)
     for v in WIDE:                                           # 2 Dec: use the whole width, not the portal's 1,180px
         tag = f'<section class="view" id="{v}">'
         if tag in p2:

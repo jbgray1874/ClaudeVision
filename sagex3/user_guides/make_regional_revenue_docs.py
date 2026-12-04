@@ -107,13 +107,14 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p style="margin:10px 0 0" class="muted">The screen reads Sage X3 and never changes it. The pictures in this guide are from a test copy with made-up customers, products and values.</p></section>
 
 <section class="card"><h2>At a glance</h2>
-<p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Regional Revenue Generation Sage X3</b> (in the menu, under Daily Sales).</p>
+<p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071/#regrevenue</b> - or <b>Regional Revenue Generation Sage X3</b> in the menu, under Daily Sales. On SDI's network.</p>
 <ul><li><b>Finance only</b>: it opens with the <b>Finance passcode</b> - the same one as Daily Sales.</li>
 <li><b>One number at the top</b> - revenue for the period - then <b>one card per source</b> with its share, its change on last year and a 12-month trend line.</li>
 <li><b>Charts</b>: the revenue mix (ring), revenue by month (stacked columns), top customers and top products.</li>
 <li><b>Click anything to drill in</b>: a source, a slice, a column, a customer or a product. Everything on the screen follows.</li>
 <li><b>Tables</b> by source, customer, product and invoice line; <b>⬇ Excel (CSV)</b> downloads the table you're looking at.</li>
-<li><b>Unclassified &amp; tags</b>: the products the screen can't place, and where Finance tags design work.</li></ul></section>
+<li><b>Unclassified &amp; tags</b>: the products the screen can't place, and where Finance tags design work.</li>
+<li><b>📖 User guide</b> (this page) and <b>🏗 Architecture</b> (how it's built and what it reads from Sage X3) are on the screen.</li></ul></section>
 
 <section class="card"><h2><span class="n">1</span>Open it</h2>
 <ol><li>Open <b>Regional Revenue Generation Sage X3</b> from the menu.</li>
@@ -178,6 +179,15 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 </body></html>"""
 
 # ------------------------------------------------------------------------------------------------ the board write-up
+X3DATA = """<div class="tw"><table><tr><th>Sage X3 data</th><th>What the screen reads</th><th>What it's used for</th></tr>
+<tr><td><b>Sales invoices</b></td><td>Invoice number, type, credit or debit, invoice date, accounting date, currency, customer, total excluding tax in the invoice's currency and in pounds</td><td>Which invoices count; credit notes negative; the pounds rate; the dates the periods run on</td></tr>
+<tr><td><b>Sales invoice lines</b></td><td>Invoice and line, product and description, quantity, net price, amount excluding tax, sales order and line, project</td><td>The revenue itself, line by line</td></tr>
+<tr><td><b>Products</b></td><td>Code, <b>category</b> (FGML, FGSL, PHANT, RAWML), descriptions, made / bought flags</td><td>Made in-house or bought in</td></tr>
+<tr><td><b>Purchase order lines</b></td><td>Order, <b>supplier</b>, order date, product</td><td>Who we buy each product from, and from when</td></tr>
+<tr><td><b>Suppliers</b></td><td>Code, name, <b>country</b></td><td>The region: China, Poland, UK, other</td></tr>
+<tr><td><b>Customers</b></td><td>Code, name, country</td><td>Names in the customer views</td></tr></table></div>
+<p class="muted" style="margin:8px 0 0">Read through the portal's read-only link to Sage X3 when someone presses <b>↻ Read fresh from Sage X3</b> (products also every morning at 05:30). Nothing is written back to Sage X3, and nothing is read from Access. The only thing the screen keeps is Finance's product tags, on SDI's server, with who set each one and when.</p>"""
+
 Q = [("Hong Kong", "Do we count suppliers in <b>Hong Kong as China</b>?", "Yes - built that way now."),
      ("Which date", "Should the board's figures run on the <b>invoice date</b> or the <b>accounting (posting) date</b>? And which period should the screen open on?",
       "Invoice date, opening on <b>year to date</b>; month to date, quarter to date, last month / quarter, last 12 months and any date range are one click away."),
@@ -241,6 +251,10 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("6_top.png", "The top customers split by source, and the top products coloured by source.", "Top customers and products")}
 {fig("9_untag.png", "Finance's view: what can't be placed, and why; design work tagged with who and when.", "Unclassified and tags")}</section>
 
+<section class="card"><h2>How it links to Sage X3</h2>
+<p>Everything on the screen comes from six sets of Sage X3 data. It is the same data Sage X3's own sales and purchasing screens show - the screen joins it up.</p>
+{X3DATA}</section>
+
 <section class="card"><h2>The assumptions we've made</h2>
 <p>So the screen works today, it's built on these. Each is a single setting if the answer is different.</p>
 <ol><li><b>Hong Kong counts as China.</b></li>
@@ -257,7 +271,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {QROWS}</section>
 
 <section class="card"><h2>Where it stands</h2>
-<div class="state"><div class="ok"><span class="t">Built</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). In the portal menu as <b>Regional Revenue Generation Sage X3</b>.</div>
+<div class="state"><div class="ok"><span class="t">Built</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>http://10.0.0.5:8071/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
 <div class="next"><span class="t">Next</span>Your answers to the questions above; Finance tag the design products; we agree with Acuity where the tag lives in Sage X3 long-term.</div>
 <div class="later"><span class="t">From go-live (4 January 2027)</span>Live figures from the first invoice. With 2026 brought in from Access, comparisons with last year from day one.</div></div></section>
 </main>
