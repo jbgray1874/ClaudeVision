@@ -209,7 +209,32 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
   <p>The workspace's <code>team</code> (name and role) feeds the AM and PM pickers; <code>statuses.labels</code> renames statuses on screen and <code>statuses.tones</code> colours them.</p>
 
   <h2 id="links">Links to other systems</h2>
-  <p>A workspace's <code>links</code> connect each project to its record in another system, read-only. The first is <b>monday.com</b> (<code>m2f/links/monday.py</code>): <code>{"monday": {"account": "wearesdipm", "workspace_ids": [6349011], "board_ids": [], "token_env": "M2F_MONDAY_TOKEN"}}</code>. Monday2Friday suggests monday items whose names match the project's, a person picks one, and the link is stored in <code>project_link</code> (pid, system, item, board, who, when) and recorded in the change log. The panel then shows the item's board, group, column values and latest updates from monday's GraphQL API (<code>api.monday.com/v2</code>, API version 2025-04), cached for a minute; the board's item names are cached for five. Only queries are sent: nothing is written to monday. Two-way sync, if wanted later, builds on the same link.</p>
+  <p>A workspace's <code>links</code> connect each Monday2Friday project to its record in another system. A link is read-only: it shows the other system's record on the project panel and never writes to it. The first link is <b>monday.com</b>; another is added the same way (below).</p>
+
+  <h3>monday.com</h3>
+  <table><thead><tr><th>Setting (<code>links.monday</code>)</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td><code>account</code></td><td>The account's sub-domain, for the item links: <code>wearesdipm</code> &rarr; <code>https://wearesdipm.monday.com/boards/&lt;board&gt;/pulses/&lt;item&gt;</code></td></tr>
+    <tr><td><code>workspace_ids</code></td><td>The monday workspaces whose boards are searched (Boots: <code>[6349011]</code>). Documents and non-board objects are left out.</td></tr>
+    <tr><td><code>board_ids</code></td><td>Optional: only these boards, instead of every board in the workspaces.</td></tr>
+    <tr><td><code>token_env</code></td><td>The <code>.env</code> name holding the monday API token (default <code>M2F_MONDAY_TOKEN</code>). The token stays on the server; the browser never sees it.</td></tr>
+  </tbody></table>
+  <p><b>How it works</b> (<code>m2f/links/monday.py</code>, <code>MondayLink</code> and <code>MondayClient</code>):</p>
+  <ol>
+    <li><b>Suggest.</b> For an unlinked project, Monday2Friday reads the names of every item on the workspace's boards (<code>items_page</code> and <code>next_items_page</code>, 500 at a time, kept for five minutes) and ranks them by the words they share with the project's name. A person picks one; nothing is linked automatically.</li>
+    <li><b>Link.</b> <code>PUT projects/{pid}/monday</code> looks the item up first, so only an item that exists and the token can see is linked. The link is stored in <code>project_link</code> (project, system, item id, board, label, who, when) and recorded in <code>change_log</code>.</li>
+    <li><b>Show.</b> <code>GET projects/{pid}/monday</code> reads the item (<code>items(ids)</code>: board, group, column values with their titles, three latest updates), kept for a minute. Empty columns and columns that don't read as text (subitems, buttons, connected boards, mirrors) are left out.</li>
+  </ol>
+  <p><b>Calls.</b> GraphQL <code>POST https://api.monday.com/v2</code>, header <code>Authorization: &lt;token&gt;</code> and <code>API-Version: 2025-04</code>. Only <code>query</code> operations are sent; a test fails if Monday2Friday ever sends a mutation.</p>
+  <p><b>Failures</b> are shown on the panel in plain words, never as a broken screen: no token set (&ldquo;isn't connected yet&rdquo;), 401/403 (&ldquo;refused the API token&rdquo;), 429 (&ldquo;limiting requests&rdquo;), an item that has gone (&ldquo;no longer exists&rdquo;), or monday unreachable. The API returns these as HTTP 502 with the message.</p>
+  <p><b>Network.</b> The server needs outbound HTTPS to <code>api.monday.com</code>.</p>
+
+  <h3>Adding another link</h3>
+  <ol>
+    <li>Write a module in <code>m2f/links/</code> with a search (names that match a project) and a read (one record), like <code>MondayLink</code>.</li>
+    <li>Add its name to <code>LINK_KINDS</code> in <code>m2f/workspaces.py</code> and check its settings in <code>_validate</code>.</li>
+    <li>Add the workspace methods and routes alongside the monday ones; <code>project_link</code> already keys links by <code>system</code>.</li>
+  </ol>
+  <p><b>Two-way sync</b>, if wanted later, builds on the same link: the stored item id is what a write would target, and <code>change_log</code> already records every change that would need sending.</p>
 
   <h2 id="config">Settings (.env)</h2>
   <table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>

@@ -1114,7 +1114,9 @@ class Workspace:
             for line in self.lines:
                 if line["amount"] is not None:
                     by_status[line["status"] or UNCLASSIFIED] += line["amount"]
-            return [f"{s}: £{by_status[s]:,.2f}" for s in self.status_order() if by_status.get(s)]
+            names = self.status_labels()
+            return [f"{names.get(s, s)}" + (f" (the tracker's {s})" if names.get(s, s) != s else "") + f": £{by_status[s]:,.2f}"
+                    for s in self.status_order() if by_status.get(s)]
         if kind == "unclassified_colours":
             groups = defaultdict(lambda: [0, ZERO, set()])
             for line in self.lines:

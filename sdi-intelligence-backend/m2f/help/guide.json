@@ -66,12 +66,25 @@
       "id": "monday",
       "title": "monday.com on a project",
       "body": [
-        "A project can be linked to its item on monday.com, so the project's panel shows what's happening there without leaving Monday2Friday.",
-        "- Open the project. Under monday.com, Monday2Friday suggests items with similar names. Click Link on the right one, or search for it by name.",
-        "- Once linked, the panel shows the item's board and group, its columns (status, people, dates and so on) and its latest updates, with Open in monday to go straight to it.",
-        "- It only reads from monday.com: nothing is changed there. To change the item, open it in monday.",
-        "- Unlink takes the link off; the item on monday is untouched. Linking and unlinking are recorded in the project's History.",
-        "- Projects linked to monday show a small monday tag in the project lists."
+        "A project can be linked to its item on monday.com, so the project's panel shows what's happening there (status, people, dates and the latest updates) without leaving Monday2Friday. It only reads from monday: nothing is ever changed there.",
+        "To link a project:",
+        "- Open the project from any screen, and scroll down its panel to monday.com, under the forecast.",
+        "- Items on the team's monday boards with similar names are listed, with their board and group. Click Open to check one in monday first if you're not sure.",
+        "- Click Link on the right one. If none is right, type part of the name in Search monday items and press Enter, then click Link.",
+        "Once it's linked, the panel shows:",
+        "- the item's board and group, and when it was last updated on monday;",
+        "- its columns: status, people, dates, timeline and the rest, as they are on monday;",
+        "- its three latest updates, with who wrote them and when;",
+        "- Open in monday, to go straight to the item.",
+        "Good to know:",
+        "- To change the item, change it on monday. Monday2Friday shows the change within a minute. A new item appears in the search within five minutes.",
+        "- Unlink takes the link off. The item on monday isn't touched. Linking and unlinking are recorded in the project's History.",
+        "- Projects linked to monday show a small monday tag in All projects, PM overview and the AM workspace.",
+        "- Monday2Friday sees the items that the monday account it connects with can see. If an item is missing, check it's on a board in the team's monday workspace.",
+        "If the panel shows a message:",
+        "- \"monday.com isn't connected yet\": an admin adds the monday API token on the server.",
+        "- \"monday.com refused the API token\": the token has expired or been removed; an admin replaces it.",
+        "- \"That monday item no longer exists\": the item was deleted or moved somewhere the token can't see. Unlink it and link the right one."
       ]
     },
     {

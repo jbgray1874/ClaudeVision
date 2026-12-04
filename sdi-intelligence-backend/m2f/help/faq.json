@@ -111,6 +111,25 @@
       "a": "Yes. Open the project; under monday.com, click Link on the matching item (or search for it). The panel then shows the item's status, people, dates and latest updates, with Open in monday. It only reads from monday; nothing is changed there."
     },
     {
+      "id": "monday-missing",
+      "q": "The project isn't in the monday.com suggestions. What do I do?",
+      "tags": [
+        "monday",
+        "link",
+        "search"
+      ],
+      "a": "Type part of its name in Search monday items and press Enter. A new monday item can take up to five minutes to appear. If it still isn't found, check it's on a board in the team's monday workspace."
+    },
+    {
+      "id": "monday-change",
+      "q": "Can I change the monday.com item from Monday2Friday?",
+      "tags": [
+        "monday",
+        "edit"
+      ],
+      "a": "No. Monday2Friday only reads from monday. Click Open in monday to change the item there; Monday2Friday shows the change within a minute."
+    },
+    {
       "id": "edit-forecast",
       "q": "How do I change a forecast amount or its status?",
       "tags": [

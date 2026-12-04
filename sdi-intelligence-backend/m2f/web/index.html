@@ -486,7 +486,7 @@
   views.questions = async el => {
     const data = await api("/api/m2f/questions"), qs = data.questions, canAnswer = data.can_answer;
     const done = qs.filter(q => q.decision).length;
-    el.innerHTML = `<h1>${esc(questionsTitle())}</h1><p class="sub">Decisions only ${owner() ? esc(owner()) : "the workspace owner"} can make before the source moves into the system. Each comes with the evidence from the source. Answers are saved here and change how the boards read straight away where they can (the status names, for example).${canAnswer ? "" : " Only this workspace's admins can record answers."}</p>
+    el.innerHTML = `<h1>${esc(questionsTitle())}</h1><p class="sub">Decisions only ${owner() ? esc(owner()) : "the workspace owner"} can make before the source moves into the system. Each comes with the evidence from the source. Answers are saved here, with who answered and when.${canAnswer ? "" : " Only this workspace's admins can record answers."}</p>
       <div class="notice">${done} of ${qs.length} answered.</div>
       ${qs.map(q => `<div class="card q ${q.decision ? "done" : ""}"><div class="topic">${esc(q.topic)}</div><div class="ask">${esc(q.question)}</div><div class="dim">${esc(q.why)}</div>
         ${q.evidence.length ? `<details ${q.evidence.length <= 6 ? "open" : ""}><summary>What the source shows (${q.evidence.length})</summary><ul>${q.evidence.map(e => `<li>${e.startsWith("#") ? `<span class="swatch" style="background:${esc(e.slice(0, 7))}"></span>` : ""}${esc(e)}</li>`).join("")}</ul></details>` : ""}
