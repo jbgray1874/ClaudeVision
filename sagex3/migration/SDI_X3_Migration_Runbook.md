@@ -7686,4 +7686,22 @@ James gave the say-so to push to the portal branch for this.
 - It only fills `.env` settings that are missing; the passcode and SQL connection aren't touched.
 - To check `C:\SDI_X3\repo` on the server is current, look for `PROTO_PREFIX` in `prototype_orders.py` (added 4 Dec).
 - The menu is back as of 4 Dec (James).
+- **The Monday2Friday session's reply (4 Dec), and our answers:**
+  1. **The portal page.**
+     - Their `push-to-server.ps1` (`main-2026` c2f547c9) now holds the page back whenever the server's copy has our menu and the laptop's doesn't; replacing it takes `-ReplacePortalPage`.
+     - `app.py` is still copied when it changes, and the script then prints our installer and restart commands in red.
+     - `.env` is never copied. James adds `M2F_MONDAY_TOKEN` by hand, which is fine: the installer adds only missing settings and leaves other keys alone.
+     - Our side still to do: the guarded mounts and menu, committed into the portal branch, so a changed `app.py` no longer unmounts our screens.
+  2. **Codes and numbers at go-live.** Monday2Friday holds Access-era account codes (typed in Settings), plus project SO numbers and project codes from the customer's tracker. It will add a mapping step: preview, then write the Sage code beside the Access one and keep both.
+     - Confirmed: the example code it holds is an Access customer code. It's in Access's aged debtors and maps to a Sage code in the extract.
+     - `legacy_numbers.csv` columns: Kind (SO / PO / WO / INV / PINV), Access number, X3 number, Account (the Sage code), Date, Lines, Quantity, Access link, How matched, Note. It is built straight after the go-live load. Compare Access numbers without leading zeros (`bare()`).
+     - The cross-reference: read `SDILive.migration.XREF_SAGE_BPC` / `XREF_SAGE_BPS` (ACCESS_CODE, ACCESS_NAME, SAGE_CODE, SAGE_NAME) through the existing read-only connection (`SDI_SQL_CONN`), read only. Allow two Access codes on one Sage code; an Access code that's missing has no Sage account yet.
+     - Project codes: open until Acuity answer how real project codes come across (the migrated orders carry P00003).
+  3. **Links:** agreed that Monday2Friday links to `/#protoorders` and `/#x3search` in a new tab, so the key never passes through its page. They're held back from the customer team's menu until go-live, unless James says otherwise. A `?project=` filter on `/api/live-orders/prototypes` follows when real project codes exist.
+  4. **Invoicing rules:** yes from the Sage X3 side, to live in Monday2Friday's Accounts, per Sage customer code. Suggested extra fields:
+     - bill-to customer code, if invoices go to another Sage customer;
+     - invoice contact name;
+     - effective from.
+
+     Acuity may refine the values. James to give the final yes.
 
