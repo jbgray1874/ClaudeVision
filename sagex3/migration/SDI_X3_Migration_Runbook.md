@@ -1,6 +1,6 @@
 # SDI Displays – Access SupplyChain to Sage X3: migration runbook
 
-Last updated 3 December 2026. Go-live run 31 Dec 2026; go-live 4 January 2027.
+Last updated 4 December 2026. Go-live run 31 Dec 2026; go-live 4 January 2027.
 **Start with section 0 below:** where the SDI Mig sign-off reload stands today, the scripts, the reconciliation and
 what's open. The dated entries at the end of this file are the running log and are written at every change (James,
 3 Dec: "ensure that the .md file is up to date and being constantly written to").
@@ -16,7 +16,7 @@ an old file. Read section 1 before every run.
 
 ---
 
-## 0. Where it stands – 3 December 2026 (kept current; the running log is at the end of the file)
+## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
 **The sign-off reload into SDI Mig.**
 - **Scope (Acuity):** transactions only. Six files:
@@ -58,6 +58,8 @@ an old file. Read section 1 before every run.
    - Credit-type items are held positive in Access and shown as credits.
    - Proven to the penny on Claire's 4 Nov reports.
 4. `scripts/compare_access_reports.py --ours <ours> --access <Finance's xlsx>` compares item by item. Every difference is classed as Timing / Client / Population, and the walk must tie to 0.00.
+5. `scripts/expected_totals.py <out> --customers <target customers.csv> --codes <Finance's codes> --cutoff <date>` writes `Expected_in_Sage_<cutoff>.xlsx`: every control figure Sage should show, from the files loaded.
+6. `scripts/check_sdi_mig_load.py <out> <SDI Mig pull folder>` writes `SDI_Mig_load_check_<date>.xlsx`: what actually went into SDI Mig, line by line against the files sent (read-only; see "Checking SDI Mig ourselves" below).
 
 **Figures at 3 Dec 10:41–10:43** (sent to Claire):
 - Debtors: 87 accounts, 854 items, £8,437,843.26.
@@ -95,20 +97,48 @@ an old file. Read section 1 before every run.
 - the stock date;
 - reports with reference date = extract date, the TB, the stock valuation and the import logs.
 
-**Finance (Claire, 3 Dec email). A short update on the cut-off and gaps is held until the load (James: leave Claire out of it for now):**
-- confirm the 40 differing accounting codes, choose the 4 merged accounts, code the 20 missing;
-- FR / ES VAT and SIRET, and IBANs;
-- the left-out accounts, and the 18 staff expense accounts going in as suppliers;
-- credits held on orders;
-- CAP500;
-- the control-account balances (the trial balance can't be built from Access yet).
+**Finance (Claire): 4 Dec email SENT (cc Charlotte)** – five of six files loaded, the 2 Dec 18:51 cut-off and what Sage should show, why her 3 Dec 10:41 reports differ (timing), the reconciliation groups, the differences already known. Six asks:
+1. the customer accounting codes: confirm the 40, choose the 4 merged accounts, code the 20 not on her list (decides the control-account split);
+2. confirm the left-out accounts stay out (four intercompany customers, ESD01, FSC01, IBS01);
+3. the 18 staff expense accounts with open claims go in as suppliers;
+4. the control-account balances at 2 Dec (debtors, creditors, stock), or the trial balance;
+5. FR / ES supplier VAT, SIRET and bank details, and CAP500;
+6. the negative-value order lines, with Selina.
 
-**3 Dec: the five files (BICY, BISY, POH, SOHPJ, MFG) were SENT to Ethan (cc Marc, Jim), with every exclusion explained.** **Ethan loads on 3 Dec:** the 04/12 replacement date is still ahead, so all five stand as sent. December must be open in SDI Mig. Stock (SMR) waits for the location list from Ethan / Marc (SDI Mig holds no stock to take locations from).
+**3 Dec: the five files (BICY, BISY, POH, SOHPJ, MFG) were SENT to Ethan (cc Marc, Jim) and LOADED into SDI Mig the same day** ("extraordinarily well"). Stock (SMR) was not loaded: it waits on Ethan / Marc's answers (locations, stock date, cost, PHANT stock, FGSL).
 
-**Still needed by SDI:**
-- the X3 location list, for the stock file only;
-- the sign-off extract (scripts 2 and 5 after close of business);
-- re-pull SDI Mig's lists after Acuity's changes.
+**4 Dec: email SENT to Ethan (cc Marc, Jim)** – what Sage should show, the differences already known and what closes each, the static data to set up, next steps. It asks for:
+- the import logs, with any rejected rows;
+- the aged debtors and creditors, by account and in detail, reference date 2 Dec (bands may differ if X3 ages by due date; totals must not);
+- the TB lines for the three debtors control accounts, creditors control, 999100 and 999200;
+- the counts and values of PO lines, SO lines and works orders loaded, by currency.
+
+**What SDI Mig should show** (from the files loaded; `Expected_in_Sage_2026-12-02.xlsx`):
+
+| | Items | Amount |
+|---|---|---|
+| Debtors (net) | 843 | £8,739,471.67 |
+| Creditors (net) | 2,066 | £5,362,643.00 |
+| 999100 / 999200 | | −£8,739,471.67 / £5,362,643.00 |
+| SO lines | 3,649 | GBP 3,359 lines £11,980,226.26; EUR 290 lines €3,678,238.43 |
+| PO lines | 849 | GBP 514 £995,368.57; USD 308 $2,981,549.68; EUR 27 €372,774.00 |
+| Works orders | 214 | 10,898 to make |
+
+**Checking SDI Mig ourselves (4 Dec; read-only; no connector and no Acuity needed).** The portal's own read-only X3 link (`x3_api.py`, the connected application on the server) reads SDI Mig with `--env mig`:
+1. Server window: `x3_api.py pull so_lines po_lines works_orders wo_products customers suppliers stock sales_invoices --env mig`. Lean fields only, as the portal pulls them.
+2. `scripts/check_sdi_mig_load.py <run out> <that day's SDI Mig exports folder>` → `SDI_Mig_load_check_<date>.xlsx`:
+   - each file: sent, in SDI Mig, matched exactly, matched with a difference, sent but not in SDI Mig, in SDI Mig but not sent (e.g. Run 4 left behind);
+   - values by currency, sent vs SDI Mig;
+   - accounts in the files that SDI Mig doesn't hold;
+   - stock rows SDI Mig holds (none expected).
+   - X3 numbers orders itself, so lines are matched on content (account, product, quantity, price, then line and date).
+3. **The open items (debtors / creditors):** checked only if SDI Mig's sales invoices hold the MINV / MCRN items. Otherwise their X3 node is found first with `x3_api.py schema` (node names only, no data), then a data set is added. Field names are never guessed.
+4. Re-run `expected_totals.py` with the fresh `customers.csv` for the control-account split with the codes SDI Mig holds today.
+
+**Still needed:**
+- from Acuity: the import logs, aged reports, TB lines and order counts (asked 4 Dec); the location list, for the stock file;
+- from Finance: Claire's six answers (asked 4 Dec);
+- SDI: the SDI Mig pull and check above; the open-items node; the stock file once answered; top-up files once the static data is in.
 
 ---
 
@@ -7433,3 +7463,16 @@ These are previews: products were matched by the V7 code rule, not the build's f
     - **£483,251.36** sits on customers whose code differs from Finance's list;
     - **£2,394,496.51** sits on customers whose code Finance still has to give.
     - The codes were read on 2 Dec: if Ethan set them before the load, re-pull before comparing.
+
+### 4 Dec – SENT: Ethan (cc Marc, Jim) and Claire (cc Charlotte); checking SDI Mig ourselves
+
+- **Both emails SENT** (James redrafted his own Ethan draft with the additions):
+  - **Ethan:** what Sage should show (debtors 843 / £8,739,471.67; creditors 2,066 / £5,362,643.00; 999100 / 999200; SO, PO and works orders by currency); the asks (import logs, aged reports with reference date 2 Dec, TB lines for the control and clearing accounts, order counts and values by currency); the reconciliation groups; the differences table with what closes each; the static data list; next steps. No figures that come from reading SDI Mig.
+  - **Claire:** the load, the cut-off and expected totals, timing against her 3 Dec reports, the groups, the known differences (control-account split, the 18 Nov accounts, accounts opened since, stock to follow, credits on orders) and six asks (section 0).
+- **James: "we can check ourselves in Sage what went in without connectors?"** Yes. The portal's read-only X3 link already reads SDI Mig (`--env mig`); no connector or Acuity report is needed for the orders, works orders, accounts and stock.
+  - **New `scripts/check_sdi_mig_load.py`:** compares SDI Mig's pull with the five files sent, line by line, and writes `SDI_Mig_load_check_<date>.xlsx` (Summary; Sales orders; Purchase orders; Works orders; Debtors if available; Accounts; Stock).
+    - Lines are matched on content, most exact key first, because X3 numbers the orders itself.
+    - Uses only the pull's field names in `x3_api.py` (LEAN). A missing column is left out of the key and noted.
+  - **Tested** on a simulated pull built from the 2 Dec files, with planted differences: 5 SO lines dropped, 3 quantities changed, 10 lines renumbered, 4 left-over lines; 2 PO lines dropped, 1 price changed; 3 works orders dropped, 5 end dates moved; 2 debtors items dropped; 1 customer missing. It found every one.
+  - **The open items** are only checked if SDI Mig's sales invoices hold the MINV / MCRN items. If not, `x3_api.py schema` (node names only) finds the node, and a data set is added from its `fields` output.
+
