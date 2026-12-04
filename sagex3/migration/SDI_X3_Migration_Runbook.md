@@ -7648,4 +7648,10 @@ James: "can I auto send out invoices based on various aspects in Sage, to save u
 **What SDI's side can add:** a read-only daily exception list (delivered not invoiced, which the Daily Sales DNI tab already is; invoices not sent). The portal never writes invoices.
 
 **Next:** the question to Marc, and a requirements sheet for Finance and Customer Services.
+- **Note for the Monday2Friday (CRM) session, drafted for James to paste in** (no route to message it from here). It covers:
+  - the portal page being overwritten. Its commits on 1 Dec at 14:35 and 14:58 sit beside the 1 Dec 14:11 page copy that keeps reappearing. Ask: exclude the page, or re-run the patch after a deploy; don't touch `.env`;
+  - Access → Sage customer codes and order numbers at go-live (the cross-reference, the legacy-number register);
+  - prototype work is a product code starting PROT; the Sage X3 projects; the migrated orders carry P00003;
+  - Prototype Orders and SDI Sage X3 Search as possible drop-in modules;
+  - per-customer invoicing rules for SCRUM-377, which could live in its Accounts module.
 
