@@ -171,9 +171,13 @@ async function loadSettings(){try{S=await (await api('/settings')).json()}catch(
   if(!$('#incoterms').dataset.set){$('#incoterms').value=d.incoterms||'DDP';$('#incoterms').dataset.set=1}
   if(!$('#collection_date').value)$('#collection_date').value=new Date().toISOString().slice(0,10);
   try{const me=localStorage.getItem('ciRaisedBy');if(me&&!$('#raised_by').value)$('#raised_by').value=me}catch(e){}
-  const s=S.sources;$('#srcnote').innerHTML=s.x3?'Reads Sage X3\'s pick tickets on <b>We are SDI</b> (the test system), read-only. The first Find of the day also reads customers, products and addresses - allow a minute or two.':
-    `<span class="err">Sage X3 isn't connected to this screen yet</span>: its pick-ticket / delivery data is being set up (read-only, as Live Orders). Use <b>Demo</b> to try the screen.`;
-  if(!s.x3)$('#src').value='demo'}
+  if(!S.sources.x3)$('#src').value='demo';srcNote()}
+// 4 Dec: the note follows the choice (it said "Reads Sage X3" even with Demo chosen)
+function srcNote(){if(!S)return;const x3=S.sources.x3;$('#srcnote').innerHTML=$('#src').value==='demo'?
+    (x3?'<b>Demo</b>: made-up customers, parts and prices to try the screen - nothing is read from Sage X3.':
+     `<span class="err">Sage X3 isn't connected to this screen yet</span>: its pick-ticket / delivery data is being set up (read-only, as Live Orders). Use <b>Demo</b> to try the screen.`):
+    'Reads Sage X3\'s pick tickets on <b>We are SDI</b> (the test system), read-only. The first Find of the day also reads customers, products and addresses - allow a minute or two.'}
+$('#src').addEventListener('change',srcNote);
 function othersView(o){const box=$('#others');if(!o.length){box.innerHTML='';return}
   box.innerHTML=`<div class="note" style="margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">
     <b>This customer has ${o.length} more pick note${o.length==1?'':'s'} picked and not yet invoiced</b> (as today's Access commercial invoice does). Click one to add it, or
@@ -221,13 +225,16 @@ function render(){const tw=[0],tv={},sos=new Set(),cks=[];let q=0;
   if(L.length&&!$('#eori').value.trim())cks.push(['WARN','No EORI number']);
   $('#checks').innerHTML=cks.map(c=>`<li class="${c[0]}">${c[0]==='STOP'?'Stop: ':''}${esc(c[1])}</li>`).join('');
   const pal=+$('#pallets').value||0,pkg=+$('#pallet_kg').value||0;
-  $('#tiles').innerHTML=L.length?[[PICKS.length,'pick notes'],[sos.size,'sales orders'],[U.length,'lines'],[n2(tw[0])+' kg','net weight'],[n2(tw[0]+pal*pkg)+' kg','gross weight ('+pal+' pallets)'],
+  $('#tiles').innerHTML=L.length?[[usedPicks(U).length,'pick notes'],[sos.size,'sales orders'],[U.length,'lines'],[n2(tw[0])+' kg','net weight'],[n2(tw[0]+pal*pkg)+' kg','gross weight ('+pal+' pallets)'],
     [Object.entries(tv).map(([c,v])=>c+' '+n2(v)).join(' · ')||'-','value']].map(t=>`<div class="tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join(''):'';
   const stop=cks.some(c=>c[0]==='STOP');$('#prev').disabled=!U.length||stop;$('#make').disabled=!U.length||stop}
 ['#pallets','#pallet_kg','#eori'].forEach(s=>$(s).addEventListener('input',()=>L.length&&render()));
+// 4 Dec: the pick notes that still have a ticked line - as the server does when the invoice is made - so an unticked
+// pick note drops out of the preview's header and the count, as its sales order already did
+function usedPicks(U){const s=new Set(U.map(l=>String(l.pick??'')).filter(Boolean));return s.size?PICKS.filter(p=>s.has(String(p))):PICKS}
 function localInv(){const h=header(),U=used(),pal=+h.pallets||0,pkg=+h.pallet_kg||0,tv={};let w=0,q=0;
   const lines=U.map(l=>{const tw=(+l.qty||0)*(+l.weight_per||0),st=(+l.qty||0)*(+l.unit_value||0);w+=tw;q+=+l.qty||0;tv[l.currency||'']=(tv[l.currency||'']||0)+st;return{...l,cpc:l.cpc||(S&&S.defaults.cpc)||'',total_weight:tw,sub_total:st}});
-  return{...h,customer:U[0]&&U[0].customer,customer_name:U[0]&&U[0].customer_name,picks:PICKS,sales_orders:[...new Set(U.map(l=>String(l.so)))].sort(),lines,net_weight:w,gross_weight:w+pal*pkg,total_qty:q,total_value:tv,pallets:pal}}
+  return{...h,customer:U[0]&&U[0].customer,customer_name:U[0]&&U[0].customer_name,picks:usedPicks(U),sales_orders:[...new Set(U.map(l=>String(l.so)))].sort(),lines,net_weight:w,gross_weight:w+pal*pkg,total_qty:q,total_value:tv,pallets:pal}}
 // the invoice layout comes from the server, so the screen, the saved PDF and the print are the same (1 Dec)
 async function openDoc(inv,name,html){let h=html;if(!h){try{h=(await (await api('/doc',{method:'POST',body:JSON.stringify(inv)})).json()).html}catch(e){alert(e.message);return}}
   $('#doc').innerHTML=h;$('#docwrap').classList.remove('hide');$('#scrim').classList.remove('hide');

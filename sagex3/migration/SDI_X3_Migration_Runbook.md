@@ -7823,3 +7823,39 @@ James decided:
 - The Invoiced column on the Search Sales orders list.
 
 The email to Sue goes after the deploy.
+
+### 4 Dec (evening) – released; Sue's Customer Services pack; Lee's guide brought up to date
+
+**James:** "Changes all released." Today's Regional Revenue screen, the Sage X3 mounts and the 404 message, and Sue's fixes are all on the server.
+
+**Sue (Customer Services): a deck and a guide** (SCRUM-375; CSQ-03 / CSQ-13):
+- `sagex3/user_guides/make_customer_services_docs.py` builds `SDI_X3_Search_Customer_Services_deck.html` / `.pdf` (14 slides, arrow keys, one slide per printed page) and `SDI_X3_Search_Customer_Services_guide.html` / `.pdf`.
+- The slides cover:
+  - what she asked for and where it stands;
+  - opening the screen;
+  - what's left to go out;
+  - one customer;
+  - the customer's reference;
+  - a whole order, with Invoiced net of a credit note;
+  - due next / late;
+  - search tips;
+  - made / bought by category;
+  - stock;
+  - when a made part is ready (works orders);
+  - when a bought-out part arrives (POs);
+  - good to know.
+- Pictures come from a test copy of the Search screen on made-up data: DEMO parts, Demo customers, and FGSL parts flagged "manufactured" as Sage X3 does, to show the fix. The columns each step is about are highlighted.
+
+**Lee (Commercial Invoices): the guide now matches what he agreed on 2 Dec** (SCRUM-366):
+- Carriage is "never pulled through" (it used to say "starts unticked").
+- Screenshots 0–4 are retaken on the Demo lines. They show "1 carriage line left off", and the preview shows "Signed electronically by …".
+- "Questions for you" becomes "Agreed with Lee (2 Dec)".
+- Two page fixes found while retaking them:
+  - the preview's "Pick notes" and the pick-notes tile listed every pick note typed. They now list only those with a ticked line, as the saved invoice (`make()`) already did.
+  - The "Read from" note said "Reads Sage X3" even with Demo chosen. It now follows the choice.
+
+**Rachael (capacity):** the solution was proposed on 3 Dec (SCRUM-370):
+- reservations ("pencilled in") kept in Live Orders, not a dummy works order in Sage;
+- live Metal / Joinery capacity charts: hours to do from works orders and routes, plus reservations, against hours available that she can edit (holidays, sickness, breakdowns), with contingency on bench and welding.
+
+Waiting on her two spreadsheets as attachments (the SharePoint links need her sign-in) and a 30-minute talk about how she works out the hours available and the contingency.
