@@ -7476,3 +7476,28 @@ These are previews: products were matched by the V7 code rule, not the build's f
   - **Tested** on a simulated pull built from the 2 Dec files, with planted differences: 5 SO lines dropped, 3 quantities changed, 10 lines renumbered, 4 left-over lines; 2 PO lines dropped, 1 price changed; 3 works orders dropped, 5 end dates moved; 2 debtors items dropped; 1 customer missing. It found every one.
   - **The open items** are only checked if SDI Mig's sales invoices hold the MINV / MCRN items. If not, `x3_api.py schema` (node names only) finds the node, and a data set is added from its `fields` output.
 
+### 4 Dec – Sue (Customer Services): two questions answered; made / bought fixed; write-up for Marc; portal menu
+
+- **Sue on SDI Sage X3 Search's Sales orders list:** "Yes, this is good."
+  - **CSQ-03** (what's left on an order not gone out) and **CSQ-13** (ordered, delivered, outstanding and invoiced on one screen) are marked Answered in the Tracker.
+  - **New: an Invoiced column** on the Sales orders list (`x3_search.py`). It is the quantity invoiced per order line, from the newest sales invoice lines Daily Sales' Build pulled, with credit notes counted back. It shows blank until invoices have been pulled. The page's column positions moved by one (`x3_search_page.html`).
+- **Sue: "some codes look like bought out not Made. FGML was in-house made, FGSL was bought out."**
+  - **Cause:** Sage X3 flags every FGSL product as manufactured as well as purchased, as it does FGML (SDI Mig, 2 Dec: 4,651 FGSL and 3,459 FGML, all both). The Search screen read the manufactured flag first, so bought-out parts showed as Made.
+  - **Fix (`prototype_orders.made_bought`):** made or bought comes from the category. FGML / PHANT are made in-house; FGSL / RAWML are bought out. The flags are used only when a product has no category.
+  - Used by SDI Sage X3 Search ("Made in-house" / "Bought out") and Prototype Orders, where a bought-out part is now checked against purchase orders, not works orders. Live Orders already went by BOM / route / FGML.
+  - Tracker **CSQ-52**: Sue to send any code whose category itself is wrong (that is X3 master data, December's exercise).
+  - The Search user guide (HTML and PDF) explains Made / bought and Invoiced.
+- **Write-up for Marc (Acuity):** `user_guides/make_screens_for_acuity.py` → `SDI_X3_screens_Sales_and_Prototype.html` / `.pdf`.
+  - It covers the Sales orders list (and the rest of the Search screen) and Prototype Orders: what each shows, the RAG rules, feedback, the 4 Dec fixes and the other Sage X3 screens.
+  - It asks five questions:
+    - is FGSL meant to be flagged manufactured?
+    - how real project codes come across at go-live (migrated orders carry P00003);
+    - which field marks prototype work;
+    - whether works orders should carry the project;
+    - is the invoiced quantity sound for SDI's set-up?
+  - Functional only: no portal addresses, nothing on how the screens connect to Sage X3. The two step-by-step guides go with it.
+- **Portal menu (James, 4 Dec: "some menu items have disappeared since yesterday").**
+  - The menu showed only "Live Orders" and "Estimate → X3", by their old names. Prototype Orders, SDI Sage X3 Search, Commercial Invoices, Daily Sales and Tracker were gone.
+  - So the server's `sdi-intelligence-portal.html` had been replaced by an older copy. None of the repo branches holds these items: they are added on the server by `add_live_orders_to_portal.py`.
+  - **Fix:** run `add_live_orders_to_portal.py` (preview, then `--apply`; it only adds and backs up first), then restart the service. Listing the page's file times first shows when it was replaced.
+

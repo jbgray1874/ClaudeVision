@@ -84,7 +84,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <li><b>Clear filters</b> empties every box. The count on the right says how many rows match (up to 400 show at once - narrow it, or download them all).</li>
 <li><b>Click a part</b> to explore its BOM and route (step 3).</li></ul>
 {fig("1_parts.png", "Parts containing 10 that are needed for sales (Needed for sales &gt;0): 92 of 293 parts.", "The parts list with two column filters")}
-<p class="muted">The columns: Part, Description 1-3, Category, Drawing, Rev (the revision on its open orders), Made / bought, Unit, Physical, Free, Due in on POs, Needed for sales, Needed for works orders, Due in on works orders, BOM, Route (Y when it has one) and Status.</p></section>
+<p class="muted">The columns: Part, Description 1-3, Category, Drawing, Rev (the revision on its open orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical, Free, Due in on POs, Needed for sales, Needed for works orders, Due in on works orders, BOM, Route (Y when it has one) and Status.</p></section>
 
 <section class="card"><h2><span class="n">3</span>Explore a part's BOM and route</h2>
 <ol><li>Click a part anywhere on the page - or type its code in the explorer box and press <b>Explore</b> (or Enter).</li>
@@ -113,7 +113,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <section class="card"><h2><span class="n">6</span>Look up sales orders</h2>
 <p>Every sales order line, searched the same way: an SO number, customer, customer's reference, part, revision, project or date.</p>
 {fig("5_sos.png", "Sales orders starting SOMOCK500: 7 open lines, with the required date, Sage X3's ship date, part and revision.", "The sales order list")}
-<p class="muted">The columns: SO, Line, Customer, Customer name, Customer ref, Order date, Required, Ship date, Part, Description, Rev, Ordered, Delivered, Outstanding, Unit, Price, Currency, Open, Line status, Project and Loaded by.</p></section>
+<p class="muted">The columns: SO, Line, Customer, Customer name, Customer ref, Order date, Required, Ship date, Part, Description, Rev, Ordered, Delivered, Outstanding, Invoiced (from the invoices pulled by Daily Sales' Build; blank until they have been pulled, and a credit note counts back), Unit, Price, Currency, Open, Line status, Project and Loaded by.</p></section>
 
 <section class="card"><h2><span class="n">7</span>Take it to Excel</h2>
 <p><b>⬇ Excel (CSV)</b> on each list downloads the rows that match your filters (all of them, not just the 400 on screen), sorted as you see them. It opens in Excel.</p></section>

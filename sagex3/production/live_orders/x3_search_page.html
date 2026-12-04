@@ -170,7 +170,7 @@ function explore(code,push=true){code=String(code||'').trim();if(!code)return;$(
     const rt=d.route.map(o=>`<tr><td class="n">${esc(o.op)}</td><td>${esc(o.wc)}</td><td>${esc(o.wc_name)}</td><td>${esc(o.desc)}</td><td class="n">${fmt(o.setup)}</td><td class="n">${fmt(o.run)}</td><td>${esc(o.run_type)}</td><td class="n">${esc(o.base)}</td></tr>`);
     const used=d.used_in.map(u=>`<tr><td>${pl(u.part)}</td><td>${esc(u.desc)}</td><td>${esc(u.cat)}</td><td class="n">${fmt(u.qty)}</td></tr>`);
     const wos=d.wos.map(w=>`<tr><td><b>${esc(w.wo)}</b></td><td>${esc(w.status)}</td><td class="n">${fmt(w.qty)}</td><td class="n">${fmt(w.done)}</td><td class="n">${fmt(w.left)}</td><td>${ukd(w.start)}</td><td>${ukd(w.end)}</td><td>${esc(w.rev)}</td><td>${esc(w.so)}</td></tr>`);
-    const so=d.so.filter(r=>r[17]==='Y').map(r=>`<tr><td><a class="pl" data-so="${esc(r[0])}">${esc(r[0])}</a></td><td>${esc(r[1])}</td><td>${esc(r[3]||r[2])}</td><td>${ukd(r[6])}</td><td>${ukd(r[7])}</td><td class="n">${fmt(r[13])}</td><td>${esc(r[19])}</td></tr>`);
+    const so=d.so.filter(r=>r[18]==='Y').map(r=>`<tr><td><a class="pl" data-so="${esc(r[0])}">${esc(r[0])}</a></td><td>${esc(r[1])}</td><td>${esc(r[3]||r[2])}</td><td>${ukd(r[6])}</td><td>${ukd(r[7])}</td><td class="n">${fmt(r[13])}</td><td>${esc(r[20])}</td></tr>`);
     const po=d.po.filter(r=>r[13]==='Y').map(r=>`<tr><td><a class="pl" data-po="${esc(r[0])}">${esc(r[0])}</a></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${fmt(r[8])}</td><td>${ukd(r[10])}</td></tr>`);
     $('#xout').innerHTML=`<div class="grid2"><div><div style="font-size:20px;font-weight:800">${esc(d.code)}</div><div class="kv" style="margin-top:6px">
         <b>Description</b><span>${esc(d.desc.filter(Boolean).join(' · '))||'-'}</span><b>Category</b><span>${esc(d.cat)||'-'}</span><b>Made / bought</b><span>${esc(d.mb)||'-'}</span>
@@ -199,7 +199,7 @@ function load(){showEnv();$('#asat').textContent='Loading…';$('#msgs').innerHT
     if(m.missing.length)$('#msgs').innerHTML=`<div class="warn">Not in the Sage X3 data yet for ${esc(ENVS[ENV])}: ${esc(m.missing.join(', '))}. Press Regenerate on Live Orders to pull them.</div>`;
     grid('parts',d,{row:x=>explore(x[0])})}).catch(e=>{$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load:</b> ${esc(e.message)}</div>`});
   get('/api/live-orders/search/data?what=pos').then(d=>grid('pos',d,{pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}})).catch(()=>{});
-  get('/api/live-orders/search/data?what=sos').then(d=>grid('sos',d,{pre:x=>!$('#so-open').checked||x[17]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})).catch(()=>{})}
+  get('/api/live-orders/search/data?what=sos').then(d=>grid('sos',d,{pre:x=>!$('#so-open').checked||x[18]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})).catch(()=>{})}
 $('#po-open').onchange=()=>G.pos&&body('pos');$('#so-open').onchange=()=>G.sos&&body('sos');
 $('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}XSTACK=[];XCUR='';$('#xout').innerHTML='<p class="muted">Type a part code, or click a part in the list above.</p>';load()});
 $('#reload').onclick=load;

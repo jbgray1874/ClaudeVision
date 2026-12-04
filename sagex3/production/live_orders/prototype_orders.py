@@ -6,7 +6,7 @@ codes, we will have to check stock levels, associate works orders, purchase orde
 Read-only. It reads the same Sage X3 data sets Live Orders' Regenerate pulls (x3_api.py, one folder per day under the
 environment's exports folder; each data set from the newest day that has it), so it needs no pull of its own:
     so_lines     the open sales-order lines, with their project (project { id }, an optional field: see x3_api.OPTIONAL)
-    products     made or bought (isManufactured / isPurchased), description, unit
+    products     made or bought (by category: FGML / PHANT made, FGSL / RAWML bought; 4 Dec), description, unit
     stock        on hand by product (status A), less what's allocated
     wo_products  works orders: the one made for this order line, any other for the same part or project
     wo_materials X3's own shortages on those works orders
@@ -104,6 +104,23 @@ def yes(v):
     return str(v).strip().lower() in ("true", "1", "yes", "y")
 
 
+# 4 Dec (Sue: "some codes look like bought out not Made. FGML - was in-house made, FGSL - was bought out"). In this
+# X3 every FGML AND every FGSL product is flagged both manufactured and purchased (SDI Mig, 2 Dec: 3,459 FGML and
+# 4,651 FGSL, all True / True), so the flags can't tell made from bought. The category can: FGML and PHANT are made
+# in-house, FGSL and RAWML bought out (runbook 6.1). The flags are used only when the product has no category.
+MADE_CATS, BOUGHT_CATS = {"FGML", "PHANT"}, {"FGSL", "RAWML"}
+
+
+def made_bought(cat, made, bought):
+    """-> (made, bought) from the product category; X3's own flags only when there's no category."""
+    c = str(cat or "").strip().upper()
+    if c in MADE_CATS:
+        return True, False
+    if c in BOUGHT_CATS:
+        return False, True
+    return bool(made), bool(bought)
+
+
 def uk(d):
     """yyyy-mm-dd -> dd/mm/yy, for the reasons people read."""
     return f"{d[8:10]}/{d[5:7]}/{d[2:4]}" if re.fullmatch(r"\d{4}-\d\d-\d\d", d or "") else (d or "")
@@ -142,8 +159,10 @@ def build(root, today=None, env=""):
     for r in data["products"]:
         c = str(g(r, "code", "ITMREF")).strip()
         if c:
-            prod[c] = dict(desc=g(r, "localizedDescription1", "ITMDES1"), cat=g(r, "productCategory.code", "TCLCOD"),
-                           unit=g(r, "stockUnit.code"), made=yes(r.get("isManufactured")), bought=yes(r.get("isPurchased")))
+            cat = g(r, "productCategory.code", "TCLCOD")
+            made, bought = made_bought(cat, yes(r.get("isManufactured")), yes(r.get("isPurchased")))
+            prod[c] = dict(desc=g(r, "localizedDescription1", "ITMDES1"), cat=cat, unit=g(r, "stockUnit.code"),
+                           made=made, bought=bought)
     names = {str(g(r, "_id", "code")): g(r, "companyName1", "shortCompanyName") for r in data["customers"]}
     # the X3 project record (x3ProjectManagement.project: fields listed on We are SDI, 2 Dec)
     pinfo_by = {}

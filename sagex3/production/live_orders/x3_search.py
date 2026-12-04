@@ -26,10 +26,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from prototype_orders import closed, day, exports_root, g, newest, num, q, rows_of, yes  # noqa: E402
+from prototype_orders import closed, day, exports_root, g, made_bought, newest, num, q, rows_of, yes  # noqa: E402
 
 SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_materials", "boms", "routes", "customers",
-        "work_centres"]
+        "work_centres", "sales_invoices", "sales_invoice_lines"]   # 4 Dec: invoices (pulled by Daily Sales' Build)
 
 
 def drawing_of(code):
@@ -82,6 +82,18 @@ class Data:
                 self.route[p].append(r)
         for v in self.route.values():
             v.sort(key=lambda r: num(r.get("operationNumber")))
+        # 4 Dec (Sue, CSQ-13: ordered, delivered, outstanding AND invoiced on one screen): the quantity invoiced per
+        # sales order line, from the newest invoice lines Daily Sales' Build pulled (x3Sales.salesInvoiceLine:
+        # salesOrder { id } salesOrderLineNumber quantityInSalesUnitInvoiced). A credit note's lines count back.
+        # None when no invoice lines have been pulled, so the column shows blank rather than a false 0.
+        credit = {str(g(r, "id")) for r in d["sales_invoices"]
+                  if str(r.get("debitOrCredit")).strip() in ("-1", "credit") or "credit" in str(r.get("category")).lower()}
+        self.invoiced = collections.Counter() if d["sales_invoice_lines"] else None
+        for r in d["sales_invoice_lines"]:
+            k = (str(g(r, "salesOrder.id", "salesOrder")).strip(), str(g(r, "salesOrderLineNumber")).strip())
+            if k[0]:
+                sign = -1 if str(g(r, "salesInvoice.id", "salesInvoice")) in credit else 1
+                self.invoiced[k] += sign * num(r.get("quantityInSalesUnitInvoiced"))
         # orders
         self.so, self.po, self.wo, self.wom = d["so_lines"], d["po_lines"], d["wo_products"], d["wo_materials"]
         self.on_po, self.for_sales = collections.Counter(), collections.Counter()
@@ -126,7 +138,10 @@ def _po_left(r):
 
 
 def _mb(p):
-    return "Made" if yes(p.get("isManufactured")) else "Bought" if yes(p.get("isPurchased")) else ""
+    """4 Dec (Sue): by the category - FGML / PHANT made in-house, FGSL / RAWML bought out. X3 flags FGSL products
+    as manufactured too, so the flags alone showed bought-out parts as Made."""
+    made, bought = made_bought(g(p, "productCategory.code"), yes(p.get("isManufactured")), yes(p.get("isPurchased")))
+    return "Made in-house" if made else "Bought out" if bought else ""
 
 
 PART_COLS = [("Part", "t"), ("Description", "t"), ("Description 2", "t"), ("Description 3", "t"), ("Category", "t"),
@@ -170,8 +185,8 @@ def pos(D):
 
 SO_COLS = [("SO", "t"), ("Line", "t"), ("Customer", "t"), ("Customer name", "t"), ("Customer ref", "t"),
            ("Order date", "d"), ("Required", "d"), ("Ship date", "d"), ("Part", "t"), ("Description", "t"), ("Rev", "t"),
-           ("Ordered", "n"), ("Delivered", "n"), ("Outstanding", "n"), ("Unit", "t"), ("Price", "n"), ("Currency", "t"),
-           ("Open", "t"), ("Line status", "t"), ("Project", "t"), ("Loaded by", "t")]
+           ("Ordered", "n"), ("Delivered", "n"), ("Outstanding", "n"), ("Invoiced", "n"), ("Unit", "t"), ("Price", "n"),
+           ("Currency", "t"), ("Open", "t"), ("Line status", "t"), ("Project", "t"), ("Loaded by", "t")]
 
 
 def sos(D):
@@ -180,11 +195,13 @@ def sos(D):
         cust = str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer"))
         out = max(0.0, num(r.get("quantityInSalesUnitOrdered")) - num(r.get("quantityInSalesUnitDelivered")))
         op = not closed(r.get("lineStatus")) and out > 0
+        so, ln = str(g(r, "salesOrder.id", "salesOrder")).strip(), str(g(r, "lineNumber")).strip()
+        inv = "" if D.invoiced is None else q(D.invoiced.get((so, ln), 0.0))
         rows.append([str(g(r, "salesOrder.id", "salesOrder")), g(r, "lineNumber"), cust, D.cust.get(cust, ""),
                      g(r, "salesOrder.customerOrderReference"), day(r.get("orderDate")),
                      day(r.get("requestedDeliveryDate")), day(r.get("shipmentDate")), str(g(r, "product.code")),
                      g(r, "productDescriptionInUserLanguage"), g(r, "majorProductVersion.code"),
-                     q(num(r.get("quantityInSalesUnitOrdered"))), q(num(r.get("quantityInSalesUnitDelivered"))), q(out),
+                     q(num(r.get("quantityInSalesUnitOrdered"))), q(num(r.get("quantityInSalesUnitDelivered"))), q(out), inv,
                      g(r, "salesUnit.code"), num(r.get("grossPrice")), g(r, "salesOrder.currency.code", "currency.code"),
                      "Y" if op else "", g(r, "lineStatus"), g(r, "project.id"), g(r, "_createUser.code", "_createUser.name")])
     rows.sort(key=lambda x: (x[0], num(x[1])))
