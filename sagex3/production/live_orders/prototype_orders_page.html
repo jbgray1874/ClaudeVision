@@ -48,7 +48,7 @@ main{padding:18px 0 48px}
 .err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:12px 14px;margin-bottom:12px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.filters label{font-size:12px;color:var(--muted)}
 .st{font-weight:700;border-radius:99px;padding:1px 8px;font-size:11px;letter-spacing:.2px;text-transform:uppercase}
-.st.green{background:var(--gb);color:var(--g)}.st.done{background:var(--soft);color:var(--muted);border:1px solid var(--line)}.pjh.done{border-left-color:var(--muted)}.hist{padding:10px 16px 14px;border-top:1px solid var(--line);background:var(--soft)}.hist h3{font-size:13px;margin:8px 0 4px}.hist .sx{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:320px}.st.amber{background:var(--ab);color:var(--a)}.st.red{background:var(--rb);color:var(--r)}
+.st.green{background:var(--gb);color:var(--g)}.st.done{background:var(--soft);color:var(--muted);border:1px solid var(--line)}.pjh.done{border-left-color:var(--muted)}.hist{padding:10px 16px 14px;border-top:1px solid var(--line);background:var(--soft)}.hist h3{font-size:13px;margin:8px 0 4px}.hist .sx{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:320px}.st.amber{background:var(--ab);color:var(--a)}.st.red{background:var(--rb);color:var(--r)}.st.proto{background:#ede3ff;color:#5b2bb5}
 .pj{border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:12px;box-shadow:var(--sh);overflow:hidden}
 .pjh{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 16px;cursor:pointer;border-left:5px solid var(--line)}
 .pjh.red{border-left-color:var(--r)}.pjh.amber{border-left-color:var(--a)}.pjh.green{border-left-color:var(--g)}
@@ -102,7 +102,7 @@ details.help summary{cursor:pointer;font-weight:700}
     <div class="filters">
       <input id="q" type="search" placeholder="Search project, order, part, customer, works order, PO…" style="flex:1;min-width:220px" aria-label="Search">
       <label>Projects <input id="pf" placeholder="e.g. 400, 4021" title="Only projects starting with any of these (comma-separated). Remembered on this PC." style="width:150px"></label>
-      <label><input id="noproj" type="checkbox" checked> lines marked PROTO with no project</label>
+      <label><input id="noproj" type="checkbox" checked> PROTO lines with no project</label>
       <label><input id="done" type="checkbox" checked> projects with nothing open (invoiced / delivered)</label>
       <select id="cf" aria-label="Project category" title="The project's category in Sage X3"><option value="">All categories</option></select>
       <select id="sf" aria-label="Status"><option value="">All statuses</option><option value="red">Red</option><option value="amber">Amber</option><option value="green">Green</option></select>
@@ -112,7 +112,7 @@ details.help summary{cursor:pointer;font-weight:700}
   </div>
   <div id="board"></div>
   <div class="card"><details class="help"><summary>📖 How this board works</summary>
-    <p><b>Which lines:</b> every open sales-order line in Sage X3 that has a <b>project</b>, plus any line whose part or description says <b>PROTO</b> (Access's placeholder parts). Narrow it with <i>Projects</i> above. The production / prototype rule (REP-14) is still to be agreed with Simon.</p>
+    <p><b>Which lines:</b> <b>prototype work is a product code starting PROTO</b> (agreed 4 Dec, e.g. PROTO000001). The board shows every open sales-order line for a PROTO part, plus the other open lines in Sage X3 that carry a <b>project</b>. A PROTO line has a <b>PROTO</b> badge; the <i>Prototype (PROTO) lines</i> tile shows only those. Narrow it with <i>Projects</i> above.</p>
     <p><b>How each line is covered</b>, in due-date order, so two lines never count the same stock or purchase order twice:</p>
     <ol><li><b>Stock</b>: free stock of the part (status A, less what's allocated).</li>
       <li><b>Made parts</b>: the works order made for this order line, and its components - X3's own shortages on that works order, or the BOM when there's no works order yet - against stock and open purchase orders.</li>
@@ -150,6 +150,7 @@ function visible(){if(!B)return[];const q=$('#q').value.trim().toLowerCase(),sf=
   const pf=$('#pf').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
   return B.lines.filter(x=>{if(x.project==='(no project)'){if(!np)return false}else if(pf.length&&!pf.some(p=>x.project.toLowerCase().startsWith(p)))return false;
     if(sf&&x.status!==sf)return false;
+    if(TILE==='proto'&&!x.proto)return false;
     if(TILE==='overdue'&&!(x.due&&x.due<B.meta.today))return false;
     if(TILE==='nowo'&&!x.reasons.includes('No works order'))return false;
     if(TILE==='short'&&!(x.comps.some(c=>c.short>0)||x.reasons.some(r=>r.includes('nothing on order'))))return false;
@@ -157,7 +158,7 @@ function visible(){if(!B)return[];const q=$('#q').value.trim().toLowerCase(),sf=
     const hay=[x.project,PN[x.project]||'',x.so,x.part,x.desc,x.customer,x.customer_name,x.cust_ref,...x.wos.map(w=>w.wo),...x.pos.map(p=>p.po),...x.comps.map(c=>c.part)].join(' ').toLowerCase();
     return hay.includes(q)})}
 
-function tiles(){const t=B.tiles||{};const T=[['projects','Projects','',''],['lines','Order lines','',''],['red','Red','r','red'],['amber','Amber','a','amber'],['green','Green','g','green'],
+function tiles(){const t=B.tiles||{};const T=[['projects','Projects','',''],['lines','Order lines','',''],['proto','Prototype (PROTO) lines','','proto'],['red','Red','r','red'],['amber','Amber','a','amber'],['green','Green','g','green'],
     ['overdue','Overdue','r','overdue'],['no_wo','No works order','r','nowo'],['short','Short, nothing on order','r','short'],['wos','Works orders tied','',''],['pos','Purchase orders','',''],['invoices','Sales invoices','',''],['deliveries','Deliveries','','']];
   $('#tiles').innerHTML=T.map(([k,l,c,f])=>`<button class="tile ${c}${f&&(TILE===f||$('#sf').value===f)?' on':''}" data-f="${f}"><b>${fmt(t[k]??0)}</b><span>${l}</span></button>`).join('')}
 
@@ -190,7 +191,7 @@ function render(){if(!B)return;const m=B.meta||{};
   const histHit=p=>!!q&&[p.name||'',...(p.invoices||[]).flatMap(x=>[x.invoice,x.part,x.so]),...(p.deliveries||[]).flatMap(x=>[x.delivery,x.part,x.so])].join(' ').toLowerCase().includes(q);
   const P=(B.projects||[]).filter(p=>by.has(p.project)||(plain&&pfOK(p)&&(p.status!=='done'||$('#done').checked)&&(histHit(p)||(p.status==='done'&&(!q||p.project.toLowerCase().includes(q)||p.customers.join(' ').toLowerCase().includes(q))))))
     .filter(p=>!cf||p.category===cf);
-  if(!P.length){$('#board').innerHTML=`<div class="card empty">${B.lines.length||(B.projects||[]).length?'Nothing matches the filters.':'No open order lines with a project (or marked PROTO), and no invoices or deliveries with a project, in this Sage X3 data.'}</div>`;return}
+  if(!P.length){$('#board').innerHTML=`<div class="card empty">${B.lines.length||(B.projects||[]).length?'Nothing matches the filters.':'No open order lines for a PROTO part or with a project, and no invoices or deliveries with a project, in this Sage X3 data.'}</div>`;return}
   $('#board').innerHTML=P.map(p=>{const ls=by.get(p.project)||[],n=ls.length,c={red:0,amber:0,green:0};ls.forEach(x=>c[x.status]++);
     const st=n?(c.red?'red':c.amber?'amber':'green'):'done',open=OPEN.has(p.project);
     const inv=new Set((p.invoices||[]).map(x=>x.invoice)).size,dlv=new Set((p.deliveries||[]).map(x=>x.delivery)).size,tot=Object.entries(p.invoiced||{}).map(([c,v])=>`${esc(c)} ${(+v).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}`).join(', ');
@@ -200,7 +201,7 @@ function render(){if(!B)return;const m=B.meta||{};
       ${open&&n?`<div class="tbl"><table><thead><tr><th>Status</th><th>Order / line</th><th>Part</th><th>Make / buy</th><th class="n">Outstanding</th><th>Due</th><th class="n">Free stock</th><th>Works orders</th><th>Purchase orders</th><th>Why</th><th class="ed">✎ Agreed action</th></tr></thead><tbody>${
         ls.map(x=>{const k=x.so+'|'+x.line,lo=LOPEN.has(k);
           return `<tr class="ln" data-l="${esc(k)}"><td><span class="st ${x.status}">${x.status}</span></td><td><b>${esc(x.so)}</b> / ${esc(x.line)}<br><span class="muted">${esc(x.customer_name||x.customer)}</span></td>
-            <td><b>${esc(x.part)}</b><br><span class="muted">${esc(x.desc)}</span></td><td>${esc(x.make_buy)}</td><td class="n">${fmt(x.outstanding)}</td>
+            <td><b>${esc(x.part)}</b>${x.proto?' <span class="st proto" title="Prototype work: product code starting PROTO">PROTO</span>':''}<br><span class="muted">${esc(x.desc)}</span></td><td>${esc(x.make_buy)}</td><td class="n">${fmt(x.outstanding)}</td>
             <td class="${x.due&&x.due<B.meta.today?'r':''}">${ukd(x.due)}</td><td class="n">${fmt(x.stock_free)}</td>
             <td>${x.wos.map(w=>`<span class="pill ${w.link==='this order'?'this':''}" title="${esc(w.link)}">${esc(w.wo)}</span>`).join('')||'<span class="muted">-</span>'}</td>
             <td>${[...new Set(x.pos.map(p=>p.po))].map(p=>`<span class="pill">${esc(p)}</span>`).join('')||'<span class="muted">-</span>'}</td>

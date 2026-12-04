@@ -236,11 +236,12 @@ there any other status SDI should treat as finished?</li>
 proto = f"""
 <section class="card"><h2>What it does</h2>
 <p style="margin:0">Prototype Orders is a board for SDI's prototype and project jobs, alongside Production's Live
-Orders board. It takes every <b>open sales order line that carries a project</b>, groups the lines by project, and for
-each line works out whether it is covered: from <b>stock</b>, a <b>works order</b> and its components, or <b>purchase
+Orders board. <b>Prototype work is a product code starting PROTO</b> (agreed 4 December, as in your PROTO000001). It
+takes every <b>open sales order line for a PROTO product</b>, plus the other open lines that carry a project, groups the
+lines by project, and for each line works out whether it is covered: from <b>stock</b>, a <b>works order</b> and its components, or <b>purchase
 orders</b>. Each line is <b>red, amber or green with the reason in words</b>, and the team type the agreed action
 against it. Each project also shows its <b>invoices and deliveries</b>.</p>
-<div class="flow"><div><b>Takes from Sage X3</b>Sales order lines with their project, projects, products, stock, works
+<div class="flow"><div><b>Takes from Sage X3</b>Sales order lines (PROTO products and lines with a project), projects, products, stock, works
 orders and their materials, BOMs, purchase order lines, customers, sales invoices and deliveries (read-only).</div>
 <div><b>Brings together</b>Each project's open lines, each line's stock, works order, components and purchase orders,
 taken in due-date order so nothing is counted twice; plus what's already been invoiced and delivered.</div>
@@ -254,9 +255,9 @@ nothing on order, a late PO).</li>
 <li><b>Customer Services:</b> where a project's order stands, and what has been invoiced and delivered.</li>
 <li><b>Everyone:</b> the agreed action on each line, typed once and seen by all, with who typed it and when.</li>
 </ul>
-<p class="muted" style="margin:8px 0 0">Charlotte (Projects): every order except repeat / standard-line orders will
-carry a project code, so the board covers all project work. Picking out the prototype jobs needs SDI's definition and a
-field in Sage X3 to hold it (section 6).</p></section>
+<p class="muted" style="margin:8px 0 0">Prototype lines are picked out by the product code (starting PROTO) and carry a
+PROTO badge; a tile shows only them. Charlotte (Projects): every order except repeat / standard-line orders will carry a
+project code, so the other project work is on the board too.</p></section>
 
 <section class="card"><h2><span class="n">2</span>What it takes from Sage X3</h2>
 {reads([
@@ -285,9 +286,11 @@ field in Sage X3 to hold it (section 6).</p></section>
 
 <section class="card"><h2><span class="n">3</span>How it brings the data together</h2>
 <h3>Which lines</h3>
-<ul><li>Every <b>open sales order line with a project</b>, plus lines whose part or description says PROTO (Access's
-prototype placeholders), grouped by project. A tick box adds projects with nothing open (invoiced or delivered), so
-finished jobs can be looked back on.</li></ul>
+<ul><li>Every <b>open sales order line for a PROTO product</b> (product code starting PROTO; Access's placeholder PROTOS
+too), with or without a project. These are the prototype lines.</li>
+<li>Every other <b>open sales order line that carries a project</b>.</li>
+<li>Grouped by project; PROTO lines with no project sit under "(no project)". A tick box adds projects with nothing open
+(invoiced or delivered), so finished jobs can be looked back on.</li></ul>
 <h3>How each line is checked</h3>
 <ol>
 <li>Lines are taken in <b>due-date order</b>, so the earliest line gets the stock and purchase orders first and the
@@ -317,11 +320,12 @@ seen by everyone.</li></ul></section>
 
 <section class="card"><h2><span class="n">4</span>The views</h2>
 <h3>The board</h3>
-<p style="margin:2px 0">Tiles at the top count projects, order lines, red / amber / green, overdue, no works order, short
-with nothing on order, works orders tied, purchase orders, sales invoices and deliveries. Click a tile to show only
+<p style="margin:2px 0">Tiles at the top count projects, order lines, <b>prototype (PROTO) lines</b>, red / amber / green,
+overdue, no works order, short with nothing on order, works orders tied, purchase orders, sales invoices and deliveries. Click a tile to show only
 those lines. One card per project: its code, name, category, status, a red / green bar of its lines, the first due
 date, customer, orders, invoices and sales representative.</p>
 {fig("prototype", "1_board.png", "The board: tiles, filters, then one card per project.")}
+{fig("prototype", "7_proto.png", "The Prototype (PROTO) lines tile clicked: only the prototype lines show, each with a PROTO badge - here PROTOS (an Access placeholder, no project) and PROTO000001 on project 400002.")}
 {fig("prototype", "6_filter.png", "The Red tile clicked: only red lines show. Underneath: search, project codes or prefixes, the PROTO and finished-project tick boxes, category and status.")}
 <h3>A project opened</h3>
 <p style="margin:2px 0">Each line: status, order / line and customer, part, make / buy, outstanding, due date, free
@@ -337,16 +341,15 @@ stock, works orders, purchase orders, why, and the agreed action.</p>
 reasons, the works orders and the purchase orders. ↻ Regenerate reads fresh data from Sage X3.</p></section>
 
 <section class="card"><h2><span class="n">5</span>Not there yet</h2>
-<ul><li>SDI's definition of prototype work (as opposed to other project work) is still to come.</li>
-<li>The migrated open orders carry one generic project (P00003), so on migrated data the board groups them together.</li>
+<ul><li>The migrated open orders carry one generic project (P00003), so on migrated data the board groups them together.</li>
 <li>Nothing can be changed from the board; changes are made in Sage X3.</li></ul></section>
 
 <section class="card"><h2><span class="n">6</span>Points we'd like your view on</h2>
 <ol>
 <li><b>Project codes at go-live.</b> The migrated open orders carry one generic project (P00003), already raised with
 Ethan. How will each order's real project come across? The board depends on it.</li>
-<li><b>Marking prototype work.</b> Which field would you recommend (for example the project's category)? SDI will
-supply the definition.</li>
+<li><b>Prototype products.</b> We pick out prototype work by a product code starting PROTO, as in your PROTO000001.
+Please confirm every prototype product will be created that way (and in which category: FGML in your example).</li>
 <li><b>Works orders and projects.</b> We link a works order to its project through the sales order it's made for. If
 SDI's works orders should carry the project themselves, please say so.</li>
 <li><b>FGSL flagged as manufactured as well as purchased.</b> The board takes make or buy from the category, so a

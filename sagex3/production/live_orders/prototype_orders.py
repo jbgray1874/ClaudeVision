@@ -13,9 +13,10 @@ environment's exports folder; each data set from the newest day that has it), so
     boms         the part's components (one level), when no works order holds them yet
     po_lines     open purchase orders for the part, its components, or the project
 
-Which lines count as prototype work (REP-14 - Simon's definition is still awaited): every open line with a project,
-plus any line whose part or description says PROTO (Access's placeholders, e.g. PROTOS). The page narrows it further
-by project code or prefix.
+Which lines (REP-14, agreed 4 Dec): prototype work is a product code starting PROTO (e.g. PROTO000001; Access's
+placeholder PROTOS too). The board shows every open line for a PROTO part, plus the other open lines that carry a
+project (all project work, Charlotte); each line says which, and the Prototype (PROTO) tile shows only the prototype
+lines. The page narrows it further by project code or prefix.
 
 For each line, in due-date order (so two lines never count the same stock or purchase order twice):
     stock first; then, for a made part, its works order and components; for a bought part, its purchase orders.
@@ -42,7 +43,14 @@ SETS = ["so_lines", "products", "stock", "wo_products", "wo_materials", "boms", 
         "sales_invoice_lines", "sales_invoices", "delivery_lines",        # 2 Dec: the project's invoices and deliveries
         "projects"]                                                       # 2 Dec: name, category, status (X3 projects)
 HISTORY_SETS = ["sales_invoice_lines", "sales_invoices", "delivery_lines", "customers", "projects"]  # pulled by the page
-PROTO_WORD = re.compile(r"PROTO", re.I)
+# 4 Dec (James, from Marc's demo of PROTO000001 in We are SDI): "for prototype, we will have PROTO as the starting 5
+# characters for product code". That is the prototype rule (REP-14): a line is prototype work when its product code
+# starts PROTO. Access's placeholder PROTOS starts PROTO too.
+PROTO_PREFIX = "PROTO"
+
+
+def is_proto(part):
+    return str(part or "").strip().upper().startswith(PROTO_PREFIX)
 SCHEMA = "sdi.prototype_orders/1"
 
 
@@ -259,7 +267,7 @@ def build(root, today=None, env=""):
     has_project = any(("project.id" in r or "salesOrder.project.id" in r) for r in data["so_lines"])
     if not has_project:
         notes.append("Sage X3 gave no project on the sales-order lines (the project field isn't in this X3's pull "
-                     "yet, or no line has one): only lines whose part says PROTO are shown. Regenerate Live Orders "
+                     "yet, or no line has one): only lines for PROTO parts (product code starting PROTO) are shown. Regenerate Live Orders "
                      "once to add the project field.")
     lines = []
     for r in data["so_lines"]:
@@ -272,11 +280,12 @@ def build(root, today=None, env=""):
         part = str(g(r, "product.code")).strip()
         desc = g(r, "productDescriptionInUserLanguage") or prod.get(part, {}).get("desc", "")
         project = str(g(r, "project.id", "salesOrder.project.id") or "")
-        why = "project" if project else "PROTO in the part" if PROTO_WORD.search(f"{part} {desc}") else ""
-        if not why:
+        proto = is_proto(part)
+        if not (proto or project):
             continue
+        why = "prototype (PROTO) part" if proto else "project"
         cust = str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer"))
-        lines.append(dict(project=project or "(no project)", why=why, so=str(g(r, "salesOrder.id", "salesOrder")),
+        lines.append(dict(project=project or "(no project)", why=why, proto=proto, so=str(g(r, "salesOrder.id", "salesOrder")),
                           line=g(r, "lineNumber"), customer=cust, customer_name=names.get(cust, ""),
                           cust_ref=g(r, "salesOrder.customerOrderReference"), part=part, desc=desc,
                           ordered=ordered, delivered=deliv, outstanding=out, order_date=day(r.get("orderDate")),
@@ -466,7 +475,7 @@ def build(root, today=None, env=""):
     projects.sort(key=lambda p: ({"red": 0, "amber": 1, "green": 2, "done": 3}[p["status"]],
                                  p["first_due"] or "9999", "" if p["status"] != "done" else p["last_invoice"]))
 
-    tiles = dict(projects=len(projects), lines=len(lines), red=sum(x["status"] == "red" for x in lines),
+    tiles = dict(projects=len(projects), lines=len(lines), proto=sum(bool(x.get("proto")) for x in lines), red=sum(x["status"] == "red" for x in lines),
                  amber=sum(x["status"] == "amber" for x in lines), green=sum(x["status"] == "green" for x in lines),
                  overdue=sum(bool(x["due"] and x["due"] < tdy) for x in lines),
                  no_wo=sum("No works order" in x["reasons"] for x in lines),
@@ -479,8 +488,9 @@ def build(root, today=None, env=""):
                  done=sum(p["status"] == "done" for p in projects))
     meta = dict(env=env, built=dt.datetime.now().isoformat(timespec="seconds"), today=tdy, project_field=has_project,
                 files={n: (dict(day=f.parent.name, rows=len(data[n])) if f else None) for n, f in files.items()},
-                notes=notes, rule="Open sales-order lines with a project, or whose part / description says PROTO "
-                                  "(REP-14: Simon's definition of prototype work still to come)")
+                notes=notes, rule="Prototype work = a product code starting PROTO (agreed 4 Dec). The board shows every open "
+                                  "sales-order line for a PROTO part, plus the other open lines that carry a project; "
+                                  "the Prototype (PROTO) tile shows only the prototype lines.")
     return {"schema": SCHEMA, "meta": meta, "tiles": tiles, "projects": projects, "lines": lines}
 
 

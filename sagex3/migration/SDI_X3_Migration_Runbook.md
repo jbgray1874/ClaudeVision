@@ -7517,4 +7517,13 @@ These are previews: products were matched by the V7 code rule, not the build's f
     - questions for Acuity.
   - The screenshots (`user_guides/acuity_shots/`) were taken today on a local copy of each screen, running today's code on made-up test data, so they show the Invoiced column and Made in-house / Bought out. The environment switch is hidden.
   - Nothing on how the screens connect to Sage X3, and no portal address.
+- **Prototype rule agreed (James, 4 Dec, after Marc's demo of PROTO000001 in We are SDI): "for prototype, we will have PROTO as the starting 5 characters for product code."** This settles REP-14.
+  - **What changed on the board (`prototype_orders.is_proto`):**
+    - every open line for a product whose code starts PROTO is taken, with or without a project;
+    - the other open lines that carry a project stay on the board;
+    - the old "part or description contains PROTO" test is gone.
+  - Each line says why it's on the board. PROTO lines carry a PROTO badge, and a **Prototype (PROTO) lines** tile shows only them. The tick box is now "PROTO lines with no project".
+  - Tested on made-up data: PROTOS (no project) and PROTO000001 (project 400002) are taken as prototype; the project lines stay.
+  - Updated to match: the in-page help, the user guide (HTML and PDF), and Marc's Prototype write-up. The write-up has a new PROTO-tile screenshot, and question 2 is now "confirm every prototype product is created as PROTO…, and in which category".
+  - **Seen in Marc's demo:** the product in We are SDI has **SDI Drawing Number** and **SDI Revision Number** fields. Search and Prototype Orders work the drawing out from the part code at present. They could read these fields once `x3_api.py fields x3MasterData.product` gives their names (never guessed).
 
