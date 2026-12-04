@@ -7505,4 +7505,16 @@ These are previews: products were matched by the V7 code rule, not the build's f
     - The backups show it happened before too. The 1 Dec 14:49 and 16:09 backups are both that same 14:11 copy, so it was put back between those two runs as well.
     - So some other deploy keeps copying a fixed copy of the page (dated 1 Dec 14:11) onto the server. The Monday2Friday work deploys to the same backend.
   - **To prevent it:** that deploy should leave `sdi-intelligence-portal.html` alone (robocopy `/XF`), or run `add_live_orders_to_portal.py --apply` and restart after it. A note was drafted for that session; there was no route to message it directly.
+- **Detailed write-ups for Marc, one per screen (James: "what it does, what it takes from Sage, what it gives the users, how it brings data together and what each of the views are ... with screenshots ... he doesn't have access to our 10.0.0.5").**
+  - `user_guides/make_acuity_writeups.py` → `SDI_X3_Search_Sales_orders_for_Acuity.html` / `.pdf` and `SDI_X3_Prototype_Orders_for_Acuity.html` / `.pdf` (6 pages each).
+  - Each one covers:
+    - what the screen does;
+    - who uses it, and for what;
+    - every Sage X3 record and field it reads, in business words, from the screens' own field lists;
+    - how it joins and calculates;
+    - each view, with a screenshot;
+    - what's not there yet;
+    - questions for Acuity.
+  - The screenshots (`user_guides/acuity_shots/`) were taken today on a local copy of each screen, running today's code on made-up test data, so they show the Invoiced column and Made in-house / Bought out. The environment switch is hidden.
+  - Nothing on how the screens connect to Sage X3, and no portal address.
 
