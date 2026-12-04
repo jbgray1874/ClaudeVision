@@ -7859,3 +7859,52 @@ The email to Sue goes after the deploy.
 - live Metal / Joinery capacity charts: hours to do from works orders and routes, plus reservations, against hours available that she can edit (holidays, sickness, breakdowns), with contingency on bench and welding.
 
 Waiting on her two spreadsheets as attachments (the SharePoint links need her sign-in) and a 30-minute talk about how she works out the hours available and the contingency.
+
+### 4 Dec (late evening) – the Sage X3 screens lost again; a self-heal guard; Rachael's live capacity charts built
+
+**The screens showed "not switched on" again** (James's screenshot, after release). This time the new message showed instead of `{"detail":"Not Found"}`. The menu had changed: "Monday2Friday CRM" now sits under the Sage X3 items. So a Monday2Friday / portal deploy had copied `app.py` again.
+- `origin/main-2026` (pushed today) has an `app.py` with the Monday2Friday mount and **none of the Sage X3 lines**. Every deploy of it wipes them.
+- **Proper fix (needs James's say-so):** the Sage X3 block in `main-2026`'s `app.py`, or the deploy leaving `app.py` alone.
+- **Our safeguard, ready now:** `add_live_orders_to_portal.py --heal`.
+  - It does nothing when all is well.
+  - Otherwise it puts back what's missing (`app.py` mounts, menu, pages, copies; with backups; never `.env`), restarts `SDIIntelligence` only if a `.py` changed, and logs to `C:\ProgramData\SDI\x3_screens_heal.log`.
+  - `install_x3_screens_guard.ps1` registers it as the scheduled task "SDI X3 screens guard", every 5 minutes, as SYSTEM.
+  - Tested on `main-2026`'s `app.py`: the first run restored all five mounts and kept Monday2Friday's, and the file still parses; the second run was silent.
+
+**Rachael: live capacity charts (SCRUM-370).** Her 3 Dec reply sent the Metal and Joinery Capacity Graphs (19 Oct; kept in the scratchpad only, since they hold staff names). Her rules:
+- paint / powder and assembly load in the week the job is due, the other processes a week earlier;
+- Bench, Weld and ManM / Dress are loaded to 85%.
+
+Built:
+- `sagex3/production/live_orders/live_orders_capacity.py`:
+  - **Processes and defaults from her sheets** (hours only, no names):
+    - Metal: Laser 65, Punch 70, Fold 126, Tube bend / Drill 15, Spot weld 112.5, Weld 325.5 @85%, ManM & Dress 148 @85%, Powder coat 75.5 (due week), Assy 583 (due week).
+    - Joinery: CNC 93.5, Edge 37.5, Saw 83.5, MC J 83.5, Bench 402.1 @85%, Spray 82.5 (due week), Manual / Pack 55.5 (due week).
+  - **Work centres** mapped via `work_centres.csv` (Access department → X3).
+  - **Store:** one `<runs>\capacity.json` shared by every environment, plus `capacity_log.jsonl`.
+  - **Changes it accepts:** process settings, a week's ± hours with a reason, a shop's % open for a week, pencil in and remove. A work centre can't sit in two processes.
+- `live_orders_routes.py`: GET/POST `/api/live-orders/capacity` and `/capacity/guide`.
+- `live_orders_dashboard.html`:
+  - a **Capacity** tab:
+    - Metal / Joinery / Acrylics switch;
+    - per-process charts: hours to do, pencilled in (hatched), over capacity (red), and the hours-available line (dashed when changed);
+    - the week-by-week table: % used, hours to do (+ pencilled) / available, carried over, later;
+    - click a week for its works orders and to change that week's hours, or the whole shop's % open;
+    - pencil in / remove jobs; settings; CSV; and a guide button;
+  - **Overview cards** for Metal and Joinery, next 4 weeks.
+- Load is the board's own route hours per X3 work centre, by the works order's due week (overdue counts in this week).
+- Capacity = standard × loaded-to % × shop % open ± the week's change.
+- Carry-over = max(0, carry + load + pencilled − capacity). Unlike her sheet, there are no negative arrears.
+
+**Tested** on a test copy with 104 made-up works orders across every Metal and Joinery work centre:
+- endpoints, validation and log;
+- every click path: the Overview link, the week detail, saving −75 h on Weld (325.5 × 85% − 75 = 202 h, as shown), a settings change, pencilling in and removing;
+- no page errors.
+
+Guide: `sagex3/user_guides/Live_Orders_Capacity_how_to.html` / `.pdf` (made-up data).
+
+**To confirm with Rachael:**
+- the work centres per process: Tube bend / Drill, Assy, and where the guillotine MLAB003, rolling MLAB005 and robot MMAC005 go;
+- Joinery's "assembly": Spray and Manual / Pack in the due week, Bench the week before?
+- the standard hours;
+- the works order due date, or the sales order ship date?

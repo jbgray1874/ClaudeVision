@@ -27,6 +27,8 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/preview/{name}    its tabs and first rows (xlsx_preview.py), to look without Excel
     GET  /api/live-orders/notes             Production's notes typed in the portal (25 Nov), who and when
     POST /api/live-orders/notes             save one (wo, key, value, by)
+    GET  /api/live-orders/capacity          capacity settings, week changes and pencilled-in jobs (4 Dec, Rachael)
+    POST /api/live-orders/capacity          one change (process / week / shopweek / reserve / unreserve, by)
     POST /api/live-orders/ask               ask the user guide (guide_ask.py: Claude, or the matching guide sections)
     GET  /api/live-orders/dashboard         the dashboard page
     GET  /api/live-orders/prototypes        Prototype Live Orders (2 Dec, LO-10): open lines with a project - stock,
@@ -382,6 +384,66 @@ def notes_post(body: dict = Body(...), env: str = "mig", x_sdi_key: str | None =
             lg.write(json.dumps({"at": at, "by": by, "wo": wo, "key": key, "old": old, "new": value},
                                 ensure_ascii=False) + "\n")
     return {"wo": wo, "key": key, "v": value, "by": by, "at": at}
+
+
+# ---------------------------------------------------------------- capacity and pencilled-in work (4 Dec, Rachael)
+# Rachael (3 Dec, SCRUM-370): her Metal / Joinery capacity charts live on Live Orders, from Sage X3's hours, with the
+# hours available she can change (holidays, sickness, breakdowns) and jobs pencilled in. live_orders_capacity.py (read
+# from the repo, LIVE_ORDERS_HOME) holds the rules; the page does the sums from the board. One store for every
+# environment - <runs>\capacity.json - as these are SDI's settings, not test data; every change in capacity_log.jsonl.
+# Nothing is written to Sage X3.
+_cap_lock = threading.Lock()
+
+
+def _cap():
+    import importlib.util
+    f = HOME / "live_orders_capacity.py"
+    if not f.exists():
+        raise HTTPException(status_code=500, detail=f"live_orders_capacity.py not found in {HOME} (LIVE_ORDERS_HOME)")
+    spec = importlib.util.spec_from_file_location("live_orders_capacity", f)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@router.get("/capacity")
+def capacity_get(x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    m = _cap()
+    return {"store": m.load(RUNS / "capacity.json"), "shops": m.SHOPS, "now": dt.datetime.now().isoformat(timespec="seconds")}
+
+
+@router.post("/capacity")
+def capacity_post(body: dict = Body(...), x_sdi_key: str | None = Header(default=None)):
+    """One change: {"action": "process" | "week" | "shopweek" | "reserve" | "unreserve", ..., "by": "Rachael"}."""
+    _check_key(x_sdi_key)
+    by = str(body.get("by") or "").strip()[:60]
+    if not by or re.search(r"[<>\x00-\x1f]", by):
+        raise HTTPException(status_code=400, detail="Your name is needed, so others can see who changed it")
+    m = _cap()
+    at = dt.datetime.now().isoformat(timespec="seconds")
+    with _cap_lock:
+        f = RUNS / "capacity.json"
+        store = m.load(f)
+        try:
+            entry = m.apply(store, body, by, at)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        m.save(f, store)
+        with open(RUNS / "capacity_log.jsonl", "a", encoding="utf-8") as lg:
+            lg.write(json.dumps({"at": at, "by": by, **entry}, ensure_ascii=False) + "\n")
+    return {"store": store, "entry": entry}
+
+
+CAP_GUIDE = Path(os.getenv("CAP_GUIDE", str(HOME.parent.parent / "user_guides" / "Live_Orders_Capacity_how_to.html")))
+
+
+@router.get("/capacity/guide", response_class=HTMLResponse)
+def capacity_guide():
+    """The Capacity tab's 📖 guide (Rachael, 4 Dec) - made-up data only, as the other guides."""
+    if not CAP_GUIDE.exists():
+        raise HTTPException(status_code=404, detail=f"Capacity guide not found: {CAP_GUIDE} (set CAP_GUIDE)")
+    return FileResponse(CAP_GUIDE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/status")

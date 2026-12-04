@@ -37,6 +37,7 @@ Every changed file is backed up first as <name>.bak-<date time>. Safe to run twi
 Nothing else is touched. Restart the SDIIntelligence service afterwards so app.py is re-read.
 """
 import argparse
+import os
 import re
 import datetime as dt
 import shutil
@@ -495,6 +496,50 @@ def set_secret(env, what):
           + ". Restart the SDIIntelligence service so the portal reads it.")
 
 
+HEAL_LOG = Path(os.getenv("X3_HEAL_LOG", r"C:\ProgramData\SDI\x3_screens_heal.log"))
+
+
+def heal(target, a):
+    """4 Dec: the Sage X3 screens showed {"detail":"Not Found"} three times - a portal deploy (main-2026's app.py, which
+    has no Sage X3 lines) replaced the server's app.py. Run every few minutes by the "SDI X3 screens guard" scheduled
+    task (install_x3_screens_guard.ps1): if anything of ours is missing it is put back, as --apply would (with
+    backups), the .env is never touched, and the portal is restarted only when app.py or a .py file changed."""
+    try:
+        changes = [c for c in plan(target, a.runs, a) if c[0].name != ".env"]
+    except SystemExit as e:                       # plan() stops with a message when it can't find its anchors
+        changes, err = [], str(e)
+    else:
+        err = ""
+    if not changes and not err:
+        return
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    restart = False
+    for f, text, src, desc in changes:
+        if f.exists():
+            shutil.copy2(f, f.with_name(f.name + f".bak-{stamp}"))
+        if src:
+            shutil.copy2(src, f)
+        else:
+            f.write_text(text, encoding="utf-8")
+        restart = restart or f.suffix == ".py"
+    msg = "; ".join(d for _, _, _, d in changes) or err
+    if restart:
+        import subprocess
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", "Restart-Service SDIIntelligence -Force"],
+                               capture_output=True, text=True, timeout=120)
+            msg += " | restarted SDIIntelligence" + ("" if r.returncode == 0 else f" - FAILED: {(r.stderr or '').strip()[:200]}")
+        except (OSError, subprocess.SubprocessError) as e:
+            msg += f" | could not restart SDIIntelligence: {e}"
+    try:
+        HEAL_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(HEAL_LOG, "a", encoding="utf-8") as lg:
+            lg.write(f"{dt.datetime.now().isoformat(timespec='seconds')}  {msg}\n")
+    except OSError:
+        pass
+    print(msg)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--target", default=r"C:\ClaudeVision\sdi-intelligence-backend")
@@ -524,10 +569,15 @@ def main():
                     help="Daily Sales: store the read-only SQL Server connection string (SDI_SQL_CONN) - copy it "
                          "first; read from the clipboard")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--heal", action="store_true",
+                    help="for the scheduled guard (4 Dec): put back only what's missing (app.py mounts, menu, pages - "
+                         "never .env), restart the portal only if app.py or a .py changed, log it; silent otherwise")
     a = ap.parse_args()
     target = Path(a.target)
     if a.finance_passcode or a.sql_connection:
         return set_secret(target / ".env", "passcode" if a.finance_passcode else "sql")
+    if a.heal:
+        return heal(target, a)
     for mod, why in (("openpyxl", "Live Orders and Estimate -> X3 will fail"),   # both run with THIS Python
                      ("xlrd", "Estimate -> X3 can't read old .xls estimates (.xlsx still works)")):
         try:

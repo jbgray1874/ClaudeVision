@@ -38,7 +38,7 @@ nav.tabs button.on{background:var(--ink);color:#fff}nav.tabs button:hover:not(.o
 main{padding:18px 0 48px}
 .view{display:none;animation:fade .25s ease}.view.on{display:block}
 /* 23 Nov: no data for this environment = no figures from the last one (James: the tiles showed SDI Mig's 892 under We are SDI) */
-body.nodata #v-ov,body.nodata #v-lo,body.nodata #v-ld,body.nodata #v-sh,body.nodata #v-po,body.nodata #v-lp,body.nodata #v-ol,body.nodata #v-dc,body.nodata #v-sg,body.nodata #v-cu,body.nodata #v-tr,body.nodata #x3rep{display:none!important}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+body.nodata #v-ov,body.nodata #v-lo,body.nodata #v-ld,body.nodata #v-cp,body.nodata #v-sh,body.nodata #v-po,body.nodata #v-lp,body.nodata #v-ol,body.nodata #v-dc,body.nodata #v-sg,body.nodata #v-cu,body.nodata #v-tr,body.nodata #x3rep{display:none!important}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--sh);position:relative;overflow:hidden}
 .tile b{display:block;font-size:30px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
@@ -112,6 +112,16 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
 #archp .archbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
 #archp .archbar #archx{margin-left:auto;background:var(--soft);color:var(--t);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
 #archp iframe{flex:1;border:0;width:100%;background:var(--bg)}
+/* 4 Dec (Rachael, SCRUM-370): Capacity - her Metal / Joinery capacity charts, live */
+.cseg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}.cseg button{border:0;border-radius:0;background:var(--card);padding:6px 14px;font-weight:600}
+.cseg button.on{background:var(--ink);color:#fff}button.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:700}
+.cpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.cpcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}.cph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+table.cptab td.cpc{cursor:pointer;line-height:1.25}table.cptab td small,tr.cptot td small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+table.cptab td.cpc small.co{color:var(--r);font-weight:700}tr.cptot td{background:var(--soft)}
+.cpbuild{margin:0 0 10px 18px;padding:0}.cpbuild li{margin:3px 0}.cpform{margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:10px}.cpform input{margin-top:6px}
+.cpgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.cpgrid2 label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+p.note.cpwarn{color:var(--a)}
 </style>
 </head>
 <body>
@@ -124,7 +134,7 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
   <div class="bar hide" style="margin:0" id="portalbar"><span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><span id="rstat"></span><span class="zoom" title="Make everything smaller to see more (remembered on this PC)"><button id="zout" aria-label="Zoom out">−</button><span id="zval">100%</span><button id="zin" aria-label="Zoom in">+</button></span><button id="fullbtn" class="ghost" title="Use the whole screen (opens Live Orders in its own tab)">⛶ Full screen</button><button id="ugbtn" class="ghost" title="How to use Live Orders">📖 User guide</button><button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect (the same for Estimate → X3)">🏗 Architecture</button><button id="wbbtn" class="ghost" title="Every Live Orders spreadsheet in Production's folder">📂 Workbooks</button><button id="regen" class="y" title="Pull fresh data from Sage X3, build, and save a new workbook">↻ Regenerate</button></div>
 </div></header>
 <nav class="tabs hide" id="tabs"><div class="w">
-  <button data-v="ov" class="on">Overview</button><button data-v="lo">Live Orders</button><button data-v="ld">Work-centre load</button>
+  <button data-v="ov" class="on">Overview</button><button data-v="lo">Live Orders</button><button data-v="ld">Work-centre load</button><button data-v="cp">Capacity</button>
   <button data-v="sh">Shortages</button><button data-v="po">PO Suggestions</button><button data-v="lp">Late POs</button><button data-v="sg">WO Suggestions</button><button data-v="ol">Order lookup</button><button data-v="cu">Customers</button>
   <button data-v="tr">Trends</button><button data-v="dc">Data checks</button><button data-v="ug">User guide</button><button data-v="hw">How it works</button><button data-v="wb">Workbooks</button>
 </div></nav>
@@ -142,6 +152,7 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
       <div class="card"><h2>Hours still to do, by week and shop</h2><p class="note">Route hours on open works orders by due week (overdue counts this week).</p><div class="legend" id="lg2"></div><div id="c2"></div></div>
       <div class="card"><h2>Busiest work centres</h2><p class="note">Hours still to do across all open works orders.</p><div id="c3"></div></div>
     </div>
+    <div class="grid2" id="capov"></div>
     <div class="grid2">
       <div class="card"><h2>Biggest shortages</h2><p class="note">Bought-in components short across the open works orders - the full list is under Shortages.</p><div id="topshort"></div></div>
       <div class="card"><h2>Due in the next 14 days</h2><p class="note">Works orders due soon that aren't green.</p><div id="soon"></div></div>
@@ -165,6 +176,13 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
     <h2>Work-centre load</h2><p class="note">Hours still to do in each work centre, by the week the works order is due. Darker = busier. Overdue work counts in the current week.</p>
     <div class="bar"><select id="lfam"><option value="">All shops</option><option value="M">Metal</option><option value="J">Joinery</option><option value="A">Acrylics</option></select></div>
     <div class="tbl heat" id="t3"></div></div></section>
+
+  <section class="view" id="v-cp"><div class="card">
+    <h2>Capacity</h2><p class="note">Rachael's Metal and Joinery capacity charts, live: the hours still to do on Sage X3's works orders (route hours, as Work-centre load), by process and week, plus jobs pencilled in, against the hours available. Paint / powder and assembly count in the week the works order is due; the other processes the week before. Updates at every Regenerate - nothing here goes to Sage X3.</p>
+    <div class="bar"><span class="cseg" id="cpshop"><button data-s="M">Metal</button><button data-s="J">Joinery</button><button data-s="A">Acrylics</button></span>
+      <button id="cpres">＋ Pencil in a job</button><button id="cpset">⚙ Settings</button><button id="cpcsv">⬇ CSV</button><button id="cpguide">📖 Capacity guide</button></div>
+    <div id="cpbody"></div></div>
+    <div class="card hide" id="cpdet" style="margin-top:16px"></div></section>
 
   <section class="view" id="v-sh"><div class="card">
     <h2>Shortages</h2><p class="note">Every bought-in component the open works orders need (all BOM levels), against stock, on order and on works orders. Short = needed − stock − on PO − on WO. Purchasing's list.</p>
@@ -231,6 +249,7 @@ table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-a
       <tr><td>Overview</td><td>The headline numbers, red / amber / green, works orders by due week, hours by week and shop, the busiest work centres, the biggest shortages, what's due in the next 14 days and why it isn't green.</td><td>Everyone</td></tr>
       <tr><td>Live Orders</td><td>One line per works order, as Production's sheet, <b>in weekly sections</b> - each week's band shows its works orders, balance, hours by shop and red count (click a band to fold that week). Filter by status, shop, week or level; search by part, WO, SO, account or any note. <b>Click a line</b> for why it's red or amber and its exploded BOM (stock, on order, next PO date). <b>Click a yellow ✎ cell</b> to type a note. Export CSV.</td><td>Production</td></tr>
       <tr><td>Work-centre load</td><td>Hours still to do per work centre, by the week each order is due. Darker = busier.</td><td>Production</td></tr>
+      <tr><td>Capacity</td><td>Rachael's Metal and Joinery capacity charts, live: hours to do per process and week (paint / powder and assembly in the week due, the rest the week before) plus jobs pencilled in, against the hours available - which you can change for a week (holidays, sickness, breakdowns, shutdowns). Click a week for its works orders. The Overview shows the next 4 weeks.</td><td>Production planning</td></tr>
       <tr><td>Shortages</td><td>Every bought-in component the open works orders need, against stock, on order and on works orders - what's short and which orders it holds up.</td><td>Purchasing</td></tr>
       <tr><td>PO Suggestions</td><td>Bought-in parts to order: how many, when they're needed, when to order by, and who they were bought from last, at what price. Read-only - you raise the order in Sage X3. See below.</td><td>Purchasing</td></tr>
       <tr><td>Late POs</td><td>Open purchase-order lines past their expected date (and those due this week), with the works orders waiting on each part. Pick a supplier for chase text to copy into an email.</td><td>Purchasing</td></tr>
@@ -397,7 +416,7 @@ function render(data){
   $('#soon').innerHTML=soon.length?`<div class="tbl"><table><tr><th>Due</th><th>WO</th><th>Part</th><th>Status</th><th>Why</th></tr>`+soon.map(w=>`<tr><td>${dd(w.due)}</td><td>${esc(w.wo)}</td><td>${esc(w.p)}</td><td><span class="st ${esc(w.st)}">${esc(w.st)}</span></td><td class="wrap">${esc(w.mt)}</td></tr>`).join('')+'</table></div>':'<p class="muted">Nothing amber or red due in the next 14 days.</p>';
   // filters
   $('#fwk').innerHTML='<option value="">All weeks</option><option value="od">Overdue</option>'+[...new Set(D.wos.map(w=>w.wk).filter(Boolean))].sort().map(k=>`<option value="${k}">w/c ${dd(k)}</option>`).join('');
-  table();loadView();shortView();poView();lateView();orderView();dcView();sugView();custView();trends();howView()}
+  table();loadView();shortView();poView();lateView();orderView();dcView();sugView();custView();trends();howView();capView()}
 
 function howView(){const L=D.logic||[];$('#hwlive').innerHTML=D.live?`<b>Live data.</b> ${esc(D.live)}`:'<span class="muted">This data file is from before the logic was added - press Regenerate.</span>';
   $('#t6').innerHTML=L.length?`<table><thead><tr><th>What</th><th>The rule</th><th>Access SupplyChain / Production's sheet</th><th>Where it comes from in Sage X3</th><th>Reconciled to Access (16 Nov)</th></tr></thead><tbody>`+
@@ -577,6 +596,127 @@ function trends(){const H=[...hist].reverse();
   lines($('#c7'),cats,[{name:'Hours',color:css('--m'),vals:H.map(r=>r.hours||0)}],{label:'hours over time'})}
 
 // ---------------------------------------------------------------- tabs
+// ---------------------------------------------------------------- Capacity (4 Dec, Rachael, SCRUM-370)
+// Her Metal / Joinery capacity charts, live: the load is the board's own route hours (as Work-centre load), by process
+// and week - in the week the works order is due for paint / powder and assembly, the week before for the rest
+// (Rachael, 3 Dec) - plus jobs pencilled in, against the hours available she sets (holidays, sickness, breakdowns).
+// The settings and pencilled-in jobs are kept by the portal (live_orders_capacity.py); nothing goes to Sage X3.
+let CAP=null,CSHOP='M',CSEL=null,CPANEL='';try{CSHOP=localStorage.getItem('loCapShop')||'M'}catch(e){}
+const CWN=8,addD=(k,n)=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const capWeeks=()=>{const w0=monday(today);return [...Array(CWN)].map((_,i)=>addD(w0,7*i))};
+const usedCls=u=>u>1.0001?'RED':u>=.9?'AMBER':'GREEN';
+const pctTxt=u=>u===Infinity?'no capacity':fmtN(u*100)+'%';
+function loadCap(){if(!onPortal)return Promise.resolve();return fetch('/api/live-orders/capacity',{headers:HD()}).then(r=>r.ok?r.json():null)
+  .then(j=>{if(j){CAP=j;if(D)capView()}}).catch(()=>{})}
+function capPost(body){const by=myName();if(!by)return Promise.reject(new Error('your name is needed'));
+  return fetch('/api/live-orders/capacity',{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({...body,by})})
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{CAP.store=j.store;capView();return j})}
+function capCalc(shop){const S=CAP.store,weeks=capWeeks(),w0=weeks[0],procs=S.processes.filter(p=>p.shop===shop);
+  const byWc={},famOf={};procs.forEach(p=>(p.wcs||[]).forEach(c=>byWc[c]=p));(D.wcs||[]).forEach(c=>famOf[c[0]]=(c[2]||'').charAt(0));
+  const R={};procs.forEach(p=>R[p.id]={p,w:weeks.map(k=>({k,load:0,pen:0,wos:[],res:[]})),later:0});const un={};
+  D.wos.forEach(w=>{if(!w.due)return;const due=monday(w.due);Object.entries(w.h||{}).forEach(([c,h])=>{const p=byWc[c];
+    if(!p){if((famOf[c]||c.charAt(0))===shop)un[c]=(un[c]||0)+h;return}
+    let k=p.due?due:addD(due,-7);if(k<w0)k=w0;const i=weeks.indexOf(k);if(i<0){R[p.id].later+=h;return}
+    const x=R[p.id].w[i];x.load+=h;x.wos.push([w.wo,h,w.p,w.due,w.so])})});
+  S.reservations.filter(r=>r.shop===shop).forEach(r=>{const i=weeks.indexOf(r.week<w0?w0:r.week);
+    Object.entries(r.hours||{}).forEach(([pid,h])=>{if(!R[pid])return;if(i<0){R[pid].later+=h;return}R[pid].w[i].pen+=h;R[pid].w[i].res.push([r,h])})});
+  procs.forEach(p=>{let carry=0;R[p.id].w.forEach(x=>{const sw=S.shopweek[x.k+'|'+shop],aj=S.adjust[x.k+'|'+p.id];
+    x.sw=sw;x.aj=aj;x.open=sw?sw.pct:100;x.adj=aj?aj.h:0;x.base=p.std*p.pct/100*x.open/100;x.cap=Math.max(0,x.base+x.adj);
+    x.tot=x.load+x.pen;x.used=x.cap>0?x.tot/x.cap:(x.tot>0?Infinity:0);x.cin=carry;carry=Math.max(0,carry+x.tot-x.cap);x.carry=carry})});
+  return {weeks,procs,R,un}}
+function capChart(P,shop){const W=330,H=158,L=36,B=22,T=16,Rr=6,iw=W-L-Rr,ih=H-T-B,n=P.w.length,bw=iw/n,col=css(FAM[shop][1]),red=css('--r');
+  const max=Math.max(1,...P.w.map(x=>Math.max(x.tot,x.cap)));const step=niceStep(max/3),top=Math.ceil(max/step)*step,y=v=>T+ih-v/top*ih;
+  let g=`<defs><pattern id="pp-${P.p.id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${col}" opacity=".22"/><line x1="0" y1="0" x2="0" y2="6" stroke="${col}" stroke-width="2.5"/></pattern></defs>`;
+  for(let v=0;v<=top+1e-9;v+=step)g+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="${css('--grid')}"/><text x="${L-4}" y="${y(v)+4}" text-anchor="end">${fmtN(v)}</text>`;
+  P.w.forEach((x,i)=>{const x0=L+i*bw+bw*.17,bwid=bw*.66;
+    if(x.load>0)g+=`<rect x="${x0}" y="${y(x.load)}" width="${bwid}" height="${y(0)-y(x.load)}" rx="2" fill="${col}"/>`;
+    if(x.pen>0)g+=`<rect x="${x0}" y="${y(x.tot)}" width="${bwid}" height="${y(x.load)-y(x.tot)}" rx="2" fill="url(#pp-${P.p.id})" stroke="${col}" stroke-width="1"/>`;
+    if(x.tot>x.cap)g+=`<rect x="${x0}" y="${y(x.tot)}" width="${bwid}" height="${y(x.cap)-y(x.tot)}" rx="2" fill="${css('--card')}"/><rect x="${x0}" y="${y(x.tot)}" width="${bwid}" height="${y(x.cap)-y(x.tot)}" rx="2" fill="${red}" opacity=".8"/>`;
+    g+=`<line x1="${L+i*bw+2}" x2="${L+(i+1)*bw-2}" y1="${y(x.cap)}" y2="${y(x.cap)}" stroke="${css('--t')}" stroke-width="2.2"${x.sw||x.aj?' stroke-dasharray="4 3"':''}/>`;
+    if(x.tot>0)g+=`<text x="${L+i*bw+bw/2}" y="${Math.min(y(x.tot),y(x.cap))-4}" text-anchor="middle" style="font-weight:700;fill:${x.used>1.0001?red:css('--muted')}">${x.used===Infinity?'!':fmtN(x.used*100)}</text>`;
+    g+=`<text x="${L+i*bw+bw/2}" y="${H-6}" text-anchor="middle">${dd(x.k).slice(0,5)}</text>`;
+    g+=`<rect class="cphit" data-p="${esc(P.p.id)}" data-i="${i}" x="${L+i*bw}" y="${T}" width="${bw}" height="${ih}" fill="transparent" style="cursor:pointer"><title>w/c ${dd(x.k)}: ${fmtN(x.load,1)} h from Sage X3${x.pen?` + ${fmtN(x.pen,1)} h pencilled in`:''} against ${fmtN(x.cap,1)} h available (${pctTxt(x.used)})${x.carry?` · ${fmtN(x.carry,1)} h carried into next week`:''}</title></rect>`});
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P.p.name)}: hours to do against hours available, by week">${g}</svg>`}
+function capView(){const el=$('#cpbody');if(!el)return;$$('#cpshop button').forEach(b=>b.classList.toggle('on',b.dataset.s===CSHOP));
+  if(!CAP){el.innerHTML=`<p class="muted">${onPortal?'Loading the capacity settings…':'Capacity is on the portal: open Live Orders in SDI Intelligence.'}</p>`;capOverview();return}
+  if(!D){el.innerHTML='<p class="muted">No Live Orders data yet.</p>';return}
+  const C=capCalc(CSHOP),col=css(FAM[CSHOP][1]),w0=C.weeks[0];
+  if(!C.procs.length){el.innerHTML=`<p class="muted">No ${FAM[CSHOP][0]} processes set up yet. Add them under ⚙ Settings: a name, its Sage X3 work centres and the hours available.</p>`+capUnmapped(C);capPanel();capOverview();return}
+  const tot=C.weeks.map((k,i)=>C.procs.reduce((a,p)=>{const x=C.R[p.id].w[i];a.t+=x.tot;a.c+=x.cap;return a},{t:0,c:0}));
+  let h=`<div class="legend"><span><i style="background:${col}"></i>Hours to do (Sage X3 works orders)</span><span><i style="background:${col};opacity:.4"></i>Pencilled in</span><span><i style="background:var(--r);opacity:.6"></i>Over capacity</span><span><i style="background:var(--t);height:3px;vertical-align:3px"></i>Hours available (dashed: changed this week)</span><span>Number on the bar = % of capacity used</span></div>
+  <div class="cpgrid">${C.procs.map(p=>{const P=C.R[p.id],x=P.w[0];return `<div class="cpcard"><div class="cph"><b>${esc(p.name)}</b><span class="st ${usedCls(x.used)}" title="This week: ${fmtN(x.tot,1)} of ${fmtN(x.cap,1)} h">${pctTxt(x.used)} this week</span></div>
+    <div class="muted" style="font-size:11px">${fmtN(p.std,1)} h/wk${p.pct<100?` · loaded to ${fmtN(p.pct)}%`:''} · ${p.due?'hours in the week due':'hours the week before due'}</div>${capChart(P,CSHOP)}</div>`}).join('')}</div>
+  <h3 style="margin:16px 0 6px">Week by week</h3><p class="note" style="margin:0 0 6px">Each cell: % of capacity used, then hours to do (+ pencilled in) / hours available. Click a cell for the works orders in it, and to change that week's hours.</p>
+  <div class="tbl"><table class="cptab"><thead><tr><th>Process</th><th class="n">Std h/wk</th><th class="n">Loaded to</th>${C.weeks.map(k=>`<th class="n">w/c ${dd(k).slice(0,5)}${k===w0?'<br><small>this week</small>':''}</th>`).join('')}<th class="n">Later</th><th class="n">Carried over<br><small>after ${CWN} weeks</small></th></tr></thead><tbody>`;
+  C.procs.forEach(p=>{const P=C.R[p.id];h+=`<tr><td><b>${esc(p.name)}</b> <span class="muted">${esc((p.wcs||[]).join(', '))}</span></td><td class="n">${fmtN(p.std,1)}</td><td class="n">${fmtN(p.pct)}%</td>`+
+    P.w.map((x,i)=>`<td class="n cpc ${usedCls(x.used)}" data-p="${esc(p.id)}" data-i="${i}" title="${x.sw||x.aj?'Hours changed this week - click to see why':''}"><b>${pctTxt(x.used)}</b><small>${fmtN(x.load,0)}${x.pen?`+${fmtN(x.pen,0)}`:''} / ${fmtN(x.cap,0)}${x.sw||x.aj?' ✎':''}</small>${x.carry?`<small class="co" title="Hours not done by the end of this week, carried into the next">↳ ${fmtN(x.carry,0)} h carried over</small>`:''}</td>`).join('')+
+    `<td class="n">${P.later?fmtN(P.later,0):''}</td><td class="n">${P.w[CWN-1].carry?`<span class="st RED">${fmtN(P.w[CWN-1].carry,0)} h</span>`:'<span class="muted">-</span>'}</td></tr>`});
+  h+=`<tr class="cptot"><td><b>${FAM[CSHOP][0]} total</b></td><td class="n">${fmtN(C.procs.reduce((a,p)=>a+p.std,0),1)}</td><td></td>${tot.map(t=>`<td class="n"><b>${t.c?fmtN(t.t/t.c*100)+'%':'-'}</b><small>${fmtN(t.t,0)} / ${fmtN(t.c,0)}</small></td>`).join('')}<td></td><td></td></tr></tbody></table></div>`;
+  el.innerHTML=h+capUnmapped(C)+capResList();capPanel();capOverview()}
+function capUnmapped(C){const lab=Object.fromEntries((D.wcs||[]).map(c=>[c[0],c[1]||c[0]]));const u=Object.entries(C.un).filter(([c,v])=>v>0.05).sort((a,b)=>b[1]-a[1]);
+  return u.length?`<p class="note cpwarn">Not counted: ${u.map(([c,v])=>`<b>${esc(lab[c]||c)}</b> ${esc(c)} (${fmtN(v,1)} h)`).join(', ')} - these ${FAM[CSHOP][0]} work centres aren't in a process yet. Add them to one under ⚙ Settings.</p>`:''}
+function capResList(){const S=CAP.store,rs=S.reservations.filter(r=>r.shop===CSHOP).sort((a,b)=>a.week<b.week?-1:1),pn=Object.fromEntries(S.processes.map(p=>[p.id,p.name]));
+  return `<h3 style="margin:16px 0 6px">Pencilled in (${rs.length})</h3>`+(rs.length?`<div class="tbl"><table><thead><tr><th>Week</th><th>Job</th><th>Customer</th><th>Hours</th><th class="n">Total</th><th>Note</th><th>Pencilled in by</th>${onPortal?'<th></th>':''}</tr></thead><tbody>`+
+    rs.map(r=>`<tr><td>w/c ${dd(r.week)}</td><td><b>${esc(r.job)}</b></td><td>${esc(r.customer)}</td><td class="wrap">${Object.entries(r.hours).map(([p,h])=>`${esc(pn[p]||p)} ${fmtN(h,1)}`).join(' · ')}</td><td class="n">${fmtN(Object.values(r.hours).reduce((a,b)=>a+b,0),1)}</td><td class="wrap">${esc(r.note)}</td><td>${esc(r.by)} <span class="muted">${dd(r.at)}</span></td>${onPortal?`<td><button class="cpun" data-id="${esc(r.id)}" title="Take it off - the order came in (its works order now carries the hours), or the job isn't happening">Remove</button></td>`:''}</tr>`).join('')+'</tbody></table></div>':
+    '<p class="muted">Nothing pencilled in for '+FAM[CSHOP][0]+'. Use ＋ Pencil in a job for work that\'s coming but has no works order yet.</p>')}
+function capPanel(){const el=$('#cpdet');if(!el)return;if(!CPANEL||!CAP||!D){el.classList.add('hide');return}el.classList.remove('hide');
+  const S=CAP.store,C=capCalc(CSHOP),weeks=C.weeks,ed=onPortal;
+  if(CPANEL==='cell'&&CSEL){const P=C.R[CSEL.p];if(!P){CPANEL='';el.classList.add('hide');return}const x=P.w[CSEL.i],p=P.p;
+    el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:0"><h2 style="margin:0">${esc(p.name)} · w/c ${dd(x.k)}</h2><a class="lk cpx">Close</a></div>
+    <div class="grid2" style="margin:10px 0 0"><div><h3 style="margin:0 0 6px">Hours available: ${fmtN(x.cap,1)} h</h3><ul class="cpbuild">
+      <li>Standard week <b>${fmtN(p.std,1)} h</b>${p.pct<100?` × <b>${fmtN(p.pct)}%</b> (contingency)`:''}${x.open!==100?` × <b>${fmtN(x.open)}%</b> open (${esc(x.sw.note||'whole shop')} - ${esc(x.sw.by)})`:''} = ${fmtN(x.base,1)} h</li>
+      ${x.aj?`<li>This week ${x.adj>0?'+':''}<b>${fmtN(x.adj,1)} h</b>: ${esc(x.aj.note||'no reason given')} <span class="muted">(${esc(x.aj.by)}, ${dd(x.aj.at)})</span></li>`:''}
+      ${x.cin?`<li>Not done the week before (carried in): <b>${fmtN(x.cin,1)} h</b></li>`:''}<li>To do this week: <b>${fmtN(x.load,1)} h</b> from Sage X3${x.pen?` + <b>${fmtN(x.pen,1)} h</b> pencilled in`:''} = <span class="st ${usedCls(x.used)}">${pctTxt(x.used)}</span>${x.carry?` · <b>${fmtN(x.carry,1)} h</b> carried into next week`:''}</li></ul>
+      ${ed?`<div class="cpform"><b>Change ${esc(p.name)} this week</b> <span class="muted">(holiday, sickness, breakdown: minus; overtime: plus)</span><br>
+        <input id="cpadjh" type="number" step="0.5" value="${x.adj||''}" placeholder="e.g. -37.5" style="width:110px"> h <input id="cpadjn" maxlength="200" value="${esc(x.aj?x.aj.note:'')}" placeholder="Reason, e.g. 1 on holiday" style="width:260px"> <button class="y" id="cpadjs">Save</button>${x.aj?' <button id="cpadjc">Clear</button>':''}</div>
+      <div class="cpform"><b>Whole ${FAM[CSHOP][0]} shop this week</b> <span class="muted">(bank holiday, shutdown: % open)</span><br>
+        <input id="cpswp" type="number" step="5" min="0" max="200" value="${x.open}" style="width:90px"> % <input id="cpswn" maxlength="200" value="${esc(x.sw?x.sw.note:'')}" placeholder="Reason, e.g. Christmas shutdown" style="width:260px"> <button class="y" id="cpsws">Save</button></div>`:''}</div>
+    <div><h3 style="margin:0 0 6px">Works orders in this week (${x.wos.length})</h3>${x.wos.length?`<div class="tbl" style="max-height:340px"><table><thead><tr><th>WO</th><th>Part</th><th>Due</th><th>SO</th><th class="n">Hours</th></tr></thead><tbody>${x.wos.sort((a,b)=>b[1]-a[1]).slice(0,300).map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[2])}</td><td>${dd(r[3])}</td><td>${esc(r[4])}</td><td class="n">${fmtN(r[1],1)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">None.</p>'}
+      ${x.res.length?`<h3 style="margin:10px 0 6px">Pencilled in</h3><ul>${x.res.map(([r,h])=>`<li><b>${esc(r.job)}</b> ${esc(r.customer)} - ${fmtN(h,1)} h <span class="muted">(${esc(r.by)})</span></li>`).join('')}</ul>`:''}
+      <p class="muted" style="font-size:12px">${p.due?'This process counts a works order\'s hours in the week it\'s due.':'This process counts a works order\'s hours in the week before it\'s due (Rachael: by the week the job is due these processes should be done).'} Overdue works orders count in this week.</p></div></div>`;return}
+  if(CPANEL==='res'){const procs=S.processes.filter(p=>p.shop===CSHOP);
+    el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:0"><h2 style="margin:0">＋ Pencil in a ${FAM[CSHOP][0]} job</h2><a class="lk cpx">Close</a></div>
+    <p class="note">For work that's coming but has no works order in Sage X3 yet. It shows hatched on the charts, so everyone can see it. Remove it when the order comes in - its works order then carries the real hours. Nothing goes to Sage X3.</p>
+    <div class="bar"><input id="cprj" maxlength="80" placeholder="Job, e.g. quote 1234 - 40 gondola ends" style="width:320px"><input id="cprc" maxlength="60" placeholder="Customer" style="width:200px">
+      <label>Week <select id="cprw">${weeks.map((k,i)=>`<option value="${k}" ${i===1?'selected':''}>w/c ${dd(k)}</option>`).join('')}</select></label><input id="cprn" maxlength="300" placeholder="Note (optional)" style="width:260px"></div>
+    <div class="cpgrid2">${procs.map(p=>`<label>${esc(p.name)}<input class="cprh" data-p="${esc(p.id)}" type="number" min="0" step="0.5" placeholder="hours"></label>`).join('')}</div>
+    <p class="note">Hours go in the week you choose, for every process - pick the week the work will be done.</p><button class="y" id="cprs">Pencil it in</button>`;return}
+  if(CPANEL==='set'){const procs=S.processes.filter(p=>p.shop===CSHOP);
+    el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:0"><h2 style="margin:0">⚙ ${FAM[CSHOP][0]} capacity settings</h2><a class="lk cpx">Close</a></div>
+    <p class="note">Standard week = the hours the people on the process work (plus regular overtime, less the prototype allowance). Loaded to = the % of it you plan to fill (85% contingency on Bench, Weld, ManM &amp; Dress). Week-by-week changes (holidays, sickness, breakdowns) are made by clicking a week in the table. Work centres are Sage X3's codes, comma-separated; a work centre can only be in one process.</p>
+    <div class="tbl"><table><thead><tr><th>Process</th><th>Sage X3 work centres</th><th class="n">Standard h/wk</th><th class="n">Core h/wk</th><th class="n">Loaded to %</th><th>Hours in the week due</th><th>Changed</th>${ed?'<th></th>':''}</tr></thead><tbody>`+
+    procs.map(p=>`<tr data-p="${esc(p.id)}"><td><input class="cps-name" value="${esc(p.name)}" maxlength="40" style="width:150px"${ed?'':' disabled'}></td><td><input class="cps-wcs" value="${esc((p.wcs||[]).join(', '))}" style="width:180px"${ed?'':' disabled'}></td>
+      <td class="n"><input class="cps-std" type="number" step="0.5" min="0" value="${p.std}" style="width:90px"${ed?'':' disabled'}></td><td class="n"><input class="cps-core" type="number" step="0.5" min="0" value="${p.core}" style="width:90px"${ed?'':' disabled'}></td>
+      <td class="n"><input class="cps-pct" type="number" step="1" min="1" max="100" value="${p.pct}" style="width:70px"${ed?'':' disabled'}></td><td><label><input class="cps-due" type="checkbox" ${p.due?'checked':''}${ed?'':' disabled'}> due week</label></td>
+      <td class="muted">${p.by?esc(p.by)+' '+dd(p.at):'from the spreadsheet'}</td>${ed?'<td><button class="cps-save">Save</button></td>':''}</tr>`).join('')+
+    (ed?`<tr data-p="" class="cpsnew"><td><input class="cps-name" placeholder="New process" maxlength="40" style="width:150px"></td><td><input class="cps-wcs" placeholder="e.g. MLAB003" style="width:180px"></td><td class="n"><input class="cps-std" type="number" step="0.5" min="0" style="width:90px"></td><td class="n"><input class="cps-core" type="number" step="0.5" min="0" style="width:90px"></td><td class="n"><input class="cps-pct" type="number" value="100" min="1" max="100" style="width:70px"></td><td><label><input class="cps-due" type="checkbox"> due week</label></td><td></td><td><button class="cps-save">Add</button></td></tr>`:'')+
+    `</tbody></table></div>${capUnmapped(C)}`;return}
+  el.classList.add('hide')}
+function capOverview(){const el=$('#capov');if(!el)return;if(!CAP||!D){el.innerHTML='';return}
+  el.innerHTML=['M','J'].map(s=>{const C=capCalc(s);if(!C.procs.length)return '';const ws=C.weeks.slice(0,4);
+    return `<div class="card"><div class="bar" style="justify-content:space-between;margin:0"><h2>${FAM[s][0]} capacity · next 4 weeks</h2><a class="lk cpgo" data-s="${s}">Open Capacity →</a></div>
+    <p class="note">% of the hours available that's loaded (Sage X3 works orders + pencilled in), by process. Red is over capacity.</p>
+    <div class="tbl"><table><thead><tr><th>Process</th>${ws.map((k,i)=>`<th class="n">${i?'w/c '+dd(k).slice(0,5):'This week'}</th>`).join('')}</tr></thead><tbody>${C.procs.map(p=>`<tr><td>${esc(p.name)}</td>${C.R[p.id].w.slice(0,4).map(x=>`<td class="n"><span class="st ${usedCls(x.used)}" title="${fmtN(x.tot,1)} of ${fmtN(x.cap,1)} h">${pctTxt(x.used)}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}).join('')}
+$('#cpshop').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;CSHOP=b.dataset.s;try{localStorage.setItem('loCapShop',CSHOP)}catch(x){}CPANEL='';capView()});
+$('#capov').addEventListener('click',e=>{const a=e.target.closest('.cpgo');if(!a)return;CSHOP=a.dataset.s;go('cp');capView()});
+$('#cpres').onclick=()=>{if(!onPortal||!CAP){alert('Pencilling in is on the portal.');return}CPANEL='res';capPanel();$('#cpdet').scrollIntoView({behavior:'smooth'})};
+$('#cpset').onclick=()=>{if(!CAP)return;CPANEL='set';capPanel();$('#cpdet').scrollIntoView({behavior:'smooth'})};
+$('#cpguide').onclick=()=>window.open('/api/live-orders/capacity/guide','_blank','noopener');
+$('#cpcsv').onclick=()=>{if(!CAP||!D)return;const rows=[];['M','J','A'].forEach(s=>{const C=capCalc(s);C.procs.forEach(p=>C.R[p.id].w.forEach(x=>rows.push([FAM[s][0],p.name,x.k,Math.round(x.load*10)/10,Math.round(x.pen*10)/10,Math.round(x.cap*10)/10,x.cap?Math.round(x.used*100):'',Math.round(x.carry*10)/10])))});
+  csv(`Capacity_${today}.csv`,['Shop','Process','Week commencing','Hours to do (Sage X3)','Pencilled in','Hours available','% used','Carried over'],rows)};
+$('#v-cp').addEventListener('click',e=>{const t=e.target;
+  const c=t.closest('.cpc,.cphit');if(c){CSEL={p:c.dataset.p,i:+c.dataset.i};CPANEL='cell';capPanel();$('#cpdet').scrollIntoView({behavior:'smooth'});return}
+  if(t.closest('.cpx')){CPANEL='';capPanel();return}
+  const fail=x=>alert('Not saved: '+x.message);
+  if(t.id==='cpadjs'||t.id==='cpadjc'){const C=capCalc(CSHOP),x=C.R[CSEL.p].w[CSEL.i];const clr=t.id==='cpadjc';
+    capPost({action:'week',id:CSEL.p,week:x.k,hours:clr?0:(+$('#cpadjh').value||0),note:clr?'':$('#cpadjn').value}).catch(fail);return}
+  if(t.id==='cpsws'){const C=capCalc(CSHOP),x=C.R[CSEL.p].w[CSEL.i];capPost({action:'shopweek',shop:CSHOP,week:x.k,pct:$('#cpswp').value,note:$('#cpswn').value}).catch(fail);return}
+  if(t.id==='cprs'){const hours={};$$('.cprh').forEach(i=>{if(+i.value>0)hours[i.dataset.p]=+i.value});
+    capPost({action:'reserve',shop:CSHOP,week:$('#cprw').value,job:$('#cprj').value,customer:$('#cprc').value,note:$('#cprn').value,hours}).then(()=>{CPANEL='';capPanel()}).catch(fail);return}
+  const un=t.closest('.cpun');if(un){if(confirm('Take this pencilled-in job off?'))capPost({action:'unreserve',id:un.dataset.id}).catch(fail);return}
+  const sv=t.closest('.cps-save');if(sv){const tr=sv.closest('tr'),q=s=>tr.querySelector(s);let id=tr.dataset.p;
+    if(!id){const nm=q('.cps-name').value.trim();if(!nm){alert('Give the new process a name');return}id=CSHOP.toLowerCase()+'-'+nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)}
+    capPost({action:'process',id,shop:CSHOP,name:q('.cps-name').value,wcs:q('.cps-wcs').value,std:q('.cps-std').value||0,core:q('.cps-core').value||0,pct:q('.cps-pct').value||100,due:q('.cps-due').checked}).catch(fail)}});
 function go(v){$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));try{sessionStorage.setItem('loTab',v)}catch(e){}}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a)go(a.dataset.go)});
@@ -596,7 +736,7 @@ let ENV='mig';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;cons
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const src=new URLSearchParams(location.search).get('data')||(onPortal?U('/api/live-orders/latest'):null);
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
-function load(url,name){return fetch(url,{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}).then(d=>{cur=name||'';render(d);markCur();loadNotes()}).catch(e=>{D=null;document.body.classList.add('nodata');const none=/^404/.test(e.message);
+function load(url,name){return fetch(url,{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}).then(d=>{cur=name||'';render(d);markCur();loadNotes();loadCap()}).catch(e=>{D=null;document.body.classList.add('nodata');const none=/^404/.test(e.message);
   $('#asat').textContent=`No Live Orders data yet for ${ENVS[ENV]}`;
   $('#drop').classList.remove('hide');$('#drop').innerHTML=`<b>No Live Orders data yet for ${esc(ENVS[ENV])}</b><br><span class="muted">${none?"It hasn't been generated in this environment yet":esc(e.message)}${onPortal?' - press Regenerate':''}</span>`;showEnv()})}
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');if(!onPortal)return;
