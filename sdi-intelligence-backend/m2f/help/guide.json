@@ -7,7 +7,7 @@
       "title": "Getting in",
       "body": [
         "- On the SDI network, open the SDI Intelligence portal and choose SDI Monday2Friday, or go straight to /m2f.",
-        "- In the portal menu, Monday2Friday is moving to sit with the Sage X3 screens, as Monday2Friday CRM, and it opens inside the portal. Until then, open it from AI Services, or go straight to /m2f; that link keeps working either way.",
+        "- In the SDI Intelligence menu, Monday2Friday CRM sits directly under the Sage X3 screens and opens inside the portal. The direct link, /m2f, works too.",
         "- Opened from the office address (http://10.0.0.5:8071/m2f) it doesn't ask you to sign in. Type your name under You in Settings and data once, and every change you make is recorded under it. Microsoft sign-in for the office address is planned.",
         "- If you belong to more than one team, choose your workspace from the list at the top left. You only see the workspaces you have been given.",
         "- The As of month at the top sets \"this month\" for every screen. It starts at the current month; change it to look back or ahead."
