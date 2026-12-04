@@ -7569,4 +7569,40 @@ These are previews: products were matched by the V7 code rule, not the build's f
     5. what we need from Finance.
   - Examples use made-up codes and numbers.
   - It states plainly what's still to do: the files → Sage check for the ledger items, the decision on invoiced-ahead lines, and WIP (Jim).
+- **SENT to Charlotte** (the note and `Finance_data_migration_explained.pdf`).
+
+### 4 Dec – How the rules applied to this run (2 Dec 18:51 cut-off, loaded 3 Dec), for Charlotte's questions
+
+**Different codes, in this run:** every row changed code, from the Access account to its Sage code, through the cross-reference.
+- 3,829 SO lines: 98 Access customers → 98 Sage codes.
+- 917 PO lines: 92 suppliers.
+- 843 customer items: 79 customers.
+- 2,066 supplier items: 252 suppliers.
+- None of these open items or orders sat on a merged account: every Sage code had one Access account.
+- **Dropped at extract for want of a Sage code** (the CHECK grid):
+  - 66 SO lines and 8 PO lines;
+  - 9 customer items: the 18 Nov customers' 6 (~£87.9k) and 3 accounts opened since (~£10.7k);
+  - 34 supplier items: the 18 Nov suppliers' 27 (~£56.3k) and 7 opened since (~£1.6k).
+  - All wait for the accounts to be set up, then a top-up.
+- **Works orders carry no customer:** WOR_CUSTOMER is blank on all 686 open Access works orders. But **552 of the 686 are tied to a sales order (WOR_SALORD), and the MFG template has no field for it.** The migrated works orders are not tied to their sales orders in Sage. Prototype Orders shows them as "not tied". Raise with Acuity: carry the Access SO / line, e.g. header text or the sales-order link.
+
+**Part-delivered / part-invoiced, in this run:**
+- **SO:** the undelivered balance (ordered − delivered) of every open line (status blank, B or H): 3,829 lines, 3,649 loaded and 180 held back. A line fully delivered but not fully invoiced was not loaded, because nothing is left to deliver. Its invoice-to-come is covered only by the invoicing cut-off.
+- **Invoiced quantity was not looked at in this run.** A line invoiced ahead of delivery loaded its full undelivered balance. `access_part_invoiced_check.sql` will size this.
+- **PO:** ordered − received − rejected: 917 lines, 849 loaded and 68 held back. Received-not-invoiced is an accrual, not a ledger item, so it isn't in any file.
+- **Invoices already raised and unpaid** are in the ledgers (843 / 2,066 items), whether they cover part of an order or all of it.
+- **Works orders:** the quantity still to make (ordered − made): 686 open, 214 loaded and 472 held back. Of those 472:
+  - 406 are PHANT;
+  - 39 have nothing left to make;
+  - 14 are products not in SDI Mig;
+  - 12 have no BOM;
+  - 1 has no route.
+- 56 of the 686 are part-made. **£259,229.89 of cost is booked on the open works orders** (material £259,164.89, subcontract £65.00), and the works order file doesn't carry it. That is the WIP question for Jim.
+
+**Not moved, by design:** closed history (paid invoices, finished orders and works orders) stays in Access; only open items move.
+
+**Not moved in this run:**
+- opening stock (8,363 lots, £4,614,649.59, waiting on Acuity's answers);
+- the trial balance;
+- the items and lines above (no Sage account, or held back with a reason).
 
