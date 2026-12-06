@@ -35,7 +35,8 @@ open item is listed here until it's done; tick it off in the running log when it
 
 **To run (the laptop chat's deploy, checked 6 Dec 15:30):**
 - ~~Steps 3, 5 preview, 4, 5 `-Apply` and 6~~ **done 6 Dec:** the server runs `edcac3f9`; the guard is gone; the restart took in the 12:54 Daily Sales passcode.
-- Still to do: confirm the guard is gone **in the server window** (the check was run on the laptop); step 7 (check every screen, and both passcodes).
+- ~~Confirm the guard is gone in the server window~~ **done 6 Dec:** the check printed nothing.
+- Still to do: step 7 (check every screen, and both passcodes).
 - Step 8 (push to jbgray1874, which is **public**): only once the laptop chat confirms its new commits hold no customer or contact names, account data or secrets; otherwise after the repo is made private.
 - Step 9 (Kayleigh's code by email): on hold. Codes go by phone; the reset PINs aren't built.
 - **From then on:** Sage X3 portal changes reach the server only through the laptop's deploy. Before every `-Apply`, the laptop merges jbgray1874 `main-2026` and checks it's in. Never run the installer's `--apply` or `add_m2f_to_portal.py` on the server again; the passcode commands are still fine (they only write `.env`).
@@ -8304,3 +8305,4 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - step 7;
   - step 8 waits for the laptop chat's answer on the public repo;
   - step 9 on hold.
+- **Guard check in the server window:** `Get-ScheduledTask -TaskName "SDI X3 screens guard"` printed nothing, so the guard is gone. Next: step 7.
