@@ -8065,3 +8065,6 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - `--revenue-passcode` / `--finance-passcode` still work, because they only write `.env`;
   - the engines stay in `C:\SDI_X3\repo` (pull + robocopy);
   - this branch, which still tracks the old `.env`, is never merged into the laptop's branch.
+- **12:49:** a fresh Regional Revenue passcode was made (not pasted). It was made after the 12:45 restart, so it needs one more restart; until then the earlier, pasted passcode is the one in use.
+- **James: "can we do for the sales one also?"** Daily Sales gets a new Finance passcode with `--finance-passcode`, then one restart for both. Selina and Charlotte need the new Daily Sales passcode in person; the old one, and Edge's saved copy of it, stop working.
+- **Marc's reply to James Ryan** (product / customer / transaction attributes) is reflected in the build: the source is worked out per invoice line from the purchase order, because the same product can come from different places. It isn't in the board write-up yet. The order-level refinement (the line's own works order or back-to-back PO first) is still to build.
