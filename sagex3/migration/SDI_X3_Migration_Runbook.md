@@ -7956,3 +7956,28 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
 **Security (found from the handover's note):** this branch has tracked `sdi-intelligence-backend/.env` since the 16 Jul snapshot (`7cad3637`).
 - It holds what look like a real database password (`SDI_DB_PASSWORD`) and a BrightHR client secret (`BH_CLIENT_SECRET`). Values not opened here.
 - To decide (James): rotate both, then untrack the file (`git rm --cached` + `.gitignore`). Untracking alone leaves them in the history.
+
+### 6 Dec – who owns what from now on; Marc's view on revenue by source
+
+**James decided:**
+- Keep the two chats separate.
+- **The laptop (Monday2Friday) chat owns the server's portal folder:**
+  - it alone changes `app.py` and the portal page;
+  - it alone deploys (`push-to-server.ps1`);
+  - it does the merge in `MONDAY2FRIDAY_HANDOVER.md` §3.
+- This chat **commits Sage X3 screen changes to `main-2026`** (James: "yes, commit Sage X3 changes to main-2026 from now on").
+  - It no longer runs the installer against `app.py` or the page.
+  - The migration runbook, scripts and `tracker_items.json` stay on `claude/eloquent-babbage-o9etz3`, synced to `C:\SDI_X3\repo` as before.
+  - Once the merge is deployed, James removes the "SDI X3 screens guard" task.
+- **The repository `jbgray1874/ClaudeVision` is public.** The tracked `.env` (DB password, BrightHR client secret) has been readable since July. James to change both and make the repo private; then untrack `.env`.
+
+**Marc (Acuity) on James Ryan's question:**
+> Establish whether either of the two major attributes of a sale, customer and product, can hold an indicator without a Sage user having to enter it. The same product could be sold into more than one of these scenarios, so a customer attribute may be needed too. Failing those, an attribute of the transaction itself: project, and shipping destination.
+
+**How our build lines up with that:**
+- **Product:** the category gives made or bought.
+- **Transaction:** the source is decided per invoice line, from the purchase order before the invoice (the supplier's country), not fixed per product. So a product that changes supplier changes region from that date.
+- **Light tag:** only design work, which no attribute holds today.
+- **Refinement to offer:** where a sales order line has its own works order or back-to-back purchase order, use that order's source first. It's the "attribute of the transaction" Marc describes.
+- **Project:** could mark design work.
+- **Shipping destination:** says where it was sold to, not where it was made.
