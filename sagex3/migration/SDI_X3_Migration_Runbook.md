@@ -18,6 +18,59 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
+### 0a. Open items – don't forget (kept current; last checked 6 Dec 13:40)
+
+James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
+open item is listed here until it's done; tick it off in the running log when it is.
+
+**Emails drafted, for James to send:**
+- **Charlotte:** the screens and who shaped them, the reconciliation, and James's feedback on the team.
+  - Attach `SDI_Intelligence_built_with_the_team_for_Charlotte.pdf` (with the feedback; sent in chat, **not in git**) and `Finance_automated_reconciliation.pdf`.
+- **James Ryan:** Regional Revenue, with 10 questions. Attach `Regional_Revenue_for_the_Board.pdf` and `Regional_Revenue_how_to.pdf`. The passcode is given in person.
+- **Rachael:** the capacity charts, with 4 questions. Attach `Live_Orders_Capacity_how_to.pdf`.
+- **Simon and Dave (cc Rachael):** the PROT prototype rule. Attach `Prototype_Orders_how_to.pdf`.
+- **Dave:** the Part No. box, and which cell he meant.
+- Optional: a short reply to Marc closing off the revenue question.
+- In person: the new Daily Sales passcode to Selina (and Charlotte), after the restart; the Regional Revenue passcode to James Ryan.
+
+**To build:**
+- **SCRUM-379 (LO-13):** Live Orders takes each works order's own components and operations. Prototype works orders run on the shared STDROUTE and would show red "No BOM".
+  - First, read-only: `x3_api.py fields x3Manufacturing.workOrderOperationLine`, then `pull wo_operations --limit 3 --env uat`.
+- **SCRUM-380 (DOC-01):** step-by-step guides with screenshots for **Estimate → Sage X3** and **Tracker Sage X3**. They're the only two screens without one; each has only its in-page help.
+- **Reconciliation:**
+  - the load files → Sage X3 check for the ledger items;
+  - the online Reconciliation Sage X3 screen (a mock-up only so far).
+- `access_part_invoiced_check.sql`: run it to size the part-invoiced cases.
+- Selina's two deferred orders (10017141, 10017198).
+- Monday2Friday reset PINs: the laptop chat's job, spec sent.
+
+**Waiting on answers:**
+- **James Ryan:** the 10 Regional Revenue questions.
+- **Rachael:**
+  - the work centres per process;
+  - Joinery assembly (which week);
+  - the standard hours;
+  - WO due date or SO ship date.
+- **Dave:**
+  - the cell he meant for the part code;
+  - adding a Part No. box to the template;
+  - how multi-part estimates like DAVE4 go into Sage X3;
+  - 167 operations is over the 150-per-route limit.
+- **Acuity:**
+  - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
+  - country of origin;
+  - import logs, aged reports, TB lines and order counts (asked 4 Dec).
+- **Claire:** her six answers (asked 4 Dec).
+
+**Server and security:**
+- Restart SDIIntelligence once more, so the 12:54 Daily Sales passcode is read.
+- After the laptop chat's deploy:
+  - remove the "SDI X3 screens guard" task;
+  - don't run `--apply` again;
+  - the passcode commands are still fine.
+- Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
+
+
 **The sign-off reload into SDI Mig.**
 - **Scope (Acuity):** transactions only. Six files:
   - YA004BICY (sales ledger);
@@ -143,8 +196,8 @@ an old file. Read section 1 before every run.
 **Regional Revenue Generation Sage X3 (4 Dec, for the board; SCRUM-330 / SCRUM-378).** On the server since 4 Dec.
 - Sage X3 sales invoice lines, each given one source: tag → made (FGML / PHANT) → the country of the supplier on the latest PO before the invoice → else Unclassified (listed, never guessed). Read-only; the only thing saved is a product's tag.
 - **Passcode (6 Dec): its own**, `REVENUE_PASS_HASH`, made with `add_live_orders_to_portal.py --revenue-passcode`. The Daily Sales (Finance) passcode no longer opens it, and it doesn't open Daily Sales.
-- To deploy: PC pull + robocopy; server `add_live_orders_to_portal.py --apply` (adds the menu item under Daily Sales) and restart.
-- Waiting on James Ryan's nine answers (Hong Kong, date, year start, raw materials, UK split, other overseas, design tagging, 2026 history from Access, board passcode). Built on the suggested answers meanwhile.
+- **6 Dec:** the order's own works order or project PO is used first, then the product (after Acuity's advice). The board write-up answers Acuity's points.
+- Waiting on James Ryan's ten answers (Hong Kong, date, year start, raw materials, UK split, other overseas, design tagging, 2026 history from Access, who has the passcode, UK / export split). Built on the suggested answers meanwhile.
 
 ---
 
@@ -8138,3 +8191,17 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - The git copy keeps only factual credits, updated from James's account:
     - Dave: also Prototype Orders; suggested the BOM / route explorer;
     - Selina: the PO / SO searches, collated Customer Services' go-live questions with Acuity, bringing more of today's spreadsheets into SDI Intelligence.
+
+### 6 Dec, 13:45 – Open-items list added to section 0; Rachael's and the prototype emails re-issued; feedback restructured
+
+- **James:** "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Section **0a** now lists every open email, build, question and server step. Section 0's Regional Revenue lines are brought up to date.
+- **Rachael:** every request is built and on the server:
+  - the live order date (2 Dec);
+  - Loaded by;
+  - WO Suggestions;
+  - pencilled-in capacity;
+  - the capacity charts with Overview cards.
+  - The OS symbol is parked, as she asked. Her four questions remain. Her 4 Dec email is re-issued with a short "everything you asked for is in" list.
+- **Prototype:** the PROT rule is in, checked on the server. **Not built:** Live Orders for prototype works orders (new **SCRUM-379**). The Simon / Dave email is re-issued and says so.
+- **New: SCRUM-380:** step-by-step guides for Estimate → Sage X3 and Tracker Sage X3, the only two screens without one.
+- **Charlotte's feedback section** is restructured by person, each with the screens they helped build. It's in Charlotte's copy only, not in git.

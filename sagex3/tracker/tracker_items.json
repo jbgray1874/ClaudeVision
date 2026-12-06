@@ -3305,6 +3305,44 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-06",
    "sdi_only": false
+  },
+  {
+   "id": "SCRUM-379",
+   "ref": "LO-13",
+   "jira": "SCRUM-379",
+   "parent": "",
+   "group": "Live Orders",
+   "area": "SDI Intelligence",
+   "title": "Live Orders: use each works order's own components and operations (prototype works orders on STDROUTE)",
+   "status": "To Do",
+   "priority": "High",
+   "owner": "SDI",
+   "raised_by": "James",
+   "raised": "06.12.26",
+   "answer": "6 Dec: prototype works orders run on the shared STDROUTE, so Live Orders (which takes BOM / route from the product) would show red 'No BOM'. Fix: the works order's own components (wo_materials) and operations (wo_operations), falling back to the product's. First: x3_api.py fields x3Manufacturing.workOrderOperationLine, then a 3-row trial pull (read-only).",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-06",
+   "sdi_only": true
+  },
+  {
+   "id": "SCRUM-380",
+   "ref": "DOC-01",
+   "jira": "SCRUM-380",
+   "parent": "",
+   "group": "Reports",
+   "area": "SDI Intelligence",
+   "title": "Step-by-step user guides (with screenshots) for Estimate -> Sage X3 and Tracker Sage X3",
+   "status": "To Do",
+   "priority": "Medium",
+   "owner": "SDI",
+   "raised_by": "James",
+   "raised": "06.12.26",
+   "answer": "6 Dec: the only two Sage X3 screens without a how-to; each has only its in-page help. Same style as the others, screenshots on the test copies.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-06",
+   "sdi_only": true
   }
  ]
 }
