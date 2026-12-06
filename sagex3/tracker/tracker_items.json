@@ -3343,6 +3343,25 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-06",
    "sdi_only": true
+  },
+  {
+   "id": "SCRUM-381",
+   "ref": "",
+   "jira": "SCRUM-381",
+   "parent": "",
+   "group": "Reports",
+   "area": "SDI Intelligence",
+   "title": "Monday2Friday CRM access code made on the server only (--m2f-passcode), like Daily Sales and Regional Revenue",
+   "status": "In Progress",
+   "priority": "High",
+   "owner": "SDI",
+   "raised_by": "James",
+   "raised": "06.12.26",
+   "answer": "6 Dec (James: 'same method as for the other 2 screens we put a passcode on'): on the office link every visitor counted as an admin, so anyone with the code could change it or turn it off. Built 6 Dec: add_live_orders_to_portal.py --m2f-passcode on the server makes the code, shows it once, stores only a hash (no restart); the page can no longer change it (main-2026 40bdb74b; 227 tests pass). To go live: PC pull + robocopy, run it on the server, then the laptop merges main-2026 and deploys. Kayleigh asks James for a new code. Replaces the reset-PIN idea.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-06",
+   "sdi_only": true
   }
  ]
 }

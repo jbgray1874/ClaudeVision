@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 6 Dec 16:00)
+### 0a. Open items – don't forget (kept current; last checked 6 Dec 17:00)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -38,7 +38,7 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~Confirm the guard is gone in the server window~~ **done 6 Dec:** the check printed nothing.
 - Still to do: step 7 (check every screen, and both passcodes).
 - Step 8 (push to jbgray1874, which is **public**): only once the laptop chat confirms its new commits hold no customer or contact names, account data or secrets; otherwise after the repo is made private.
-- Step 9 (Kayleigh's code by email): on hold. Codes go by phone; the reset PINs aren't built.
+- Step 9 (Kayleigh's code by email): replaced. The Monday2Friday code is now made on the server (SCRUM-381, below) and given in person or by phone; Kayleigh's email goes without it.
 - **From then on:** Sage X3 portal changes reach the server only through the laptop's deploy. Before every `-Apply`, the laptop merges jbgray1874 `main-2026` and checks it's in. Never run the installer's `--apply` or `add_m2f_to_portal.py` on the server again; the passcode commands are still fine (they only write `.env`).
 
 **To build:**
@@ -51,7 +51,10 @@ open item is listed here until it's done; tick it off in the running log when it
   - the online Reconciliation Sage X3 screen (a mock-up only so far).
 - `access_part_invoiced_check.sql`: run it to size the part-invoiced cases.
 - Selina's two deferred orders (10017141, 10017198).
-- Monday2Friday reset PINs: the laptop chat's job, spec sent.
+- ~~Monday2Friday reset PINs~~ **replaced 6 Dec (SCRUM-381)**, James: "same method as for the other 2 screens we put a passcode on".
+  - Built: `add_live_orders_to_portal.py --m2f-passcode` makes the Monday2Friday code on the server, shows it once and stores only a hash; the page can no longer change it (`main-2026` 40bdb74b).
+  - To go live: PC pull and robocopy; run `--m2f-passcode` on the server (no restart); give it to Kayleigh in person or by phone; then the laptop merges jbgray1874 `main-2026`, deploys, and the server restarts.
+  - Kayleigh can't make a new code herself: she asks James.
 
 **Waiting on answers:**
 - **James Ryan:** the 10 Regional Revenue questions.
@@ -8306,3 +8309,26 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - step 8 waits for the laptop chat's answer on the public repo;
   - step 9 on hold.
 - **Guard check in the server window:** `Get-ScheduledTask -TaskName "SDI X3 screens guard"` printed nothing, so the guard is gone. Next: step 7.
+
+### 6 Dec, 17:00 – Monday2Friday's access code made on the server, like the other two passcodes (SCRUM-381)
+
+- **James:** "the passcode still isn't there.. kayleigh and i need that .. can you do this here?" then "same method as for the other 2 screens we put a passcode on".
+- **The problem with the old way:** Monday2Friday's code was made in its own Settings. On the office link nobody signs in, so every visitor counted as an admin: anyone who had the code could change it or turn it off.
+- **Built:**
+  - `add_live_orders_to_portal.py --m2f-passcode` (this branch), run on the server.
+    - It makes up a code in the same three-words-and-a-number style, shows it once, and writes only a salted hash, in Monday2Friday's own format, to `_access.json` in its data folder.
+    - The data folder is found the way the portal finds it (`M2F_DATA_DIR`, else `m2f_data`). If that folder isn't there, it stops and changes nothing.
+    - Monday2Friday reads that file on every request, so no restart is needed. Running it again makes a new code, keeps a backup of the old hash, and signs everyone out.
+  - **`main-2026` 40bdb74b (Monday2Friday):**
+    - `POST /api/m2f/access` is refused for everyone, and Settings no longer shows the access-code card.
+    - The unlock box, the help, the FAQ and the architecture page say how it's done now.
+    - The tests set the code the way the server does, plus a new test that the page can never set, change or turn it off.
+- **Tests:**
+  - Portal suite: 227 passed (226 before, plus the new one).
+  - The command on a made-up server folder:
+    - the printed code unlocks Monday2Friday through the real routes, typed in capitals with spaces;
+    - the previous code is refused;
+    - the page's attempt to turn it off is refused;
+    - a missing data folder stops with nothing changed.
+- **Ownership:** Monday2Friday was the laptop chat's; James asked for this here. The laptop picks it up with its usual merge of jbgray1874 `main-2026` before its next deploy.
+- **Replaces** the reset-PIN spec sent to the laptop chat earlier today. Kayleigh asks James for a new code.
