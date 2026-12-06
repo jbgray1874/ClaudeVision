@@ -536,10 +536,8 @@ def _with_pass(body: dict, request: Request) -> JSONResponse:
 def access_status(request: Request, user: dict = Depends(auth.require_user)):
     a = access()
     locked = a.locked_for(user, request.cookies.get(ACCESS_COOKIE))
-    # 6 Dec (James: "same method as for the other 2 screens we put a passcode on"): the code is made on the server,
-    # never on the page, so nobody who merely has it can change it or turn it off. Settings no longer offers it.
     return {**a.info(), "applies_to_you": a.applies_to(user), "locked": locked,
-            "can_manage": False, "set_on_server": True}
+            "can_manage": not locked and _platform_admin(user)}
 
 
 @router.post("/api/m2f/unlock")
@@ -557,16 +555,20 @@ def unlock(request: Request, payload: dict = Body(...), user: dict = Depends(aut
     return _with_pass({"unlocked": True}, request)
 
 
-SET_ON_SERVER = ("The Monday2Friday passcode is made on the server, the same way as the Daily Sales and Regional "
-                 "Revenue ones (add_live_orders_to_portal.py --m2f-passcode). Ask James Gray for a new one.")
-
-
 @router.post("/api/m2f/access")
 def set_access_code(request: Request, payload: dict = Body(default={}), user: dict = Who):
-    """6 Dec: refused for everyone. On the office link nobody signs in, so every visitor counted as an admin here and
-    anyone who had the code could change it or turn it off. Only the server command sets it now (it writes the same
-    _access.json, so the lock, the 30-day pass and Lock work as before); to turn it off, delete _access.json there."""
-    raise HTTPException(status_code=403, detail=SET_ON_SERVER)
+    """Set a new access code (generated unless one is typed), or turn it off. Admins only.
+    The new code is in the reply once and never again; the caller stays unlocked."""
+    if not _platform_admin(user):
+        raise HTTPException(status_code=403, detail="Only Monday2Friday admins can change the access code.")
+    if payload.get("off") is True:
+        access().turn_off()
+        return {"configured": False}
+    try:
+        code = access().set(payload.get("code"), _by(user, payload))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return _with_pass({"configured": True, "code": code, **access().info()}, request)
 
 
 @router.get("/m2f/lock", include_in_schema=False)

@@ -7,10 +7,9 @@ Those are confidential, so once an admin sets an access code, an anonymous visit
 "Monday2Friday is private" page until they type it. The code is shared by the people who should
 have it (James, Kayleigh and whoever she passes it to).
 
-  * Made ON THE SERVER (6 Dec, the same way as the Daily Sales and Regional Revenue passcodes):
-    add_live_orders_to_portal.py --m2f-passcode makes one up and shows it ONCE; only a salted PBKDF2
-    hash is kept, in M2F_DATA_DIR/_access.json, so it takes effect at once, with no restart and
-    nothing in .env. The page can no longer set, change or turn it off (m2f_routes refuses it).
+  * Set, changed or turned off in Monday2Friday's Settings by a Monday2Friday admin. A new code
+    is generated (or typed, 8+ characters) and shown ONCE; only a salted PBKDF2 hash is kept, in
+    M2F_DATA_DIR/_access.json, so it takes effect at once, with no restart and nothing in .env.
   * A browser that types it gets a signed, HttpOnly cookie for 30 days (M2F_ACCESS_DAYS). The
     signing key is derived from the stored hash, so changing the code signs everyone out.
   * Wrong codes are limited to 8 a quarter of an hour per address.
