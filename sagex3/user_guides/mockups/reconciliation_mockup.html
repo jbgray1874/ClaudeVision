@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reconciliation Sage X3 - mock-up</title>
+<!-- 6 Dec: a MOCK-UP of the planned online reconciliation screen, for Finance_automated_reconciliation (Charlotte).
+     Every code and figure is made up; the walks tie to the penny so the picture is self-consistent. Not served. -->
+<style>
+:root{--y:#F5D947;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;--line:#e3e4e0;--t:#191919;--t2:#666;--ink:#1d1e1d;
+  --g:#1e7a3a;--gbg:#e8f5ec;--a:#a06400;--abg:#fff4dc;--r:#b42318;--rbg:#fdecea}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.hw{padding:18px 26px 16px;display:flex;justify-content:space-between;gap:20px;align-items:flex-end}
+.brand{color:var(--y);font-weight:800;font-size:12px}h1{margin:2px 0 4px;font-size:27px}.sub{color:#d2d4d0;margin:0;font-size:13px}
+.mock{display:inline-block;background:var(--y);color:#1d1e1d;font-weight:800;font-size:11px;border-radius:99px;padding:2px 9px;margin-left:6px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btns span{border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;white-space:nowrap}
+.btns .on{background:var(--y);color:#1d1e1d;border-color:var(--y)}
+main{padding:18px 26px 26px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.chk .n{font-size:12px;color:var(--t2);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.chk h3{margin:3px 0 6px;font-size:16px}.chk p{margin:0;color:var(--t2);font-size:13px}
+.st{display:inline-block;font-weight:800;font-size:12px;border-radius:99px;padding:2px 10px;margin-bottom:6px}
+.st.ok{background:var(--gbg);color:var(--g)}.st.am{background:var(--abg);color:var(--a)}
+.chk.ok{border-top:4px solid var(--g)}.chk.am{border-top:4px solid var(--a)}
+.sign{margin-top:12px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px}
+.sign b{color:var(--y)}.sign .bar{flex:1;min-width:180px;height:10px;border-radius:99px;background:#444;overflow:hidden}
+.sign .bar i{display:block;height:100%;width:66.7%;background:var(--y)}
+.sign .p{border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:3px 11px;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+h2{font-size:15px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:left}
+th{background:var(--ink);color:#fff;font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:800;border-top:2px solid var(--t)}tr.zero td{color:var(--g);font-weight:800}
+.chip{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--soft)}
+.c-set{background:#eef3ff;border-color:#c9d8ff}.c-tim{background:#f1ecff;border-color:#d8cdfb}.c-cur{background:#e9f8f5;border-color:#bfe8de}
+.c-rej{background:var(--rbg);border-color:#f3c3bd;color:var(--r)}
+.ag{color:var(--g);font-weight:700}.pe{color:var(--a);font-weight:700}
+.tabs{display:flex;gap:6px;margin:14px 0 8px}.tabs span{padding:6px 12px;border-radius:99px;font-weight:700;color:var(--t2);font-size:13px}
+.tabs .on{background:var(--ink);color:#fff}
+</style></head><body>
+<header><div class="hw"><div><div class="brand">we.are.sdi · Finance · Sage X3 migration</div>
+<h1>Reconciliation Sage X3 <span class="mock">MOCK-UP · made-up figures</span></h1>
+<p class="sub">Access → load files → Sage X3 → Finance's own Access reports, to the penny. Run: rehearsal, cut-off 02/12/26 18:51 · read-only</p></div>
+<div class="btns"><span class="on">SDI Mig (test)</span><span>We are SDI (UAT)</span><span>Run: 02/12/26 ▾</span><span>📖 User guide</span><span>🏗 Architecture</span><span>⬇ Excel (audit pack)</span><span>🔒 Lock</span></div></div></header>
+<main>
+<div class="row">
+<div class="card chk ok"><div class="n">Check 1</div><span class="st ok">✓ Tied</span><h3>Access → the load files</h3>
+<p>Debtors, creditors, orders and works orders: every control total ties. 3 items held back, each with its reason.</p></div>
+<div class="card chk am"><div class="n">Check 2</div><span class="st am">1 to look at</span><h3>The load files → Sage X3</h3>
+<p>5,120 of 5,121 lines found in Sage X3 exactly as sent. 1 sales order line rejected by Sage.</p></div>
+<div class="card chk ok"><div class="n">Check 3</div><span class="st ok">✓ Tied</span><h3>Sage X3 → Finance's Access reports</h3>
+<p>Aged debtors and aged creditors walk to the penny. Every difference has a reason.</p></div>
+</div>
+<div class="sign"><span><b>Sign-off</b> · 6 of 9 differences agreed</span><span class="bar"><i></i></span>
+<span class="p">Claire Newall: pending</span><span class="p">Charlotte Blackwell: pending</span></div>
+<div class="two">
+<div class="card"><h2>Debtors: Finance's report to Sage X3</h2><table>
+<tr><th>Step</th><th class="n">Items</th><th class="n">£</th></tr>
+<tr><td>Access aged debtors (Finance's report)</td><td class="n">812</td><td class="n">1,250,000.00</td></tr>
+<tr><td><span class="chip c-set">Not yet set up in Sage</span> held back</td><td class="n">2</td><td class="n">−12,400.00</td></tr>
+<tr><td><span class="chip c-tim">Timing</span> paid since the cut-off</td><td class="n">4</td><td class="n">−3,210.50</td></tr>
+<tr class="tot"><td>Sage X3 aged balance</td><td class="n">806</td><td class="n">1,234,389.50</td></tr>
+<tr class="zero"><td>Left to explain</td><td class="n">0</td><td class="n">0.00 ✓</td></tr></table></div>
+<div class="card"><h2>Creditors: Finance's report to Sage X3</h2><table>
+<tr><th>Step</th><th class="n">Items</th><th class="n">£</th></tr>
+<tr><td>Access aged creditors (Finance's report)</td><td class="n">1,954</td><td class="n">640,000.00</td></tr>
+<tr><td><span class="chip c-set">Not yet set up in Sage</span> held back</td><td class="n">1</td><td class="n">−2,150.00</td></tr>
+<tr><td><span class="chip c-cur">Currency</span> Sage's rate on a EUR item</td><td class="n">1</td><td class="n">−0.42</td></tr>
+<tr class="tot"><td>Sage X3 aged balance</td><td class="n">1,953</td><td class="n">637,849.58</td></tr>
+<tr class="zero"><td>Left to explain</td><td class="n">0</td><td class="n">0.00 ✓</td></tr></table></div>
+</div>
+<div class="tabs"><span class="on">Differences (9)</span><span>By account</span><span>Held back (3)</span><span>Orders &amp; works orders</span><span>Runs</span></div>
+<div class="card"><table>
+<tr><th>Account</th><th>Item</th><th class="n">Access £</th><th class="n">Sage X3 £</th><th class="n">Difference £</th><th>Reason</th><th>Agreed</th></tr>
+<tr><td>C0104</td><td>Invoice 900123</td><td class="n">8,200.00</td><td class="n">–</td><td class="n">−8,200.00</td><td><span class="chip c-set">Not yet set up in Sage</span></td><td class="ag">✓ Agreed 05/12</td></tr>
+<tr><td>C0104</td><td>Invoice 900131</td><td class="n">4,200.00</td><td class="n">–</td><td class="n">−4,200.00</td><td><span class="chip c-set">Not yet set up in Sage</span></td><td class="ag">✓ Agreed 05/12</td></tr>
+<tr><td>C0217</td><td>Invoice 900088</td><td class="n">1,200.00</td><td class="n">–</td><td class="n">−1,200.00</td><td><span class="chip c-tim">Timing: paid 03/12</span></td><td class="ag">✓ Agreed 05/12</td></tr>
+<tr><td>C0305</td><td>Invoice 900102</td><td class="n">980.50</td><td class="n">–</td><td class="n">−980.50</td><td><span class="chip c-tim">Timing: paid 03/12</span></td><td class="ag">✓ Agreed 05/12</td></tr>
+<tr><td>C0311</td><td>Invoice 900117</td><td class="n">630.00</td><td class="n">–</td><td class="n">−630.00</td><td><span class="chip c-tim">Timing: paid 04/12</span></td><td class="ag">✓ Agreed 05/12</td></tr>
+<tr><td>C0412</td><td>Invoice 900121</td><td class="n">400.00</td><td class="n">–</td><td class="n">−400.00</td><td><span class="chip c-tim">Timing: paid 04/12</span></td><td class="ag">✓ Agreed 05/12</td></tr>
+<tr><td>S0033</td><td>Invoice P-55120</td><td class="n">2,150.00</td><td class="n">–</td><td class="n">−2,150.00</td><td><span class="chip c-set">Not yet set up in Sage</span></td><td class="pe">Pending</td></tr>
+<tr><td>S0078</td><td>Invoice P-55187 (EUR)</td><td class="n">1,312.60</td><td class="n">1,312.18</td><td class="n">−0.42</td><td><span class="chip c-cur">Currency: Sage's rate</span></td><td class="pe">Pending</td></tr>
+<tr><td>C0220</td><td>Sales order 1007731, line 2</td><td class="n">2,450.00</td><td class="n">–</td><td class="n">–</td><td><span class="chip c-rej">Rejected by Sage</span></td><td class="pe">Pending</td></tr>
+</table></div>
+</main></body></html>

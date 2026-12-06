@@ -8106,3 +8106,28 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - the architecture section;
   - all three PDFs;
   - the screenshots were retaken on the made-up data, with two made-up works orders.
+
+### 6 Dec, 13:45 – For Charlotte: the screens and who shaped them; the automated reconciliation (with Claire and Charlotte)
+
+- **James:** for Charlotte, a page of every SDI Intelligence app, which are relevant, and who helped with each. Also a separate document on the automated online reconciliation, with a screenshot, how it will work, and that Claire and Charlotte have been working on it. It follows the 4 Dec `Finance_data_migration_explained`.
+- **`SDI_Intelligence_built_with_the_team.html` / `.pdf`** (`make_team_overview_for_charlotte.py`), with an at-a-glance table and a card per screen: what it does, what it replaces, how they shaped it, its link and a test-data screenshot. Shaped with:
+  - Live Orders: James Ryan, Dave, Simon, Rachael;
+  - capacity: Rachael;
+  - Prototype Orders: Simon, Dave;
+  - Search: Selina, Dave;
+  - Estimate: Dave;
+  - Commercial Invoices: Lee Merrill;
+  - Daily Sales: Selina, Sue Rogers;
+  - Regional Revenue: James Ryan;
+  - Tracker: Sue, Selina;
+  - reconciliation: Claire, Charlotte.
+  - The rest of SDI Intelligence comes from the portal's own catalogue (`services.json` on `main-2026`), split into "of interest to Finance" (Data Migration, Monday2Friday, Finance Agent, Chief of Staff Agent) and the other workstreams. The pilot account's customer name is left out.
+  - Credits only state what happened: for example, the 160-figure Daily Sales check is described as a check against the spreadsheet, not as Selina's test.
+- **`Finance_automated_reconciliation.html` / `.pdf`** (`make_reconciliation_note.py`):
+  - the three checks and the scripts behind them;
+  - the eight reasons a difference can have, and the walk to the penny;
+  - the track record: 17 Nov three-way to the penny; the 2 Dec rehearsal counts;
+  - **how the online version will work**: a Reconciliation Sage X3 screen, Finance only, that runs after every load, shows the walks, lets Finance agree each difference, then Claire and Charlotte sign off, with an audit pack in Excel;
+  - what Finance needs to provide.
+  - **The screen doesn't exist yet**: its picture is a **mock-up** (`user_guides/mockups/reconciliation_mockup.html`). It's labelled so, with made-up codes and figures that tie; no names appear on the agreed rows.
+- **`SDI_Intelligence_overview`** (the 3 Dec quick guide) now has Regional Revenue and the Capacity tab.

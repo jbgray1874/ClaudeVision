@@ -17,7 +17,8 @@ SCREENS = [
      "The production board, from Sage X3's works orders: red / amber / green for every job, in weekly sections, with "
      "the hours still to do by week and shop. Its tabs include <b>WO Suggestions</b> (works orders to raise) and "
      "<b>PO Suggestions</b> (what to buy). Click a line for why it's red or amber and its full bill of materials. "
-     "Notes typed on a line are shared with everyone."),
+     "Notes typed on a line are shared with everyone. Its <b>Capacity</b> tab has Production's Metal and Joinery "
+     "capacity charts, with jobs pencilled in."),
     ("Prototype Orders Sage X3", "protoorders", "Production, Projects, Customer Services",
      "Every prototype job by its project: the open order lines, stock, works orders and purchase orders, and the "
      "project's invoices and deliveries. Each line says why it's red, amber or green, and the agreed action can be "
@@ -36,6 +37,10 @@ SCREENS = [
     ("Daily Sales Sage X3", "dailysales", "Finance only",
      "Finance's Daily Sales &amp; Invoice report, built from Sage X3: open orders, invoices, deliveries not yet "
      "invoiced, the months ahead and the order book. It opens with the Finance passcode, which is given in person."),
+    ("Regional Revenue Generation Sage X3", "regrevenue", "The board and Finance",
+     "Sage X3 revenue by where the product comes from: in-house, China, Poland, sub-con UK, design work and other "
+     "overseas, for any period, against last year, down to the invoice line. It opens with its own passcode, given "
+     "in person."),
     ("Tracker Sage X3", "tracker", "Everyone",
      "Every Sage X3 item in one list: the Jira items, Customer Services' Sage questions, the data-migration fixes and "
      "which reports are covered. Filter by group or status. Anyone can add an update: type your name at the top "
@@ -110,7 +115,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <li><b>How up to date it is:</b> each screen says which day's Sage X3 data it's showing. On Live Orders, <b>↻ Regenerate</b> reads fresh data; <b>⟳ Refresh</b> just reloads the page.</li>
 <li><b>Excel:</b> most lists have a <b>⬇ Excel</b> button that downloads exactly what you've filtered.</li>
 <li><b>Wide tables</b> have a scroll bar above as well as below. On Live Orders you can widen a column by dragging the edge of its heading.</li>
-<li><b>Daily Sales</b> is for Finance only, and opens with the Finance passcode, given in person.</li>
+<li><b>Daily Sales</b> is for Finance only and opens with the Finance passcode; <b>Regional Revenue</b> has its own passcode. Both are given in person.</li>
 </ul></section>
 
 <section class="card"><h2>Also on the menu</h2>
