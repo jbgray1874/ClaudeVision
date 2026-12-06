@@ -7981,3 +7981,14 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
 - **Refinement to offer:** where a sales order line has its own works order or back-to-back purchase order, use that order's source first. It's the "attribute of the transaction" Marc describes.
 - **Project:** could mark design work.
 - **Shipping destination:** says where it was sold to, not where it was made.
+
+### 6 Dec – Monday2Friday access code: only James and Kayleigh can change it; prototype (PROT) email
+
+- **James wants:** "the unique password that Kayleigh and I can share and she can share with who she likes ... but only she and I can reset it."
+  - Today `POST /api/m2f/access` lets any unlocked visitor change the code: nobody signs in on the office link, so everyone counts as an admin.
+  - The spec for the laptop (Monday2Friday) chat, which owns that code:
+    - keep the one shared access code;
+    - changing or turning it off needs a **personal reset PIN** (James's or Kayleigh's), stored hashed and set on the server;
+    - every change is logged with who and when.
+  - Sent to that chat, not built here, per the 6 Dec ownership rule.
+- **Prototype rule (PROT) email** drafted for Simon and Dave (cc Rachael), with `Prototype_Orders_how_to.pdf`. It settles REP-14 unless Simon wants more.
