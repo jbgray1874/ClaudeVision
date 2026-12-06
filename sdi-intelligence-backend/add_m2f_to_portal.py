@@ -44,7 +44,7 @@ NAV = ('<a data-view="m2f"><svg class="ic" viewBox="0 0 24 24" fill="none" strok
        '<line x1="3" y1="13" x2="21" y2="13"/></svg>Monday2Friday CRM</a>')
 SECTION = ('    <section class="view" id="m2f" style="max-width:none">\n'
            '      <iframe id="m2f-frame" title="Monday2Friday CRM" src="/m2f" loading="lazy" '
-           'style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:#0d0d0f"></iframe>\n'
+           'style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:var(--bg)"></iframe>\n'
            '    </section>\n')
 TRACKER = '<a data-view="tracker">'
 SECTION_ANCHOR = '    <section class="view" id="aisvc">'

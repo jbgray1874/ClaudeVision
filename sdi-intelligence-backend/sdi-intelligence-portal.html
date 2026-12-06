@@ -884,7 +884,7 @@
       <iframe id="rr-frame" title="Regional Revenue Generation" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
     </section>
     <section class="view" id="m2f" style="max-width:none">
-      <iframe id="m2f-frame" title="Monday2Friday CRM" src="/m2f" loading="lazy" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:#0d0d0f"></iframe>
+      <iframe id="m2f-frame" title="Monday2Friday CRM" src="/m2f" loading="lazy" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:var(--bg)"></iframe>
     </section>
     <section class="view" id="aisvc">
       <div class="pagehead"><div class="kicker">Capabilities</div><h1>AI Services</h1>
@@ -4586,7 +4586,7 @@
   // and, for any figure, the Finance passcode typed on the page itself
   (function(){const f=document.getElementById("rr-frame");if(f)f.src="/api/live-orders/revenue/page#key="+encodeURIComponent(API_KEY||"");})();
   // SDI_X3_GUARD (4 Dec): a Sage X3 screen whose endpoints are missing from app.py says so in words
-  setTimeout(function(){["lo-frame","pt-frame","xs-frame","est-frame","ci-frame","ds-frame","rr-frame","tr-frame","rp-frame"].forEach(function(id){var f=document.getElementById(id);if(!f||!f.src)return;fetch(f.src.split("#")[0],{method:"HEAD",cache:"no-store"}).then(function(r){if(r.status!==404)return;f.srcdoc='<div style="font:15px/1.6 Segoe UI,Arial,sans-serif;margin:24px;padding:20px 22px;border-radius:12px;background:#fff7d6;color:#3a2f12;border:1px solid #e8c95a"><b>This Sage X3 screen is not switched on on the server.</b><br>The portal was updated without its Sage X3 lines, so the screen has nothing to talk to. Nothing is lost.<br><br><b>To fix (server window):</b> run add_live_orders_to_portal.py --apply, then Restart-Service SDIIntelligence -Force. Or tell James Gray.</div>';}).catch(function(){});});},0);
+  setTimeout(function(){["lo-frame","pt-frame","xs-frame","est-frame","ci-frame","ds-frame","rr-frame","tr-frame","rp-frame"].forEach(function(id){var f=document.getElementById(id);if(!f||!f.src)return;fetch(f.src.split("#")[0],{method:"HEAD",cache:"no-store"}).then(function(r){if(r.status!==404)return;var cs=getComputedStyle(document.documentElement),tk=function(n){return cs.getPropertyValue(n).trim();};f.srcdoc='<body style="margin:0;background:'+tk('--bg')+'"><div style="font:15px/1.6 Segoe UI,Arial,sans-serif;margin:24px;padding:20px 22px;border-radius:12px;background:'+tk('--surface')+';color:'+tk('--ink')+';border:1px solid '+tk('--warn')+'"><b>This Sage X3 screen is not switched on on the server.</b><br>Its part of the portal did not load, so the screen has nothing to talk to. Nothing is lost.<br><br><b>Tell James Gray.</b> The service log says why, on a line starting [Sage X3]. Do not run the Sage X3 installer: since 6 Dec 2026 the screens come with the portal deploy.</div></body>';}).catch(function(){});});},0);
   function _hdr(){ return API_KEY ? {"X-SDI-Key": API_KEY} : {}; }
   async function _get(p){ const r=await fetch(API_BASE+p,{headers:_hdr()}); if(!r.ok) throw new Error(r.status+" "+(await r.text()).slice(0,160)); return r.json(); }
   // Load the shared catalogue, then render and route any deep-link hash.
