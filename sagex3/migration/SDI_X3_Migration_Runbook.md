@@ -8050,3 +8050,18 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - Dave adds a **Part No.** box to the estimating template, for example C2 with the value in D2 (row 2 is empty), and confirms that's the cell he meant;
   - ask Acuity to add the two SDI fields to ZSDIITM.
 - `est_x3_page.html` is also committed to `main-2026` (`sdi-intelligence-backend/`), so a portal deploy carries the same page.
+
+### 6 Dec, 12:45 – Regional Revenue passcode made on the server; main-2026 holds every Sage X3 server file
+
+- **Server:** `--revenue-passcode` ran at 12:42, with a backup of `.env`. `--apply` found nothing to do: the guard had already copied the new code after the robocopy.
+  - The passcode was pasted into the chat, so James makes a new one (run it again, not pasted) and restarts the service. That restart is also what makes the portal read the hash.
+- **`main-2026` at 2e9d98a4:** all 13 files the installer puts on the server match this branch, file by file:
+  - the five route modules, `guide_ask.py`, `tracker_export.py`, `system_architecture.html`;
+  - the five pages.
+- **The laptop chat's merge must include 2e9d98a4 before it deploys.** Its check compares against the `main-2026` it fetched earlier. A merge from before 11:45 would put back the old Regional Revenue code (Finance passcode), with the guard already gone.
+- **After that deploy:**
+  - only `main-2026` reaches the portal folder (`push-to-server.ps1`, which refuses a tracked `.env`);
+  - `--apply` is not run again;
+  - `--revenue-passcode` / `--finance-passcode` still work, because they only write `.env`;
+  - the engines stay in `C:\SDI_X3\repo` (pull + robocopy);
+  - this branch, which still tracks the old `.env`, is never merged into the laptop's branch.
