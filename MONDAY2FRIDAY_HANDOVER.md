@@ -1,7 +1,11 @@
 # Monday2Friday handover, and merging it with the Sage X3 work
 
 4 December 2026. For JG, and for the session that brings the Monday2Friday work and the Sage X3
-work together. Read §1 to §3 before changing `app.py`, `sdi-intelligence-portal.html` or anything
+work together.
+
+> **Status, 6 Dec 2026:** §3 steps 2 and 3 are done on `main-2026` (the Sage X3 session agreed, and wrote the
+> `app.py` block, `2c3fd0be`). Git now holds the Sage X3 screens and Monday2Friday CRM. Step 4, the deploy, is JG's;
+> the rules from here are in `CLAUDE.md` and `SDI_Intelligence_HANDOFF_STATE_2.md`. Read §1 to §3 before changing `app.py`, `sdi-intelligence-portal.html` or anything
 on the server.
 
 ---
@@ -297,10 +301,8 @@ Any order or project number typed into Monday2Friday before then needs mapping t
    commit to check, and never ask for a rerun until the laptop prints "fixes in".
 2. **Never touch `.env`** on the server or in git. The monday key and any other key are typed by JG
    on the server. Never ask for a key in chat.
-3. Until §3 is done:
-   - every deploy that copies `app.py` ends with the Sage X3 installer `--apply`, then
-     `add_m2f_to_portal.py --apply`, then `Restart-Service SDIIntelligence -Force`;
-   - `push-to-server.ps1` prints these lines in red.
+3. Since §3 (6 Dec): never patch `app.py` or the portal page on the server, and never run the Sage X3
+   installer with `--apply` or `--heal`. Changes go in the committed files on `main-2026`.
 4. Monday2Friday's data folder is the live forecast. Never point a test at it, and never copy over
    it.
 5. JG doesn't want `.md` files as deliverables for people. This file is the exception, because it was

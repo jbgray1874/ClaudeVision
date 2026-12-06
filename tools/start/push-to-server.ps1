@@ -99,8 +99,8 @@ param(
     # because "copy the whole repo" is how a build box becomes a mystery.
     [switch]$All,
 
-    # The server's portal page carries the Sage X3 menu, added there by the Sage X3 installer
-    # and held in no branch here. It is left alone unless this is given (see below).
+    # A server portal page with the Sage X3 menu is left alone when this checkout's page
+    # lacks it (a checkout from before 6 Dec 2026), unless this is given (see below).
     [switch]$ReplacePortalPage
 )
 
@@ -176,11 +176,10 @@ foreach ($rel in $considered) {
 # add_live_orders_to_portal.py (branch claude/eloquent-babbage-o9etz3, run on the server from
 # C:\SDI_X3\repo) patches the server's own sdi-intelligence-portal.html with the Sage X3 menu:
 # Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> Sage X3, Commercial Invoices,
-# Daily Sales and Tracker. No branch here holds those lines, so copying the page over it took
-# them off the menu on 1 Dec and again between 2 and 4 Dec. The Sage X3 side asked (4 Dec) for
-# the page to be left out of deploys. So when the server's page has that menu and this
-# checkout's doesn't, it is held back unless -ReplacePortalPage is given, and then the
-# installer has to be run on the server straight after.
+# Daily Sales and Tracker. Until 6 Dec 2026 no branch here held those lines, so copying the page
+# over it took them off the menu on 1 Dec and again between 2 and 4 Dec. From 6 Dec the committed
+# page carries them, so this only fires for an older checkout: when the server's page has that
+# menu and this checkout's doesn't, it is held back unless -ReplacePortalPage is given.
 $x3Menu = 'data-view="(protoorders|x3search|comminv|dailysales|tracker)"'
 $heldBack = @()
 $page = $changed | Where-Object { $_.Rel -eq "sdi-intelligence-backend/sdi-intelligence-portal.html" -and -not $_.New }
@@ -218,17 +217,35 @@ foreach ($c in $changed) {
 }
 Write-Host ""
 
-# THE SAGE X3 SCREENS LIVE ONLY ON THE SERVER, SO THIS COPY REMOVES THEM.
+# THE SAGE X3 SCREENS ARE IN THIS CHECKOUT FROM 6 DEC 2026 (MONDAY2FRIDAY_HANDOVER.md, step 3).
 #
-# Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> X3, Commercial Invoices,
-# Daily Sales and Tracker are added to the server's own app.py and portal page by the Sage X3
-# installer (add_live_orders_to_portal.py, branch claude/eloquent-babbage-o9etz3, run on the
-# server from C:\SDI_X3\repo). No branch of this repository holds those lines. The portal page
-# is held back above; app.py is still copied, because new features arrive in it, and copying
-# it unmounts the Daily Sales, Tracker and Commercial Invoices APIs until the installer runs.
-# The command is the Sage X3 side's own (4 Dec), and it is said every time.
+# app.py mounts them (its guarded Sage X3 block), their route modules and pages sit beside it,
+# and the portal page carries their menu with Monday2Friday CRM underneath. So a deploy keeps
+# them, and nothing has to be run on the server afterwards. The Sage X3 installer must NOT be
+# run with --apply any more: it copies C:\SDI_X3\repo's route files over these when they differ.
+#
+# A checkout from before that merge doesn't have them, and copying its app.py or page takes the
+# Sage X3 screens off the server until the installer runs. That case still gets the red steps.
+$appSrc = Join-Path $root "sdi-intelligence-backend\app.py"
+$pageSrc = Join-Path $root "sdi-intelligence-backend\sdi-intelligence-portal.html"
+$x3InCheckout = $false
+if ((Test-Path -LiteralPath $appSrc) -and (Test-Path -LiteralPath $pageSrc) -and
+    (Test-Path -LiteralPath (Join-Path $root "sdi-intelligence-backend\live_orders_routes.py"))) {
+    $pageText = Get-Content -LiteralPath $pageSrc -Raw -Encoding UTF8
+    $x3InCheckout = ((Get-Content -LiteralPath $appSrc -Raw -Encoding UTF8) -match 'live_orders_routes') -and
+                    ($pageText -match $x3Menu) -and ($pageText -match 'data-view="m2f"')
+}
 function Show-X3Warning([object[]]$Hits, [bool]$Applied) {
     if (-not $Hits) { return }
+    if ($x3InCheckout) {
+        Write-Host "  SAGE X3 SCREENS: this checkout carries them (app.py, their modules and the menu, with" -ForegroundColor Green
+        Write-Host "  Monday2Friday CRM), so the deploy keeps them. Nothing to run on the server for them." -ForegroundColor Green
+        Write-Host "  Do NOT run the Sage X3 installer with --apply: it would copy C:\SDI_X3\repo's route" -ForegroundColor Green
+        Write-Host "  files over these." -ForegroundColor Green
+        Write-Host ""
+        return
+    }
+    Write-Host "  This checkout is from before the Sage X3 merge (6 Dec 2026): it has no Sage X3 screens." -ForegroundColor Red
     $names = ($Hits | ForEach-Object { Split-Path -Leaf $_.Rel }) -join " and "
     if ($Applied) {
         Write-Host "  SAGE X3 SCREENS: $names were replaced, so the Sage X3 menu items and" -ForegroundColor Red

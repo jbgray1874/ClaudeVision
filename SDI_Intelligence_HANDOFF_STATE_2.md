@@ -203,32 +203,32 @@ whole before any of it runs, so a failed check really does stop the push and the
       }
     }
 
-**SAGE X3 SCREENS ON THE SERVER (4 Dec 2026).** Live Orders, Prototype Orders, SDI Sage X3
-Search, Estimate -> Sage X3, Commercial Invoices, Daily Sales and Tracker are added to SDI-APP01's
-own `sdi-intelligence-portal.html` (menu) and `app.py` (API mounts) by the Sage X3 installer
-(`add_live_orders_to_portal.py`, branch `claude/eloquent-babbage-o9etz3`, run on the server from
-`C:\SDI_X3\repo`). No branch here holds those lines. Copying the page over it took the menu away
-on 1 Dec and again between 2 and 4 Dec, and the Sage X3 side asked for the page to be left out
-of deploys, and for `.env` never to be touched.
+**SAGE X3 SCREENS AND MONDAY2FRIDAY CRM ARE IN GIT (6 Dec 2026; was "on the server", 4 Dec).** Until 6 Dec the
+Sage X3 menu (Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate -> Sage X3, Commercial Invoices, Daily
+Sales, Regional Revenue, Tracker), their `app.py` mounts and their route modules were added to SDI-APP01's own files
+by the Sage X3 installer and held in no branch, so every deploy, restore or other copy from git took them off
+(1 Dec, 2-4 Dec, the laptop on 6 Dec). MONDAY2FRIDAY_HANDOVER.md step 3 put them on `main-2026`:
 
-- `push-to-server.ps1` now HOLDS BACK the portal page whenever the server's copy has the Sage X3
-  menu and the laptop's doesn't, and says so. `-ReplacePortalPage` replaces it anyway.
-- `app.py` is still copied, because new features arrive in it, and copying it unmounts the Daily
-  Sales, Tracker and Commercial Invoices APIs.
-- So whenever a deploy copies `app.py`, or the page with `-ReplacePortalPage`, the instructions
-  end with the Sage X3 side's own commands, ON THE SERVER (admin PowerShell). The installer only
-  adds its lines back, backing each file up first:
+- `app.py`: the guarded Sage X3 block beside `m2f_router` (`2c3fd0be`, the Sage X3 session's); a screen whose module
+  is missing or fails to load is skipped with a note, so the portal always starts.
+- Beside it: `live_orders_routes.py`, `estimating_routes.py`, `guide_ask.py`, `daily_sales_routes.py`,
+  `tracker_routes.py`, `tracker_export.py`, `commercial_invoice_routes.py`, `system_architecture.html` and the pages
+  `live_orders_dashboard.html`, `est_x3_page.html`, `daily_sales_page.html`, `tracker_page.html`,
+  `commercial_invoice_page.html`, from `claude/eloquent-babbage-o9etz3` at `35b6261c`. The engines (Prototype
+  Orders, Search, Regional Revenue, Capacity) are still read from `C:\SDI_X3\repo` through `LIVE_ORDERS_HOME`, so
+  that folder stays on the server, and their settings stay in the server's `.env`.
+- `sdi-intelligence-portal.html`: the Sage X3 menu, sections, labels and "not switched on" script, made by running
+  the installer itself against the committed page, then Monday2Friday CRM directly under Tracker
+  (`add_m2f_to_portal.py`) and the AI Services list leaving it out.
 
-      & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sdi-intelligence-backend\add_live_orders_to_portal.py --apply
-      Restart-Service SDIIntelligence -Force
-
-Monday2Friday CRM sits directly under Tracker Sage X3 the same way: `add_m2f_to_portal.py`
-(in the backend folder, copied by the deploy) adds it to the server's page in place, backs the
-page up, and refuses until the Sage X3 menu is there. So after the Sage X3 installer, also run
-`& "C:\Program Files\Python310\python.exe" C:\ClaudeVision\sdi-intelligence-backend\add_m2f_to_portal.py --apply`
-(it does nothing if the item is still there).
-
-`push-to-server.ps1` prints these lines in red whenever they're needed.
+Rules from here: never patch `app.py` or the portal page on the server; never run `add_live_orders_to_portal.py`
+with `--apply` or `--heal` there (it copies `C:\SDI_X3\repo`'s route files over the committed ones when they
+differ); the "SDI X3 screens guard" scheduled task is removed at the deploy that brings this in. The Sage X3 session
+makes its changes to those files on `main-2026` (agreed 6 Dec); its migration runbook, scripts, engines and tracker
+list stay on `claude/eloquent-babbage-o9etz3`, synced to `C:\SDI_X3\repo` rather than the portal folder. `push-to-server.ps1` says in green that the checkout carries the
+Sage X3 screens and nothing needs running; only a checkout from before 6 Dec still gets the red restore steps
+(installer, `add_m2f_to_portal.py`, restart). `sdi-intelligence-backend/tests/test_git_holds_what_the_server_runs.py`
+fails if any of it goes missing.
 
 Do not start a job unless check-services.ps1 shows EVERY service that answers on HEAD
 (8071 included), and the job's report reads that commit on its "Engine build" line before a single

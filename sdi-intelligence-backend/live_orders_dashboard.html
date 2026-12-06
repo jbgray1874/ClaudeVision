@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Orders</title>
+<!--
+  SDI Live Orders - the portal's Live Orders page (19 Nov 2026; tabbed views 20 Nov).
+  Reads the Live Orders data contract (schema "sdi.live_orders/1") that build_live_orders.py writes. The source
+  is Sage X3 (API) - or the Access extract / screen exports before go-live; the page doesn't change.
+  Views: Overview · Live Orders · Work-centre load · Shortages · WO Suggestions · Customers · Trends · Workbooks.
+  Data: in the portal it loads /api/live-orders/latest (key after # in the address, never sent to the server);
+  standalone, choose / drop a .json, use ?data=<url>, or set window.LIVE_ORDERS_DATA.
+  Self-contained (no libraries), read-only apart from the portal's Regenerate button.
+-->
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;
+  --m:#3b6ea8;--j:#9a6a2f;--ac:#7a4fa3;--o:#8a8f8b;--grid:#ecedea;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--j:#d4a46a;--ac:#b391d6;--o:#8d928e;--grid:#2a2c2b;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--j:#d4a46a;--ac:#b391d6;--o:#8d928e;--grid:#2a2c2b;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:2400px;margin:0 auto;padding:0 18px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.brand{color:var(--y);font-weight:800;letter-spacing:.3px;font-size:13px}h1{margin:2px 0 2px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#cfd1ce;font-size:13px}.chip{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:var(--y);color:#1c1c1c;vertical-align:2px}
+.chip.old{background:#ffb35c}
+nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button.on{background:var(--ink);color:#fff}nav.tabs button:hover:not(.on){background:var(--card)}
+:root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
+main{padding:18px 0 48px}
+.view{display:none;animation:fade .25s ease}.view.on{display:block}
+/* 23 Nov: no data for this environment = no figures from the last one (James: the tiles showed SDI Mig's 892 under We are SDI) */
+body.nodata #v-ov,body.nodata #v-lo,body.nodata #v-ld,body.nodata #v-cp,body.nodata #v-sh,body.nodata #v-po,body.nodata #v-lp,body.nodata #v-ol,body.nodata #v-dc,body.nodata #v-sg,body.nodata #v-cu,body.nodata #v-tr,body.nodata #x3rep{display:none!important}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.tile b{display:block;font-size:30px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+.tile::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+.tile.r b{color:var(--r)}.tile.r::after{background:var(--r)}.tile.a b{color:var(--a)}.tile.a::after{background:var(--a)}
+.tile.g b{color:var(--g)}.tile.g::after{background:var(--g)}.tile.y::after{background:var(--y)}
+.tile.y span,.tile.y small{color:#4a4838}
+.tile small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:16px;margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2.2fr);gap:16px;margin-bottom:16px}
+@media (max-width:900px){.grid3{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0;box-shadow:var(--sh)}
+.card h2{font-size:15px;margin:0 0 2px}.card p.note{margin:0 0 10px;color:var(--muted);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:11px}
+.tbl{overflow:auto;max-height:640px;border-radius:10px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--ink);color:#fff;font-weight:600;z-index:1;font-size:12px}
+tbody tr:hover td{background:var(--soft)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td.wrap{white-space:normal;min-width:220px;max-width:420px}
+.st{font-weight:700;border-radius:99px;padding:1px 8px;font-size:11px;letter-spacing:.2px}
+.GREEN{background:var(--gb);color:var(--g)}.AMBER{background:var(--ab);color:var(--a)}.RED{background:var(--rb);color:var(--r)}
+tr.main{cursor:pointer}tr.x>td{background:var(--soft);white-space:normal;padding:10px}.muted{color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}
+/* 25 Nov (Simon): shops as M / J / A letters, readable without colour */
+.shop{display:inline-block;min-width:18px;text-align:center;font-weight:800;font-size:11px;line-height:16px;border:1.5px solid currentColor;border-radius:4px;margin-right:3px}
+/* Production's typed columns (25 Nov): click to type, shared by everyone */
+td.ed{background:color-mix(in srgb,var(--y) 14%,transparent);cursor:text;min-width:70px;white-space:pre-wrap;max-width:260px;vertical-align:top}
+td.ed.w{min-width:150px}td.ed:hover{outline:1px dashed var(--a);outline-offset:-2px}td.ed.ro{cursor:default}td.ed.ro:hover{outline:0}
+td.ed.saved{animation:flash 1.2s ease}@keyframes flash{from{background:var(--gb)}}
+td.ed textarea{width:100%;min-width:140px;min-height:52px;font:inherit;font-size:13px;padding:4px 6px;border:2px solid var(--y);border-radius:6px;resize:vertical}
+th.ed{background:#5a4d00}
+/* 26 Nov (Dave): weekly sections on Live Orders; zoom out and use the whole screen */
+tr.wkh td{background:color-mix(in srgb,var(--y) 22%,var(--card));font-weight:800;cursor:pointer;border-top:2px solid var(--ink);white-space:normal}
+tr.wkh.od td{background:color-mix(in srgb,var(--r) 14%,var(--card))}tr.wkh td .muted{font-weight:600}tr.wkh .tw{display:inline-block;width:14px}
+.zoom{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}.zoom button{border:0;border-radius:0;background:transparent;color:#fff;font-weight:800;padding:6px 10px}
+.zoom span{color:#e9eae7;font-size:12px;min-width:38px;text-align:center}.zoom button:hover{background:rgba(255,255,255,.12)}
+#t1{max-height:var(--t1h,calc(100vh - 250px));min-height:300px}
+/* Ask the guide (25 Nov) */
+.ask{border-left:4px solid var(--y);background:var(--soft);border-radius:10px;padding:12px 14px;margin:8px 0 6px}
+.qa{margin-top:10px}.qa .q{font-weight:700}.qa .q::before{content:"You: ";color:var(--muted);font-weight:600}
+.qa .a{margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.qa .a p{margin:4px 0}
+.qa .gs{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}.qa .gs>b{display:block;margin-bottom:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:44px 16px;text-align:center;background:var(--card)}
+#drop.on{border-color:var(--y)}.hide{display:none!important}
+#hist tr.cur td{background:var(--ab)}a.lk,#hist a{color:var(--m);cursor:pointer;text-decoration:none;margin-right:10px;font-weight:600}
+#rstat{color:#cfd1ce;font-size:12px;max-width:560px}#rstat a{color:var(--y);cursor:pointer;font-weight:700;margin-left:8px;text-decoration:underline}
+.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
+#files tr.cur td{background:var(--ab)}#files a{color:var(--m);cursor:pointer;margin-right:10px;font-weight:600;white-space:nowrap}
+.tag{font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--soft);border:1px solid var(--line);color:var(--muted)}.tag.gen{background:var(--gb);color:var(--g);border-color:transparent}
+#pvtabs button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px 11px;margin:0 4px 6px 0;font-weight:600}#pvtabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+#pv td{white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+.heat td.n{min-width:52px}.mini{display:flex;height:8px;border-radius:99px;overflow:hidden;min-width:120px;background:var(--grid)}
+.mini i{display:block;height:100%}.notes{font-size:12px;color:var(--t)}.notes b{color:var(--muted);font-weight:600}
+.guide{max-width:1100px;line-height:1.55}.guide h3{font-size:14px;margin:16px 0 4px}.guide p,.guide li{font-size:13.5px}.guide ol,.guide ul{margin:4px 0 8px 20px;padding:0}
+table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-align:top}table.gt td:first-child{font-weight:700;white-space:nowrap}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}
+.envsw button.on{background:var(--y);color:#1c1c1c}.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}
+.envb.uat{background:#7fd39a}#x3rep pre{white-space:pre-wrap;font-size:12px;margin:6px 0 0;overflow-wrap:anywhere}#x3rep.warn{border-color:var(--a)}
+.pill{display:inline-block;padding:1px 7px;border-radius:99px;background:var(--soft);border:1px solid var(--line);font-size:11px;margin:1px 2px 1px 0}
+
+/* 29 Nov (James): the System architecture behind a button - the same page on Live Orders and Estimate -> X3 */
+#archscrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#archp{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#archp .archbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#archp .archbar #archx{margin-left:auto;background:var(--soft);color:var(--t);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+#archp iframe{flex:1;border:0;width:100%;background:var(--bg)}
+/* 4 Dec (Rachael, SCRUM-370): Capacity - her Metal / Joinery capacity charts, live */
+.cseg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}.cseg button{border:0;border-radius:0;background:var(--card);padding:6px 14px;font-weight:600}
+.cseg button.on{background:var(--ink);color:#fff}button.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:700}
+.cpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.cpcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}.cph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+table.cptab td.cpc{cursor:pointer;line-height:1.25}table.cptab td small,tr.cptot td small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+table.cptab td.cpc small.co{color:var(--r);font-weight:700}tr.cptot td{background:var(--soft)}
+.cpbuild{margin:0 0 10px 18px;padding:0}.cpbuild li{margin:3px 0}.cpform{margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:10px}.cpform input{margin-top:6px}
+.cpgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.cpgrid2 label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+p.note.cpwarn{color:var(--a)}
+</style>
+</head>
+<body>
+<div id="archscrim" class="hide" title="Close"></div>
+<div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders and Estimate → X3</span><button class="ghost" id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
+
+<header><div class="w hd">
+  <div><div class="brand">we.are.sdi · Production</div><h1>Live Orders</h1><div class="sub"><span id="asat">No data loaded</span><span id="envb" class="envb hide"></span><span id="viewing"></span></div></div>
+  <div class="bar" style="margin:0" id="filebar"><label class="sub" for="file">Data file</label><input type="file" id="file" accept=".json,application/json"></div>
+  <div class="bar hide" style="margin:0" id="portalbar"><span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><span id="rstat"></span><span class="zoom" title="Make everything smaller to see more (remembered on this PC)"><button id="zout" aria-label="Zoom out">−</button><span id="zval">100%</span><button id="zin" aria-label="Zoom in">+</button></span><button id="fullbtn" class="ghost" title="Use the whole screen (opens Live Orders in its own tab)">⛶ Full screen</button><button id="ugbtn" class="ghost" title="How to use Live Orders">📖 User guide</button><button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect (the same for Estimate → X3)">🏗 Architecture</button><button id="wbbtn" class="ghost" title="Every Live Orders spreadsheet in Production's folder">📂 Workbooks</button><button id="regen" class="y" title="Pull fresh data from Sage X3, build, and save a new workbook">↻ Regenerate</button></div>
+</div></header>
+<nav class="tabs hide" id="tabs"><div class="w">
+  <button data-v="ov" class="on">Overview</button><button data-v="lo">Live Orders</button><button data-v="ld">Work-centre load</button><button data-v="cp">Capacity</button>
+  <button data-v="sh">Shortages</button><button data-v="po">PO Suggestions</button><button data-v="lp">Late POs</button><button data-v="sg">WO Suggestions</button><button data-v="ol">Order lookup</button><button data-v="cu">Customers</button>
+  <button data-v="tr">Trends</button><button data-v="dc">Data checks</button><button data-v="ug">User guide</button><button data-v="hw">How it works</button><button data-v="wb">Workbooks</button>
+</div></nav>
+<main class="w">
+  <div id="drop"><b>Choose or drop a Live Orders data file</b><br><span class="muted">SDI_Live_Orders_&lt;date&gt;.json, written beside each workbook</span></div>
+
+  <div class="card hide" id="x3rep"><div class="bar" style="justify-content:space-between;margin:0"><h2 style="margin:0" id="x3rept">What Sage X3 sent</h2><a class="lk" id="x3repc">Close</a></div><div id="x3repb"></div></div>
+  <section class="view on" id="v-ov">
+    <div class="tiles" id="tiles"></div>
+    <div class="grid3">
+      <div class="card"><h2>Material status</h2><p class="note">Can each works order be made? Green in stock, amber covered in time, red short.</p><div id="donut"></div></div>
+      <div class="card"><h2>Works orders by due week</h2><p class="note">By the week each works order is due; overdue on the left.</p><div class="legend" id="lg1"></div><div id="c1"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Hours still to do, by week and shop</h2><p class="note">Route hours on open works orders by due week (overdue counts this week).</p><div class="legend" id="lg2"></div><div id="c2"></div></div>
+      <div class="card"><h2>Busiest work centres</h2><p class="note">Hours still to do across all open works orders.</p><div id="c3"></div></div>
+    </div>
+    <div class="grid2" id="capov"></div>
+    <div class="grid2">
+      <div class="card"><h2>Biggest shortages</h2><p class="note">Bought-in components short across the open works orders - the full list is under Shortages.</p><div id="topshort"></div></div>
+      <div class="card"><h2>Due in the next 14 days</h2><p class="note">Works orders due soon that aren't green.</p><div id="soon"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-lo"><div class="card">
+    <h2>Live Orders</h2><p class="note">One line per works order, as Production's sheet. Click a row for why it's red / amber and its exploded BOM - stock, on order and the PO due date. <b>✎ Yellow columns:</b> click a cell to type - everyone sees it, with your name and the time (hover); Enter saves, Esc cancels, Shift+Enter for a new line. Shops: M Metal · J Joinery · A Acrylics.</p>
+    <div class="bar">
+      <select id="fst"><option value="">All statuses</option><option>RED</option><option>AMBER</option><option>GREEN</option></select>
+      <select id="ffam"><option value="">All shops</option><option value="M">Metal</option><option value="J">Joinery</option><option value="A">Acrylics</option></select>
+      <select id="fwk"><option value="">All weeks</option></select>
+      <select id="flv"><option value="">Top level and subs</option><option value="Top">Top level only</option></select>
+      <input id="fq" placeholder="Search part, WO, SO, account, description" size="34">
+      <button id="csv1">Export CSV</button><span class="muted" id="count"></span>
+    </div>
+    <p class="note" style="margin:0 0 6px">↔ Drag the right-hand edge of any column heading to make the column wider (or narrower); double-click the edge to put it back. Remembered on this PC, on every tab.</p>
+    <div class="tbl" id="t1"></div></div></section>
+
+  <section class="view" id="v-ld"><div class="card">
+    <h2>Work-centre load</h2><p class="note">Hours still to do in each work centre, by the week the works order is due. Darker = busier. Overdue work counts in the current week.</p>
+    <div class="bar"><select id="lfam"><option value="">All shops</option><option value="M">Metal</option><option value="J">Joinery</option><option value="A">Acrylics</option></select></div>
+    <div class="tbl heat" id="t3"></div></div></section>
+
+  <section class="view" id="v-cp"><div class="card">
+    <h2>Capacity</h2><p class="note">Rachael's Metal and Joinery capacity charts, live: the hours still to do on Sage X3's works orders (route hours, as Work-centre load), by process and week, plus jobs pencilled in, against the hours available. Paint / powder and assembly count in the week the works order is due; the other processes the week before. Updates at every Regenerate - nothing here goes to Sage X3.</p>
+    <div class="bar"><span class="cseg" id="cpshop"><button data-s="M">Metal</button><button data-s="J">Joinery</button><button data-s="A">Acrylics</button></span>
+      <button id="cpres">＋ Pencil in a job</button><button id="cpset">⚙ Settings</button><button id="cpcsv">⬇ CSV</button><button id="cpguide">📖 Capacity guide</button></div>
+    <div id="cpbody"></div></div>
+    <div class="card hide" id="cpdet" style="margin-top:16px"></div></section>
+
+  <section class="view" id="v-sh"><div class="card">
+    <h2>Shortages</h2><p class="note">Every bought-in component the open works orders need (all BOM levels), against stock, on order and on works orders. Short = needed − stock − on PO − on WO. Purchasing's list.</p>
+    <div class="bar"><select id="sonly"><option value="1">Short only</option><option value="">All bought-in components</option></select><input id="sq" placeholder="Search component" size="24"><button id="csv2">Export CSV</button><span class="muted" id="scount"></span></div>
+    <div class="tbl" id="t2"></div></div></section>
+
+  <section class="view" id="v-po"><div class="card">
+    <h2>PO Suggestions</h2><p class="note">Purchasing's list: bought-in parts the open works orders are short of - how many to order, when they're needed, when to order by (the usual lead time on the part's Sage X3 purchase orders), and who it was bought from last. <b>Nothing is sent to Sage X3</b> - raise the orders in X3 as now. The quantities are the same as Shortages.</p>
+    <div class="bar"><select id="pst"><option value="now">Order now (and late)</option><option value="week">Now and this week</option><option value="">All</option></select>
+      <select id="pco"><option value="">Orders and call-offs</option><option value="0">Orders only</option><option value="1">Call-offs only</option></select>
+      <input id="pq" placeholder="Search part, description or supplier" size="30"><button id="csv3">Export CSV</button><span class="muted" id="pcount"></span></div>
+    <div class="tbl" id="t7"></div></div></section>
+
+  <section class="view" id="v-lp"><div class="card">
+    <h2>Late POs</h2><p class="note">Open purchase-order lines past their expected date, and those due in the next 7 days, with the works orders waiting on each part. Pick a supplier for chase text to copy into an email. <b>Nothing is sent from here.</b></p>
+    <div class="bar"><select id="lst"><option value="LATE">Late</option><option value="">Late and due this week</option></select><select id="lsup"><option value="">All suppliers</option></select>
+      <input id="lq" placeholder="Search PO, part or supplier" size="26"><button id="lchase" disabled title="Pick a supplier first">✉ Copy chase text</button><button id="csv4">Export CSV</button><span class="muted" id="lcount"></span></div>
+    <div class="tbl" id="t8"></div></div></section>
+
+  <section class="view" id="v-ol"><div class="card">
+    <h2>Order lookup</h2><p class="note">For Customer Services: every open sales-order line - search by sales order, customer order reference, account or part - with the works orders making it, their status and due date. Red date = the works order is due after the customer's date.</p>
+    <div class="bar"><input id="oq" placeholder="Sales order, customer ref, account or part" size="40" style="font-size:15px"><select id="ost"><option value="">All open lines</option><option value="late">Due after the customer's date</option><option value="nowo">No works order yet</option></select><button id="csv5">Export CSV</button><span class="muted" id="ocount"></span></div>
+    <div class="tbl" id="t9"></div></div></section>
+
+  <section class="view" id="v-sg"><div class="card">
+    <h2>WO Suggestions</h2><p class="note">Sales-order lines for made parts that no works order or stock covers. Red = no BOM or no route. Lines due over 60 days ago are left out for Customer Services to close.
+      <b>✎ Comments</b>: click the cell to type (for example "don't raise - customer is cancelling"); everyone sees it, with who and when, and it stays with the line after each Regenerate and goes into the workbook.</p>
+    <div class="tbl" id="t4"></div></div></section>
+
+  <section class="view" id="v-cu">
+    <div class="grid2">
+      <div class="card"><h2>Works orders by customer</h2><p class="note">Open works orders per account, coloured by material status.</p><div class="legend" id="lg5"></div><div id="c5"></div></div>
+      <div class="card"><h2>Customers</h2><p class="note">Click an account to see its works orders on Live Orders.</p><div class="tbl" id="t5" style="max-height:460px"></div></div>
+    </div></section>
+
+  <section class="view" id="v-tr">
+    <div class="grid2">
+      <div class="card"><h2>Material status over time</h2><p class="note" id="trnote">From every saved generation.</p><div class="legend" id="lg6"></div><div id="c6"></div></div>
+      <div class="card"><h2>Hours still to do over time</h2><p class="note">Total route hours on open works orders at each generation.</p><div id="c7"></div></div>
+    </div></section>
+
+  <section class="view" id="v-dc"><div class="card">
+    <h2>Go-live data checks</h2><p class="note">Sage X3 master data to fix before go-live on 4 January: made parts with no BOM or route, BOM components that aren't products, route work centres Live Orders doesn't know, products with no description. Click a check to see its list.</p>
+    <div class="bar" id="dcsum"></div><div class="bar"><input id="dq" placeholder="Search part or detail" size="28"><button id="csv6">Export CSV</button><span class="muted" id="dcount"></span></div>
+    <div class="tbl" id="t10"></div></div></section>
+
+  <section class="view" id="v-ug"><div class="card guide">
+    <h2>User guide</h2><p class="note">Live Orders in the SDI Intelligence portal - for Production, Purchasing and Customer Services. Written 20 Nov 2026, updated 25 Nov (notes typed here, Simon's and Dave's changes).</p>
+    <p>🏗 <a href="#" data-arch>System architecture</a> - how this page, the portal server and Sage X3 fit together, and how it's kept safe (the same page for Live Orders and Estimate → X3; also the 🏗 Architecture button at the top).</p>
+    <div class="ask" id="ask"><b>💬 Ask the guide</b> <span class="muted">- e.g. "how do I add a note?", "why is a works order red?", "where is the workbook saved?"</span>
+      <div id="asklog"></div>
+      <div class="bar" style="margin:8px 0 0"><input id="askq" placeholder="Type a question and press Enter" maxlength="600" style="flex:1;min-width:220px"><button id="askgo" class="y">Ask</button></div>
+      <p class="note" style="margin:4px 0 0">Answers come from this guide only - Claude doesn't see the works orders or the spreadsheets. Please don't type customer or supplier details in the question.</p></div>
+    <h3>What it is</h3>
+    <p>Production's Live Orders sheet, built from <b>Sage X3</b>: every open works order with its material status, the hours still to do in each work centre, the works orders to raise (WO Suggestions) and the exploded BOM of each order. It follows the same rules as the Access SupplyChain sheet - see <a class="lk" data-go="hw">How it works</a>. It <b>reads</b> Sage X3; it never changes anything in it. Production's notes (the yellow ✎ columns) are typed on this page and kept by the portal, not in X3.</p>
+    <h3>1. Get today's Live Orders</h3>
+    <ol><li><b>Choose the Sage X3 environment</b> (top left of the bar): <b>We are SDI (UAT)</b> - where you test - or <b>SDI Mig (test)</b>. The badge by the date says which one you're looking at. Each has its own workbooks, named <i>SDI_Live_Orders_UAT_…</i> or <i>…_MIG_…</i>, and its own notes. The choice is remembered on this PC (and used by Estimate → X3 too).</li>
+      <li>Press <b>↻ Regenerate</b> (top right). It reads Sage X3 now; the progress shows next to the button. It takes a few minutes: products, BOMs and routes are refreshed overnight, so the day's runs only read the works orders, stock and orders (the very first run in an environment can take 30-60 minutes). <b>Use the page as normal while it runs</b> - it runs on the server, so the tabs, User guide, Workbooks, typing notes or closing the page don't stop it. Only one Regenerate runs at a time, across both environments: if someone else's is running, the button says <i>Busy</i> and comes back when it's done.</li>
+      <li>When it's done, the line by the button names the new workbook, e.g. <b>SDI_Live_Orders_UAT_2026-11-23_0815.xlsx</b> (UAT = We are SDI, MIG = SDI Mig), with <b>Preview</b> and <b>Download</b>. The views below refresh by themselves.</li>
+      <li><b>What X3 sent</b> (by the Done line) lists, for each kind of data, how many rows Sage X3 sent, how many are on the sheet, and why the others were left out (closed, planned, nothing left to make). If no works orders come through, it opens by itself and says why - an empty Live Orders tab always has a reason. It also warns if the stock from X3 doesn't match the part codes (everything would show red).</li>
+      <li>The workbook is saved in <b>K:\Operations\Reporting\LiveOrders</b>. Each run is a new file with the date and time in its name - nothing is ever overwritten, so anyone can run it at any time.</li></ol>
+    <h3>2. The views</h3>
+    <table class="gt"><tr><th>Tab</th><th>What it shows</th><th>For</th></tr>
+      <tr><td>Overview</td><td>The headline numbers, red / amber / green, works orders by due week, hours by week and shop, the busiest work centres, the biggest shortages, what's due in the next 14 days and why it isn't green.</td><td>Everyone</td></tr>
+      <tr><td>Live Orders</td><td>One line per works order, as Production's sheet, <b>in weekly sections</b> - each week's band shows its works orders, balance, hours by shop and red count (click a band to fold that week). Filter by status, shop, week or level; search by part, WO, SO, account or any note. <b>Click a line</b> for why it's red or amber and its exploded BOM (stock, on order, next PO date). <b>Click a yellow ✎ cell</b> to type a note. Export CSV.</td><td>Production</td></tr>
+      <tr><td>Work-centre load</td><td>Hours still to do per work centre, by the week each order is due. Darker = busier.</td><td>Production</td></tr>
+      <tr><td>Capacity</td><td>Rachael's Metal and Joinery capacity charts, live: hours to do per process and week (paint / powder and assembly in the week due, the rest the week before) plus jobs pencilled in, against the hours available - which you can change for a week (holidays, sickness, breakdowns, shutdowns). Click a week for its works orders. The Overview shows the next 4 weeks.</td><td>Production planning</td></tr>
+      <tr><td>Shortages</td><td>Every bought-in component the open works orders need, against stock, on order and on works orders - what's short and which orders it holds up.</td><td>Purchasing</td></tr>
+      <tr><td>PO Suggestions</td><td>Bought-in parts to order: how many, when they're needed, when to order by, and who they were bought from last, at what price. Read-only - you raise the order in Sage X3. See below.</td><td>Purchasing</td></tr>
+      <tr><td>Late POs</td><td>Open purchase-order lines past their expected date (and those due this week), with the works orders waiting on each part. Pick a supplier for chase text to copy into an email.</td><td>Purchasing</td></tr>
+      <tr><td>WO Suggestions</td><td>Sales-order lines for made parts that no works order or stock covers. Red = no BOM or no route. A ✎ Comments column for "don't raise" and other notes, shared and kept.</td><td>Production, Customer Services</td></tr>
+      <tr><td>Order lookup</td><td>Every open sales-order line: search by sales order, customer order reference, account or part to see the works orders making it, their status and due date.</td><td>Customer Services</td></tr>
+      <tr><td>Customers</td><td>Works orders, red count, overdue and hours by account. Click an account to see its orders.</td><td>Customer Services</td></tr>
+      <tr><td>Trends</td><td>Red / amber / green and hours across every saved run.</td><td>Managers</td></tr>
+      <tr><td>Data checks</td><td>Sage X3 master data to fix before go-live: made parts with no BOM or route, BOM components that aren't products, unknown work centres, products with no description.</td><td>James, Estimating, Production</td></tr>
+      <tr><td>Workbooks</td><td>Every spreadsheet in the Live Orders folder (also the <b>📂 Workbooks</b> button).</td><td>Everyone</td></tr></table>
+    <h3>Red, amber, green - and the shop letters</h3>
+    <p><b>Material status:</b> <span class="st GREEN">GREEN</span> all material in stock · <span class="st AMBER">AMBER</span> covered by a PO or works order due in time, or a call-off material · <span class="st RED">RED</span> short with nothing due in time, or no BOM. Click the line to see which material and why.</p>
+    <p><b>Shops:</b> <span class="shop" style="color:var(--m)">M</span> Metal · <span class="shop" style="color:var(--j)">J</span> Joinery · <span class="shop" style="color:var(--ac)">A</span> Acrylics - from the work centres on the part's route. <b>Level:</b> Top = the works order for the sales order; Sub = a sub-assembly made for it.</p>
+    <h3>See more on the screen</h3>
+    <ul><li><b>− 100% +</b> (top bar) makes everything smaller or bigger - 70% or 80% shows many more lines at once. It's remembered on this PC.</li>
+      <li><b>⛶ Full screen</b> opens Live Orders in its own browser tab, using the whole window (no portal menu). In that tab, F11 hides the browser's own bars too.</li>
+      <li>The Live Orders table fills the screen below the tabs: scroll the page down a little to use all of it. The column headings stay at the top as you scroll the table.</li></ul>
+    <h3>Late POs and chasing suppliers</h3>
+    <ol><li>Open <b>Late POs</b>. It shows the open purchase-order lines past their expected date, most overdue first; choose <b>Late and due this week</b> to see what's coming up too.</li>
+      <li><b>WOs waiting</b> are the open works orders that need that part (and how many of them are red) - chase those first.</li>
+      <li>Pick a supplier and press <b>✉ Copy chase text</b>: it copies an email listing that supplier's late lines. Paste it into a new email to the supplier, check it, and send it yourself. One email per supplier - if you ever write to several suppliers at once, put them in <b>BCC</b>, never To or CC.</li></ol>
+    <h3>Order lookup - "where's my order?"</h3>
+    <p>Type a sales order, the customer's order reference, an account or a part. Each open line shows the works orders making it, their status (red / amber / green), and their due date - in red if it's after the customer's date. "No works order yet - on WO Suggestions" means Production still needs to raise one.</p>
+    <h3>Data checks before go-live</h3>
+    <p>The <b>Data checks</b> tab lists Sage X3 master data that will cause problems: made parts with no BOM (their works orders show red) or no route (no hours), BOM components that aren't products, route work centres Live Orders doesn't know, products with no description. Click a check to see its list; Export CSV to share it. It updates with every Regenerate, so the list shrinks as things are fixed.</p>
+    <h3>PO Suggestions - what Purchasing should order</h3>
+    <ol><li>Open the <b>PO Suggestions</b> tab. It starts on <b>Order now (and late)</b>; choose <b>All</b> to see everything coming up.</li>
+      <li>Each line is a bought-in part the open works orders are short of. <b>To order</b> = what all the open works orders need, less what's in stock, on open purchase orders and on works orders - the same figure as Shortages.</li>
+      <li><b>Needed by</b> is the due date of the first works order the stock and open orders can't cover. <b>Order by</b> = needed by less the part's usual lead time - worked out from its purchase orders in Sage X3 (order date to expected receipt). A lead time marked * is an assumed 14 days: the part has no purchase orders in X3 yet.</li>
+      <li><b>Status:</b> <span class="st RED">Late</span> the works order needing it is already due · <span class="st RED">Order now</span> the order-by date has come · <span class="st AMBER">This week</span> order within 7 days · <span class="st GREEN">Later</span>. Parts marked <b>call-off</b> (sheet, powder, packing, pallets, wire, carriage) are called off against an agreement rather than ordered per job.</li>
+      <li><b>Last supplier</b>, <b>last price</b> and <b>last ordered</b> come from the part's most recent purchase order in Sage X3 - a starting point, not a rule.</li>
+      <li><b>Raise the order in Sage X3 as now.</b> Nothing on this page is sent to X3. At the next Regenerate the new order counts as on order, and the line drops off or shrinks. <b>Export CSV</b> gives you the list to work from.</li></ol>
+    <p class="note">Check before ordering: minimum order quantities, pack sizes and price breaks aren't in the suggestion yet, and a sub-assembly made in house can already be on a works order.</p>
+    <h3>3. Production's notes - type them here</h3>
+    <ol><li>On <b>Live Orders</b>, the yellow <b>✎</b> columns are yours: <b>Comments</b>, <b>Prog</b>, <b>Tube req</b>, <b>Material</b> (blank for your own material notes - the reason a line is red or amber is in the drop-down when you click the line) and <b>Notes</b>.</li>
+      <li><b>Click a cell</b>, type, and press <b>Enter</b> to save (<b>Shift+Enter</b> for a new line, <b>Esc</b> to cancel). Clicking away also saves. The first time, it asks your name - once per PC.</li>
+      <li>Everyone sees the note straight away (the page checks for new notes every 30 seconds). Hover over a note to see who wrote it and when. To clear one, delete the text and press Enter.</li>
+      <li>Notes stay with the works order: each Regenerate puts them in the new workbook too, so nothing is copied over on Monday. Each environment has its own notes.</li></ol>
+    <p class="note">Notes can only be typed on the latest run - an older one opened with <b>View in the dashboard</b> shows them read-only. Every change is logged (who, when, old and new text).</p>
+    <h3>4. The portal or the spreadsheet?</h3>
+    <ul><li><b>The portal is the daily working tool.</b> Everyone sees the same live page; notes typed here are shared at once, with names and times. Use it to plan, filter, look at an order's BOM, and for Purchasing's Shortages.</li>
+      <li><b>The spreadsheet is the saved record.</b> Each Regenerate saves a dated copy in <b>K:\Operations\Reporting\LiveOrders</b>, with the notes as they were. Use it to print (A3, one page wide), to send, to sort or total your own way in Excel, and to look back at an earlier run.</li>
+      <li>Notes typed in the <b>newest</b> spreadsheet (opened from the folder, not a downloaded copy) still count: they come into the portal at the next Regenerate. If the same cell was changed in both, the later change wins. Notes typed in an older spreadsheet or a download are not read.</li>
+      <li>The spreadsheet isn't shared live - two people can't type in it at once. That's why notes are typed in the portal.</li></ul>
+    <h3>5. Look back</h3>
+    <ul><li><b>📂 Workbooks</b> lists every spreadsheet in the folder: sort newest / oldest first or by name, search, and <b>Preview</b> any of them here, tab by tab, without opening Excel.</li>
+      <li><b>View in the dashboard</b> shows an older run in all the views; the header then says "viewing …" - press <b>back to latest</b> to return.</li></ul>
+    <h3>If something isn't right</h3>
+    <p>The line next to Regenerate says what went wrong, in plain words. A number that doesn't look right: check it in Sage X3, then tell James Gray (with the works-order number). The rules are on <a class="lk" data-go="hw">How it works</a>.</p>
+  </div></section>
+
+  <section class="view" id="v-hw"><div class="card">
+    <h2>How Live Orders works it out</h2><p class="note">The logic reverse-engineered from Access SupplyChain and Production's sheet, reconciled to Access on 16 Nov 2026, applied to live Sage X3 data. The workbook's "How it works" tab says the same.</p>
+    <div id="hwlive" style="border-left:4px solid var(--y);background:var(--soft);padding:10px 14px;border-radius:8px;margin-bottom:12px"></div>
+    <div class="tbl" id="t6" style="max-height:none"></div></div></section>
+
+  <section class="view" id="v-wb"><div class="card" id="histcard">
+    <h2>Workbooks</h2><p class="note" id="histnote">Every Live Orders spreadsheet in Production's folder. Each generation is saved with its date and time, never overwritten.</p>
+    <div class="bar"><select id="fsort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">By name</option></select>
+      <select id="fkind"><option value="">All spreadsheets</option><option value="gen">Generated by the portal</option><option value="other">Saved by hand</option></select>
+      <input id="fq2" placeholder="Search file name" size="26"><a class="lk" id="copyfolder" title="Copy the folder path">Copy folder path</a><span class="muted" id="fcount"></span></div>
+    <div class="tbl" style="max-height:440px"><table id="files"></table></div>
+    <p class="note" style="margin-top:8px">To edit, open the workbook from the folder (Copy path, then paste in Excel's Open box or File Explorer) - a downloaded copy doesn't go back to the folder. Notes are typed on the Live Orders tab (shared by everyone); notes typed in the newest workbook also carry forward to the next generation.</p>
+  </div>
+  <div class="card hide" id="pvcard"><div class="bar" style="justify-content:space-between"><h2 id="pvtitle" style="margin:0">Preview</h2><span><a class="lk" id="pvdl">Download</a><a class="lk" id="pvclose">Close</a></span></div>
+    <p class="note" id="pvnote"></p><div id="pvtabs"></div><div class="tbl" style="max-height:620px"><table id="pv"></table></div></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtN=(v,d=0)=>Number(v||0).toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d});
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const FAM={M:['Metal','--m'],J:['Joinery','--j'],A:['Acrylics','--ac'],'':['Other','--o']};
+const ST=[['RED','--r'],['AMBER','--a'],['GREEN','--g']];
+let D=null,MAT=[],hist=[],cur='';
+const today=new Date().toISOString().slice(0,10);
+function monday(d){const x=new Date(String(d).slice(0,10)+'T12:00:00');const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return x.toISOString().slice(0,10)}
+function dd(s){if(!s)return '';const [y,m,d]=String(s).slice(0,10).split('-');return d?`${d}/${m}/${y.slice(2)}`:s}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(Math.max(x,1e-9))));const n=x/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
+function dots(F){return (F||[]).map(f=>`<span class="shop" title="${(FAM[f]||FAM[''])[0]}" style="color:${css((FAM[f]||FAM[''])[1])}">${esc(f||'?')}</span>`).join('')}
+function hrsOf(w){return Object.values(w.h||{}).reduce((a,b)=>a+b,0)}
+
+// ---------------------------------------------------------------- charts (plain SVG)
+function stackedBars(el,cats,series,opts={}){
+  const W=640,H=opts.h||230,L=44,B=34,T=12,R=8,iw=W-L-R,ih=H-T-B;
+  const tot=cats.map((_,i)=>series.reduce((a,s)=>a+(s.vals[i]||0),0));
+  if(!tot.some(v=>v>0)){el.innerHTML=`<p class="muted" style="padding:24px 0">${esc(opts.empty||'Nothing to show yet.')}</p>`;return}
+  const max=Math.max(1,...tot);
+  const step=niceStep(max/4);const top=Math.ceil(max/step)*step;const bw=iw/Math.max(cats.length,1);
+  let g='';for(let v=0;v<=top+1e-9;v+=step){const y=T+ih-(v/top)*ih;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${css('--grid')}"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmtN(v)}</text>`}
+  cats.forEach((c,i)=>{let y=T+ih;series.forEach(s=>{const v=s.vals[i]||0;if(!v)return;const h=v/top*ih;y-=h;
+    g+=`<rect x="${L+i*bw+bw*0.16}" y="${y}" width="${bw*0.68}" height="${h}" rx="2" fill="${s.color}"><title>${esc(c)} · ${esc(s.name)}: ${fmtN(v,opts.dec||0)}</title></rect>`});
+    g+=`<text x="${L+i*bw+bw/2}" y="${H-B+14}" text-anchor="middle">${esc(c)}</text>`;
+    if(tot[i])g+=`<text x="${L+i*bw+bw/2}" y="${T+ih-tot[i]/top*ih-4}" text-anchor="middle">${fmtN(tot[i],opts.dec||0)}</text>`});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'chart')}">${g}</svg>`}
+function hbars(el,rows,colorOf,unit='h'){
+  const W=640,rh=24,L=180,R=64,H=rows.length*rh+8,max=Math.max(1,...rows.map(r=>r[1]));let g='';
+  rows.forEach((r,i)=>{const y=4+i*rh,w=(W-L-R)*r[1]/max;g+=`<text x="${L-8}" y="${y+15}" text-anchor="end">${esc(r[0])}</text>
+    <rect x="${L}" y="${y+4}" width="${Math.max(w,1)}" height="${rh-9}" rx="4" fill="${colorOf(r)}"><title>${esc(r[0])}: ${fmtN(r[1],1)} ${unit}</title></rect>
+    <text x="${L+w+6}" y="${y+15}">${fmtN(r[1],0)}</text>`});
+  el.innerHTML=rows.length?`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="bar chart">${g}</svg>`:'<p class="muted">No route hours.</p>'}
+function stackedH(el,rows){ // rows: [label,[red,amber,green]]
+  if(!rows.length){el.innerHTML='<p class="muted" style="padding:24px 0">No works orders yet.</p>';return}
+  const W=640,rh=24,L=170,R=50,H=rows.length*rh+8,max=Math.max(1,...rows.map(r=>r[1].reduce((a,b)=>a+b,0)));let g='';
+  rows.forEach((r,i)=>{const y=4+i*rh;let x=L;r[1].forEach((v,k)=>{const w=(W-L-R)*v/max;if(w>0)g+=`<rect x="${x}" y="${y+4}" width="${w}" height="${rh-9}" fill="${css(ST[k][1])}"><title>${esc(r[0])} · ${ST[k][0]}: ${v}</title></rect>`;x+=w});
+    g+=`<text x="${L-8}" y="${y+15}" text-anchor="end">${esc(r[0])}</text><text x="${x+6}" y="${y+15}">${r[1].reduce((a,b)=>a+b,0)}</text>`});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="works orders by customer">${g}</svg>`}
+function donut(el,parts){const tot=parts.reduce((a,p)=>a+p[1],0)||1;let a0=-Math.PI/2,g='';const R=78,r=52,cx=100,cy=100;
+  parts.forEach(([n,v,c])=>{if(!v)return;let a1=a0+v/tot*2*Math.PI;if(a1-a0>=2*Math.PI-1e-6)a1=a0+2*Math.PI-1e-4;const big=a1-a0>Math.PI?1:0;
+    const p=(ang,rad)=>[cx+rad*Math.cos(ang),cy+rad*Math.sin(ang)];const [x0,y0]=p(a0,R),[x1,y1]=p(a1,R),[x2,y2]=p(a1,r),[x3,y3]=p(a0,r);
+    g+=`<path d="M${x0} ${y0}A${R} ${R} 0 ${big} 1 ${x1} ${y1}L${x2} ${y2}A${r} ${r} 0 ${big} 0 ${x3} ${y3}Z" fill="${c}"><title>${n}: ${v} (${Math.round(v/tot*100)}%)</title></path>`;a0=a1});
+  const red=parts[0][1];el.innerHTML=`<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 200 200" style="width:190px;flex:none" role="img" aria-label="material status">${g}
+    <text x="100" y="98" text-anchor="middle" style="font-size:30px;font-weight:800;fill:${css('--t')}">${Math.round(red/tot*100)}%</text><text x="100" y="120" text-anchor="middle">short (red)</text></svg>
+    <div>${parts.map(([n,v,c])=>`<div style="margin:6px 0"><span class="dot" style="background:${c};width:11px;height:11px"></span><b>${fmtN(v)}</b> <span class="muted">${n.toLowerCase()} · ${Math.round(v/tot*100)}%</span></div>`).join('')}</div></div>`}
+function lines(el,cats,series,opts={}){const W=640,H=240,L=44,B=34,T=12,R=12,iw=W-L-R,ih=H-T-B;
+  const max=Math.max(1,...series.flatMap(s=>s.vals));const step=niceStep(max/4);const top=Math.ceil(max/step)*step;let g='';
+  for(let v=0;v<=top+1e-9;v+=step){const y=T+ih-(v/top)*ih;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${css('--grid')}"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmtN(v)}</text>`}
+  const X=i=>L+(cats.length<2?iw/2:i*iw/(cats.length-1));
+  series.forEach(s=>{const pts=s.vals.map((v,i)=>`${X(i)},${T+ih-v/top*ih}`).join(' ');
+    g+=`<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round"/>`+s.vals.map((v,i)=>`<circle cx="${X(i)}" cy="${T+ih-v/top*ih}" r="3.5" fill="${s.color}"><title>${esc(cats[i])} · ${esc(s.name)}: ${fmtN(v,opts.dec||0)}</title></circle>`).join('')});
+  const every=Math.ceil(cats.length/8);cats.forEach((c,i)=>{if(i%every==0||i==cats.length-1)g+=`<text x="${X(i)}" y="${H-B+16}" text-anchor="middle">${esc(c)}</text>`});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'trend')}">${g}</svg>`}
+function legend(el,items){el.innerHTML=items.map(([n,c])=>`<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}
+function countUp(el,to,dec=0){const t0=performance.now(),d=650;function f(t){const k=Math.min(1,(t-t0)/d);el.textContent=fmtN(to*(1-Math.pow(1-k,3)),dec);if(k<1)requestAnimationFrame(f)}el.textContent=fmtN(to,dec);requestAnimationFrame(f)}
+function csv(name,head,rows){const q=v=>/[",\n]/.test(String(v??''))?`"${String(v).replace(/"/g,'""')}"`:String(v??'');
+  const b=new Blob(['﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+
+// ---------------------------------------------------------------- render
+function render(data){
+  if(!data||!Array.isArray(data.wos)){alert('This file is not a Live Orders data file.');return}
+  D=data;document.body.classList.remove('nodata');const m=D.meta||{};showEnv();x3Report(false);
+  D.wos.forEach(w=>{w.F=(w.f||[]).map(x=>String(x).charAt(0));w.H=hrsOf(w);w.wk=w.due?monday(w.due):''});
+  $('#drop').classList.add('hide');$('#tabs').classList.remove('hide');
+  $('#asat').textContent=`as at ${m.as_at||''} · ${fmtN(D.wos.length)} works orders still to make`;
+  const tiles=[[m.wos??D.wos.length,'works orders to make','y',m.top!=null?`${fmtN(m.top)} top level`:''],[m.red,'red: short, nothing due in time','r'],
+    [m.amber,'amber: covered by PO / WO','a'],[m.green,'green: material in stock','g'],[m.overdue,'overdue','r'],
+    [m.hours,'hours still to do','y'],[m.suggestions,'WO suggestions','',m.sug_red!=null?`${fmtN(m.sug_red)} with no BOM / route`:''],[(m.no_bom||0)+(m.no_route||0),'works orders: no BOM / route','r'],[m.sug_red||0,'suggestions: no BOM / route','r']].concat(m.po_sug!=null?[[m.po_now,'POs to raise now','r',`${fmtN(m.po_sug)} parts to order in all`]]:[]);
+  $('#tiles').innerHTML=tiles.map((t,i)=>`<div class="tile ${t[2]}"><b id="k${i}">0</b><span>${t[1]}</span>${t[3]?`<small>${t[3]}</small>`:''}</div>`).join('');
+  tiles.forEach((t,i)=>countUp($('#k'+i),Number(t[0]||0)));
+  donut($('#donut'),[['RED',m.red||0,css('--r')],['AMBER',m.amber||0,css('--a')],['GREEN',m.green||0,css('--g')]]);
+  // chart 1: WOs by due week
+  const wk0=monday(today),weeks=[...new Set(D.wos.map(w=>w.wk).filter(k=>k&&k>=wk0))].sort().slice(0,12);
+  const cats=['Overdue',...weeks.map(k=>dd(k).slice(0,5)),'Later'];
+  const bucket=w=>!w.due||w.due<today?0:(weeks.indexOf(w.wk)>=0?weeks.indexOf(w.wk)+1:cats.length-1);
+  const s1=ST.map(([s,c])=>({name:s,color:css(c),vals:cats.map(()=>0)}));
+  D.wos.forEach(w=>{const k=ST.findIndex(x=>x[0]===w.st);if(k>=0)s1[k].vals[bucket(w)]++});
+  legend($('#lg1'),ST.map(([s,c])=>[s.charAt(0)+s.slice(1).toLowerCase(),css(c)]));stackedBars($('#c1'),cats,s1,{label:'works orders by due week',empty:'No works orders yet - none are open in Sage X3.'});
+  // chart 2: hours by week and shop
+  const famOf={};(D.wcs||[]).forEach(c=>famOf[c[0]]=(c[2]||'').charAt(0));
+  const lw=(D.load||[]).slice(0,10);const fams=['M','J','A',''];
+  const s2=fams.map(f=>({name:FAM[f][0],color:css(FAM[f][1]),vals:lw.map(([k,v])=>Object.entries(v).reduce((a,[c,h])=>a+((famOf[c]||'')===f?h:0),0))}));
+  legend($('#lg2'),fams.map(f=>[FAM[f][0],css(FAM[f][1])]));stackedBars($('#c2'),lw.map(([k])=>dd(k).slice(0,5)),s2,{dec:0,label:'hours by week',empty:'No hours to do yet - no open works orders.'});
+  // chart 3: busiest work centres
+  const byWc={};D.wos.forEach(w=>Object.entries(w.h||{}).forEach(([c,h])=>byWc[c]=(byWc[c]||0)+h));
+  const lab=Object.fromEntries((D.wcs||[]).map(c=>[c[0],c[1]||c[0]]));
+  hbars($('#c3'),Object.entries(byWc).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([c,h])=>[lab[c]||c,h,c]),r=>css((FAM[famOf[r[2]]||'']||FAM[''])[1]));
+  // shortages: every bought-in component, all levels
+  const agg={};D.wos.forEach(w=>(w.x||[]).forEach(e=>{if(e[8]!=='Purchased')return;const a=agg[e[1]]||(agg[e[1]]={c:e[1],d:e[2],need:0,stock:e[4],po:e[5],due:e[6],wo:e[7],ws:new Set(),first:''});
+    a.need+=e[3];a.ws.add(w.wo);if(w.due&&(!a.first||w.due<a.first))a.first=w.due}));
+  MAT=Object.values(agg).map(a=>({...a,short:a.need-a.stock-a.po-a.wo,n:a.ws.size})).sort((a,b)=>b.short-a.short||b.n-a.n);
+  const top=MAT.filter(a=>a.short>1e-6).slice(0,10);
+  $('#topshort').innerHTML=top.length?`<div class="tbl"><table><tr><th>Component</th><th class="n">Short</th><th class="n">WOs held up</th><th>First WO due</th><th>Next PO</th></tr>`+top.map(a=>`<tr><td>${esc(a.c)}</td><td class="n"><span class="st RED">${fmtN(a.short,1)}</span></td><td class="n">${a.n}</td><td>${dd(a.first)}</td><td>${esc(a.due)||'<span class="muted">none</span>'}</td></tr>`).join('')+'</table></div><p class="note" style="margin-top:8px"><a class="lk" data-go="sh">All shortages →</a></p>':'<p class="muted">No bought-in shortages.</p>';
+  const lim=new Date(Date.now()+14*864e5).toISOString().slice(0,10);
+  const soon=D.wos.filter(w=>w.due&&w.due>=today&&w.due<=lim&&w.st!=='GREEN').sort((a,b)=>a.due<b.due?-1:1).slice(0,12);
+  $('#soon').innerHTML=soon.length?`<div class="tbl"><table><tr><th>Due</th><th>WO</th><th>Part</th><th>Status</th><th>Why</th></tr>`+soon.map(w=>`<tr><td>${dd(w.due)}</td><td>${esc(w.wo)}</td><td>${esc(w.p)}</td><td><span class="st ${esc(w.st)}">${esc(w.st)}</span></td><td class="wrap">${esc(w.mt)}</td></tr>`).join('')+'</table></div>':'<p class="muted">Nothing amber or red due in the next 14 days.</p>';
+  // filters
+  $('#fwk').innerHTML='<option value="">All weeks</option><option value="od">Overdue</option>'+[...new Set(D.wos.map(w=>w.wk).filter(Boolean))].sort().map(k=>`<option value="${k}">w/c ${dd(k)}</option>`).join('');
+  table();loadView();shortView();poView();lateView();orderView();dcView();sugView();custView();trends();howView();capView()}
+
+function howView(){const L=D.logic||[];$('#hwlive').innerHTML=D.live?`<b>Live data.</b> ${esc(D.live)}`:'<span class="muted">This data file is from before the logic was added - press Regenerate.</span>';
+  $('#t6').innerHTML=L.length?`<table><thead><tr><th>What</th><th>The rule</th><th>Access SupplyChain / Production's sheet</th><th>Where it comes from in Sage X3</th><th>Reconciled to Access (16 Nov)</th></tr></thead><tbody>`+
+    L.map(r=>`<tr><td style="vertical-align:top"><b>${esc(r[0])}</b></td>${r.slice(1).map((v,i)=>`<td class="wrap" style="vertical-align:top;${i==0?'min-width:320px':''}">${esc(v)}</td>`).join('')}</tr>`).join('')+'</tbody></table>':''}
+
+// Production's typed columns (25 Nov, Simon / Dave): Customer date and the busy auto material text are off the main view
+// (the material reason is at the top of each row's exploded BOM); Material is blank for Production's notes, plus Notes.
+// Typed here, shared by everyone, who and when kept; Regenerate merges them with anything typed in the workbook.
+const NK=[['comments','Comments'],['prog','Prog'],['tube','Tube req'],['mat','Material'],['notes','Notes']];
+let NOTES={};
+function nv(w,k){const p=(NOTES[w.wo]||{})[k],n=w.n||{},built=(D&&D.built_at)||'';
+  const v=String((k==='mat'?(n.mat??n.note):n[k])??'');
+  if(p&&(p.at>built||p.v===v))return {v:p.v,by:p.by,at:p.at};return {v,by:'',at:''}}
+const canEdit=()=>onPortal&&!(cur&&hist.length&&cur!==hist[0].name);
+function edCell(w,k){const c=nv(w,k),ro=!canEdit();
+  const tip=c.by?`${c.by}, ${fwhen(c.at)}`:ro?(onPortal?'Notes are typed on the latest run':'Notes are typed in the portal'):'Click to type - everyone sees it';
+  return `<td class="ed${k==='comments'||k==='mat'||k==='notes'?' w':''}${ro?' ro':''}" data-k="${k}" title="${esc(tip)}">${esc(c.v)}</td>`}
+function filtered(){const st=$('#fst').value,fam=$('#ffam').value,wk=$('#fwk').value,lv=$('#flv').value,q=$('#fq').value.trim().toLowerCase();
+  return D.wos.filter(w=>(!st||w.st===st)&&(!fam||w.F.includes(fam))&&(!lv||w.lv===lv)&&(!wk||(wk==='od'?w.due&&w.due<today:w.wk===wk))&&
+    (!q||[w.p,w.wo,w.so,w.d,w.ac,w.pa,...NK.map(([k])=>nv(w,k).v)].some(v=>String(v||'').toLowerCase().includes(q))))}
+const LOH=['Due','WO','Level','SO','Account','Part','Description','Rev','Status','Qty','Made','Balance','Shops','Hours',...NK.map(x=>x[1])];
+function table(){const rows=filtered();$('#count').textContent=`${fmtN(rows.length)} of ${fmtN(D.wos.length)}`;
+  $('#t1').innerHTML=`<table><thead><tr><th>Due</th><th>WO</th><th>Level</th><th>SO</th><th>Account</th><th>Part</th><th>Description</th><th>Rev</th><th>Status</th><th class="n">Qty</th><th class="n">Made</th><th class="n">Balance</th><th title="M Metal · J Joinery · A Acrylics">Shops</th><th class="n">Hours</th>${NK.map(([k,l])=>`<th class="ed" title="Production's column - click a cell to type">✎ ${l}</th>`).join('')}</tr></thead><tbody>`+
+    weekly(rows.slice(0,1000)).map(w=>{if(w.band)return w.band;const od=w.due&&w.due<today;
+      return `<tr class="main" data-wo="${esc(w.wo)}" data-wk="${esc(w.wk||'none')}"${WKHIDE.has(w.wk||'none')?' style="display:none"':''}><td style="${od?'color:var(--r);font-weight:700':''}">${dd(w.due)}</td><td>${esc(w.wo)}</td><td>${w.lv==='Top'?'Top':'<span class="muted">Sub</span>'}</td><td>${esc(w.so)}</td><td>${esc(w.ac)}</td><td><b>${esc(w.p)}</b></td><td class="wrap">${esc(w.d)}</td><td>${esc(w.rev)}</td><td><span class="st ${esc(w.st)}">${esc(w.st)}</span></td><td class="n">${fmtN(w.q,0)}</td><td class="n">${fmtN(w.b,0)}</td><td class="n"><b>${fmtN(w.bal,0)}</b></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(([k])=>edCell(w,k)).join('')}</tr>`}).join('')+'</tbody></table>'+
+    (rows.length>1000?`<p class="note" style="padding:8px">Showing the first 1,000 - filter to narrow it down.</p>`:'')}
+// Weekly sections (26 Nov, Dave: "split into weekly sections as per the current one"): a band above each week with
+// its works orders, balance, hours by shop and red count - for the lines shown (they follow the filters). Click to fold.
+const WKHIDE=new Set();
+function weekly(rows){const out=[],wk0=monday(today),famOf={};(D.wcs||[]).forEach(c=>famOf[c[0]]=(c[2]||'').charAt(0));let cur=null;
+  const groups=[];rows.forEach(w=>{const k=w.wk||'none';if(!cur||cur.k!==k){cur={k,ws:[]};groups.push(cur)}cur.ws.push(w)});
+  groups.forEach(g=>{const hs={M:0,J:0,A:0,'':0};let tot=0;g.ws.forEach(w=>Object.entries(w.h||{}).forEach(([c,h])=>{hs[famOf[c]||'']=(hs[famOf[c]||'']||0)+h;tot+=h}));
+    const red=g.ws.filter(w=>w.st==='RED').length,od=g.k!=='none'&&g.k<wk0,hid=WKHIDE.has(g.k);
+    const lab=g.k==='none'?'No due date':`Week commencing ${dd(g.k)}${od?' - overdue':g.k===wk0?' - this week':''}`;
+    const shops=['M','J','A'].filter(f=>hs[f]>0).map(f=>`${dots([f])}${fmtN(hs[f],1)}`).join(' ');
+    out.push({band:`<tr class="wkh${od?' od':''}" data-wkh="${esc(g.k)}"><td colspan="${LOH.length}"><span class="tw">${hid?'▸':'▾'}</span>${lab} <span class="muted">· ${g.ws.length} works order${g.ws.length==1?'':'s'} · balance ${fmtN(g.ws.reduce((a,w)=>a+(+w.bal||0),0))} · ${fmtN(tot,1)} hours</span> ${shops}${red?` <span class="st RED">${red} red</span>`:''}</td></tr>`});
+    g.ws.forEach(w=>out.push(w))});
+  return out}
+function noteCells(){if(!D)return;const by=Object.fromEntries(D.wos.map(w=>[w.wo,w]));
+  $$('#t1 tr.main').forEach(tr=>{const w=by[tr.dataset.wo];if(!w)return;tr.querySelectorAll('td.ed').forEach(td=>{if(td.querySelector('textarea'))return;
+    const c=nv(w,td.dataset.k);if(td.textContent!==c.v||(c.by&&!td.title.startsWith(c.by)))td.outerHTML=edCell(w,td.dataset.k)})})}
+function loadNotes(){if(!onPortal)return Promise.resolve();const pe=ENV;return fetch(U('/api/live-orders/notes'),{headers:HD()}).then(r=>r.ok?r.json():null).then(j=>{if(j&&pe===ENV){NOTES=j.notes||{};noteCells();sugNoteCells()}}).catch(()=>{})}
+function myName(){let n='';try{n=localStorage.getItem('sdiName')||''}catch(e){}
+  if(!n){n=(prompt('Your name, so others can see who wrote each note (asked once on this PC):')||'').trim().slice(0,60);if(n)try{localStorage.setItem('sdiName',n)}catch(e){}}return n}
+function editNote(td){if(td.querySelector('textarea')||!canEdit())return;const wo=td.closest('tr').dataset.wo,k=td.dataset.k,w=D.wos.find(x=>x.wo===wo);if(!w)return;
+  const old=nv(w,k).v,ta=document.createElement('textarea');ta.value=old;ta.maxLength=1000;td.textContent='';td.appendChild(ta);ta.focus();
+  let done=false;const cell=()=>{const tr=[...$$('#t1 tr.main')].find(r=>r.dataset.wo===wo);return tr&&tr.querySelector(`td.ed[data-k="${k}"]`)};
+  const put=flash=>{const c=cell();if(!c)return;c.outerHTML=edCell(w,k);const n=cell();if(n&&flash)n.classList.add('saved')};
+  const finish=save=>{if(done)return;done=true;const v=ta.value.trim();if(!save||v===old){put();return}
+    const by=myName();if(!by){put();return}
+    ta.disabled=true;fetch(U('/api/live-orders/notes'),{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({wo,key:k,value:v,by})})
+      .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{(NOTES[wo]=NOTES[wo]||{})[k]={v:j.v,by:j.by,at:j.at};put(true)})
+      .catch(e=>{alert('Not saved: '+e.message);put()})};
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finish(true)}else if(e.key==='Escape'){finish(false)}});
+  ta.addEventListener('blur',()=>finish(true))}
+$('#t1').addEventListener('click',e=>{const wh=e.target.closest('tr.wkh');if(wh){const k=wh.dataset.wkh;WKHIDE.has(k)?WKHIDE.delete(k):WKHIDE.add(k);table();return}
+  const ed=e.target.closest('td.ed');if(ed){editNote(ed);return}
+  const t=e.target.closest('tr.main');if(!t)return;const n=t.nextElementSibling;if(n&&n.classList.contains('x')){n.remove();return}
+  const w=D.wos.find(x=>x.wo===t.dataset.wo);const x=document.createElement('tr');x.className='x';
+  x.innerHTML=`<td colspan="${LOH.length}">${w.mt?`<p style="margin:0 0 6px"><b>Material:</b> <span class="st ${esc(w.st)}">${esc(w.st)}</span> ${esc(w.mt)}</p>`:''}${(w.x||[]).length?`<b>Exploded BOM · ${esc(w.p)} × ${fmtN(w.bal,0)}</b><table style="margin-top:6px"><tr><th>Level</th><th>Component</th><th>Description</th><th class="n">Required</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th class="n">On WO</th><th>Make / buy</th></tr>`+
+    w.x.map(e=>{const sh=e[8]==='Purchased'&&e[3]>e[4]+e[5]+e[7];return `<tr><td>${'·&nbsp;'.repeat(Math.max(0,e[0]-1))}${e[0]}</td><td style="${sh?'color:var(--r);font-weight:700':''}">${esc(e[1])}</td><td class="wrap">${esc(e[2])}</td><td class="n">${fmtN(e[3],2)}</td><td class="n">${fmtN(e[4],2)}</td><td class="n">${fmtN(e[5],2)}</td><td>${esc(e[6])}</td><td class="n">${fmtN(e[7],2)}</td><td>${esc(e[8])}</td></tr>`}).join('')+'</table>':'<span class="muted">No BOM in Sage X3 for this part.</span>'}</td>`;t.after(x)});
+['#fst','#ffam','#fwk','#flv'].forEach(s=>$(s).onchange=table);$('#fq').oninput=table;
+$('#csv1').onclick=()=>csv(`Live_Orders_${today}.csv`,LOH,
+  filtered().map(w=>[w.due,w.wo,w.lv,w.so,w.ac,w.p,w.d,w.rev,w.st,w.q,w.b,w.bal,w.F.join(' '),Math.round(w.H*10)/10,...NK.map(([k])=>nv(w,k).v)]));
+
+function loadView(){const fam=$('#lfam').value,famOf={},lab={};(D.wcs||[]).forEach(c=>{famOf[c[0]]=(c[2]||'').charAt(0);lab[c[0]]=c[1]||c[0]});
+  const L=(D.load||[]).slice(0,14);const wcs=Object.keys(famOf).filter(c=>!fam||famOf[c]===fam);
+  const tot=c=>L.reduce((a,[k,v])=>a+(v[c]||0),0);wcs.sort((a,b)=>tot(b)-tot(a));
+  const max=Math.max(1,...L.flatMap(([k,v])=>wcs.map(c=>v[c]||0)));const y=css('--y'),o='#f28c28';
+  const cell=v=>{if(!v)return '<td class="n"></td>';const k=v/max;return `<td class="n" style="background:color-mix(in srgb,${k>.6?o:y} ${Math.round(18+k*72)}%,transparent);${k>.6?'color:#1c1c1c;font-weight:700':''}">${fmtN(v,1)}</td>`};
+  $('#t3').innerHTML=`<table><thead><tr><th>Work centre</th><th>Shop</th>${L.map(([k])=>`<th class="n">w/c ${dd(k).slice(0,5)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>`+
+    wcs.map(c=>`<tr><td><b>${esc(lab[c])}</b> <span class="muted">${esc(c)}</span></td><td>${dots([famOf[c]])} ${(FAM[famOf[c]]||FAM[''])[0]}</td>${L.map(([k,v])=>cell(v[c]||0)).join('')}<td class="n"><b>${fmtN(tot(c),1)}</b></td></tr>`).join('')+
+    `<tr><td><b>Total</b></td><td></td>${L.map(([k,v])=>`<td class="n"><b>${fmtN(wcs.reduce((a,c)=>a+(v[c]||0),0),0)}</b></td>`).join('')}<td class="n"><b>${fmtN(wcs.reduce((a,c)=>a+tot(c),0),0)}</b></td></tr></tbody></table>`}
+$('#lfam').onchange=loadView;
+
+function shortRows(){const only=$('#sonly').value,q=$('#sq').value.trim().toLowerCase();return MAT.filter(a=>(!only||a.short>1e-6)&&(!q||(a.c+' '+a.d).toLowerCase().includes(q)))}
+function shortView(){const rows=shortRows();$('#scount').textContent=`${fmtN(rows.length)} components · ${fmtN(MAT.filter(a=>a.short>1e-6).length)} short`;
+  $('#t2').innerHTML=`<table><thead><tr><th>Component</th><th>Description</th><th class="n">Short</th><th class="n">Needed</th><th class="n">Stock</th><th class="n">On PO</th><th>Next PO</th><th class="n">On WO</th><th class="n">WOs</th><th>First WO due</th><th>Works orders</th></tr></thead><tbody>`+
+    rows.slice(0,1500).map(a=>`<tr><td><b>${esc(a.c)}</b></td><td class="wrap">${esc(a.d)}</td><td class="n">${a.short>1e-6?`<span class="st RED">${fmtN(a.short,2)}</span>`:'<span class="muted">-</span>'}</td><td class="n">${fmtN(a.need,2)}</td><td class="n">${fmtN(a.stock,2)}</td><td class="n">${fmtN(a.po,2)}</td><td>${esc(a.due)||'<span class="muted">none</span>'}</td><td class="n">${fmtN(a.wo,2)}</td><td class="n">${a.n}</td><td style="${a.first&&a.first<today?'color:var(--r);font-weight:700':''}">${dd(a.first)}</td><td class="wrap">${[...a.ws].slice(0,6).map(x=>`<span class="pill">${esc(x)}</span>`).join('')}${a.ws.size>6?` <span class="muted">+${a.ws.size-6}</span>`:''}</td></tr>`).join('')+'</tbody></table>'}
+$('#sonly').onchange=shortView;$('#sq').oninput=shortView;
+$('#csv2').onclick=()=>csv(`Shortages_${today}.csv`,['Component','Description','Short','Needed','Stock','On PO','Next PO','On WO','WOs','First WO due','Works orders'],
+  shortRows().map(a=>[a.c,a.d,Math.round(a.short*100)/100,Math.round(a.need*100)/100,a.stock,a.po,a.due,a.wo,a.n,a.first,[...a.ws].join(' ')]));
+
+// PO Suggestions (26 Nov, James: "suggest them for people to raise") - built by po_suggestions.py; read-only
+const PST={LATE:['Late','RED'],NOW:['Order now','RED'],WEEK:['This week','AMBER'],LATER:['Later','GREEN'],NODATE:['No date','']};
+function poRows(){const st=$('#pst').value,co=$('#pco').value,q=$('#pq').value.trim().toLowerCase();
+  return (D.pos||[]).filter(x=>(!st||(st==='now'?['LATE','NOW'].includes(x.status):['LATE','NOW','WEEK'].includes(x.status)))&&(!co||String(+!!x.call_off)===co)&&
+    (!q||[x.part,x.des,x.supplier].some(v=>String(v||'').toLowerCase().includes(q))))}
+function poView(){if(!D.pos){$('#t7').innerHTML='<p class="muted" style="padding:10px">This data file is from before PO Suggestions were added - press Regenerate.</p>';$('#pcount').textContent='';return}
+  const R=poRows();$('#pcount').textContent=`${fmtN(R.length)} of ${fmtN(D.pos.length)} parts`;
+  const money=(v,c)=>v==null?'':`${fmtN(v,2)}${c&&c!=='GBP'?' '+esc(c):''}`;
+  $('#t7').innerHTML=R.length?`<table><thead><tr><th>Status</th><th>Order by</th><th>Needed by</th><th>Part</th><th>Description</th><th class="n">To order</th><th>Unit</th><th>Last supplier</th><th class="n">Last price</th><th class="n">Est. value</th><th class="n">Lead (days)</th><th>Last ordered</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th>Works orders</th></tr></thead><tbody>`+
+    R.map(x=>{const s=PST[x.status]||['',''];return `<tr><td><span class="st ${s[1]}" title="${esc(x.label)}">${s[0]}</span>${x.call_off?' <span class="pill" title="Called off against an agreement rather than ordered per job">call-off</span>':''}</td><td style="${x.order_by&&x.order_by<=today?'color:var(--r);font-weight:700':''}">${dd(x.order_by)}</td><td>${dd(x.needed_by)}</td><td><b>${esc(x.part)}</b></td><td class="wrap">${esc(x.des)}</td><td class="n"><b>${fmtN(x.short,2)}</b></td><td>${esc(x.unit)}</td><td>${esc(x.supplier)||'<span class="muted">none in X3</span>'}</td><td class="n">${x.price!=null?money(x.price,x.cur)+(x.pu?` <span class="muted">/${esc(x.pu)}</span>`:''):''}</td><td class="n">${money(x.value,x.cur)}</td><td class="n" title="${esc(x.lead_from)}">${x.lead}${/assumed/.test(x.lead_from)?'<span class="muted">*</span>':''}</td><td>${dd(x.last_order)}</td><td class="n">${fmtN(x.stock,2)}</td><td class="n">${fmtN(x.on_po,2)}</td><td>${dd(x.next_po)}</td><td class="wrap">${x.wos.slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${x.wos.length>5?` <span class="muted">+${x.wos.length-5}</span>`:''}</td></tr>`}).join('')+
+    '</tbody></table><p class="note" style="padding:8px 8px 0">* Lead time assumed 14 days - this part has no purchase orders in Sage X3 yet. Hover a lead time to see where it came from. Est. value = to order × last price, only where the purchase and stock units match.</p>'
+    :'<p class="muted" style="padding:10px">Nothing to order for this filter - stock, open POs and works orders cover it.</p>'}
+['#pst','#pco'].forEach(x=>$(x).onchange=poView);$('#pq').oninput=poView;
+$('#csv3').onclick=()=>csv(`PO_Suggestions_${today}.csv`,['Status','Order by','Needed by','Part','Description','To order','Unit','Call-off','Last supplier','Last price','Currency','Per','Est. value','Lead time (days)','Lead time from','Last ordered','In stock','On PO','Next PO','Needed (all WOs)','Works orders'],
+  poRows().map(x=>[x.label,x.order_by,x.needed_by,x.part,x.des,x.short,x.unit,x.call_off?'Yes':'',x.supplier,x.price,x.cur,x.pu,x.value,x.lead,x.lead_from,x.last_order,x.stock,x.on_po,x.next_po,x.need,x.wos.join(' ')]));
+// ---------------------------------------------------------------- Late POs, Order lookup, Data checks (26 Nov, read-only)
+const old=k=>`<p class="muted" style="padding:10px">This data file is from before ${k} was added - press Regenerate.</p>`;
+function lateRows(){const st=$('#lst').value,sup=$('#lsup').value,q=$('#lq').value.trim().toLowerCase();
+  return (D.lpo||[]).filter(x=>(!st||x.status===st)&&(!sup||x.supplier===sup)&&(!q||[x.po,x.part,x.des,x.supplier].some(v=>String(v||'').toLowerCase().includes(q))))}
+function lateView(){if(!D.lpo){$('#t8').innerHTML=old('Late POs');$('#lcount').textContent='';return}
+  const sups=[...new Set(D.lpo.map(x=>x.supplier).filter(Boolean))].sort(),cur=$('#lsup').value;
+  $('#lsup').innerHTML='<option value="">All suppliers</option>'+sups.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('');
+  const R=lateRows();$('#lcount').textContent=`${fmtN(R.length)} of ${fmtN(D.lpo.length)} lines`;$('#lchase').disabled=!$('#lsup').value;
+  $('#t8').innerHTML=R.length?`<table><thead><tr><th>Status</th><th class="n">Days late</th><th>Expected</th><th>Supplier</th><th>PO</th><th>Line</th><th>Part</th><th>Description</th><th class="n">Open qty</th><th>Unit</th><th>Ordered</th><th class="n">WOs waiting</th><th>First WO due</th><th>Works orders</th></tr></thead><tbody>`+
+    R.map(x=>`<tr><td><span class="st ${x.status==='LATE'?'RED':'AMBER'}">${x.status==='LATE'?'Late':x.status==='SOON'?'This week':'No date'}</span></td><td class="n">${x.days_late>0?`<b style="color:var(--r)">${x.days_late}</b>`:''}</td><td>${dd(x.expected)}</td><td>${esc(x.supplier)}</td><td>${esc(x.po)}</td><td>${esc(x.line)}</td><td><b>${esc(x.part)}</b></td><td class="wrap">${esc(x.des)}</td><td class="n">${fmtN(x.qty,2)}</td><td>${esc(x.unit)}</td><td>${dd(x.ordered)}</td><td class="n">${x.wos_n||''}${x.red?` <span class="st RED">${x.red} red</span>`:''}</td><td style="${x.first_due&&x.first_due<today?'color:var(--r);font-weight:700':''}">${dd(x.first_due)}</td><td class="wrap">${x.wos.slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${x.wos_n>5?` <span class="muted">+${x.wos_n-5}</span>`:''}</td></tr>`).join('')+'</tbody></table>'
+    :'<p class="muted" style="padding:10px">Nothing late for this filter.</p>'}
+['#lst','#lsup'].forEach(x=>$(x).onchange=lateView);$('#lq').oninput=lateView;
+$('#lchase').onclick=()=>{const sup=$('#lsup').value,L=(D.lpo||[]).filter(x=>x.supplier===sup&&x.status!=='NODATE');if(!L.length)return;
+  const t=`Subject: Overdue order lines - please confirm delivery\n\nHello,\n\nThe following lines on our purchase orders ${L.some(x=>x.status==='LATE')?'were due and haven\'t arrived yet':'are due this week'}. Please could you confirm when they will be delivered?\n\n`+
+    L.map(x=>`${x.po} line ${x.line} - ${x.part}${x.des?' ('+x.des+')':''} - ${fmtN(x.qty,2)} ${x.unit} - due ${dd(x.expected)}`).join('\n')+`\n\nThank you,\n`;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('#lchase').textContent='Copied ✓';setTimeout(()=>$('#lchase').textContent='✉ Copy chase text',1500)}).catch(()=>prompt('Copy the chase text:',t))};
+$('#csv4').onclick=()=>csv(`Late_POs_${today}.csv`,['Status','Days late','Expected','Supplier','PO','Line','Part','Description','Open qty','Unit','Ordered','WOs waiting','Of them red','First WO due','Works orders'],
+  lateRows().map(x=>[x.status,x.days_late,x.expected,x.supplier,x.po,x.line,x.part,x.des,x.qty,x.unit,x.ordered,x.wos_n,x.red,x.first_due,x.wos.join(' ')]));
+function orderRows(){const q=$('#oq').value.trim().toLowerCase(),st=$('#ost').value;
+  return (D.sol||[]).filter(x=>(!st||(st==='late'?x.late:!x.wos.length&&/Suggestions/.test(x.state)))&&(!q||[x.so,x.ref,x.account,x.part,x.des,...x.wos.map(w=>w[0])].some(v=>String(v||'').toLowerCase().includes(q))))}
+function orderView(){if(!D.sol){$('#t9').innerHTML=old('Order lookup');$('#ocount').textContent='';return}
+  const R=orderRows();$('#ocount').textContent=`${fmtN(R.length)} of ${fmtN(D.sol.length)} open lines`+(R.length>500?' - showing the first 500, search to narrow it':'');
+  $('#t9').innerHTML=R.length?`<table><thead><tr><th>Sales order</th><th>Line</th><th>Account</th><th>Customer ref</th><th>Part</th><th>Description</th><th class="n">Open qty</th><th>Customer date</th><th>Where it is</th><th>Works orders</th></tr></thead><tbody>`+
+    R.slice(0,500).map(x=>`<tr><td><b>${esc(x.so)}</b></td><td>${esc(x.line)}</td><td>${esc(x.account)}</td><td>${esc(x.ref)}</td><td><b>${esc(x.part)}</b></td><td class="wrap">${esc(x.des)}</td><td class="n">${fmtN(x.qty,2)} <span class="muted">${esc(x.unit)}</span></td><td style="${x.overdue?'color:var(--r);font-weight:700':''}">${dd(x.requested)}</td><td class="wrap">${x.status?`<span class="st ${esc(x.status)}">${esc(x.status)}</span> `:''}${esc(x.state)}</td><td class="wrap">${x.wos.map(w=>`<span class="pill" title="balance ${w[3]}">${esc(w[0])} · <span style="color:var(--${w[1]==='RED'?'r':w[1]==='AMBER'?'a':'g'})">${esc(w[1])}</span> · due <b style="${x.requested&&w[2]>x.requested?'color:var(--r)':''}">${dd(w[2])||'-'}</b></span>`).join(' ')}</td></tr>`).join('')+'</tbody></table>'
+    :'<p class="muted" style="padding:10px">No open sales-order line matches.</p>'}
+$('#oq').oninput=orderView;$('#ost').onchange=orderView;
+$('#csv5').onclick=()=>csv(`Order_lookup_${today}.csv`,['Sales order','Line','Account','Customer ref','Part','Description','Open qty','Unit','Customer date','Ordered','Where it is','Status','Works orders'],
+  orderRows().map(x=>[x.so,x.line,x.account,x.ref,x.part,x.des,x.qty,x.unit,x.requested,x.ordered,x.state,x.status,x.wos.map(w=>`${w[0]} ${w[1]} due ${w[2]}`).join('; ')]));
+let DCK='';
+function dcRows(){const q=$('#dq').value.trim().toLowerCase();return (D.dchk||[]).filter(r=>(!DCK||r[0]===DCK)&&(!q||r.slice(1).join(' ').toLowerCase().includes(q)))}
+function dcView(){if(!D.dchk){$('#t10').innerHTML=old('Data checks');$('#dcsum').innerHTML='';$('#dcount').textContent='';return}
+  const by={};D.dchk.forEach(r=>by[r[0]]=(by[r[0]]||0)+1);
+  $('#dcsum').innerHTML=[['',`All (${fmtN(D.dchk.length)})`],...Object.entries(by).map(([k,n])=>[k,`${k} (${fmtN(n)})`])].map(([k,l])=>`<button data-dck="${esc(k)}" class="${k===DCK?'y':''}">${esc(l)}</button>`).join('');
+  const R=dcRows(),tot=(D.meta||{}).data_checks;$('#dcount').textContent=`${fmtN(R.length)} shown`+(tot>D.dchk.length?` - ${fmtN(tot)} in all, the first ${fmtN(D.dchk.length)} listed`:'');
+  $('#t10').innerHTML=R.length?`<table><thead><tr><th>Check</th><th>Part / code</th><th>Description</th><th>Detail</th></tr></thead><tbody>`+R.slice(0,1500).map(r=>`<tr><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td class="wrap">${esc(r[2])}</td><td class="wrap">${esc(r[3])}</td></tr>`).join('')+'</tbody></table>'
+    :'<p class="muted" style="padding:10px">Nothing to fix here.</p>'}
+$('#dcsum').addEventListener('click',e=>{const b=e.target.closest('button[data-dck]');if(b){DCK=b.dataset.dck;dcView()}});$('#dq').oninput=dcView;
+$('#csv6').onclick=()=>csv(`Go_live_data_checks_${today}.csv`,['Check','Part / code','Description','Detail'],dcRows());
+// Comments on a suggestion (30 Nov, Rachael - LO-11): kept by the portal under "SUG|<sales order>|<part>", like the
+// works orders' notes - shared, who and when, merged into each Regenerate and the workbook's Comments column.
+const skey=s=>`SUG|${s[2]}|${s[0]}`;
+function sv(s){const p=(NOTES[skey(s)]||{}).comments,v=String(s[13]||''),built=(D&&D.built_at)||'';
+  if(p&&(p.at>built||p.v===v))return {v:p.v,by:p.by,at:p.at};return {v,by:'',at:''}}
+function sugCell(s){const c=sv(s),ro=!canEdit();
+  const tip=c.by?`${c.by}, ${fwhen(c.at)}`:ro?(onPortal?'Comments are typed on the latest run':'Comments are typed in the portal'):'Click to type - everyone sees it';
+  return `<td class="ed w${ro?' ro':''}" data-k="comments" title="${esc(tip)}">${esc(c.v)}</td>`}
+function sugNoteCells(){if(!D||!D.sug)return;$$('#t4 tr[data-i]').forEach(tr=>{const s=D.sug[+tr.dataset.i],td=tr.querySelector('td.ed');
+  if(!s||!td||td.querySelector('textarea'))return;const c=sv(s);if(td.textContent!==c.v||(c.by&&!td.title.startsWith(c.by)))td.outerHTML=sugCell(s)})}
+function editSug(td){if(td.querySelector('textarea')||!canEdit())return;const i=+td.closest('tr').dataset.i,s=D.sug[i];if(!s)return;const key=skey(s);
+  const old=sv(s).v,ta=document.createElement('textarea');ta.value=old;ta.maxLength=1000;td.textContent='';td.appendChild(ta);ta.focus();
+  let done=false;const cell=()=>{const tr=$(`#t4 tr[data-i="${i}"]`);return tr&&tr.querySelector('td.ed')};
+  const put=flash=>{const c=cell();if(!c)return;c.outerHTML=sugCell(s);const n=cell();if(n&&flash)n.classList.add('saved')};
+  const finish=save=>{if(done)return;done=true;const v=ta.value.trim();if(!save||v===old){put();return}
+    const by=myName();if(!by){put();return}
+    ta.disabled=true;fetch(U('/api/live-orders/notes'),{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({wo:key,key:'comments',value:v,by})})
+      .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{(NOTES[key]=NOTES[key]||{}).comments={v:j.v,by:j.by,at:j.at};put(true)})
+      .catch(e=>{alert('Not saved: '+e.message);put()})};
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finish(true)}else if(e.key==='Escape'){finish(false)}});
+  ta.addEventListener('blur',()=>finish(true))}
+$('#t4').addEventListener('click',e=>{const ed=e.target.closest('td.ed');if(ed)editSug(ed)});
+function sugView(){const S=D.sug||[];
+  $('#t4').innerHTML=S.length?`<table><thead><tr><th>Part</th><th>Drawing</th><th title="the revision on the sales order line in Sage X3 (its product version)">Rev</th><th>Description</th><th>Sales order</th><th title="the date the sales order was created in Sage X3">SO loaded</th><th title="who entered the sales order in Sage X3 (their X3 user code)">Loaded by</th><th class="n">To make</th><th title="the order line's ship date in Sage X3; ≈ = X3 has no ship date, so the due date less 14 days">Live order date</th><th>SO due</th><th>BOM</th><th>Route</th><th>Shops</th><th>Account</th><th class="ed" title="Click a cell to type - for example, don't raise this one">✎ Comments</th></tr></thead><tbody>`+
+    S.map((s,i)=>{const bad=!(s[5]&&s[6]);return `<tr data-i="${i}" style="${bad?'background:var(--rb)':''}"><td><b>${esc(s[0])}</b></td><td>${esc(s[11]||'')}</td><td>${esc(s[16]||'')}</td><td class="wrap">${esc(s[1])}</td><td>${esc(s[2])}</td><td>${dd(s[12]||'')}</td><td>${esc(s[14]||'')}</td><td class="n">${fmtN(s[3],0)}</td><td style="${s[8]&&s[8]<today?'color:var(--r);font-weight:700':''}" title="${s[15]?'estimated: Sage X3 has no ship date on this line - the due date less 14 days':'the ship date on the sales order line in Sage X3'}">${s[15]&&s[8]?'≈ ':''}${dd(s[8])}</td><td>${dd(s[4])}</td><td>${s[5]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${s[6]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${dots(s[9])}</td><td>${esc(s[7])}</td>${sugCell(s)}</tr>`}).join('')+'</tbody></table>':'<p class="muted" style="padding:10px">No suggestions - every sales-order line for a made part is covered.</p>'}
+
+function custView(){const by={};D.wos.forEach(w=>{const a=w.ac||'(no sales order)';const c=by[a]||(by[a]={a,n:0,r:0,am:0,g:0,od:0,h:0,next:''});c.n++;c.h+=w.H;
+    if(w.st==='RED')c.r++;else if(w.st==='AMBER')c.am++;else c.g++;if(w.due&&w.due<today)c.od++;if(w.due&&w.due>=today&&(!c.next||w.due<c.next))c.next=w.due});
+  const C=Object.values(by).sort((a,b)=>b.n-a.n);
+  legend($('#lg5'),ST.map(([s,c])=>[s.charAt(0)+s.slice(1).toLowerCase(),css(c)]));
+  stackedH($('#c5'),C.slice(0,14).map(c=>[c.a,[c.r,c.am,c.g]]));
+  $('#t5').innerHTML=`<table><thead><tr><th>Account</th><th class="n">WOs</th><th>Status</th><th class="n">Overdue</th><th class="n">Hours</th><th>Next due</th></tr></thead><tbody>`+
+    C.map(c=>`<tr><td><a class="lk" data-ac="${esc(c.a)}">${esc(c.a)}</a></td><td class="n">${c.n}</td><td><div class="mini"><i style="width:${c.r/c.n*100}%;background:var(--r)"></i><i style="width:${c.am/c.n*100}%;background:var(--a)"></i><i style="width:${c.g/c.n*100}%;background:var(--g)"></i></div></td><td class="n" style="${c.od?'color:var(--r);font-weight:700':''}">${c.od||''}</td><td class="n">${fmtN(c.h,1)}</td><td>${dd(c.next)}</td></tr>`).join('')+'</tbody></table>'}
+$('#t5').addEventListener('click',e=>{const a=e.target.closest('a[data-ac]');if(!a)return;$('#fq').value=a.dataset.ac==='(no sales order)'?'':a.dataset.ac;go('lo');table()});
+
+function trends(){const H=[...hist].reverse();
+  if(H.length<2){$('#trnote').textContent=onPortal?`Trends build up as the workbook is regenerated - ${H.length} saved so far.`:'Open this page in the portal to see trends across saved generations.';$('#c6').innerHTML=$('#c7').innerHTML='';$('#lg6').innerHTML='';return}
+  const cats=H.map(r=>fmtWhen(r.name).replace(/\/\d{4}/,''));$('#trnote').textContent=`${H.length} saved generations, oldest on the left.`;
+  legend($('#lg6'),ST.map(([s,c])=>[s.charAt(0)+s.slice(1).toLowerCase(),css(c)]));
+  lines($('#c6'),cats,ST.map(([s,c])=>({name:s,color:css(c),vals:H.map(r=>r[s.toLowerCase()]||0)})),{label:'status over time'});
+  lines($('#c7'),cats,[{name:'Hours',color:css('--m'),vals:H.map(r=>r.hours||0)}],{label:'hours over time'})}
+
+// ---------------------------------------------------------------- tabs
+// ---------------------------------------------------------------- Capacity (4 Dec, Rachael, SCRUM-370)
+// Her Metal / Joinery capacity charts, live: the load is the board's own route hours (as Work-centre load), by process
+// and week - in the week the works order is due for paint / powder and assembly, the week before for the rest
+// (Rachael, 3 Dec) - plus jobs pencilled in, against the hours available she sets (holidays, sickness, breakdowns).
+// The settings and pencilled-in jobs are kept by the portal (live_orders_capacity.py); nothing goes to Sage X3.
+let CAP=null,CSHOP='M',CSEL=null,CPANEL='';try{CSHOP=localStorage.getItem('loCapShop')||'M'}catch(e){}
+const CWN=8,addD=(k,n)=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const capWeeks=()=>{const w0=monday(today);return [...Array(CWN)].map((_,i)=>addD(w0,7*i))};
+const usedCls=u=>u>1.0001?'RED':u>=.9?'AMBER':'GREEN';
+const pctTxt=u=>u===Infinity?'no capacity':fmtN(u*100)+'%';
+function loadCap(){if(!onPortal)return Promise.resolve();return fetch('/api/live-orders/capacity',{headers:HD()}).then(r=>r.ok?r.json():null)
+  .then(j=>{if(j){CAP=j;if(D)capView()}}).catch(()=>{})}
+function capPost(body){const by=myName();if(!by)return Promise.reject(new Error('your name is needed'));
+  return fetch('/api/live-orders/capacity',{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({...body,by})})
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{CAP.store=j.store;capView();return j})}
+function capCalc(shop){const S=CAP.store,weeks=capWeeks(),w0=weeks[0],procs=S.processes.filter(p=>p.shop===shop);
+  const byWc={},famOf={};procs.forEach(p=>(p.wcs||[]).forEach(c=>byWc[c]=p));(D.wcs||[]).forEach(c=>famOf[c[0]]=(c[2]||'').charAt(0));
+  const R={};procs.forEach(p=>R[p.id]={p,w:weeks.map(k=>({k,load:0,pen:0,wos:[],res:[]})),later:0});const un={};
+  D.wos.forEach(w=>{if(!w.due)return;const due=monday(w.due);Object.entries(w.h||{}).forEach(([c,h])=>{const p=byWc[c];
+    if(!p){if((famOf[c]||c.charAt(0))===shop)un[c]=(un[c]||0)+h;return}
+    let k=p.due?due:addD(due,-7);if(k<w0)k=w0;const i=weeks.indexOf(k);if(i<0){R[p.id].later+=h;return}
+    const x=R[p.id].w[i];x.load+=h;x.wos.push([w.wo,h,w.p,w.due,w.so])})});
+  S.reservations.filter(r=>r.shop===shop).forEach(r=>{const i=weeks.indexOf(r.week<w0?w0:r.week);
+    Object.entries(r.hours||{}).forEach(([pid,h])=>{if(!R[pid])return;if(i<0){R[pid].later+=h;return}R[pid].w[i].pen+=h;R[pid].w[i].res.push([r,h])})});
+  procs.forEach(p=>{let carry=0;R[p.id].w.forEach(x=>{const sw=S.shopweek[x.k+'|'+shop],aj=S.adjust[x.k+'|'+p.id];
+    x.sw=sw;x.aj=aj;x.open=sw?sw.pct:100;x.adj=aj?aj.h:0;x.base=p.std*p.pct/100*x.open/100;x.cap=Math.max(0,x.base+x.adj);
+    x.tot=x.load+x.pen;x.used=x.cap>0?x.tot/x.cap:(x.tot>0?Infinity:0);x.cin=carry;carry=Math.max(0,carry+x.tot-x.cap);x.carry=carry})});
+  return {weeks,procs,R,un}}
+function capChart(P,shop){const W=330,H=158,L=36,B=22,T=16,Rr=6,iw=W-L-Rr,ih=H-T-B,n=P.w.length,bw=iw/n,col=css(FAM[shop][1]),red=css('--r');
+  const max=Math.max(1,...P.w.map(x=>Math.max(x.tot,x.cap)));const step=niceStep(max/3),top=Math.ceil(max/step)*step,y=v=>T+ih-v/top*ih;
+  let g=`<defs><pattern id="pp-${P.p.id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${col}" opacity=".22"/><line x1="0" y1="0" x2="0" y2="6" stroke="${col}" stroke-width="2.5"/></pattern></defs>`;
+  for(let v=0;v<=top+1e-9;v+=step)g+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="${css('--grid')}"/><text x="${L-4}" y="${y(v)+4}" text-anchor="end">${fmtN(v)}</text>`;
+  P.w.forEach((x,i)=>{const x0=L+i*bw+bw*.17,bwid=bw*.66;
+    if(x.load>0)g+=`<rect x="${x0}" y="${y(x.load)}" width="${bwid}" height="${y(0)-y(x.load)}" rx="2" fill="${col}"/>`;
+    if(x.pen>0)g+=`<rect x="${x0}" y="${y(x.tot)}" width="${bwid}" height="${y(x.load)-y(x.tot)}" rx="2" fill="url(#pp-${P.p.id})" stroke="${col}" stroke-width="1"/>`;
+    if(x.tot>x.cap)g+=`<rect x="${x0}" y="${y(x.tot)}" width="${bwid}" height="${y(x.cap)-y(x.tot)}" rx="2" fill="${css('--card')}"/><rect x="${x0}" y="${y(x.tot)}" width="${bwid}" height="${y(x.cap)-y(x.tot)}" rx="2" fill="${red}" opacity=".8"/>`;
+    g+=`<line x1="${L+i*bw+2}" x2="${L+(i+1)*bw-2}" y1="${y(x.cap)}" y2="${y(x.cap)}" stroke="${css('--t')}" stroke-width="2.2"${x.sw||x.aj?' stroke-dasharray="4 3"':''}/>`;
+    if(x.tot>0)g+=`<text x="${L+i*bw+bw/2}" y="${Math.min(y(x.tot),y(x.cap))-4}" text-anchor="middle" style="font-weight:700;fill:${x.used>1.0001?red:css('--muted')}">${x.used===Infinity?'!':fmtN(x.used*100)}</text>`;
+    g+=`<text x="${L+i*bw+bw/2}" y="${H-6}" text-anchor="middle">${dd(x.k).slice(0,5)}</text>`;
+    g+=`<rect class="cphit" data-p="${esc(P.p.id)}" data-i="${i}" x="${L+i*bw}" y="${T}" width="${bw}" height="${ih}" fill="transparent" style="cursor:pointer"><title>w/c ${dd(x.k)}: ${fmtN(x.load,1)} h from Sage X3${x.pen?` + ${fmtN(x.pen,1)} h pencilled in`:''} against ${fmtN(x.cap,1)} h available (${pctTxt(x.used)})${x.carry?` · ${fmtN(x.carry,1)} h carried into next week`:''}</title></rect>`});
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(P.p.name)}: hours to do against hours available, by week">${g}</svg>`}
+function capView(){const el=$('#cpbody');if(!el)return;$$('#cpshop button').forEach(b=>b.classList.toggle('on',b.dataset.s===CSHOP));
+  if(!CAP){el.innerHTML=`<p class="muted">${onPortal?'Loading the capacity settings…':'Capacity is on the portal: open Live Orders in SDI Intelligence.'}</p>`;capOverview();return}
+  if(!D){el.innerHTML='<p class="muted">No Live Orders data yet.</p>';return}
+  const C=capCalc(CSHOP),col=css(FAM[CSHOP][1]),w0=C.weeks[0];
+  if(!C.procs.length){el.innerHTML=`<p class="muted">No ${FAM[CSHOP][0]} processes set up yet. Add them under ⚙ Settings: a name, its Sage X3 work centres and the hours available.</p>`+capUnmapped(C);capPanel();capOverview();return}
+  const tot=C.weeks.map((k,i)=>C.procs.reduce((a,p)=>{const x=C.R[p.id].w[i];a.t+=x.tot;a.c+=x.cap;return a},{t:0,c:0}));
+  let h=`<div class="legend"><span><i style="background:${col}"></i>Hours to do (Sage X3 works orders)</span><span><i style="background:${col};opacity:.4"></i>Pencilled in</span><span><i style="background:var(--r);opacity:.6"></i>Over capacity</span><span><i style="background:var(--t);height:3px;vertical-align:3px"></i>Hours available (dashed: changed this week)</span><span>Number on the bar = % of capacity used</span></div>
+  <div class="cpgrid">${C.procs.map(p=>{const P=C.R[p.id],x=P.w[0];return `<div class="cpcard"><div class="cph"><b>${esc(p.name)}</b><span class="st ${usedCls(x.used)}" title="This week: ${fmtN(x.tot,1)} of ${fmtN(x.cap,1)} h">${pctTxt(x.used)} this week</span></div>
+    <div class="muted" style="font-size:11px">${fmtN(p.std,1)} h/wk${p.pct<100?` · loaded to ${fmtN(p.pct)}%`:''} · ${p.due?'hours in the week due':'hours the week before due'}</div>${capChart(P,CSHOP)}</div>`}).join('')}</div>
+  <h3 style="margin:16px 0 6px">Week by week</h3><p class="note" style="margin:0 0 6px">Each cell: % of capacity used, then hours to do (+ pencilled in) / hours available. Click a cell for the works orders in it, and to change that week's hours.</p>
+  <div class="tbl"><table class="cptab"><thead><tr><th>Process</th><th class="n">Std h/wk</th><th class="n">Loaded to</th>${C.weeks.map(k=>`<th class="n">w/c ${dd(k).slice(0,5)}${k===w0?'<br><small>this week</small>':''}</th>`).join('')}<th class="n">Later</th><th class="n">Carried over<br><small>after ${CWN} weeks</small></th></tr></thead><tbody>`;
+  C.procs.forEach(p=>{const P=C.R[p.id];h+=`<tr><td><b>${esc(p.name)}</b> <span class="muted">${esc((p.wcs||[]).join(', '))}</span></td><td class="n">${fmtN(p.std,1)}</td><td class="n">${fmtN(p.pct)}%</td>`+
+    P.w.map((x,i)=>`<td class="n cpc ${usedCls(x.used)}" data-p="${esc(p.id)}" data-i="${i}" title="${x.sw||x.aj?'Hours changed this week - click to see why':''}"><b>${pctTxt(x.used)}</b><small>${fmtN(x.load,0)}${x.pen?`+${fmtN(x.pen,0)}`:''} / ${fmtN(x.cap,0)}${x.sw||x.aj?' ✎':''}</small>${x.carry?`<small class="co" title="Hours not done by the end of this week, carried into the next">↳ ${fmtN(x.carry,0)} h carried over</small>`:''}</td>`).join('')+
+    `<td class="n">${P.later?fmtN(P.later,0):''}</td><td class="n">${P.w[CWN-1].carry?`<span class="st RED">${fmtN(P.w[CWN-1].carry,0)} h</span>`:'<span class="muted">-</span>'}</td></tr>`});
+  h+=`<tr class="cptot"><td><b>${FAM[CSHOP][0]} total</b></td><td class="n">${fmtN(C.procs.reduce((a,p)=>a+p.std,0),1)}</td><td></td>${tot.map(t=>`<td class="n"><b>${t.c?fmtN(t.t/t.c*100)+'%':'-'}</b><small>${fmtN(t.t,0)} / ${fmtN(t.c,0)}</small></td>`).join('')}<td></td><td></td></tr></tbody></table></div>`;
+  el.innerHTML=h+capUnmapped(C)+capResList();capPanel();capOverview()}
+function capUnmapped(C){const lab=Object.fromEntries((D.wcs||[]).map(c=>[c[0],c[1]||c[0]]));const u=Object.entries(C.un).filter(([c,v])=>v>0.05).sort((a,b)=>b[1]-a[1]);
+  return u.length?`<p class="note cpwarn">Not counted: ${u.map(([c,v])=>`<b>${esc(lab[c]||c)}</b> ${esc(c)} (${fmtN(v,1)} h)`).join(', ')} - these ${FAM[CSHOP][0]} work centres aren't in a process yet. Add them to one under ⚙ Settings.</p>`:''}
+function capResList(){const S=CAP.store,rs=S.reservations.filter(r=>r.shop===CSHOP).sort((a,b)=>a.week<b.week?-1:1),pn=Object.fromEntries(S.processes.map(p=>[p.id,p.name]));
+  return `<h3 style="margin:16px 0 6px">Pencilled in (${rs.length})</h3>`+(rs.length?`<div class="tbl"><table><thead><tr><th>Week</th><th>Job</th><th>Customer</th><th>Hours</th><th class="n">Total</th><th>Note</th><th>Pencilled in by</th>${onPortal?'<th></th>':''}</tr></thead><tbody>`+
+    rs.map(r=>`<tr><td>w/c ${dd(r.week)}</td><td><b>${esc(r.job)}</b></td><td>${esc(r.customer)}</td><td class="wrap">${Object.entries(r.hours).map(([p,h])=>`${esc(pn[p]||p)} ${fmtN(h,1)}`).join(' · ')}</td><td class="n">${fmtN(Object.values(r.hours).reduce((a,b)=>a+b,0),1)}</td><td class="wrap">${esc(r.note)}</td><td>${esc(r.by)} <span class="muted">${dd(r.at)}</span></td>${onPortal?`<td><button class="cpun" data-id="${esc(r.id)}" title="Take it off - the order came in (its works order now carries the hours), or the job isn't happening">Remove</button></td>`:''}</tr>`).join('')+'</tbody></table></div>':
+    '<p class="muted">Nothing pencilled in for '+FAM[CSHOP][0]+'. Use ＋ Pencil in a job for work that\'s coming but has no works order yet.</p>')}
+function capPanel(){const el=$('#cpdet');if(!el)return;if(!CPANEL||!CAP||!D){el.classList.add('hide');return}el.classList.remove('hide');
+  const S=CAP.store,C=capCalc(CSHOP),weeks=C.weeks,ed=onPortal;
+  if(CPANEL==='cell'&&CSEL){const P=C.R[CSEL.p];if(!P){CPANEL='';el.classList.add('hide');return}const x=P.w[CSEL.i],p=P.p;
+    el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:0"><h2 style="margin:0">${esc(p.name)} · w/c ${dd(x.k)}</h2><a class="lk cpx">Close</a></div>
+    <div class="grid2" style="margin:10px 0 0"><div><h3 style="margin:0 0 6px">Hours available: ${fmtN(x.cap,1)} h</h3><ul class="cpbuild">
+      <li>Standard week <b>${fmtN(p.std,1)} h</b>${p.pct<100?` × <b>${fmtN(p.pct)}%</b> (contingency)`:''}${x.open!==100?` × <b>${fmtN(x.open)}%</b> open (${esc(x.sw.note||'whole shop')} - ${esc(x.sw.by)})`:''} = ${fmtN(x.base,1)} h</li>
+      ${x.aj?`<li>This week ${x.adj>0?'+':''}<b>${fmtN(x.adj,1)} h</b>: ${esc(x.aj.note||'no reason given')} <span class="muted">(${esc(x.aj.by)}, ${dd(x.aj.at)})</span></li>`:''}
+      ${x.cin?`<li>Not done the week before (carried in): <b>${fmtN(x.cin,1)} h</b></li>`:''}<li>To do this week: <b>${fmtN(x.load,1)} h</b> from Sage X3${x.pen?` + <b>${fmtN(x.pen,1)} h</b> pencilled in`:''} = <span class="st ${usedCls(x.used)}">${pctTxt(x.used)}</span>${x.carry?` · <b>${fmtN(x.carry,1)} h</b> carried into next week`:''}</li></ul>
+      ${ed?`<div class="cpform"><b>Change ${esc(p.name)} this week</b> <span class="muted">(holiday, sickness, breakdown: minus; overtime: plus)</span><br>
+        <input id="cpadjh" type="number" step="0.5" value="${x.adj||''}" placeholder="e.g. -37.5" style="width:110px"> h <input id="cpadjn" maxlength="200" value="${esc(x.aj?x.aj.note:'')}" placeholder="Reason, e.g. 1 on holiday" style="width:260px"> <button class="y" id="cpadjs">Save</button>${x.aj?' <button id="cpadjc">Clear</button>':''}</div>
+      <div class="cpform"><b>Whole ${FAM[CSHOP][0]} shop this week</b> <span class="muted">(bank holiday, shutdown: % open)</span><br>
+        <input id="cpswp" type="number" step="5" min="0" max="200" value="${x.open}" style="width:90px"> % <input id="cpswn" maxlength="200" value="${esc(x.sw?x.sw.note:'')}" placeholder="Reason, e.g. Christmas shutdown" style="width:260px"> <button class="y" id="cpsws">Save</button></div>`:''}</div>
+    <div><h3 style="margin:0 0 6px">Works orders in this week (${x.wos.length})</h3>${x.wos.length?`<div class="tbl" style="max-height:340px"><table><thead><tr><th>WO</th><th>Part</th><th>Due</th><th>SO</th><th class="n">Hours</th></tr></thead><tbody>${x.wos.sort((a,b)=>b[1]-a[1]).slice(0,300).map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[2])}</td><td>${dd(r[3])}</td><td>${esc(r[4])}</td><td class="n">${fmtN(r[1],1)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">None.</p>'}
+      ${x.res.length?`<h3 style="margin:10px 0 6px">Pencilled in</h3><ul>${x.res.map(([r,h])=>`<li><b>${esc(r.job)}</b> ${esc(r.customer)} - ${fmtN(h,1)} h <span class="muted">(${esc(r.by)})</span></li>`).join('')}</ul>`:''}
+      <p class="muted" style="font-size:12px">${p.due?'This process counts a works order\'s hours in the week it\'s due.':'This process counts a works order\'s hours in the week before it\'s due (Rachael: by the week the job is due these processes should be done).'} Overdue works orders count in this week.</p></div></div>`;return}
+  if(CPANEL==='res'){const procs=S.processes.filter(p=>p.shop===CSHOP);
+    el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:0"><h2 style="margin:0">＋ Pencil in a ${FAM[CSHOP][0]} job</h2><a class="lk cpx">Close</a></div>
+    <p class="note">For work that's coming but has no works order in Sage X3 yet. It shows hatched on the charts, so everyone can see it. Remove it when the order comes in - its works order then carries the real hours. Nothing goes to Sage X3.</p>
+    <div class="bar"><input id="cprj" maxlength="80" placeholder="Job, e.g. quote 1234 - 40 gondola ends" style="width:320px"><input id="cprc" maxlength="60" placeholder="Customer" style="width:200px">
+      <label>Week <select id="cprw">${weeks.map((k,i)=>`<option value="${k}" ${i===1?'selected':''}>w/c ${dd(k)}</option>`).join('')}</select></label><input id="cprn" maxlength="300" placeholder="Note (optional)" style="width:260px"></div>
+    <div class="cpgrid2">${procs.map(p=>`<label>${esc(p.name)}<input class="cprh" data-p="${esc(p.id)}" type="number" min="0" step="0.5" placeholder="hours"></label>`).join('')}</div>
+    <p class="note">Hours go in the week you choose, for every process - pick the week the work will be done.</p><button class="y" id="cprs">Pencil it in</button>`;return}
+  if(CPANEL==='set'){const procs=S.processes.filter(p=>p.shop===CSHOP);
+    el.innerHTML=`<div class="bar" style="justify-content:space-between;margin:0"><h2 style="margin:0">⚙ ${FAM[CSHOP][0]} capacity settings</h2><a class="lk cpx">Close</a></div>
+    <p class="note">Standard week = the hours the people on the process work (plus regular overtime, less the prototype allowance). Loaded to = the % of it you plan to fill (85% contingency on Bench, Weld, ManM &amp; Dress). Week-by-week changes (holidays, sickness, breakdowns) are made by clicking a week in the table. Work centres are Sage X3's codes, comma-separated; a work centre can only be in one process.</p>
+    <div class="tbl"><table><thead><tr><th>Process</th><th>Sage X3 work centres</th><th class="n">Standard h/wk</th><th class="n">Core h/wk</th><th class="n">Loaded to %</th><th>Hours in the week due</th><th>Changed</th>${ed?'<th></th>':''}</tr></thead><tbody>`+
+    procs.map(p=>`<tr data-p="${esc(p.id)}"><td><input class="cps-name" value="${esc(p.name)}" maxlength="40" style="width:150px"${ed?'':' disabled'}></td><td><input class="cps-wcs" value="${esc((p.wcs||[]).join(', '))}" style="width:180px"${ed?'':' disabled'}></td>
+      <td class="n"><input class="cps-std" type="number" step="0.5" min="0" value="${p.std}" style="width:90px"${ed?'':' disabled'}></td><td class="n"><input class="cps-core" type="number" step="0.5" min="0" value="${p.core}" style="width:90px"${ed?'':' disabled'}></td>
+      <td class="n"><input class="cps-pct" type="number" step="1" min="1" max="100" value="${p.pct}" style="width:70px"${ed?'':' disabled'}></td><td><label><input class="cps-due" type="checkbox" ${p.due?'checked':''}${ed?'':' disabled'}> due week</label></td>
+      <td class="muted">${p.by?esc(p.by)+' '+dd(p.at):'from the spreadsheet'}</td>${ed?'<td><button class="cps-save">Save</button></td>':''}</tr>`).join('')+
+    (ed?`<tr data-p="" class="cpsnew"><td><input class="cps-name" placeholder="New process" maxlength="40" style="width:150px"></td><td><input class="cps-wcs" placeholder="e.g. MLAB003" style="width:180px"></td><td class="n"><input class="cps-std" type="number" step="0.5" min="0" style="width:90px"></td><td class="n"><input class="cps-core" type="number" step="0.5" min="0" style="width:90px"></td><td class="n"><input class="cps-pct" type="number" value="100" min="1" max="100" style="width:70px"></td><td><label><input class="cps-due" type="checkbox"> due week</label></td><td></td><td><button class="cps-save">Add</button></td></tr>`:'')+
+    `</tbody></table></div>${capUnmapped(C)}`;return}
+  el.classList.add('hide')}
+function capOverview(){const el=$('#capov');if(!el)return;if(!CAP||!D){el.innerHTML='';return}
+  el.innerHTML=['M','J'].map(s=>{const C=capCalc(s);if(!C.procs.length)return '';const ws=C.weeks.slice(0,4);
+    return `<div class="card"><div class="bar" style="justify-content:space-between;margin:0"><h2>${FAM[s][0]} capacity · next 4 weeks</h2><a class="lk cpgo" data-s="${s}">Open Capacity →</a></div>
+    <p class="note">% of the hours available that's loaded (Sage X3 works orders + pencilled in), by process. Red is over capacity.</p>
+    <div class="tbl"><table><thead><tr><th>Process</th>${ws.map((k,i)=>`<th class="n">${i?'w/c '+dd(k).slice(0,5):'This week'}</th>`).join('')}</tr></thead><tbody>${C.procs.map(p=>`<tr><td>${esc(p.name)}</td>${C.R[p.id].w.slice(0,4).map(x=>`<td class="n"><span class="st ${usedCls(x.used)}" title="${fmtN(x.tot,1)} of ${fmtN(x.cap,1)} h">${pctTxt(x.used)}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}).join('')}
+$('#cpshop').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;CSHOP=b.dataset.s;try{localStorage.setItem('loCapShop',CSHOP)}catch(x){}CPANEL='';capView()});
+$('#capov').addEventListener('click',e=>{const a=e.target.closest('.cpgo');if(!a)return;CSHOP=a.dataset.s;go('cp');capView()});
+$('#cpres').onclick=()=>{if(!onPortal||!CAP){alert('Pencilling in is on the portal.');return}CPANEL='res';capPanel();$('#cpdet').scrollIntoView({behavior:'smooth'})};
+$('#cpset').onclick=()=>{if(!CAP)return;CPANEL='set';capPanel();$('#cpdet').scrollIntoView({behavior:'smooth'})};
+$('#cpguide').onclick=()=>window.open('/api/live-orders/capacity/guide','_blank','noopener');
+$('#cpcsv').onclick=()=>{if(!CAP||!D)return;const rows=[];['M','J','A'].forEach(s=>{const C=capCalc(s);C.procs.forEach(p=>C.R[p.id].w.forEach(x=>rows.push([FAM[s][0],p.name,x.k,Math.round(x.load*10)/10,Math.round(x.pen*10)/10,Math.round(x.cap*10)/10,x.cap?Math.round(x.used*100):'',Math.round(x.carry*10)/10])))});
+  csv(`Capacity_${today}.csv`,['Shop','Process','Week commencing','Hours to do (Sage X3)','Pencilled in','Hours available','% used','Carried over'],rows)};
+$('#v-cp').addEventListener('click',e=>{const t=e.target;
+  const c=t.closest('.cpc,.cphit');if(c){CSEL={p:c.dataset.p,i:+c.dataset.i};CPANEL='cell';capPanel();$('#cpdet').scrollIntoView({behavior:'smooth'});return}
+  if(t.closest('.cpx')){CPANEL='';capPanel();return}
+  const fail=x=>alert('Not saved: '+x.message);
+  if(t.id==='cpadjs'||t.id==='cpadjc'){const C=capCalc(CSHOP),x=C.R[CSEL.p].w[CSEL.i];const clr=t.id==='cpadjc';
+    capPost({action:'week',id:CSEL.p,week:x.k,hours:clr?0:(+$('#cpadjh').value||0),note:clr?'':$('#cpadjn').value}).catch(fail);return}
+  if(t.id==='cpsws'){const C=capCalc(CSHOP),x=C.R[CSEL.p].w[CSEL.i];capPost({action:'shopweek',shop:CSHOP,week:x.k,pct:$('#cpswp').value,note:$('#cpswn').value}).catch(fail);return}
+  if(t.id==='cprs'){const hours={};$$('.cprh').forEach(i=>{if(+i.value>0)hours[i.dataset.p]=+i.value});
+    capPost({action:'reserve',shop:CSHOP,week:$('#cprw').value,job:$('#cprj').value,customer:$('#cprc').value,note:$('#cprn').value,hours}).then(()=>{CPANEL='';capPanel()}).catch(fail);return}
+  const un=t.closest('.cpun');if(un){if(confirm('Take this pencilled-in job off?'))capPost({action:'unreserve',id:un.dataset.id}).catch(fail);return}
+  const sv=t.closest('.cps-save');if(sv){const tr=sv.closest('tr'),q=s=>tr.querySelector(s);let id=tr.dataset.p;
+    if(!id){const nm=q('.cps-name').value.trim();if(!nm){alert('Give the new process a name');return}id=CSHOP.toLowerCase()+'-'+nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)}
+    capPost({action:'process',id,shop:CSHOP,name:q('.cps-name').value,wcs:q('.cps-wcs').value,std:q('.cps-std').value||0,core:q('.cps-core').value||0,pct:q('.cps-pct').value||100,due:q('.cps-due').checked}).catch(fail)}});
+function go(v){$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));try{sessionStorage.setItem('loTab',v)}catch(e){}}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a)go(a.dataset.go)});
+
+// ---------------------------------------------------------------- loading: file, ?data=, or the portal
+function readFile(f){const r=new FileReader();r.onload=()=>{try{render(JSON.parse(r.result))}catch(e){alert('Could not read that file: '+e.message)}};r.readAsText(f)}
+$('#file').onchange=e=>e.target.files[0]&&readFile(e.target.files[0]);
+const dz=$('#drop');['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,()=>dz.classList.remove('on')));
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();e.dataTransfer.files[0]&&readFile(e.dataTransfer.files[0])});
+// Portal: opened as /api/live-orders/dashboard#key=<key>. The key (after #) never reaches the server; kept for this tab only.
+let sdiKey='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
+const onPortal=/\/api\/live-orders\/dashboard$/.test(location.pathname);
+// The X3 environment (22 Nov): SDI Mig (test) or We are SDI (UAT, where the users test). Remembered on this PC.
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+let ENV='mig';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q]){ENV=q;localStorage.setItem('sdiX3Env',q)}}catch(e){}
+const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
+const src=new URLSearchParams(location.search).get('data')||(onPortal?U('/api/live-orders/latest'):null);
+const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
+function load(url,name){return fetch(url,{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}).then(d=>{cur=name||'';render(d);markCur();loadNotes();loadCap()}).catch(e=>{D=null;document.body.classList.add('nodata');const none=/^404/.test(e.message);
+  $('#asat').textContent=`No Live Orders data yet for ${ENVS[ENV]}`;
+  $('#drop').classList.remove('hide');$('#drop').innerHTML=`<b>No Live Orders data yet for ${esc(ENVS[ENV])}</b><br><span class="muted">${none?"It hasn't been generated in this environment yet":esc(e.message)}${onPortal?' - press Regenerate':''}</span>`;showEnv()})}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');if(!onPortal)return;
+  const de=D&&D.env&&D.env.key;b.classList.remove('hide');b.classList.toggle('uat',ENV==='uat');
+  b.textContent='Sage X3: '+ENVS[ENV]+(de&&de!==ENV?` - ⚠ this data is from ${ENVS[de]||de}`:'')}
+// What X3 sent and what was kept, per data set (22 Nov: "the sheet was blank despite us having some data in Sage X3").
+// Opens by itself when no works orders came through, so a blank sheet always says why.
+function x3Report(open,lines){lines=lines||(D&&D.x3_report)||[];if(!lines.length){if(!open)$('#x3rep').classList.add('hide');return}
+  const wl=lines.find(l=>/^(wo_products|works_orders) \(/.test(l))||'',m=wl.match(/(\d+) rows read, (\d+) kept/);
+  const none=!wl?'Sage X3 sent no works orders file.':m&&+m[2]===0?(+m[1]===0?`Sage X3 (${ENVS[ENV]}) has no works orders: none were sent.`:`Sage X3 sent ${m[1]} works-order lines, but none are on the sheet - see "left out" below.`):'';
+  const warn=lines.filter(l=>/^WARNING/.test(l));   // 25 Nov: e.g. the stock's part codes don't match the orders' (all red)
+  $('#x3rep').classList.toggle('warn',!!none||warn.length>0);$('#x3rept').textContent=none?'⚠ No works orders on the sheet - why':warn.length?'⚠ What Sage X3 sent - check this':'What Sage X3 sent';
+  $('#x3repb').innerHTML=(none?`<p><b>${esc(none)}</b> The Live Orders tab lists works orders, so it stays empty until ${ENVS[ENV]} has open, firm works orders. WO Suggestions, Shortages and the rest still work from the other data.</p>`:'')+
+    warn.map(w=>`<p style="color:var(--a)"><b>⚠ ${esc(w.replace(/^WARNING:\s*/,''))}</b></p>`).join('')+
+    `<p class="muted" style="margin:6px 0 0">Per data set: rows read from X3, rows kept, and why the others were left out (closed, planned, nothing left to make or deliver). "statuses from X3" are the values X3 sent, to check against the rules on How it works.</p><pre>${esc(lines.join('\n'))}</pre>`;
+  if(open||none||warn.length)$('#x3rep').classList.remove('hide')}
+$('#x3repc').onclick=()=>$('#x3rep').classList.add('hide');
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}
+  D=null;cur='';hist=[];files=[];NOTES={};document.body.classList.add('nodata');$('#x3rep').classList.add('hide');$('#rstat').textContent='';showEnv();
+  $('#asat').textContent='Loading '+ENVS[ENV]+'…';load(U('/api/live-orders/latest'),'');loadHistory().catch(()=>{});poll()});
+function markCur(){const latest=hist.length?hist[0].name:'';$$('#files tr[data-n]').forEach(tr=>tr.classList.toggle('cur',tr.dataset.n===(cur||latest)));
+  $('#viewing').innerHTML=cur&&hist.length&&cur!==hist[0].name?`<span class="chip old">viewing ${esc(fmtWhen(cur))} · <a style="color:inherit;cursor:pointer;text-decoration:underline" data-latest="1">back to latest</a></span>`:(onPortal&&hist.length?'<span class="chip">latest</span>':'')}
+document.addEventListener('click',e=>{if(e.target.closest('[data-latest]'))load(U('/api/live-orders/latest'),'')});
+function fmtWhen(n){const m=String(n).match(/(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`:n}
+function loadHistory(){return fetch(U('/api/live-orders/history'),{headers:HD()}).then(r=>r.json()).then(h=>{hist=h.runs||[];folder=h.folder||folder;
+  if(D)trends();return loadFiles()})}
+// ---------------------------------------------------------------- Workbooks: every spreadsheet in Production's folder (20 Nov)
+let files=[],folder='',pvName='';
+const fsize=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const fwhen=s=>{const m=String(s||'').match(/(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/);return m?`${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`:s};
+function loadFiles(){return fetch(U('/api/live-orders/files'),{headers:HD()}).then(r=>r.json()).then(f=>{files=f.files||[];folder=f.folder||folder;renderFiles()})}
+function renderFiles(){const by=Object.fromEntries(hist.map(h=>[h.name,h]));const sort=$('#fsort').value,kind=$('#fkind').value,q=$('#fq2').value.trim().toLowerCase();
+  let L=files.filter(f=>(!kind||(kind==='gen')===f.generated)&&(!q||f.name.toLowerCase().includes(q)));
+  L.sort(sort==='name'?(a,b)=>a.name.localeCompare(b.name):sort==='old'?(a,b)=>a.modified<b.modified?-1:1:(a,b)=>a.modified<b.modified?1:-1);
+  $('#histnote').textContent=`Live Orders spreadsheets in ${folder} for ${ENVS[ENV]} - ${files.length} file${files.length==1?'':'s'}, ${files.filter(f=>f.generated).length} generated by the portal (named …_${ENV==='uat'?'UAT':'MIG'}_<date>_<time>; switch at the top to see the other environment's). Each generation is saved with its date and time in the name, never overwritten.`;
+  $('#fcount').textContent=`${L.length} shown`;
+  $('#files').innerHTML='<tr><th>File</th><th>Saved</th><th class="n">Size</th><th></th><th class="n">Works orders</th><th class="n">Red</th><th class="n">Amber</th><th class="n">Green</th><th class="n">Hours</th><th class="n">Notes carried</th><th></th></tr>'+
+   L.map(f=>{const h=by[f.stem];return `<tr data-n="${esc(f.stem)}"><td><b>${esc(f.name)}</b>${hist.length&&f.stem===hist[0].name?' <span class="st GREEN">latest</span>':''}</td><td>${esc(fwhen(f.modified))}</td><td class="n">${fsize(f.size)}</td>
+    <td><span class="tag ${f.generated?'gen':''}">${f.generated?'generated':'saved by hand'}</span></td><td class="n">${h?h.wos??'':''}</td><td class="n" style="color:var(--r)">${h?h.red??'':''}</td><td class="n" style="color:var(--a)">${h?h.amber??'':''}</td><td class="n" style="color:var(--g)">${h?h.green??'':''}</td><td class="n">${h&&h.hours!=null?fmtN(h.hours):''}</td><td class="n">${h?h.carried??'':''}</td>
+    <td><a data-pv="${esc(f.name)}">Preview</a>${f.generated?`<a data-run="${esc(f.stem)}">View in the dashboard</a>`:''}<a data-dl="${esc(f.name)}">Download</a><a data-p="${esc(f.path)}" title="${esc(f.path)}">Copy path</a></td></tr>`}).join('')+
+   (L.length?'':'<tr><td colspan="11" class="muted" style="padding:14px">No spreadsheets'+(q||kind?' match':' in the folder yet - press Regenerate')+'.</td></tr>');markCur()}
+['#fsort','#fkind'].forEach(x=>$(x).onchange=renderFiles);$('#fq2').oninput=renderFiles;
+$('#copyfolder').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(folder);$('#copyfolder').textContent='Copied ✓';setTimeout(()=>$('#copyfolder').textContent='Copy folder path',1500)};
+function dlFile(name){fetch('/api/live-orders/file/'+encodeURIComponent(name),{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>{const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}).catch(e=>alert('Download failed: '+e.message))}
+function preview(name,sheet){pvName=name;$('#pvcard').classList.remove('hide');$('#pvtitle').textContent=name;$('#pvnote').innerHTML='<span class="muted">Reading the workbook…</span>';$('#pv').innerHTML='';
+  if(!sheet)$('#pvtabs').innerHTML='';
+  fetch(`/api/live-orders/preview/${encodeURIComponent(name)}?sheet=${encodeURIComponent(sheet||'')}`,{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{
+    $('#pvtabs').innerHTML=j.sheets.map(t=>`<button data-sh="${esc(t)}" class="${t===j.sheet?'on':''}">${esc(t)}</button>`).join('');
+    $('#pvnote').textContent=`Tab "${j.sheet}" - ${j.truncated?`the first ${j.rows.length} of ${j.total_rows} rows`:`${j.rows.length} rows`}. What Excel last saved, read-only. Open the workbook from the folder to edit it.`;
+    $('#pv').innerHTML=j.rows.map((r,i)=>`<tr>${r.map(c=>i===0?`<th>${esc(c)}</th>`:`<td title="${esc(c)}">${esc(c)}</td>`).join('')}</tr>`).join('');
+    $('#pvcard').scrollIntoView({behavior:'smooth',block:'start'})}).catch(e=>{$('#pvnote').innerHTML=`<span style="color:var(--r)">Couldn't read it: ${esc(e.message)}</span>`})}
+$('#pvtabs').addEventListener('click',e=>{const b=e.target.closest('button[data-sh]');if(b)preview(pvName,b.dataset.sh)});
+$('#pvclose').onclick=()=>$('#pvcard').classList.add('hide');$('#pvdl').onclick=()=>pvName&&dlFile(pvName);
+$('#files').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;
+  if(a.dataset.pv)preview(a.dataset.pv);
+  if(a.dataset.run){load('/api/live-orders/run/'+encodeURIComponent(a.dataset.run),a.dataset.run).then(()=>go('ov'))}
+  if(a.dataset.dl)dlFile(a.dataset.dl);
+  if(a.dataset.p){navigator.clipboard&&navigator.clipboard.writeText(a.dataset.p);a.textContent='Copied ✓';setTimeout(()=>a.textContent='Copy path',1500)}});
+// ---------------------------------------------------------------- Ask the guide (25 Nov, James: "like a chat bot")
+// Claude answers from this guide (POST /api/live-orders/ask, guide_ask.py); if Claude isn't available, the guide
+// sections that best match the question are shown instead - the box always answers.
+// 29 Nov: 🏗 Architecture - the shared System architecture page in a panel; Ask the guide searches it too
+const ARCHURL='/api/live-orders/architecture';let ARCHP=[];
+function archOpen(){const f=$('#archf'),th=document.documentElement.dataset.theme;if(!f.getAttribute('src'))f.src=ARCHURL+(th?'?theme='+th:'');$('#archp').classList.remove('hide');$('#archscrim').classList.remove('hide')}
+function archClose(){$('#archp').classList.add('hide');$('#archscrim').classList.add('hide')}
+$('#archbtn').onclick=archOpen;document.addEventListener('click',e=>{if(e.target.closest('[data-arch]')){e.preventDefault();archOpen()}});$('#archx').onclick=archClose;$('#archscrim').onclick=archClose;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#archp').classList.contains('hide'))archClose()});
+fetch(ARCHURL).then(r=>r.ok?r.text():'').then(t=>{const m=t&&new DOMParser().parseFromString(t,'text/html').querySelector('main');if(!m)return;
+  const out=[];let c={h:'System architecture - in one line',n:[]};
+  [...m.children].forEach(el=>{if(el.tagName==='H1'||el.classList.contains('brand'))return;if(el.tagName==='H2'){if(c.n.length)out.push(c);c={h:'System architecture - '+el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);ARCHP=out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}).catch(()=>{});
+const ASKH=[],STOPW=new Set('a an and are as at be can do does for from get have how i if in is it me my of on or so that the then this to was we what when where which who why will with you your'.split(' '));
+function guideParts(){const out=[];let c={h:'User guide',n:[]};
+  [...$('#v-ug .guide').children].forEach(el=>{if(el.id==='ask'||el.tagName==='H2')return;if(el.tagName==='H3'){if(c.n.length)out.push(c);c={h:el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);return out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()})).concat(ARCHP)}
+function bestParts(q){const ws=(q.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(x=>!STOPW.has(x)&&x.length>1).map(x=>x.length>5&&/ing$/.test(x)?x.slice(0,-3):x.length>3&&/[^s]s$/.test(x)?x.slice(0,-1):x);
+  // whole words only ("red" not in "ordered"); a word in the heading counts most, then how often it's used (up to 3)
+  const n=(t,x)=>(t.match(new RegExp('\\b'+x.replace(/[^a-z0-9]/g,'')+'(s|es|d|ed|ing)?\\b','g'))||[]).length;
+  const P=guideParts().filter(s=>s.h!=='User guide'),wt=x=>Math.log(1+P.length/Math.max(1,P.filter(s=>n(s.t,x)).length));   // rarer words count more
+  return P.map(s=>({s,k:ws.reduce((a,x)=>a+wt(x)*((n(s.h.toLowerCase(),x)?3:0)+Math.min(3,n(s.t,x))),0)}))
+    .filter(x=>x.k>0).sort((a,b)=>b.k-a.k).slice(0,2).map(x=>x.s)}
+function fmtA(t){return t.split(/\n{2,}/).map(p=>`<p>${esc(p).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}</p>`).join('')}
+function askGuide(){const q=$('#askq').value.trim();if(!q)return;$('#askq').value='';
+  const box=document.createElement('div');box.className='qa';box.innerHTML=`<div class="q">${esc(q)}</div><div class="a"><span class="muted">Looking in the guide…</span></div>`;$('#asklog').appendChild(box);
+  const show=r=>{const a=box.querySelector('.a');
+    if(r&&r.answer){a.innerHTML=fmtA(r.answer);ASKH.push({q,a:r.answer});return}
+    const S=bestParts(q);a.innerHTML=`<span class="muted">${esc((r&&r.why)||'From the guide:')}</span>`+(S.length?S.map(s=>`<div class="gs"><b>${esc(s.h)}</b>${s.html}</div>`).join(''):'<p>Nothing in the guide matches that - try other words, or ask James Gray.</p>')};
+  if(!onPortal){show({why:'From the guide (in the portal, Claude answers):'});return}
+  $('#askgo').disabled=true;
+  fetch(U('/api/live-orders/ask'),{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({q,history:ASKH.slice(-4)})})
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(show)
+    .catch(e=>show({why:`The chat couldn't answer (${e.message}) - from the guide:`})).finally(()=>{$('#askgo').disabled=false;$('#askq').focus()})}
+$('#askgo').onclick=askGuide;$('#askq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askGuide()}});
+// Zoom and full screen (26 Nov, Dave: "zoom less than 100% and make the viewable area larger")
+let ZOOM=1;try{ZOOM=Math.min(1.3,Math.max(0.5,+localStorage.getItem('loZoom')||1))}catch(e){}
+// the Live Orders table fills the screen below the tabs at any zoom (scroll the page down a little to use all of it)
+function fitTable(){const nav=$('nav.tabs').getBoundingClientRect().height||50;document.documentElement.style.setProperty('--t1h',Math.max(300,(innerHeight-nav-20)/ZOOM)+'px')}
+function setZoom(z){ZOOM=Math.round(Math.min(1.3,Math.max(0.5,z))*10)/10;document.body.style.zoom=ZOOM;$('#zval').textContent=Math.round(ZOOM*100)+'%';try{localStorage.setItem('loZoom',ZOOM)}catch(e){}fitTable()}
+addEventListener('resize',fitTable);
+$('#zout').onclick=()=>setZoom(ZOOM-0.1);$('#zin').onclick=()=>setZoom(ZOOM+0.1);setZoom(ZOOM);
+// 2 Dec (James: "pull across to the right to expand the column view of the columns, that needs to be expandable"):
+// drag the right edge of any column heading to widen or narrow that column; double-click the edge to put it back.
+// Widths are kept on this PC per table and heading, and re-applied whenever a table is redrawn (filters, Regenerate).
+const CW=(()=>{try{return JSON.parse(localStorage.getItem('loColW')||'{}')||{}}catch(e){return {}}})();
+const cwStyle=document.head.appendChild(document.createElement('style'));
+const cwSave=()=>{try{localStorage.setItem('loColW',JSON.stringify(CW))}catch(e){}};
+function cwPrefix(t){if(!t||t.closest('tr.x'))return '';if(t.id)return '#'+CSS.escape(t.id);const b=t.parentElement;
+  if(b&&b.classList.contains('tbl')&&b.id)return '#'+CSS.escape(b.id)+' > table';const h=b&&b.closest('[id]');return h?'#'+CSS.escape(h.id)+' .tbl > table':''}
+const cwHeads=t=>{const r=t.tHead?t.tHead.rows[0]:t.rows[0];return r?[...r.cells]:[]};
+const cwName=th=>th.textContent.replace(/\s+/g,' ').trim();
+function cwApply(){let css='';document.querySelectorAll('.tbl table').forEach(t=>{const p=cwPrefix(t),w=p&&CW[p];if(!w)return;
+    cwHeads(t).forEach((th,i)=>{const px=w[cwName(th)];if(!px)return;
+      css+=`${p} > thead > tr > :nth-child(${i+1}),${p} > tbody > tr:not(.wkh):not(.x) > :nth-child(${i+1}){width:${px}px;min-width:${px}px;max-width:${px}px;overflow:hidden;text-overflow:ellipsis}\n`})});
+  if(cwStyle.textContent!==css)cwStyle.textContent=css}
+let cwRaf=0;new MutationObserver(()=>{if(!cwRaf)cwRaf=requestAnimationFrame(()=>{cwRaf=0;cwApply()})}).observe(document.body,{childList:true,subtree:true});
+const cwTh=e=>e.target&&e.target.closest?e.target.closest('.tbl th'):null;
+const cwEdge=(th,x)=>{const r=th.getBoundingClientRect();return r.right-x<8&&x<=r.right+2};
+let CWD=null,cwJust=0;
+document.addEventListener('mousemove',e=>{if(CWD){const w=Math.max(40,Math.round(CWD.w+(e.clientX-CWD.x)/(ZOOM||1)));
+    if(w!==CWD.last){CWD.last=w;CWD.moved=true;(CW[CWD.p]=CW[CWD.p]||{})[CWD.name]=w;cwApply()}return}
+  const th=cwTh(e);if(th)th.style.cursor=cwEdge(th,e.clientX)&&cwPrefix(th.closest('table'))?'col-resize':''});
+document.addEventListener('mousedown',e=>{const th=cwTh(e);if(!th||e.button!==0||!cwEdge(th,e.clientX))return;const p=cwPrefix(th.closest('table'));if(!p)return;
+  e.preventDefault();e.stopPropagation();CWD={p,name:cwName(th),x:e.clientX,w:th.offsetWidth,moved:false};document.body.style.cursor='col-resize'},true);
+addEventListener('mouseup',()=>{if(!CWD)return;if(CWD.moved){cwSave();cwJust=Date.now()}CWD=null;document.body.style.cursor=''},true);
+addEventListener('click',e=>{if(Date.now()-cwJust<400&&cwTh(e)){e.stopPropagation();e.preventDefault()}},true);   // a drag isn't a click (sort)
+document.addEventListener('dblclick',e=>{const th=cwTh(e);if(!th||!cwEdge(th,e.clientX))return;const p=cwPrefix(th.closest('table'));
+  if(p&&CW[p]&&CW[p][cwName(th)]){delete CW[p][cwName(th)];cwSave();cwApply()}},true);
+$('#fullbtn').onclick=()=>{if(window.top!==window.self){window.open(location.pathname+'?env='+ENV+(sdiKey?'#key='+encodeURIComponent(sdiKey):''),'_blank');return}
+  if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})};
+$('#ugbtn').onclick=()=>{$('#tabs').classList.remove('hide');go('ug');window.scrollTo({top:0,behavior:'smooth'})};
+$('#wbbtn').onclick=()=>{$('#tabs').classList.remove('hide');$('#drop').classList.add('hide');go('wb');loadHistory().catch(()=>{})};
+let pollEnv=null;
+function poll(){const pe=ENV;pollEnv=pe;fetch(U('/api/live-orders/regenerate'),{headers:HD()}).then(r=>r.json()).then(s=>{if(pe!==ENV)return;
+  const last=(s.log||[]).filter(x=>x.trim()).slice(-1)[0]||'';
+  if(s.running){$('#regen').disabled=true;$('#rstat').textContent=`Generating ${ENVS[ENV]}… `+last.slice(0,90);setTimeout(()=>{if(pollEnv===pe)poll()},4000);return}
+  if(s.busy){$('#regen').disabled=true;$('#rstat').textContent=`Busy: ${/^reading/.test(s.busy)?s.busy:'generating '+s.busy} - one at a time. Regenerate comes back when it's done.`;setTimeout(()=>{if(pollEnv===pe)poll()},8000);return}
+  $('#regen').disabled=false;
+  if(s.started){const ok=s.last&&s.last.ok,pub=ok&&s.last.published&&s.last.published.xlsx?String(s.last.published.xlsx).split(/[\\/]/).pop():'';
+    if(ok)$('#rstat').innerHTML='Done '+esc((s.last.finished||'').replace('T',' '))+' - saved '+(pub?`<b>${esc(pub)}</b><a data-rpv="${esc(pub)}">Preview</a><a data-rdl="${esc(pub)}">Download</a> <span id="savechk"></span>`:'a new workbook')+(s.last.warning?' <span>('+esc(s.last.warning.slice(0,200))+')</span>':'');
+    if(ok&&s.last.adapter){const a=document.createElement('a');a.textContent='What X3 sent';a.dataset.rep='1';$('#rstat').appendChild(a);x3Report(false,s.last.adapter)}
+    if(ok&&pub)loadFiles().then(()=>{const f=files.find(x=>x.name===pub),el=$('#savechk');if(el)el.textContent=f?`✓ in the folder (${fsize(f.size)}, checked ${new Date().toTimeString().slice(0,5)})`:'⚠ not found in the folder - tell James'}).catch(()=>{});   // read the folder back (James, 20 Nov: "see that they are saved down")
+    else $('#rstat').textContent='Last run failed: '+((s.last&&s.last.error)||last).slice(0,400);
+    if(s.last&&s.last.ok)loadHistory().then(()=>load(U('/api/live-orders/latest'),''))}}).catch(()=>{})}
+$('#rstat').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;if(a.dataset.rep){x3Report(true);$('#x3rep').scrollIntoView({behavior:'smooth'});return}if(a.dataset.rpv){$('#tabs').classList.remove('hide');go('wb');preview(a.dataset.rpv)}if(a.dataset.rdl)dlFile(a.dataset.rdl)});
+$('#regen').addEventListener('click',()=>{if(!confirm(`Pull fresh data from Sage X3 - ${ENVS[ENV]} - and save a new Live Orders workbook?`))return;
+  fetch(U('/api/live-orders/regenerate'),{method:'POST',headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(()=>{$('#rstat').textContent='Starting…';setTimeout(poll,1500)}).catch(e=>{$('#rstat').textContent='Could not start: '+e.message})});
+if(onPortal){setInterval(()=>{if(!document.hidden)loadNotes()},30000);showEnv();$('#filebar').classList.add('hide');$('#portalbar').classList.remove('hide');$('#drop').classList.add('hide');$('#tabs').classList.remove('hide');loadHistory().catch(()=>{});poll()}
+else{$('nav.tabs [data-v="wb"]').classList.add('hide')}
+try{const t=sessionStorage.getItem('loTab');if(t&&(onPortal||t!=='wb'))go(t)}catch(e){}
+// A link can open one view directly, e.g. …/dashboard?view=ug for the user guide (23 Nov: linked from the email to users).
+try{const v=new URLSearchParams(location.search).get('view');if(v&&$('#v-'+v)&&(onPortal||v!=='wb'))go(v)}catch(e){}
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(D){const t=document.querySelector('nav.tabs button.on');render(D);if(t)go(t.dataset.v)}})}catch(e){}
+if(window.LIVE_ORDERS_DATA)render(window.LIVE_ORDERS_DATA);
+else if(src)load(src,'');
+</script>
+<!-- 2 Dec: a scroll bar above wide tables too (shared by every Sage X3 screen) -->
+<script src="/api/live-orders/topscroll.js"></script>
+</body>
+</html>

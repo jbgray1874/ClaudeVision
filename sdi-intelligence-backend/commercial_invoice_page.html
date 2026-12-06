@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commercial Invoices</title>
+<!--
+  SDI Intelligence - Commercial Invoices (REP-27, Jira SCRUM-366). 30 Nov 2026.
+  One commercial invoice for several sales orders / pick notes: type pick note numbers one by one or as ranges,
+  fill the shipment details, check the lines, then print (or save as PDF) and keep the Excel copy.
+  Calls /api/commercial-invoice with the portal key (after #, never sent to the server in a URL).
+-->
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1500px;margin:0 auto;padding:0 18px}
+.hd{padding-top:18px;padding-bottom:14px}
+.brand{color:var(--y);font-weight:800;font-size:13px}h1{margin:2px 0;font-size:28px;letter-spacing:-.3px}.sub{color:#cfd1ce;font-size:13px;max-width:980px}
+main{padding:18px 0 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh);margin-bottom:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 2px;display:flex;gap:8px;align-items:center}.note{margin:0 0 10px;color:var(--muted);font-size:12px}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--y);color:#1c1c1c;font-size:12px;font-weight:800}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}@media (max-width:980px){.grid{grid-template-columns:1fr}}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.f3,.f2{grid-template-columns:1fr}}
+label{font-size:12px;color:var(--muted);display:block;margin:8px 0 3px}
+input,select,button,textarea{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);width:100%}
+textarea{resize:vertical;min-height:62px}
+button{cursor:pointer;width:auto}button:disabled{opacity:.55;cursor:wait}
+.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800;padding:9px 18px}
+.dk{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+:root[data-theme="dark"] .dk{background:#3a3b3a;border-color:#4a4b4a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dk{background:#3a3b3a;border-color:#4a4b4a}}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;max-height:120px;overflow:auto}
+.chip{background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:1px 9px;font-size:12px;font-variant-numeric:tabular-nums}
+.chip.miss{background:var(--rb);color:var(--r);border-color:transparent}.chip.ok{background:var(--gb);color:var(--g);border-color:transparent}
+.tbl{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 7px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#282928;color:var(--y);font-weight:600;font-size:12px;z-index:1;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{padding:3px 6px;font-size:12px;min-width:80px}td input.n{text-align:right;width:90px}
+tr.sum td{font-weight:800;background:var(--soft)}
+.checks{margin:10px 0 0;padding:0;list-style:none}.checks li{padding:5px 10px;border-radius:8px;margin-top:4px;font-size:13px}
+.checks .STOP{background:var(--rb);color:var(--r);font-weight:700}.checks .WARN{background:var(--ab);color:var(--a)}
+.muted{color:var(--muted)}.hide{display:none!important}.err{color:var(--r);font-weight:600}.ok{color:var(--g);font-weight:700}
+.filters{display:grid;grid-template-columns:minmax(0,2.4fr) repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:6px 0 4px}
+.filters label{margin:0 0 3px}@media (max-width:820px){.filters{grid-template-columns:1fr 1fr}.filters .wide{grid-column:1/-1}}
+.mini{padding:3px 9px;font-size:12px}.acts{white-space:nowrap}.acts button{margin-right:3px}
+.pill{display:inline-block;font-size:11px;padding:0 7px;border-radius:99px;background:var(--gb);color:var(--g);font-weight:700}.pill.t{background:var(--ab);color:var(--a)}
+.box{padding:8px 12px;border-radius:8px;margin:8px 0;font-size:13px}.box.ok{background:var(--gb);color:var(--g);font-weight:400}.box.warn{background:var(--ab);color:var(--a)}
+.warnt{color:var(--a)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.tile b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+/* the invoice document - the same on screen and on paper */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+#docwrap{position:fixed;inset:20px;z-index:21;overflow:auto;background:#d9d9d4;border-radius:12px;padding:16px}
+#docbar{position:sticky;top:0;display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px;z-index:2}
+.doc{background:#fff;color:#111;max-width:1120px;margin:0 auto;padding:34px 38px;font:12px/1.35 Arial,Helvetica,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.18)}
+.doc h1{font-size:26px;margin:0;letter-spacing:.5px}.doc .top{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #F5D947;padding-bottom:10px}
+.doc .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}.doc .kv b{font-weight:700}
+.doc .addr{display:grid;grid-template-columns:1fr 1fr 1fr 0.9fr;gap:14px;margin:14px 0}.doc .addr h4{margin:0 0 3px;font-size:11px;text-transform:uppercase;color:#555}
+.doc .addr div{white-space:pre-line}.doc table{font-size:11px}.doc th{background:#222;color:#fff;position:static;font-size:10.5px;white-space:normal}
+.doc td,.doc th{border:1px solid #bbb;padding:4px 5px;text-align:left;vertical-align:top}.doc td.n{text-align:right}.doc .desc{color:#444;font-size:10.5px}.doc .tot td{font-weight:700;background:#f3f3ef}
+.doc .stmt{white-space:pre-line;margin-top:14px;font-size:10.5px;border-top:1px solid #ccc;padding-top:8px}
+.doc .sig{margin-top:6px}.doc .sig span{display:inline-block;min-width:220px;border-bottom:1px solid #333}
+@media print{body{background:#fff}body>*:not(#docwrap){display:none!important}#docwrap{position:static;inset:auto;padding:0;background:#fff;overflow:visible}
+  #docbar{display:none}.doc{box-shadow:none;padding:0;max-width:none}@page{size:A4 landscape;margin:12mm}}
+</style>
+</head>
+<body>
+<header><div class="w hd"><div class="brand">we.are.sdi · Shipping</div><h1>Commercial Invoices</h1>
+  <div class="sub">One commercial invoice for several sales orders and pick notes. Type the pick notes (one by one, or ranges such as 40015360-40015365),
+    fill the shipment details, check the lines, then <b>make the invoice</b>: it's saved as a PDF and an Excel copy in <b>K:\Logistics\Commercial Invoices</b>, and you can find it again under Past invoices. It reads Sage X3; it never changes it.</div></div></header>
+<main><div class="w">
+  <div class="grid">
+    <div class="card">
+      <h2><span class="num">1</span>Pick notes</h2>
+      <p class="note">One per line, or separated by commas. A range: <b>40015360-40015365</b>.</p>
+      <textarea id="picks" rows="5" placeholder="40015356&#10;40015360-40015365"></textarea>
+      <div class="chips" id="chips"></div>
+      <div class="f2"><div><label for="src">Read from</label><select id="src"><option value="x3">Sage X3 - We are SDI (test)</option><option value="demo">Demo (made-up lines)</option></select></div>
+        <div style="align-self:end"><button class="y" id="find" style="width:100%">Find the lines</button></div></div>
+      <p class="note" id="srcnote" style="margin-top:8px"></p>
+      <div id="findmsg"></div>
+      <div id="others"></div>
+    </div>
+    <div class="card">
+      <h2><span class="num">2</span>Shipment details</h2>
+      <div class="f3">
+        <div><label for="invoice_no">Invoice no</label><input id="invoice_no" placeholder="the first pick note"></div>
+        <div><label for="collection_date">Collection date</label><input id="collection_date" type="date"></div>
+        <div><label for="raised_by">Raised by</label><input id="raised_by" list="rbl"><datalist id="rbl"></datalist></div>
+        <div><label for="pallets">Number of pallets</label><input id="pallets" type="number" step="0.01" min="0" value="0"></div>
+        <div><label for="pallet_kg">Pallet weight (kg each)</label><input id="pallet_kg" type="number" step="0.1" min="0"></div>
+        <div><label for="shipped_by">Shipped by</label><input id="shipped_by" list="sbl"><datalist id="sbl"></datalist></div>
+        <div><label for="incoterms">Incoterms</label><select id="incoterms"></select></div>
+        <div><label for="eori">EORI</label><input id="eori"></div>
+        <div><label for="materials">Materials used <span class="muted">(from the parts)</span></label><input id="materials"></div>
+      </div>
+      <div class="f3">
+        <div><label for="delivery_address">Delivery address</label><textarea id="delivery_address" rows="5"></textarea></div>
+        <div><label for="invoice_address">Invoice address</label><textarea id="invoice_address" rows="5"></textarea></div>
+        <div><label for="consignee">Consignee</label><textarea id="consignee" rows="5"></textarea></div>
+      </div>
+      <div class="f2"><div><label for="reason">Reason for sale</label><input id="reason"></div><div></div></div>
+      <label for="statement">Customs statement and bank details (printed at the foot; remembered per customer)</label>
+      <textarea id="statement" rows="4"></textarea>
+    </div>
+  </div>
+  <div class="card">
+    <h2><span class="num">3</span>Lines</h2>
+    <p class="note">Fill any missing commodity code, country of origin, weight or value here; it's used on this invoice only. Untick a line to leave it off.</p>
+    <div class="tiles" id="tiles"></div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th></th><th>Pick</th><th>SDI SO</th><th>Customer PO</th><th>Part / description</th><th>Commodity code</th><th>Origin</th>
+      <th class="n">Qty</th><th class="n">Weight per (kg)</th><th class="n">Total kg</th><th>Cur</th><th class="n">Unit value</th><th class="n">Sub-total</th></tr></thead><tbody id="rows"><tr><td colspan="13" class="muted">Find the pick notes first.</td></tr></tbody></table></div>
+    <ul class="checks" id="checks"></ul>
+    <div class="btnrow"><button class="dk" id="prev" disabled>👁 Preview / print</button><button class="y" id="make" disabled>Make the invoice (save PDF + Excel)</button><span id="makemsg"></span></div>
+  </div>
+  <div class="card" id="pastcard">
+    <h2>Past invoices</h2>
+    <p class="note">Every invoice made here, newest first. Search by invoice, pick note, sales order, customer, customer PO or part; open one to see it and print it again, or get its PDF or Excel.
+      They're also saved in <b id="sharepath">K:\Logistics\Commercial Invoices</b> <button class="mini" id="copypath" title="Copy the folder path">📋 Copy path</button></p>
+    <div id="storemsg"></div>
+    <div class="filters">
+      <div class="wide"><label for="hq">Search</label><input id="hq" type="search" placeholder="Invoice, pick note, sales order, customer, PO or part"></div>
+      <div><label for="hfrm">Made from</label><input id="hfrm" type="date"></div>
+      <div><label for="hto">to</label><input id="hto" type="date"></div>
+      <div><label for="hkind">Show</label><select id="hkind"><option value="">All</option><option value="real">Real</option><option value="test">Test</option></select></div>
+      <div><button id="hclear">Clear</button></div>
+    </div>
+    <p class="note" id="hcount"></p>
+    <div class="tbl" style="max-height:460px"><table><thead><tr><th>Made</th><th>Invoice no</th><th>Customer</th><th>Pick notes</th><th>Sales orders</th><th class="n">Lines</th><th class="n">Gross kg</th><th class="n">Value</th><th>Raised by</th><th></th></tr></thead><tbody id="hist"></tbody></table></div>
+    <div class="btnrow"><button id="hmore" class="hide">Show more</button></div>
+  </div>
+</div></main>
+<div id="scrim" class="hide"></div>
+<div id="docwrap" class="hide"><div id="docbar"><button class="y" onclick="window.print()">🖨 Print / save as PDF</button><button id="docpdf" class="dk hide">⬇ PDF</button><button id="docx" class="dk hide">⬇ Excel</button><button onclick="closeDoc()">✕ Close</button></div><div class="doc" id="doc"></div></div>
+<script>
+let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
+const API='/api/commercial-invoice',$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n2=v=>Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const HDR=['invoice_no','collection_date','raised_by','pallets','pallet_kg','shipped_by','incoterms','eori','materials','delivery_address','invoice_address','consignee','reason','statement'];
+let S=null,L=[],FOUND=null,PICKS=[];
+async function api(p,o={}){const r=await fetch(API+p,{...o,headers:{...(key?{'X-SDI-Key':key}:{}),...(o.body&&typeof o.body==='string'?{'Content-Type':'application/json'}:{}),...(o.headers||{})}});
+  if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r}
+// pick note numbers as text (1 Dec): a range is two plain numbers; anything else of letters, digits and - / _ . is one
+// Sage X3 pick ticket number (X3's format: to confirm with Lee)
+function parsePicks(t){const out=new Set(),bad=[];for(const p of String(t||'').split(/[,;\s]+/).filter(Boolean)){const m=p.match(/^(\d{1,12})(?:-|–|to)(\d{1,12})$/);
+  if(m){let a=+m[1],b=+m[2];if(a>b)[a,b]=[b,a];if(b-a>499){bad.push(p+' (over 500)');continue}for(let i=a;i<=b;i++)out.add(String(i));continue}
+  if(/^[A-Za-z0-9][A-Za-z0-9\-\/_.]{0,29}$/.test(p))out.add(p.toUpperCase());else bad.push(p)}
+  const k=x=>/^\d+$/.test(x);return{picks:[...out].sort((x,y)=>k(x)&&k(y)?x-y:k(x)?-1:k(y)?1:x.localeCompare(y)),bad}}
+function chips(){const {picks,bad}=parsePicks($('#picks').value);PICKS=picks;
+  $('#chips').innerHTML=picks.slice(0,200).map(p=>`<span class="chip${FOUND?(FOUND.includes(String(p))?' ok':' miss'):''}">${esc(p)}</span>`).join('')+(picks.length>200?`<span class="chip">+${picks.length-200} more</span>`:'')+
+    bad.map(b=>`<span class="chip miss">✕ ${esc(b)}</span>`).join('');
+  if(!$('#invoice_no').dataset.typed)$('#invoice_no').value=picks[0]||''}
+$('#picks').addEventListener('input',()=>{FOUND=null;chips()});$('#invoice_no').addEventListener('input',e=>e.target.dataset.typed=1);
+async function loadSettings(){try{S=await (await api('/settings')).json()}catch(e){$('#srcnote').innerHTML=`<span class="err">${esc(e.message)}</span>`;return}
+  $('#incoterms').innerHTML=S.incoterms.map(i=>`<option>${i}</option>`).join('');
+  $('#rbl').innerHTML=S.raised_by.map(x=>`<option value="${esc(x)}">`).join('');$('#sbl').innerHTML=S.shipped_by.map(x=>`<option value="${esc(x)}">`).join('');
+  const d=S.defaults;for(const k of ['consignee','pallet_kg','materials','reason','statement'])if(!$('#'+k).value)$('#'+k).value=d[k]??'';
+  if(!$('#incoterms').dataset.set){$('#incoterms').value=d.incoterms||'DDP';$('#incoterms').dataset.set=1}
+  if(!$('#collection_date').value)$('#collection_date').value=new Date().toISOString().slice(0,10);
+  try{const me=localStorage.getItem('ciRaisedBy');if(me&&!$('#raised_by').value)$('#raised_by').value=me}catch(e){}
+  if(!S.sources.x3)$('#src').value='demo';srcNote()}
+// 4 Dec: the note follows the choice (it said "Reads Sage X3" even with Demo chosen)
+function srcNote(){if(!S)return;const x3=S.sources.x3;$('#srcnote').innerHTML=$('#src').value==='demo'?
+    (x3?'<b>Demo</b>: made-up customers, parts and prices to try the screen - nothing is read from Sage X3.':
+     `<span class="err">Sage X3 isn't connected to this screen yet</span>: its pick-ticket / delivery data is being set up (read-only, as Live Orders). Use <b>Demo</b> to try the screen.`):
+    'Reads Sage X3\'s pick tickets on <b>We are SDI</b> (the test system), read-only. The first Find of the day also reads customers, products and addresses - allow a minute or two.'}
+$('#src').addEventListener('change',srcNote);
+function othersView(o){const box=$('#others');if(!o.length){box.innerHTML='';return}
+  box.innerHTML=`<div class="note" style="margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px">
+    <b>This customer has ${o.length} more pick note${o.length==1?'':'s'} picked and not yet invoiced</b> (as today's Access commercial invoice does). Click one to add it, or
+    <button class="dk" id="addall" style="padding:3px 10px;margin-left:4px">Add all ${o.length}</button>
+    <div class="chips" style="margin-top:6px">${o.map(x=>`<span class="chip" data-add="${esc(x.pick)}" style="cursor:pointer" title="SO ${esc(x.so)}, ${x.lines} line${x.lines==1?'':'s'}, picked ${esc(x.pick_date)}">＋ ${esc(x.pick)}</span>`).join('')}</div></div>`;
+  const add=list=>{const t=$('#picks').value.trim();$('#picks').value=(t?t+'\n':'')+list.join('\n');$('#find').click()};
+  $('#addall').onclick=()=>add(o.map(x=>x.pick));
+  box.querySelectorAll('[data-add]').forEach(c=>c.onclick=()=>add([c.dataset.add]))}
+$('#find').onclick=async()=>{chips();if(!PICKS.length){$('#findmsg').innerHTML='<p class="err">Type at least one pick note number.</p>';return}
+  $('#find').disabled=true;$('#findmsg').innerHTML=`<p class="muted">Reading${$('#src').value==='x3'?' Sage X3 (We are SDI)… this can take a minute or two':''}…</p>`;
+  try{const d=await (await api('/lines',{method:'POST',body:JSON.stringify({picks:$('#picks').value,source:$('#src').value})})).json();
+    // 2 Dec (Lee): carriage is never pulled through - the server leaves it off and says so in the notes
+    L=d.lines.map(l=>({...l,use:true}));FOUND=d.found;chips();
+    $('#findmsg').innerHTML=`<p class="${d.missing.length?'err':'ok'}">${d.found.length} of ${d.picks.length} pick notes found, ${L.length} lines${d.missing.length?` - not found: ${d.missing.slice(0,12).join(', ')}${d.missing.length>12?'…':''}`:''}.</p>`;
+    const f=L[0]||{};if(f.delivery_address)$('#delivery_address').value=f.delivery_address;if(f.invoice_address)$('#invoice_address').value=f.invoice_address;
+    const p=d.preset||{};for(const k of ['eori','shipped_by','incoterms','reason','statement'])if(p[k]!=null&&p[k]!=='')$('#'+k).value=p[k];
+    // the customer's EORI from Sage X3 when nothing was remembered for them (1 Dec)
+    if(!p.eori&&f.eori&&!$('#eori').value.trim())$('#eori').value=f.eori;
+    if((d.notes||[]).length)$('#findmsg').innerHTML+=`<p class="note">${(d.notes||[]).map(esc).join('<br>')}</p>`;
+    if(Object.keys(p).length)$('#findmsg').innerHTML+=`<p class="note">Filled from this customer's last invoice: EORI, shipped by, Incoterms, reason and statement - check them.</p>`;
+    // the customer's default Incoterms (customer record) when nothing was remembered for them
+    if(!p.incoterms&&f.incoterms&&[...$('#incoterms').options].some(o=>o.value===f.incoterms))$('#incoterms').value=f.incoterms;
+    othersView(d.others||[]);
+    // Materials used: worked out from the parts (metal / joinery / acrylic), as today's Access invoice does (1 Dec) - not typed
+    const MAT=['METAL','JOINERY','ACRYLIC'],mats=MAT.filter(m=>L.some(l=>String(l.materials||'').toUpperCase().includes(m)));
+    if(mats.length)$('#materials').value=mats.join(', ');
+    render()}catch(e){$('#findmsg').innerHTML=`<p class="err">${esc(e.message)}</p>`}finally{$('#find').disabled=false}};
+function header(){const h={};for(const k of HDR)h[k]=$('#'+k).value;h.picks=PICKS;return h}
+function used(){return L.filter(l=>l.use)}
+function render(){const tw=[0],tv={},sos=new Set(),cks=[];let q=0;
+  $('#rows').innerHTML=L.map((l,i)=>{const w=(+l.qty||0)*(+l.weight_per||0),v=(+l.qty||0)*(+l.unit_value||0);if(l.use){tw[0]+=w;q+=+l.qty||0;tv[l.currency||'']=(tv[l.currency||'']||0)+v;sos.add(l.so)}
+    return `<tr${l.use?'':' style="opacity:.45"'}><td><input type="checkbox" data-i="${i}" data-f="use" ${l.use?'checked':''} style="width:auto"></td><td>${esc(l.pick)}</td><td>${esc(l.so)}</td><td>${esc(l.customer_po)}</td>
+      <td><b>${esc(l.part)}</b><br><span class="muted">${esc(l.description)}</span></td>
+      <td><input data-i="${i}" data-f="commodity" value="${esc(l.commodity||'')}"${l.commodity?'':' style="border-color:var(--a)"'}></td>
+      <td><input data-i="${i}" data-f="origin" value="${esc(l.origin||'')}"${l.origin?'':' style="border-color:var(--a)"'}></td>
+      <td class="n">${n2(l.qty).replace(/\.00$/,'')}</td><td class="n"><input class="n" data-i="${i}" data-f="weight_per" value="${esc(l.weight_per??'')}"></td><td class="n">${n2(w)}</td>
+      <td>${esc(l.currency)}</td><td class="n"><input class="n" data-i="${i}" data-f="unit_value" value="${esc(l.unit_value??'')}"></td><td class="n">${n2(v)}</td></tr>`}).join('')
+    +(L.length?`<tr class="sum"><td colspan="7">Totals (${used().length} lines)</td><td class="n">${n2(q).replace(/\.00$/,'')}</td><td></td><td class="n">${n2(tw[0])}</td><td colspan="3" class="n">${Object.entries(tv).map(([c,v])=>esc(c)+' '+n2(v)).join(' · ')}</td></tr>`:'<tr><td colspan="13" class="muted">No lines.</td></tr>');
+  $$('#rows input').forEach(x=>x.onchange=()=>{const l=L[+x.dataset.i];l[x.dataset.f]=x.type==='checkbox'?x.checked:x.value;render()});
+  const U=used(),custs=new Set(U.map(l=>l.customer)),dels=new Set(U.map(l=>(l.delivery_address||'').trim()).filter(Boolean)),curs=new Set(U.map(l=>l.currency).filter(Boolean));
+  if(L.length&&!U.length)cks.push(['STOP','Every line is unticked']);if(custs.size>1)cks.push(['STOP','The pick notes are for more than one customer: '+[...custs].join(', ')]);
+  if(dels.size>1)cks.push(['WARN',`${dels.size} different delivery addresses - one invoice normally goes to one address`]);if(curs.size>1)cks.push(['WARN','More than one currency: '+[...curs].join(', ')]);
+  const miss=k=>U.filter(l=>!String(l[k]??'').trim()||(['weight_per','unit_value'].includes(k)&&!(+l[k]))).length;
+  for(const [k,t] of [['commodity','commodity code'],['origin','country of origin'],['weight_per','weight'],['unit_value','unit value']]){const m=miss(k);if(m)cks.push(['WARN',`${m} line${m>1?'s':''} with no ${t}`])}
+  if(L.length&&!$('#eori').value.trim())cks.push(['WARN','No EORI number']);
+  $('#checks').innerHTML=cks.map(c=>`<li class="${c[0]}">${c[0]==='STOP'?'Stop: ':''}${esc(c[1])}</li>`).join('');
+  const pal=+$('#pallets').value||0,pkg=+$('#pallet_kg').value||0;
+  $('#tiles').innerHTML=L.length?[[usedPicks(U).length,'pick notes'],[sos.size,'sales orders'],[U.length,'lines'],[n2(tw[0])+' kg','net weight'],[n2(tw[0]+pal*pkg)+' kg','gross weight ('+pal+' pallets)'],
+    [Object.entries(tv).map(([c,v])=>c+' '+n2(v)).join(' · ')||'-','value']].map(t=>`<div class="tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join(''):'';
+  const stop=cks.some(c=>c[0]==='STOP');$('#prev').disabled=!U.length||stop;$('#make').disabled=!U.length||stop}
+['#pallets','#pallet_kg','#eori'].forEach(s=>$(s).addEventListener('input',()=>L.length&&render()));
+// 4 Dec: the pick notes that still have a ticked line - as the server does when the invoice is made - so an unticked
+// pick note drops out of the preview's header and the count, as its sales order already did
+function usedPicks(U){const s=new Set(U.map(l=>String(l.pick??'')).filter(Boolean));return s.size?PICKS.filter(p=>s.has(String(p))):PICKS}
+function localInv(){const h=header(),U=used(),pal=+h.pallets||0,pkg=+h.pallet_kg||0,tv={};let w=0,q=0;
+  const lines=U.map(l=>{const tw=(+l.qty||0)*(+l.weight_per||0),st=(+l.qty||0)*(+l.unit_value||0);w+=tw;q+=+l.qty||0;tv[l.currency||'']=(tv[l.currency||'']||0)+st;return{...l,cpc:l.cpc||(S&&S.defaults.cpc)||'',total_weight:tw,sub_total:st}});
+  return{...h,customer:U[0]&&U[0].customer,customer_name:U[0]&&U[0].customer_name,picks:usedPicks(U),sales_orders:[...new Set(U.map(l=>String(l.so)))].sort(),lines,net_weight:w,gross_weight:w+pal*pkg,total_qty:q,total_value:tv,pallets:pal}}
+// the invoice layout comes from the server, so the screen, the saved PDF and the print are the same (1 Dec)
+async function openDoc(inv,name,html){let h=html;if(!h){try{h=(await (await api('/doc',{method:'POST',body:JSON.stringify(inv)})).json()).html}catch(e){alert(e.message);return}}
+  $('#doc').innerHTML=h;$('#docwrap').classList.remove('hide');$('#scrim').classList.remove('hide');
+  for(const [id,ext] of [['#docx','xlsx'],['#docpdf','pdf']]){const x=$(id);x.classList.toggle('hide',!name);x.onclick=()=>download(name,ext)}}
+function closeDoc(){$('#docwrap').classList.add('hide');$('#scrim').classList.add('hide')}
+$('#scrim').onclick=closeDoc;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDoc()});
+$('#prev').onclick=()=>openDoc(localInv());
+$('#make').onclick=async()=>{const h=header();if(!h.raised_by.trim()){$('#makemsg').innerHTML='<span class="err">Type who raised it (Raised by).</span>';return}
+  try{localStorage.setItem('ciRaisedBy',h.raised_by.trim())}catch(e){}
+  $('#make').disabled=true;$('#makemsg').innerHTML='<span class="muted">Making the invoice and its PDF…</span>';
+  try{const d=await (await api('/make',{method:'POST',body:JSON.stringify({...h,source:$('#src').value,lines:used()})})).json(),v=d.saved||{};
+    let m=`<span class="ok">Made: ${esc(d.invoice.invoice_no)}.</span> `;
+    m+=v.share?`Saved in <b>${esc(v.share)}</b>: ${v.pdf?'PDF, ':''}Excel and data.`:`<span class="err">${esc(v.share_note)}</span>`;
+    if(!v.pdf)m+=` <span class="warnt">No PDF from the server (${esc(v.pdf_note||'not made')}): use Print / save as PDF.</span>`;
+    if(v.list_note)m+=` <span class="warnt">${esc(v.list_note)}</span>`;
+    $('#makemsg').innerHTML=m;openDoc(d.invoice,d.name,d.html);loadHist();loadSettings()}
+  catch(e){$('#makemsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}finally{$('#make').disabled=false}};
+async function download(name,ext){try{const r=await api('/invoice/'+encodeURIComponent(name)+(ext==='pdf'?'/pdf':'/file'));const b=await r.blob();
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name+'.'+(ext||'xlsx');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){alert(e.message)}}
+// Past invoices (1 Dec): searched on the server - every word must match; newest first, 50 at a time
+let HOFF=0,HT=null,HSEQ=0;
+const hParams=()=>({q:$('#hq').value.trim(),frm:$('#hfrm').value,to:$('#hto').value,kind:$('#hkind').value});
+const val=tv=>Object.entries(tv||{}).map(([c,x])=>esc(c)+' '+n2(x)).join(' · ');
+const ukTime=m=>{const x=String(m||'').match(/^(\d{4})-(\d\d)-(\d\d)T?(\d\d:\d\d)?/);return x?`${x[3]}/${x[2]}/${x[1]} ${x[4]||''}`.trim():String(m||'')};
+const few=(a,k)=>esc((a||[]).slice(0,k).join(', '))+((a||[]).length>k?'…':'');
+async function loadHist(more){const seq=++HSEQ;if(!more)HOFF=0;const p=new URLSearchParams({...hParams(),offset:HOFF,limit:50});
+  try{const d=await (await api('/invoices?'+p)).json();if(seq!==HSEQ)return;
+    const rows=d.invoices.map(v=>`<tr><td>${esc(ukTime(v.made))}</td><td><b>${esc(v.invoice_no)}</b> <span class="pill${v.kind==='test'?' t':''}">${v.kind==='test'?'Test':'Real'}</span></td>
+      <td>${esc(v.customer_name||v.customer)}</td><td>${few(v.picks,6)}</td><td>${few(v.sales_orders,5)}</td><td class="n">${v.lines}</td><td class="n">${n2(v.gross_weight)}</td>
+      <td class="n">${val(v.total_value)}</td><td>${esc(v.raised_by)}</td>
+      <td class="acts"><button class="mini dk" data-a="open" data-n="${esc(v.name)}">Open</button><button class="mini" data-a="pdf" data-n="${esc(v.name)}" title="${v.has_pdf?'Download the PDF':'The server makes the PDF now'}">PDF</button><button class="mini" data-a="xlsx" data-n="${esc(v.name)}">Excel</button></td></tr>`).join('');
+    const filt=Object.values(hParams()).some(Boolean);
+    if(more)$('#hist').insertAdjacentHTML('beforeend',rows);
+    else $('#hist').innerHTML=rows||`<tr><td colspan="10" class="muted">${filt?'No invoices match.':'None yet.'}</td></tr>`;
+    HOFF+=d.invoices.length;
+    $('#hcount').textContent=d.total?`Showing ${HOFF.toLocaleString('en-GB')} of ${d.total.toLocaleString('en-GB')} invoice${d.total==1?'':'s'}${filt?' matching':''}.`:'';
+    $('#hmore').classList.toggle('hide',HOFF>=d.total)}
+  catch(e){$('#hist').innerHTML=`<tr><td colspan="10" class="err">${esc(e.message)}</td></tr>`}}
+$('#hist').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const n=b.dataset.n;
+  if(b.dataset.a==='open'){try{const inv=await (await api('/invoice/'+encodeURIComponent(n))).json();openDoc(inv,n)}catch(x){alert(x.message)}}
+  else{b.disabled=true;await download(n,b.dataset.a);b.disabled=false}});
+$('#hq').addEventListener('input',()=>{clearTimeout(HT);HT=setTimeout(()=>loadHist(),300)});
+['#hfrm','#hto','#hkind'].forEach(x=>$(x).addEventListener('change',()=>loadHist()));
+$('#hclear').onclick=()=>{for(const x of ['#hq','#hfrm','#hto','#hkind'])$(x).value='';loadHist()};
+$('#hmore').onclick=()=>loadHist(true);
+// where invoices are saved, and whether the server can save there (and make PDFs)
+async function loadStorage(){try{const st=await (await api('/storage')).json();$('#sharepath').textContent=st.share_user;
+    $('#storemsg').innerHTML=st.writable?`<div class="box ok">✓ Saving to <b>${esc(st.test_folder)}</b> until go-live (test invoices), then to a folder for each year.${st.pdf?'':' <span class="warnt">PDFs: Microsoft Edge wasn\'t found on the server, so use Print / save as PDF.</span>'}</div>`
+      :`<div class="box warn"><b>Invoices can't be saved to ${esc(st.share_user)} yet</b>: ${esc(st.why||'not reachable')}. They're kept on the server, and copied across once it's sorted.</div>`}
+  catch(e){$('#storemsg').innerHTML=`<div class="box warn">${esc(e.message)}</div>`}}
+$('#copypath').onclick=()=>{const t=$('#sharepath').textContent,done=()=>{$('#copypath').textContent='✓ Copied';setTimeout(()=>$('#copypath').textContent='📋 Copy path',1500)};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done)}else{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){}a.remove()}};
+loadSettings();loadHist();loadStorage();chips();
+</script>
+<!-- 2 Dec: a scroll bar above wide tables too (shared by every Sage X3 screen) -->
+<script src="/api/live-orders/topscroll.js"></script>
+</body>
+</html>

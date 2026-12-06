@@ -426,6 +426,15 @@
     <nav class="nav">
       <div class="grp">Overview</div>
       <a class="active" data-view="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Dashboard</a>
+      <a data-view="liveorders"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><line x1="7" y1="17" x2="15" y2="17"/></svg>Live Orders Sage X3</a>
+      <a data-view="protoorders"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/></svg>Prototype Orders Sage X3</a>
+      <a data-view="x3search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><path d="M8 11h6M11 8v6"/></svg>SDI Sage X3 Search</a>
+      <a data-view="estx3"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6"/><path d="M12 11v6"/></svg>Estimate → Sage X3</a>
+      <a data-view="comminv"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="15" height="11" rx="1"/><path d="M16 10h4l3 3v4h-7"/><circle cx="6" cy="18.5" r="1.8"/><circle cx="18" cy="18.5" r="1.8"/></svg>Commercial Invoices Sage X3</a>
+      <a data-view="dailysales"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="11" width="3" height="7"/><rect x="11" y="7" width="3" height="11"/><rect x="16" y="4" width="3" height="14"/></svg>Daily Sales Sage X3</a>
+      <a data-view="regrevenue"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>Regional Revenue Generation Sage X3</a>
+      <a data-view="tracker"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Tracker Sage X3</a>
+      <a data-view="m2f"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="3" y1="13" x2="21" y2="13"/></svg>Monday2Friday CRM</a>
       <div class="grp">AI Services</div>
       <div id="aisvc-nav"></div>
       <div class="grp">Operate</div>
@@ -850,6 +859,33 @@
     </section>
 
     <!-- ===== AI SERVICES (overview) ===== -->
+    <section class="view" id="liveorders" style="max-width:none">
+      <iframe id="lo-frame" title="Live Orders" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:#fff"></iframe>
+    </section>
+    <section class="view" id="estx3" style="max-width:none">
+      <iframe id="est-frame" title="Estimate to Sage X3" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
+    </section>
+    <section class="view" id="dailysales" style="max-width:none">
+      <iframe id="ds-frame" title="Daily Sales and Invoice Report" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
+    </section>
+    <section class="view" id="tracker" style="max-width:none">
+      <iframe id="tr-frame" title="Programme tracker" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
+    </section>
+    <section class="view" id="comminv" style="max-width:none">
+      <iframe id="ci-frame" title="Commercial Invoices" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
+    </section>
+    <section class="view" id="protoorders" style="max-width:none">
+      <iframe id="pt-frame" title="Prototype Live Orders" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
+    </section>
+    <section class="view" id="x3search" style="max-width:none">
+      <iframe id="xs-frame" title="SDI Sage X3 Search" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
+    </section>
+    <section class="view" id="regrevenue" style="max-width:none">
+      <iframe id="rr-frame" title="Regional Revenue Generation" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:transparent"></iframe>
+    </section>
+    <section class="view" id="m2f" style="max-width:none">
+      <iframe id="m2f-frame" title="Monday2Friday CRM" src="/m2f" loading="lazy" style="width:100%;height:calc(100vh - 150px);border:0;border-radius:10px;background:#0d0d0f"></iframe>
+    </section>
     <section class="view" id="aisvc">
       <div class="pagehead"><div class="kicker">Capabilities</div><h1>AI Services</h1>
         <p class="sub">SDI's AI programme — each service is a workstream, from the live estimating engine through to early-stage concepts. Status is shown honestly; most are in design or discovery.</p></div>
@@ -4387,7 +4423,7 @@
   const links=[...document.querySelectorAll('.nav a')];
   const views=[...document.querySelectorAll('.view')];
   const crumb=document.getElementById('crumb');
-  const labels={dashboard:'Dashboard',roadmap:'AI Roadmap',tools:'SDI Estimating Intelligence Tools',files:'Files & Directories',reports:'Status Reports',architecture:'SDI Estimating Intelligence Architecture',golive:'Go-Live Guide',rnd:'R&D Capture',servers:'Server Infrastructure',programme:'AI Programme','fixture-guide':'SDI Drawing Search Intelligence Guide'};
+  const labels={dashboard:'Dashboard',m2f:'Monday2Friday CRM',liveorders:'Live Orders Sage X3',regrevenue:'Regional Revenue Generation Sage X3',x3search:'SDI Sage X3 Search',protoorders:'Prototype Orders Sage X3',comminv:'Commercial Invoices Sage X3',reports:'Reports',tracker:'Tracker Sage X3',dailysales:'Daily Sales Sage X3',estx3:'Estimate → Sage X3',roadmap:'AI Roadmap',tools:'SDI Estimating Intelligence Tools',files:'Files & Directories',reports:'Status Reports',architecture:'SDI Estimating Intelligence Architecture',golive:'Go-Live Guide',rnd:'R&D Capture',servers:'Server Infrastructure',programme:'AI Programme','fixture-guide':'SDI Drawing Search Intelligence Guide'};
   function go(id,updateHash){
     if(!id||id==='undefined')return;
     links.forEach(l=>l.classList.toggle('active',l.dataset.view===id));
@@ -4529,6 +4565,28 @@
      when it is blank. THE OLD KEY MUST BE ROTATED regardless — it has been in a git history. */
   const API_KEY  = (() => { try { return localStorage.getItem("SDI_API_KEY") || ""; }
                             catch (e) { return ""; } })();
+  // Live Orders: the dashboard reads /api/live-orders/latest with the portal key (after #, never sent to the server)
+  (function(){const f=document.getElementById("lo-frame");if(f)f.src="/api/live-orders/dashboard#key="+encodeURIComponent(API_KEY||"");})();
+  // Estimate -> X3: the page calls /api/estimate-x3 with the portal key (after #, never sent to the server)
+  (function(){const f=document.getElementById("est-frame");if(f)f.src="/api/estimate-x3/page#key="+encodeURIComponent(API_KEY||"");})();
+  // Daily Sales: the page calls /api/daily-sales with the portal key (after #, never sent to the server) and,
+  // for any figure, the Finance passcode typed on the page itself
+  (function(){const f=document.getElementById("ds-frame");if(f)f.src="/api/daily-sales/page#key="+encodeURIComponent(API_KEY||"");})();
+  // Tracker: the page calls /api/tracker with the portal key (after #, never sent to the server)
+  (function(){const f=document.getElementById("tr-frame");if(f)f.src="/api/tracker/page#key="+encodeURIComponent(API_KEY||"");})();
+  // Reports: the Tracker page opened on its Reports view (portal key after #)
+  (function(){const f=document.getElementById("rp-frame");if(f)f.src="/api/tracker/page#view=reports&key="+encodeURIComponent(API_KEY||"");})();
+  // Commercial Invoices: the page calls /api/commercial-invoice with the portal key (after #)
+  (function(){const f=document.getElementById("ci-frame");if(f)f.src="/api/commercial-invoice/page#key="+encodeURIComponent(API_KEY||"");})();
+  // Prototype Orders (2 Dec, LO-10): reads /api/live-orders/prototypes with the portal key (after #)
+  (function(){const f=document.getElementById("pt-frame");if(f)f.src="/api/live-orders/prototypes/page#key="+encodeURIComponent(API_KEY||"");})();
+  // SDI Sage X3 Search (2 Dec): reads /api/live-orders/search with the portal key (after #)
+  (function(){const f=document.getElementById("xs-frame");if(f)f.src="/api/live-orders/search/page#key="+encodeURIComponent(API_KEY||"");})();
+  // Regional Revenue Generation (4 Dec, board): reads /api/live-orders/revenue with the portal key (after #)
+  // and, for any figure, the Finance passcode typed on the page itself
+  (function(){const f=document.getElementById("rr-frame");if(f)f.src="/api/live-orders/revenue/page#key="+encodeURIComponent(API_KEY||"");})();
+  // SDI_X3_GUARD (4 Dec): a Sage X3 screen whose endpoints are missing from app.py says so in words
+  setTimeout(function(){["lo-frame","pt-frame","xs-frame","est-frame","ci-frame","ds-frame","rr-frame","tr-frame","rp-frame"].forEach(function(id){var f=document.getElementById(id);if(!f||!f.src)return;fetch(f.src.split("#")[0],{method:"HEAD",cache:"no-store"}).then(function(r){if(r.status!==404)return;f.srcdoc='<div style="font:15px/1.6 Segoe UI,Arial,sans-serif;margin:24px;padding:20px 22px;border-radius:12px;background:#fff7d6;color:#3a2f12;border:1px solid #e8c95a"><b>This Sage X3 screen is not switched on on the server.</b><br>The portal was updated without its Sage X3 lines, so the screen has nothing to talk to. Nothing is lost.<br><br><b>To fix (server window):</b> run add_live_orders_to_portal.py --apply, then Restart-Service SDIIntelligence -Force. Or tell James Gray.</div>';}).catch(function(){});});},0);
   function _hdr(){ return API_KEY ? {"X-SDI-Key": API_KEY} : {}; }
   async function _get(p){ const r=await fetch(API_BASE+p,{headers:_hdr()}); if(!r.ok) throw new Error(r.status+" "+(await r.text()).slice(0,160)); return r.json(); }
   // Load the shared catalogue, then render and route any deep-link hash.

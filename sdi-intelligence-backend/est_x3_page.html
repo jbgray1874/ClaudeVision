@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estimate to X3</title>
+<!--
+  SDI Intelligence - Estimate → Sage X3 (20 Nov 2026). Upload an estimate (.xls / .xlsx); the portal runs the converter
+  (sagex3/estimating/est_run.py) against the live X3 product list and returns the X3 import files - product (ZSDIITM,
+  always), BOM (YA00408BOM), route (ZSDIROU2), and for a new part its standard cost (YITC, 30 Nov) - and the
+  write-up workbook. Every run is kept.
+  20 Nov night: 📂 Saved estimates lists every folder in K:\Operations\Reporting\SageEstimates (open, preview, download); every
+  file can be previewed here; READY runs can be loaded into Sage X3 - test company (SDI Mig) only, create-only,
+  check first (x3_load.py).
+  In the portal: /api/estimate-x3/page#key=<key> (the key after # never reaches the server).
+-->
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1500px;margin:0 auto;padding:0 18px}
+.hd{padding-top:18px;padding-bottom:14px}
+.brand{color:var(--y);font-weight:800;font-size:13px}h1{margin:2px 0;font-size:28px;letter-spacing:-.3px}.sub{color:#cfd1ce;font-size:13px}
+main{padding:18px 0 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh);margin-bottom:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 2px}.note{margin:0 0 10px;color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}@media (max-width:980px){.grid{grid-template-columns:1fr}}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:30px 16px;text-align:center;background:var(--soft);cursor:pointer}
+#drop.on{border-color:var(--y);background:var(--ab)}#drop b{font-size:16px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);width:100%}
+button{cursor:pointer;width:auto}button:disabled{opacity:.55;cursor:wait}
+.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800;padding:9px 18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.banner{border-radius:12px;padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.banner.ok{background:var(--gb);color:var(--g)}.banner.no{background:var(--rb);color:var(--r)}.banner b{font-size:20px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}.tile b{display:block;font-size:20px;overflow-wrap:anywhere}.tile span{color:var(--muted);font-size:12px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin:6px 0 10px}
+nav.tabs button{border:0;background:transparent;padding:7px 13px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button.on{background:var(--ink);color:#fff}
+:root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
+.tbl{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#282928;color:var(--y);font-weight:600;font-size:12px;z-index:1;white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sec td{background:var(--y);color:#1c1c1c;font-weight:800}tr.sum td{font-weight:700;background:var(--soft)}
+.lv{font-weight:800;border-radius:99px;padding:1px 8px;font-size:11px}.STOP{background:var(--rb);color:var(--r)}.WARN{background:var(--ab);color:var(--a)}.INFO{background:var(--soft);color:var(--muted)}
+.dl a{display:inline-block;margin:4px 8px 4px 0;padding:6px 12px;border-radius:8px;border:1px solid var(--line);color:var(--t);text-decoration:none;font-weight:600;cursor:pointer}
+.dl a.main{background:var(--y);color:#1c1c1c;border-color:var(--y)}
+ol.steps{margin:6px 0 0 18px;padding:0}ol.steps li{margin:3px 0}
+.muted{color:var(--muted)}.hide{display:none!important}.err{color:var(--r);font-weight:600}
+#hist tr{cursor:pointer}#hist tr.cur td{background:var(--ab)}
+details.guide{line-height:1.55}details.guide summary{cursor:pointer;font-weight:800;font-size:15px}details.guide h3{font-size:14px;margin:14px 0 4px}
+details.guide p,details.guide li{font-size:13.5px}details.guide ol,details.guide ul{margin:4px 0 8px 20px;padding:0}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;font-weight:700;padding:8px 14px;border-radius:8px}.ghost:hover{border-color:var(--y)}
+.saved{margin:4px 0 8px;padding:8px 12px;border-radius:10px;background:var(--soft);border:1px solid var(--line);font-size:13px}.saved a{color:var(--m);cursor:pointer;font-weight:600;margin-left:8px}
+.ghost+.ghost{margin-left:8px}
+/* Ask the guide (25 Nov) */
+.ask{border-left:4px solid var(--y);background:var(--soft);border-radius:10px;padding:12px 14px;margin:10px 0 6px}
+.ask input{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t)}
+.qa{margin-top:10px}.qa .q{font-weight:700}.qa .q::before{content:"You: ";color:var(--muted);font-weight:600}
+.qa .a{margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.qa .a p{margin:4px 0}
+.qa .gs{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}.qa .gs>b{display:block;margin-bottom:2px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.bar input,.bar select{width:auto;min-width:150px}
+a.lk{color:var(--m);cursor:pointer;font-weight:600;margin-right:10px;white-space:nowrap}
+.fl{display:inline-flex;align-items:center;margin:4px 8px 4px 0}.dl .fl a{margin:0}.dl .fl a.pv{border-left:0;border-radius:0 8px 8px 0;padding:6px 9px}.dl .fl a:first-child{border-radius:8px 0 0 8px}
+.ok{color:var(--g);font-weight:700}.tag{border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap}.tag.g{background:var(--gb);color:var(--g)}.tag.r{background:var(--rb);color:var(--r)}.tag.a{background:var(--ab);color:var(--a)}.tag.m{background:var(--soft);color:var(--muted)}
+#x3box{margin-top:14px;border:2px solid var(--y);border-radius:12px;padding:12px 14px}#x3box h3{margin:0 0 4px;font-size:15px}
+#x3box pre{white-space:pre-wrap;font-size:11.5px;background:var(--soft);padding:8px;border-radius:8px;max-height:260px;overflow:auto}
+.pvt{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.pvt button{padding:4px 10px;font-size:12px}.pvt button.on{background:var(--ink);color:#fff}
+tr.files td{background:var(--soft)}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden;margin-right:8px;vertical-align:middle}.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px;width:auto}
+.envsw button.on{background:var(--y);color:#1c1c1c}.etag{border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap;background:var(--y);color:#1c1c1c}.etag.uat{background:#7fd39a;color:#0f2a17}
+.banner span{min-width:0;overflow-wrap:anywhere}.banner .tag{white-space:normal}.saved,#x3box{overflow-wrap:anywhere}#x3box pre{overflow-wrap:anywhere}
+/* 26 Nov (James): the user guide to the side - a panel that slides in from the right (📖 User guide, Esc or ✕ closes);
+   the estimate workspace sits straight under the heading */
+details#guide{position:fixed;top:0;right:0;height:100vh;width:min(560px,94vw);margin:0;border-radius:0;border-width:0 0 0 1px;z-index:60;
+  overflow:auto;box-shadow:-12px 0 32px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .25s ease;visibility:hidden;padding:0 18px 24px}
+details#guide[open]{transform:none;visibility:visible}
+details#guide>summary{position:sticky;top:0;z-index:2;list-style:none;margin:0 -18px 8px;padding:14px 18px;background:var(--ink);color:#fff;border-bottom:3px solid var(--y);font-size:16px;display:flex;justify-content:space-between;align-items:center}
+details#guide>summary::-webkit-details-marker{display:none}details#guide>summary::after{content:"✕ Close";font-size:12px;font-weight:700;color:var(--y)}
+#gscrim{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:55;display:none}body.gopen #gscrim{display:block}
+/* 26 Nov (James): several estimates at once - add, pre-check, publish */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.stp{position:relative;border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 52px;background:var(--soft);min-height:58px}
+.stp b{position:absolute;left:12px;top:12px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--t);font-size:15px}
+.stp span{display:block;font-weight:800}.stp small{display:block;color:var(--muted);font-size:12px}
+.stp.on{border-color:var(--y);background:color-mix(in srgb,var(--y) 14%,var(--card))}.stp.on b{background:var(--y);color:#1c1c1c}
+.stp.done b{background:var(--g);color:#fff}.stp.done b::after{content:"✓"}.stp.done b span{display:none}
+#queue td,#queue th{vertical-align:middle}#queue tr.sel td{background:var(--ab)}#queue .fn{max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.qst{font-weight:800;border-radius:99px;padding:2px 9px;font-size:11px;white-space:nowrap}.qst.w{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.qst.c{background:var(--ab);color:var(--a)}.qst.ok{background:var(--gb);color:var(--g)}.qst.no{background:var(--rb);color:var(--r)}.qst.x3{background:var(--m);color:#fff}
+.qa2 a{cursor:pointer;color:var(--m);font-weight:700;margin-right:10px;white-space:nowrap}.qa2 a.rm{color:var(--muted)}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:10px}.prog i{display:block;height:100%;width:0;background:var(--y);transition:width .3s}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.btnrow button{font-weight:700}
+.fast{background:var(--ink);color:#fff;border-color:var(--ink)}.fast:disabled{opacity:.5}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--y);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}@keyframes s{to{transform:rotate(360deg)}}
+
+/* 29 Nov (James): the System architecture behind a button - the same page on Live Orders and Estimate -> X3 */
+#archscrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#archp{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#archp .archbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#archp .archbar #archx{margin-left:auto;background:var(--soft);color:var(--t);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+#archp iframe{flex:1;border:0;width:100%;background:var(--bg)}
+</style>
+</head>
+<body>
+<header><div class="w hd" style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap"><div><div class="brand">we.are.sdi · Estimating</div><h1>Estimate → Sage X3</h1>
+<div class="sub">Add one or several estimates, pre-check them against Sage X3's own product list, look through each one's product, BOM and route, then publish the READY ones to Sage X3 (test environments). Every run is kept; READY ones are saved in <b id="savedto">K:\Operations\Reporting\SageEstimates</b>.</div></div>
+<div><span class="envsw" id="envsw" title="Which Sage X3 environment the estimate is checked against and loaded into"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><button class="ghost" id="svbtn" title="Every estimate saved in the SageEstimates folder">📂 Saved estimates</button><button class="ghost" id="ugbtn" title="How to use this page">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Sage X3 and how they connect (the same for Live Orders)">🏗 Architecture</button></div></div></header>
+<main class="w">
+<div id="archscrim" class="hide" title="Close"></div>
+<div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders and Estimate → X3</span><button class="ghost" id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
+  <div id="gscrim" title="Close the user guide"></div>
+  <details class="card guide" id="guide"><summary>📖 User guide - Estimate → Sage X3</summary>
+    <div class="ask" id="ask"><b>💬 Ask the guide</b> <span class="muted">- e.g. "what does NOT READY mean?", "how do I load it into X3?", "where are the files saved?"</span>
+      <div id="asklog"></div>
+      <div class="bar" style="margin:8px 0 0"><input id="askq" placeholder="Type a question and press Enter" maxlength="600" style="flex:1;min-width:220px"><button id="askgo" class="y">Ask</button></div>
+      <p class="note" style="margin:4px 0 0">Answers come from this guide only - Claude doesn't see the estimate or the X3 files. Please don't type customer or supplier details in the question.</p></div>
+    <h3>What it does</h3>
+    <p>Turns a saved estimate into the <b>Sage X3 import files</b> - the product (ZSDIITM), its bill of materials (YA00408BOM), its route (ZSDIROU2) and, for a new part, its <b>standard cost</b> (YITC: the estimate's unit cost, per unit) - and a <b>write-up workbook</b> that shows every line of the estimate, where it lands in X3 and how each quantity and run time is worked out. Every line is checked against <b>Sage X3's own product list</b> and work centres first. A READY estimate can then be <b>loaded into Sage X3</b> from this page (step 7) - into the test environments only: <b>We are SDI (UAT)</b> or <b>SDI Mig</b>, never live.</p>
+    <p>🏗 <a href="#" data-arch>System architecture</a> - how this page, the portal server and Sage X3 fit together, and how it's kept safe (the same page for Live Orders and Estimate → X3; also the 🏗 Architecture button at the top).</p>
+    <h3>Steps</h3>
+    <ol><li><b>Choose the Sage X3 environment</b> (top right): <b>We are SDI (UAT)</b> - where you test - or <b>SDI Mig (test)</b>. The estimate is checked against that environment's product list, its saved folder is tagged <i>_UAT_</i> or <i>_MIG_</i>, and "Load into Sage X3" puts it back into that same environment. The choice is shared with Live Orders.</li>
+      <li><b>Add the estimates</b>: drop <b>one or several</b> in the box (or click to choose them) - the .xls or .xlsx exactly as the estimator saved them. The estimators' template, the compact estimate and Dave's IMPORT layout are all read. They go on a list; ✕ takes one off.</li>
+      <li><b>Options</b> (leave them unless you know otherwise): <i>Category if the part is new</i> FGML (or FGSL; <b>PHANT</b> for a phantom sub-assembly - run its own estimate first, then the parent's estimate lists its code as a normal component); <i>Sheet steel material</i> CR4 unless the estimate says ZINTEC or Galvanised; <i>Part code</i> only to override the estimate's own code (e.g. a test part); <i>IMPORT layout only</i> where the revision goes.</li>
+      <li>Press <b>① Pre-check</b>. Each estimate is read and checked against Sage X3 - a few seconds each - and the list shows <b>READY</b> or <b>NOT READY</b>, the part code, and how many BOM lines and route operations it makes. Press <b>👁 View</b> on any of them to check it here: the <b>Product file</b>, <b>BOM file</b>, <b>Route file</b> and <b>Cost file</b> tabs show exactly what goes into Sage X3 (the Cost file only for a new part: a part X3 already has keeps its cost), <b>Estimate → X3</b> shows where each line came from in the estimate, and <b>Checks</b> lists anything to fix.</li>
+      <li>Press <b>② Publish to Sage X3</b> to load every READY estimate on the list, and type PUBLISH to confirm. Or skip the review: <b>⚡ Check and publish in one go</b> pre-checks the list and publishes the READY ones straight away. Either way a NOT READY estimate is <b>never</b> published - it's missing something Sage X3 would refuse - so fix it and add it again. Publishing only goes into the test environments and creates what X3 hasn't got. If X3 already has a <b>different</b> BOM or route for the part (the estimate was changed and saved again), tick <b>Also update Sage X3</b> before publishing to change X3's to match - otherwise it's left as it is. A product is never changed, nothing is deleted, and X3's previous version is kept.</li>
+      <li><b>READY TO LOAD</b> (green): every line checked. <b>NOT READY</b> (red): the <b>Checks</b> tab lists each <b>STOP</b> with the estimate cell to fix - fix it in the estimate, save, and run it again. <b>WARN</b> = have a look; <b>INFO</b> = for information.</li>
+      <li><b>Where the files go</b>: a READY run is saved in <b>K:\Operations\Reporting\SageEstimates</b>, in its own folder named by part, date and time (e.g. <i>XX-0000001_2026-11-20_2015</i>): the .txt load files (four for a new part, with the cost file) and the write-up. The page shows the folder, with <b>Copy path</b>. You can also download them here. A NOT READY run isn't saved there.</li>
+      <li><b>One at a time instead:</b> 👁 View an estimate, then use the <b>Load into Sage X3</b> box under it:
+        <ol type="a"><li><b>Check against Sage X3</b> reads X3 (nothing is written) and lists what would be created: the product, the BOM, the route. Anything X3 already has, the same, shows as <b>ALREADY IN X3 - left as it is</b>. If X3 has a <b>different</b> BOM or route it shows <b>X3 HAS A DIFFERENT ONE</b> with each difference (line, component, quantity); tick <b>update X3</b> and check again to change it to match the estimate. Products are never changed; nothing is deleted.</li>
+          <li><b>Load into Sage X3</b>: type the part code to confirm. It does them in order - product, BOM, route - through X3's own import templates (the same ones you'd use by hand), and stops at the first problem X3 reports. The result is kept with the run (and in the saved folder) and shows as <b>IN X3</b> in the lists.</li>
+          <li>Then open the part in X3 and compare its BOM and route with the write-up.</li></ol>
+        By hand instead: Usage → Imports, in the environment the folder is tagged with (UAT or MIG), product, then BOM, then route, from the saved folder (X3 rejects the product line if the part exists - expected).</li></ol>
+    <h3>📂 Saved estimates - earlier files</h3>
+    <p>The <b>📂 Saved estimates</b> button (top right) lists every folder in <b>K:\Operations\Reporting\SageEstimates</b>, newest first (or oldest, or by part), with a search. For each: <b>Open</b> shows it on this page again (with the X3 load), <b>Files</b> lists its files with <b>Preview</b> (look inside without Excel) and <b>Download</b>, and <b>Copy path</b>. After every READY run the page also checks the folder and confirms the files are there.</p>
+    <h3>Common STOPs and what to do</h3>
+    <ul><li><b>"… not a product in X3"</b> - the component must exist in X3 before the BOM loads: use the right code, or have the product created first.</li>
+      <li><b>"work centre … is not an X3 work centre"</b> - the estimate's department has no X3 work centre (e.g. OVEN): it needs mapping before that operation can load.</li>
+      <li><b>"no link quantity" / "no part code"</b> - a quantity or code is missing on that estimate line.</li>
+      <li><b>Sheet steel "no X3 sheet"</b> - no X3 sheet of that size, gauge and material: check the size, gauge or the material option.</li></ul>
+    <p class="note">Not carried into X3 (shown in the write-up): scrap %, and the estimate's costs - the standard-cost load is still to come. Every run is kept under <b>Earlier runs</b> - click one to see it again; READY ones are also in 📂 Saved estimates. Questions: James Gray.</p>
+  </details>
+  <div class="grid">
+    <div class="card" id="wf">
+      <div class="steps"><div class="stp on" id="s1"><b><span>1</span></b><span>Add estimates</span><small id="s1n">one or several</small></div>
+        <div class="stp" id="s2"><b><span>2</span></b><span>Pre-check</span><small id="s2n">product, BOM and route, checked</small></div>
+        <div class="stp" id="s3"><b><span>3</span></b><span>Publish to Sage X3</span><small id="s3n">test environments only</small></div></div>
+      <div id="drop"><b>Drop estimates here</b><br><span class="muted">one or several .xls / .xlsx - or click to choose them</span></div><input type="file" id="file" accept=".xls,.xlsx,.xlsm" multiple class="hide">
+      <div class="opts">
+        <div><label for="category">Category if the part is new</label><select id="category"><option>FGML</option><option>FGSL</option><option value="PHANT">PHANT (phantom sub-assembly)</option></select></div>
+        <div><label for="sheet">Sheet steel material</label><select id="sheet"><option>CR4</option><option>ZINTEC</option><option>Galvanised</option></select></div>
+        <div><label for="parent">Part code override (one estimate only)</label><input id="parent" placeholder="from the estimate"></div>
+        <div><label for="rev">IMPORT layout only</label><select id="rev"><option value="">Revision in Description 2</option><option value="1">Revision in the part code</option></select></div>
+      </div>
+      <div id="qwrap" class="hide" style="margin-top:12px"><div class="tbl" style="max-height:340px"><table id="queue"></table></div></div>
+      <div class="btnrow"><button class="y" id="go" disabled>① Pre-check</button><button id="pub" disabled title="Load the READY estimates into Sage X3">② Publish to Sage X3</button>
+        <button class="fast" id="fast" disabled title="Pre-check, then publish every READY one straight away - no stop to review">⚡ Check and publish in one go</button><a class="lk hide" id="qclear">Clear the list</a></div>
+      <label class="muted" style="display:inline-flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer" title="When Sage X3 already has a BOM or route for the part and the estimate is different (an estimate changed and re-saved): change X3's to match. Products are never changed, nothing is deleted, and X3's previous version is kept."><input type="checkbox" id="upd" style="width:auto;margin:0;flex:none"><span>Also <b>update</b> Sage X3 where it already has a <b>different</b> BOM or route (a re-saved estimate)</span></label>
+      <div class="prog hide" id="prog"><i></i></div><p id="stat" class="muted" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card"><h2>Earlier runs - every estimator's</h2><p class="note" id="histnote">Every run is kept: click one to see it again.</p>
+      <div class="tbl" style="max-height:560px"><table id="hist"></table></div></div>
+  </div>
+
+  <div class="card hide" id="savedcard">
+    <div class="bar" style="justify-content:space-between"><h2 style="margin:0">📂 Saved estimates</h2><a class="lk" id="svclose">Close</a></div>
+    <p class="note" id="svnote">Every estimate saved for loading, in its own folder.</p>
+    <div class="bar"><select id="svsort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="part">By part</option></select>
+      <input id="svq" placeholder="Search part or estimate"><select id="svenv"><option value="cur">This environment</option><option value="">Both environments</option></select><select id="svx3"><option value="">All</option><option value="in">In Sage X3</option><option value="out">Not loaded yet</option></select><button id="svre">↻ Refresh</button></div>
+    <div class="tbl" style="max-height:460px"><table id="svt"></table></div>
+  </div>
+  <div class="card hide" id="pvcard"><div class="bar" style="justify-content:space-between"><h2 id="pvtitle" style="margin:0">Preview</h2><span><a class="lk" id="pvdl">Download</a><a class="lk" id="pvclose">Close</a></span></div>
+    <p class="note" id="pvnote"></p><div class="pvt" id="pvtabs"></div><div class="tbl" id="pvview" style="max-height:520px"></div></div>
+
+  <div class="card hide" id="result">
+    <div class="banner" id="banner"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="dl" id="dl"></div>
+    <div id="order"></div>
+    <nav class="tabs" id="tabs">
+      <button data-t="ex" class="on">Estimate → X3</button><button data-t="bom">BOM file</button><button data-t="rou">Route file</button>
+      <button data-t="itm">Product file</button><button data-t="cost">Cost file</button><button data-t="ck">Checks</button>
+    </nav>
+    <div class="tbl" id="view" style="max-height:none"></div>
+    <div id="x3box" class="hide"></div>
+  </div>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const g=(v,p=6)=>{if(v===null||v===undefined||v==='')return '';const n=Number(v);return isNaN(n)?v:String(+n.toFixed(p))};
+let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
+const HD=()=>key?{'X-SDI-Key':key}:{};
+const API='/api/estimate-x3';
+// 29 Nov: 🏗 Architecture - the shared System architecture page in a panel; Ask the guide searches it too
+const ARCHURL='/api/estimate-x3/architecture';let ARCHP=[];
+function archOpen(){const f=$('#archf'),th=document.documentElement.dataset.theme;if(!f.getAttribute('src'))f.src=ARCHURL+(th?'?theme='+th:'');$('#archp').classList.remove('hide');$('#archscrim').classList.remove('hide')}
+function archClose(){$('#archp').classList.add('hide');$('#archscrim').classList.add('hide')}
+$('#archbtn').onclick=archOpen;document.addEventListener('click',e=>{if(e.target.closest('[data-arch]')){e.preventDefault();archOpen()}});$('#archx').onclick=archClose;$('#archscrim').onclick=archClose;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#archp').classList.contains('hide'))archClose()});
+fetch(ARCHURL).then(r=>r.ok?r.text():'').then(t=>{const m=t&&new DOMParser().parseFromString(t,'text/html').querySelector('main');if(!m)return;
+  const out=[];let c={h:'System architecture - in one line',n:[]};
+  [...m.children].forEach(el=>{if(el.tagName==='H1'||el.classList.contains('brand'))return;if(el.tagName==='H2'){if(c.n.length)out.push(c);c={h:'System architecture - '+el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);ARCHP=out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}).catch(()=>{});
+let FILE=null,R=null,tab='ex';
+// The X3 environment (22 Nov): SDI Mig (test) or We are SDI (the users' UAT). Shared with the Live Orders page.
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};let ENV='mig';
+try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q]){ENV=q;localStorage.setItem('sdiX3Env',q)}}catch(e){}   // ?env=uat in a link picks the environment (23 Nov)
+const envOf=j=>((j&&j.env&&j.env.key)||'mig');
+const etag=e=>`<span class="etag ${e==='uat'?'uat':''}" title="${esc(ENVS[e||'mig'])}">${(e||'mig')==='uat'?'UAT':'MIG'}</span>`;
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));
+  if(typeof qRender==='function')qRender();if(SV.length)renderSaved()}
+
+
+// ------------------------------------------------ several estimates: add -> pre-check -> publish (26 Nov, James)
+// "drop in or add n estimate sheets and then click a pre check ... they can then publish this to sage. they can also
+// bypass that validate process and export direct to sagex3". Each estimate runs on its own (POST /run, the tested
+// converter); its product, BOM and route open below with 👁 View. Publishing uses the same check-then-load as one at
+// a time (x3-plan, x3-load): Sage X3 test environments only; creates what X3 hasn't got, and (26 Nov) changes a BOM /
+// route X3 has only when "update" is ticked - each change listed first, products never changed, nothing deleted.
+// Only READY estimates are published: a NOT READY one is missing something X3 would refuse, so it's held back.
+const Q=[];let QID=0,BUSY=false;
+const dz=$('#drop');dz.onclick=()=>$('#file').click();
+$('#file').onchange=e=>{add([...e.target.files]);e.target.value=''};
+['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,()=>dz.classList.remove('on')));
+dz.addEventListener('drop',e=>{e.preventDefault();add([...e.dataTransfer.files])});
+function add(files){const bad=files.filter(f=>!/\.(xls|xlsx|xlsm)$/i.test(f.name));
+  files.filter(f=>/\.(xls|xlsx|xlsm)$/i.test(f.name)).forEach(f=>{if(!Q.some(q=>q.name===f.name&&q.size===f.size&&q.state!=='done'))Q.push({id:++QID,file:f,name:f.name,size:f.size,state:'wait'})});
+  $('#stat').innerHTML=bad.length?`<span class="err">Not added (not an .xls or .xlsx estimate): ${bad.map(f=>esc(f.name)).join(', ')}</span>`:'';qRender()}
+const isReady=q=>q.run&&q.run.ok&&q.run.ready,inX3=q=>(q.load&&q.load.ok)||(q.run&&q.run.x3_load&&q.run.x3_load.ok);
+function qRender(){const n=Q.length,ck=Q.filter(q=>q.run).length,rd=Q.filter(isReady).length,pub=Q.filter(inX3).length;
+  $('#qwrap').classList.toggle('hide',!n);$('#qclear').classList.toggle('hide',!n||BUSY);
+  $('#queue').innerHTML=n?'<tr><th>Estimate</th><th>Part</th><th>Pre-check</th><th class="n">BOM lines</th><th class="n">Route ops</th><th>Sage X3</th><th></th></tr>'+Q.map(q=>{const j=q.run;
+    const st=q.state==='checking'?'<span class="qst c"><span class="spin"></span> checking…</span>':q.state==='wait'?'<span class="qst w">to check</span>':q.err?`<span class="qst no" title="${esc(q.err)}">couldn't run</span>`:
+      !j.ok?`<span class="qst no" title="${esc(j.error||'')}">couldn't convert</span>`:j.ready?'<span class="qst ok">READY</span>':`<span class="qst no" title="Open it with 👁 View - the Checks tab lists what to fix">NOT READY · ${j.stop} to fix</span>`;
+    const x3=q.loading?'<span class="qst c"><span class="spin"></span> publishing…</span>':inX3(q)?((q.manual||[]).length?'<span class="qst x3">PRODUCT IN X3</span><br><span class="muted">BOM / route: import by hand</span>':`<span class="qst x3">IN SAGE X3</span>${q.updated?`<br><span class="muted">updated: ${esc(q.updated)}</span>`:''}`):q.load&&!q.load.ok?`<span class="qst no" title="${esc(q.load.error||'')}">not loaded</span>`:q.note?`<span class="muted">${esc(q.note)}</span>`:'';
+    return `<tr data-q="${q.id}" class="${R&&j&&R.id===j.id?'sel':''}"><td class="fn" title="${esc(q.name)}"><b>${esc(q.name)}</b><br><span class="muted">${(q.size/1024).toFixed(0)} KB${j?' · '+etag(envOf(j)):''}</span></td><td><b>${esc(j&&j.code||'')}</b>${j&&j.ok?`<br><span class="muted">${j.existing?'already in X3':'new part'}</span>`:''}</td><td>${st}</td><td class="n">${j&&j.ok?j.bom:''}</td><td class="n">${j&&j.ok?j.ops:''}</td><td>${x3}</td>
+      <td class="qa2">${j&&j.ok?'<a data-view="1">👁 View</a>':''}${q.state!=='checking'&&!BUSY?'<a class="rm" data-rm="1" title="Take it off the list (runs already done stay under Earlier runs)">✕</a>':''}</td></tr>`}).join(''):'';
+  const todo=Q.filter(q=>q.state!=='done'||q.err).length,pubOk=Q.filter(q=>isReady(q)&&!inX3(q)).length;
+  $('#go').disabled=BUSY||!todo;$('#go').textContent=`① Pre-check${todo?` ${todo} estimate${todo==1?'':'s'}`:''} (${ENV==='uat'?'We are SDI':'SDI Mig'})`;
+  $('#pub').disabled=BUSY||!pubOk;$('#pub').textContent=`② Publish ${pubOk?pubOk+' ':''}to Sage X3`;
+  $('#fast').disabled=BUSY||!(todo||pubOk);
+  $('#s1n').textContent=n?`${n} estimate${n==1?'':'s'} on the list`:'one or several';
+  $('#s2n').textContent=ck?`${rd} READY · ${ck-rd} not ready${n-ck?` · ${n-ck} to check`:''}`:'product, BOM and route, checked';
+  $('#s3n').textContent=pub?`${pub} in Sage X3`:'test environments only';
+  $('#s1').classList.toggle('done',n>0);$('#s2').classList.toggle('on',n>0);$('#s2').classList.toggle('done',n>0&&ck===n);$('#s3').classList.toggle('on',rd>0);$('#s3').classList.toggle('done',rd>0&&pub>=rd)}
+$('#queue').addEventListener('click',e=>{const tr=e.target.closest('tr[data-q]');if(!tr)return;const q=Q.find(x=>x.id==tr.dataset.q);if(!q)return;
+  if(e.target.closest('[data-rm]')){Q.splice(Q.indexOf(q),1);qRender();return}
+  if(q.run&&q.run.ok){show(q.run);qRender();$('#result').scrollIntoView({behavior:'smooth',block:'start'})}});
+$('#qclear').onclick=()=>{if(BUSY)return;Q.length=0;$('#stat').textContent='';qRender()};
+function prog(i,n){$('#prog').classList.toggle('hide',!n);$('#prog i').style.width=n?Math.round(i/n*100)+'%':'0'}
+const J=r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j});
+async function checkAll(){const L=Q.filter(q=>q.state!=='done'||q.err);let i=0;
+  for(const q of L){i++;q.state='checking';q.err='';qRender();prog(i-1,L.length);$('#stat').innerHTML=`<span class="spin"></span> Checking ${i} of ${L.length}: ${esc(q.name)} against Sage X3 (${ENVS[ENV]})…`;
+    const o=new URLSearchParams({name:q.name,category:$('#category').value,sheet_material:$('#sheet').value,parent:L.length==1?$('#parent').value.trim():'',rev_in_code:$('#rev').value?'true':'false',env:ENV});
+    try{q.run=await fetch(`${API}/run?${o}`,{method:'POST',headers:{...HD(),'Content-Type':'application/octet-stream'},body:q.file}).then(J)}catch(e){q.err=e.message;q.run=null}
+    q.state='done';qRender()}
+  prog(0,0);const rd=Q.filter(isReady).length,nr=Q.filter(q=>q.run&&!q.run.ready).length;loadHist();
+  $('#stat').innerHTML=`Pre-check done: <b class="ok">${rd} READY</b>${nr?` · <b class="err">${nr} not ready</b> - 👁 View shows the STOP checks to fix in the estimate`:''}. 👁 View any of them to see its product, BOM and route.`;
+  const first=Q.find(isReady)||Q.find(q=>q.run&&q.run.ok);if(first&&L.length===1)show(first.run)}
+async function publishAll(){const L=Q.filter(q=>isReady(q)&&!inX3(q));if(!L.length)return;
+  const other=L.filter(q=>envOf(q.run)!==ENV);if(other.length){$('#stat').innerHTML=`<span class="err">${other.length} of them were checked against ${esc(ENVS[envOf(other[0].run)])} - switch to it at the top, or pre-check them again here.</span>`;return}
+  if(!await canPublish())return false;
+  let i=0;for(const q of L){i++;q.loading=true;qRender();prog(i-1,L.length);$('#stat').innerHTML=`<span class="spin"></span> Publishing ${i} of ${L.length}: ${esc(q.run.code)} into Sage X3 - ${esc(ENVS[ENV])}…`;
+    const B=`${API}/run/${enc(q.run.id)}`;
+    const U=$('#upd').checked?'&update=true':'';
+    try{const p=await fetch(`${B}/x3-plan?${U.slice(1)}`,{method:'POST',headers:HD()}).then(J);
+      q.manual=p.manual||[];const dif=(p.records||[]).filter(r=>r.action==='differs').map(r=>r.what==='bom'?'BOM':'route');
+      if(!p.ok){q.load={ok:false,error:(p.stops||[]).join(' · ')||'Sage X3 check failed'}}
+      else if(!p.creates&&!p.updates){q.note=dif.length?`X3 has a different ${dif.join(' and ')} - tick "update" and publish again to change it`:q.manual.length?'product already in X3':'already in Sage X3 - nothing to add'}
+      else{q.load=await fetch(`${B}/x3-load?confirm=${enc(q.run.code)}${U}`,{method:'POST',headers:HD()}).then(J);
+        q.updated=(q.load.results||[]).filter(r=>r.action==='update'&&r.ok).map(r=>r.what==='bom'?'BOM':'route').join(', ');
+        if(q.load.ok&&dif.length)q.note=`X3's ${dif.join(' and ')} differ - not changed`}}
+    catch(e){q.load={ok:false,error:e.message}}
+    q.loading=false;qRender()}
+  prog(0,0);loadHist();const ok=L.filter(inX3).length,bad=L.filter(q=>q.load&&!q.load.ok);
+  const held=Q.filter(q=>q.run&&q.run.ok&&!q.run.ready),byhand=L.filter(q=>(q.manual||[]).length&&!(q.load&&!q.load.ok));
+  $('#stat').innerHTML=`Published: <b class="ok">${ok} ${byhand.length?`product${ok==1?'':'s'} created`:'loaded'} in Sage X3</b>${L.filter(q=>q.note).length?` · ${L.filter(q=>q.note).length} already there`:''}${bad.length?` · <b class="err">${bad.length} not loaded</b> - hover "not loaded" for X3's reason`:''}${held.length?` · <b class="err">${held.length} held back (NOT READY): ${held.map(q=>esc(q.run.code)).join(', ')}</b> - 👁 View for what to fix`:''}. Open each part in Sage X3 and compare it with the write-up.`+
+    (byhand.length?`<div class="saved" style="margin-top:8px"><b>Now import the BOM and route by hand in Sage X3</b> - X3 doesn't let the portal create them yet. For each part, Usage → Imports, BOM first then route:<ul style="margin:4px 0 0 18px;padding:0">${byhand.map(q=>`<li><b>${esc(q.run.code)}</b>: ${q.manual.map(m=>`template <b>${esc(m.template)}</b>, file ${esc(m.file)}`).join(' · ')} <span class="muted">- in ${esc(q.manual[0].folder)}</span></li>`).join('')}</ul></div>`:'');return true}
+async function canPublish(){const st=await x3Status(ENV);if(st.setup&&st.target_ok!==false)return true;
+  $('#stat').innerHTML=`<b>Publishing isn't switched on yet on this portal</b> - it needs the Sage X3 write connection set up${st.problem?' ('+esc(st.problem)+')':''}. The READY files are saved in <b>${esc($('#savedto').textContent||'the SageEstimates folder')}</b>: import them by hand in Sage X3 (Usage → Imports: product, then BOM, then route).`;return false}
+function confirmPublish(n,codes){const u=$('#upd').checked;const c=prompt(`Publish ${n} estimate${n==1?'':'s'} into Sage X3 - ${ENVS[ENV]}:\n${codes}\n\nThis creates the product, BOM and route Sage X3 hasn't got.`+(u?`\nUPDATE IS TICKED: where X3 already has a different BOM or route, it is changed to match the estimate (X3's version is kept first; products are never changed; nothing is deleted).`:`\nWhat X3 already has is left as it is.`)+`\n\nType PUBLISH to go ahead:`);
+  return c!==null&&c.trim().toUpperCase()==='PUBLISH'}
+$('#go').onclick=async()=>{if(BUSY)return;BUSY=true;qRender();try{await checkAll()}finally{BUSY=false;qRender()}};
+$('#pub').onclick=async()=>{if(BUSY)return;const L=Q.filter(q=>isReady(q)&&!inX3(q));if(!L.length||!await canPublish())return;
+  if(!confirmPublish(L.length,L.map(q=>q.run.code).join(', ')))return;BUSY=true;qRender();try{await publishAll()}finally{BUSY=false;qRender()}};
+$('#fast').onclick=async()=>{if(BUSY)return;const n=Q.filter(q=>q.state!=='done'||q.err||isReady(q)&&!inX3(q)).length;
+  if(!await canPublish()){const m=$('#stat').innerHTML;BUSY=true;qRender();try{await checkAll()}finally{BUSY=false;qRender()}$('#stat').innerHTML+='<br>'+m;return}
+  if(!confirmPublish(n,Q.map(q=>q.name).join('\n')+'\n\n(each is checked first; only the READY ones are published - a NOT READY one is held back and listed)'))return;
+  BUSY=true;qRender();try{await checkAll();await publishAll()}finally{BUSY=false;qRender()}};
+
+// ------------------------------------------------ result
+const enc=encodeURIComponent;
+function base(j){return j.saved_folder?`${API}/saved/${enc(j.saved_folder)}`:`${API}/run/${enc(j.id)}`}
+function show(j){R=j;$('#result').classList.remove('hide');markHist();$('#x3box').classList.add('hide');
+  if(j.saved_only){$('#banner').className='banner ok';$('#banner').innerHTML=`<b>SAVED FILES</b><span>${esc(j.saved_path)} · saved before the run summary was kept (20 Nov): the files only</span>`;
+    $('#tabs').classList.add('hide');['#tiles','#order','#view'].forEach(s=>$(s).innerHTML='');
+    $('#dl').innerHTML=(j.saved_files||[]).map(f=>chip(f.name,`${base(j)}/file/${enc(f.name)}`,f.name,`${base(j)}/preview/${enc(f.name)}`)).join('');return}
+  if(!j.ok){$('#banner').className='banner no';$('#banner').innerHTML=`<b>Couldn't convert</b><span>${esc(j.error)}</span>`;
+    ['#tiles','#dl','#order','#view'].forEach(s=>$(s).innerHTML='');$('#tabs').classList.add('hide');return}
+  $('#tabs').classList.remove('hide');
+  const ok=j.ready;$('#banner').className='banner '+(ok?'ok':'no');
+  $('#banner').innerHTML=`<b>${ok?'READY TO LOAD':'NOT READY'}</b><span>${esc(j.code)} · ${esc(j.estimate)} · ${ok?'every line checked against Sage X3':`${j.stop} thing${j.stop==1?'':'s'} to fix in the estimate - see the Checks tab (the STOP lines) - then pre-check it again`}</span>${etag(envOf(j))}${j.saved_folder?`<span class="tag m">opened from ${esc(j.saved_path)}</span>`:''}`;
+  const ex=j.existing;
+  $('#tiles').innerHTML=[[j.code,ex?'already in Sage X3':'new part'],[j.bom,'BOM lines'],[j.ops,'route operations'],[j.stop,'to fix (STOP)'],[j.warn,'WARN'],
+    [when(j.products&&j.products.as_at),'X3 product list as at']].map(t=>`<div class="tile"><b>${esc(t[0])}</b><span>${t[1]}</span></div>`).join('');
+  const B=base(j),f=n=>`${B}/file/${enc(n)}`,pv=n=>`${B}/preview/${enc(n)}`;
+  const loads=(j.load_files||[]).slice().sort((a,b)=>rank(a)-rank(b));
+  $('#dl').innerHTML=chip(j.workbook,f(j.workbook),j.workbook,pv(j.workbook),'⬇ The write-up workbook',true)+
+    (ok?loads.map(n=>chip(n,f(n),n,pv(n))).join('')+`<a data-f="${B}/zip" data-n="${esc(j.saved_folder||j.id)}.zip">⬇ All files (zip)</a>`:
+     '<span class="muted">The load files are offered once the STOP checks are fixed.</span>');
+  const pub=j.published,path=j.saved_path||(pub&&pub.folder);
+  $('#order').innerHTML=(ok&&path?`<div class="saved">📁 Saved for loading in <b>${esc(path)}</b><a data-cp="${esc(path)}">Copy path</a><span id="svchk" class="muted" style="margin-left:10px"></span></div>`:
+    ok&&j.publish_error?`<div class="saved err">${esc(j.publish_error)} - download the files below instead.</div>`:
+    !ok?'<div class="saved">Not saved to the SageEstimates folder: a NOT READY run\'s files mustn\'t be loaded. Fix the STOP checks and run it again.</div>':'');
+  if(ok&&path)checkSaved(j.saved_folder||(pub&&pub.name));
+  if(ok)x3Box(j);
+  render()}
+function chip(n,url,dn,pvurl,label,main){return `<span class="fl"><a class="${main?'main':''}" data-f="${esc(url)}" data-n="${esc(dn)}" title="Download ${esc(n)}">${label?esc(label):'⬇ '+esc(n)}</a><a class="pv" data-pv="${esc(pvurl)}" data-pn="${esc(n)}" data-pd="${esc(url)}" title="Look inside ${esc(n)} without Excel">👁 Preview</a></span>`}
+// ------------------------------------------------ "see that they are saved down" (James, 20 Nov): read the folder back
+function checkSaved(folder){if(!folder)return;const el=$('#svchk');el.innerHTML='<span class="spin"></span> checking the folder…';
+  fetch(`${API}/saved`,{headers:HD()}).then(r=>r.json()).then(h=>{const s=(h.saved||[]).find(x=>x.folder===folder);const el=$('#svchk');if(!el)return;
+    el.innerHTML=s?`<span class="ok">✓ checked ${new Date().toTimeString().slice(0,5)}: ${s.files.length} files in the folder</span> (${s.files.map(f=>esc(f.name)).join(', ')})`:'<span class="err">⚠ not found in the folder - download the files below and tell James</span>'}).catch(()=>{const el=$('#svchk');if(el)el.textContent=''})}
+function rank(n){return n.includes('ZSDIITM')?0:n.includes('BOM')?1:n.includes('YITC')?3:2}
+function dlUrl(url,name){fetch(url,{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>{const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}).catch(e=>alert('Download failed: '+e.message))}
+$('#dl').addEventListener('click',e=>{const p=e.target.closest('a[data-pv]');if(p){preview(p.dataset.pv,p.dataset.pn,p.dataset.pd);return}
+  const a=e.target.closest('a[data-f]');if(a)dlUrl(a.dataset.f,a.dataset.n)});
+$('#order').addEventListener('click',e=>{const a=e.target.closest('a[data-cp]');if(!a)return;navigator.clipboard&&navigator.clipboard.writeText(a.dataset.cp);a.textContent='Copied ✓';setTimeout(()=>a.textContent='Copy path',1500)});
+// Ask the guide (25 Nov, James: "like a chat bot"): Claude answers from this guide (POST /api/estimate-x3/ask,
+// guide_ask.py); if Claude isn't available, the guide sections that best match are shown instead.
+const ASKH=[],STOPW=new Set('a an and are as at be can do does for from get have how i if in is it me my of on or so that the then this to was we what when where which who why will with you your'.split(' '));
+function guideParts(){const out=[];let c={h:'User guide',n:[]};
+  [...$('#guide').children].forEach(el=>{if(el.id==='ask'||el.tagName==='SUMMARY')return;if(el.tagName==='H3'){if(c.n.length)out.push(c);c={h:el.textContent,n:[]}}else c.n.push(el)});
+  if(c.n.length)out.push(c);return out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()})).concat(ARCHP)}
+function bestParts(q){const ws=(q.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(x=>!STOPW.has(x)&&x.length>1).map(x=>x.length>5&&/ing$/.test(x)?x.slice(0,-3):x.length>3&&/[^s]s$/.test(x)?x.slice(0,-1):x);
+  // whole words only ("red" not in "ordered"); a word in the heading counts most, then how often it's used (up to 3)
+  const n=(t,x)=>(t.match(new RegExp('\\b'+x.replace(/[^a-z0-9]/g,'')+'(s|es|d|ed|ing)?\\b','g'))||[]).length;
+  const P=guideParts().filter(s=>s.h!=='User guide'),wt=x=>Math.log(1+P.length/Math.max(1,P.filter(s=>n(s.t,x)).length));   // rarer words count more
+  return P.map(s=>({s,k:ws.reduce((a,x)=>a+wt(x)*((n(s.h.toLowerCase(),x)?3:0)+Math.min(3,n(s.t,x))),0)}))
+    .filter(x=>x.k>0).sort((a,b)=>b.k-a.k).slice(0,2).map(x=>x.s)}
+function fmtA(t){return t.split(/\n{2,}/).map(p=>`<p>${esc(p).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}</p>`).join('')}
+function askGuide(){const q=$('#askq').value.trim();if(!q)return;$('#askq').value='';
+  const box=document.createElement('div');box.className='qa';box.innerHTML=`<div class="q">${esc(q)}</div><div class="a"><span class="muted">Looking in the guide…</span></div>`;$('#asklog').appendChild(box);
+  const show=r=>{const a=box.querySelector('.a');
+    if(r&&r.answer){a.innerHTML=fmtA(r.answer);ASKH.push({q,a:r.answer});return}
+    const S=bestParts(q);a.innerHTML=`<span class="muted">${esc((r&&r.why)||'From the guide:')}</span>`+(S.length?S.map(s=>`<div class="gs"><b>${esc(s.h)}</b>${s.html}</div>`).join(''):'<p>Nothing in the guide matches that - try other words, or ask James Gray.</p>')};
+  $('#askgo').disabled=true;
+  fetch(API+'/ask',{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({q,history:ASKH.slice(-4)})})
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(show)
+    .catch(e=>show({why:`The chat couldn't answer (${e.message}) - from the guide:`})).finally(()=>{$('#askgo').disabled=false;$('#askq').focus()})}
+$('#askgo').onclick=askGuide;$('#askq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askGuide()}});
+const G=$('#guide');
+G.addEventListener('toggle',()=>document.body.classList.toggle('gopen',G.open));
+$('#ugbtn').onclick=()=>{G.open=!G.open;if(G.open)G.scrollTop=0};
+$('#gscrim').onclick=()=>{G.open=false};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&G.open)G.open=false});
+try{if(new URLSearchParams(location.search).get('view')==='guide')$('#ugbtn').onclick()}catch(e){}   // …/page?view=guide opens the user guide (23 Nov: linked from the email to users)
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;tab=b.dataset.t;$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));render()});
+
+function tbl(head,rows,cls=[]){return `<table><thead><tr>${head.map((h,i)=>`<th class="${cls[i]||''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`}
+function tr(cells,cls=[],rcls=''){return `<tr class="${rcls}">${cells.map((c,i)=>`<td class="${cls[i]||''}">${c}</td>`).join('')}</tr>`}
+function render(){const j=R;if(!j||!j.ok)return;const v=$('#view');const h=j.head||{};const imp=h.layout==='IMPORT';
+  if(tab==='ex'){const rows=[];const ex=j.existing;
+    rows.push(tr(['1. The part','','','','','',''],[],'sec'));
+    rows.push(tr(['<b>Estimate cell</b>','<b>What it holds</b>','<b>Value in the estimate</b>','<b>X3 file</b>','<b>X3 field</b>','<b>Value in the X3 file</b>','<b>How</b>']));
+    const itm=j.itm_row||[];const cmp=h.layout==='Compact estimate';const C=(i,c,t)=>imp?i:cmp?c:t;   // cells of the layout read (30 Nov: compact)
+    const raw=imp||cmp?h.drawing:(h.labour_parent||h.drawing);const cr=j.cost_row;
+    const uc=h.unit_cost!=null&&h.unit_cost!==''?'£'+Number(h.unit_cost).toFixed(2):'';
+    [[C('E5','C5','A63'),'Part code',raw,'Product, BOM and route','Product (ITMREF)',j.code,raw!==j.code?'X3 code rule, as in the migration':'Used as it is'],
+     [C('E4','C4','D4'),'Description',h.description,'Product file','Description',itm[2],ex?`X3 keeps its own - the part exists: '${ex[1]}'`:'First 30 characters'],
+     [C('E5 / H5','C5 / F5','D5 / G5'),'Drawing / revision',`${h.drawing_full||h.drawing||''} rev ${h.rev||''}`,'Product file','Description 2',itm[3]||'','Revision in Description 2'],
+     ['–','Category',j.options&&j.options.category,'Product file','Category',itm[0],'Chosen on this page'],
+     [C('E3','C3','D3'),'Customer',h.customer,'–','–','–','Not part of the product: comes from the sales order'],
+     [C('E6','C6','D6'),'Quantity',g(h.quantity),'–','–','–','Not loaded: the quantity comes from the sales order / works order'],
+     [C('H6','F6','G6'),'Unit cost',uc,cr?'Cost file (YITC)':'–',cr?'Material cost (MATCST)':'–',cr?'£'+Number(cr[9]).toFixed(2):'–',
+      cr?'The estimate\'s unit cost, per unit - for a new part only':ex?'Not loaded: the part is already in Sage X3 - its cost stays as X3 has it':'Not loaded: the estimate has no unit cost - add it in X3 by hand']]
+     .forEach(r=>rows.push(tr(r.map(esc))));
+    rows.push(tr(['2. The bill of materials','','','','','',''],[],'sec'));
+    rows.push(tr(['<b>Estimate row</b>','<b>Block</b>','<b>What the estimate says</b>','<b>BOM line</b>','<b>Component in X3</b>','<b>Link qty per unit</b>','<b>How</b>']));
+    (j.bom_read||[]).forEach(b=>{const sh=b.block==='Sheet steel'&&b.per!=null;
+      let how=sh?`${g(b.parts)} ÷ ${g(b.per)} = ${g(b.qty)} sheets per unit (${b.size||''}, ${b.sheet?b.sheet[0]+' x '+b.sheet[1]+' x '+g(b.sheet[2])+'mm':''} sheet, ${esc(b.material||'CR4')})`:`Qty per unit from ${b.qty_cell||b.cell}`;
+      if(Number(b.scrap))how+=`; scrap ${Math.round(Number(b.scrap)*100)}% not loaded`;
+      if(b.raw&&b.code&&b.raw!==b.code)how+=`; ${b.raw} → ${b.code}`;if(b.merged)how+=`; added to line ${b.line}`;if(!b.line)how+=' - NOT LOADED (see Checks)';
+      rows.push(tr([esc('Row '+(b.row||'')),esc(b.block),esc(b.text||b.note||''),esc(b.line||'–'),esc(b.code||'(none)'),b.line?esc(g(b.qty)):'–',esc(how)],['','','','n','','n','']))});
+    const by={};(j.bom_read||[]).forEach(b=>{if(b.line)(by[b.line]=by[b.line]||[]).push(b)});
+    Object.entries(by).filter(([l,bs])=>bs.length>1).forEach(([l,bs])=>{const t=bs.reduce((a,b)=>a+Number(b.qty||0),0);
+      rows.push(tr(['→',esc(bs[0].block),esc(bs.map(b=>'row '+b.row).join(' + ')),esc(l),esc(bs[0].code),esc(g(t)),esc(bs.map(b=>g(b.qty)).join(' + ')+' = '+g(t)+' per unit')],['','','','n','','n',''],'sum'))});
+    rows.push(tr(['3. The route','','','','','',''],[],'sec'));
+    rows.push(tr(['<b>Estimate row</b>','<b>Operation</b>','<b>Description</b>','<b>Dept → X3 work centre</b>','<b>Op no.</b>','<b>Set-up / run (min)</b>','<b>How run time is worked out</b>']));
+    (j.ops_read||[]).forEach(o=>rows.push(tr([esc('Row '+(o.row||'')),esc(o.labour),esc(o.text||o.labour),esc(imp?(o.wc||'(none)'):`${o.dept} → ${o.wc||'(none)'}`),esc(o.opno||'NOT LOADED'),esc(`${g(o.setup,4)} / ${g(o.run,4)}`),esc((o.how||'')+(o.opno?'':' - not loaded (see Checks)'))],['','','','','n','n',''])));
+    v.innerHTML=`<table><tbody>${rows.join('')}</tbody></table>`}
+  if(tab==='bom')v.innerHTML=tbl(['BOM line','Parent','BOM code','Use status','Base qty','Component','Component type','Link qty per unit'],(j.bom_rows||[]).map(x=>tr([x[7],x[0],x[1],x[2],x[5],x[8],x[9],g(x[10])].map(esc),['n','','n','n','n','','n','n'])),['n','','n','n','n','','n','n']);
+  if(tab==='rou')v.innerHTML=tbl(['Operation no.','Product','Routing','Site','Work centre','Operation description','Set-up (min)','Run per unit (min)'],(j.rou_rows||[]).map(x=>tr([x[6],x[0],x[1],x[2],x[7],x[8],g(x[9],4),g(x[10],4)].map(esc),['n','','n','','','','n','n'])),['n','','n','','','','n','n']);
+  if(tab==='cost')v.innerHTML=j.cost_row?tbl(['Line','Site','Product','Cost type','Sequence','Date calculated','Valid from','Valid to','Fiscal year','Material cost (MATCST)','Calculation qty','Material cost level'],[tr(j.cost_row.map((x,i)=>esc(i===9||i===11?'£'+Number(x).toFixed(4):x)),j.cost_row.map((x,i)=>i>2?'n':''))])+'<p class="note" style="padding:8px 10px">The new part\'s standard cost in Sage X3: the estimate\'s unit cost, per unit, in the same layout the migration loaded (YITC). Sent after the product, BOM and route when the part is published.</p>':`<p class="muted" style="padding:10px">${j.existing?'No cost file: the part is already in Sage X3, so its cost stays as X3 has it.':'No cost file: the estimate has no unit cost - add the cost in X3 by hand, or fill the unit cost and pre-check again.'}</p>`;
+  if(tab==='itm')v.innerHTML=tbl(['Category','Product','Description','Description 2','Description 3','Stock unit','Purchase unit','PUR-STK','Sales unit','SAL-STK','Weight unit','Weight','Base price'],[tr((j.itm_row||[]).map(esc))])+
+    `<p class="note" style="padding:8px">${j.existing?`Already in Sage X3 as '${esc(j.existing[1])}': X3 rejects this line on import - expected.`:'New part: this line creates it in Sage X3.'}</p>`;
+  if(tab==='ck')v.innerHTML=tbl(['Level','Cell','Check','Detail'],(j.checks||[]).slice().sort((a,b)=>'SWI'.indexOf(a[0][0])-'SWI'.indexOf(b[0][0])).map(c=>tr([`<span class="lv ${esc(c[0])}">${esc(c[0])}</span>`,esc(c[1]),esc(c[2]),esc(c[3])])))}
+
+// ------------------------------------------------ preview: a look inside any file, no Excel
+let PV=null;
+function preview(url,name,dl,sheet){PV={url,name,dl};$('#pvcard').classList.remove('hide');$('#pvtitle').textContent='Preview - '+name;
+  $('#pvview').innerHTML='<p class="note" style="padding:10px"><span class="spin"></span> reading…</p>';$('#pvtabs').innerHTML='';$('#pvnote').textContent='';
+  if(!sheet)$('#pvcard').scrollIntoView({behavior:'smooth',block:'start'});
+  fetch(url+(sheet?'?sheet='+enc(sheet):''),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{
+    $('#pvtabs').innerHTML=(j.sheets||[]).length>1?j.sheets.map(n=>`<button data-sh="${esc(n)}" class="${n===j.sheet?'on':''}">${esc(n)}</button>`).join(''):'';
+    $('#pvnote').textContent=(j.note?j.note+' · ':'')+`${j.total_rows} row${j.total_rows==1?'':'s'}`+(j.truncated?' - the first ones shown':'');
+    const rows=j.rows||[];$('#pvview').innerHTML=rows.length?`<table>${rows.map((r,i)=>`<tr>${r.map(c=>i==0?`<th>${esc(c)}</th>`:`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="note" style="padding:10px">Empty.</p>'})
+   .catch(e=>{$('#pvview').innerHTML=`<p class="err" style="padding:10px">Couldn't read it: ${esc(e.message)}</p>`})}
+$('#pvtabs').addEventListener('click',e=>{const b=e.target.closest('button[data-sh]');if(b&&PV)preview(PV.url,PV.name,PV.dl,b.dataset.sh)});
+$('#pvclose').onclick=()=>$('#pvcard').classList.add('hide');
+$('#pvdl').onclick=()=>{if(PV)dlUrl(PV.dl,PV.name)};
+
+// ------------------------------------------------ 📂 saved estimates: every folder in K:\...\SageEstimates
+let SV=[],svOpen=null;
+function loadSaved(){$('#svnote').innerHTML='<span class="spin"></span> reading the folder…';
+  return fetch(`${API}/saved`,{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(h=>{SV=h.saved||[];
+    $('#svnote').textContent=h.folder?`${SV.length} estimate${SV.length==1?'':'s'} saved in ${h.folder} - ${SV.filter(x=>x.x3&&x.x3.ok).length} loaded into Sage X3. Open one to see it again, or look inside its files.`:'Runs aren\'t saved to a folder on this portal.';renderSaved()})
+   .catch(e=>{$('#svnote').innerHTML=`<span class="err">Couldn't read the folder: ${esc(e.message)}</span>`})}
+function x3tag(x){return !x?'<span class="tag m">not loaded</span>':x.ok?`<span class="tag g" title="${esc((x.endpoint||'')+' '+when(x.when))}">IN X3 ${esc(when(x.when))}</span>`:`<span class="tag r" title="${esc(x.error||'')}">load failed</span>`}
+function renderSaved(){const q=$('#svq').value.trim().toLowerCase(),srt=$('#svsort').value,fx=$('#svx3').value,fe=$('#svenv').value;
+  let L=SV.filter(x=>!q||(x.code+' '+(x.estimate||'')+' '+x.folder).toLowerCase().includes(q));
+  if(fe==='cur')L=L.filter(x=>(x.env||'mig')===ENV);
+  if(fx==='in')L=L.filter(x=>x.x3&&x.x3.ok);if(fx==='out')L=L.filter(x=>!(x.x3&&x.x3.ok));
+  L.sort((a,b)=>srt==='part'?String(a.code).localeCompare(b.code)||String(b.when).localeCompare(a.when):srt==='old'?String(a.when).localeCompare(b.when):String(b.when).localeCompare(a.when));
+  $('#svt').innerHTML=L.length?'<tr><th>Saved</th><th>Part</th><th>Estimate</th><th>BOM / ops</th><th>Sage X3</th><th>Files</th><th></th></tr>'+L.map(x=>`<tr data-sf="${esc(x.folder)}"><td>${esc(when(x.when))}</td><td><b>${esc(x.code)}</b> ${etag(x.env)}</td><td>${esc(x.estimate||'')}</td><td class="n">${x.has_run?`${x.bom??''} / ${x.ops??''}`:''}</td><td>${x3tag(x.x3)}</td><td class="n">${x.files.length}</td>
+    <td><a class="lk" data-open="${esc(x.folder)}">Open</a><a class="lk" data-files="${esc(x.folder)}">Files ${svOpen===x.folder?'▴':'▾'}</a><a class="lk" data-cp="${esc(x.path)}">Copy path</a></td></tr>`+
+    (svOpen===x.folder?`<tr class="files"><td colspan="7">${x.files.map(f=>`<div><b>${esc(f.name)}</b> <span class="muted">${(f.size/1024).toFixed(1)} KB</span> <a class="lk" data-spv="${esc(f.name)}" data-sf2="${esc(x.folder)}">👁 Preview</a><a class="lk" data-sdl="${esc(f.name)}" data-sf2="${esc(x.folder)}">⬇ Download</a><a class="lk" data-cp="${esc(x.path+'\\'+f.name)}">Copy path</a></div>`).join('')||'<span class="muted">No files.</span>'}</td></tr>`:'')).join('')
+    :`<tr><td class="muted" style="padding:12px">${SV.length?'Nothing matches.':'Nothing saved yet - a READY run is saved here.'}</td></tr>`}
+['#svsort','#svx3','#svenv'].forEach(s=>$(s).onchange=renderSaved);$('#svq').oninput=renderSaved;$('#svre').onclick=loadSaved;
+$('#svbtn').onclick=()=>{const c=$('#savedcard');c.classList.remove('hide');loadSaved();c.scrollIntoView({behavior:'smooth',block:'start'})};
+$('#svclose').onclick=()=>$('#savedcard').classList.add('hide');
+$('#svt').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const d=a.dataset;
+  if(d.cp){navigator.clipboard&&navigator.clipboard.writeText(d.cp);const t=a.textContent;a.textContent='Copied ✓';setTimeout(()=>a.textContent=t,1500);return}
+  if(d.files){svOpen=svOpen===d.files?null:d.files;renderSaved();return}
+  const sb=`${API}/saved/${enc(d.sf2||'')}`;
+  if(d.spv){preview(`${sb}/preview/${enc(d.spv)}`,d.spv,`${sb}/file/${enc(d.spv)}`);return}
+  if(d.sdl){dlUrl(`${sb}/file/${enc(d.sdl)}`,d.sdl);return}
+  if(d.open)fetch(`${API}/saved/${enc(d.open)}`,{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{show(j);$('#result').scrollIntoView({behavior:'smooth'})}).catch(e=>alert('Couldn\'t open it: '+e.message))});
+
+// ------------------------------------------------ load into Sage X3 (test company only, create-only)
+let X3S={},PLAN=null;
+function x3Status(env){return X3S[env]?Promise.resolve(X3S[env]):fetch(`${API}/x3/status?env=${env}`,{headers:HD()}).then(r=>r.json()).then(j=>X3S[env]=j).catch(()=>({setup:false,problem:'the portal couldn\'t say'}))}
+function x3Box(j){const bx=$('#x3box');bx.classList.remove('hide');PLAN=null;const je=envOf(j);
+  bx.innerHTML=`<h3>Load into Sage X3 - ${esc(ENVS[je])} ${etag(je)}</h3><p class="note">This estimate was checked against <b>${esc(ENVS[je])}</b>'s product list, so it loads back into ${esc(ENVS[je])}.${je!==ENV?` <span class="err">(The switch at the top says ${esc(ENVS[ENV])}: to load it there, run the estimate again with that selected.)</span>`:''}</p><p class="note" id="x3st"><span class="spin"></span> checking the connection…</p>
+    <div class="row" style="margin-top:4px"><button id="x3plan">1. Check against Sage X3</button><button class="y" id="x3load" disabled>2. Load into Sage X3</button><label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="x3upd" style="width:auto;margin:0;flex:none"><span>update X3 if it has a different BOM / route</span></label><span id="x3msg" class="muted"></span></div>
+    <div id="x3out"></div>`;
+  if(j.x3_load)$('#x3out').innerHTML=loadResult(j.x3_load,true);
+  x3Status(je).then(st=>{const el=$('#x3st');if(!el)return;
+    el.innerHTML=!st.setup?`<b>Not switched on yet on this portal</b> - it needs the X3 write connection set up (runbook, 20 Nov night). Until then, load the saved files by hand: Usage → Imports.`:
+      st.target_ok===false?`<span class="err">${esc(st.problem||'')}</span>`:
+      (st.soap_pool?`Into <b>${esc(st.endpoint)}</b> (${esc(ENVS[je])}) as ${esc(st.user||'')}, through X3's own import templates · <b>creates</b> what X3 hasn't got · changes a BOM or route X3 has <b>only if you tick update</b> (each change is listed first; X3's version kept) · never changes a product · deletes nothing · logged.`:
+      `Into <b>${esc(st.endpoint)}</b> (${esc(ENVS[je])}) as ${esc(st.user||'')} · <b>creates only</b> what X3 hasn't got · never changes or deletes anything already in X3 · logged.`)+
+      (st.schema||st.soap_pool?'':` <span class="err">X3's API hasn't been read yet for ${esc(ENVS[je])} (x3_load.py mutations --env ${je}).</span>`)});
+  $('#x3plan').onclick=()=>{$('#x3plan').disabled=true;$('#x3load').disabled=true;$('#x3msg').innerHTML='<span class="spin"></span> reading Sage X3 - nothing is written…';
+    fetch(`${base(j)}/x3-plan${$('#x3upd').checked?'?update=true':''}`,{method:'POST',headers:HD()}).then(r=>r.json().then(k=>{if(!r.ok)throw new Error(k.detail||r.status);return k})).then(p=>{PLAN=p;PLAN.upd=$('#x3upd').checked;$('#x3msg').textContent='';$('#x3out').innerHTML=planTable(p);
+      $('#x3load').disabled=!(p.ok&&(p.creates>0||p.updates>0));if(p.ok&&!p.creates&&!p.updates)$('#x3msg').textContent=p.differs?'X3 has a different BOM / route - tick "update" and check again to change it to match.':(p.manual||[]).length?'Nothing for the portal to create - see the import by hand below.':'Sage X3 already has all of it - nothing to load.';$('#x3out').innerHTML+=MAN(p.manual)})
+     .catch(e=>{$('#x3msg').innerHTML=`<span class="err">${esc(e.message)}</span>`}).finally(()=>{$('#x3plan').disabled=false})};
+  $('#x3upd').onchange=()=>{if(PLAN)$('#x3plan').click()};
+  $('#x3load').onclick=()=>{if(!PLAN||!PLAN.ok)return;
+    const mk=PLAN.records.filter(r=>r.action==='create'||r.action==='import').map(r=>r.label),up=PLAN.records.filter(r=>r.action==='update').map(r=>r.label);
+    const c=prompt(`For ${j.code} in Sage X3 - ${ENVS[je]} (${(PLAN.target||{}).endpoint||''}):\n`+(mk.length?`CREATE ${mk.join(', ')}\n`:'')+(up.length?`UPDATE ${up.join(', ')} to match the estimate (X3's version is kept first)\n`:'')+`\nType the part code to confirm (capitals and spaces don't matter):\n${j.code}`);
+    // 2 Dec (Dave, DAVE5): an exact match was needed, so a code typed in small letters or with a space was refused.
+    // Capitals and spaces are ignored now; X3 is still sent the estimate's own code.
+    const nm=s=>String(s||'').replace(/\s+/g,'').toUpperCase();
+    if(c===null)return;if(nm(c)!==nm(j.code)){$('#x3msg').innerHTML=`<span class="err">Not loaded - nothing was sent to Sage X3. You typed <b>${esc(c.trim()||'(nothing)')}</b>; the part code is <b>${esc(j.code)}</b>. Press 2 again and type the part code.</span>`;return}
+    $('#x3load').disabled=true;$('#x3plan').disabled=true;$('#x3msg').innerHTML='<span class="spin"></span> loading into Sage X3…';
+    fetch(`${base(j)}/x3-load?confirm=${enc(j.code)}${PLAN.upd?'&update=true':''}`,{method:'POST',headers:HD()}).then(r=>r.json().then(k=>{if(!r.ok)throw new Error(k.detail||r.status);return k})).then(L=>{$('#x3msg').textContent='';$('#x3out').innerHTML=loadResult(L);loadHist();if(!$('#savedcard').classList.contains('hide'))loadSaved()})
+     .catch(e=>{$('#x3msg').innerHTML=`<span class="err">${esc(e.message)}</span>`}).finally(()=>{$('#x3plan').disabled=false})}}
+const ACT={create:['CREATE','g'],import:['CREATE','g'],update:['UPDATE','a'],differs:['X3 HAS A DIFFERENT ONE','a'],skip:['ALREADY IN X3 - left as it is','m'],stop:['STOP','r'],none:['nothing to load','m'],manual:['IMPORT BY HAND','a']};
+// 30 Nov: X3's own words under a step it refused, or warned about but did (checked by reading X3 back)
+const MSG=r=>{const m=(r.messages||[]).filter(x=>x&&x[1]).map(x=>(x[0]?x[0]+': ':'')+x[1]);if(r.ok&&!r.x3_warned||!(m.length||r.o_message))return '';return `<div class="muted" style="margin-top:4px">${r.ok?'X3 gave a warning, but reading X3 back shows it now matches the estimate. X3 said:':'X3 said:'}</div><pre style="margin:4px 0 0;white-space:pre-wrap">${esc([r.o_message,...m].filter(Boolean).slice(0,8).join('\n'))}</pre>`};
+const DIFF=d=>d&&d.length?`<pre style="margin:6px 0 0;white-space:pre-wrap">${esc(d.join('\n'))}</pre>`:'';
+// 26 Nov: X3 lets the connection create products but not BOMs / routings yet - those two are imported by hand
+const MAN=l=>l&&l.length?`<div class="saved" style="margin-top:8px"><b>Then import ${l.map(m=>esc(m.label.replace(/^the /,''))).join(' and ')} by hand in Sage X3</b> (X3 doesn't let the portal create them yet):<ol style="margin:4px 0 0 18px;padding:0">${l.map(m=>`<li>Usage → Imports → template <b>${esc(m.template)}</b> → file <b>${esc(m.file)}</b> from <b>${esc(m.folder)}</b></li>`).join('')}</ol></div>`:'';
+function planTable(p){const rows=(p.records||[]).map(r=>{const a=ACT[r.action]||[r.action,'m'];
+    return `<tr><td><b>${esc(r.label)}</b><br><span class="muted">${esc(r.node||'')}</span></td><td><span class="tag ${a[1]}">${esc(a[0])}</span></td><td>${esc(r.why)}${(r.notes||[]).length?'<ul style="margin:4px 0 0 16px;padding:0">'+r.notes.map(n=>`<li class="muted">${esc(n)}</li>`).join('')+'</ul>':''}${r.action==='create'?`<details><summary class="muted" style="cursor:pointer">What will be sent</summary><pre>${esc(JSON.stringify(r.send,null,1))}</pre></details>`:''}${DIFF(r.diff)}</td></tr>`}).join('');
+  return `<p class="note" style="margin-top:10px">${p.ok?`<span class="ok">Checked ${esc(when(p.when))}: ${p.creates} create${p.creates==1?'':'s'}${p.updates?`, ${p.updates} update${p.updates==1?'':'s'}`:''} to send.</span>${p.differs?` <span class="err">${p.differs} different in X3 - not changed unless you tick update.</span>`:''} Check the values below, then press 2.`:`<span class="err">Can't load yet:</span> ${(p.stops||[]).map(esc).join(' · ')}`}</p>`+
+    (rows?`<div class="tbl" style="max-height:none"><table><tr><th>Record</th><th>In Sage X3</th><th>Detail</th></tr>${rows}</table></div>`:'')}
+function loadResult(L,old){const ok=L.ok;const res=(L.results||L.done||[]).map(r=>Array.isArray(r)?{what:r[0],action:r[1],ok:r[2]}:r);
+  return `<div class="banner ${ok?'ok':'no'}" style="margin-top:10px"><b>${ok?'LOADED INTO SAGE X3':'NOT LOADED'}</b><span>${old?'Last load ':''}${esc(when(L.when))}${L.endpoint||L.target?' · '+esc(L.endpoint||(L.target||{}).endpoint):''}${L.by?' · from '+esc(L.by):''}${L.error?' · '+esc(L.error):''}</span></div>`+
+    (res.length?`<ul style="margin:0 0 0 18px;padding:0">${res.map(r=>`<li>${esc({product:'Product',bom:'BOM',route:'Route',cost:'Standard cost'}[r.what]||r.what)}: ${r.action==='create'?(r.ok?`<span class="ok">created</span>${r.of>1?` (${r.created} of ${r.of})`:''}`:'<span class="err">refused by X3</span>'):r.action==='import'?(r.ok?'<span class="ok">created</span> (X3 template)':'<span class="err">X3 reported a problem</span>'):r.action==='update'?(r.ok?'<span class="ok">updated to match the estimate</span>':'<span class="err">X3 reported a problem</span>')+(r.before_saved?` <span class="muted">- X3's previous version saved on the server</span>`:'')+DIFF(r.diff):r.action==='differs'?'X3 has a different one - not changed'+DIFF(r.diff):r.action==='skip'?'already in X3 - left as it is':r.action==='manual'?`<b style="color:var(--a)">import by hand</b> - template ${esc(r.template||'')}, file ${esc(r.file||'')}`:esc(r.action)}${MSG(r)}</li>`).join('')}</ul>`:'')+MAN(res.filter(r=>r.action==='manual').map(r=>({...r,label:{bom:'the BOM',route:'the route'}[r.what]||r.what})))}
+
+// ------------------------------------------------ history
+function when(s){const m=String(s||'').match(/(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/);return m?`${m[3]}/${m[2]} ${m[4]}:${m[5]}`:(s||'')}
+function loadHist(){return fetch(`${API}/runs`,{headers:HD()}).then(r=>r.json()).then(h=>{const L=h.runs||[];
+  if(!L.length&&!sessionStorage.getItem('estGuideSeen')){$('#guide').open=true;try{sessionStorage.setItem('estGuideSeen','1')}catch(e){}}   // first use: the guide opens by itself, once
+  if(h.saved_to!==undefined)$('#savedto').textContent=h.saved_to||'(not saved to a folder)';
+  $('#histnote').textContent=L.length?`${L.length} run${L.length==1?'':'s'} kept. Click one to see it again.`:'No runs yet.';
+  $('#hist').innerHTML=L.length?'<tr><th>When</th><th>Part</th><th>Estimate</th><th>Result</th></tr>'+L.map(r=>`<tr data-id="${esc(r.id)}"><td>${esc(when(r.when))}</td><td><b>${esc(r.code||'')}</b> ${etag(r.env)}</td><td>${esc(r.estimate||'')}</td><td>${!r.ok?'<span class="lv STOP">ERROR</span>':r.ready?'<span class="lv INFO" style="background:var(--gb);color:var(--g)">READY</span>':`<span class="lv STOP" title="NOT READY: open it and see the Checks tab">NOT READY · ${r.stop} to fix</span>`}${r.x3&&r.x3.ok?' <span class="tag g">IN X3</span>':''}</td></tr>`).join(''):'';markHist()}).catch(()=>{})}
+function markHist(){$$('#hist tr[data-id]').forEach(t=>t.classList.toggle('cur',!!R&&t.dataset.id===R.id))}
+$('#hist').addEventListener('click',e=>{const t=e.target.closest('tr[data-id]');if(!t)return;
+  fetch(`${API}/run/${encodeURIComponent(t.dataset.id)}`,{headers:HD()}).then(r=>r.json()).then(j=>{show(j);$('#result').scrollIntoView({behavior:'smooth'})})});
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}showEnv()});
+showEnv();loadHist();
+</script>
+<!-- 2 Dec: a scroll bar above wide tables too (shared by every Sage X3 screen) -->
+<script src="/api/live-orders/topscroll.js"></script>
+</body>
+</html>

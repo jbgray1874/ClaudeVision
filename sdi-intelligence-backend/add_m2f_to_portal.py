@@ -1,5 +1,8 @@
 """Puts Monday2Friday CRM in the SDI Intelligence menu, directly under the Sage X3 screens.
 
+FROM 6 DEC 2026 THE COMMITTED PAGE ALREADY CARRIES IT (with the Sage X3 menu), so this finds it there and
+does nothing. It is kept only for a page from before then. Don't patch the server's page: change the committed one.
+
     python add_m2f_to_portal.py              # PREVIEW: says what it would change, changes nothing
     python add_m2f_to_portal.py --apply      # makes the change (backs the page up first)
     python add_m2f_to_portal.py --target <backend folder>
