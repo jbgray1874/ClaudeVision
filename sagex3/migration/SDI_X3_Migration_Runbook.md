@@ -8131,3 +8131,10 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - what Finance needs to provide.
   - **The screen doesn't exist yet**: its picture is a **mock-up** (`user_guides/mockups/reconciliation_mockup.html`). It's labelled so, with made-up codes and figures that tie; no names appear on the agreed rows.
 - **`SDI_Intelligence_overview`** (the 3 Dec quick guide) now has Regional Revenue and the Capacity tab.
+- **13:30, James's feedback on the team, for Charlotte:**
+  - It's in the Charlotte email and in a copy of the document made only for her (`SDI_Intelligence_built_with_the_team_for_Charlotte`, scratchpad, sent to James).
+  - **Not in git:** the repository is public, and it's personal feedback about named colleagues.
+  - The generator reads it from a file passed on the command line, which isn't committed.
+  - The git copy keeps only factual credits, updated from James's account:
+    - Dave: also Prototype Orders; suggested the BOM / route explorer;
+    - Selina: the PO / SO searches, collated Customer Services' go-live questions with Acuity, bringing more of today's spreadsheets into SDI Intelligence.

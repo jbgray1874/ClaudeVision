@@ -10,7 +10,10 @@ for Live Orders, Estimate Dave, Tracker Sage X3 / Daily Sales Selina and Sue". T
 The screenshots are from the screens' own user guides and test copies: made-up or test data, no real customer figures.
 The other apps' names, status and one-liners are the portal's own catalogue (services.json on main-2026).
 
-    python make_team_overview_for_charlotte.py <screenshot folder> <out folder>
+    python make_team_overview_for_charlotte.py <screenshot folder> <out folder> [<feedback .html> <out name>]
+
+The optional feedback section (James's feedback on the team, for Charlotte) is read from a file that is NOT kept in
+git - the repository is public - and written to a separate copy with its own name (6 Dec).
 """
 import base64
 import datetime as dt
@@ -24,6 +27,8 @@ except ImportError:
     Image = None
 
 D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+FEEDBACK = Path(sys.argv[3]).read_text(encoding="utf-8") if len(sys.argv) > 3 else ""
+NAME = sys.argv[4] if len(sys.argv) > 4 else "SDI_Intelligence_built_with_the_team.html"
 TODAY = dt.date.today().strftime("%-d %B %Y")
 PORTAL = "http://10.0.0.5:8071"
 
@@ -72,15 +77,17 @@ SCREENS = [
       "deliveries.",
       "Prototype parts are recognised by their code: every product starting PROT."],
      ["<b>Simon</b> defines what counts as prototype work; the rule that prototype part codes start PROT went to "
-      "<b>Simon and Dave</b> to confirm."]),
+      "<b>Simon and Dave</b> to confirm.",
+      "<b>Dave</b> also gave feedback on the board as it was built."]),
     ("SDI Sage X3 Search", "x3search", "x3search.png",
      "Access's parts list and look-ups",
      ["Selina Kuddus", "Dave Wright"],
      ["Look anything up in Sage X3: the parts list with stock, what's due in and what's needed; purchase orders and "
       "sales orders, searched column by column.",
       "The explorer shows any part's bill of materials and route through every level, and where it's used."],
-     ["<b>Dave</b> asked for Access's part list from Sage X3, with the BOM and route explorer and the order lists.",
-      "<b>Selina</b> has been testing it alongside Dave."]),
+     ["<b>Dave</b> asked for Access's part list from Sage X3, and suggested the explorer that opens any part's bill "
+      "of materials and route through every level.",
+      "<b>Selina</b> shaped the purchase order and sales order searches, from Customer Services' needs."]),
     ("Estimate → Sage X3", "estx3", "estx3.png",
      "Keying an estimate's part, bill of materials and route into the system by hand",
      ["Dave Wright"],
@@ -106,7 +113,8 @@ SCREENS = [
       "Rebates, forecast and budget are typed into the screen, with a log of who changed what and when.",
       "Finance only, behind the Finance passcode."],
      ["It was checked against Finance's spreadsheet: all 160 figures in the check matched to the penny.",
-      "<b>Selina and Sue</b> have been testing it."]),
+      "<b>Selina and Sue</b> have been testing it; <b>Selina</b> is working with James on bringing more of the "
+      "spreadsheets used today into SDI Intelligence in the same way."]),
     ("Regional Revenue Generation Sage X3", "regrevenue", "regrevenue.jpg",
      "Nothing: this is new, for the board",
      ["James Ryan"],
@@ -124,8 +132,8 @@ SCREENS = [
       "the reports still to cover.",
       "Anyone can add an update with their name; it exports to Excel or a web page, and Acuity's edited copy can be "
       "imported back."],
-     ["Customer Services' Sage X3 questions (<b>Sue</b>'s team) and Finance's items (<b>Selina</b>) are tracked in it, "
-      "each with an owner and the answer on record."]),
+     ["<b>Selina</b> collated and organised Customer Services' questions and issues for go-live, worked through with "
+      "Acuity and James; with <b>Sue</b>, each now has an owner and the answer on record."]),
 ]
 
 # The other SDI Intelligence apps, from the portal's own catalogue (services.json on main-2026, 6 Dec): name, status,
@@ -215,6 +223,7 @@ figure{margin:12px 0 0}figure img{width:100%;border:1px solid var(--line);border
 figcaption{color:var(--muted);font-size:12.5px;margin-top:5px}
 .people{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.people span{border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:13.5px}
 .muted{color:var(--muted)}
+.fb{border-left:5px solid var(--y)}.fb p{margin:6px 0}.fb .nm{font-weight:800}
 footer{color:var(--muted);font-size:13px;padding:0 16px 30px}
 @media (max-width:760px){.two,.state{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @page{size:A4;margin:12mm}
@@ -252,6 +261,8 @@ their own passcodes, given in person.</div></div></section>
 <div class="tw"><table><thead><tr><th style="width:27%">Screen</th><th>What it replaces</th><th style="width:28%">Shaped with</th></tr></thead>
 <tbody>{glance}</tbody></table></div></section>
 
+{('<section class="card fb"><h2>Feedback on the team</h2>' + FEEDBACK + '</section>') if FEEDBACK else ''}
+
 {cards}
 
 <section class="card" id="recon"><h2>The automated reconciliation (data migration)</h2>
@@ -283,6 +294,6 @@ the Tracker and Jira with its answer.</li>
 <footer class="w">SDI Intelligence · built with the team · {TODAY}. Pictures are from test copies with made-up or test data.</footer>
 </body></html>
 """
-out = OUT / "SDI_Intelligence_built_with_the_team.html"
+out = OUT / NAME
 out.write_text(page, encoding="utf-8")
 print(out, f"{out.stat().st_size / 1e6:.1f} MB")
