@@ -7929,3 +7929,30 @@ Guide: `sagex3/user_guides/Live_Orders_Capacity_how_to.html` / `.pdf` (made-up d
 2. **Server:** `Get-Service SDIIntelligence`; `Get-NetTCPConnection -LocalPort 8071 -State Listen`; `Get-PSDrive C`; the NSSM events in the Application log.
 3. The guard's log, if the guard is installed: `C:\ProgramData\SDI\x3_screens_heal.log`.
 4. `Start-Service SDIIntelligence` if it's stopped.
+
+### 6 Dec – the screens restored; the guard installed; the Sage X3 block pushed to `main-2026`
+
+**Server (James, 10:54):**
+- `add_live_orders_to_portal.py --apply` copied the updated routes and pages and put the mounts back in `app.py` (backups `*.bak-20261206-105452`).
+- `Restart-Service`.
+- `install_x3_screens_guard.ps1`: "SDI X3 screens guard" now runs every 5 minutes.
+
+**`main-2026` @ `2c3fd0be` (James: "yes, push the Sage X3 block to main-2026"):**
+- `app.py` mounts `live_orders_routes`, `estimating_routes`, `daily_sales_routes`, `tracker_routes` and `commercial_invoice_routes` beside Monday2Friday's `m2f_router`.
+- It's guarded: a module that's missing or fails to load is skipped with a note, so the laptop (which has none of them) still starts, and the portal never goes down because of one of them.
+- With those names present, the installer adds no mounts of its own (tested in preview).
+- Tested under Python 3.10:
+  - without the modules: five notes, no error;
+  - with them: every Sage X3 router answers.
+- **It reaches the server when the laptop next merges `main-2026` into its portal branch and runs `push-to-server.ps1`.** Until then, the guard covers any deploy.
+
+**The Monday2Friday handover (`MONDAY2FRIDAY_HANDOVER.md` on `main-2026`, 4 Dec)** proposes making one branch hold everything the server runs:
+- copy the Sage X3 route modules and pages in;
+- commit the page with both menus;
+- after that, the installers have nothing to do.
+
+This push is its step 2.2. The rest is to do in one session, with a freeze on deploys and a server snapshot first (its steps 0–1).
+
+**Security (found from the handover's note):** this branch has tracked `sdi-intelligence-backend/.env` since the 16 Jul snapshot (`7cad3637`).
+- It holds what look like a real database password (`SDI_DB_PASSWORD`) and a BrightHR client secret (`BH_CLIENT_SECRET`). Values not opened here.
+- To decide (James): rotate both, then untrack the file (`git rm --cached` + `.gitignore`). Untracking alone leaves them in the history.
