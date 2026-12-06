@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 6 Dec 13:40)
+### 0a. Open items – don't forget (kept current; last checked 6 Dec 15:30)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -32,6 +32,12 @@ open item is listed here until it's done; tick it off in the running log when it
 - **Dave:** the Part No. box, and which cell he meant.
 - Optional: a short reply to Marc closing off the revenue question.
 - In person: the new Daily Sales passcode to Selina (and Charlotte), after the restart; the Regional Revenue passcode to James Ryan.
+
+**To run (the laptop chat's deploy, checked 6 Dec 15:30):**
+- Step 3 (laptop), step 5 preview (laptop), step 4 (server: the guard comes out), step 5 `-Apply`, step 6 (server restart: also takes in the 12:54 Daily Sales passcode), step 7 (check every screen, and both passcodes).
+- Step 8 (push to jbgray1874, which is **public**): only once the laptop chat confirms its new commits hold no customer or contact names, account data or secrets; otherwise after the repo is made private.
+- Step 9 (Kayleigh's code by email): on hold. Codes go by phone; the reset PINs aren't built.
+- **From then on:** Sage X3 portal changes reach the server only through the laptop's deploy. Before every `-Apply`, the laptop merges jbgray1874 `main-2026` and checks it's in. Never run the installer's `--apply` or `add_m2f_to_portal.py` on the server again; the passcode commands are still fine (they only write `.env`).
 
 **To build:**
 - ~~SCRUM-379 (LO-13): Live Orders and prototype works orders.~~ **Built 6 Dec:** a works order whose part has no BOM or route of its own uses the works order's own components and operations. **To confirm:** one 3-row trial pull of `wo_operations` on We are SDI, to check the time units on real data.
@@ -8265,3 +8271,18 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - confirm all three commits are in;
   - then the laptop chat's steps 3–8, with the guard removed just before step 5's `-Apply`;
   - step 9 (Kayleigh's code) waits for the reset PINs, and goes by phone.
+
+### 6 Dec, 15:30 – The laptop chat's deploy, checked before running
+
+- **Checked on GitHub:**
+  - `bf6e6e22` (the commit step 3 checks for) is on jbgray1874 `main-2026`, so the laptop's merge brought it in.
+  - Every portal file the deploy copies that changed this week (`live_orders_routes.py`, `daily_sales_routes.py`, `commercial_invoice_routes.py`, `system_architecture.html`) is the same on `main-2026` as on this branch.
+  - No `.env` is tracked on `main-2026` or on the portal branch.
+  - Both pushes in step 3 only go ahead if nothing on GitHub would be lost.
+  - The passcode options of `add_live_orders_to_portal.py` only write the hash to `.env`, then stop: they don't touch `app.py` or the page.
+- **Changes to the laptop chat's plan:**
+  - step 4 (guard) after step 5's preview, just before `-Apply`;
+  - step 7 also checks Daily Sales asks for the 12:54 passcode and Regional Revenue for its own;
+  - step 8 waits for the laptop chat to confirm nothing customer-related or secret is in its new commits (jbgray1874 is public);
+  - step 9 on hold.
+- **Monday2Friday:** the laptop chat's commands are fine to run, under the rules in 0a.
