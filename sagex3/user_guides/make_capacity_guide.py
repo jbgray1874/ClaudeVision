@@ -1,7 +1,9 @@
 """Makes Live_Orders_Capacity_how_to.html: the guide to the Capacity tab on Live Orders (Rachael, 3-4 Dec; SCRUM-370),
 with the screenshots built in - taken on a test copy with made-up works orders, jobs and customers.
+6 Dec: section 7, prototype works orders now carry their own hours (LO-13, SCRUM-379), and the question it raises about
+the prototype allowance in the standard week.
 
-    python make_capacity_guide.py <folder with 1_overview.png .. 8_joinery.png> <out.html>
+    python make_capacity_guide.py <folder with 1_overview.png .. 9_prototype.png> <out.html>
 """
 import base64
 import datetime as dt
@@ -72,7 +74,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Ready to try now</span>The Capacity tab and the Overview cards on <b>We are SDI</b> (the Sage X3 test system), with your hours from the 19 October spreadsheets.</div>
-<div class="next"><span class="t">To confirm</span>Which Sage X3 work centres make up each process, and which Joinery processes count in the week the job is due (see the end of this guide).</div>
+<div class="next"><span class="t">To confirm</span>Which Sage X3 work centres make up each process, which Joinery processes count in the week the job is due, and the prototype allowance now prototype hours are counted (see the end of this guide).</div>
 <div class="later"><span class="t">From go-live (4 January)</span>The same, on live Sage X3 - no more re-doing the sheet each Monday.</div></div>
 <p style="margin:10px 0 0" class="muted">Nothing here is written to Sage X3. The pictures are from a test copy with made-up works orders, jobs and customers.</p></section>
 
@@ -121,9 +123,17 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <p><b>⚙ Settings</b> lists each process: its <b>Sage X3 work centres</b>, the <b>standard week</b> (the hours the people on it work, plus regular overtime, less the prototype allowance), the <b>core</b> hours (full strength, for reference), the % it's <b>loaded to</b>, and whether its hours count in the <b>week due</b>. Change one and <b>Save</b>; <b>Add</b> creates a new process. Work centres that aren't in any process are listed underneath with their hours, so nothing is missed.</p>
 {fig("6_settings.png", "Metal settings, as taken from your 19 October sheet. The guillotine (MLAB003) isn't in a process yet.", "Capacity settings")}</section>
 
+<section class="card"><h2><span class="n">7</span>Prototype works orders now count (new, 6 December)</h2>
+<p>A prototype part (code starting PROT) has no route of its own in Sage X3: its materials and operations are on the works order itself. Until now Live Orders read only the part's route, so a prototype works order showed "No BOM in X3" and <b>no hours</b>, and its work never reached these charts.</p>
+<ul><li>Now, when the part has no BOM or route of its own, Live Orders reads the <b>operations on the works order</b>: set-up until the operation is started, then the run time for the quantity still to do. Finished operations are skipped.</li>
+<li>Those hours count in the week like any other works order, on the process for their work centre, and show in the week's list.</li>
+<li>Parts with their own BOM and route are worked out exactly as before.</li></ul>
+{fig("9_prototype.png", "Assy, w/c 14/12: prototype works order WOMOCK70000 (PROTO000001) now adds 3.5 h - 30 min set-up and 2 × 90 min on the build operation; its laser operation, already finished, adds nothing.", "A prototype works order in a week's list")}
+<p class="muted" style="margin:6px 0 0">Your standard weeks were set <b>less the prototype allowance</b>, because prototype work wasn't in the load. Now it is, so prototype hours could be counted twice: see question 5 at the end.</p></section>
+
 <section class="card"><h2>How it's worked out</h2>
 <div class="tw"><table><tr><th>Figure</th><th>How</th></tr>
-<tr><td>Hours to do</td><td>For every open works order: its route's run time × the quantity still to make, plus set-up if nothing is made yet - per Sage X3 work centre, added up per process.</td></tr>
+<tr><td>Hours to do</td><td>For every open works order: its route's run time × the quantity still to make, plus set-up if nothing is made yet - per Sage X3 work centre, added up per process. A prototype works order whose part has no route of its own uses the operations on the works order itself (6 Dec).</td></tr>
 <tr><td>Which week</td><td>The week the works order is due for processes ticked <b>due week</b> (Powder coat, Assy, Spray, Manual / Pack); the week before for the rest. Overdue works orders count in this week.</td></tr>
 <tr><td>Hours available</td><td>Standard week × loaded-to % × the shop's % open that week ± that week's change.</td></tr>
 <tr><td>% used</td><td>(Hours to do + pencilled in) ÷ hours available.</td></tr>
@@ -133,7 +143,8 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <ol><li><b>Work centres per process</b> (⚙ Settings) - especially Tube bend / Drill (MMAC007 + MLAB006), Assy (MLAB001), and where the guillotine (MLAB003), rolling (MLAB005) and robot (MMAC005) belong.</li>
 <li><b>Joinery's "assembly":</b> we count <b>Spray</b> and <b>Manual / Pack</b> in the week due and <b>Bench</b> the week before. Right?</li>
 <li><b>Standard hours</b> are from your 19 October sheets - please check them in Settings.</li>
-<li><b>Due date:</b> the works order's due date, as Work-centre load. Or would you rather it used the sales order's ship date?</li></ol></section>
+<li><b>Due date:</b> the works order's due date, as Work-centre load. Or would you rather it used the sales order's ship date?</li>
+<li><b>Prototype allowance:</b> now prototype works orders carry their own hours, should the standard weeks still be reduced by the prototype allowance? If the allowance stays, prototype hours are counted twice - or we could leave prototype works orders out of the charts instead.</li></ol></section>
 </main>
 <footer class="w">SDI Intelligence · Live Orders Sage X3 · Capacity · {TODAY}. Pictures from a test copy with made-up data.</footer>
 </body></html>"""

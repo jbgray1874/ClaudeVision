@@ -6,7 +6,6 @@ X3 added the same evening; Daily Sales & Invoice Report 29 Nov).
     python add_live_orders_to_portal.py --target <backend folder> --runs <SDI_X3_runs folder>
     python add_live_orders_to_portal.py --finance-passcode    # Daily Sales: makes up a passcode and shows it ONCE
     python add_live_orders_to_portal.py --revenue-passcode    # Regional Revenue: its own passcode, shown ONCE
-    python add_live_orders_to_portal.py --m2f-passcode        # Monday2Friday CRM: its access code, shown ONCE
                                                               # (write it down); only a hash is stored
     python add_live_orders_to_portal.py --sql-connection      # Daily Sales' Access build: copy the read-only SQL
                                                               # Server connection string first (from the clipboard)
@@ -508,68 +507,6 @@ def set_secret(env, what):
           + ". Restart the SDIIntelligence service so the portal reads it.")
 
 
-def _portal_env(target, key):
-    """The value the portal itself sees for `key`: the real environment first, then its .env files in config.py's
-    order (beside the service, the repo root, the machine's profile, common) - the first file that has the key wins."""
-    if key in os.environ:
-        return os.environ[key].strip()
-    import platform
-    profile = os.getenv("SDI_PROFILE", "").strip() or platform.node().strip().lower()
-    for f in (target / ".env", target.parent / ".env", target / "env" / f"{profile}.env", target / "env" / "common.env"):
-        try:
-            lines = f.read_text(encoding="utf-8-sig").splitlines()
-        except OSError:
-            continue
-        for line in lines:
-            m = re.match(rf"\s*(?:export\s+)?{re.escape(key)}\s*=\s*(.*)$", line)
-            if m:
-                v = m.group(1).strip()
-                if v[:1] in "\"'" and v[:1] and v.count(v[0]) >= 2:
-                    return v[1:v.index(v[0], 1)]
-                return re.split(r"\s+#", v, maxsplit=1)[0].strip()
-    return ""
-
-
-def set_m2f_passcode(target):
-    """--m2f-passcode (6 Dec; James: "same method as for the other 2 screens we put a passcode on"): makes up
-    Monday2Friday's access code on the server and shows it once, like --finance-passcode and --revenue-passcode.
-    Monday2Friday keeps its own lock (m2f/access.py): a salted hash in <M2F_DATA_DIR>/_access.json, read on every
-    request, so this writes that file with Monday2Friday's own code and needs no restart. The page can no longer set,
-    change or turn the code off (m2f_routes, main-2026), so only whoever runs this on the server can. Everyone who had
-    the old code is signed out until they type the new one. To turn the lock off: delete _access.json there."""
-    import getpass
-    import importlib.util
-    src = target / "m2f" / "access.py"
-    if not src.exists():
-        sys.exit(f"Monday2Friday isn't in {target} (no m2f\\access.py). Nothing was changed.")
-    spec = importlib.util.spec_from_file_location("m2f_access_for_passcode", src)   # just this file: stdlib only
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    raw = _portal_env(target, "M2F_DATA_DIR")
-    root = Path(raw) if raw else target / "m2f_data"
-    if not root.is_absolute():
-        root = target / root
-    if not root.is_dir():
-        sys.exit(f"Monday2Friday's data folder isn't there: {root}\n(M2F_DATA_DIR {'= ' + raw if raw else 'is not set'}). "
-                 "Nothing was changed - send this to James's Sage X3 chat.")
-    store = mod.AccessCode(root)
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup = ""
-    if store.path.exists():
-        shutil.copy2(store.path, store.path.with_name(store.path.name + f".bak-{stamp}"))
-        backup = f" (the old one kept as {store.path.name}.bak-{stamp})"
-    value = _new_passcode()
-    store.set(value, f"on the server ({getpass.getuser()})")
-    if not store.check(value):
-        sys.exit("The new code didn't check out - nothing should be relied on; send this to James's Sage X3 chat.")
-    print("\n  The Monday2Friday CRM access code is:\n\n      " + value + "\n\n"
-          "  Write it down now - it is not kept anywhere and won't be shown again (run this again for a new one).\n"
-          "  Give it to Kayleigh (and whoever should have it) in person or by phone - never by email, Teams or chat.\n"
-          "  Case, spaces and dashes don't matter when it's typed.\n")
-    print(f"Stored it as a hash in {store.path}{backup}. It works straight away - no restart needed. Anyone who had "
-          "the old code is asked for this one.")
-
-
 HEAL_LOG = Path(os.getenv("X3_HEAL_LOG", r"C:\ProgramData\SDI\x3_screens_heal.log"))
 
 
@@ -661,9 +598,6 @@ def main():
     ap.add_argument("--revenue-passcode", action="store_true",
                     help="Regional Revenue: make up its own passcode (not the Daily Sales one), show it once, store only "
                          "its hash in .env as REVENUE_PASS_HASH (again = a new passcode; Daily Sales' is untouched)")
-    ap.add_argument("--m2f-passcode", action="store_true",
-                    help="Monday2Friday CRM: make up its access code, show it once, store only its hash in "
-                         "Monday2Friday's own data folder (again = a new code; everyone is asked for the new one)")
     ap.add_argument("--sql-connection", action="store_true",
                     help="Daily Sales: store the read-only SQL Server connection string (SDI_SQL_CONN) - copy it "
                          "first; read from the clipboard")
@@ -675,8 +609,6 @@ def main():
     target = Path(a.target)
     if a.finance_passcode or a.revenue_passcode or a.sql_connection:
         return set_secret(target / ".env", "passcode" if a.finance_passcode else "revenue" if a.revenue_passcode else "sql")
-    if a.m2f_passcode:
-        return set_m2f_passcode(target)
     if a.heal:
         return heal(target, a)
     for mod, why in (("openpyxl", "Live Orders and Estimate -> X3 will fail"),   # both run with THIS Python

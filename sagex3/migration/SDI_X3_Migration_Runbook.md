@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 6 Dec 17:00)
+### 0a. Open items – don't forget (kept current; last checked 6 Dec 17:45)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -27,9 +27,11 @@ open item is listed here until it's done; tick it off in the running log when it
 - **Charlotte:** the screens and who shaped them, the reconciliation, and James's feedback on the team.
   - Attach `SDI_Intelligence_built_with_the_team_for_Charlotte.pdf` (with the feedback; sent in chat, **not in git**) and `Finance_automated_reconciliation.pdf`.
 - **James Ryan:** Regional Revenue, with 10 questions. Attach `Regional_Revenue_for_the_Board.pdf` and `Regional_Revenue_how_to.pdf`. The passcode is given in person.
-- **Rachael:** the capacity charts, with 4 questions. Attach `Live_Orders_Capacity_how_to.pdf`.
-- **Simon and Dave (cc Rachael):** the PROT prototype rule. Attach `Prototype_Orders_how_to.pdf`.
-- **Dave:** the Part No. box, and which cell he meant.
+- **Rachael (re-issued 6 Dec, 17:45):** everything she asked for, the capacity charts and, new, prototype hours in the load; **5 questions** (the 5th: the prototype allowance). Attach the updated `Live_Orders_Capacity_how_to.pdf` (section 7 added).
+- **Simon and James Ryan (6 Dec, 17:45; replaces the Simon / Dave PROT email):** prototype work, the PROT rule and Live Orders' prototype works orders. Attach `Prototype_work_whats_new.pdf` (new, with before / after pictures) and `Prototype_Orders_how_to.pdf`.
+- **Dave (6 Dec, 17:45; replaces the Part No. box email):** the Part No. box, the single-part stop fixed, the new step-by-step guide, three questions. Attach `Estimate_to_SageX3_how_to.pdf`.
+- **Send Rachael's, Simon's and Dave's after the PC pull and robocopy**, when the estimate fix and LO-13 are on the server.
+- ~~Sue and Lee~~ **sent by James, 6 Dec.**
 - Optional: a short reply to Marc closing off the revenue question.
 - In person: the new Daily Sales passcode to Selina (and Charlotte); the server was restarted at 16:00, so it's live. The Regional Revenue passcode to James Ryan.
 
@@ -51,10 +53,10 @@ open item is listed here until it's done; tick it off in the running log when it
   - the online Reconciliation Sage X3 screen (a mock-up only so far).
 - `access_part_invoiced_check.sql`: run it to size the part-invoiced cases.
 - Selina's two deferred orders (10017141, 10017198).
-- ~~Monday2Friday reset PINs~~ **replaced 6 Dec (SCRUM-381)**, James: "same method as for the other 2 screens we put a passcode on".
-  - Built: `add_live_orders_to_portal.py --m2f-passcode` makes the Monday2Friday code on the server, shows it once and stores only a hash; the page can no longer change it (`main-2026` 40bdb74b).
-  - To go live: PC pull and robocopy; run `--m2f-passcode` on the server (no restart); give it to Kayleigh in person or by phone; then the laptop merges jbgray1874 `main-2026`, deploys, and the server restarts.
-  - Kayleigh can't make a new code herself: she asks James.
+- **Monday2Friday access code made on the server (SCRUM-381): built, then held, 6 Dec. James: "pls let's not deploy this".**
+  - Taken back out of both routes to the server: reverted on `main-2026` (b1489c00, so the laptop's merge brings nothing) and the installer's `--m2f-passcode` removed from this branch. Monday2Friday works exactly as before: its code is made in its own Settings.
+  - Kept in history to bring back: `git revert b1489c00` on `main-2026`, and the installer from f46da3b8.
+  - The gap it closed is still open: on the office link anyone who has the code can change it or turn it off.
 
 **Waiting on answers:**
 - **James Ryan:** the 10 Regional Revenue questions.
@@ -62,7 +64,9 @@ open item is listed here until it's done; tick it off in the running log when it
   - the work centres per process;
   - Joinery assembly (which week);
   - the standard hours;
-  - WO due date or SO ship date.
+  - WO due date or SO ship date;
+  - the prototype allowance, now prototype hours are in the load (6 Dec).
+- **Simon:** that prototype works orders carry their materials and operations in Sage X3, and REP-14 settled.
 - **Dave:**
   - the cell he meant for the part code;
   - adding a Part No. box to the template;
@@ -75,11 +79,8 @@ open item is listed here until it's done; tick it off in the running log when it
 - **Claire:** her six answers (asked 4 Dec).
 
 **Server and security:**
-- Restart SDIIntelligence once more, so the 12:54 Daily Sales passcode is read.
-- After the laptop chat's deploy:
-  - remove the "SDI X3 screens guard" task;
-  - don't run `--apply` again;
-  - the passcode commands are still fine.
+- ~~Restart SDIIntelligence once more~~ and ~~remove the guard~~: **done 6 Dec** in the laptop deploy. Don't run `--apply` again; the passcode commands are still fine.
+- **PC pull and robocopy** (not yet run): brings the estimate fix, LO-13, the guides and the updated Capacity guide to the server. Nothing of Monday2Friday is in it.
 - Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
 
 
@@ -8332,3 +8333,20 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
     - a missing data folder stops with nothing changed.
 - **Ownership:** Monday2Friday was the laptop chat's; James asked for this here. The laptop picks it up with its usual merge of jbgray1874 `main-2026` before its next deploy.
 - **Replaces** the reset-PIN spec sent to the laptop chat earlier today. Kayleigh asks James for a new code.
+
+### 6 Dec, 17:45 – Monday2Friday change not deployed; prototype and capacity write-ups; Dave's update; Sue and Lee sent
+
+- **James: "pls let's not deploy this"** (the Monday2Friday server-made code, SCRUM-381). Nothing had been run.
+  - `main-2026`: reverted (b1489c00). Its tree is identical to 0a47355e, so the laptop's routine merge before a deploy brings nothing.
+  - This branch: `--m2f-passcode` taken back out of `add_live_orders_to_portal.py`, so the PC pull doesn't carry it either.
+  - Both kept in history (40bdb74b, f46da3b8) to bring back.
+- **Prototype write-up for Simon and James Ryan:** `Prototype_work_whats_new` (HTML + PDF, 4 pages, `make_prototype_whats_new.py`).
+  - Covers the PROT rule on the board, a prototype line opened, Live Orders before / after LO-13, and the prototype hours in a capacity week.
+  - Pictures are from a test copy with made-up data (MOCK), a 2-off prototype: before, "No BOM in X3" and 0.0 h; after, "PROTOMISC short 2 (no PO)" and 3.5 h on MLAB001.
+  - Checked: the other 299 works orders come out identical before and after.
+- **Rachael:** the Capacity guide gains section 7 (prototype works orders now count) and a 5th question.
+  - Her standard weeks are "less the prototype allowance" (the 19 Oct sheets), because prototype work wasn't in the load before. With LO-13 it is, so prototype hours could be counted twice.
+  - The question: drop the allowance, or leave prototype works orders out of the charts.
+- **Dave:** an update email drafted: the Part No. box, the single-part stop fixed (any single-part estimate with sheet steel stopped from 2 to 6 Dec), the new step-by-step guide, and his three open questions.
+- **Sue and Lee:** James sent their emails, 6 Dec.
+- **Send order:** Rachael's, Simon / James Ryan's and Dave's emails go after the PC pull and robocopy, which bring the estimate fix and LO-13 to the server.
