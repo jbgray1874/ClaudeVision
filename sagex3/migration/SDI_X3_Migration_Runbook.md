@@ -8101,7 +8101,7 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
     - a new section, **"Acuity's advice, and how the screen answers it"**: product, same product in different scenarios, customer, project, shipping destination and design. "Nothing has to change in Sage X3: no new fields, no development, no extra keying";
     - 7 data sets;
     - an updated assumption;
-    - **question 11**: a UK / export split from the deliveries' destination;
+    - **question 10**: a UK / export split from the deliveries' destination (it replaces nothing: the passcode question is 9);
     - "Next" no longer says to agree the tag's home with Acuity;
   - the architecture section;
   - all three PDFs;

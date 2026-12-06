@@ -197,7 +197,7 @@ Q = [("Hong Kong", "Do we count suppliers in <b>Hong Kong as China</b>?", "Yes -
      ("Year start", "Which month does the <b>financial year</b> start (for quarter and year to date)?", "January until told otherwise - one setting on the screen."),
      ("Raw materials", "Raw materials we <b>sell on</b>: count them by their <b>supplier's country</b>?", "Yes - built that way, as you said."),
      ("UK", "Is every UK supplier <b>sub-con UK</b>, or do you want UK <b>bought-in</b> (stockists) split from UK <b>subcontract</b> work?",
-      "All UK = sub-con UK for now; a split needs a marker on the supplier (we'd ask Acuity which field)."),
+      "All UK = sub-con UK for now; a split needs a marker on the supplier record, which SDI can set in Sage X3 itself."),
      ("Other overseas", "Suppliers in any other country (e.g. Europe outside Poland, USA): one <b>Other overseas</b> line, or named regions?", "One line for now."),
      ("Design work", "Sage X3 has no marker for design work. Who should <b>tag</b> design products - Finance? And should a design <b>charge on a made product's order</b> count as design or follow the product?",
       "Finance tags design products on the screen; a design charge counts as design."),
@@ -258,7 +258,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <tr><td>The <b>same product</b> can be sold into more than one scenario</td><td>Handled: the source is decided for <b>each invoice line</b>, not fixed on the product. A product we usually buy from China but made for one job counts as in-house on that job.</td></tr>
 <tr><td>An indicator on the <b>customer</b></td><td>Not needed: the customer says who bought it, not where it was made or sourced.</td></tr>
 <tr><td>An attribute of the transaction: the <b>project</b></td><td>Used: a purchase order on the order's own project is that order's purchase, so its supplier's country is the source. The order's own <b>works order</b> is used the same way, for in-house.</td></tr>
-<tr><td>An attribute of the transaction: the <b>shipping destination</b></td><td>Says where we sold to, not where it came from, so it isn't used for the source. It could add a UK / export split if the board wants one (question 11).</td></tr>
+<tr><td>An attribute of the transaction: the <b>shipping destination</b></td><td>Says where we sold to, not where it came from, so it isn't used for the source. It could add a UK / export split if the board wants one (question 10).</td></tr>
 <tr><td>Anything Sage X3 can't tell</td><td><b>Design work</b> only: Finance tag design products on the screen, with who and when.</td></tr></table></div>
 <p class="muted" style="margin:8px 0 0">So nothing has to change in Sage X3: no new fields, no development and no extra keying at order entry. The rules are SDI's own and can be changed in a day if the board wants them different.</p></section>
 
