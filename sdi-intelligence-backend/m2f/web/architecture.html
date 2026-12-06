@@ -193,7 +193,7 @@ M2F_CONNECTOR_PLUGINS=sdi_connectors.sharepoint_list</pre>
     <li><b>Remembered:</b> <code>POST /api/m2f/unlock</code> sets an HttpOnly, SameSite=Lax cookie (<code>m2f_access</code>) for 30 days (<code>M2F_ACCESS_DAYS</code>), signed with a key derived from the stored hash, so a new code signs everyone out. <code>/m2f/lock</code> clears it.</li>
     <li><b>Guessing:</b> 8 wrong codes per address per 15 minutes, then 429.</li>
     <li><b>Not asked:</b> people signed in with Microsoft (allow lists decide) and machine callers with <code>X-SDI-Key</code>.</li>
-    <li><b>Managed by:</b> <code>GET/POST /api/m2f/access</code> (admins): make a code (shown once), type one, or turn it off. Lost it with nobody unlocked: delete <code>_access.json</code> on the server.</li>
+    <li><b>Managed by:</b> the server only (6 Dec), the same way as the Daily Sales and Regional Revenue passcodes: <code>add_live_orders_to_portal.py --m2f-passcode</code> makes a code, shows it once and writes the hash. <code>POST /api/m2f/access</code> is refused for everyone, because on the office link every visitor counted as an admin; <code>GET</code> still reports whether a code is set. To turn it off: delete <code>_access.json</code> on the server.</li>
   </ul>
 
   <h2 id="data">Data and storage</h2>

@@ -52,14 +52,16 @@ def test_with_no_code_monday2friday_is_open_as_before(setup):
     assert c.get("/api/m2f/access").json()["configured"] is False
 
 
+def _server_sets(code=None):
+    """What add_live_orders_to_portal.py --m2f-passcode does on the server: write _access.json in the data folder."""
+    return m2f_routes.access().set(code, "James Gray (on the server)")
+
+
 def test_once_set_everything_is_shut_until_the_code_is_typed(setup):
     new, _ = setup
-    james = new()
-    r = james.post("/api/m2f/access", json={"by": "James"})
-    code = r.json()["code"]
-    assert r.json()["configured"] and r.json()["set_by"] == "James"
-    assert james.get(f"{W}/dashboard").status_code == 200                       # the one who set it stays in
-    kayleigh = new()                                                              # another browser
+    code = _server_sets()
+    assert new().get("/api/m2f/access").json()["set_by"] == "James Gray (on the server)"
+    kayleigh = new()                                                              # a browser without the code
     assert kayleigh.get(f"{W}/dashboard").json()["detail"] == "ACCESS_CODE_REQUIRED"
     assert kayleigh.get(f"{W}/projects").status_code == 403
     assert kayleigh.get("/api/m2f/invoicing").status_code == 403
@@ -76,9 +78,17 @@ def test_once_set_everything_is_shut_until_the_code_is_typed(setup):
     assert kayleigh.get(f"{W}/dashboard").status_code == 403
 
 
+def test_a_word_passcode_from_the_server_works_typed_any_way(setup):
+    new, _ = setup
+    _server_sets("amber-apple-arrow-42")                                          # the style the server command makes
+    c = new()
+    assert c.post("/api/m2f/unlock", json={"code": "Amber Apple Arrow 42"}).json() == {"unlocked": True}
+    assert c.get(f"{W}/dashboard").status_code == 200
+
+
 def test_signed_in_people_and_machines_are_not_asked(setup):
     new, who = setup
-    new().post("/api/m2f/access", json={})
+    _server_sets()
     who["user"] = KAY
     assert new().get(f"{W}/dashboard").status_code == 200
     who["user"] = MACHINE
@@ -87,7 +97,7 @@ def test_signed_in_people_and_machines_are_not_asked(setup):
 
 def test_guessing_is_limited(setup):
     new, _ = setup
-    new().post("/api/m2f/access", json={"code": "RIGHT-CODE-1234"})
+    _server_sets("RIGHT-CODE-1234")
     c = new()
     for _ in range(8):
         assert c.post("/api/m2f/unlock", json={"code": "NOPE-NOPE-NOPE"}).status_code == 401
@@ -96,20 +106,29 @@ def test_guessing_is_limited(setup):
 
 def test_a_new_code_signs_everyone_out_and_off_opens_it_again(setup):
     new, _ = setup
-    james, kay = new(), new()
-    first = james.post("/api/m2f/access", json={}).json()["code"]
+    kay = new()
+    first = _server_sets()
     kay.post("/api/m2f/unlock", json={"code": first})
     assert kay.get(f"{W}/dashboard").status_code == 200
-    james.post("/api/m2f/access", json={"code": "SECOND-CODE-99"})
+    _server_sets("SECOND-CODE-99")
     assert kay.get(f"{W}/dashboard").status_code == 403                          # old pass no longer works
-    assert james.get(f"{W}/dashboard").status_code == 200
-    assert kay.post("/api/m2f/access", json={"off": True}).status_code == 403     # locked people can't change it
-    james.post("/api/m2f/access", json={"off": True})
+    m2f_routes.access().turn_off()                                                # _access.json deleted on the server
     assert new().get(f"{W}/dashboard").status_code == 200
 
 
-def test_only_admins_set_the_code(setup, monkeypatch):
+def test_the_page_can_never_set_change_or_turn_off_the_code(setup, monkeypatch):
+    """6 Dec: on the office link everyone counted as an admin, so anyone with the code could change it or turn it off."""
     new, who = setup
-    monkeypatch.setenv("M2F_ADMINS", "boss@example.com")
-    who["user"] = KAY
-    assert new().post("/api/m2f/access", json={}).status_code == 403
+    c = new()
+    r = c.post("/api/m2f/access", json={})                                        # open, nobody signed in
+    assert r.status_code == 403 and "--m2f-passcode" in r.json()["detail"]
+    assert not m2f_routes.access().configured()
+    code = _server_sets()
+    c.post("/api/m2f/unlock", json={"code": code})                                # unlocked with the code
+    assert c.post("/api/m2f/access", json={"off": True}).status_code == 403
+    assert c.post("/api/m2f/access", json={"code": "MY-OWN-CODE-1"}).status_code == 403
+    assert c.get("/api/m2f/access").json()["can_manage"] is False
+    monkeypatch.setenv("M2F_ADMINS", "kay@example.com")
+    who["user"] = KAY                                                             # even a signed-in admin
+    assert new().post("/api/m2f/access", json={"off": True}).status_code == 403
+    assert m2f_routes.access().check(code)                                        # still the server's code
