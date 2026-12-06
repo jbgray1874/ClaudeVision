@@ -8017,3 +8017,36 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - Python 3.10 compile check.
 - **To deploy:** PC pull + robocopy; on the server, `--apply`, then `--revenue-passcode`, then restart. Until the passcode is made, the screen stays locked with the "isn't set up" message.
 - The passcode is given in person or by phone, never by email.
+
+### 6 Dec – Estimate → Sage X3: the part code from a Part No. box; the Drawing No. box is the SDI drawing number + revision (Dave)
+
+- **Dave (2 Dec):** "Importer is using DRAWING NUMBER box on the estimate for identifying the PARENT PART. We will need that box to import the SDI Drawing Number + SDI Revision Number into SAGE from the estimate. How about we use this cell when importing for the PARENT PART?"
+  - His screenshot of the cell didn't come through with the email. So the box is found by its **label**, not a fixed cell, and works wherever it is put.
+- **Built (`est_to_x3.py`, `est_workbook.py`, `est_run.py`, `est_x3_page.html`):**
+  - **`part_no_box`:** a label "Part No." (or Part Number, Part Code, Parent Part, Part #) in header rows 1–8, any column A–N.
+    - The value is the first filled cell to its right, up to four columns along, stopping at another label.
+    - The materials' own "Part code" column heading is on row 10, so it is never taken.
+  - **With the box:**
+    - the part code is that value, through the migration's code rule;
+    - the Drawing No. and Rev boxes are the **SDI drawing number and revision**.
+    - They go in the product's **Description 2 as "Drg <drawing> Rev <rev>"** (a new part only, as before). A note in brackets after the drawing number is left out.
+    - If that's over 30 characters, only "Rev <rev>" goes in, with a WARN.
+    - A blank box **stops** the run with a message, unless a part code is typed on the page. The drawing number is never used as the part code then.
+    - A blank Drawing No. box is a WARN.
+  - **Without the box,** the estimate is read **exactly as before**. Checked by building the old and new code side by side, with and without a part code typed on the page: the Gift Card, Dave's compact estimate and DAVE4 give the same product, BOM, route and cost files.
+  - **Shown to the user:**
+    - the check page and the write-up workbook say "Part code (the Part No. box)" with its cell, and "SDI drawing number / revision";
+    - a new INFO line says where the part code came from;
+    - an estimate with no box gets an INFO suggesting one;
+    - the page's user guide and the README explain it.
+  - **Tested:**
+    - with the Part No. box: in a merged box (C2 / D2:E2), as "Part #" with a number typed as a number (11673), and in the compact layout;
+    - with the box blank, with and without a part code typed on the page;
+    - with a drawing number too long for Description 2, and with the Drawing No. box blank;
+    - DAVE4 with a box still stops, because it builds several parts;
+    - the page was run on a test copy with no script errors.
+- **Sage X3's own SDI Drawing Number / SDI Revision Number product fields** (seen in Marc's demo) aren't in the ZSDIITM import template. Their import names are still to come from Acuity, and they are never guessed. Until then Description 2 carries them.
+- **Next:**
+  - Dave adds a **Part No.** box to the estimating template, for example C2 with the value in D2 (row 2 is empty), and confirms that's the cell he meant;
+  - ask Acuity to add the two SDI fields to ZSDIITM.
+- `est_x3_page.html` is also committed to `main-2026` (`sdi-intelligence-backend/`), so a portal deploy carries the same page.

@@ -31,6 +31,10 @@ Usage:
   --parent     override the parent code (e.g. IMPORT, Dave's test part in X3)
 IMPORT layout: the X3 code is the SDI drawing number (E5) (runbook 21.5); the revision (H5) goes in
 Description 2. --rev-in-code appends it. Estimating template: the code is the part in A63 (runbook 22.7).
+PART NO. BOX (6 Dec, Dave): in every layout, a box labelled "Part No." (or Part Number / Part Code / Parent Part)
+in the header rows gives the parent part, and the Drawing No. box is then the SDI drawing number + revision (they
+go in Description 2 as "Drg <drawing> Rev <rev>" until the import template has SDI Drawing Number / SDI Revision
+Number columns). Without that box the rules above apply, as before.
   --sheet-material  the material of sheet steel picked by gauge (default CR4; e.g. ZINTEC, Galvanised)
 """
 import argparse
@@ -98,6 +102,50 @@ def code_text(v):
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
     return str(v).strip()
+
+
+# 6 Dec (Dave, 2 Dec: "Importer is using DRAWING NUMBER box on the estimate for identifying the PARENT PART. We will
+# need that box to import the SDI Drawing Number + SDI Revision Number into SAGE from the estimate. How about we use
+# this cell when importing for the PARENT PART?"). The parent part gets its own box, found by its LABEL, not a fixed
+# cell, so it works wherever the box is put in the header and in every layout.
+PART_LABEL = re.compile(r"^(sdi )?(parent )?part( no| number| num| code| ref)?$")
+HEAD_LABEL = re.compile(r"^(customer|description|drawing( no| number)?|rev(ision)?|quantity|qty|unit cost|date|"
+                        r"prepared by|sell)$")
+COLS = "ABCDEFGHIJKLMN"
+
+
+def _label(v):
+    """A header label, made comparable: lower case, '#' read as 'no', full stops, colons and extra spaces dropped."""
+    t = re.sub(r"[.:]", " ", str(v or "").lower().replace("#", " no "))
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def part_no_box(ws):
+    """The estimate's Part No. box, if it has one: (label cell, value cell, value). The label is looked for in the
+    header rows 1-8 (the materials' own "Part code" column heading is on row 10, so it is never taken); the value is
+    the first filled cell to its right, up to four columns along, stopping at another label (a blank box gives '').
+    None when there is no such label - the estimate is read as before."""
+    v = lambda a: ws[a].value
+    for r in range(1, 9):
+        for i, c in enumerate(COLS):
+            if not PART_LABEL.match(_label(v(f"{c}{r}"))):
+                continue
+            for c2 in COLS[i + 1:i + 5]:
+                x = v(f"{c2}{r}")
+                if x in (None, "") or not str(x).strip():
+                    continue
+                if HEAD_LABEL.match(_label(x)) or PART_LABEL.match(_label(x)):
+                    break                                    # the next label: the box itself is blank
+                return f"{c}{r}", f"{c2}{r}", code_text(x)
+            return f"{c}{r}", COLS[i + 1] + str(r) if i + 1 < len(COLS) else "", ""
+    return None
+
+
+def sdi_drawing_text(head):
+    """'Drg <drawing> Rev <rev>' - what the Drawing No. box carries once the part code has its own box. The drawing
+    number without a note in brackets after it (as the template's own drawing rule), to fit Description 2."""
+    d = head.get("drawing") or ""
+    return ((f"Drg {d}" if d else "") + (f" Rev {head['rev']}" if head.get("rev") else "")).strip()
 
 
 def x3_code(raw, prods):
@@ -442,6 +490,14 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
     else:                                                                # Dave's IMPORT layout
         head, bom, ops, pre = read(ws)
         base = head["drawing"] + (head["rev"] if rev_in_code else "")
+    box = part_no_box(ws)                                                # 6 Dec (Dave): the Part No. box
+    head["part_no"], head["part_no_cell"] = (box[2], box[1] or box[0]) if box else ("", "")
+    if box and not parent:
+        if not box[2]:
+            raise SystemExit(f"The Part No. box is blank (its label is in {box[0]}): type the part code next to it in "
+                             "the estimate, or in the Part code box on the page, and pre-check again. The Drawing No. "
+                             "box is the SDI drawing number now, so it isn't used as the part code.")
+        base = box[2]
     code = product_code(parent or base)                                  # the migration's code rule
     if not code:
         # 2 Dec (Dave's runs): the old wording named a command-line option nobody on the page can see
@@ -471,7 +527,22 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         check("WARN", "Labour", "No labour lines were read - the route will be empty", "check the labour block")
     elif not bom:
         check("WARN", "Materials", "No material lines were read - the BOM will be empty", "check the materials blocks")
-    if head["layout"] == "Compact estimate":
+    dcell = {"IMPORT": "E5 / H5", "Compact estimate": "C5 / F5"}.get(head["layout"], "D5 / G5")
+    if parent:
+        check("INFO", "Page", f"Parent = the part code typed on the page ({parent})", "it overrides the estimate")
+    if box:                                                  # 6 Dec (Dave): the estimate has a Part No. box
+        if not parent:
+            check("INFO", head["part_no_cell"], f"Parent = the Part No. box ({box[2]})",
+                  "so the Drawing No. box isn't the part code")
+        if head["drawing"]:
+            check("INFO", dcell, f"SDI drawing number and revision: {sdi_drawing_text(head)}",
+                  "from the Drawing No. and Rev boxes; into Description 2 for now (taken by X3 only if the product is "
+                  "new), and Sage X3's SDI Drawing Number / SDI Revision Number once the import template has them")
+        else:
+            check("WARN", dcell, "The Drawing No. box is blank", "no SDI drawing number goes to Sage X3 for this part")
+    elif parent:
+        pass
+    elif head["layout"] == "Compact estimate":
         check("INFO", "C5 / F5", f"Parent = the drawing number ({head['drawing'] or '(blank)'}), compact estimate layout",
               f"rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
     elif head["layout"] != "IMPORT":
@@ -481,12 +552,18 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         else:                                                # 2 Dec: no labour-block code, so the base is the drawing number
             check("INFO", "D5", f"Parent = the drawing number ({head['drawing'] or '(blank)'})",
                   f"rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
+    if not box and not parent:
+        check("INFO", "Part No.", "No Part No. box in this estimate, so the part code comes from the drawing number"
+              + ("" if head["layout"] in ("IMPORT", "Compact estimate") else " or the labour block") + ", as before",
+              "add a box labelled 'Part No.' to the estimate's header (rows 1-8) and the part code comes from there; "
+              "the Drawing No. box then carries the SDI drawing number and revision")
     exists = code in prods
     if not exists:
         missing.append(code)
     if code in live:
         check("INFO", "Parent", f"{code}: found in Sage X3 by a live check", "made after the product list was read")
-    check("INFO", "E5 / H5" if head["layout"] == "IMPORT" else "A63", f"Parent {code}" + (f" ({head['rev']})" if head["rev"] else ""),
+    check("INFO", head["part_no_cell"] if box and not parent else "E5 / H5" if head["layout"] == "IMPORT" else "A63",
+          f"Parent {code}" + (f" ({head['rev']})" if head["rev"] else ""),
           f"already in X3 as {prods[code][0]} - '{prods[code][1]}': ZSDIITM is still written and X3 will reject that "
           f"line on import (expected); BOM / route are added to it" if exists
           else f"new product, category {category}")
@@ -569,11 +646,20 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         for h in (ITM_H1, ITM_H2, ITM_H3):
             s.append(h)
         desc = x3_text(head["description"] or code)[:30].rstrip()
-        itm_row = [category, code, desc, f"Rev {head['rev']}" if head["rev"] and not rev_in_code else None, desc,
+        d2 = f"Rev {head['rev']}" if head["rev"] and not rev_in_code else None
+        if box and head["drawing"]:                           # 6 Dec (Dave): the SDI drawing number and revision
+            d2 = x3_text(sdi_drawing_text(head))
+            if len(d2) > 30:                                  # X3's descriptions are 30 characters
+                check("WARN", dcell, f"'{d2}' is longer than Description 2's 30 characters",
+                      "only the revision goes in Description 2; put the drawing number in Sage X3 by hand")
+                d2 = f"Rev {head['rev']}" if head["rev"] else None
+        itm_row = [category, code, desc, d2, desc,
                    "EA", "EA", 1, "EA", 1, "KG", 0, 0]
         s.append(itm_row)
         notes(wb, [[f"ZSDIITM - parent product from estimate {Path(est_path).name}"], [],
-                   ["Rule", ("Code = SDI drawing number (E5)" if head["layout"] == "IMPORT" else
+                   ["Rule", (f"Code = the Part No. box ({head['part_no_cell']}); the Drawing No. box is the SDI "
+                             "drawing number + revision (in Description 2)" if box and not parent else
+                             "Code = SDI drawing number (E5)" if head["layout"] == "IMPORT" else
                              "Code = the drawing number (C5)" if head["layout"] == "Compact estimate" else
                              "Code = the part code in A63")
                     + "; revision in Description 2; category " + category]], index=0)
@@ -628,7 +714,8 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                for o in ops], [8, 26, 8, 14, 14, 12, 30])
     summary = [[f"Estimate {Path(est_path).name} -> X3 import files"], [],
                ["Layout", head["layout"]],
-               ["Parent", f"{code} ({'existing' if exists else 'new'}) - drawing {head['drawing']} rev {head['rev']}"],
+               ["Parent", f"{code} ({'existing' if exists else 'new'}) - drawing {head['drawing']} rev {head['rev']}"
+                          + (f" - from the Part No. box ({head['part_no_cell']})" if box and not parent else "")],
                ["Estimate", f"quantity {head['quantity']}, unit cost {round(num(head['unit_cost']), 2)} "
                             f"(material {round(num(head['material']), 2)}, labour {round(num(head['labour']), 2)})"],
                ["BOM", f"{len(bom_rows)} lines from {len(bom)} read"], ["Route", f"{len(rou_rows)} operations from {len(ops)} read"],
@@ -642,7 +729,9 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                   itm_head=ITM_H3, bom_head=BOM_TITLES, rou_head=ROU_H3, existing=prods.get(code),
                   products=str(products_path), estimate=Path(est_path).name, category=category,
                   sheet_material=sheet_material, x3=prods, load_files=[f[1][0].name for f in files if f[1]],
-                  cost_row=cost_row, cost_head=YITC_H3)
+                  cost_row=cost_row, cost_head=YITC_H3,
+                  sdi_drawing=dict(number=head["drawing"], revision=head["rev"], from_box=bool(box),
+                                   part_from=("page" if parent else "box") if box else ("page" if parent else "")))
     return dict(code=code, new=not exists, bom=len(bom_rows), ops=len(rou_rows), stop=stop,
                 warn=sum(c[0] == "WARN" for c in checks), files=[f[0].name for f in files], checks=checks,
                 detail=detail, missing=list(dict.fromkeys(m for m in missing if m)), live=sorted(live))

@@ -173,6 +173,7 @@ def main(argv=None):
                     head={k: v for k, v in d["head"].items()}, existing=d.get("existing"),
                     bom_rows=d["bom_rows"], rou_rows=d["rou_rows"], itm_row=d["itm_row"],
                     cost_row=d.get("cost_row"), cost_head=d.get("cost_head"),
+                    sdi_drawing=d.get("sdi_drawing"),           # 6 Dec (Dave): the Part No. box / SDI drawing number
                     bom_read=[{k: v for k, v in b.items() if k != "sheet"} | ({"sheet": list(b["sheet"])} if b.get("sheet") else {})
                               for b in d["bom"]],
                     ops_read=d["ops"])

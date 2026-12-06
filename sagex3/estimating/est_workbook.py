@@ -142,17 +142,26 @@ def write(res, path):
                                                      ("C5", "C4", "C5 / F5", "C3", "C6", "F6") if cmp else
                                                      ("A63", "D4", "D5 / G5", "D3", "D6", "G6"))
     raw_parent = head.get("drawing") if imp or cmp else (head.get("labour_parent") or head.get("drawing"))
+    sd = d.get("sdi_drawing") or {}
+    fb = sd.get("from_box")                                      # 6 Dec (Dave): the estimate has a Part No. box
+    fbp = sd.get("part_from") == "box"                           # ... and the part code came from it (not the page)
+    if fbp:
+        c_code, raw_parent = head.get("part_no_cell") or c_code, head.get("part_no")
     part_rows = [
-        [c_code, "Part code" + ("" if imp else " (the drawing number)" if cmp else " (first labour line)"), raw_parent,
+        [c_code, "Part code" + (" (the Part No. box)" if fbp else "" if imp else " (the drawing number)" if cmp
+                                else " (first labour line)"), raw_parent,
          "Product, BOM and route",
          "Product (ITMREF)", code, "", "X3 code rule, as in the migration (upper case; spaces, &, ( ) removed; . / _ → -)"
          if raw_parent != code else "Used as it is"],
         [c_desc, "Description", head.get("description"), "Product file", "Description (ITMDES1)", itm[2], "",
          ("X3 keeps its own - the part exists: '" + d["existing"][1] + "'") if d.get("existing")
          else "First 30 characters"],
-        [c_draw, "Drawing / revision", f"{head.get('drawing_full') or head.get('drawing')} rev {head.get('rev')}",
+        [c_draw, "SDI drawing number / revision" if fb else "Drawing / revision",
+         f"{head.get('drawing_full') or head.get('drawing')} rev {head.get('rev')}",
          "Product file", "Description 2 (ITMDES2)", itm[3] or "", "",
-         "Revision in Description 2" + (" (taken by X3 only for a new part)" if d.get("existing") else "")],
+         ("Drawing number and revision in Description 2, until the import has Sage X3's SDI Drawing Number / SDI "
+          "Revision Number fields" if fb else "Revision in Description 2")
+         + (" (taken by X3 only for a new part)" if d.get("existing") else "")],
         ["–", "Category", d["category"], "Product file", "Category (TCLCOD)", itm[0], "", "Chosen on the page (FGML unless changed)"],
         [c_cust, "Customer", head.get("customer"), "–", "–", "–", "", "Not part of the product: comes from the sales order"],
         [c_qty, "Quantity", g(head.get("quantity")), "–", "–", "–", "",

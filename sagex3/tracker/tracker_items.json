@@ -1673,10 +1673,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "3 Dec: heading-based blocks published.",
+   "answer": "3 Dec: heading-based blocks published. 6 Dec (Dave's parent part): a box labelled 'Part No.' in the estimate's header (rows 1-8) now gives the part code; the Drawing No. and Rev boxes are then the SDI drawing number and revision, in Description 2 as 'Drg <drawing> Rev <rev>' until ZSDIITM has Sage X3's SDI Drawing Number / SDI Revision Number columns (asked of Acuity). Estimates without the box read exactly as before. Dave to add the box to the template and confirm the cell.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-03",
+   "jira_updated": "2026-12-06",
    "sdi_only": true
   },
   {

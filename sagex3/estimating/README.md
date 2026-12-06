@@ -164,6 +164,8 @@ The layout is detected automatically. The **estimators' template** has `H10 = "P
 
 **Dave's IMPORT layout** (IMPORT.xls, with the X3 columns: component B/I, link qty C, X3 work centre R, run minutes Q) is recognised and read too. Its part code is the drawing number in E5, and the revision is in H5; the unit cost is H6.
 
+**The Part No. box** (6 Dec, Dave): in any layout, a box labelled **Part No.** (or Part Number, Part Code, Parent Part, Part #) in the header rows 1-8 gives the part code. The value is the first filled cell to the right of the label, up to four columns along. The **Drawing No.** and **Rev** boxes are then the SDI drawing number and revision. They go in the product's Description 2 as `Drg <drawing> Rev <rev>` (30 characters at most, else just the revision, with a WARN), until the ZSDIITM import has Sage X3's SDI Drawing Number / SDI Revision Number columns. A labelled box left blank stops the run with a message, unless a part code is typed on the page. With no Part No. box an estimate is read exactly as before (tested: the same files for the Gift Card, compact and DAVE4 estimates).
+
 **The compact estimate** (30 Nov, Dave's: `G10 = "Part code"` and an "Operation" heading in column B) is recognised and read too. C3 customer, C4 description, **C5 drawing = the part code**, F5 revision, C6 quantity, **F6 unit cost**. Materials under "Bill of Materials (Per Unit)": code G, qty J/K/L. Labour under "Operation": B operation, C description, F department, G qty, H rate, K set-up. If neither block gives a line, the result is **STOP** ("Nothing was read"), never READY.
 
 ## 7. Checks (`checks` list / CHECKS.xlsx)
