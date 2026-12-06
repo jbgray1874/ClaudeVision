@@ -36,7 +36,8 @@ open item is listed here until it's done; tick it off in the running log when it
 **To build:**
 - **SCRUM-379 (LO-13):** Live Orders takes each works order's own components and operations. Prototype works orders run on the shared STDROUTE and would show red "No BOM".
   - First, read-only: `x3_api.py fields x3Manufacturing.workOrderOperationLine`, then `pull wo_operations --limit 3 --env uat`.
-- **SCRUM-380 (DOC-01):** step-by-step guides with screenshots for **Estimate → Sage X3** and **Tracker Sage X3**. They're the only two screens without one; each has only its in-page help.
+  - **6 Dec:** the first try said "No settings yet". The settings aren't under James's own Windows account. Set `$env:X3_API_CONFIG` from the portal `.env` first; the command is in the chat.
+- ~~SCRUM-380 (DOC-01): guides for Estimate → Sage X3 and Tracker Sage X3.~~ **Done 6 Dec:** `Estimate_to_SageX3_how_to` and `Tracker_Sage_X3_how_to`. Still to do: link them from each screen's 📖 button; it opens the in-page guide today.
 - **Reconciliation:**
   - the load files → Sage X3 check for the ledger items;
   - the online Reconciliation Sage X3 screen (a mock-up only so far).
@@ -8205,3 +8206,29 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
 - **Prototype:** the PROT rule is in, checked on the server. **Not built:** Live Orders for prototype works orders (new **SCRUM-379**). The Simon / Dave email is re-issued and says so.
 - **New: SCRUM-380:** step-by-step guides for Estimate → Sage X3 and Tracker Sage X3, the only two screens without one.
 - **Charlotte's feedback section** is restructured by person, each with the screens they helped build. It's in Charlotte's copy only, not in git.
+
+### 6 Dec, 14:15 – Estimate → Sage X3: single-part estimates were stopping (fixed); Estimate and Tracker guides built
+
+- **Bug found while taking the guide pictures:**
+  - Tim's Gift Card estimate (the standard template, proven 13 / 16 Nov) stopped with "This estimate builds 4 parts".
+  - **Cause:** the 2 Dec several-parts check took every value in column A as a part code. The template keeps calculated numbers there in the sheet-steel rows (sheets per unit: 0.0101, 0.0057, 0.0167).
+  - So **every single-part estimate with sheet steel stopped from 2 Dec until today.** It also hid the labour-block part code (A63), so the part code fell back to the drawing number.
+  - **Fixed (`est_to_x3.col_a_code`):** a number in column A is never a part code.
+- **Tested:**
+  - the Gift Card: READY, 8 BOM lines, 9 operations, part code from A63, as on 13 / 16 Nov;
+  - DAVE4 still stops: 216 real codes in column A;
+  - Dave's compact estimate is unchanged;
+  - the demo estimate with a Part No. box is READY.
+- **Smoke run of every Sage X3 engine** on test data, with Python 3.10 compile of all route modules and engines. Every one ran cleanly:
+  - Search on the 2 Dec We are SDI pull: 293 parts;
+  - Prototype Orders;
+  - the Live Orders extract;
+  - Regional Revenue;
+  - Commercial Invoices (demo picks);
+  - Estimate.
+  - There are no automated tests for these screens yet.
+- **Guides built:**
+  - `Estimate_to_SageX3_how_to.html` / `.pdf` (7 pages), with two made-up estimates (DEMO-0001 READY, DEMO-0002 with a STOP). No customer names or customer part codes.
+  - `Tracker_Sage_X3_how_to.html` / `.pdf` (5 pages), made on a copy of the tracker's items.
+  - Both use the shared helper `guide_common.py`.
+- **Charlotte's page:** the Estimate picture now shows a READY estimate. It had shown the bug's NOT READY.

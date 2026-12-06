@@ -148,6 +148,16 @@ def sdi_drawing_text(head):
     return ((f"Drg {d}" if d else "") + (f" Rev {head['rev']}" if head.get("rev") else "")).strip()
 
 
+def col_a_code(v):
+    """A part code in column A of the estimating template, or ''. 6 Dec: the standard template keeps calculated numbers
+    in column A of its sheet-steel rows (sheets per unit, e.g. 0.0101), and the 2 Dec several-parts check took them as
+    part codes - so every single-part estimate with sheet steel stopped ("builds 4 parts" on the Gift Card). Codes in
+    column A are text (402179-01-001M, the part code in A63); a number there is never one."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return ""
+    return code_text(v)
+
+
 def x3_code(raw, prods):
     """The X3 code for a part code from the estimate (2 Dec): the code as typed (upper case) when X3 has it - a
     material made by hand in X3 can keep a '/' or '.' that the migration's rule changes - else the migration's rule
@@ -347,7 +357,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                         "the template has no code column for this block - check it"])
     ops, parent = [], ""
     for r in range(R["lab"][0], R["lab"][1] + 1):            # labour: type C, text D, Access dept G, qty H, rate/h I, set-up L
-        parent = parent or code_text(v(f"A{r}"))
+        parent = parent or col_a_code(v(f"A{r}"))
         if v(f"C{r}") and num(v(f"H{r}")) > 0 and num(v(f"I{r}")) > 0:
             dept = str(v(f"G{r}") or "").strip()
             ops.append(dict(cell=f"G{r}", parent="", labour=str(v(f"C{r}")).strip(), text=str(v(f"D{r}") or "").strip(),
@@ -369,7 +379,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
     subs = []
     for key in ("sheet", "other", "lab"):
         for r in range(R[key][0], R[key][1] + 1):
-            c = code_text(v(f"A{r}"))
+            c = col_a_code(v(f"A{r}"))
             if c and c not in subs:
                 subs.append(c)
     if len(subs) > 1:
