@@ -82,7 +82,9 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 
 RULES = f"""<div class="tw"><table><tr><th>Source</th><th>When an invoice line counts here (first rule that applies)</th></tr>
 <tr><td><b>Tagged</b></td><td>The product has a <b>Revenue source tag</b>. A tag always wins - it is how design work is marked, and how Finance corrects any product.</td></tr>
-<tr><td><span class="sw" style="background:var(--s0)"></span>In-house manufactured</td><td>We make the product: its Sage X3 category is <b>FGML</b> (finished goods, made) or <b>PHANT</b>.</td></tr>
+<tr><td><b>This order's own works order</b></td><td>A works order made this product for <b>this sales order</b> → <span class="sw" style="background:var(--s0)"></span><b>In-house manufactured</b>, whatever the product's category.</td></tr>
+<tr><td><b>This order's own purchase order</b></td><td>A purchase order for this product on <b>this order's project</b> (every job except a repeat or standard line has one) → that supplier's country. A project billed to more than one customer is a general project and isn't used.</td></tr>
+<tr><td><span class="sw" style="background:var(--s0)"></span>In-house manufactured</td><td>Otherwise: we make the product - its Sage X3 category is <b>FGML</b> (finished goods, made) or <b>PHANT</b>.</td></tr>
 <tr><td><span class="sw" style="background:var(--s1)"></span>China</td><td>We buy it (<b>FGSL</b> or <b>RAWML</b>) and the supplier on its purchase order is in China - <b>or Hong Kong</b> (assumed; to confirm).</td></tr>
 <tr><td><span class="sw" style="background:var(--s2)"></span>Poland</td><td>Bought, and the supplier is in Poland.</td></tr>
 <tr><td><span class="sw" style="background:var(--s3)"></span>Sub-con UK</td><td>Bought, and the supplier is in the UK (or has no country in Sage X3).</td></tr>
@@ -90,7 +92,7 @@ RULES = f"""<div class="tw"><table><tr><th>Source</th><th>When an invoice line c
 <tr><td><span class="sw" style="background:var(--s5)"></span>Other overseas</td><td>Bought, and the supplier is in any other country.</td></tr>
 <tr><td><span class="sw" style="background:var(--s6)"></span>Unclassified</td><td>Nothing to go on: no product on the line, a product with no category, a bought product with no purchase order, or a supplier missing from the supplier list. <b>Listed with the reason, never guessed.</b></td></tr>
 </table></div>
-<p class="muted" style="margin:8px 0 0">Which supplier: the one on the <b>latest purchase order for that product on or before the invoice date</b>; if there is none, the first one after it. Revenue is the line's value <b>excluding tax, in pounds</b> (converted at the invoice's own rate); credit notes count negative; the migrated opening balances (Sage X3 types MINV, MCRN, MREC, MJDT, MJCT) are balances, not sales, and are left out.</p>"""
+<p class="muted" style="margin:8px 0 0">So the <b>same product can count differently on different orders</b>: made for one job, bought from Poland for another, from China for stock. Which supplier, when the order has no purchase order of its own: the one on the <b>latest purchase order for that product on or before the invoice date</b> (purchases made for another job's project are left out unless there's nothing else); if there is none, the first one after it. Revenue is the line's value <b>excluding tax, in pounds</b> (converted at the invoice's own rate); credit notes count negative; the migrated opening balances (Sage X3 types MINV, MCRN, MREC, MJDT, MJCT) are balances, not sales, and are left out.</p>"""
 
 # ------------------------------------------------------------------------------------------------ the user guide
 guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -169,7 +171,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("9_untag.png", "Two products tagged Design work, two still unclassified with their reasons.", "Unclassified and tags")}</section>
 
 <section class="card"><h2><span class="n">9</span>Get fresh data</h2>
-<p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, suppliers, customers and purchase orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
+<p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, suppliers, customers, purchase orders and works orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
 
 <section class="card"><h2>How the source of each sale is worked out</h2>
 {RULES}
@@ -183,7 +185,8 @@ X3DATA = """<div class="tw"><table><tr><th>Sage X3 data</th><th>What the screen 
 <tr><td><b>Sales invoices</b></td><td>Invoice number, type, credit or debit, invoice date, accounting date, currency, customer, total excluding tax in the invoice's currency and in pounds</td><td>Which invoices count; credit notes negative; the pounds rate; the dates the periods run on</td></tr>
 <tr><td><b>Sales invoice lines</b></td><td>Invoice and line, product and description, quantity, net price, amount excluding tax, sales order and line, project</td><td>The revenue itself, line by line</td></tr>
 <tr><td><b>Products</b></td><td>Code, <b>category</b> (FGML, FGSL, PHANT, RAWML), descriptions, made / bought flags</td><td>Made in-house or bought in</td></tr>
-<tr><td><b>Purchase order lines</b></td><td>Order, <b>supplier</b>, order date, product</td><td>Who we buy each product from, and from when</td></tr>
+<tr><td><b>Purchase order lines</b></td><td>Order, <b>supplier</b>, order date, product, project</td><td>Who we buy each product from, and from when; which purchases belong to which job</td></tr>
+<tr><td><b>Works order lines</b></td><td>Works order, product, the <b>sales order</b> it was made for</td><td>What we made for each order</td></tr>
 <tr><td><b>Suppliers</b></td><td>Code, name, <b>country</b></td><td>The region: China, Poland, UK, other</td></tr>
 <tr><td><b>Customers</b></td><td>Code, name, country</td><td>Names in the customer views</td></tr></table></div>
 <p class="muted" style="margin:8px 0 0">Read through the portal's read-only link to Sage X3 when someone presses <b>↻ Read fresh from Sage X3</b> (products also every morning at 05:30). Nothing is written back to Sage X3, and nothing is read from Access. The only thing the screen keeps is Finance's product tags, on SDI's server, with who set each one and when.</p>"""
@@ -201,6 +204,8 @@ Q = [("Hong Kong", "Do we count suppliers in <b>Hong Kong as China</b>?", "Yes -
      ("History", "Sage X3 starts on 4 January, so 'same period last year' is blank until 2028. Do you want <b>2026 brought in from Access</b>, worked out the same way, so the board has comparisons from day one?",
       "Worth doing - we can build it from Access's invoices and purchase orders (read-only)."),
      ("Who sees it", "The screen now has its <b>own passcode</b> (not Finance's Daily Sales one). <b>Who should have it</b>: the whole board, or named directors only?", "The board and Finance; James Gray gives it out in person, and it can be changed at any time.")]
+Q.append(("UK and export", "Acuity mentioned the <b>shipping destination</b>. It doesn't change where a product came from, but do you also want revenue split by <b>UK and export</b> (where we sold to)?",
+          "Worth adding as a second view if the board wants it - Sage X3's deliveries already hold the destination country."))
 QROWS = "".join(f'<div class="q"><span class="k">{i}</span><div><b>{html.escape(t)}</b><br>{q}<br><span class="muted">Our suggestion: {s}</span></div></div>'
                 for i, (t, q, s) in enumerate(Q, 1))
 
@@ -226,7 +231,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <section class="card"><p class="big">The question</p>
 <p class="lead">"What would be the easiest way of reviewing revenue generated from China / Poland / in-house manufactured / sub-con UK / design work? Would assigning a category type to each be the solution, or is there an easier way?"</p>
 <p class="big" style="margin-top:14px">The answer</p>
-<p class="lead">There's an easier way. <b>Sage X3 already knows most of it</b>: whether we make a product, and who we buy it from and where they are. So the screen <b>works out the source of every invoice line</b> itself - no category to set up and keep on every product. Only <b>design work</b>, which Sage X3 can't see, needs a light tag, and Finance can tag any product to correct it.</p></section>
+<p class="lead">There's an easier way. <b>Sage X3 already knows most of it</b>: whether we make a product, and who we buy it from and where they are. So the screen <b>works out the source of every invoice line</b> itself - from the order first (its own works order or purchase order), then the product - with no category to set up and keep on every product, no extra keying and no development in Sage X3. Only <b>design work</b>, which Sage X3 can't see, needs a light tag, and Finance can tag any product to correct it.</p></section>
 
 <section class="card"><h2>What the board sees</h2>
 {fig("dark_overview.png", "The screen (dark theme): revenue for the period, one card per source with its trend, the revenue mix and revenue by month. Made-up test data.", "The Regional Revenue Generation screen", 2000)}
@@ -239,11 +244,23 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p>Every sales invoice line gets <b>one</b> source - the first rule that applies:</p>
 <div class="flow">
 <div><span class="h">1 · Tagged?</span>A product's tag always wins - design work, or a correction by Finance.</div>
-<div><span class="h">2 · Do we make it?</span>Category FGML or PHANT → <span class="sw" style="background:var(--s0)"></span><b>In-house manufactured</b></div>
-<div><span class="h">3 · Who do we buy it from?</span>The supplier on its purchase order, and that supplier's country → China / Poland / sub-con UK / other overseas.</div>
-<div><span class="h">4 · Nothing to go on?</span>Unclassified - listed with the reason, <b>never guessed</b>.</div></div>
+<div><span class="h">2 · What did this order do?</span>Made on a works order for this sales order → <b>In-house</b>; bought on a purchase order for this order's project → that supplier's country.</div>
+<div><span class="h">3 · Do we make the product?</span>Category FGML or PHANT → <span class="sw" style="background:var(--s0)"></span><b>In-house manufactured</b></div>
+<div><span class="h">4 · Who do we buy it from?</span>The supplier on its latest purchase order, and that supplier's country → China / Poland / sub-con UK / other overseas.</div>
+<div><span class="h">5 · Nothing to go on?</span>Unclassified - listed with the reason, <b>never guessed</b>.</div></div>
 <h3>The rules in full</h3>
 {RULES}</section>
+
+<section class="card"><h2>Acuity's advice, and how the screen answers it</h2>
+<p>When you asked Acuity, Marc Davies' advice was to see whether the two main attributes of a sale - the <b>customer</b> and the <b>product</b> - can carry an indicator without anyone keying it in; that the same product can be sold into more than one of these scenarios; and, if neither is enough, to use an attribute of the <b>transaction</b> itself, such as the <b>project</b> or the <b>shipping destination</b>. The screen does exactly that, from data Sage X3 already holds:</p>
+<div class="tw"><table><tr><th>Acuity's point</th><th>What the screen does</th></tr>
+<tr><td>An indicator on the <b>product</b>, with no keying</td><td>Used: the product's Sage X3 category says whether we make it or buy it in.</td></tr>
+<tr><td>The <b>same product</b> can be sold into more than one scenario</td><td>Handled: the source is decided for <b>each invoice line</b>, not fixed on the product. A product we usually buy from China but made for one job counts as in-house on that job.</td></tr>
+<tr><td>An indicator on the <b>customer</b></td><td>Not needed: the customer says who bought it, not where it was made or sourced.</td></tr>
+<tr><td>An attribute of the transaction: the <b>project</b></td><td>Used: a purchase order on the order's own project is that order's purchase, so its supplier's country is the source. The order's own <b>works order</b> is used the same way, for in-house.</td></tr>
+<tr><td>An attribute of the transaction: the <b>shipping destination</b></td><td>Says where we sold to, not where it came from, so it isn't used for the source. It could add a UK / export split if the board wants one (question 11).</td></tr>
+<tr><td>Anything Sage X3 can't tell</td><td><b>Design work</b> only: Finance tag design products on the screen, with who and when.</td></tr></table></div>
+<p class="muted" style="margin:8px 0 0">So nothing has to change in Sage X3: no new fields, no development and no extra keying at order entry. The rules are SDI's own and can be changed in a day if the board wants them different.</p></section>
 
 <section class="card"><h2>A closer look</h2>
 {fig("3_mix_month.png", "The mix for the period, and the rolling year by month - hover any month for its split.", "Mix and monthly charts")}
@@ -252,7 +269,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("9_untag.png", "Finance's view: what can't be placed, and why; design work tagged with who and when.", "Unclassified and tags")}</section>
 
 <section class="card"><h2>How it links to Sage X3</h2>
-<p>Everything on the screen comes from six sets of Sage X3 data. It is the same data Sage X3's own sales and purchasing screens show - the screen joins it up.</p>
+<p>Everything on the screen comes from seven sets of Sage X3 data. It is the same data Sage X3's own sales and purchasing screens show - the screen joins it up.</p>
 {X3DATA}</section>
 
 <section class="card"><h2>The assumptions we've made</h2>
@@ -260,7 +277,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <ol><li><b>Hong Kong counts as China.</b></li>
 <li><b>Raw materials sold on</b> count by their supplier's country.</li>
 <li><b>Any UK supplier</b> (or a supplier with no country) is <b>sub-con UK</b>; any country other than China, Hong Kong, Poland and the UK is <b>other overseas</b>.</li>
-<li>The supplier is the one on the <b>latest purchase order before the invoice</b> - so a product that moves supplier moves region from that date.</li>
+<li>The <b>order's own evidence comes first</b>: its works order (in-house) or a purchase order on its project. Otherwise the supplier is the one on the <b>latest purchase order before the invoice</b> - so a product that moves supplier moves region from that date.</li>
 <li><b>FGSL</b> products are <b>bought</b> (Sage X3 also flags them as manufactured, as in Access they were "bought out").</li>
 <li><b>Design work</b> is only what's tagged.</li>
 <li>Revenue is <b>excluding tax, in pounds</b>; credit notes reduce it; <b>migrated opening balances are not sales</b>.</li>
@@ -272,7 +289,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Built</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>http://10.0.0.5:8071/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
-<div class="next"><span class="t">Next</span>Your answers to the questions above; Finance tag the design products; we agree with Acuity where the tag lives in Sage X3 long-term.</div>
+<div class="next"><span class="t">Next</span>Your answers to the questions above; Finance tag the design products. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
 <div class="later"><span class="t">From go-live (4 January 2027)</span>Live figures from the first invoice. With 2026 brought in from Access, comparisons with last year from day one.</div></div></section>
 </main>
 <footer class="w">SDI Intelligence · Regional Revenue Generation Sage X3 · {TODAY}. The pictures use a test copy with made-up customers, products and values.</footer>

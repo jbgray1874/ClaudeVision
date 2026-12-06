@@ -8068,3 +8068,41 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
 - **12:49:** a fresh Regional Revenue passcode was made (not pasted). It was made after the 12:45 restart, so it needs one more restart; until then the earlier, pasted passcode is the one in use.
 - **James: "can we do for the sales one also?"** Daily Sales gets a new Finance passcode with `--finance-passcode`, then one restart for both. Selina and Charlotte need the new Daily Sales passcode in person; the old one, and Edge's saved copy of it, stop working.
 - **Marc's reply to James Ryan** (product / customer / transaction attributes) is reflected in the build: the source is worked out per invoice line from the purchase order, because the same product can come from different places. It isn't in the board write-up yet. The order-level refinement (the line's own works order or back-to-back PO first) is still to build.
+
+### 6 Dec, 13:30 – Regional Revenue: the order's own works order or project PO first; Acuity's advice answered in the board write-up
+
+- **James:** "yes, we need to do this, then get the email to James. This is me heading off Marc doing a development. I want to control the narrative and bring everything in house as much as possible."
+- **`regional_revenue.py`, the rule order is now:**
+  1. tag;
+  2. **the order's own evidence:**
+     - a works order line for the product made for this sales order (`workOrderProductLine.salesOrder`) = in-house;
+     - else a PO line for the product on this invoice line's project (`project { id }` on both) = that supplier's country;
+  3. made (FGML / PHANT);
+  4. the product's latest PO before the invoice;
+  5. Unclassified.
+- **Two safeguards:**
+  - **A project billed to more than one customer** (e.g. the migration's P00003) is general, not an order's own. It isn't used for matching, and a note lists it.
+  - **A PO on another job's own project** doesn't set the product's "latest PO" for other orders, unless the product has no other PO.
+- **What it reads:**
+  - only field names already in `x3_api.py`, none guessed;
+  - `wo_products` is added to the screen's Read fresh: the lean works-order lines Live Orders already reads, with no status filter, so finished works orders count;
+  - nothing new in Sage X3.
+- **Tested on the made-up data:**
+  - with no works orders or projects, all 1,047 lines are unchanged;
+  - the order with its own Polish project PO → Poland, while that product's other orders stay China;
+  - the order with a works order → in-house;
+  - a general project → not used;
+  - a tag still wins.
+- **Documents:**
+  - the page's "How it works" (from the engine's rules);
+  - the user guide;
+  - the board write-up:
+    - a 5-step flow;
+    - a new section, **"Acuity's advice, and how the screen answers it"**: product, same product in different scenarios, customer, project, shipping destination and design. "Nothing has to change in Sage X3: no new fields, no development, no extra keying";
+    - 7 data sets;
+    - an updated assumption;
+    - **question 11**: a UK / export split from the deliveries' destination;
+    - "Next" no longer says to agree the tag's home with Acuity;
+  - the architecture section;
+  - all three PDFs;
+  - the screenshots were retaken on the made-up data, with two made-up works orders.

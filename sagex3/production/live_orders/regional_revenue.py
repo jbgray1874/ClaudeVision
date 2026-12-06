@@ -9,13 +9,22 @@ James, 4 Dec: "what would be the easiest way of reviewing revenue generated from
 Each invoice line gets ONE source, first rule that applies:
   1. tag        the product's Revenue source tag (held by the portal per product until Sage X3 has the product
                 statistical group "Revenue source"; Finance tag design work, and can override any derived answer)
-  2. in-house   the product is made: category FGML or PHANT (prototype_orders.made_bought)
-  3. supplier   the product is bought (FGSL / RAWML - raw materials sold on included, James 4 Dec): the country of the
+  -- the ORDER's own evidence first (6 Dec, after Acuity's advice to James Ryan: "the same product could be sold into
+     more than one of these scenarios ... consider an attribute of the transaction itself ... project"):
+  2. works order  a works order line for this product made for this sales order (workOrderProductLine.salesOrder)
+                = in-house, whatever the product's category
+  3. project PO   a purchase order line for this product on this invoice line's project (Charlotte, 2 Dec: every
+                job other than a repeat / standard line has a project) = that supplier's country. A project billed
+                to more than one customer (e.g. the migration's general P00003) is a general project, not the
+                order's own, and isn't used
+  -- then the PRODUCT:
+  4. in-house   the product is made: category FGML or PHANT (prototype_orders.made_bought)
+  5. supplier   the product is bought (FGSL / RAWML - raw materials sold on included, James 4 Dec): the country of the
                 supplier on the latest purchase order line for that product on or before the invoice date; failing
                 that the earliest after it; failing that a product -> country reference file (Access purchase
                 history, optional). CN = China, HK = China (ASSUMED - question to James Ryan), PL = Poland,
                 GB / blank = Sub-con UK, any other country = Other overseas
-  4. unclassified  no product, no category, or a bought product with no supplier found - listed, never guessed
+  6. unclassified  no product, no category, or a bought product with no supplier found - listed, never guessed
 Revenue = the line's amount excluding tax, in GBP (the invoice header's company-currency total / its own-currency
 total, applied to the line); credit notes count negative. Migrated opening items (types MINV, MCRN, MREC, MJDT,
 MJCT) are not revenue and are left out. Both dates are kept (invoice date, accounting date): the page chooses.
@@ -37,8 +46,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "integration" / "x3
 from prototype_orders import day, exports_root, g, made_bought, newest, num, rows_of, yes  # noqa: E402
 
 SCHEMA = "sdi.regional_revenue/1"
-SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers"]
-PULL_SETS = ["sales_invoices", "sales_invoice_lines", "suppliers", "customers", "po_lines"]   # the page's "read fresh"
+SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers", "wo_products"]
+PULL_SETS = ["sales_invoices", "sales_invoice_lines", "suppliers", "customers", "po_lines",   # the page's "read fresh"
+             "wo_products"]                     # 6 Dec: the works order lines, for "made for this sales order"
 # the board's sources, in this fixed order (the page colours them in the same order, never by rank)
 SOURCES = [("inhouse", "In-house manufactured"), ("china", "China"), ("poland", "Poland"), ("ukcon", "Sub-con UK"),
            ("design", "Design work"), ("overseas", "Other overseas"), ("unclassified", "Unclassified")]
@@ -47,7 +57,8 @@ COUNTRY = {"CN": "china", "HK": "china", "PL": "poland", "GB": "ukcon", "UK": "u
 MIGRATION_TYPES = {"MINV", "MCRN", "MREC", "MJDT", "MJCT"}
 # words that suggest design work, for the Unclassified list's "looks like design" hint only - never classified by them
 DESIGN_HINT = re.compile(r"\bDESIGN|\bARTWORK\b|TECHNICAL DRAWING|\bVISUALS?\b|\bRENDER", re.I)
-REASONS = {"tag": "Revenue source tag", "made": "Made in-house (category)",
+REASONS = {"tag": "Revenue source tag", "wo": "Made in-house on a works order for this sales order",
+           "po_project": "Supplier on the purchase order for this project", "made": "Made in-house (category)",
            "po": "Supplier on the latest PO before the invoice", "po_after": "Supplier on the first PO after the invoice",
            "ref": "Supplier country from the purchase history file", "no_po": "Bought, but no purchase order found",
            "no_supplier": "The PO's supplier isn't in the supplier list",
@@ -81,8 +92,13 @@ def build(root, env="uat", tags=None, ref_file=None):
     built = dt.datetime.now().isoformat(timespec="seconds")
     meta = dict(env=env, built=built, days={n: (f.parent.name if f else None) for n, f in files.items()},
                 sources=[{"id": s, "label": l} for s, l in SOURCES], reasons=REASONS, notes=notes,
-                rules=["Tag first, then made (category FGML / PHANT) = in-house, then the country of the supplier on "
-                       "the purchase order (latest before the invoice), else Unclassified.",
+                rules=["A Revenue source tag comes first (Finance's choice, e.g. design work).",
+                       "Then the order's own evidence: a works order for the product on this sales order = in-house; "
+                       "a purchase order for the product on this order's project = that supplier's country. So the "
+                       "same product can count differently on different orders.",
+                       "Then the product: made (category FGML / PHANT) = in-house; bought = the country of the "
+                       "supplier on its latest purchase order before the invoice. Else Unclassified, listed, never "
+                       "guessed.",
                        "Hong Kong is counted as China (assumed - to confirm with James Ryan).",
                        "Raw materials sold on count by their supplier's country.",
                        "Design work = products tagged Design (no reliable marker in Sage X3 yet).",
@@ -105,14 +121,43 @@ def build(root, env="uat", tags=None, ref_file=None):
     country = {str(g(r, "_id", "code")).strip().upper(): str(g(r, "country.code") or "").strip().upper()
                for r in data["suppliers"]}
     sup_name = {str(g(r, "_id", "code")).strip().upper(): g(r, "companyName1", "shortCompanyName") for r in data["suppliers"]}
+    proj_cust = collections.defaultdict(set)
+    for r in data["sales_invoice_lines"]:
+        pj = str(g(r, "project.id", "project") or "").strip()
+        if pj:
+            proj_cust[pj].add(str(g(r, "billToCustomer._id", "billToCustomer.code") or ""))
+    general = {pj for pj, cs in proj_cust.items() if len(cs) > 1}
+    # 6 Dec: a PO bought for one job's own project belongs to that job. For the product's "latest PO" (other orders)
+    # only stock / general purchases count - unless the product has no other PO at all.
     pos = collections.defaultdict(list)
     for r in data["po_lines"]:
         p = str(g(r, "product.code")).strip().upper()
         s = str(g(r, "orderFromSupplier._id", "orderFromSupplier.code", "orderFromSupplier")).strip().upper()
+        pj = str(g(r, "project.id", "project") or "").strip()
         if p and s:
-            pos[p].append((day(r.get("orderDate")) or "0000-00-00", s))
+            pos[p].append((day(r.get("orderDate")) or "0000-00-00", s, bool(pj) and pj not in general))
     for v in pos.values():
         v.sort()
+    # 6 Dec: the order's own evidence. Works orders made for a sales order (any status - finished ones count), and
+    # purchase order lines by project (general projects - billed to more than one customer - left out, above).
+    wo_for = {(str(g(r, "salesOrder")).strip(), str(g(r, "product.code")).strip().upper()) for r in data["wo_products"]
+              if str(g(r, "salesOrder") or "").strip() and str(g(r, "product.code") or "").strip()}
+    po_proj = collections.defaultdict(list)
+    for r in data["po_lines"]:
+        pj = str(g(r, "project.id", "project") or "").strip()
+        p = str(g(r, "product.code")).strip().upper()
+        s = str(g(r, "orderFromSupplier._id", "orderFromSupplier.code", "orderFromSupplier")).strip().upper()
+        if pj and p and s and pj not in general:
+            po_proj[(pj, p)].append((day(r.get("orderDate")) or "0000-00-00", s))
+    for v in po_proj.values():
+        v.sort()
+    if not files["wo_products"]:                            # not read at all (an empty read just means none)
+        notes.append("Works orders not read yet, so \"made for this sales order\" can't be used - press Read fresh "
+                     "from Sage X3.")
+    if general:
+        notes.append(f"{len(general)} project{'' if len(general) == 1 else 's'} billed to more than one customer "
+                     f"({', '.join(sorted(general)[:3])}{' ...' if len(general) > 3 else ''}) treated as general, not "
+                     "an order's own project.")
     ref = read_ref(ref_file)
     if not data["suppliers"]:
         notes.append("Suppliers not read yet, so supplier countries are unknown - press Read fresh from Sage X3.")
@@ -145,16 +190,30 @@ def build(root, env="uat", tags=None, ref_file=None):
         src, why, sup, ctry = "unclassified", "no_product", "", ""
         p = prod.get(pu)
         t = (tags.get(pu) or {}).get("v", "")
+        so = str(g(r, "salesOrder.id", "salesOrder") or "").strip()
+        pj = str(g(r, "project.id", "project") or "").strip()
+        pp = po_proj.get((pj, pu), []) if pj and pu else []
         if t in SOURCE_IDS and t != "unclassified":
             src, why = t, "tag"
         elif not pu:
             pass
+        elif so and (so, pu) in wo_for:                     # made for this very order
+            src, why = "inhouse", "wo"
+        elif pp:                                            # bought for this order's project
+            before = [x for x in pp if x[0] <= (idate or "9999")]
+            sup = (before[-1] if before else pp[0])[1]
+            if sup in country:
+                ctry, why = country[sup], "po_project"
+                src = COUNTRY.get(ctry, "overseas")
+            else:
+                why = "no_supplier"
         elif not p or not p["cat"] and not (p["made"] or p["bought"]):
             why = "no_category"
         elif p["made"]:
             src, why = "inhouse", "made"
         else:
             lst = pos.get(pu, [])
+            lst = [x for x in lst if not x[2]] or lst              # other jobs' own purchases only if nothing else
             before = [x for x in lst if x[0] <= (idate or "9999")]
             hit = (before[-1], "po") if before else ((lst[0], "po_after") if lst else (None, ""))
             if hit[0]:
