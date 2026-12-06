@@ -209,8 +209,9 @@ Sales, Regional Revenue, Tracker), their `app.py` mounts and their route modules
 by the Sage X3 installer and held in no branch, so every deploy, restore or other copy from git took them off
 (1 Dec, 2-4 Dec, the laptop on 6 Dec). MONDAY2FRIDAY_HANDOVER.md step 3 put them on `main-2026`:
 
-- `app.py`: the guarded Sage X3 block beside `m2f_router` (`2c3fd0be`, the Sage X3 session's); a screen whose module
-  is missing or fails to load is skipped with a note, so the portal always starts.
+- `app.py`: the guarded Sage X3 block (`2c3fd0be`, the Sage X3 session's), straight after the HR mount (`80cd83c7`):
+  those lines are the same on `main-2026` and the portal branch, so merging can't collide with SameDay or
+  Monday2Friday. A screen whose module is missing or fails to load is skipped with a note, so the portal always starts.
 - Beside it: `live_orders_routes.py`, `estimating_routes.py`, `guide_ask.py`, `daily_sales_routes.py`,
   `tracker_routes.py`, `tracker_export.py`, `commercial_invoice_routes.py`, `system_architecture.html` and the pages
   `live_orders_dashboard.html`, `est_x3_page.html`, `daily_sales_page.html`, `tracker_page.html`,

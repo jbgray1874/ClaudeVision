@@ -42,8 +42,9 @@ def test_monday2friday_is_not_listed_again_under_ai_services():
     assert "SERVICES.filter(s=>s.ai_services!==false).forEach" in PAGE
 
 
-def test_app_py_mounts_the_sage_x3_screens_beside_monday2friday_guarded():
+def test_app_py_mounts_the_sage_x3_screens_guarded_and_monday2friday():
     assert "from m2f_routes import router as m2f_router" in APP
+    assert APP.index("app.include_router(hr_router)") < APP.index("_x3_mod in")   # after HR: merges without conflict
     for mod in MODULES:
         assert f'"{mod}"' in APP, mod
     assert "except Exception" in APP.split("Sage X3 screens", 1)[1][:2500]   # one failing screen can't stop the portal
