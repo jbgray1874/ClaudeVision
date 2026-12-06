@@ -516,13 +516,32 @@ def heal(target, a):
     restart = False
     for f, text, src, desc in changes:
         if f.exists():
-            shutil.copy2(f, f.with_name(f.name + f".bak-{stamp}"))
+            shutil.copy2(f, f.with_name(f.name + f".bak-heal-{stamp}"))
+            # 6 Dec: keep only the newest 5 heal backups of each file, so a repair that keeps recurring can't fill the disk
+            for old in sorted(f.parent.glob(f.name + ".bak-heal-*"))[:-5]:
+                try:
+                    old.unlink()
+                except OSError:
+                    pass
         if src:
             shutil.copy2(src, f)
         else:
             f.write_text(text, encoding="utf-8")
         restart = restart or f.suffix == ".py"
     msg = "; ".join(d for _, _, _, d in changes) or err
+    # 6 Dec: at most one restart in 30 minutes. If something keeps undoing the repair (another deploy or guard), the
+    # portal must not be restarted every 5 minutes - say so in the log and leave the restart to a person.
+    last = None
+    try:
+        for line in HEAL_LOG.read_text(encoding="utf-8").splitlines():
+            if "| restarted SDIIntelligence" in line:
+                last = dt.datetime.fromisoformat(line[:19])
+    except (OSError, ValueError):
+        pass
+    if restart and last and dt.datetime.now() - last < dt.timedelta(minutes=30):
+        restart = False
+        msg += (f" | NOT restarted: the guard already restarted the portal at {last:%H:%M} - something keeps undoing "
+                "the repair (another deploy?). Restart by hand once it's sorted")
     if restart:
         import subprocess
         try:

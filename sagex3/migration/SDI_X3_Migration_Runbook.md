@@ -7908,3 +7908,24 @@ Guide: `sagex3/user_guides/Live_Orders_Capacity_how_to.html` / `.pdf` (made-up d
 - Joinery's "assembly": Spray and Manual / Pack in the due week, Bench the week before?
 - the standard hours;
 - the works order due date, or the sales order ship date?
+
+### 6 Dec – 10.0.0.5:8071 not answering ("took too long to respond", every site)
+
+**What James saw:** `10.0.0.5:8071` timed out (`ERR_CONNECTION_TIMED_OUT`), and none of the 10.0.0.5 sites answered. `localhost:8071` on James's PC shows the old local copy (static build, data of 20 Nov), not the server.
+- A timeout, rather than a refusal, means nothing answers at all. Either the portal service isn't listening (Windows Firewall drops the connection) or the server or network is unreachable.
+
+**Ruled out from here:**
+- All 56 server-side Python files compile under **Python 3.10** (the server's version).
+- The five Sage X3 routers (live_orders, estimating, daily_sales, tracker, commercial_invoice) import and answer under Python 3.10 (`uv python install 3.10`; a test FastAPI app).
+- So nothing in today's code stops the portal starting.
+
+**The guard made safe** (`add_live_orders_to_portal.py --heal`):
+- At most one restart in 30 minutes. If something keeps undoing the repair, the guard logs "NOT restarted" instead of restarting every 5 minutes.
+- Heal backups are named `*.bak-heal-<time>`, and only the newest 5 of each file are kept, so they can't fill the disk.
+- Both were tested.
+
+**Checks for James, in order:**
+1. **PC:** `Test-NetConnection 10.0.0.5 -Port 8071`. If ping fails too, it's the network, VPN or server, not the portal.
+2. **Server:** `Get-Service SDIIntelligence`; `Get-NetTCPConnection -LocalPort 8071 -State Listen`; `Get-PSDrive C`; the NSSM events in the Application log.
+3. The guard's log, if the guard is installed: `C:\ProgramData\SDI\x3_screens_heal.log`.
+4. `Start-Service SDIIntelligence` if it's stopped.
