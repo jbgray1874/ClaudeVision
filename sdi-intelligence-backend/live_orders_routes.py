@@ -41,10 +41,10 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
     GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
-    GET  /api/live-orders/revenue           Regional Revenue Generation (4 Dec, board; FINANCE PASSCODE): every invoice
+    GET  /api/live-orders/revenue           Regional Revenue Generation (4 Dec, board; ITS OWN PASSCODE): every invoice
                                             line with its source - in-house / China / Poland / sub-con UK / design /
                                             other overseas / unclassified (regional_revenue.py)
-    POST /api/live-orders/revenue/unlock    is this the Finance passcode (the same one as Daily Sales)
+    POST /api/live-orders/revenue/unlock    is this the Regional Revenue passcode (its own, not Daily Sales')
     POST /api/live-orders/revenue/tags      set a product's Revenue source tag (product, source, by); who and when kept
     POST /api/live-orders/revenue/pull      read invoices, suppliers, customers and PO lines fresh, read-only
     GET  /api/live-orders/revenue/page      its page; /revenue/guide its user guide (no data)
@@ -647,7 +647,9 @@ def prototypes_page():
 # James: "what would be the easiest way of reviewing revenue generated from China / Poland / In-house manufactured /
 # sub-con UK / Design work?" ... "a new Regional Revenue Generation Sage X3 ... for the board of directors". Revenue by
 # customer is finance data, so every endpoint that returns figures (or changes them) needs the portal key AND the
-# Finance passcode - the same passcode as Daily Sales (DAILY_SALES_PASS_HASH in .env), with its own lock-out count.
+# Regional Revenue passcode, with its own lock-out count. 6 Dec (James: "it can't be the same password as the sales
+# screen"): its own passcode, REVENUE_PASS_HASH in .env (add_live_orders_to_portal.py --revenue-passcode), so the
+# board's passcode never opens Daily Sales and Finance's Daily Sales passcode never opens this screen.
 # regional_revenue.py does the work, read from the repo (LIVE_ORDERS_HOME) so a pull + robocopy updates it.
 REVENUE_PAGE = Path(os.getenv("REVENUE_PAGE", str(HOME / "regional_revenue_page.html")))
 REVENUE_GUIDE = Path(os.getenv("REVENUE_GUIDE", str(HOME.parent.parent / "user_guides" / "Regional_Revenue_how_to.html")))
@@ -658,10 +660,11 @@ REV_SOURCES = ("inhouse", "china", "poland", "ukcon", "design", "overseas")
 
 
 def _fin_ok(given):
-    """The Finance passcode against the stored hash (pbkdf2$rounds$salt$hash), as Daily Sales checks it."""
+    """The Regional Revenue passcode against its stored hash (pbkdf2$rounds$salt$hash), checked as Daily Sales checks
+    its own."""
     import hashlib
     import hmac
-    stored = os.getenv("DAILY_SALES_PASS_HASH", "")
+    stored = os.getenv("REVENUE_PASS_HASH", "")
     try:
         kind, rounds, salt, want = stored.split("$")
         if kind != "pbkdf2":
@@ -675,9 +678,9 @@ def _fin_ok(given):
 def _fin_check(key, finance):
     import time
     _check_key(key)
-    if not os.getenv("DAILY_SALES_PASS_HASH"):
-        raise HTTPException(status_code=403, detail="The Finance passcode isn't set up on the server yet "
-                                                    "(add_live_orders_to_portal.py --finance-passcode)")
+    if not os.getenv("REVENUE_PASS_HASH"):
+        raise HTTPException(status_code=403, detail="The Regional Revenue passcode isn't set up on the server yet "
+                                                    "(add_live_orders_to_portal.py --revenue-passcode)")
     now = time.time()
     if _rev_fails["until"] > now:
         raise HTTPException(status_code=429, detail=f"Too many wrong passcodes - try again in "
@@ -686,7 +689,7 @@ def _fin_check(key, finance):
         _rev_fails["n"] += 1
         if _rev_fails["n"] >= 5:
             _rev_fails.update(n=0, until=now + 60)
-        raise HTTPException(status_code=403, detail="That isn't the Finance passcode")
+        raise HTTPException(status_code=403, detail="That isn't the Regional Revenue passcode")
     _rev_fails["n"] = 0
 
 

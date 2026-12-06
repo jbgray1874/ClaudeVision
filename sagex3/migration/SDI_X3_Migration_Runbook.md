@@ -140,8 +140,9 @@ an old file. Read section 1 before every run.
 - from Finance: Claire's six answers (asked 4 Dec);
 - SDI: the SDI Mig pull and check above; the open-items node; the stock file once answered; top-up files once the static data is in.
 
-**Regional Revenue Generation Sage X3 (4 Dec, for the board; SCRUM-330).** Built and in the repo; not yet on the server.
-- Sage X3 sales invoice lines, each given one source: tag → made (FGML / PHANT) → the country of the supplier on the latest PO before the invoice → else Unclassified (listed, never guessed). Read-only; the Finance passcode; the only thing saved is a product's tag.
+**Regional Revenue Generation Sage X3 (4 Dec, for the board; SCRUM-330 / SCRUM-378).** On the server since 4 Dec.
+- Sage X3 sales invoice lines, each given one source: tag → made (FGML / PHANT) → the country of the supplier on the latest PO before the invoice → else Unclassified (listed, never guessed). Read-only; the only thing saved is a product's tag.
+- **Passcode (6 Dec): its own**, `REVENUE_PASS_HASH`, made with `add_live_orders_to_portal.py --revenue-passcode`. The Daily Sales (Finance) passcode no longer opens it, and it doesn't open Daily Sales.
 - To deploy: PC pull + robocopy; server `add_live_orders_to_portal.py --apply` (adds the menu item under Daily Sales) and restart.
 - Waiting on James Ryan's nine answers (Hong Kong, date, year start, raw materials, UK split, other overseas, design tagging, 2026 history from Access, board passcode). Built on the suggested answers meanwhile.
 
@@ -7992,3 +7993,27 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
     - every change is logged with who and when.
   - Sent to that chat, not built here, per the 6 Dec ownership rule.
 - **Prototype rule (PROT) email** drafted for Simon and Dave (cc Rachael), with `Prototype_Orders_how_to.pdf`. It settles REP-14 unless Simon wants more.
+
+### 6 Dec – Regional Revenue: its own passcode, not Daily Sales'
+
+- **James:** "how do I find what this is? How do I reset it also? it also can't be these password as the sales screen".
+  - Until now the screen used the Finance passcode, the same as Daily Sales. Only a salted hash is kept on the server, so nobody can read the passcode back. Edge had saved the Daily Sales one for 10.0.0.5:8071 and offered it here ("No username").
+- **Changed (James Ryan's question 10 is now decided):**
+  - **`live_orders_routes.py`:** the Regional Revenue endpoints check **`REVENUE_PASS_HASH`** only. They say "The Regional Revenue passcode isn't set up on the server yet" until it is set, and "That isn't the Regional Revenue passcode" for any other code, the Daily Sales one included. The lock-out is unchanged: five wrong tries lock it for a minute.
+  - **`add_live_orders_to_portal.py --revenue-passcode`:** makes up a passcode (three words and two digits), shows it once, and stores only its PBKDF2 hash in `.env` as `REVENUE_PASS_HASH`.
+    - Running it again gives a new passcode; that's the reset.
+    - `DAILY_SALES_PASS_HASH` is never touched; `--finance-passcode` still resets Daily Sales only.
+  - **`regional_revenue_page.html`:**
+    - the box is now headed "Regional Revenue passcode" and says the Daily Sales one doesn't open it;
+    - the passcode is kept in the tab as `sdiRev`, apart from Daily Sales' `sdiFin`;
+    - a hidden "Regional Revenue" username, so Edge saves it under that name instead of over the Daily Sales one.
+  - The guide, the board write-up (question 10 now asks who should have it) and the architecture section, with their PDFs, are updated.
+- **Tested:**
+  - with no `REVENUE_PASS_HASH`, the screen says it isn't set up;
+  - the Daily Sales passcode is refused (403), and the screen's own passcode opens it (200);
+  - five wrong tries give 429;
+  - Daily Sales refuses the Regional Revenue passcode and still takes its own;
+  - running the command twice keeps one line in `.env`;
+  - Python 3.10 compile check.
+- **To deploy:** PC pull + robocopy; on the server, `--apply`, then `--revenue-passcode`, then restart. Until the passcode is made, the screen stays locked with the "isn't set up" message.
+- The passcode is given in person or by phone, never by email.

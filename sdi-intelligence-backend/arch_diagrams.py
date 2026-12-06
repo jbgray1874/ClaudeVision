@@ -117,7 +117,7 @@ XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search w
 RR = diagram("rr", "Regional Revenue Generation, from the passcode to the board's figures, step by step",
     [("Board / Finance", "Regional Revenue page (browser)"), ("SDI Intelligence portal", "server SDI-APP01"),
      ("Tags and exports", "server"), ("Sage X3", "SDI Mig or We are SDI")],
-    [("msg", 0, 1, "user", "Open the screen; type the\nFinance passcode"),
+    [("msg", 0, 1, "user", "Open the screen; type the\nRegional Revenue passcode"),
      ("note", 1, "user", "Check it against the stored hash\n(5 wrong tries: locked 1 minute)"),
      ("msg", 0, 1, "user", "↻ Read fresh from Sage X3"),
      ("msg", 1, 3, "read", "Read sales invoices and their lines,\nsuppliers, customers and PO lines"),
@@ -133,7 +133,7 @@ RR_SECTION = ("<!-- regional-revenue -->\n<h2 id=\"regional-revenue\">How Region
               '<p class="muted">Opening the screen, reading Sage X3 and tagging a product, step by step. Numbers follow '
               "the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + RR + """
 <ol class="flow">
-<li><b>Finance only:</b> the screen opens with the Finance passcode (the same one as Daily Sales). Only a hash of it is kept on the server; the page sends the passcode with each request and forgets it when the tab closes.</li>
+<li><b>Its own passcode:</b> the screen opens with the Regional Revenue passcode, not the Daily Sales one (6 Dec), so the board's passcode opens only this screen. Only a hash of it is kept on the server (REVENUE_PASS_HASH, made by <code>--revenue-passcode</code>); the page sends the passcode with each request and forgets it when the tab closes.</li>
 <li><b>↻ Read fresh from Sage X3</b> reads, read-only: <b>sales invoices</b> (number, type, credit or debit, invoice date, accounting date, currency, customer, totals excluding tax in the invoice's currency and in pounds), <b>sales invoice lines</b> (invoice, line, product and description, quantity, net price, amount excluding tax, sales order and line, project), <b>suppliers</b> (code, name, <b>country</b>), <b>customers</b> (code, name, country) and <b>purchase order lines</b> (order, supplier, order date, product). Products (code, <b>category</b>, descriptions, made / bought flags) come from the overnight 05:30 read. One pull at a time, shared with Live Orders.</li>
 <li><b>One source per invoice line</b>, the first rule that applies: the product's <b>tag</b>; <b>made</b> (category FGML or PHANT) = in-house; <b>bought</b> (FGSL, RAWML) = the country of the supplier on the latest purchase order for that product on or before the invoice date (else the first one after): China (and Hong Kong), Poland, UK = sub-con UK, any other country = other overseas; otherwise <b>Unclassified</b>, with the reason - never guessed.</li>
 <li><b>Money:</b> the line's amount excluding tax, in pounds at the invoice's own rate (its total in pounds ÷ its total in its currency); credit notes negative; the migrated opening balances (types MINV, MCRN, MREC, MJDT, MJCT) left out.</li>

@@ -7,7 +7,8 @@
 <!--
   Regional Revenue Generation Sage X3 (4 Dec 2026, for the board). Reads /api/live-orders/revenue (regional_revenue.py):
   every Sage X3 sales invoice line with its source - in-house, China, Poland, sub-con UK, design work, other overseas,
-  unclassified. Needs the portal key (after #key=) and the Finance passcode (the same as Daily Sales). Read-only to
+  unclassified. Needs the portal key (after #key=) and the Regional Revenue passcode (its own since 6 Dec, not Daily
+  Sales'). Read-only to
   Sage X3; the only thing it saves is a product's Revenue source tag (who and when kept).
   Colours: the six sources take the validated categorical slots in a fixed order (light and dark checked with the
   data-viz validator: adjacent CVD dE >= 11.8 / 10.1); Unclassified is a neutral grey. Text never wears a series colour.
@@ -103,9 +104,9 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
   </div></div></header>
 <main>
 <section class="card lock" id="lockcard">
-  <h2>🔒 Finance passcode</h2>
-  <p class="muted" style="margin:0 0 10px">Revenue by customer is finance data. Enter the Finance passcode (the same one as Daily Sales).</p>
-  <div style="display:flex;gap:8px"><input id="pass" type="password" autocomplete="off" style="flex:1" aria-label="Finance passcode"><button class="y" id="unlock">Open</button></div>
+  <h2>🔒 Regional Revenue passcode</h2>
+  <p class="muted" style="margin:0 0 10px">Revenue by customer is finance data. Enter the Regional Revenue passcode. It's this screen's own passcode: the Daily Sales one doesn't open it.</p>
+  <div style="display:flex;gap:8px"><input type="text" autocomplete="username" value="Regional Revenue" hidden aria-hidden="true" tabindex="-1"><input id="pass" type="password" name="revenue-passcode" autocomplete="current-password" style="flex:1" aria-label="Regional Revenue passcode"><button class="y" id="unlock">Open</button></div>
   <div class="err" id="lockmsg"></div>
 </section>
 <div id="app" class="hide">
@@ -144,7 +145,7 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let fin='';try{fin=sessionStorage.getItem('sdiFin')||''}catch(e){}
+let fin='';try{fin=sessionStorage.getItem('sdiRev')||''}catch(e){}   // 6 Dec: its own passcode, kept apart from Daily Sales' sdiFin
 let ENV='uat';try{ENV=localStorage.getItem('sdiX3Env')||'uat'}catch(e){}
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const HD=()=>({'X-SDI-Key':key,'X-SDI-Finance':fin,'Content-Type':'application/json'});
@@ -160,9 +161,9 @@ let B=null,SRC=[],SI={},COL={},F={src:null,cust:null,prod:null},PRESET=store('re
 const PRESETS=[['mtd','Month to date'],['qtd','Quarter to date'],['ytd','Year to date'],['lm','Last month'],['lq','Last quarter'],['l12','Last 12 months'],['all','All'],['custom','Custom']];
 
 // ---------------------------------------------------------------- lock / load
-function lock(msg){fin='';try{sessionStorage.removeItem('sdiFin')}catch(e){}$('#app').classList.add('hide');$('#lockcard').classList.remove('hide');$('#lockbtn').classList.add('hide');$('#lockmsg').textContent=msg||'';$('#pass').value='';$('#pass').focus()}
+function lock(msg){fin='';try{sessionStorage.removeItem('sdiRev')}catch(e){}$('#app').classList.add('hide');$('#lockcard').classList.remove('hide');$('#lockbtn').classList.add('hide');$('#lockmsg').textContent=msg||'';$('#pass').value='';$('#pass').focus()}
 function tryUnlock(){const p=$('#pass').value;if(!p)return;fin=p;$('#unlock').disabled=true;
-  api('/api/live-orders/revenue/unlock',{method:'POST'}).then(()=>{try{sessionStorage.setItem('sdiFin',p)}catch(e){}load()}).catch(e=>{fin='';$('#lockmsg').textContent=e.message}).finally(()=>{$('#unlock').disabled=false})}
+  api('/api/live-orders/revenue/unlock',{method:'POST'}).then(()=>{try{sessionStorage.setItem('sdiRev',p)}catch(e){}load()}).catch(e=>{fin='';$('#lockmsg').textContent=e.message}).finally(()=>{$('#unlock').disabled=false})}
 $('#unlock').onclick=tryUnlock;$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock()});
 $('#lockbtn').onclick=()=>lock('Locked.');
 function load(){api('/api/live-orders/revenue').then(b=>{B=b;SRC=b.meta.sources;SI={};SRC.forEach((s,i)=>{SI[s.id]=i;COL[s.id]=`var(--s${i+1})`});

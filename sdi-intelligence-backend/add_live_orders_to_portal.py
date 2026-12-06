@@ -5,6 +5,7 @@ X3 added the same evening; Daily Sales & Invoice Report 29 Nov).
     python add_live_orders_to_portal.py --apply                # makes the changes (backs up first)
     python add_live_orders_to_portal.py --target <backend folder> --runs <SDI_X3_runs folder>
     python add_live_orders_to_portal.py --finance-passcode    # Daily Sales: makes up a passcode and shows it ONCE
+    python add_live_orders_to_portal.py --revenue-passcode    # Regional Revenue: its own passcode, shown ONCE
                                                               # (write it down); only a hash is stored
     python add_live_orders_to_portal.py --sql-connection      # Daily Sales' Access build: copy the read-only SQL
                                                               # Server connection string first (from the clipboard)
@@ -32,7 +33,8 @@ Default target: C:\\ClaudeVision\\sdi-intelligence-backend (the folder the SDIIn
      served by live_orders_routes.py) and its label. No new mount or setting: it reads Live Orders' Sage X3 data.
  10. Regional Revenue Generation Sage X3 (4 Dec, board): a menu item under Daily Sales, its page (the repo's
      regional_revenue_page.html, served by live_orders_routes.py) and its label. No new mount or setting: it reads
-     Sage X3's sales invoices through Live Orders' X3 settings and is locked by the same Finance passcode as Daily Sales.
+     Sage X3's sales invoices through Live Orders' X3 settings. Locked by its OWN passcode (6 Dec; --revenue-passcode),
+     not Daily Sales' Finance passcode: without one the page stays locked.
 Every changed file is backed up first as <name>.bak-<date time>. Safe to run twice: anything already there is skipped.
 Nothing else is touched. Restart the SDIIntelligence service afterwards so app.py is re-read.
 """
@@ -454,22 +456,31 @@ def _new_passcode():
     return "-".join(secrets.SystemRandom().sample(WORDS, 3)) + f"-{secrets.randbelow(90) + 10}"
 
 
+PASSCODES = {   # what -> (.env key, screen name, who it's for)
+    "passcode": ("DAILY_SALES_PASS_HASH", "Finance passcode for the Daily Sales page", "Finance"),
+    # 6 Dec (James: "it can't be the same password as the sales screen"): Regional Revenue has its own
+    "revenue": ("REVENUE_PASS_HASH", "Regional Revenue passcode", "the people who should see it"),
+}
+
+
 def set_secret(env, what):
-    """--finance-passcode: makes up a new passcode, shows it once, and writes a salted PBKDF2 hash of it into
-    DAILY_SALES_PASS_HASH (never the passcode). Running it again replaces the passcode (29 Nov: the clipboard was
-    confusing, and a hidden typed prompt hung in James's PowerShell, so nothing is typed).
+    """--finance-passcode / --revenue-passcode: makes up a new passcode, shows it once, and writes a salted PBKDF2
+    hash of it into DAILY_SALES_PASS_HASH / REVENUE_PASS_HASH (never the passcode). Running it again replaces that
+    passcode only (29 Nov: the clipboard was confusing, and a hidden typed prompt hung in James's PowerShell, so
+    nothing is typed).
     --sql-connection: the clipboard into SDI_SQL_CONN (read-only intent added if missing). .env backed up first."""
     import hashlib
     import os
-    if what == "passcode":
+    if what in PASSCODES:
         value = _new_passcode()
     else:
         value = _clipboard()
-    if what == "passcode":
+    if what in PASSCODES:
+        key, name, who = PASSCODES[what]
         salt, rounds = os.urandom(16), 200000
         digest = hashlib.pbkdf2_hmac("sha256", value.encode("utf-8"), salt, rounds).hex()
-        line = f"DAILY_SALES_PASS_HASH=pbkdf2${rounds}${salt.hex()}${digest}"
-        key, said = "DAILY_SALES_PASS_HASH", "the Finance passcode (as a hash - the passcode itself is not kept)"
+        line = f"{key}=pbkdf2${rounds}${salt.hex()}${digest}"
+        said = f"the {name.split(' for ')[0]} (as a hash - the passcode itself is not kept)"
     else:
         if "driver=" not in value.lower() or "\n" in value:
             sys.exit("Copy the SQL Server connection string first (one line, starting DRIVER=...), then run this "
@@ -484,15 +495,15 @@ def set_secret(env, what):
     if re.search(rf"(?m)^{key}=.*$", e):
         e = re.sub(rf"(?m)^{key}=.*$", lambda m: line, e, count=1)
     else:
-        e = e + ("" if e.endswith("\n") or not e else "\n") + f"# -- Daily Sales (add_live_orders_to_portal.py) --\n{line}\n"
+        e = e + ("" if e.endswith("\n") or not e else "\n") + f"# -- Sage X3 screens (add_live_orders_to_portal.py) --\n{line}\n"
     env.write_text(e, encoding="utf-8")
-    if what != "passcode":
+    if what not in PASSCODES:
         _clipboard(clear=True)
-    if what == "passcode":
-        print("\n  The Finance passcode for the Daily Sales page is:\n\n      " + value + "\n\n"
+    else:
+        print(f"\n  The {name} is:\n\n      " + value + "\n\n"
               "  Write it down now - it is not kept anywhere and won't be shown again (run this again for a new one).\n"
-              "  Give it to Finance in person or by phone - never by email, Teams or chat.\n")
-    print(f"Stored {said} in {env} (backup .env.bak-{stamp})" + ("" if what == "passcode" else "; the clipboard is cleared")
+              f"  Give it to {who} in person or by phone - never by email, Teams or chat.\n")
+    print(f"Stored {said} in {env} (backup .env.bak-{stamp})" + ("" if what in PASSCODES else "; the clipboard is cleared")
           + ". Restart the SDIIntelligence service so the portal reads it.")
 
 
@@ -584,6 +595,9 @@ def main():
     ap.add_argument("--finance-passcode", action="store_true",
                     help="Daily Sales: make up a new Finance passcode, show it once, store only its hash in .env "
                          "(again = a new passcode)")
+    ap.add_argument("--revenue-passcode", action="store_true",
+                    help="Regional Revenue: make up its own passcode (not the Daily Sales one), show it once, store only "
+                         "its hash in .env as REVENUE_PASS_HASH (again = a new passcode; Daily Sales' is untouched)")
     ap.add_argument("--sql-connection", action="store_true",
                     help="Daily Sales: store the read-only SQL Server connection string (SDI_SQL_CONN) - copy it "
                          "first; read from the clipboard")
@@ -593,8 +607,8 @@ def main():
                          "never .env), restart the portal only if app.py or a .py changed, log it; silent otherwise")
     a = ap.parse_args()
     target = Path(a.target)
-    if a.finance_passcode or a.sql_connection:
-        return set_secret(target / ".env", "passcode" if a.finance_passcode else "sql")
+    if a.finance_passcode or a.revenue_passcode or a.sql_connection:
+        return set_secret(target / ".env", "passcode" if a.finance_passcode else "revenue" if a.revenue_passcode else "sql")
     if a.heal:
         return heal(target, a)
     for mod, why in (("openpyxl", "Live Orders and Estimate -> X3 will fail"),   # both run with THIS Python

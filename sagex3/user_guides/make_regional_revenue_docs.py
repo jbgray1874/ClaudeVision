@@ -108,7 +108,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2>At a glance</h2>
 <p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071/#regrevenue</b> - or <b>Regional Revenue Generation Sage X3</b> in the menu, under Daily Sales. On SDI's network.</p>
-<ul><li><b>Finance only</b>: it opens with the <b>Finance passcode</b> - the same one as Daily Sales.</li>
+<ul><li><b>Its own passcode</b>: it opens with the <b>Regional Revenue passcode</b>. The Daily Sales passcode doesn't open it, and this one doesn't open Daily Sales.</li>
 <li><b>One number at the top</b> - revenue for the period - then <b>one card per source</b> with its share, its change on last year and a 12-month trend line.</li>
 <li><b>Charts</b>: the revenue mix (ring), revenue by month (stacked columns), top customers and top products.</li>
 <li><b>Click anything to drill in</b>: a source, a slice, a column, a customer or a product. Everything on the screen follows.</li>
@@ -118,10 +118,10 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2><span class="n">1</span>Open it</h2>
 <ol><li>Open <b>Regional Revenue Generation Sage X3</b> from the menu.</li>
-<li>Type the <b>Finance passcode</b> and press <b>Open</b>. It stays open until you close the tab or press <b>🔒 Lock</b>. Five wrong tries lock it for a minute.</li>
+<li>Type the <b>Regional Revenue passcode</b> and press <b>Open</b>. If your browser offers a saved password, don't pick the Daily Sales one: it won't open this screen. It stays open until you close the tab or press <b>🔒 Lock</b>. Five wrong tries lock it for a minute.</li>
 <li>Choose <b>We are SDI (UAT)</b> or <b>SDI Mig (test)</b> at the top. From go-live it reads live Sage X3.</li></ol>
-<div class="where">The Finance passcode is given in person or by phone - never by email.</div>
-{fig("0_lock.png", "The screen opens locked. Revenue by customer is finance data.", "The passcode screen")}</section>
+<div class="where">The Regional Revenue passcode is given in person or by phone - never by email.</div>
+{fig("0_lock.png", "The screen opens locked. Revenue by customer is finance data, so it has its own passcode.", "The passcode screen")}</section>
 
 <section class="card"><h2><span class="n">2</span>Choose the period</h2>
 <ul><li><b>Month to date</b>, <b>Quarter to date</b>, <b>Year to date</b>, <b>Last month</b>, <b>Last quarter</b>, <b>Last 12 months</b>, <b>All</b> - or <b>Custom</b> for any from / to dates.</li>
@@ -200,7 +200,7 @@ Q = [("Hong Kong", "Do we count suppliers in <b>Hong Kong as China</b>?", "Yes -
       "Finance tags design products on the screen; a design charge counts as design."),
      ("History", "Sage X3 starts on 4 January, so 'same period last year' is blank until 2028. Do you want <b>2026 brought in from Access</b>, worked out the same way, so the board has comparisons from day one?",
       "Worth doing - we can build it from Access's invoices and purchase orders (read-only)."),
-     ("Who sees it", "Should the board use the <b>Finance passcode</b>, or have its <b>own</b>?", "Its own board passcode, so Finance's isn't shared more widely.")]
+     ("Who sees it", "The screen now has its <b>own passcode</b> (not Finance's Daily Sales one). <b>Who should have it</b>: the whole board, or named directors only?", "The board and Finance; James Gray gives it out in person, and it can be changed at any time.")]
 QROWS = "".join(f'<div class="q"><span class="k">{i}</span><div><b>{html.escape(t)}</b><br>{q}<br><span class="muted">Our suggestion: {s}</span></div></div>'
                 for i, (t, q, s) in enumerate(Q, 1))
 
