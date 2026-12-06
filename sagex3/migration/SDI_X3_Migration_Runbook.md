@@ -8255,3 +8255,13 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - Before step 3: the laptop branch must contain `0a47355e`, or step 5 ships the old Regional Revenue code with the guard already gone.
   - Step 4 (guard removal) goes only after that check.
   - Step 9: don't email the Monday2Friday code, and the reset PINs aren't built (no reset-PIN code on `main-2026`).
+
+### 6 Dec, 15:00 – The laptop's branch brought up to date before its deploy
+
+- **The check on the laptop** (DESKTOP-GFAAP80): `0a47355e` wasn't in the laptop's copy at all ("Not a valid object name").
+- **Fetched** jbgray1874 `main-2026` directly by URL. The laptop already had `932f036e` (Regional Revenue's own passcode); it was missing `2e9d98a4` (`est_x3_page.html`) and `0a47355e` (`system_architecture.html`).
+- **Merged** cleanly ("ort"): 2 files, 8 insertions, 6 deletions.
+- **Next:**
+  - confirm all three commits are in;
+  - then the laptop chat's steps 3–8, with the guard removed just before step 5's `-Apply`;
+  - step 9 (Kayleigh's code) waits for the reset PINs, and goes by phone.
