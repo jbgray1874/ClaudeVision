@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 6 Dec 15:30)
+### 0a. Open items – don't forget (kept current; last checked 6 Dec 16:00)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -31,10 +31,11 @@ open item is listed here until it's done; tick it off in the running log when it
 - **Simon and Dave (cc Rachael):** the PROT prototype rule. Attach `Prototype_Orders_how_to.pdf`.
 - **Dave:** the Part No. box, and which cell he meant.
 - Optional: a short reply to Marc closing off the revenue question.
-- In person: the new Daily Sales passcode to Selina (and Charlotte), after the restart; the Regional Revenue passcode to James Ryan.
+- In person: the new Daily Sales passcode to Selina (and Charlotte); the server was restarted at 16:00, so it's live. The Regional Revenue passcode to James Ryan.
 
 **To run (the laptop chat's deploy, checked 6 Dec 15:30):**
-- Step 3 (laptop), step 5 preview (laptop), step 4 (server: the guard comes out), step 5 `-Apply`, step 6 (server restart: also takes in the 12:54 Daily Sales passcode), step 7 (check every screen, and both passcodes).
+- ~~Steps 3, 5 preview, 4, 5 `-Apply` and 6~~ **done 6 Dec:** the server runs `edcac3f9`; the guard is gone; the restart took in the 12:54 Daily Sales passcode.
+- Still to do: confirm the guard is gone **in the server window** (the check was run on the laptop); step 7 (check every screen, and both passcodes).
 - Step 8 (push to jbgray1874, which is **public**): only once the laptop chat confirms its new commits hold no customer or contact names, account data or secrets; otherwise after the repo is made private.
 - Step 9 (Kayleigh's code by email): on hold. Codes go by phone; the reset PINs aren't built.
 - **From then on:** Sage X3 portal changes reach the server only through the laptop's deploy. Before every `-Apply`, the laptop merges jbgray1874 `main-2026` and checks it's in. Never run the installer's `--apply` or `add_m2f_to_portal.py` on the server again; the passcode commands are still fine (they only write `.env`).
@@ -8286,3 +8287,20 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - step 8 waits for the laptop chat to confirm nothing customer-related or secret is in its new commits (jbgray1874 is public);
   - step 9 on hold.
 - **Monday2Friday:** the laptop chat's commands are fine to run, under the rules in 0a.
+
+### 6 Dec, 16:00 – The laptop chat's deploy, steps 3–6 run
+
+- **Step 3 (laptop):** both pushes were fast-forwards (`05825f4d..edcac3f9`) to the laptop's own GitHub copy (jbgraysdi2026): nothing on GitHub was replaced. The laptop's 8071 and 8072 and its estimating runner restarted on `edcac3f9`.
+- **Step 5:** 6 files differed and were copied: `app.py`, the portal page, `add_m2f_to_portal.py`, two tests and `push-to-server.ps1`.
+  - The green "SAGE X3 SCREENS: this checkout carries them" line showed, with nothing held back.
+  - **No Sage X3 screen file was in the list.** The server's copies (`live_orders_routes.py`, `daily_sales_routes.py`, Commercial Invoices, Tracker, the Estimate and architecture pages) were already identical to `main-2026`'s, so nothing was rewound.
+  - The engines in `C:\SDI_X3\repo` and `.env` (the passcodes) are never touched by this deploy.
+- **Step 4:** `Unregister-ScheduledTask` ran in the server window with no error. The confirming `Get-ScheduledTask` was run in the laptop window, so it's still to be confirmed on the server.
+- **Step 6:** `Restart-Service SDIIntelligence -Force` on the server. This also takes in the 12:54 Daily Sales passcode.
+- **The check** that the laptop has jbgray1874 `main-2026`: True (already up to date).
+- **For the laptop chat:** its second estimating runner slot (`-s2`) is still on `b07a958`; its script says to run `install-runner-slot.ps1` for it.
+- **Next:**
+  - the guard check in the server window;
+  - step 7;
+  - step 8 waits for the laptop chat's answer on the public repo;
+  - step 9 on hold.
