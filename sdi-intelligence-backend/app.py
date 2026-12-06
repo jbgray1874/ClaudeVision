@@ -873,6 +873,21 @@ app.include_router(voicecrm_router)
 from m2f_routes import router as m2f_router
 app.include_router(m2f_router)
 
+# ── Sage X3 screens (6 Dec, JG: "push the Sage X3 block to main-2026") ──
+# Live Orders, Prototype Orders, SDI Sage X3 Search, Regional Revenue and Capacity (live_orders_routes),
+# Estimate -> X3 (estimating_routes), Daily Sales (daily_sales_routes), Tracker (tracker_routes) and Commercial
+# Invoices (commercial_invoice_routes). On the server the Sage X3 installer (add_live_orders_to_portal.py, branch
+# claude/eloquent-babbage-o9etz3) puts these modules beside app.py, until they are committed here
+# (MONDAY2FRIDAY_HANDOVER.md §3). Each one that's missing or fails to load is skipped with a note, so this app.py
+# still starts on the laptop, or anywhere without them - and the portal never goes down because of one of them.
+# With these names in app.py the installer adds no mounts of its own.
+for _x3_mod in ("live_orders_routes", "estimating_routes", "daily_sales_routes", "tracker_routes",
+                "commercial_invoice_routes"):
+    try:
+        app.include_router(__import__(_x3_mod).router)
+    except Exception as _x3_err:  # noqa: BLE001 - a Sage X3 screen must not stop the portal starting
+        print(f"[Sage X3] {_x3_mod} not loaded ({type(_x3_err).__name__}: {_x3_err})")
+
 if not auth.ENABLED:
     print("[WARN] Entra SSO is NOT configured — every visitor is anonymous. "
           "Do not expose this service outside the network until it is.")
