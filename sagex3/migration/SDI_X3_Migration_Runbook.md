@@ -34,7 +34,7 @@ open item is listed here until it's done; tick it off in the running log when it
 - In person: the new Daily Sales passcode to Selina (and Charlotte), after the restart; the Regional Revenue passcode to James Ryan.
 
 **To build:**
-- **SCRUM-379 (LO-13):** Live Orders takes each works order's own components and operations. Prototype works orders run on the shared STDROUTE and would show red "No BOM".
+- ~~SCRUM-379 (LO-13): Live Orders and prototype works orders.~~ **Built 6 Dec:** a works order whose part has no BOM or route of its own uses the works order's own components and operations. **To confirm:** one 3-row trial pull of `wo_operations` on We are SDI, to check the time units on real data.
   - First, read-only: `x3_api.py fields x3Manufacturing.workOrderOperationLine`, then `pull wo_operations --limit 3 --env uat`.
   - **6 Dec:** the first try said "No settings yet". The settings aren't under James's own Windows account. Set `$env:X3_API_CONFIG` from the portal `.env` first; the command is in the chat.
 - ~~SCRUM-380 (DOC-01): guides for Estimate → Sage X3 and Tracker Sage X3.~~ **Done 6 Dec:** `Estimate_to_SageX3_how_to` and `Tracker_Sage_X3_how_to`. Still to do: link them from each screen's 📖 button; it opens the in-page guide today.
@@ -8232,3 +8232,26 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - `Tracker_Sage_X3_how_to.html` / `.pdf` (5 pages), made on a copy of the tracker's items.
   - Both use the shared helper `guide_common.py`.
 - **Charlotte's page:** the Estimate picture now shows a READY estimate. It had shown the bug's NOT READY.
+
+### 6 Dec, 14:45 – Live Orders: prototype works orders use their own components and operations (SCRUM-379 / LO-13); the laptop deploy checked
+
+- **Fields confirmed** by `x3_api.py fields` on We are SDI (James, 6 Dec; the settings path is taken from the portal `.env`):
+  - `workOrderOperationLine`: 109 fields;
+  - `workOrderMaterialLine`: 67 fields.
+- **`build_live_orders.read_wo_lines`:** when a works order's part has **no BOM or route of its own** (a prototype on STDROUTE), it uses:
+  - the works order's own components (`requiredQuantity − consumedQuantity`);
+  - its own operations: set-up until started; run = `unitTime / baseQuantity` × (expected − completed), with `timeUnit` hours ×60, else minutes. An operation with nothing left to make is skipped.
+  - An INFO check says so, and the expanded BOM shows its own components.
+  - **Ordinary works orders are untouched:** they still take the product's BOM and route, as reconciled with Access.
+- **Read:**
+  - `wo_operations` is added to Live Orders' pull (`run_x3.TRANSACTIONS`, `x3_api.LIVE_ORDERS`);
+  - four confirmed fields are added (`operationDescription timeUnit baseQuantity completedSetupTime`), also as optional extras, so an older `api_datasets.json` gets them.
+- **Tested** on the made-up 2 Dec test pull (300 works orders):
+  - without the works-order files, every works order is **identical** to before;
+  - with them, only the prototype works order changes: "No BOM in X3" with no hours becomes "PROTOMISC short 2 (no PO)" and MLAB001 3.5 h (30 min set-up + 2 × 90 min; a finished operation skipped);
+  - "no route" goes from 1 to 0.
+- **To confirm on real data:** a 3-row trial pull of `wo_operations` (We are SDI), to see `unitTime` / `timeUnit` values.
+- **Laptop deploy steps (the laptop chat's 3–9) checked for James:**
+  - Before step 3: the laptop branch must contain `0a47355e`, or step 5 ships the old Regional Revenue code with the guard already gone.
+  - Step 4 (guard removal) goes only after that check.
+  - Step 9: don't email the Monday2Friday code, and the reset PINs aren't built (no reset-PIN code on `main-2026`).

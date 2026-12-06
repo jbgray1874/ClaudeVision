@@ -495,7 +495,8 @@ NODES = {
     # 2 Dec (fields x3MasterData.supplier on SDI Mig): the suppliers a target holds, for the transaction reload's check
     "suppliers":              ["x3MasterData", "supplier"],
 }
-LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "stock", "so_lines", "po_lines", "products", "boms", "routes"}
+LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "wo_operations", "stock", "so_lines", "po_lines", "products",
+               "boms", "routes"}
 # Only the fields Live Orders uses (x3_columns.json) - asking for all 159-182 fields with their linked records
 # overloaded X3 Services on 20 Nov. `draft --all` writes every field instead (for exploring, with --limit).
 LEAN = {
@@ -507,7 +508,9 @@ LEAN = {
     "wo_materials":  "number { number } lineNumber { _id } bomSequence product { code } requirementDate requiredQuantity "
                      "consumedQuantity allocatedQuantity shortageQuantity materialStatus allocationStatus",
     "wo_operations": "workOrder { number } operationNumber expectedWorkCenter { code } operationStatus startDate endDate "
-                     "setupTime runTime unitTime expectedQuantity completedQuantity",
+                     "setupTime runTime unitTime expectedQuantity completedQuantity "
+                     # 6 Dec (LO-13): from `fields x3Manufacturing.workOrderOperationLine` on We are SDI
+                     "operationDescription timeUnit baseQuantity completedSetupTime",
     "stock":         "stockSite { code } product { _id } lot location { code } status { code } quantityInStockUnit "
                      "allocatedQuantity availableQuantity",
     "so_lines":      "salesOrder { id } lineNumber salesSite { code } shippingSite { code } soldToCustomer { _id } orderDate "
@@ -587,6 +590,9 @@ OPTIONAL = {
                  "_createUser { code name }",           # 2 Dec: who entered the line - the name `fields` lists on
                  "project { id localizedDescription }"],  # We are SDI (the 1 Dec guesses on the header didn't exist)
     "po_lines": ["project { id localizedDescription }"],
+    # 6 Dec (LO-13): confirmed by `fields x3Manufacturing.workOrderOperationLine` on We are SDI; also tried here so a
+    # server whose api_datasets.json was drafted before 6 Dec still gets them
+    "wo_operations": ["operationDescription", "timeUnit", "baseQuantity", "completedSetupTime"],
 }
 # (2 Dec, fields on We are SDI: salesOrderLine and purchaseOrderLine have project { id _id localizedDescription };
 #  workOrderProductLine has no project - only projectTaskNumber - so works orders link through their sales order)

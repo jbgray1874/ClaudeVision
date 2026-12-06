@@ -194,6 +194,47 @@ def read_x3_routes(path):
     return routes
 
 
+def _to_minutes(unit):
+    """X3's time unit for a works-order operation -> the factor to minutes. The routings were loaded in minutes
+    (TIMUOMCOD 2, the second of X3's hours / minutes); hours, by name or as menu position 1, are x60."""
+    u = str(unit or "").strip().lower()
+    return 60.0 if u in ("1", "h", "hr", "hrs") or u.startswith("hour") else 1.0
+
+
+def read_wo_lines(mat_path=None, ops_path=None):
+    """6 Dec (SCRUM-379 / LO-13): each works order's OWN components and operations, which Sage X3 copies onto the works
+    order. Marc's 4 Dec demo: a prototype works order runs on the shared STDROUTE, so its product has no BOM or route of
+    its own and Live Orders showed it red "No BOM in X3", with no hours. Field names from `x3_api.py fields` on We are
+    SDI (6 Dec) - none guessed.
+      materials  workOrderMaterialLine: number.number, product.code, requiredQuantity - consumedQuantity = still needed
+      operations workOrderOperationLine: workOrder.number, operationNumber, expectedWorkCenter.code, operationDescription,
+                 setupTime, unitTime (per baseQuantity) or runTime, timeUnit, expectedQuantity, completedQuantity,
+                 completedSetupTime. An operation with nothing left to make is done; set-up counts until it has started.
+    Returns ({wo: [(component, quantity still needed)]}, {wo: [(op, wc, description, set-up min, run min still to do)]})."""
+    from x3_source import read_rows
+    def g(r, *keys):
+        return next((r[k] for k in keys if r.get(k) not in (None, "")), "")
+    mats, ops = defaultdict(list), defaultdict(list)
+    if mat_path and Path(mat_path).exists():
+        for r in read_rows(mat_path):
+            wo, comp = str(g(r, "number.number", "workOrder.number", "number")).strip(), str(g(r, "product.code")).strip()
+            if wo and comp:
+                mats[wo].append((comp, max(num(g(r, "requiredQuantity")) - num(g(r, "consumedQuantity")), 0.0)))
+    if ops_path and Path(ops_path).exists():
+        for r in read_rows(ops_path):
+            wo = str(g(r, "workOrder.number", "workOrder")).strip()
+            expected, made = num(g(r, "expectedQuantity")), num(g(r, "completedQuantity"))
+            left = max(expected - made, 0.0)
+            if not wo or left <= 0:
+                continue
+            f, base, unit = _to_minutes(g(r, "timeUnit")), num(g(r, "baseQuantity")) or 1, num(g(r, "unitTime"))
+            per = unit / base * f if unit else (num(g(r, "runTime")) * f / expected if expected else 0.0)
+            started = made > 0 or num(g(r, "completedSetupTime")) > 0
+            ops[wo].append((int(num(g(r, "operationNumber"))), str(g(r, "expectedWorkCenter.code")).strip(),
+                            g(r, "operationDescription"), 0.0 if started else num(g(r, "setupTime")) * f, per * left))
+    return mats, ops
+
+
 def read_work_centres():
     """X3 work centre -> the Access department codes Production knows it by (LASM, FOLD ...)."""
     names = defaultdict(list)
@@ -260,9 +301,10 @@ def read_carry(path):
 
 
 def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, lead_days=14, costs_path=None, carry=None,
-          po_lines=None):
+          po_lines=None, wo_materials=None, wo_operations=None):
     grids, as_at = read_extract(extract)
     prods, boms, routes, wcnames = read_products(products_path), read_boms(boms_path), read_routes(routes_path), read_work_centres()
+    wo_mats, wo_ops = read_wo_lines(wo_materials, wo_operations)       # 6 Dec: each works order's own (LO-13)
     today = day(as_at[:10]) or dt.date.today()
     checks = []
 
@@ -319,14 +361,20 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
     po_left = {k: [x[:] for x in v] for k, v in pos.items()}
     wo_left = {k: [x[:] for x in v] for k, v in wo_supply.items()}
     for w in wos:
-        comps = boms.get(w["code"], [])
+        # the product's BOM x the balance; when the product has none (a prototype on STDROUTE), the works order's own
+        # components and what each still needs (6 Dec, LO-13)
+        comps = [(c, link * w["bal"]) for c, link in boms.get(w["code"], [])]
+        w["bom_from"] = "product" if comps else ""
+        if not comps and wo_mats.get(w["wo"]):
+            comps, w["bom_from"] = list(wo_mats[w["wo"]]), "works order"
+            checks.append(["INFO", w["wo"], f"{w['code']}: no BOM of its own - the works order's own components used",
+                           "e.g. a prototype made on Sage X3's standard route"])
         w["lines"] = []
         if not comps:
             w["status"], w["mat_text"] = RED, "No BOM in X3"
             continue
         worst = GREEN
-        for comp, link in comps:
-            need = link * w["bal"]
+        for comp, need in comps:
             take = min(need, max(free.get(comp, 0), 0))
             free[comp] = free.get(comp, 0) - take
             short, cover, late = need - take, [], False
@@ -366,10 +414,18 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
     for w in wos:
         w["hours"] = defaultdict(float)
         rt = routes.get(w["code"], [])
-        w["has_route"] = bool(rt)
+        w["route_from"] = "product" if rt else ""
         for op, wc, desc, setup, run in rt:
             w["hours"][wc] += run * w["bal"] / 60 + (setup / 60 if w["done"] == 0 else 0)
             wcs_used.add(wc)
+        if not rt and wo_ops.get(w["wo"]):           # 6 Dec (LO-13): the works order's own operations, still to do
+            rt, w["route_from"] = wo_ops[w["wo"]], "works order"
+            for op, wc, desc, setup, run_left in rt:
+                w["hours"][wc] += run_left / 60 + setup / 60
+                wcs_used.add(wc)
+            checks.append(["INFO", w["wo"], f"{w['code']}: no route of its own - the works order's own operations used",
+                           "e.g. a prototype made on Sage X3's standard route"])
+        w["has_route"] = bool(rt)
         w["families"] = sorted({family(wc) for wc in w["hours"] if family(wc)})
         if not rt:
             checks.append(["WARN", w["wo"], f"{w['code']}: no route in X3", "no work-centre hours for this works order"])
@@ -421,9 +477,9 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
 
     # exploded BOMs, all levels
     costs = read_costs(costs_path) if costs_path else None
-    def explode(code, qty, level, seen):
+    def explode(code, qty, level, seen, comps=None):
         out = []
-        for comp, link in boms.get(code, []):
+        for comp, link in (boms.get(code, []) if comps is None else comps):
             need = link * qty
             out.append(dict(level=level, comp=comp, des=prods.get(comp, {}).get("des", ""), link=link, need=need,
                             stock=stock.get(comp, 0), on_po=on_po.get(comp, 0),
@@ -437,7 +493,10 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
                 out += explode(comp, need, level + 1, seen | {comp})
         return out
     for w in wos:
-        w["explode"] = explode(w["code"], w["bal"], 1, {w["code"]})
+        own = None                                  # 6 Dec (LO-13): a works order using its own components shows them
+        if w.get("bom_from") == "works order" and w["bal"]:
+            own = [(c, need / w["bal"]) for c, need in wo_mats.get(w["wo"], [])]
+        w["explode"] = explode(w["code"], w["bal"], 1, {w["code"]}, own)
 
     # PO Suggestions (26 Nov): what Purchasing should order, by when, from whom last time - read-only. The supplier,
     # price and lead time come from X3's PO lines, open and closed (po_lines: the pull's file), else the open ones.
@@ -557,7 +616,9 @@ def write_xlsx_plain(path, meta, wos, wc_cols, wcnames, load, sug, checks, compa
               ["Material status", "BOM x balance. Stock is shared out by due date; shortages covered by POs, then works orders. "
                                   "GREEN in stock; AMBER covered on time, or a call-off material (sheet, powder, packing, pallets, wire, carriage) "
                                   "still to call off; RED short with nothing due in time, or no BOM. The call-off list is provisional (LO-01)."],
-              ["Work-centre hours", "Route run time x balance, plus set-up if nothing is made yet. Column = X3 work centre (Access dept)."],
+              ["Work-centre hours", "Route run time x balance, plus set-up if nothing is made yet. Column = X3 work centre (Access dept). "
+                                    "A works order whose part has no route or BOM of its own (e.g. a prototype on X3's standard route) "
+                                    "uses the works order's own operations and components (6 Dec)."],
               ["Work-centre load", "Those hours by week of the works order's due date; overdue counts in this week."],
               ["WO Suggestions", "Sales-order lines for made parts not covered by stock or works orders. Live order date = the line's ship date in Sage X3 (due date less 14 days, marked estimated, when X3 has none)."],
               ["Exploded BOMs", "Every level, with stock, on PO (next due), on WO, make / buy, has BOM / route, department, and material cost (X3 standard cost x required). Click a part code on Live Orders to jump to its works order here."],
@@ -699,7 +760,7 @@ tr.x td{background:var(--bg);white-space:normal}tr.main{cursor:pointer}.muted{co
 <div class="sub">as at __ASAT__ · worked out from works orders, sales orders, stock, POs, BOMs and routes</div></div></header>
 <main class="w"><div class="tiles" id="tiles"></div>
 <div class="tabs" id="tabs"></div><div id="view"></div>
-<p class="muted">Material status: stock shared out by due date; shortages covered by POs, then works orders. GREEN in stock · AMBER covered on time · RED short / late / no BOM. Hours = route × balance (+ set-up if nothing made). Click a works order for its exploded BOM.</p>
+<p class="muted">Material status: stock shared out by due date; shortages covered by POs, then works orders. GREEN in stock · AMBER covered on time · RED short / late / no BOM. Hours = route × balance (+ set-up if nothing made); a works order whose part has no route or BOM of its own (e.g. a prototype) uses its own operations and components. Click a works order for its exploded BOM.</p>
 </main><script>
 const D=__DATA__;const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dd=s=>s&&/^\d{4}-/.test(s)?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(2,4):esc(s);const m=D.meta;
