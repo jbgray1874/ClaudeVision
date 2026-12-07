@@ -94,6 +94,7 @@ open item is listed here until it's done; tick it off in the running log when it
     - **Stock date: 01/12/2026 in the file** (reply to James's status table, 7 Dec): SMR Posted Date 20261201, `--stock-date 20261201`. Go-live's date (20261231 in section 6.9, or 01/01/2027 by the same pattern) to confirm.
     - Still open: made-product cost, the 205 PHANT lots, and FGSL until Marc has made the change.
     - **Draft SMR built 7 Dec 11:00** (log): 8,135 lots, £4.53m, dated 20261201, on Jim's locations. **FGSL is 2,545 of those lots, £2.75m (61%)**, so Marc's FGSL change decides most of the load. Not sent.
+    - **11:10, James: "we don't want to hold anything back".** Rebuilt with `--stock-all`: **all 8,363 lots, £4,614,648.59**. The 205 PHANT lots go on their S copies; 146 products must be loaded first (128 S copies, 18 SDI Mig lacks), cut into their own ZSDIITM / YITC files. Email to Marc and Jim (cc Ethan) drafted with the four asks.
   - **A Sage X3 user for Ellis Gee (PM):** asked of Jim, 7 Dec.
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
@@ -8722,6 +8723,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - With FIF on FGSL and RAWML, £3.99m (88%) loads at Access's lot cost. Only FGML's £0.54m depends on the made-product cost question.
   - 432 lines (276 products) carry a zero cost: Access has none for them.
   - **Not sent.** It waits on FGSL (Marc / Jim), FGML's valuation, and the PHANT lots (held back and listed meanwhile).
+- **11:10, James: "we don't want to hold anything back."** So the stock file now holds every lot (`run_transactions.py --stock-all`, new):
+  - **8,363 lots, £4,614,648.59, all dated 20261201** (the whole extract). The other five files again byte-identical to 3 Dec.
+  - **PHANT lots go on their S copies:** X3 holds no stock on a PHANT, so its 205 lots (128 products, £40,329) are put on the S copy `rebuild/products.py` made for it (FGML, costed as its PHANT; every one of the 128 has one). Listed on "Moved to S copy".
+  - **Lots whose product isn't in SDI Mig stay in, listed on "Load first":** 228 lots on **146 products: the 128 S copies, and 18 products SDI Mig lacks** (23 lots, £45,555; 14 FGSL, 4 RAWML). Their product and cost lines are cut from this run's build into `ZSDIITM_load_first_before_stock.txt` (146) and `YITC_load_first_before_stock.txt` (146; 6 at zero cost).
+  - **By category:** FGSL 2,563 lots £2.79m (60.5%); RAWML 4,139 £1.24m (27.0%); FGML 1,661 £0.58m (12.6%, S copies included).
+  - **What SDI Mig needs before it loads (email to Marc and Jim, cc Ethan, drafted):** FGSL stock-managed + FIF; the 146 products and costs; FGML's valuation method (FGML and the S copies, £0.58m); that a FIF line takes the SMR price as its cost (87% of the value). Also: TUNN / WH02 locations if wanted, BARD, and go-live's stock date.
+  - The files: `SDI_Mig_opening_stock_2Dec1851_stock_date_20261201.zip` (scratchpad, private: SMR xlsx + txt, the two load-first files, run summary). Sent to James to attach.
 - **Two fixes in the files' Notes sheet** (`populate_guides.py`, `run_transactions.py`):
   - it said "Data exported 21 October 2026" whatever the extract; it now gives the extract's as-at (2 Dec 18:51);
   - its counts were written before the SDI Mig check held rows back, so the SMR said 8,363 in the load and 0 held. They now follow the hold-backs (8,135 in, 228 held, £4.53m). The data rows themselves were always right.

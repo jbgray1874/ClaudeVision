@@ -174,9 +174,48 @@ def x3_lists(folder):
     return out
 
 
-def x3_check(path, sheet, first, lists, label, hold_phant):
+_PROD_CATS = {}
+
+
+def prod_cats(run):
+    """This run's own product build, code -> category (when the target's list has no categories)."""
+    if run not in _PROD_CATS:
+        _PROD_CATS[run] = {r[1]: r[0] for r in data_rows(run / "out" / "ZSDIITM_products_MAPPED.xlsx",
+                                                         "Data with Headings", 4)}
+    return _PROD_CATS[run]
+
+
+def stock_on_s_copies(path, sheet, first, s_map, is_phant):
+    """7 Dec (James: "we don't want to hold anything back"): X3 holds no stock on a PHANT, so a PHANT's lots go on its
+    S copy - rebuild/products.py makes one (FGML, costed as its PHANT) for every PHANT that is stocked, bought or sold.
+    Product (column H) and description (column E, the product key) become the S code; the lot, location, quantity and
+    cost stay. Each move is listed on a "Moved to S copy" sheet. Returns (lots, GBP)."""
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    moved = []
+    for row in ws.iter_rows(min_row=first):
+        p = str(row[7].value or "").strip()
+        if row[0].value is None or p not in s_map or not is_phant(p):
+            continue
+        row[7].value = s_map[p]
+        if str(row[4].value or "").strip() == p:
+            row[4].value = s_map[p]
+        moved.append([p, s_map[p], row[15].value, row[17].value, row[11].value, row[12].value])
+    if moved:
+        ms = wb.create_sheet("Moved to S copy")
+        ms.append(["PHANT product", "S copy (loaded with the stock)", "Supplier lot", "Location", "Quantity",
+                   "Unit price"])
+        for m in moved:
+            ms.append(m)
+        wb.save(path)
+    return len(moved), round(sum(float(m[4] or 0) * float(m[5] or 0) for m in moved), 2)
+
+
+def x3_check(path, sheet, first, lists, label, hold_phant, keep_all=False):
     """Hold back, in place, every row the target X3 can't take for want of master data, and renumber what's left of each
-    order from 1000 (orders start at line 1000 - populate_guides.py). Returns {reason: (rows, GBP)}."""
+    order from 1000 (orders start at line 1000 - populate_guides.py). Returns {reason: (rows, GBP)}.
+    keep_all (opening stock, 7 Dec: nothing held back): those rows stay in the file and are listed on a "Load first"
+    sheet - the products the target must hold before the stock is loaded."""
     stem = next((k for k in X3_CHECK if path.name.startswith(k + "_")), None)
     if not stem or not lists:
         return {}
@@ -197,7 +236,11 @@ def x3_check(path, sheet, first, lists, label, hold_phant):
             why = f"product is not in {label} (Acuity: master data is a separate December exercise)"
         elif hold_phant and prods is not None and pcol is not None and prods.get(s(r[pcol])) == "PHANT":
             why = f"product is PHANT in {label}: X3 takes no stock, sales, purchase or works-order lines on a PHANT"
-        if why:
+        if why and keep_all:
+            keep.append(r)
+            order.append(n)
+            held.append(r + [why])
+        elif why:
             held.append(r + [why])
             c, v = got.get(why, (0, 0.0))
             amt = r[7] if stem in ("YA004BICY", "YA004BISY") else 0     # GBP Amount (column H), for the ledger walk
@@ -211,6 +254,13 @@ def x3_check(path, sheet, first, lists, label, hold_phant):
             order.append(n)
     if not held:
         return {}
+    if keep_all:
+        lf = wb.create_sheet("Load first")
+        lf.append([f"These lines are IN the file. Their product isn't in {label} yet: load it first, or the line fails."])
+        for r in held:
+            lf.append(r)
+        wb.save(path)
+        return {f"in the file, to load first - {k}": v for k, v in got.items()}
     if lcol is not None:                             # each order's remaining lines: 1000, 2000 ...
         seq, last = 0, object()
         for r, o in zip(keep, order):
@@ -432,6 +482,10 @@ def main():
     ap.add_argument("--routes", default="", help="default: <run>/out/ZSDIROU2_routes_MAPPED.xlsx (this run's build)")
     ap.add_argument("--bins", default="", help="bins_and_delivery.sql output; default <run>/ref/bins_and_delivery.txt")
     ap.add_argument("--previous", default="", help="the set to compare with (default: <run>/ref/previous if there)")
+    ap.add_argument("--stock-all", action="store_true",
+                    help="hold no opening stock back (James, 7 Dec): PHANT lots go on their S copies (<run>/out/"
+                         "phant_s_codes.csv) and lots whose product the target doesn't hold yet stay in the file, listed "
+                         "on 'Load first' - the products to load before the stock")
     ap.add_argument("--hold-phant", action="store_true",
                     help="hold back lines on PHANT products (off: James, 5 Nov - Ethan's fixes only)")
     ap.add_argument("--x3-lists", default="", help="the target X3's own products / customers / suppliers (.json or .csv "
@@ -578,10 +632,20 @@ def main():
         src = work / rel
         dst = out / src.name
         shutil.copy(src, dst)
-        h, d = x3_rules(dst, sheet, first, cats, a.required_date, a.order_floor, a.order_to)
+        stock_all = a.stock_all and "YA004SMR" in rel
+        if stock_all:
+            s_file = run / "out" / "phant_s_codes.csv"
+            s_map = ({r["PHANT product"]: r["S copy"] for r in csv.DictReader(open(s_file, encoding="utf-8-sig"))}
+                     if s_file.exists() else {})
+            tp = lists.get("products") if lists else None
+            cat_of = (lambda c: tp.get(c)) if isinstance(tp, dict) else (lambda c: cats.get(c) or prod_cats(run).get(c))
+            n_s, v_s = stock_on_s_copies(dst, sheet, first, s_map, lambda c: cat_of(c) == "PHANT")
+            applied.append(f"- {dst.name}: {n_s:,} PHANT lots (GBP {v_s:,.2f}) put on their S copies "
+                           f"({len(s_map):,} S copies in {s_file.name}); nothing held back (--stock-all)")
+        h, d = x3_rules(dst, sheet, first, {} if stock_all else cats, a.required_date, a.order_floor, a.order_to)
         if h or d:
             applied.append(f"- {dst.name}: {h:,} lines held back on PHANT products; {d:,} past dates set to {a.required_date}")
-        for why, (c, v) in x3_check(dst, sheet, first, lists, a.target, a.hold_phant).items():
+        for why, (c, v) in x3_check(dst, sheet, first, lists, a.target, a.hold_phant, keep_all=stock_all).items():
             checked.append(f"- {dst.name}: {c:,} held back - {why}" + (f" (GBP {v:,.2f})" if v else ""))
         txt, n, _ = write_load(dst, sheet, first)
         wb = load_workbook(dst, read_only=True)
