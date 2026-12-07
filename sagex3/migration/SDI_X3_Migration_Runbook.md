@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 18:40)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 19:10)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -8884,3 +8884,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Suggestions: UK suppliers on Access POs costed to any works order are sent as `meta.subcon_suggested`; the UK suppliers tab has a **Suggested** column ("★ Access: POs on n works orders"), lists them even with no sales in the period, and says how to filter to them. Suggestions only - nothing counts as Sub-con UK until ticked (James Ryan's call; James Gray can tick them too, it records his name).
   - Guide steps 10 and 11 updated. Tested on made-up data (test vs live cut-off, the tab). To the server: PC pull + robocopy.
 - **19:05 – James Ryan's email SENT** (board pack PDF; 2025 and 2026 from Access; sub-con on works orders; ★ suggestions; asks by Fri 11 Dec). Server up to date (robocopy done, board pack buttons seen). Nothing left to build for James Ryan or Dave - waiting on them (see 0a).
+- **19:10 – James: "Are we still updating .md file? For the generation of the zip files, did we take into account all our rules?"** Yes: 64 runbook commits today. The rules question is being answered by a read-only audit of the three zips (stock - sent; consolidated - ready; PHANT S codes) against sections 1, 1a–1e, 4, 5, 6, 7, 9, 11 and the 2–7 Dec decisions, rule by rule with evidence from the files. Result to be logged here.
