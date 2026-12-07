@@ -2,143 +2,178 @@
 screenshots built in. They're taken on a test copy with made-up parts, suppliers, customers and orders - no real data.
 The page's 📖 User guide button opens it (/api/live-orders/search/guide); it also works as an email attachment.
 
-    python make_x3_search_guide.py <folder with 1_parts.png .. 5_sos.png> <out.html>
+7 Dec (James: "a detailed user guide ... screenshots and walk through for Sage X3 search for Selina, Sue and Dave"):
+rewritten on today's screen - new pictures (Invoiced and Loaded by on sales orders, made / bought from the category,
+prototype parts), a "which part is for you" section, and a Customer Services walk-through.
+
+    python make_x3_search_guide.py <folder with s1_parts.png .. s8_order.png> <out.html>
 """
-import base64
-import datetime as dt
-import html
 import sys
 from pathlib import Path
 
+from guide_common import fig, page
+
 D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-img = lambda n: "data:image/png;base64," + base64.b64encode((D / n).read_bytes()).decode()
-fig = lambda n, cap, alt: (f'<figure><img src="{img(n)}" alt="{html.escape(alt)}"><figcaption>{cap}</figcaption>'
-                           "</figure>")
-TODAY = dt.date.today().strftime("%-d %B %Y")
+F = lambda n, cap, alt: fig(D, n, cap, alt)
+URL = "http://10.0.0.5:8071"
 
-page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>SDI Sage X3 Search - how to use it</title>
-<style>
-:root{{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#5f6460;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
-  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7}}
-@media (prefers-color-scheme:dark){{:root:not([data-theme="light"]){{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;
-  --card:#1c1d1c;--soft:#222322;--g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12}}}}
-:root[data-theme="dark"]{{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
-  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12}}
-*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 'Segoe UI','Helvetica Neue',Arial,sans-serif}}
-header{{background:linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}}
-.w{{max-width:1040px;margin:0 auto;padding:0 16px}}header .w{{padding-top:24px;padding-bottom:20px}}
-.brand{{color:var(--y);font-weight:800;font-size:12px}}h1{{margin:4px 0 6px;font-size:28px;letter-spacing:-.3px}}
-.sub{{color:#d2d4d0;margin:0}}main.w{{padding-top:22px;padding-bottom:40px}}
-.card{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}}
-h2{{font-size:18px;margin:0 0 6px;display:flex;align-items:center;gap:10px}}
-.n{{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--y);font-weight:800;font-size:14px}}
-.where{{background:var(--soft);border-left:4px solid var(--y);padding:8px 12px;border-radius:6px;margin:8px 0}}
-figure{{margin:12px 0 4px}}figure img{{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;display:block}}
-figcaption{{color:var(--muted);font-size:13px;margin-top:6px}}ul,ol{{margin:6px 0 0 20px;padding:0}}li{{margin:3px 0}}
-table{{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}}th,td{{border-top:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}}
-th{{background:var(--ink);color:#fff;font-weight:600}}.tw{{overflow-x:auto}}
-.state{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}}
-.state div{{border:1px solid var(--line);border-radius:10px;padding:10px 12px}}.state .t{{display:block;font-weight:700}}
-.ok{{border-top:4px solid var(--g)!important}}.next{{border-top:4px solid var(--a)!important}}.later{{border-top:4px solid var(--muted)!important}}
-@media (max-width:700px){{.state{{grid-template-columns:1fr}}}}
-.muted{{color:var(--muted)}}code{{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:13px;white-space:nowrap}}
-footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
-@page{{size:A4;margin:12mm}}
-@media print{{body{{background:#fff;font-size:12.5px}}.card{{break-inside:avoid;border:0;padding:0 0 10px}}figure{{break-inside:avoid}}header{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
-</style></head><body>
-<header><div class="w"><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Sage X3 Search: how to use it</h1>
-<p class="sub">Search parts, purchase orders and sales orders column by column, and explore any part's BOM and route through every level - from Sage X3. A step-by-step guide. {TODAY}.</p></div></header>
-<main class="w">
-
+body = f"""
 <section class="card"><h2>Where it stands</h2>
-<div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen on <b>We are SDI</b>, the Sage X3 test system: parts list, BOM and route explorer, purchase order and sales order lists, Excel (CSV).</div>
-<div class="next"><span class="t">To agree</span>Anything you miss from Access's part, PO and SO lists - tell James and it can be added. <b>Material cost</b> isn't shown yet: Sage X3's standard costs aren't in the data we read.</div>
+<div class="state"><div class="ok"><span class="t">Ready to use now</span>The whole screen on <b>We are SDI</b>, the Sage X3
+test system: parts, BOMs and routes, purchase orders and sales orders.</div>
+<div class="next"><span class="t">Your feedback</span>Anything you search for in Access that you can't find here: tell James
+Gray, with an example.</div>
 <div class="later"><span class="t">From go-live (4 January)</span>The same screen on live Sage X3.</div></div>
-<p style="margin:10px 0 0" class="muted">The screen reads Sage X3 and never changes it. The pictures in this guide are from a test copy with made-up parts and orders.</p></section>
+<p class="muted" style="margin:10px 0 0">It only reads Sage X3; nothing here changes it. The pictures are from a test copy
+with made-up parts, customers and orders.</p></section>
 
 <section class="card"><h2>At a glance</h2>
-<p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>SDI Sage X3 Search</b> (in the menu, under Prototype Orders).</p>
-<ul><li><b>Parts list</b> - every part with its descriptions, drawing, stock, what's due in and what's needed, like Access's Stock - Part List.</li>
-<li><b>BOM &amp; route explorer</b> - any part's bill of materials through every level, where it's used, its route and its open orders. Sage X3 shows one level at a time; this shows them all.</li>
-<li><b>Purchase orders</b> and <b>Sales orders</b> - every order line, searchable the same way.</li>
-<li>Type in the box under <b>any heading</b> to search that column - as many columns at once as you like.</li>
-<li><b>⬇ Excel (CSV)</b> downloads what you've filtered; <b>📖 User guide</b> (this page) and <b>🏗 Architecture</b> are on the screen.</li></ul></section>
+<div class="where">Open <a href="{URL}">{URL}</a> and choose <b>SDI Sage X3 Search</b> in the menu.</div><ul>
+<li><b>Parts list:</b> every part with its descriptions, drawing, stock, what's due in and what's needed, like Access's
+Stock - Part List.</li>
+<li><b>BOM &amp; route explorer:</b> any part's bill of materials through every level, where it's used, its route and its
+open orders. Sage X3 shows one level at a time; this shows them all.</li>
+<li><b>Purchase orders</b> and <b>Sales orders:</b> every order line, searchable the same way.</li>
+<li>Type in the box under <b>any heading</b> to search that column, as many columns at once as you like.</li>
+<li><b>⬇ Excel (CSV)</b> downloads what you've filtered.</li></ul></section>
 
-<section class="card"><h2><span class="n">1</span>Open it</h2>
-<ol><li>Open <b>SDI Sage X3 Search</b> from the menu.</li>
-<li>Choose <b>We are SDI (UAT)</b> at the top (SDI Mig is the migration test copy).</li>
-<li>The line under the title says which day's Sage X3 data it's showing, and how many parts, BOMs and routes it has.</li></ol>
-<div class="where">There's no Regenerate on this screen: it uses the data Live Orders reads from Sage X3 - products, BOMs and routes every morning at 05:30, and orders and stock whenever someone presses ↻ Regenerate on Live Orders. For the very latest, Regenerate on Live Orders, then press <b>⟳ Refresh</b> here.</div>
-<p>The bar under the title jumps to each part of the page: <b>Parts list</b>, <b>BOM &amp; route explorer</b>, <b>Purchase orders</b>, <b>Sales orders</b>.</p></section>
+<section class="card"><h2>Which part is for you</h2><div class="tw"><table>
+<tr><th style="width:30%">If you want to…</th><th>Go to</th></tr>
+<tr><td><b>Customer Services</b> (Selina, Sue): find an order, see what's outstanding, delivered and invoiced, and who
+loaded it</td><td>Steps 6 to 8: the sales order list</td></tr>
+<tr><td><b>Production and estimating</b> (Dave): find a part, see its BOM through every level, its route, where it's used
+and its works orders</td><td>Steps 2 to 4: the parts list and the explorer</td></tr>
+<tr><td>Find a prototype part</td><td>Step 3: type PROT in the Part box</td></tr>
+<tr><td>Check what's on order from a supplier, or for a material</td><td>Step 5: the purchase order list</td></tr>
+<tr><td>Take a list into Excel</td><td>Step 9</td></tr></table></div></section>
 
-<section class="card"><h2><span class="n">2</span>Search the parts list</h2>
-<p>Type in the box under a heading to search that column. Fill in more boxes to narrow it further - each one has to match.</p>
-<div class="tw"><table><tr><th>Type</th><th>Finds</th></tr>
-<tr><td><code>1000</code></td><td>Anything containing 1000 (capitals don't matter). Two words, e.g. <code>bracket zinc</code>, finds rows containing both.</td></tr>
+<section class="card"><h2><span class="n">1</span>Open it</h2><ol>
+<li>Open <b>SDI Sage X3 Search</b> from the menu.</li>
+<li>Choose <b>We are SDI (UAT)</b> at the top. SDI Mig is the migration test copy.</li>
+<li>The line under the title says which day's Sage X3 data it's showing, and how many parts, BOMs and routes it has.</li>
+<li>The bar under the title jumps to each part of the page: Parts list, BOM &amp; route explorer, Purchase orders, Sales
+orders.</li></ol>
+<p class="muted" style="margin:6px 0 0">There's no Regenerate on this screen: it uses the data Live Orders reads from Sage
+X3. Products, BOMs and routes are read every morning at 05:30, and orders and stock whenever someone presses ↻ Regenerate
+on Live Orders. For the very latest, Regenerate on Live Orders, then press ⟳ Refresh here.</p></section>
+
+<section class="card"><h2><span class="n">2</span>Search the parts list</h2><ol>
+<li>Type in the box under a heading to search that column.</li>
+<li>Fill in more boxes to narrow it further: each one has to match.</li>
+<li>Click a heading to sort by it; click again to reverse.</li>
+<li><b>Clear filters</b> empties every box. The count on the right says how many rows match. Up to 400 show at once: narrow
+it, or download them all (step 9).</li></ol>
+<h3>What to type</h3><div class="tw"><table><tr><th style="width:30%">Type</th><th>Finds</th></tr>
+<tr><td><code>1000</code></td><td>Anything containing 1000 (capitals don't matter). Two words, e.g. <code>bracket zinc</code>,
+finds rows containing both.</td></tr>
 <tr><td><code>=MOCK-1000-00-GA</code></td><td>Exactly that, and nothing longer.</td></tr>
 <tr><td><code>!RAW</code></td><td>Everything <b>not</b> containing RAW.</td></tr>
-<tr><td><code>&gt;0</code> <code>&lt;10</code> <code>&gt;=5</code> <code>=0</code> <code>!=0</code></td><td>In number columns (stock, quantities): more than, less than, at least, equal to, not equal to.</td></tr>
+<tr><td><code>&gt;0</code> <code>&lt;10</code> <code>&gt;=5</code> <code>=0</code> <code>!=0</code></td><td>In number columns (stock,
+quantities): more than, less than, at least, equal to, not equal to.</td></tr>
 <tr><td><code>12/26</code></td><td>In date columns: dates containing 12/26 (December 2026). Dates are dd/mm/yy.</td></tr></table></div>
-<ul><li><b>Click a heading</b> to sort by it; click again to reverse.</li>
-<li><b>Clear filters</b> empties every box. The count on the right says how many rows match (up to 400 show at once - narrow it, or download them all).</li>
-<li><b>Click a part</b> to explore its BOM and route (step 3).</li></ul>
-{fig("1_parts.png", "Parts containing 10 that are needed for sales (Needed for sales &gt;0): 92 of 293 parts.", "The parts list with two column filters")}
-<p class="muted">The columns: Part, Description 1-3, Category, Drawing, Rev (the revision on its open orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical, Free, Due in on POs, Needed for sales, Needed for works orders, Due in on works orders, BOM, Route (Y when it has one) and Status.</p></section>
+{F("s1_parts.png", "Parts containing 10 that are needed for sales (Needed for sales &gt;0).", "The parts list with two column filters")}
+<p class="muted" style="margin:6px 0 0">The columns: Part, Description 1-3, Category, Drawing, Rev (the revision on its open
+orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical,
+Free, Due in on POs, Needed for sales, Needed for works orders, Due in on works orders, BOM, Route (Y when it has one) and
+Status. A wide list has a scroll bar above it as well as below.</p></section>
 
-<section class="card"><h2><span class="n">3</span>Explore a part's BOM and route</h2>
-<ol><li>Click a part anywhere on the page - or type its code in the explorer box and press <b>Explore</b> (or Enter).</li>
-<li>At the top: its details, drawing and revision, how many BOM levels and route operations it has, and its stock and order totals.</li>
-<li><b>Bill of materials - every level</b>: each component with its level number (indented under its parent), the quantity per parent (<b>Qty per</b>), the quantity for <b>one of the part you're exploring</b>, whether it has its own BOM and route, and its free stock, what's on purchase orders and what's on works orders.</li>
-<li><b>Show BOM levels</b> limits the tree to the first 1, 2 or 3 levels.</li>
-<li>Click a component to explore it in turn. <b>← Back</b> returns to the part before.</li></ol>
-{fig("2_explore.png", "A finished part explored: 2 levels, 11 BOM lines. The sub-assemblies (level 1) have their own BOM and route; their materials show at level 2.", "The BOM explorer")}
-<p class="muted">If the code isn't found, it suggests parts whose codes contain what you typed. A part that turns up inside its own BOM is marked and not followed further.</p></section>
+<section class="card"><h2><span class="n">3</span>Find prototype parts</h2>
+<p style="margin:0">A prototype part's code starts with <b>PROT</b> (agreed 4 December). Type <code>PROT</code> in the
+<b>Part</b> box to list them all, with their stock and what's needed for sales.</p>
+{F("s2_proto.png", "PROT in the Part box: a prototype counter unit (made in-house, 2 needed for sales) and its prototype materials.", "Prototype parts")}</section>
 
-<section class="card"><h2><span class="n">4</span>Its route, where it's used and its open orders</h2>
-<p>Under the BOM:</p>
-<ul><li><b>Route</b> - each operation with its work centre, description, set-up and run time, run type and base quantity, as Sage X3 holds them (times in Sage X3's units).</li>
-<li><b>Where it's used</b> - every part whose BOM has it, and how many.</li>
-<li><b>Open works orders</b> - quantity, done, left, dates, revision and the sales order it's made for.</li>
-<li><b>Open sales order lines</b> and <b>open purchase order lines</b> for the part. Click an order number to see all that order's lines in the lists below.</li></ul>
-{fig("3_route.png", "The route (3 operations), where it's used, its 4 open works orders and its 5 open sales order lines.", "Route, where used and open orders")}</section>
+<section class="card"><h2><span class="n">4</span>Explore a part: its BOM, route, where it's used and its orders</h2><ol>
+<li>Click a part anywhere on the page, or type its code in the explorer box and press <b>Explore</b> (or Enter).</li>
+<li>At the top: its details, drawing and revision, how many BOM levels and route operations it has, and its stock and
+order totals.</li>
+<li><b>Bill of materials, every level:</b> each component with its level number (indented under its parent), the quantity
+per parent (Qty per) and per one of the part you're exploring, whether it has its own BOM and route, and its free stock,
+what's on purchase order and on works order.</li>
+<li><b>Show BOM levels</b> limits it to the first 1, 2 or 3 levels.</li>
+<li>Click a component to explore it in turn; <b>← Back</b> returns to the part before.</li></ol>
+{F("s3_explore.png", "A finished part explored: 2 levels, 11 BOM lines. The two sub-assemblies (level 1) have their own BOM and route; their materials show at level 2.", "The BOM explorer")}
+<p style="margin:10px 0 0">Under the BOM:</p><ul>
+<li><b>Route:</b> each operation with its work centre, description, set-up and run time, run type and base quantity, as
+Sage X3 holds them (times in Sage X3's units).</li>
+<li><b>Where it's used:</b> every part whose BOM has it, and how many.</li>
+<li><b>Open works orders:</b> quantity, done, left, dates, revision and the sales order it's made for.</li>
+<li><b>Open sales order lines</b> and <b>open purchase order lines</b> for the part. Click an order number to see all that
+order's lines in the lists below.</li></ul>
+{F("s4_route.png", "The route (3 operations); where it's used (nowhere: it's a finished part); its 4 open works orders, each with the sales order it's made for; and its 4 open sales order lines.", "Route, where used and open orders")}
+<p class="muted" style="margin:6px 0 0">If the code isn't found, it suggests parts whose codes contain what you typed. A part
+that turns up inside its own BOM is marked and not followed further.</p></section>
 
-<section class="card"><h2><span class="n">5</span>Look up purchase orders</h2>
-<p>Every purchase order line in the Sage X3 data. Type a PO number, supplier, part, project or date in the boxes - the same rules as the parts list.</p>
-<ul><li><b>open lines only</b> is ticked to start with; untick it to see received and closed lines too.</li>
-<li>Click a <b>PO number</b> to see all its lines; click a <b>part</b> to explore it.</li></ul>
-{fig("4_pos.png", "All purchase order lines (open lines only unticked) for parts containing RAW.", "The purchase order list")}
-<p class="muted">The columns: PO, Line, Supplier, Order date, Part, Description, Ordered, Received, Left to receive, Unit, Expected, Price, Currency, Open, Line status and Project.</p></section>
+<section class="card"><h2><span class="n">5</span>Look up purchase orders</h2><ul>
+<li>Every purchase order line in the Sage X3 data. Type a PO number, supplier, part, project or date in the boxes, with the
+same rules as the parts list.</li>
+<li><b>open lines only</b> is ticked to start with; untick it to see received and closed lines too.</li>
+<li>Click a PO number to see all its lines; click a part to explore it.</li></ul>
+{F("s5_pos.png", "Every purchase order line (open lines only unticked) for materials containing RAW-01.", "The purchase order list")}
+<p class="muted" style="margin:6px 0 0">The columns: PO, Line, Supplier, Order date, Part, Description, Ordered, Received,
+Left to receive, Unit, Expected, Price, Currency, Open, Line status and Project.</p></section>
 
-<section class="card"><h2><span class="n">6</span>Look up sales orders</h2>
-<p>Every sales order line, searched the same way: an SO number, customer, customer's reference, part, revision, project or date.</p>
-{fig("5_sos.png", "Sales orders starting SOMOCK500: 7 open lines, with the required date, Sage X3's ship date, part and revision.", "The sales order list")}
-<p class="muted">The columns: SO, Line, Customer, Customer name, Customer ref, Order date, Required, Ship date, Part, Description, Rev, Ordered, Delivered, Outstanding, Invoiced (from the invoices pulled by Daily Sales' Build; blank until they have been pulled, and a credit note counts back), Unit, Price, Currency, Open, Line status, Project and Loaded by.</p></section>
+<section class="card"><h2><span class="n">6</span>Customer Services: find a customer's orders</h2><ol>
+<li>Go to <b>Sales orders</b> (the bar at the top jumps there).</li>
+<li>Type part of the customer's name in <b>Customer name</b>, or their account code in <b>Customer</b>.</li>
+<li>To see only what's still to deliver, type <code>&gt;0</code> under <b>Outstanding</b>.</li>
+<li>Each line shows <b>Ordered</b>, <b>Delivered</b>, <b>Outstanding</b> and <b>Invoiced</b> side by side, with the
+required date, Sage X3's ship date, the part and its revision.</li></ol>
+{F("s6_sos.png", "One customer's lines with something still outstanding: ordered, delivered, outstanding and invoiced on one line.", "Sales orders for one customer")}
+<ul><li>Scroll right, with the bar above or below the list, for the rest: <b>Unit</b>, <b>Price</b>, <b>Currency</b>,
+<b>Open</b>, <b>Line status</b>, <b>Project</b> and <b>Loaded by</b>, who entered the order in Sage X3.</li>
+<li><b>Invoiced</b> comes from the invoices Daily Sales reads. It's blank until they've been read, and a credit note counts
+back.</li></ul>
+{F("s7_sos_right.png", "The same lines scrolled right: invoiced, price, open, line status, project and who loaded each order.", "The rest of the sales order columns")}</section>
 
-<section class="card"><h2><span class="n">7</span>Take it to Excel</h2>
-<p><b>⬇ Excel (CSV)</b> on each list downloads the rows that match your filters (all of them, not just the 400 on screen), sorted as you see them. It opens in Excel.</p></section>
+<section class="card"><h2><span class="n">7</span>Customer Services: find an order from the customer's reference</h2><ol>
+<li>Type the customer's PO number, or part of it, in <b>Customer ref</b>. Or type our order number in <b>SO</b>.</li>
+<li>Click the order number: the list shows every line of that order.</li>
+<li>Untick <b>open lines only</b> to see lines already delivered in full as well.</li></ol>
+{F("s8_order.png", "Order SOMOCK5006, all three lines: one partly delivered and invoiced, one delivered and invoiced in full, one not delivered yet.", "All the lines of one order")}</section>
 
-<section class="card"><h2>Where the information comes from</h2>
-<div class="tw"><table><tr><th>On the screen</th><th>From Sage X3</th></tr>
+<section class="card"><h2><span class="n">8</span>Useful searches</h2><div class="tw"><table>
+<tr><th style="width:42%">To find…</th><th>Type</th></tr>
+<tr><td>Orders due this month</td><td><code>12/26</code> under <b>Required</b> (or Ship date)</td></tr>
+<tr><td>Delivered but not yet invoiced</td><td><code>&gt;0</code> under <b>Delivered</b> and <code>=0</code> under
+<b>Invoiced</b></td></tr>
+<tr><td>A part on every order</td><td>The part code under <b>Part</b>, with open lines only unticked</td></tr>
+<tr><td>Orders for a project</td><td>The project number under <b>Project</b></td></tr>
+<tr><td>Everything one person loaded</td><td>Their Sage X3 user code under <b>Loaded by</b></td></tr>
+<tr><td>Parts we're short of for sales</td><td><code>&gt;0</code> under <b>Needed for sales</b> and <code>=0</code> under
+<b>Free</b> (parts list)</td></tr>
+<tr><td>Bought-out parts</td><td><code>bought</code> under <b>Made / bought</b> (parts list)</td></tr></table></div></section>
+
+<section class="card"><h2><span class="n">9</span>Take it to Excel</h2>
+<p style="margin:0"><b>⬇ Excel (CSV)</b> on each list downloads the rows that match your filters (all of them, not just the
+400 on screen), sorted as you see them. It opens in Excel.</p></section>
+
+<section class="card"><h2>Where the information comes from</h2><div class="tw"><table>
+<tr><th style="width:42%">On the screen</th><th>From Sage X3</th></tr>
 <tr><td>Descriptions, category, unit, made / bought, status</td><td>The product</td></tr>
 <tr><td>Physical and free stock</td><td>Stock (free = status A, less what's allocated)</td></tr>
 <tr><td>Due in on POs; the purchase order list</td><td>Purchase order lines (what's left to receive on open lines)</td></tr>
 <tr><td>Needed for sales; the sales order list</td><td>Sales order lines (ordered less delivered, on open lines)</td></tr>
+<tr><td>Invoiced</td><td>Sales invoice lines, read by Daily Sales (a credit note counts back)</td></tr>
 <tr><td>Needed for works orders</td><td>Works order material lines (required less consumed, on open works orders)</td></tr>
-<tr><td>Due in on works orders</td><td>Works order product lines (what's left to make on open works orders; planned and suggested ones left out)</td></tr>
+<tr><td>Due in on works orders</td><td>Works order product lines (what's left to make on open works orders; planned and
+suggested ones left out)</td></tr>
 <tr><td>BOM, where used</td><td>Bills of materials (each part's first BOM code, as on Live Orders)</td></tr>
 <tr><td>Route</td><td>Routing operations</td></tr>
 <tr><td>Rev</td><td>The product version on the part's open sales and works orders</td></tr>
 <tr><td>Drawing</td><td>Worked out from the part code, as on Live Orders</td></tr></table></div>
-<p class="muted">Read-only: nothing here changes Sage X3, and Access isn't used. The 🏗 Architecture button shows how it fits together.</p></section>
+<p class="muted" style="margin:8px 0 0">Read-only: nothing here changes Sage X3, and Access isn't used. The 🏗 Architecture
+button shows how it fits together.</p></section>
 
-<section class="card"><h2>Good to know</h2>
-<ul><li>The numbers are Sage X3 <b>as at the date under the title</b>. If something looks out of date, Regenerate on Live Orders, then ⟳ Refresh here.</li>
-<li><b>Material cost</b> (on Access's part list) isn't shown yet: Sage X3's standard costs aren't in the data we read. Say if you need it.</li>
-<li>A part with stock or orders but no product record shows as <i>not in the product list</i>.</li>
-<li>Questions or something not right: James Gray.</li></ul></section>
-</main>
-<footer class="w">SDI Intelligence · SDI Sage X3 Search · made {TODAY} from a test copy with made-up data.</footer>
-</body></html>"""
-OUT.write_text(page, encoding="utf-8")
-print(f"{OUT}: {OUT.stat().st_size // 1024} KB")
+<section class="card"><h2>Good to know</h2><ul>
+<li>The numbers are Sage X3 as at the date under the title. If something looks out of date, Regenerate on Live Orders, then
+⟳ Refresh here.</li>
+<li>Material cost (on Access's part list) isn't shown yet: Sage X3's standard costs aren't in the data we read. Say if you
+need it.</li>
+<li>A part with stock or orders but no product record shows as not in the product list.</li>
+<li>Something not right, or something you can't find? Send James Gray a screenshot and a line about it.</li></ul></section>
+"""
+OUT.write_text(page("SDI Sage X3 Search - how to use it", "SDI Sage X3 Search: how to use it",
+                    "Search parts, explore any part's BOM and route through every level, and look up purchase and sales "
+                    "orders, from Sage X3. A step-by-step guide.", body, "SDI Sage X3 Search · how to use it"),
+               encoding="utf-8")
+print(OUT)

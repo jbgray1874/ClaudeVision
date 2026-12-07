@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 07:30)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 09:00)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -32,6 +32,8 @@ open item is listed here until it's done; tick it off in the running log when it
 - **Dave (6 Dec, 17:45; replaces the Part No. box email):** the Part No. box, the single-part stop fixed, the new step-by-step guide, three questions. Attach `Estimate_to_SageX3_how_to.pdf`.
 - **Send Rachael's, Simon's and Dave's after the PC pull and robocopy**, when the estimate fix and LO-13 are on the server.
 - ~~Sue and Lee~~ **sent by James, 6 Dec.**
+- ~~Rachael, Simon / James Ryan, Dave, James Ryan (Regional Revenue)~~ **sent by James, 7 Dec.** Waiting for their answers.
+- **Selina, Sue and Dave (7 Dec): SDI Sage X3 Search.** Attach the rewritten `SDI_Sage_X3_Search_how_to.pdf`.
 - Optional: a short reply to Marc closing off the revenue question.
 - In person: the new Daily Sales passcode to Selina (and Charlotte); the server was restarted at 16:00, so it's live. The Regional Revenue passcode to James Ryan.
 
@@ -8363,3 +8365,19 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - New: `Regional_Revenue_Sage_X3_walkthrough.pdf`, the board write-up (9 pages, with the 10 questions) followed by the step-by-step guide (9 pages, 11 screenshots).
   - The letter asks for answers by Wednesday 9 Dec, to finalise by Friday 11 Dec.
   - The figures stay test data until Sage X3 goes live on 4 January.
+
+### 7 Dec, 09:00 – Laptop releases checked; SDI Sage X3 Search guide rewritten for Selina, Sue and Dave
+
+- **Server check after the laptop release:** the Sage X3 installer preview on the server says "Nothing to do". Every Sage X3 screen, file and menu item on the server is current.
+- **How to check every laptop release from now on:**
+  - All 13 Sage X3 portal files are byte-identical between this branch (the server's `C:\SDI_X3\repo`) and `main-2026`.
+  - So the installer preview, run without `--apply`, is an exact read-only check of the live portal. It must say "Nothing to do".
+  - Routine: before `-Apply`, the "Has every Sage X3 change" check must say True; after the restart, the preview must say "Nothing to do".
+  - The laptop chat is asked not to edit those 13 files or the Sage X3 menu entries.
+- **The laptop's GitHub copy (jbgraysdi2026/ClaudeVision) can't be added to this session:** same repository name as jbgray1874/ClaudeVision, so both would check out into one folder.
+  - Instead, before a release, James runs a `git diff` on the laptop of those 13 files against jbgray1874 `main-2026`. It must print nothing.
+- **SDI Sage X3 Search guide rewritten** (`make_x3_search_guide.py`, now on `guide_common`), 9 pages:
+  - 8 new pictures on today's screen, from a test copy with made-up customers (Example Stores Ltd and so on), invoices, a credit note, and a three-line order.
+  - New: Invoiced and Loaded by; made / bought from the category; PROT parts; a "which part is for you" table; Customer Services' two walk-throughs (a customer's orders, and an order from the customer's PO); a useful-searches table.
+  - No column dragging on this screen (Live Orders only), so the guide doesn't mention it.
+  - It answers **CSQ-46** (Selina, 13 Nov: "search for and view all the orders loaded under a particular PO"), now marked Answered in the tracker.
