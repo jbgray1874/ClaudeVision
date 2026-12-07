@@ -362,10 +362,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": " 7 Dec: PHANT stock done as agreed (S codes, FGML). James: nothing held back. Works orders - question to Marc: 348 PHANT parts with open WOs (406 WOs) all have a BOM and route, so S codes (285 new) with copied BOM/route are possible, but 336 are components in other BOMs (double materials unless parent BOMs name the S code). SO lines (102, 52 orders, 43 already loaded without them) - for Ethan: by hand or as extra orders.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-02",
+   "jira_updated": "2026-12-07",
    "sdi_only": false
   },
   {
