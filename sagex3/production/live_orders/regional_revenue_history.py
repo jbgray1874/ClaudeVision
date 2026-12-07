@@ -6,6 +6,9 @@ the same rules as Sage X3's lines (tags, UK sub-con marks and accounting codes a
 
     python regional_revenue_history.py <results file> <out access_history.json> [--years 2025 2026] [--flag 2025=X]
 
+The results file is either SSMS "Results To File" of regional_revenue_history.sql (a grid per kind), or - the plain
+way - the one grid of regional_revenue_history_plain.sql saved with Save Results As > Text (Tab delimited).
+
 Which lines: the sales history view's [Year], and its [Period year] flag - 'C' for the latest year (as the Daily Sales
 report's Invoiced tab), and for an earlier year the one flag the view uses for it. If an earlier year has more than one
 flag the converter stops and lists them with their lines and totals; say which is the invoiced sales with --flag
@@ -39,11 +42,16 @@ def convert(path, years, flags=None):
     flags = dict(flags or {})
     if not Path(path).is_file():
         near = sorted(Path(path).parent.glob("*.rpt"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]
-        raise SystemExit(f"No results file at {path}. SSMS makes it first: open regional_revenue_history.sql on "
-                         "SDILive, Query > Results To > Results To File (tab delimited, as for the migration "
-                         f"extracts), Execute, and save as {path}."
+        raise SystemExit(f"No results file at {path}. SSMS makes it first: paste regional_revenue_history_plain.sql "
+                         "into SSMS, press F5, right-click the grid > Save Results As > Text (Tab delimited), and "
+                         f"save it as {path}."
                          + ("\nThe .rpt files in that folder: " + ", ".join(p.name for p in near) if near else ""))
-    grids, _ = read_grids(path)
+    grids, plain = read_grids(path)
+    for block in plain:                  # 7 Dec: the plain SQL's one grid (every row labelled), saved from SSMS's grid
+        for r in block:
+            lab = r[0].strip()
+            if lab in COLS and len(r) > 1:
+                grids.setdefault(lab, []).append(r[1:])
     missing = [g for g in ("LINES", "WOS", "POS", "SUPPLIERS") if g not in grids]
     if missing:
         raise SystemExit(f"{path}: no {', '.join(missing)} grid - run all of regional_revenue_history.sql, Results To "
