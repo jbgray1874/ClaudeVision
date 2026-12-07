@@ -41,6 +41,8 @@ TEMPLATES_ZIP = HERE.parent.parent / "Sage X3 Essentials Import Templates.zip"
 TRACK1 = ["YA004SOH", "YA004POH", "YA004SMR", "YA004BICX", "YA004BISX"]      # build_mapped_guides.py's guides
 LOC_TYPES = {"BARD", "GDSIN", "DESP", "EXT", "WH01", "TUNN", "WH02"}         # X3 location types (runbook 7); INT
 #   is left out on purpose: its type reads "TO BE DELETED" (Jim, 7 Dec), so its four locations get no stock
+STRAY_LOCATIONS = {("EXT", "BARD")}   # 7 Dec (Acuity): BARD is its own type; the EXT location BARD is a stray, to be
+#                                       deleted after RTZ - so no stock is ever mapped to it
 # the grids populate_guides reads, in its order, with the number of columns each view returns
 GRIDS = [("SOH", 20), ("POH", 15), ("SMR", 19), ("BICX", 23), ("BISX", 24)]
 CHAIN = ["map_bins.py", "build_mapped_guides.py", "populate_guides.py", "recode_ledgers_v7.py", "build_mfg.py",
@@ -320,7 +322,8 @@ def locations(path):
     for grid in sheets:
         for i in range(max((len(r) for r in grid), default=0) - 1):
             for t, c in ((i, i + 1), (i + 1, i)):
-                got = [[r[t].upper(), r[c]] for r in grid if len(r) > i + 1 and r[t].upper() in LOC_TYPES and r[c]]
+                got = [[r[t].upper(), r[c]] for r in grid if len(r) > i + 1 and r[t].upper() in LOC_TYPES and r[c]
+                       and (r[t].upper(), r[c].upper()) not in STRAY_LOCATIONS]
                 if len(got) > len(rows):
                     rows = got
     return rows

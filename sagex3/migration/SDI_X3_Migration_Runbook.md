@@ -91,13 +91,13 @@ open item is listed here until it's done; tick it off in the running log when it
     - Marc's 22 Oct list has BARD, GDSIN, DESP, EXT and WH01 (just A001). **TUNN and WH02 are new.** What's needed is every location code under each type, not just the types.
     - EXT's description reads "External Location (Delete BARD…" (cut off): is BARD going?
     - **7 Dec 10:45: the full listing came (`Locations.xlsx`, Sage X3's own export): good enough to build the stock file.** 2,475 locations, each with its type: the 22 Oct list again (BARD 2,310, GDSIN 144, DESP 8, WH01 A001) plus an EXT location called BARD (EXT now 8) and 4 INT (to delete, given no stock). **TUNN and WH02 have no locations in it.** Mapping in the 10:50 log.
-    - Left with Jim, not blocking: locations under TUNN / WH02 if stock should go there; and whether "Delete BARD" means the new EXT location BARD (most likely) or the BARD type, whose racking holds £1.14m of the mapped stock.
+    - Left with Jim, not blocking: locations under TUNN / WH02 if stock should go there. ~~Whether "Delete BARD" means the EXT location or the BARD type~~ **answered 7 Dec 11:30: BARD is its own type; all BARD stock is in the list; the stray EXT location BARD is deleted after RTZ.** No stock maps to it (checked), and the build now leaves it out.
     - **FGSL: Marc asked Jim (7 Dec)** whether to set FGSL to stock-managed (it is still "Not Managed") and its valuation from STD to FIF, as RAWML. Jim's decision; **James has followed up with the questions below.** Recommended: yes to both. With FIF, the bought-in stock (RAWML and FGSL) should load at Access's lot cost and match Access. Asked with it: that the change reaches the 451 FGSL products already loaded (not only the category), in SDI Mig and We are SDI; that a FIF line takes the SMR price as its cost; and which method FGML and PHANT use (if STD, made stock is valued at the YITC standard, not Access's lot cost).
     - **Stock date: 01/12/2026 in the file** (reply to James's status table, 7 Dec): SMR Posted Date 20261201, `--stock-date 20261201`. Go-live's date (20261231 in section 6.9, or 01/01/2027 by the same pattern) to confirm.
     - Still open: made-product cost, the 205 PHANT lots, and FGSL until Marc has made the change.
     - **Draft SMR built 7 Dec 11:00** (log): 8,135 lots, £4.53m, dated 20261201, on Jim's locations. **FGSL is 2,545 of those lots, £2.75m (61%)**, so Marc's FGSL change decides most of the load. Not sent.
     - **11:10, James: "we don't want to hold anything back".** Rebuilt with `--stock-all`: **all 8,363 lots, £4,614,648.59**. The 205 PHANT lots go on their S copies; 146 products must be loaded first (128 S copies, 18 SDI Mig lacks), cut into their own ZSDIITM / YITC files.
-    - **SENT to Marc and Jim (cc Ethan), 7 Dec ~11:20, with the zip.** Waiting on Acuity for: FGSL stock-managed + FIF (Marc to go ahead); load the 146 products and costs; FGML's valuation method; that a FIF line takes the SMR price as its cost; TUNN / WH02 locations if wanted; BARD; go-live's stock date. Then Ethan loads the stock.
+    - **SENT to Marc and Jim (cc Ethan), 7 Dec ~11:20, with the zip.** Waiting on Acuity for: FGSL stock-managed + FIF (Marc to go ahead); load the 146 products and costs; FGML's valuation method; that a FIF line takes the SMR price as its cost; TUNN / WH02 locations if wanted; ~~BARD~~ (answered 11:30); go-live's stock date. Then Ethan loads the stock.
   - **A Sage X3 user for Ellis Gee (PM):** asked of Jim, 7 Dec.
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
@@ -1016,6 +1016,9 @@ Access bin to X3 location (`scripts/map_bins.py`):
 - **7 Dec: Sage X3's own listing (`Locations.xlsx`, 2,475)** = this list + EXT location BARD + 4 INT (to delete, left
   out). TUNN and WH02 have no locations. On the 2 Dec cut-off: 4,092 of 8,363 lots (£2.93m of £4.61m) land in A001,
   £2.08m of it stock with no bin in Access (log, 7 Dec 10:50).
+- **7 Dec (Acuity): BARD is its own location type, not part of EXT.** All BARD stock is in the listing (the 2,310
+  racking locations). The stray EXT location "BARD" is deleted after RTZ: the build leaves it out
+  (`STRAY_LOCATIONS` in `run_transactions.py`), and no lot was ever mapped to it.
 
 ---
 
@@ -8709,7 +8712,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Of the A001 £2.93m, **£2.08m (2,480 lots) has no bin in Access at all** (warehouses OS £1.15m, 01 £0.71m, 03 £0.14m, 02 £0.06m, GI, TN). No location list changes that.
   - The other £0.85m is named work areas and people (P COAT, WELD, ASSY, S RACK, MEZZ, CONT, BDFL £161k), plus Access warehouse TN (bin 4, £53k; Tunnels?) and 02 (£65k; Warehouse 2?).
   - **For SDI Mig this is fine:** the stock loads, with A001 as the catch-all, listed lot by lot. **For go-live:** create locations under TUNN / WH02 (and say which Access warehouses or bins go there), or move / count the A001 stock into real locations after cut-over (the go-live issue in section 7).
-- **BARD:** the BARD type still has its 2,310 racking locations, and £1.14m of the stock maps to them. Jim's "Delete BARD" most likely means the new EXT location BARD; worth his yes, since if the type went, that stock would need a new home.
+- **BARD:** the BARD type still has its 2,310 racking locations, and £1.14m of the stock maps to them. Jim's "Delete BARD" most likely means the new EXT location BARD; worth his yes, since if the type went, that stock would need a new home. **Answered 11:30 (log): it is the stray EXT location.**
 - **So locations are no longer a blocker.** The stock file waits on the stock date, made-product cost, the PHANT lots and FGSL (Marc / Jim).
 
 ### 7 Dec, 11:00 – Stock date 01/12; Dave's engine on the server; a draft stock file from the 2 Dec cut-off
@@ -8735,6 +8738,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - The files: `SDI_Mig_opening_stock_2Dec1851_stock_date_20261201.zip` (scratchpad, private: SMR xlsx + txt, the two load-first files, run summary). Sent to James to attach.
 - **Server checked, 7 Dec ~11:15 (James's PC check, all True):** James Ryan's Regional Revenue (`regional_revenue.py`), Dave's dividing and typo check (`est_to_x3.py`) and Dave's Parts tab page (`est_x3_page.html`, by `push-to-server.ps1 -Apply`: 356 files considered, 1 differed). **All of James Ryan's and Dave's fixes are live.** Still to do for them: load the Access history (SSMS first) for James Ryan's 2026 comparison; Dave fixes DAVE6's three column-A cells and row 66.
 - **~11:20: the stock email SENT by James to Marc and Jim (cc Ethan),** with `SDI_Mig_opening_stock_2Dec1851_stock_date_20261201.zip`: the two load-first files (146 products, 146 costs), the SMR load file and the SMR workbook. Location figures in it are the full file's: A001 4,092 lots £2.93m (£2.08m with no Access bin), BARD £1.14m. **Now waiting on Acuity** (0a).
+- **11:30, Acuity's reply on BARD:** "BARD is now its own Location Type and not part of EXT. Anything related to BARD stock is in the list I have sent. The stray 'BARD' location under EXT will be deleted when RTZ have happened."
+  - **Already right in the file sent:** all 2,164 BARD lots (£1.14m) are on the BARD type's racking locations from the list (AA01–LF33). **No lot is on the stray EXT location BARD,** and no Access bin maps to it (checked on the 2 Dec bins).
+  - **To keep it that way:** `run_transactions.py` now leaves the stray location out of the list it maps to (`STRAY_LOCATIONS`), so no future extract can put stock there before it's deleted. The mapping on the 2 Dec bins is unchanged (exact 1,539, rule 107, suggested 28, A001 342 bins).
 - **Two fixes in the files' Notes sheet** (`populate_guides.py`, `run_transactions.py`):
   - it said "Data exported 21 October 2026" whatever the extract; it now gives the extract's as-at (2 Dec 18:51);
   - its counts were written before the SDI Mig check held rows back, so the SMR said 8,363 in the load and 0 held. They now follow the hold-backs (8,135 in, 228 held, £4.53m). The data rows themselves were always right.
