@@ -23,7 +23,9 @@ an old file. Read section 1 before every run.
 > 1. **A fresh, complete extract**, in this order: account scripts 1, 1b and **1c (`add_open_accounts_to_xref.sql`,
 >    7 Dec: a code for every account with anything open)**, `views_v2`, then ALL SEVEN extracts (rule 1e: every
 >    file, every run) - accounts, products, product-suppliers, routes, transactions, branch addresses, bins. The
->    transactions extract's no-account and blank-code counts must read 0. Never build a hand-over set from an extract known to be wrong -
+>    transactions extract's no-account and blank-code counts must read 0.
+>    **And the same day, SDI Mig's own lists** (server window, read-only): `x3_api.py pull products customers suppliers
+>    --env mig` - the build decides what to load first against them; the 2 Dec lists were still in use on 7 Dec. Never build a hand-over set from an extract known to be wrong -
 >    the 2 Dec extract ran after the DELETE that wiped the 18 Nov accounts (section 11) and was still used on 7 Dec.
 > 2. **Nothing is held back (rule 1f).** Every row Access gives goes into its load file. A row with a problem is
 >    still loaded, highlighted, and listed on "Issues to fix" with who fixes it. Never propose holding rows back.
@@ -9046,4 +9048,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - `rebuild/run.py` STOPS (rule 1e) if `product_suppliers.txt` is missing, and uses the target's own `ref/x3/suppliers.csv` when no supplier spreadsheet is given (and stops if neither);
   - `rebuild/product_suppliers.py` (1f): a pair whose supplier isn't in the target yet is loaded and flagged ('Issues to fix', highlighted); only a pair on an out-of-scope product is listed ('Not migrated'); the Notes give the extract's 'as at'. Tested on a made-up extract: the in-scope pairs load, the new supplier's pair is flagged, the out-of-scope one is listed; with no extract the build stops.
   - Swept every file of a complete set (the table at the top of section 0). The one area still not rebuilt whole from the day's extract: **the customer / supplier files** (Run 5's files plus fixes; new accounts added by their own scripts). The check now counts the set's own YA004BPC / YA004BPS files as known accounts and FAILs a transactions set missing any of its six files.
+- **23:20 – James: "are we sure this is it? No more re-runs or false starts."** Checked before answering: the SQL list (steps 1-11) is complete; every other input the build needs is already in hand (Jim's location list, Run 5's account files, the S-code list) **except SDI Mig's own lists, last pulled 2 Dec** - added: `x3_api.py pull products customers suppliers --env mig` on the server, the same day as the extract. The new SQL (steps 3, 4, 9) is syntax-checked and uses only column names from scripts that already run, but has not run on SQL Server: if one errors, only that script is fixed and re-run (1-4 are safe to re-run; the extracts only read).
 
