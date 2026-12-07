@@ -59,8 +59,18 @@ def main():
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
-    if (run / "extract" / "product_suppliers.txt").exists() and a.suppliers:
-        path, summary = product_suppliers.build(run, rows, code, a.suppliers, products.S_COPIES)
+    # 7 Dec (rule 1e: every file, every run - it was skipped without a word whenever this extract or --suppliers was
+    # missing, so no product-supplier file was built from the 2 Dec extract). Now it stops instead.
+    ps = run / "extract" / "product_suppliers.txt"
+    sup_list = a.suppliers or (run / "ref" / "x3" / "suppliers.csv")
+    if not ps.exists():
+        raise SystemExit(f"STOP (rule 1e): {ps} is missing - run sql/product_suppliers_v4.sql (whole output, Results To "
+                         "File) and save it there as product_suppliers.txt. Every file is built every run.")
+    if not Path(sup_list).exists():
+        raise SystemExit(f"STOP (rule 1e): no supplier list for the product-supplier file - give --suppliers <YA004BPS "
+                         f"spreadsheet>, or put the target X3's suppliers.csv in {run / 'ref' / 'x3'}.")
+    if True:
+        path, summary = product_suppliers.build(run, rows, code, sup_list, products.S_COPIES)
         print(f"Product-suppliers: {path.name}")
         for k, v in summary.items():
             print(f"  {k}: {v}")

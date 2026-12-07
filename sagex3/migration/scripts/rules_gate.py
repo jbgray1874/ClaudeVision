@@ -140,6 +140,15 @@ def check(files, a):
                 if s_:
                     cat_of.setdefault(s_, "FGML")
                     known.add(s_)
+    # 7 Dec: accounts loaded first in this set (its own YA004BPC / YA004BPS load files, code in column 2) count as known
+    for n, b in files.items():
+        u = Path(n).name.upper()
+        if n.lower().endswith(".txt") and (u.startswith("YA004BPC") and not u.startswith("YA004BPCDL")
+                                            or u.startswith("YA004BPS") and not u.startswith("YA004BPSC")):
+            kind_ = "customers" if u.startswith("YA004BPC") else "suppliers"
+            codes_ = {ln.split(";")[1] for ln in b.decode("cp850", "replace").splitlines() if ln.count(";") >= 1}
+            lists.setdefault(kind_, set())
+            lists[kind_] = set(lists[kind_]) | codes_
     # load-first products (their categories count as known)
     for n, (k, rows) in parsed.items():
         if k == "ZSDIITM":
@@ -255,6 +264,12 @@ def check(files, a):
             g.add("9", n, "one cost per product", len(dup), dup)
             zero = [r[2] for r in rows if len(r) > 9 and r[9] in ("0", "0.0", "")]
             g.add("1a", n, "products at zero cost (load at 0, listed for SDI to supply a cost)", len(zero), zero, note=True)
+    # ---- 1e a transactions set is complete: all six transaction files, never one quietly missing (7 Dec)
+    six = ("YA004SMR", "YA004POH", "YA004SOHPJ", "YA004MFG", "YA004BICY", "YA004BISY")
+    have = {kind_of(n) for n in loads}
+    if have & set(six):
+        miss = [k for k in six if k not in have]
+        g.add("1e", "(set)", "all six transaction files are in the set", len(miss), miss)
     # ---- 1c every load file has its spreadsheet (and the other way round), with the same rows
     stem = lambda s: re.sub(r"\.(txt|xlsx)$", "", s, flags=re.I)
     tx, xl = {stem(n): n for n in loads}, {stem(n): n for n in books}

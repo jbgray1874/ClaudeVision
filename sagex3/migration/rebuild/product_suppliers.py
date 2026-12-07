@@ -33,6 +33,15 @@ def old_clean(c):
 
 
 def suppliers_in(path):
+    """The suppliers the target holds: the YA004BPS spreadsheet, or (7 Dec) the target X3's own list, ref/x3/suppliers.csv."""
+    if str(path).lower().endswith(".csv"):
+        import csv
+        with open(path, newline="", encoding="utf-8-sig") as fh:
+            rows = list(csv.DictReader(fh))
+        key = next((k for k in ("_id", "code", "supplier") if rows and k in rows[0]), None)
+        if not key:
+            raise SystemExit(f"{path}: no supplier code column (_id / code)")
+        return {str(r[key]).strip() for r in rows if str(r[key]).strip()}
     ws = load_workbook(path, read_only=True)["Data with Headings"]
     return {r[1] for r in ws.iter_rows(min_row=3, values_only=True) if r and r[1]}
 
@@ -51,17 +60,21 @@ def build(run_dir, rows, code, suppliers_file, s_copies=None):
         to_x3.setdefault(old_clean(raw), x)
     sups = suppliers_in(suppliers_file)
 
-    keep, held = defaultdict(list), []
+    keep, held, new_sup = defaultdict(list), [], []
     for p in pairs:
         prod, sup, prio = p[0], p[1], int(p[2])
         x = to_x3.get(prod)
         x = s_copies.get(x, x)
-        why = ("product not in the product file" if x not in rows else
-               "supplier not in the supplier file" if sup not in sups else "")
-        if why:
-            held.append([x or prod, sup, prio, p[3], p[12], p[15], why])
-        else:
-            keep[x].append((prio, sup, p))
+        # 7 Dec (runbook 1f): a pair whose supplier isn't in the target yet is LOADED and flagged (load the supplier
+        # first); only a product outside the agreed scope (not in the product file: dormant, rule 1e) is not loaded,
+        # and that is listed on 'Not migrated', not held back
+        if x not in rows:
+            held.append([x or prod, sup, prio, p[3], p[12], p[15], "product not in the product file (not live - see "
+                                                                       "the product file's 'Not migrated')"])
+            continue
+        if sup not in sups:
+            new_sup.append((x, sup))
+        keep[x].append((prio, sup, p))
     data, alt = [], []
     for x in sorted(keep):
         seen = set()
@@ -96,8 +109,12 @@ def build(run_dir, rows, code, suppliers_file, s_copies=None):
               [20, 10, 20, 12])
     add_sheet(wb, "Alternative suppliers", ["Product", "Description", "Supplier", "Priority", "Order lines",
                                             "Quantity ordered", "Last ordered"], alt, [20, 32, 10, 8, 10, 12, 10])
-    add_sheet(wb, "Held back", ["Product", "Supplier", "Access priority", "Supplier name", "Order lines",
-                                "Last ordered", "Why"], held, [20, 10, 8, 30, 10, 10, 50])
+    add_sheet(wb, "Not migrated", ["Product", "Supplier", "Access priority", "Supplier name", "Order lines",
+                                   "Last ordered", "Why"], held, [20, 10, 8, 30, 10, 10, 50])
+    from common import issues_sheet
+    flag = set(new_sup)
+    issues_sheet(wb, ws, 3, [(i, f"supplier {r[1]} isn't in the target X3 yet - load it first, or this line fails", r[:3])
+                             for i, r in enumerate(data) if (r[0], r[1]) in flag], ["ITMREF", "BPSNUM", "ITMREFBPS"])
     main = sum(1 for r in data if r[3] == 1)
     notes(wb, [["ZSDIITMSUP - product-suppliers, complete file"], [],
                ["Rows", f"{len(data):,}: {main:,} products with their main supplier (priority 1) and {len(alt):,} "
@@ -107,8 +124,10 @@ def build(run_dir, rows, code, suppliers_file, s_copies=None):
                             "bought from, then by last order date and order lines) is on the 'Supplier priority' tab"],
                extract_line(run_dir / "extract" / "product_suppliers.txt"),
                ["Source", "Access purchase orders since September 2022 (product_suppliers_v4.sql, grid 2)"],
-               ["Held back", f"{len(held):,} pairs: a product not in the product file, or a supplier not in the "
-                             "supplier file - each with its reason"]], index=0)
+               ["Held back", "none (runbook 1f): a pair whose supplier isn't in the target yet is loaded and flagged "
+                             f"('Issues to fix', {len(new_sup):,})"],
+               ["Not migrated", f"{len(held):,} pairs on products outside the agreed scope (not in the product file)"]],
+          index=0)
     wb.save(out)
     got = [r for r in load_workbook(out, read_only=True)["Template"].iter_rows(min_row=3, values_only=True) if r[0]]
     assert [list(g[:3]) for g in got] == [r[:3] for r in data]

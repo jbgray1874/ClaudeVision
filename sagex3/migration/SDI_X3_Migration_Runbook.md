@@ -33,6 +33,22 @@ an old file. Read section 1 before every run.
 >    nothing sent. The zip is made only by `rules_gate.py <set> --zip`, and carries `RULES_CHECK.md`. ISSUE = in the
 >    load and flagged, never a stop.
 > 5. **Every change, the same day:** this runbook (0a and the running log), Jira and the tracker.
+>
+> **The complete set - every file, where it comes from, what builds it** (7 Dec, after the product-supplier file
+> was found silently skipped; rule 1e). A builder whose extract is missing must STOP, never skip.
+>
+> | File | Extract (save as) | Built by | Stops if missing? |
+> |---|---|---|---|
+> | ZSDIITM products, YITC costs, YA00408BOM BOMs | `extract_products.sql` (`extract_products.txt`) | `rebuild/run.py` | yes |
+> | ZSDIROU2 routes | `extract_routes.sql` (`extract_routes.txt`) | `rebuild/run.py` | yes |
+> | ZSDIITMSUP product-suppliers | `product_suppliers_v4.sql` (`product_suppliers.txt`) + `ref/x3/suppliers.csv` | `rebuild/run.py` | **yes since 7 Dec** (it skipped silently before - not built from the 2 Dec extract) |
+> | YA004SMR stock | `extract_transactions.sql` + `bins_and_delivery.txt` + Jim's location list | `run_transactions.py --load-all` | yes |
+> | YA004POH, YA004SOHPJ, YA004MFG, YA004BICY, YA004BISY | `extract_transactions.sql` (`extract_transactions.txt`) | `run_transactions.py --load-all` | yes; the check FAILs if any of the six is missing |
+> | YA004BPC customers, YA004BPCDL delivery addresses | `extract_accounts.sql` (`extract_accounts.txt`), `branch_addresses.sql` (`branch_addresses.txt`) | Run 5's files + `apply_run5_customer_fixes.py`, `renumber_branch_addresses.py`; new accounts `build_new_customers.py` + `merge_new_accounts.py` | **not yet one step** - not rebuilt whole from the extract (open, 0a) |
+> | YA004BPS suppliers, YA004BPSC bank details | `extract_accounts.sql`; `supplier_bank_details.sql` (kept apart) | Run 5's file + `fix_suppliers.py`; `build_bpsc.py`; new accounts `build_new_suppliers.py` | **not yet one step** (open, 0a) |
+>
+> Any account an order or item names must be in Sage X3 or in the set's own customer / supplier file - the check
+> FAILs otherwise (it reads the set's YA004BPC / YA004BPS files as well as the target's lists).
 
 ### 0a. Open items – don't forget (kept current; last checked 7 Dec 21:30)
 
@@ -9026,4 +9042,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **`run_transactions.py` / `rules_gate.py`:** the STOP reads every "no Sage account" and "not in the extract" count (old labels too); all must be 0.
   - Checked: all three SQL files parse as T-SQL (sqlglot); not run here (no SQL Server). The rest of the extract already held the rules: as-at in every extract, orders sorted by order number, every warehouse, archived items kept, credit-note types.
 - **22:40 – James: "only these 2 are new.. why only 4 files to run?"** Right on both. New: `add_open_accounts_to_xref.sql`; changed: `views_v2.sql`, and (same names, new content) `extract_transactions.sql`, `extract_products.sql`. And a complete run is SEVEN extracts, not four (rule 1e; the runbook's own morning list): the four plus `product_suppliers_v4.sql`, `branch_addresses.sql`, `bins_and_delivery.sql` - I had listed only the transaction set. `product_suppliers_v4.sql` now writes its 'as at' too (a labelled grid at the end, read apart from grid 2), and `rebuild/product_suppliers.py` puts it in the file's Notes. Run order in 0a.
+- **23:00 – James: "are we not generating this anymore; product_suppliers_v4.sql?" ... "this is really slack. I'm losing confidence here."** He was right: **the product-supplier file (ZSDIITMSUP) was not built from the 2 Dec extract at all.** `rebuild/run.py` built it only when `product_suppliers.txt` and `--suppliers` were both there and otherwise skipped it without a word - the same silent-skip as the rest of today. Fixed:
+  - `rebuild/run.py` STOPS (rule 1e) if `product_suppliers.txt` is missing, and uses the target's own `ref/x3/suppliers.csv` when no supplier spreadsheet is given (and stops if neither);
+  - `rebuild/product_suppliers.py` (1f): a pair whose supplier isn't in the target yet is loaded and flagged ('Issues to fix', highlighted); only a pair on an out-of-scope product is listed ('Not migrated'); the Notes give the extract's 'as at'. Tested on a made-up extract: the in-scope pairs load, the new supplier's pair is flagged, the out-of-scope one is listed; with no extract the build stops.
+  - Swept every file of a complete set (the table at the top of section 0). The one area still not rebuilt whole from the day's extract: **the customer / supplier files** (Run 5's files plus fixes; new accounts added by their own scripts). The check now counts the set's own YA004BPC / YA004BPS files as known accounts and FAILs a transactions set missing any of its six files.
 
