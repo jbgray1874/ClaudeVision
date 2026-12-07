@@ -88,6 +88,10 @@ open item is listed here until it's done; tick it off in the running log when it
     - 7 Dec: Jim sent We are SDI's location **types**: BARD, DESP, EXT, GDSIN, INT (to delete), TUNN, WH01 and WH02. He asked whether Marc sent a full location listing for each, and offered to resend. **Answer: yes, please resend.**
     - Marc's 22 Oct list has BARD, GDSIN, DESP, EXT and WH01 (just A001). **TUNN and WH02 are new.** What's needed is every location code under each type, not just the types.
     - EXT's description reads "External Location (Delete BARD…" (cut off): is BARD going?
+    - 7 Dec 10:40: James asked Jim to resend it ("Pls send to ensure I have the latest"). **Not received yet:** what has come is the types only, so TUNN and WH02 still have no location codes, and BARD is unanswered.
+    - **FGSL: Marc (7 Dec) offers to set FGSL to stock-managed (it is still "Not Managed") and its valuation from STD to FIF, as RAWML. Recommended: yes to both** (reply drafted). With FIF, the bought-in stock (RAWML and FGSL) should load at Access's lot cost and match Access. Asked with it: that the change reaches the 451 FGSL products already loaded (not only the category), in SDI Mig and We are SDI; that a FIF line takes the SMR price as its cost; and which method FGML and PHANT use (if STD, made stock is valued at the YITC standard, not Access's lot cost).
+    - Still open after that: the listing and BARD, the stock date, made-product cost, the 205 PHANT lots.
+  - **A Sage X3 user for Ellis Gee (PM):** asked of Jim, 7 Dec.
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
   - import logs, aged reports, TB lines and order counts (asked 4 Dec).
@@ -299,7 +303,7 @@ what happens to each:
 | 17 | **vw_ITM drops products marked do-not-use or archived** in STK_STOCK (discovery, 31 Oct) | live ones never reached the product file | **Switched off** in `rebuild/`: they come through the master grid; live ones go in and are on Check |
 | 18 | **vw_BOMP drops a hard-coded list of 51 components** and lines with no quantity | BOM lines missing, components never pulled into the product file | **Switched off** for products (`rebuild/` reads ASC_BOM_TBL). The 51 to review in the BOM part |
 | 20 | **County / region never filled** on customer addresses: the template column has no X3 field code | X3 needs a State/Region for CA, AU, AE, US: DRE100, MAR101, PER101 rejected (XSAT), with their delivery addresses | **To fix for Run 3:** fill it for those countries (Run3_master_data_fixes.xlsx). Map the column properly in the customer part of the kit |
-| 21 | **FGSL is not stock-managed in X3** | 451 FGSL products hold stock (1,222 lots, £1.72m); SMR rejected them (1,500+ errors) | **Decision for Marc / Ethan:** make FGSL stock-managed. These are bought-in goods SDI really stocks; otherwise the stock can't load |
+| 21 | **FGSL is not stock-managed in X3** | 451 FGSL products hold stock (1,222 lots, £1.72m); SMR rejected them (1,500+ errors) | **Decision for Marc / Ethan:** make FGSL stock-managed. These are bought-in goods SDI really stocks; otherwise the stock can't load. **7 Dec: Marc offers to set FGSL stock-managed and its valuation STD → FIF (as RAWML); recommended yes.** He's asked to update the products already loaded too |
 | 22 | **vw_DQ_ITM grades against today's date** | 395 products loaded in October had aged from GOOD to REVIEW / OLD by 4 Nov and dropped out of the rebuild | **Fixed 4 Nov:** a product already loaded in X3 always stays (`--loaded`, default the previous set's ZSDIITM). A loaded product not found in Access is put on Check, never dropped |
 | 23 | **Shared codes hide live products** (two Access products clean to one X3 code) | 129 held back on 4 Nov; **22 are live**, e.g. "M&S-PROTOTYPE *" (36 open SO lines, 15 works orders), "TIE-MILW 150MM S" (20,200 units), the "TUBE 11673-01(n)" series. Their stock and orders land on the kept product | **SDI decision.** Suggested: each live one takes its own code (`<code>-2`), applied in every file at once. Listed on the ZSDIITM Check tab |
 | 19 | **Description 1 is only the code** (STKNAME on sub-assemblies / parts: "10074-02-SA01") | 1,753 loaded products show the code, not a name | **Fixed in `rebuild/`, 2 Nov:** takes description 3, then PMA_DESC (the part master's own description, which vw_ITM never read), then description 2. 1,653 fixed from data held; the other 100 from PMA_DESC on the next extract |
@@ -1654,7 +1658,7 @@ set. **Items 1–4 affect Run 3 directly.** **4 Nov evening:** the live build (s
 | # | What | Where | How many | Why | Revisit: what to do |
 |---|---|---|---|---|---|
 | 1 | **Products X3 doesn't hold** (live products graded OLD; do-not-use / archived products that are live) | SMR, SOHPJ, POH, MFG Held back; ZSDIITMSUP | **2,176 stock lots (£603k), 405 SO lines, 204 PO lines, 25 works orders; 6,265 product-supplier pairs on 5,689 products (1,752 bought since 2025)**. **4 Nov evening: 0. Every stock lot, SO, PO and WO line has its product** | Product not in the product file | **Run `rebuild/sql/extract_products.sql` and `sql/product_suppliers_v4.sql`, then `rebuild/run.py`. It builds the products, a cost for each and every product-supplier pair.** Import the missing products before the transactions. They're the "missing master data" for Run 3. Without them every one of these rows fails again |
-| 2 | FGSL products with stock | SMR | 1,222 lots, 451 products, £1.72m | X3's FGSL isn't stock-managed | Marc / Ethan: make FGSL stock-managed (register 21) |
+| 2 | FGSL products with stock | SMR | 1,222 lots, 451 products, £1.72m | X3's FGSL isn't stock-managed | Marc / Ethan: make FGSL stock-managed (register 21). **7 Dec: Marc offers stock-managed + FIF** |
 | 3 | Customers and suppliers X3 rejected | BPS, BPC, BPCDL, POH, BISY | 11 suppliers, 6 customers, 1,425 delivery addresses, 3 PO lines, 12 BISY items | FR numbers missing; postcodes; State/Region | **4 Nov evening: customer VAT gaps filled from Access addresses (24 customers; 56 of 303 now have one; 5 to check; section 6.5).** **Fixed as far as the data goes, 4 Nov:** customers, 220 fixes by rule with 10 addresses to check; suppliers, 2 FR VAT numbers restored, with the rest needing Finance. `sql/bp_identifiers_run3.sql` pulls every Access field for the 17 accounts, in case more is there. Assumptions and questions sent to Ethan. **Lesson: apply a fix the data settles the day it's raised; list only what genuinely needs someone.** The rules are in section 6.5. `bp_identifiers_run3.sql` is optional: it only looks for anything Access holds that we haven't mapped (a SIRET, a county) |
 | 4 | PHANT products on open sales orders | SOHPJ | 32 products, 82 lines | PHANT has no sales data in X3 | **5 Nov, Ethan: PHANT stays PHANT, so these stay PHANT.** 91 open SO lines are on PHANT products and will fail as in Run 2, until Marc's workaround. Left in the file (James: Ethan's fixes only). `run_transactions.py --hold-phant` holds them back instead |
 | 5 | Credits on sales orders (negative lines) | SOHPJ Held back | 16 SO lines and 1 PO line on 4 Nov evening (£93k on 27 Oct) | X3 takes a credit as a credit note, not an order line | Marc: raise them as credit notes, or Finance to confirm they're open |
@@ -1729,7 +1733,7 @@ of them from that morning's extract (rule 1; SCRUM-166, 164, 165).**
 | Decision | Who | Blocks |
 |---|---|---|
 | 22 live products hidden by a shared code: which keeps the code | SDI | 22 products' stock and orders |
-| FGSL stock-managed in X3 (451 products, £1.72m stock) | Marc / Ethan | SMR on those products |
+| FGSL stock-managed in X3 (451 products, £1.72m stock); **7 Dec: Marc offers it, with FIF valuation** | Marc / Ethan | SMR on those products |
 | PHANT group B (437 made or stocked sub-assemblies): FGML or a category of their own; group C (11 bought) | Marc / Ethan | Product categories |
 | X3 accepts the 9-digit SIREN in CRN until Finance gives SIRETs | Ethan | FR suppliers |
 | BAL500 tax rule (SV in Access); PLS500; FR VAT / SIRET for the rest | Finance | FR suppliers |
@@ -8661,3 +8665,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Browser: Parts tab ÷ 4 / ÷ 2, no page errors.
 - **Page:** `est_x3_page.html` changed, so it goes to `main-2026` again (permission: "let's do this work, and can we add in the parts view also") and the laptop deploys it.
 - **Access history: James ran the converter first.** The SQL's results file comes first, from SSMS. The UAT exports folder is `C:\ProgramData\SDI\LiveOrders\X3_exports_UAT` (from the server's `X3_EXPORT_DIR`).
+
+### 7 Dec, 10:40 – Opening stock: Marc's FGSL change (stock-managed, FIF); the location listing still to come; Ellis Gee as a user
+
+- **Marc (7 Dec):** "FGSL that is still 'Not Managed' which needs correcting and furthermore the stock valuation method is STD which I don't think is correct as they will be bought in... so should be FIF just like Raw Materials". He'll update both if SDI agrees.
+  - **Recommended: yes to both.** Stock-managed is register 21 (451 products, 1,222 lots, £1.72m, rejected in Run 3). FIF puts bought-in resale stock on the same basis as RAWML.
+  - **It should also answer part of question 3 (cost):** with FIF, an opening stock line's price should become its cost (Marc to confirm), so RAWML and FGSL would load at Access's lot cost and match Access.
+  - **Asked with the yes (reply drafted):**
+    - that the change reaches the 451 FGSL products already in SDI Mig (product and product-site), not only new ones, and is made in We are SDI as well;
+    - that X3 takes the SMR line's price as the FIF cost;
+    - the method on FGML and PHANT. If it's STD, made stock is valued at the YITC standard, not Access's lot cost (material + labour), so its value won't match Access. Finance (Claire) needs to know that for the stock reconciliation and Simon's end-of-month valuation (REP-09).
+- **Locations: not there yet.** Jim's 7 Dec message is the location types only. James asked him to resend the full listing ("Pls send to ensure I have the latest"). Needed: every location code under each type (TUNN and WH02 have none in Marc's 22 Oct list), and whether BARD is being deleted (2,310 of the 22 Oct locations are BARD).
+- **So the stock file can't be rebuilt yet.** Still open: the listing and BARD, the stock date, made-product cost, the 205 PHANT lots. FGSL closes once Marc has made the change.
+- **Ellis Gee (PM):** James asked Jim to add him as a Sage X3 user. Waiting on Acuity (0a).
+- **The history converter** now says what to do when its results file isn't there (SSMS first), and lists the `.rpt` files in that folder.

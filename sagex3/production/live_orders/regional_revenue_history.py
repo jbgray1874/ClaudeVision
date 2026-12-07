@@ -31,6 +31,12 @@ def num(v):
 
 
 def convert(path, year):
+    if not Path(path).is_file():
+        near = sorted(Path(path).parent.glob("*.rpt"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]
+        raise SystemExit(f"No results file at {path}. SSMS makes it first: open regional_revenue_history.sql on "
+                         "SDILive, Query > Results To > Results To File (tab delimited, as for the migration "
+                         f"extracts), Execute, and save as {path}."
+                         + ("\nThe .rpt files in that folder: " + ", ".join(p.name for p in near) if near else ""))
     grids, _ = read_grids(path)
     missing = [g for g in ("LINES", "WOS", "POS", "SUPPLIERS") if g not in grids]
     if missing:
