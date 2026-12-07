@@ -135,6 +135,20 @@ def add_sheet(wb, title, head, rows, widths=None, index=None):
     return ws
 
 
+def extract_line(path):
+    """Rule 1 (James, 4 Nov): every file states the extract it came from - the 'as at' line of the extract's CHECK grid
+    (7 Dec: the products and routes extracts print one too). Without it, the Notes say so rather than guess a time."""
+    v = ""
+    try:
+        g, _ = read_grids(path)
+        v = next((r[1].strip()[:16] for r in g.get("CHECK", []) if len(r) > 1 and r[0].strip() == "as at"), "")
+    except (OSError, ValueError, KeyError):
+        pass
+    return (["Extract", f"Data extracted from Access as at {v}."] if v else
+            ["Extract", f"{Path(path).name} has no 'as at' line, so its time isn't recorded - re-extract with the current "
+                        "SQL (runbook 1d)"])
+
+
 def notes(wb, lines, index=None):
     ws = wb.create_sheet("Notes", index)
     for line in lines:

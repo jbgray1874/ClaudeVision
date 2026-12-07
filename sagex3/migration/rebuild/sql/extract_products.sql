@@ -25,6 +25,9 @@ GO
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 
+-- 7 Dec (rules gate, rule 1): the time of this extract, for every file built from it
+SELECT 'CHECK' AS grid, 'as at' AS [check], CONVERT(varchar(19), GETDATE(), 120) AS value;
+
 -- ---- the product view and its grade ---------------------------------------------------
 IF OBJECT_ID('tempdb..#itm') IS NOT NULL DROP TABLE #itm;
 SELECT CAST(LTRIM(RTRIM(v.ITMREF)) AS nvarchar(60)) COLLATE DATABASE_DEFAULT AS code,

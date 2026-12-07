@@ -20,7 +20,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from common import add_sheet, ensure_dir, notes, read_grids, write_load
+from common import extract_line, add_sheet, ensure_dir, notes, read_grids, write_load
 
 HEAD = ["ITMREF", "BOMALT", "USESTA", "BOHSTRDAT", "BOHENDDAT", "BASQTY", "QTYCOD", "BOMSEQ", "CPNITMREF",
         "CPNTYP", "LIKQTY"]
@@ -106,7 +106,7 @@ def build(run_dir, rows, code):
     add_sheet(wb, "Missing components", ["Parent (loads)", "Component not in the product file"], missing, [22, 30])
     add_sheet(wb, "Not migrated", ["Parent", "Access code(s)", "Lines", "Why"], not_mig, [22, 22, 8, 70])
     parents = len({r[0] for r in data})
-    notes(wb, [["YA00408BOM - bills of materials"], [],
+    notes(wb, [["YA00408BOM - bills of materials"], [], extract_line(Path(run_dir) / "extract" / "extract_products.txt"),
                ["Source", "ASC_BOM_TBL, every line (BOM grid of extract_products.sql), this run's extract"],
                ["Rows", f"{len(data):,} lines on {parents:,} BOMs"],
                ["Rules", "Parent in the product file and made (FGML / PHANT); a quantity; component in the product "

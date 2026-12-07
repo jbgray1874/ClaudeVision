@@ -142,6 +142,9 @@ wos = [r["w"] for r in load]
 n = wb.create_sheet("Notes")
 for r in [
     ["YA004MFG  -  what the data says, and what is still open"], [],
+    # 7 Dec (rules gate, rule 1: every file states the extract it came from)
+    [f"Data extracted from Access as at {os.environ.get('EXTRACT_AS_AT', '')}." if os.environ.get("EXTRACT_AS_AT")
+     else "Extract date: see the run summary."], [],
     ["Open works orders in Access", len(wor)],
     ["In the load (clean run)", len(clean)],
     ["In the load (UAT now)", len(now), f"{len(not_in_uat)} more once the 137 added products are in"],
@@ -151,7 +154,7 @@ for r in [
     ["Part made", sum(1 for w in wos if float(w["good_qty"]) > 0), "quantity is what is still to make"],
     ["With cost already booked", sum(1 for w in wos if float(w["booked_mat"]) + float(w["booked_lab"]) + float(w["booked_subcon"]) > 0),
      f"£{sum(float(w['booked_mat']) + float(w['booked_lab']) + float(w['booked_subcon']) for w in wos):,.2f} booked - not carried by this template"],
-    ["Scheduled before today", sum(1 for w in wos if w["scheduled"] < "20261027")],
+    ["Scheduled before today", sum(1 for w in wos if w["scheduled"] < __import__("datetime").date.today().strftime("%Y%m%d"))],
     ["Sub-assembly orders (have a parent order)", sum(1 for w in wos if w["parent_order"])],
     ["Prototype orders (WP)", sum(1 for w in wos if w["order_type"] == "WP")],
     [],

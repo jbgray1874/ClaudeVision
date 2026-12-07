@@ -20,7 +20,7 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 
-from common import add_sheet, ensure_dir, notes, read_grids, write_load
+from common import extract_line, add_sheet, ensure_dir, notes, read_grids, write_load
 from products import load, num, val
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -158,7 +158,7 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026):
     add_sheet(wb, "Cost source", ["Product", "Description", "Category", "Material cost", "Where the cost came from"],
               [[r[2], rows[r[2]][2], rows[r[2]][0], r[9], r[12]] for r in out], [20, 32, 9, 13, 70])
     add_sheet(wb, "Check", ["Product", "Description", "Category", "Why the cost is 0"], check, [20, 32, 9, 70])
-    notes(wb, [["YITC - product standard costs, complete file"], [],
+    notes(wb, [["YITC - product standard costs, complete file"], [], extract_line(Path(run_dir) / "extract" / "extract_products.txt"),
                ["Rows", f"{len(out):,}: one cost line for every product in the product file. A complete file, not a "
                         "top-up (rule 1b)"],
                ["Where costs come from", ", ".join(f"{k} {v:,}" for k, v in kinds.most_common())],

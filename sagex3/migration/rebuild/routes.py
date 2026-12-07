@@ -21,7 +21,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from common import add_sheet, ensure_dir, notes, read_grids, write_load, x3_text
+from common import extract_line, add_sheet, ensure_dir, notes, read_grids, write_load, x3_text
 
 HERE = Path(__file__).resolve().parent
 H1 = ["ROUTING"] * 6 + ["ROUOPE"] * 5
@@ -105,7 +105,7 @@ def build(run_dir, rows, code):
     add_sheet(wb, "Held back", H3 + ["Why"], held, [18, 8, 6, 6, 6, 8, 8, 10, 30, 8, 8, 60])
     add_sheet(wb, "Not migrated", ["Product", "Operations", "Why"], not_mig, [22, 10, 50])
     long = sorted((c, p) for p, c in Counter(r[0] for r in data).items() if c > 150)
-    notes(wb, [["ZSDIROU2 - routes"], [],
+    notes(wb, [["ZSDIROU2 - routes"], [], extract_line(Path(run_dir) / "extract" / "extract_routes.txt"),
                ["Source", "migration.vw_ROU (live, over ASC_PLN_TBL), this run's extract_routes.sql"],
                ["Rows", f"{len(data):,} operations on {len({r[0] for r in data}):,} products"],
                ["Rules", "Route 10, site S01A, use status 1, minutes, mode 4; operations 5, 10, 15 in Access order; "

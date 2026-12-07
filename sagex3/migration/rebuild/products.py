@@ -37,7 +37,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-from common import add_sheet, clip, ensure_dir, notes, product_codes, read_grids, write_load, x3_text
+from common import extract_line, add_sheet, clip, ensure_dir, notes, product_codes, read_grids, write_load, x3_text
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "templates" / "ZSDIITM.xlsx"
@@ -408,7 +408,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
     for p in phant_rows:
         groups[p[2]] += 1
     notes(wb, [
-        ["ZSDIITM - products, complete file"], [],
+        ["ZSDIITM - products, complete file"], [], extract_line(Path(run_dir) / "extract" / "extract_products.txt"),
         ["Built", f"{dt.date.today():%d %b %Y} by rebuild/products.py from extract_products.sql. A complete file, "
                   "built from scratch - load it as the product file, not as a top-up (runbook 1b)"],
         ["Products", f"{len(data):,}: " + ", ".join(f"{k} {v:,}" for k, v in sorted(cats.items()))],

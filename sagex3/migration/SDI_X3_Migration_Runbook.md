@@ -18,10 +18,30 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 19:10)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 20:15)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
+
+**The rules gate, 7 Dec 20:15 - nothing goes to Acuity until it passes** (James: "we know to run this for every extract").
+`rules_gate.py` now runs at the end of every build (section 9). The consolidated set (rebuilt, load files byte-identical
+to 14:20's) **FAILS on 5 checks**, so it has no zip and must not be sent as it stands. Decisions for James:
+- **117 rows dropped for want of an account** (SOH lines 66, POH 8, BICX items 9, BISX items 34) - section 9's STOP.
+  Either add those accounts to the cross-reference and re-extract (the rule), or accept with your name in
+  `agreed_exceptions.json` (who / when / why).
+- **14 works orders on FGSL products** (rule: works orders only on FGML or PHANT; the list is in the set's `RULES_CHECK.md`): hold them back, or Marc changes the products' category.
+- **The 2 Dec products extract has no 'as at' time**, so the ZSDIITM / YITC / BOM files can't state theirs (rule 1).
+  `extract_products.sql` now writes one: re-extract products (rule 1b: a complete new extract), or agree an exception.
+- **Also from the audit (not gate FAILs):** the MS-PROTOTYPE works order; 86 order lines on 11 shared codes; whether
+  the 383 SO order dates moved square with "order dates never changed"; the BACS-2..8 keys (sections 5 and 11 disagree);
+  the Re-dated tab; master-data scope naming (1e); mark the top-up zip and the older folders superseded.
+- **NOTEs (shown, not blocking):** 161 lots identical but for the line number (check the stock valuation); 34 products at
+  zero cost (SDI to supply); two pairs of adjacent orders with the same header (#28/#29, #197/#198) - how
+  X3 splits orders is still Ethan's check.
+- **The stock zip already sent (15:45):** its two load-first files had no spreadsheet (rule 1c). Made now from the same
+  rows, the .txt written from them **byte-identical to what Acuity has**: `runs/2026-12-02_stockall/addendum`
+  (scratchpad, private). Offer them as an addendum; nothing to reload. It still FAILs rule 1 (no 'as at' in the products
+  extract), as above.
 
 **Where it stands, 7 Dec 16:00 (James: "what items are still outstanding and can we not work them out?")**
 - **We can work out ourselves (no one to wait for):**
@@ -1118,6 +1138,19 @@ Access bin to X3 location (`scripts/map_bins.py`):
 ---
 
 ## 9. Checks before handing files over
+
+**Automatic since 7 Dec 20:15: `scripts/rules_gate.py`** (James: "we shouldn't even be running this.. we know to run
+this for every extract"). It runs at the end of every build - `run_transactions.py` and `top_up.py --consolidated` -
+writes `RULES_CHECK.md` into the set, and **any FAIL stops the build** ("Fix the build (not the file by hand)"). The
+hand-over zip is made only by `rules_gate.py <set> --zip <out.zip>` on a passing set. A FAIL becomes EXCEPTION only
+through `<set>/agreed_exceptions.json` with who, when and why. It checks, file by file: the template field count,
+cp850 / CRLF / no quotes (1c); a spreadsheet beside every load file (1c); Ethan's characters (5); the V7 product rule
+(4.1); every product in the target X3 or loaded first, never on PHANT in stock / orders / works orders; site S01A;
+every account known; stock date and Jim's locations (7), no zero quantities; orders grouped (line 1000 starts one, one
+header per order); dates (6.9: required dates not past, order date ≥ 2024, order ≤ ship ≤ delivery); BOM parents,
+routes and works orders on FGML / PHANT; unique keys and codes, one cost per product; the STOP check below; each
+file's Notes stating its extract time, all from one extract (1). **Still by hand:** the live-account completeness,
+tax / VAT and ledger reconciliation checks below.
 
 - [ ] **STOP if anything was dropped for want of an account.** The "rows dropped - no Sage
   account" check in `views_v2.sql` must read 0 for SOH, POH, BICX and BISX. On 27 Oct it read
@@ -8838,7 +8871,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - 5 stock 8,363 lots, £4,614,648.59 (byte-identical to the 11:19 file);
     - 6 POH 916 lines, 261 orders; 7 SOHPJ 3,808 lines, 1,006 orders; 8 MFG 634; 9 BICY 843 and 10 BISY 2,066 (identical to 3 Dec).
     - **Adds up:** PO 917 = 916 + 1 exception; SO 3,829 = 3,808 + 21; WO 686 = 634 + 52; stock 8,363; items 843 / 2,066. "Check before loading": nothing missing.
-    - Past required / expected dates set to 20261209 (4,041 SO, 275 PO dates).
+    - Past required / expected dates set to 20261209 (2,507 SO, 275 PO dates - the build's RUN_SUMMARY; this line said 4,041 SO until the 7 Dec audit corrected it).
     - `--full` (the merge on the 3 Dec files) was dropped: it inherited their grouping.
 - **14:50 – The consolidated zip is everything, not the difference** (James: "this needs to combine ALL data - from the first zip that wasn't sent plus the parts held back"; nothing has been sent today). Checked row by row (line numbers and re-set dates aside):
   - the five files loaded on 3 Dec: BICY 843 / 843, BISY 2,066 / 2,066, POH 849 / 849, SOHPJ 3,649 / 3,649, MFG 214 / 214 - all in;
@@ -8879,9 +8912,22 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **To watch:** 220 works orders across two years' sales orders looks low - check whether `ASC_WOR_TBL.WOR_SALORD` holds the sales order as the view's [SO Number] does (the made-product rule still puts made products in-house either way). And on We are SDI, Access stops at Sage X3's first test invoice (early Nov 2026), so Nov–Dec 2026 show We are SDI's test invoices, not Access: 2026 to date reads low against 2025 on the test screen. Offered: on the test systems, Access for all of 2026.
   - Next: reload the screen; run `regional_revenue_wo_check.py` on the server (section 8: Access lines by how decided, and the UK suppliers on POs costed to works orders = suggested sub-con ticks for James Ryan).
 - **18:40 – Access for all of 2026 on the test systems; suggested sub-con suppliers** (James: "yes use Access for all of 2026 on the test systems. we should add these in for james").
-  - James's check after the load (section 8): Access 26,943 lines £67,764,130.79 on the screen; 85 lines made on a works order for their sales order (£191,815.93); 0 via a sub-con PO on the works order; 0 via a PO raised for the sales order. UK suppliers on POs costed to invoiced 2026 works orders: **PLI500 Plastics Plus Limited** (5 works orders, £7,941.50) and **MOT501 Motion Print Ready Limited** (1, £3,170.60). Access links few POs to works orders (115 PO lines costed to one), so **the supplier tick is the main route to Sub-con UK**: any product whose latest PO is from a ticked UK supplier counts as Sub-con UK.
+  - James's check after the load (section 8): Access 26,943 lines £67,764,130.79 on the screen; 85 lines made on a works order for their sales order (£191,815.93); 0 via a sub-con PO on the works order; 0 via a PO raised for the sales order. UK suppliers on POs costed to invoiced 2026 works orders: **PLI500** (5 works orders, £7,941.50) and **MOT501** (1, £3,170.60). Access links few POs to works orders (115 PO lines costed to one), so **the supplier tick is the main route to Sub-con UK**: any product whose latest PO is from a ticked UK supplier counts as Sub-con UK.
   - `regional_revenue.py`: on the test systems (`TEST_ENVS` = SDI Mig, We are SDI) Access is used for every date it holds, and Sage X3's test lines on or before Access's last date are left out (with a note). Live Sage X3 is unchanged: Access stops at Sage X3's first invoice.
   - Suggestions: UK suppliers on Access POs costed to any works order are sent as `meta.subcon_suggested`; the UK suppliers tab has a **Suggested** column ("★ Access: POs on n works orders"), lists them even with no sales in the period, and says how to filter to them. Suggestions only - nothing counts as Sub-con UK until ticked (James Ryan's call; James Gray can tick them too, it records his name).
   - Guide steps 10 and 11 updated. Tested on made-up data (test vs live cut-off, the tab). To the server: PC pull + robocopy.
 - **19:05 – James Ryan's email SENT** (board pack PDF; 2025 and 2026 from Access; sub-con on works orders; ★ suggestions; asks by Fri 11 Dec). Server up to date (robocopy done, board pack buttons seen). Nothing left to build for James Ryan or Dave - waiting on them (see 0a).
 - **19:10 – James: "Are we still updating .md file? For the generation of the zip files, did we take into account all our rules?"** Yes: 64 runbook commits today. The rules question is being answered by a read-only audit of the three zips (stock - sent; consolidated - ready; PHANT S codes) against sections 1, 1a–1e, 4, 5, 6, 7, 9, 11 and the 2–7 Dec decisions, rule by rule with evidence from the files. Result to be logged here.
+- **19:45 – The audit's answer: no, not every rule was applied to the zips.** Checked rule by rule against the files (stock zip - sent; consolidated - ready, not sent; PHANT S codes):
+  - **Rule 1c broken in both:** the load-first files (products, costs, BOMs, routes) were cut straight from the build's .txt with no spreadsheet beside them.
+  - **Section 9's STOP ignored in the consolidated set:** 117 rows dropped in the extract for want of an account (SOH 66, POH 8, BICX 9, BISX 34) - a non-zero count blocks the hand-over.
+  - **Rule "works orders only on FGML / PHANT":** 14 works orders in the consolidated set are on FGSL products.
+  - **Rule 1:** the works-order and master-data files don't state the extract they came from; the 2 Dec products extract has no 'as at' at all.
+  - **Runbook figure wrong:** the 14:20 entry said 4,041 SO dates re-set; the build says 2,507 (corrected above).
+  - The rest held: field counts, characters, V7 codes, site, locations, stock date, accounts known, order grouping, keys and costs unique.
+- **20:15 – The rules gate, built into every build** (James: "we shouldn't even be running this.. we know to run this for every extract. this is very poor work." / "ok go ahead"). Section 9 describes it.
+  - New `scripts/rules_gate.py`; `run_transactions.py` and `top_up.py --consolidated` run it at the end and stop on a FAIL (no zip).
+  - **Build fixes:** `top_up.py` writes each load-first file as a spreadsheet with the build's headings and a Notes sheet, and the .txt from it (`write_load`), so the two can't disagree (1c); the Load order says "LOAD ONCE" on the stock (a second load doubles it); the exceptions wording says a complete new extract, never a top-up (1b); zero-cost products listed for SDI to cost. `build_mfg.py` and `rebuild/products.py`, `boms.py`, `costs.py`, `routes.py` put "Data extracted from Access as at ..." in their Notes (new `common.extract_line`); `extract_products.sql` now writes its 'as at' (`extract_routes.sql` already did).
+  - **Rebuilt the consolidated set through it** (`runs/2026-12-02_consolidated_v2`): all 10 load files **byte-identical** to 14:20's; spreadsheets now beside the four load-first files; **FAILS on 5** (the 117 STOP, the 14 FGSL works orders, no 'as at' on the three product-extract files) - no zip. Decisions listed in 0a.
+  - **The stock zip already sent:** spreadsheets made for its two load-first files; the .txt written from them are byte-identical to what Acuity has (`runs/2026-12-02_stockall/addendum`). Re-gated with them: rule 1c passes; rule 1 FAILs (the products extract has no 'as at').
+

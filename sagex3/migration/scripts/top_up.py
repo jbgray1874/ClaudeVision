@@ -201,7 +201,50 @@ def main(argv=None):
     return report
 
 
-def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of):
+# 7 Dec (rules gate, rule 1c: "each mapped spreadsheet comes with its ; load file, built from the saved spreadsheet"):
+# the master-data files to load first are written as spreadsheets with the build's own headings, and the load file
+# from each with write_load - they were cut straight from the build's .txt before, with no spreadsheet beside them
+MASTER = {"ZSDIITM": ("ZSDIITM_products_MAPPED.xlsx", "Data with Headings", 4),
+          "YITC": ("YITC_product_costs_MAPPED.xlsx", "YITC", 3),
+          "YA00408BOM": ("YA00408BOM_boms_MAPPED.xlsx", "Data with Headings", 3),
+          "ZSDIROU2": ("ZSDIROU2_routes_MAPPED.xlsx", "ZSDROU2", 4)}
+
+
+def as_at_of(run):
+    f = Path(run) / "out" / "RUN_SUMMARY.md"
+    m = __import__("re").search(r"as at: \*\*([0-9-]+ [0-9:]{5})", f.read_text(encoding="utf-8")) if f.exists() else None
+    return m.group(1) if m else ""
+
+
+def with_spreadsheet(txt, build_out, rows, as_at=""):
+    """<txt>.xlsx with the build's heading rows and these rows (kept as text, so nothing is reformatted), then <txt>
+    written from it by write_load - so the two can't disagree (rule 1c)."""
+    stem = next(k for k in MASTER if k in Path(txt).name.upper())
+    src, sheet, first = MASTER[stem]
+    head = list(load_workbook(Path(build_out) / src, read_only=True)[sheet].iter_rows(min_row=1, max_row=first - 1,
+                                                                                    values_only=True))
+    wb = Workbook()
+    n = wb.active
+    n.title = "Notes"
+    from common import extract_line            # the time of the extract these rows came from (rule 1)
+    src_extract = Path(build_out).parent / "extract" / ("extract_routes.txt" if stem == "ZSDIROU2" else "extract_products.txt")
+    for r in ([f"{stem} - to load first, before the stock and the orders"], [],
+              extract_line(src_extract),
+              [f"{len(rows):,} rows: the products these files name that the target X3 doesn't hold yet."],
+              ["Load file: the .txt beside this workbook, written from the tab below (rule 1c)."]):
+        n.append(r)
+    ws = wb.create_sheet(sheet)
+    for r in head:
+        ws.append(list(r))
+    for ln in rows:
+        ws.append(ln.split(";"))
+    xlsx = Path(txt).with_suffix(".xlsx")
+    wb.save(xlsx)
+    write_load(xlsx, sheet, first, txt)
+    return xlsx
+
+
+def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of, build_out=None, as_at=""):
     """Files 1-4: every product the set names that SDI Mig doesn't hold - an S code as its PHANT's record under FGML
     (Marc, 7 Dec), anything else from the build - with its cost, and a BOM and route where it has a works order."""
     m_itm, m_itc, m_bom, m_rou, gaps = [], [], [], [], []
@@ -234,10 +277,12 @@ def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of):
     comps = {ln.split(";")[8] for ln in m_bom if len(ln.split(";")) > 8}
     for c in sorted(comps - set(mig) - set(need)):
         gaps.append((c, "a BOM component in neither SDI Mig nor this set - that BOM line will fail"))
-    write_lines(out / "1_master_data" / "1_ZSDIITM_products_topup.txt", m_itm)
-    write_lines(out / "1_master_data" / "2_YITC_costs_topup.txt", m_itc)
-    write_lines(out / "1_master_data" / "3_YA00408BOM_boms_topup.txt", m_bom)
-    write_lines(out / "1_master_data" / "4_ZSDIROU2_routes_topup.txt", m_rou)
+    for name, rows_ in (("1_ZSDIITM_products_topup.txt", m_itm), ("2_YITC_costs_topup.txt", m_itc),
+                        ("3_YA00408BOM_boms_topup.txt", m_bom), ("4_ZSDIROU2_routes_topup.txt", m_rou)):
+        if build_out:
+            with_spreadsheet(out / "1_master_data" / name, build_out, rows_, as_at)
+        else:
+            write_lines(out / "1_master_data" / name, rows_)
     return m_itm, m_itc, m_bom, m_rou, gaps
 
 
@@ -280,7 +325,8 @@ def consolidated(a, run, build, out, mig, itm, itc, bom, rou, s_map):
         topped[stem] = (len(rows), 0, orders)
     need = sorted(p for p in named if p not in mig)
     phant_of = {s: p for p, s in list(s_map.items()) + list(new_s.items())}
-    m_itm, m_itc, m_bom, m_rou, gaps = master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of)
+    m_itm, m_itc, m_bom, m_rou, gaps = master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of,
+                                                   run / "out", as_at_of(run))
     for f in (out / "1_master_data").iterdir():           # not a top-up here: the products to load first
         f.rename(f.with_name(f.name.replace("_topup", "_load_first")))
     with open(out / "1_master_data" / "PHANT_to_S_codes.csv", "w", newline="", encoding="utf-8-sig") as fh:
@@ -290,11 +336,26 @@ def consolidated(a, run, build, out, mig, itm, itc, bom, rou, s_map):
             if s_ in phant_of:
                 w.writerow([phant_of[s_], s_, "works order only - made here" if phant_of[s_] in new_s
                             else "stock, sales or purchases (Run 5)"])
+    gaps += [(ln.split(";")[2], "standard cost 0 in Access - loads at zero; SDI to supply a cost (rule 1a #16)")
+             for ln in m_itc if len(ln.split(";")) > 9 and ln.split(";")[9] in ("0", "0.0", "")]
     report = summary(m_itm, m_itc, m_bom, m_rou, gaps, need, phant_of, new_s, topped, exceptions, build)
     report["stock_lots"] = len(smr)
     accounted(out, run, build, build, report, exceptions, a.required_date, cons=True)
     print(report)
+    gate(out, run, a)
     return report
+
+
+def gate(out, run, a):
+    """7 Dec (James: "we know to run this for every extract"): the set isn't built until it passes the rules gate;
+    RULES_CHECK.md goes in it either way. Make the hand-over zip with rules_gate.py --zip, never by hand."""
+    import rules_gate
+    stock = next((r[3] for f in (Path(out) / "2_stock").glob("*.txt")
+                  for r in [(f.read_text(encoding=ENC).splitlines() or [""])[0].split(";")] if len(r) > 3), "")
+    rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", stock or a.required_date,
+                          "--required-date", a.required_date, "--extract", as_at_of(run)])
+    if rc:
+        raise SystemExit("The set FAILED the rules gate (RULES_CHECK.md in it): fix the build and run again. No zip.")
 
 
 def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
@@ -372,8 +433,10 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
             [3, "3_YA00408BOM_boms_load_first.txt", f"BOMs for the products here with open works orders ({rep['bom_parents']} parts)",
                 rep["bom_lines"], "as 1", "1"],
             [4, "4_ZSDIROU2_routes_load_first.txt", f"routes for the same ({rep['route_parents']} parts)", rep["route_lines"], "as 1", "1"],
-            [5, "5_YA004SMR_guide_MAPPED_clean_run.txt", "opening stock, every lot, dated 01/12/2026, PHANT lots on their S codes",
-                rep["stock_lots"], "Ethan", "1-2; FGSL stock-managed + FIF (done in SDI Mig, Jim 7 Dec)"],
+            [5, "5_YA004SMR_guide_MAPPED_clean_run.txt", "opening stock, every lot, dated 01/12/2026, PHANT lots on their S codes. "
+                "LOAD ONCE: the same stock file was sent on its own on 7 Dec - if it's already loaded and the reset leaves "
+                "stock in place, skip this file or the stock doubles", rep["stock_lots"], "Ethan",
+                "1-2; FGSL stock-managed + FIF (done in SDI Mig, Jim 7 Dec)"],
             [6, "6_YA004POH_guide_MAPPED_clean_run.txt", f"purchase order lines, {t['YA004POH'][2]} orders",
                 t["YA004POH"][0], "Ethan", "1"],
             [7, "7_YA004SOHPJ_guide_MAPPED_clean_run.txt", f"sales order lines, {t['YA004SOHPJ'][2]} orders, PHANT parts on "
@@ -403,8 +466,8 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
         e.append([stem, why, o_, what, " | ".join("" if v is None else str(v) for v in r)])
     for line in (("extract", "SO 66 lines, PO 8 lines, customer items 9, supplier items 34: the account had no Sage code "
                   "at the cut-off (intercompany and expense accounts left out on purpose; accounts opened since 18 Nov)",
-                  "Finance / Ethan", "Set the account up in Sage X3, then a top-up of its lines from a fresh extract "
-                  "(the 2 Dec extract counted these but didn't list them)"),
+                  "Finance / Ethan", "Set the account up in Sage X3, then a complete new extract and build (rule 1b: never a "
+                  "top-up). The 2 Dec extract counted these but didn't list them"),
                  ("MFG", "552 works orders tied to an Access sales order: the works order template has no sales "
                   "order field", "Ethan", "How Sage X3 should carry the link"),
                  ("MFG", "56 open works orders with cost already booked (work in progress, £259,229.89)", "Jim",

@@ -739,11 +739,18 @@ def main():
     (out / "RUN_SUMMARY.md").write_text("# Opening transactions - run summary\n\n" + "\n".join(summary) + "\n",
                                         encoding="utf-8")
     print("\n".join(summary))
+    # 7 Dec (James: "we know to run this for every extract"): every build is checked against the runbook's rules;
+    # RULES_CHECK.md goes in <out>. A failing build is not for hand-over - hand-over zips come only from rules_gate.py
+    import rules_gate
+    gate_rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", a.stock_date or "",
+                               "--required-date", a.required_date, "--extract", as_at[:16]])
     if a.previous:
         sys.path.insert(0, str(HERE.parent / "rebuild"))
         import changes
         print()
         changes.main(a.previous, out)
+    if gate_rc:
+        raise SystemExit("The build FAILED the rules gate - see RULES_CHECK.md in the out folder. Not for hand-over.")
 
 
 if __name__ == "__main__":
