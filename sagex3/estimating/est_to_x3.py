@@ -35,6 +35,12 @@ PART NO. BOX (6 Dec, Dave): in every layout, a box labelled "Part No." (or Part 
 in the header rows gives the parent part, and the Drawing No. box is then the SDI drawing number + revision (they
 go in Description 2 as "Drg <drawing> Rev <rev>" until the import template has SDI Drawing Number / SDI Revision
 Number columns). Without that box the rules above apply, as before.
+  The value may also be UNDER the label (7 Dec, Dave: "CELL A5 for the PARENT PART", label in A4).
+SEVERAL PARTS (7 Dec, Dave's answers on DAVE5): in the template layout, a code in column A that isn't the parent's is a
+sub-part - "WE WILL ALWAYS USE COLUMN A WHEN WE WANT TO CREATE THEM". Each sub-part is its own product with its own BOM
+(its materials, sheet, boards) and route (its labour); the parent's BOM lists the sub-parts (code H, qty K). The files
+hold every part - sub-parts first, then the parent - so one import of each creates the sub-parts before the parent's BOM
+names them. One part (every estimate before DAVE5) gives exactly the same files as before.
   --sheet-material  the material of sheet steel picked by gauge (default CR4; e.g. ZINTEC, Galvanised)
 """
 import argparse
@@ -65,6 +71,7 @@ ITM_H2 = ["TCLCOD", "ITMREF", "ITMDES1", "ITMDES2", "ITMDES3", "STU", "PUU", "PU
 ITM_H3 = ["Category", "Product", "Description", "Description 2", "Description 3", "Stock unit", "Purchase Unit",
           "PUR-STK Conversion", "Sales Unit", "SAL-STK Conversion", "Weight Unit", "Item Weight", "Base Price"]
 PLACEHOLDER = re.compile(r"(?i)^description of labour \d+$")
+CARRIAGE = re.compile(r"(?i)^(delivery|carriage|freight|transport|shipping|courier)\b")
 # the standard cost file - the migration's YITC layout, as loaded with 0 errors (build_yitc.py)
 YITC_H2 = ["Line Indicator", "STOFCY", "ITMREF", "CSTTYP", "ITCSEQ", "ITCDAT", "ITCSTRDAT", "ITCENDDAT", "FIYNUM",
            "MATCST", "CLCQTY", "MATLEVCST"]
@@ -123,20 +130,26 @@ def _label(v):
 def part_no_box(ws):
     """The estimate's Part No. box, if it has one: (label cell, value cell, value). The label is looked for in the
     header rows 1-8 (the materials' own "Part code" column heading is on row 10, so it is never taken); the value is
-    the first filled cell to its right, up to four columns along, stopping at another label (a blank box gives '').
-    None when there is no such label - the estimate is read as before."""
+    the first filled cell to its right, up to four columns along, stopping at another label - or, if there's nothing
+    there, the cell under the label (7 Dec, Dave: "CELL A5 for the PARENT PART", under its label in A4). A blank box
+    gives ''. None when there is no such label - the estimate is read as before."""
     v = lambda a: ws[a].value
+    blank = lambda x: x in (None, "") or not str(x).strip()
+    is_label = lambda x: bool(HEAD_LABEL.match(_label(x)) or PART_LABEL.match(_label(x)))
     for r in range(1, 9):
         for i, c in enumerate(COLS):
             if not PART_LABEL.match(_label(v(f"{c}{r}"))):
                 continue
             for c2 in COLS[i + 1:i + 5]:
                 x = v(f"{c2}{r}")
-                if x in (None, "") or not str(x).strip():
+                if blank(x):
                     continue
-                if HEAD_LABEL.match(_label(x)) or PART_LABEL.match(_label(x)):
-                    break                                    # the next label: the box itself is blank
+                if is_label(x):
+                    break                                    # the next label: nothing beside it
                 return f"{c}{r}", f"{c2}{r}", code_text(x)
+            below = v(f"{c}{r + 1}")
+            if not blank(below) and not is_label(below):     # the part code under its label (Dave's DAVE5: A4 / A5)
+                return f"{c}{r}", f"{c}{r + 1}", code_text(below)
             return f"{c}{r}", COLS[i + 1] + str(r) if i + 1 < len(COLS) else "", ""
     return None
 
@@ -306,18 +319,25 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                 description=str(v("D4") or "").strip(), customer=str(v("D3") or "").strip(),
                 quantity=v("D6"), unit_cost=v("G6"), material=v(f"M{R['totmat']}"), labour=v(f"M{R['totlab']}"), layout="Estimating template")
     pre, bom = [], []
+    own = lambda r: col_a_code(v(f"A{r}"))                   # 7 Dec (Dave): the part a row belongs to, from column A
     for r in range(R["std"][0], R["std"][1] + 1):            # standard materials: code H, qty per unit K, scrap L
         if v(f"H{r}"):
             bom.append(dict(block="Standard materials", cell=f"H{r}", code=code_text(v(f"H{r}")), qty=v(f"K{r}"),
                             scrap=v(f"L{r}"), cost=v(f"M{r}"), note=str(v(f"C{r}") or ""), row=r,
-                            text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}"))
+                            text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}", owner=own(r)))
         elif v(f"C{r}") and num(v(f"K{r}")) > 0:
-            pre.append(["STOP", f"H{r}", f"'{v(f'C{r}')}': no part code", "Standard materials - type the code in H"])
+            if CARRIAGE.match(str(v(f"C{r}")).strip()):     # 7 Dec (DAVE5 row 19): delivery is a cost, not a material
+                pre.append(["WARN", f"H{r}", f"'{str(v(f'C{r}')).strip()}': no part code, so it isn't on the BOM",
+                            "delivery / carriage is a cost in the estimate, not a material Sage X3 issues to a works "
+                            "order. If it should be on the BOM, type its part code in H"])
+            else:
+                pre.append(["STOP", f"H{r}", f"'{v(f'C{r}')}': no part code", "Standard materials - type the code in H"])
     for r in range(R["wire"][0], R["wire"][1] + 1):          # wire: code H (gauge table), kg per unit K
         if num(v(f"E{r}")) > 0:
             bom.append(dict(block="Wire", cell=f"H{r}", code=code_text(v(f"H{r}")), qty=v(f"K{r}"),
                             scrap=v(f"L{r}"), cost=v(f"M{r}"), note=f"gauge {v(f'F{r}')} x {v(f'G{r}')}mm x {v(f'E{r}')}",
-                            row=r, text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}"))
+                            row=r, text=str(v(f"C{r}") or "").strip(), qty_cell=f"K{r}", scrap_cell=f"L{r}",
+                            owner=own(r)))
     for r in range(R["sheet"][0], R["sheet"][1] + 1):        # sheet steel: no code - gauge H, sheet I x J, per sheet K
         if num(v(f"E{r}")) > 0:
             per = num(v(f"K{r}"))
@@ -344,7 +364,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                             qty=num(v(f"E{r}")) / per if per else 0, scrap=v(f"L{r}"), cost=v(f"M{r}"), note=note,
                             row=r, text=str(v(f"C{r}") or "").strip(), parts=num(v(f"E{r}")), per=per,
                             size=f"{clean(v(f'F{r}'))} x {clean(v(f'G{r}'))}mm", sheet=key, material=material,
-                            scrap_cell=f"L{r}"))
+                            scrap_cell=f"L{r}", owner=own(r)))
     for r in range(R["other"][0], R["other"][1] + 1):        # other sheet material: no code column
         if num(v(f"D{r}")) > 0:
             txt = str(v(f"C{r}") or "").strip()
@@ -352,7 +372,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
             first = re.split(r"[\s\-]+", txt)[0] if txt else ""
             bom.append(dict(block="Other sheet material", cell=f"C{r}", code=first, qty=num(v(f"D{r}")) / per if per else 0,
                             scrap=v(f"K{r}"), cost=v(f"M{r}"), note=f"{txt}: {v(f'E{r}')} x {v(f'F{r}')}mm, {per:g} per sheet",
-                            row=r, text=txt, parts=num(v(f"D{r}")), per=per, scrap_cell=f"K{r}"))
+                            row=r, text=txt, parts=num(v(f"D{r}")), per=per, scrap_cell=f"K{r}", owner=own(r)))
             pre.append(["WARN", f"C{r}", f"Other sheet material: code taken from the description ('{first}')",
                         "the template has no code column for this block - check it"])
     ops, parent = [], ""
@@ -364,7 +384,7 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                             wc=wcmap.get(dept, ""), dept=dept, run=60 / num(v(f"I{r}")) * num(v(f"H{r}")),
                             setup=num(v(f"L{r}")), seq=None, row=r, rate=num(v(f"I{r}")), per_unit=num(v(f"H{r}")),
                             how=f"60 ÷ {clean(v(f'I{r}'))} per hour (I{r}) × {clean(v(f'H{r}'))} per unit (H{r})",
-                            setup_cell=f"L{r}"))
+                            setup_cell=f"L{r}", owner=own(r)))
     head["labour_parent"] = parent
     head["blocks"] = (f"{how}: standard materials {R['std'][0]}-{R['std'][1]}, wire {R['wire'][0]}-{R['wire'][1]}, "
                       f"sheet steel {R['sheet'][0]}-{R['sheet'][1]}, other sheet material {R['other'][0]}-{R['other'][1]}, "
@@ -372,24 +392,20 @@ def read_template(ws, sheets, wcmap, material="CR4"):
     pre.insert(0, ["INFO", "Blocks", "Rows read - " + head["blocks"], "each block is found by its heading in column C, "
                    "so added or removed rows don't matter"])
     # 2 Dec (Dave, DAVE4 / DAVE5): an estimate that builds several parts - each made part, joinery part and sub-assembly
-    # with its own code in column A of the sheet steel / other sheet / labour rows, and its own operations. Loaded as one
-    # part it would put every sub-part's sheet and operations under the main part (and DAVE5 did, under a customer number
-    # from column A). Until Dave agrees how these go into X3 (each as its own product with a BOM and route, or all under
-    # the main part), it stops, saying why. The indicator is the codes in column A, not where the rows are.
-    subs = []
-    for key in ("sheet", "other", "lab"):
-        for r in range(R[key][0], R[key][1] + 1):
-            c = col_a_code(v(f"A{r}"))
-            if c and c not in subs:
-                subs.append(c)
-    if len(subs) > 1:
-        head["labour_parent"] = ""                          # a sub-part's code, not the parent: the parent is D5
+    # with its own code in column A and its own operations. 7 Dec (Dave's answers): "CELL A5 for the PARENT PART";
+    # "WE WILL ALWAYS USE COLUMN A WHEN WE WANT TO CREATE THEM"; each sub-part is its own product in Sage X3 with its own
+    # BOM and route, and the parent's BOM lists them. So every line read carries its column-A code (owner); build()
+    # makes the parts. head["owners"]: the column-A codes of the lines read, in the order they first appear.
+    owners = {}
+    for x in bom + ops:
+        if x.get("owner"):
+            owners.setdefault(x["owner"], x["row"])
+    head["owners"] = sorted(owners.items(), key=lambda kv: kv[1])
+    made = ({o["owner"] for o in ops if o.get("owner")}
+            | {b["owner"] for b in bom if b.get("owner") and b["block"] in ("Sheet steel", "Other sheet material")})
+    if len(made) > 1:
+        head["labour_parent"] = ""                          # a sub-part's code, not the parent's
         head["layout"] = "Estimating template (several parts)"
-        pre.append(["STOP", f"A{R['sheet'][0]}:A{R['lab'][1]}",
-                    f"This estimate builds {len(subs)} parts, each with its own code in column A and its own operations "
-                    f"({', '.join(subs[:3])}{' ...' if len(subs) > 3 else ''})",
-                    "how these go into Sage X3 - each as its own product with a BOM and route, or all under the main part - "
-                    "is being agreed with Dave. Nothing can be loaded from this estimate yet; send it to James Gray"])
     return head, bom, ops, pre
 
 
@@ -482,6 +498,23 @@ def read(ws):
     return head, bom, ops, []
 
 
+def sub_description(bom, ops, fallback):
+    """A sub-part's description (7 Dec): the estimate has no box for it, so it's taken from the sub-part's own lines -
+    its last labour line's text without its last '- operation' (the assembly: 'BASE FULL ASSY - Rivet' -> 'BASE FULL
+    ASSY', 'PTP - MAIN DOOR ASSY - Assemble' -> 'PTP - MAIN DOOR ASSY'), else its
+    first sheet / board line's description, else '<parent description> sub-part'. Returns (description, where from)."""
+    for o in reversed(ops):
+        t = str(o.get("text") or "").strip()
+        cut = [m.start() for m in re.finditer(r"\s*-\s+", t)]    # a dash with a space after it; not P-Coat's
+        t = (t[:cut[-1]] if cut and cut[-1] > 0 else t).strip()   # drop the last '- operation'
+        if t:
+            return x3_text(t)[:30].rstrip(), f"its last labour line (row {o['row']})"
+    for b in bom:
+        if b["block"] in ("Sheet steel", "Other sheet material") and b.get("text"):
+            return x3_text(b["text"])[:30].rstrip(), f"its first {b['block'].lower()} line (row {b['row']})"
+    return x3_text(f"{fallback} sub-part")[:30].rstrip(), "the parent's description"
+
+
 def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in_code=False, sheet_material="CR4",
           live=None):
     """live: {code: (category, description)} that a live read of X3 found after the product list was made (est_run.py,
@@ -567,9 +600,56 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
               + ("" if head["layout"] in ("IMPORT", "Compact estimate") else " or the labour block") + ", as before",
               "add a box labelled 'Part No.' to the estimate's header (rows 1-8) and the part code comes from there; "
               "the Drawing No. box then carries the SDI drawing number and revision")
-    exists = code in prods
-    if not exists:
-        missing.append(code)
+    # ---- the parts (7 Dec, Dave): "each sub-part its own product in Sage X3, with its own BOM and route - YES, and the
+    # main part's BOM listing them - YES". A code in column A that isn't the parent's is a sub-part: its lines (materials,
+    # sheet, boards, labour) become its own BOM and route. Lines with the parent's code, or none, are the parent's.
+    # One part (every estimate before DAVE5) gives exactly the files it always did.
+    parent_raw = {x for x in (box[2] if box else "", parent or "") if x}
+    others = []                                           # [(X3 code, code as typed, first row)] of the sub-parts
+    for raw, row in head.get("owners") or []:
+        c = x3_code(raw, prods)
+        if c and c != code and raw not in parent_raw and c not in [o[0] for o in others]:
+            others.append((c, raw, row))
+    named = {x3_code(b["code"], prods) for b in bom if b.get("code")}
+    multi = head["layout"].startswith("Estimating template") and (
+        len(others) > 1 or (len(others) == 1 and others[0][0] in named))
+    if not multi:
+        others = []
+    # in the order the parent's BOM lists them (DAVE5 rows 88-108: SUB1 ... SUB21), then any it doesn't, by first row
+    on_bom = {}
+    for b in bom:
+        if b.get("code"):
+            on_bom.setdefault(x3_code(b["code"], prods), b["row"])
+    others.sort(key=lambda o: (0, on_bom[o[0]]) if o[0] in on_bom else (1, o[2]))
+    parts = [o[0] for o in others] + [code]               # sub-parts first, the parent last: the order they load in
+    subs = {o[0] for o in others}
+    for x in bom + ops:                                   # by the X3 code, so 'dave4sub1' and 'DAVE4SUB1' are one part
+        c = x3_code(x["owner"], prods) if x.get("owner") else ""
+        x["part"] = c if c in subs else code
+    if multi:
+        check("INFO", f"A{others[0][2]}", f"This estimate builds {len(parts)} parts: the parent {code} and "
+              f"{len(others)} sub-part{'s' if len(others) != 1 else ''} named in column A "
+              f"({', '.join(o[0] for o in others[:4])}{' ...' if len(others) > 4 else ''})",
+              "each sub-part is its own product with its own BOM (its materials, sheet and boards) and route (its "
+              "labour); the parent's BOM lists the sub-parts with the quantities typed against them, as Dave agreed "
+              "(7 Dec). Lines with the parent's code in column A, or none, are the parent's")
+        if not ((box and box[2]) or parent):
+            check("STOP", "A4 / A5", f"This estimate builds {len(parts)} parts but has no parent part code",
+                  "type the parent part's code in the PARENT PART box (A5, under its label in A4), or in the Part code "
+                  "box on the page, and pre-check again")
+        loose = sorted({x["row"] for x in bom + ops if not x.get("owner")})
+        if loose:                                         # e.g. DAVE5 rows 121-123: sheet steel with no code, no text
+            check("WARN", ", ".join(f"A{r}" for r in loose[:8]) + (" ..." if len(loose) > 8 else ""),
+                  f"{len(loose)} row{'s' if len(loose) != 1 else ''} with no code in column A, so on the parent "
+                  f"{code}'s BOM / route: row{'s' if len(loose) != 1 else ''} {', '.join(map(str, loose[:12]))}"
+                  + (" ..." if len(loose) > 12 else ""),
+                  "in an estimate with sub-parts, type the part's code in column A of every line - the parent's own "
+                  f"lines too ({code}) - so nothing lands on the wrong part")
+    exists_of = {p: p in prods for p in parts}
+    exists = exists_of[code]
+    for p in parts:
+        if not exists_of[p]:
+            missing.append(p)
     if code in live:
         check("INFO", "Parent", f"{code}: found in Sage X3 by a live check", "made after the product list was read")
     check("INFO", head["part_no_cell"] if box and not parent else "E5 / H5" if head["layout"] == "IMPORT" else "A63",
@@ -582,68 +662,125 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         check("WARN", "Labour C63:C100", f"Labour lines name parent {', '.join(sorted(labour_parents))}",
               f"the files use {code} (E5" + (" / --parent" if parent else "") + ")")
 
-    bom_rows, seq = [], 0
-    for b in bom:
-        raw, b["code"] = b["code"], x3_code(b["code"], prods)   # Access-style code -> X3 code (spaces, & ...)
-        b["raw"] = raw
-        if raw != b["code"]:
-            check("INFO", b["cell"], f"{raw} -> {b['code']}", "X3 code rule, as in the migration")
-        if not b["code"]:
-            if b["block"] != "Sheet steel":                       # sheet steel already has its own STOP
-                check("STOP", b["cell"], f"{b['block']}: no part code", b.get("note", ""))
-            continue
-        qty = num(b["qty"])
-        p = prods.get(b["code"])
-        if qty <= 0:
-            check("STOP", b["cell"], f"{b['code']}: no link quantity", b["block"])
-            continue
-        if not p:
-            missing += [b["code"]] + ([raw.upper()] if raw.upper() != b["code"] else [])
-            check("STOP", b["cell"], f"{b['code']}: not a product in X3", f"{b['block']} - set it up in X3 by hand first, "
-                  "with its standard cost, then pre-check again (Acuity, 30 Nov: new base materials are made in X3)"
-                  + (f" - typed as '{raw}'" if raw != b["code"] else ""))
-        elif b["code"] in live:
-            check("INFO", b["cell"], f"{b['code']}: found in Sage X3 by a live check",
-                  "made after the product list was read - it's on tomorrow's list")
-        elif re.search(r"(?i)don'?t use|do not use", str(p[1])):
-            check("WARN", b["cell"], f"{b['code']}: X3 description says '{p[1]}'", b["block"])
-        if num(b.get("scrap")):
-            check("INFO", b["cell"], f"{b['code']}: scrap {num(b['scrap']):.0%} not carried",
-                  "the X3 BOM template has no scrap column - link quantity loads without it")
-        same = next((r for r in bom_rows if r[8] == b["code"]), None)
-        if same:                                               # one line per component, as Access holds it
-            same[10] = clean(num(same[10]) + qty)
-            b["line"], b["merged"] = same[7], True
-            check("INFO", b["cell"], f"{b['code']} appears again: quantities added", f"now {same[10]} per unit")
-            continue
-        seq += 10
-        b["line"] = seq
-        bom_rows.append([code, 10, 2, None, None, 1, 1, seq, b["code"], 1, clean(qty)])
-
-    rou_rows, n = [], 0
-    for o in ops:
-        if o["wc"] not in wcs:
-            dept = code_text(o["dept"]) if isinstance(o["dept"], (int, float)) else str(o["dept"] or "")
-            if head["layout"] != "IMPORT" and re.fullmatch(r"\d+(\.\d+)?", dept.replace(".0", "") or "x"):
-                # 2 Dec (Dave, 11941): a number where the department belongs - the labour block isn't laid out as
-                # the template's (department in G), so these rows aren't labour as the page reads it
-                check("STOP", o["cell"], f"{o['labour']}: '{dept}' where the department belongs (column "
-                      f"{o['cell'][0]})", "the labour rows don't look like the estimating template's (department code "
-                      "such as LASM in that column) - is this a different layout? Send the estimate to James Gray")
+    bom_rows = []
+    for p in parts:
+        seq = 0
+        mine = []                                          # this part's BOM rows
+        for b in [b for b in bom if b["part"] == p]:
+            raw, b["code"] = b["code"], x3_code(b["code"], prods)   # Access-style code -> X3 code (spaces, & ...)
+            b["raw"] = raw
+            if raw != b["code"]:
+                check("INFO", b["cell"], f"{raw} -> {b['code']}", "X3 code rule, as in the migration")
+            if not b["code"]:
+                if b["block"] != "Sheet steel":                       # sheet steel already has its own STOP
+                    check("STOP", b["cell"], f"{b['block']}: no part code", b.get("note", ""))
                 continue
-            check("STOP", o["cell"], f"{o['labour']}: work centre '{o['wc'] or '(blank)'}'"
-                  + (f" (Access dept {dept})" if head["layout"] != "IMPORT" else "") + " is not an X3 work centre",
-                  "map it in work_centres.csv (OVEN has no X3 work centre yet)")
-            continue
-        if not o["text"]:
-            check("INFO", o["cell"].replace("R", "E"), f"{o['labour']}: no operation description",
-                  "the labour type is used instead")
-        n += 5
-        o["opno"] = n
-        rou_rows.append([code, 10, "S01A", 1, 2, 4, n, o["wc"], x3_text(o["text"] or o["labour"])[:30].rstrip(),
+            qty = num(b["qty"])
+            x = prods.get(b["code"])
+            if qty <= 0:
+                check("STOP", b["cell"], f"{b['code']}: no link quantity", b["block"])
+                continue
+            if b["code"] == p:
+                check("STOP", b["cell"], f"{b['code']} is on its own BOM", f"row {b['row']}: a part can't be one of its "
+                      "own components - check the code in H and column A")
+                continue
+            if b["code"] in parts:                         # a sub-part made in this estimate: created before the BOMs
+                check("INFO", b["cell"], f"{b['code']}: a sub-part made in this estimate, on {p}'s BOM x {clean(qty)}",
+                      "it's created as a product, with its own BOM and route, before the BOMs are loaded")
+            elif not x:
+                missing += [b["code"]] + ([raw.upper()] if raw.upper() != b["code"] else [])
+                check("STOP", b["cell"], f"{b['code']}: not a product in X3", f"{b['block']} - set it up in X3 by hand "
+                      "first, with its standard cost, then pre-check again (Acuity, 30 Nov: new base materials are made "
+                      "in X3)" + (f" - typed as '{raw}'" if raw != b["code"] else "")
+                      + (" - and no lines in this estimate have it in column A, so it isn't a sub-part made here either"
+                         if multi else ""))
+            elif b["code"] in live:
+                check("INFO", b["cell"], f"{b['code']}: found in Sage X3 by a live check",
+                      "made after the product list was read - it's on tomorrow's list")
+            elif re.search(r"(?i)don'?t use|do not use", str(x[1])):
+                check("WARN", b["cell"], f"{b['code']}: X3 description says '{x[1]}'", b["block"])
+            if num(b.get("scrap")):
+                check("INFO", b["cell"], f"{b['code']}: scrap {num(b['scrap']):.0%} not carried",
+                      "the X3 BOM template has no scrap column - link quantity loads without it")
+            same = next((r for r in mine if r[8] == b["code"]), None)
+            if same:                                           # one line per component, as Access holds it
+                same[10] = clean(num(same[10]) + qty)
+                b["line"], b["merged"] = same[7], True
+                check("INFO", b["cell"], f"{b['code']} appears again: quantities added", f"now {same[10]} per unit")
+                continue
+            seq += 10
+            b["line"] = seq
+            mine.append([p, 10, 2, None, None, 1, 1, seq, b["code"], 1, clean(qty)])
+        bom_rows += mine
+
+    rou_rows = []
+    for p in parts:
+        n, mine = 0, []
+        for o in [o for o in ops if o["part"] == p]:
+            if o["wc"] not in wcs:
+                dept = code_text(o["dept"]) if isinstance(o["dept"], (int, float)) else str(o["dept"] or "")
+                if head["layout"] != "IMPORT" and re.fullmatch(r"\d+(\.\d+)?", dept.replace(".0", "") or "x"):
+                    # 2 Dec (Dave, 11941): a number where the department belongs - the labour block isn't laid out as
+                    # the template's (department in G), so these rows aren't labour as the page reads it
+                    check("STOP", o["cell"], f"{o['labour']}: '{dept}' where the department belongs (column "
+                          f"{o['cell'][0]})", "the labour rows don't look like the estimating template's (department "
+                          "code such as LASM in that column) - is this a different layout? Send the estimate to James Gray")
+                    continue
+                check("STOP", o["cell"], f"{o['labour']}: work centre '{o['wc'] or '(blank)'}'"
+                      + (f" (Access dept {dept})" if head["layout"] != "IMPORT" else "") + " is not an X3 work centre",
+                      "map it in work_centres.csv (OVEN has no X3 work centre yet)")
+                continue
+            if not o["text"]:
+                check("INFO", o["cell"].replace("R", "E"), f"{o['labour']}: no operation description",
+                      "the labour type is used instead")
+            n += 5
+            o["opno"] = n
+            mine.append([p, 10, "S01A", 1, 2, 4, n, o["wc"], x3_text(o["text"] or o["labour"])[:30].rstrip(),
                          clean(o["setup"], 4), clean(o["run"], 4)])
-    if len(rou_rows) > 150:
-        check("STOP", "Labour", f"{len(rou_rows)} operations", "X3 holds 150 per route")
+        if len(mine) > 150:
+            check("STOP", "Labour", f"{len(mine)} operations" + (f" for {p}" if multi else ""), "X3 holds 150 per route")
+        rou_rows += mine
+
+    # what each part is: description, its BOM and route, and the BOMs it's on
+    used_on = {}
+    for r in bom_rows:
+        if r[8] in parts:
+            used_on.setdefault(r[8], []).append((r[0], r[10]))
+    info = []
+    for p in parts:
+        mb, mo = [b for b in bom if b["part"] == p], [o for o in ops if o["part"] == p]
+        nb, no = sum(r[0] == p for r in bom_rows), sum(r[0] == p for r in rou_rows)
+        if p == code:
+            desc, came = x3_text(head["description"] or code)[:30].rstrip(), "the estimate's description"
+        else:
+            desc, came = sub_description(mb, mo, head["description"] or code)
+        rows_in = sorted({x["row"] for x in mb + mo})
+        info.append(dict(code=p, role="parent" if p == code else "sub-part", new=not exists_of[p],
+                         existing=prods.get(p), description=desc, description_from=came, bom=nb, ops=no,
+                         used_on=[[a, clean(q)] for a, q in used_on.get(p, [])], rows=len(rows_in),
+                         first_row=rows_in[0] if rows_in else None, raw=next((o[1] for o in others if o[0] == p), "")))
+        if p == code or not multi or not ((box and box[2]) or parent):     # no parent yet: that STOP comes first
+            continue
+        cell = f"A{rows_in[0]}" if rows_in else "A"
+        check("INFO", cell, f"Sub-part {p}: " + (f"already in X3 as {prods[p][0]} - '{prods[p][1]}'" if exists_of[p]
+                                                else f"new product, category {category}, '{desc}'"),
+              f"BOM {nb} line{'s' if nb != 1 else ''}, route {no} operation{'s' if no != 1 else ''}, from {len(rows_in)} "
+              f"row{'s' if len(rows_in) != 1 else ''}"
+              + (f"; on {', '.join(f'{a} x {clean(q)}' for a, q in used_on[p])}" if p in used_on else "")
+              + ("" if exists_of[p] else f"; description from {came} - change it in Sage X3 if it should read otherwise"))
+        if p in live:
+            check("INFO", cell, f"{p}: found in Sage X3 by a live check", "made after the product list was read")
+        if p not in used_on:
+            check("WARN", cell, f"Sub-part {p} isn't on any BOM in this estimate",
+                  f"it will be made as a product with its own BOM and route, but nothing uses it: add it to {code}'s "
+                  "BOM (its code in H, the quantity per unit in K) - or remove its code from column A if it belongs to "
+                  f"{code}")
+        if mo and not nb:
+            check("WARN", cell, f"Sub-part {p}: no materials read - its BOM will be empty",
+                  "its labour is read, but no material, sheet or board line has its code in column A - is that right?")
+        if mb and not no:
+            check("WARN", cell, f"Sub-part {p}: no labour read - it will have no route",
+                  "its materials are read, but no labour line has its code in column A - is that right?")
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -665,14 +802,26 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                 d2 = f"Rev {head['rev']}" if head["rev"] else None
         itm_row = [category, code, desc, d2, desc,
                    "EA", "EA", 1, "EA", 1, "KG", 0, 0]
-        s.append(itm_row)
-        notes(wb, [[f"ZSDIITM - parent product from estimate {Path(est_path).name}"], [],
+        itm_rows = []
+        for i in info:                                        # sub-parts first, then the parent (7 Dec)
+            if i["code"] == code:
+                itm_rows.append(itm_row)
+            else:
+                sd = x3_text(i["description"])[:30].rstrip()
+                itm_rows.append([category, i["code"], sd, x3_text(f"Sub-part of {code}")[:30].rstrip(), sd,
+                                 "EA", "EA", 1, "EA", 1, "KG", 0, 0])
+        for r in itm_rows:
+            s.append(r)
+        notes(wb, [[f"ZSDIITM - parent product from estimate {Path(est_path).name}"
+                    + (f", and its {len(others)} sub-parts (first)" if multi else "")], [],
                    ["Rule", (f"Code = the Part No. box ({head['part_no_cell']}); the Drawing No. box is the SDI "
                              "drawing number + revision (in Description 2)" if box and not parent else
                              "Code = SDI drawing number (E5)" if head["layout"] == "IMPORT" else
                              "Code = the drawing number (C5)" if head["layout"] == "Compact estimate" else
                              "Code = the part code in A63")
-                    + "; revision in Description 2; category " + category]], index=0)
+                    + "; revision in Description 2; category " + category
+                    + ("; sub-parts: the codes in column A, 'Sub-part of <parent>' in Description 2" if multi else "")]],
+              index=0)
         p = out / f"{stem}_ZSDIITM.xlsx"
         wb.save(p)
         files.append((p, write_load(p, "Data with Headings", 4)))
@@ -704,30 +853,44 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
             wb.save(p)
             files.append((p, write_load(p, "Data with Headings", 3)))
             check("INFO", "unit cost", f"Standard cost {round(num(head['unit_cost']), 2)} per unit (YITC)",
-                  f"the estimate's unit cost; fiscal year {cost_row[5] // 10000} - for the new product only")
+                  f"the estimate's unit cost; fiscal year {cost_row[5] // 10000} - for the new product only"
+                  + (f" ({code}, the whole assembly)" if multi else ""))
         else:
             check("WARN", "unit cost", "No unit cost in the estimate - the new product goes into X3 without a cost",
                   "add it in X3 by hand, or fill the estimate's unit cost and run it again")
+    new_subs = [i["code"] for i in info if i["role"] == "sub-part" and i["new"]]
+    if new_subs:                         # 7 Dec: the estimate's unit cost is the parent's; sub-parts have none of their own
+        check("INFO", "unit cost", f"No standard cost file for the {len(new_subs)} new sub-part"
+              f"{'s' if len(new_subs) != 1 else ''}",
+              "the estimate's unit cost is for the whole assembly, so it goes on the parent only; Sage X3's cost "
+              "calculation can roll each sub-part up from its BOM and route, or add the costs by hand (to agree with Marc)")
 
     # the check workbook: what was read, what will load, and every problem
     wb = Workbook()
     wb.remove(wb.active)
     add_sheet(wb, "Checks", ["Level", "Cell", "Check", "Detail"], checks, [8, 14, 60, 80])
     add_sheet(wb, "BOM read", ["Block", "Cell", "Component", "Link qty", "Scrap", "Est. cost", "X3 category",
-                               "X3 description", "Note"],
+                               "X3 description", "Note", "Part"],
               [[b["block"], b["cell"], b["code"], clean(b["qty"]), b.get("scrap"), round(num(b.get("cost")), 4),
-                (prods.get(b["code"]) or ("NOT IN X3", ""))[0], (prods.get(b["code"]) or ("", ""))[1], b.get("note", "")]
-               for b in bom], [20, 8, 18, 10, 7, 10, 11, 32, 40])
+                (prods.get(b["code"]) or (("SUB-PART" if b["code"] in parts else "NOT IN X3"), ""))[0],
+                (prods.get(b["code"]) or ("", ""))[1], b.get("note", ""), b["part"]]
+               for b in bom], [20, 8, 18, 10, 7, 10, 11, 32, 40, 16])
     add_sheet(wb, "Route read", ["Cell", "Labour", "Dept", "X3 work centre", "Run (min / unit)", "Set-up (min)",
-                                 "Description"],
-              [[o["cell"], o["labour"], o["dept"], o["wc"], clean(o["run"], 4), clean(o["setup"], 4), o["text"]]
-               for o in ops], [8, 26, 8, 14, 14, 12, 30])
+                                 "Description", "Part"],
+              [[o["cell"], o["labour"], o["dept"], o["wc"], clean(o["run"], 4), clean(o["setup"], 4), o["text"],
+                o["part"]] for o in ops], [8, 26, 8, 14, 14, 12, 30, 16])
+    if multi:
+        add_sheet(wb, "Parts", ["Part", "Role", "In X3", "Description", "BOM lines", "Route operations", "On the BOM of"],
+                  [[i["code"], i["role"], "existing" if i["existing"] else "new", i["description"], i["bom"], i["ops"],
+                    ", ".join(f"{a} x {q}" for a, q in i["used_on"])] for i in info], [16, 9, 9, 32, 10, 16, 24])
     summary = [[f"Estimate {Path(est_path).name} -> X3 import files"], [],
                ["Layout", head["layout"]],
                ["Parent", f"{code} ({'existing' if exists else 'new'}) - drawing {head['drawing']} rev {head['rev']}"
                           + (f" - from the Part No. box ({head['part_no_cell']})" if box and not parent else "")],
                ["Estimate", f"quantity {head['quantity']}, unit cost {round(num(head['unit_cost']), 2)} "
                             f"(material {round(num(head['material']), 2)}, labour {round(num(head['labour']), 2)})"],
+               *([["Parts", f"{len(parts)}: {len(others)} sub-parts (column A), then the parent {code} - see the "
+                                "Parts tab"]] if multi else []),
                ["BOM", f"{len(bom_rows)} lines from {len(bom)} read"], ["Route", f"{len(rou_rows)} operations from {len(ops)} read"],
                ["Result", "READY TO LOAD" if not stop else f"NOT READY - {stop} STOP check(s) on the Checks tab"],
                ["Load order", "ZSDIITM -> YA00408BOM -> ZSDIROU2" + (" -> YITC (cost)" if cost_row else "")
@@ -735,7 +898,8 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                               + (" (ZSDIITM: X3 rejects the line - the part already exists; expected)" if exists else "")]]
     notes(wb, summary, index=0)
     wb.save(out / f"{stem}_CHECKS.xlsx")
-    detail = dict(head=head, bom=bom, ops=ops, bom_rows=bom_rows, rou_rows=rou_rows, itm_row=itm_row,
+    detail = dict(head=head, bom=bom, ops=ops, bom_rows=bom_rows, rou_rows=rou_rows, itm_row=itm_row, itm_rows=itm_rows,
+                  parts=info, multi=multi,
                   itm_head=ITM_H3, bom_head=BOM_TITLES, rou_head=ROU_H3, existing=prods.get(code),
                   products=str(products_path), estimate=Path(est_path).name, category=category,
                   sheet_material=sheet_material, x3=prods, load_files=[f[1][0].name for f in files if f[1]],
@@ -744,7 +908,9 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                                    part_from=("page" if parent else "box") if box else ("page" if parent else "")))
     return dict(code=code, new=not exists, bom=len(bom_rows), ops=len(rou_rows), stop=stop,
                 warn=sum(c[0] == "WARN" for c in checks), files=[f[0].name for f in files], checks=checks,
-                detail=detail, missing=list(dict.fromkeys(m for m in missing if m)), live=sorted(live))
+                # materials first, then the parts: est_run asks X3 about the first LIVE_MAX only (7 Dec: 22 parts)
+                detail=detail, missing=list(dict.fromkeys(sorted((m for m in missing if m), key=lambda m: m in parts))),
+                live=sorted(live), parts=parts)
 
 
 if __name__ == "__main__":

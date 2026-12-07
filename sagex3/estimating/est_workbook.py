@@ -6,6 +6,7 @@ Modelled on the hand-made 16 Nov write-up of Tim's Gift Card Header estimate (Ja
     BOM file       the BOM import file, line by line, readable
     Route file     the route import file, operation by operation, readable
     Product file   the product import file (always written: X3 rejects it if the part already exists)
+    Parts          (an estimate that builds several parts, 7 Dec) each part: sub-parts and the parent, BOM, route, used on
     Checks         every check the converter made, by estimate cell
 
     write(res, path)      res = est_to_x3.build(...) (it carries res["detail"])
@@ -70,6 +71,10 @@ def write(res, path):
     cost_row = d.get("cost_row")
     code, stem = res["code"], Path(path).stem
     ready = res["stop"] == 0
+    parts = d.get("parts") or []
+    multi = bool(d.get("multi"))                                 # 7 Dec (Dave, DAVE5): sub-parts, each its own product
+    subs = [p for p in parts if p["role"] == "sub-part"]
+    tag = (lambda x: f" · {x.get('part')}") if multi else (lambda x: "")
     x3desc = lambda c: (x3.get(c) or ("", ""))[1]
     wb = Workbook()
 
@@ -91,6 +96,10 @@ def write(res, path):
                 f"expected; the BOM and route load onto it")
     else:
         part = f"part {code} is new: the product file creates it (category {d['category']})"
+    if multi:
+        part += (f" It builds {len(parts)} parts: {len(subs)} sub-parts from column A "
+                 f"({sum(p['new'] for p in subs)} new), each its own product with its own BOM and route, on {code}'s BOM "
+                 "- see the Parts tab")
     result = (f"{'READY TO LOAD' if ready else 'NOT READY - fix the STOP checks first'} · {res['stop']} stops · "
               f"{res['warn']} warnings · BOM {res['bom']} lines · route {res['ops']} operations · {part}.")
     order = " → ".join(f for f in (f"{stem_of(code)}_ZSDIITM.txt (product)", f"{stem_of(code)}_YA00408BOM.txt (BOM)",
@@ -114,7 +123,10 @@ def write(res, path):
                           "files, with how each quantity and run time is worked out."],
         ["BOM file", "The BOM import file, line by line, in readable form."],
         ["Route file", "The route import file, operation by operation, in readable form."],
-        ["Product file", "The product import file. Always written: X3 rejects it if the part already exists."],
+        ["Product file", "The product import file. Always written: X3 rejects it if the part already exists."
+                         + (" One line per part: the sub-parts first, then the parent." if multi else "")],
+        *([["Parts", "Each part this estimate builds: the sub-parts (column A) and the parent, with their BOM and "
+                     "route and the BOM each sub-part is on."]] if multi else []),
         ["Cost file", "A new part's standard cost (YITC): the estimate's unit cost, per unit. Not written for a part "
                       "already in X3 - its cost stays as X3 has it."],
         ["Checks", "Every check the converter made, by estimate cell (INFO = for information; WARN = look at it; "
@@ -180,14 +192,16 @@ def write(res, path):
                       "Component in X3", "Link qty per unit", "How the quantity is worked out"])
     lines, by_line = [], {}
     for b in d["bom"]:
-        by_line.setdefault(b.get("line"), []).append(b)
+        by_line.setdefault((b.get("part"), b.get("line")), []).append(b)
     for b in d["bom"]:
-        lines.append(_bom_line(b, x3desc))
-    for line, bs in by_line.items():                     # a component that several estimate rows add up to
+        ln = _bom_line(b, x3desc)
+        ln[1] += tag(b)
+        lines.append(ln)
+    for (_, line), bs in by_line.items():                # a component that several estimate rows add up to
         if line and len(bs) > 1:
             total = sum(float(x.get("qty") or 0) for x in bs)
-            lines.append(["→", bs[0]["block"], " + ".join(f"row {x.get('row')}" for x in bs), "Same component, so added",
-                          line, bs[0]["code"], g(total),
+            lines.append(["→", bs[0]["block"] + tag(bs[0]), " + ".join(f"row {x.get('row')}" for x in bs),
+                          "Same component, so added", line, bs[0]["code"], g(total),
                           " + ".join(str(g(x.get("qty"))) for x in bs) + f" = {g(total)} per unit"])
     r = _rows(ex, r + 2, lines) + 1
 
@@ -195,7 +209,8 @@ def write(res, path):
     _section(ex, r, f"3. The route → {rou_name}", 8)
     _head(ex, r + 1, ["Estimate row", "Operation", "Description", "Dept → X3 work centre", "Operation no.",
                       "Set-up, min", "Run per unit, min", "How run time is worked out"])
-    ops = [[f"Row {o.get('row')}", o.get("labour"), o.get("text") or o.get("labour"),
+    ops = [[f"Row {o.get('row')}", (f"{o.get('part')}: " if multi else "") + str(o.get("labour")),
+            o.get("text") or o.get("labour"),
             (f"{o.get('dept')} → {o.get('wc') or '(none)'}" if not imp else (o.get("wc") or "(none)")),
             o.get("opno") or "NOT LOADED", g(o.get("setup"), 4), g(o.get("run"), 4),
             o.get("how", "") + (f"; set-up from {o['setup_cell']}" if o.get("setup_cell") else "")
@@ -220,9 +235,12 @@ def write(res, path):
     rf.freeze_panes = "A2"
     pf = wb.create_sheet("Product file")
     _head(pf, 1, list(d["itm_head"]), [10, 16, 32, 14, 32, 9, 10, 10, 9, 10, 9, 9, 9])
-    _rows(pf, 2, [list(itm)], wrap=False)
-    pf.cell(4, 1, ("Already in X3 as '" + d["existing"][1] + "': X3 rejects this line on import - expected.")
-            if d.get("existing") else "New part: this line creates it in X3.").font = Font(italic=True)
+    itms = d.get("itm_rows") or [itm]
+    _rows(pf, 2, [list(x) for x in itms], wrap=False)
+    pf.cell(3 + len(itms), 1, (f"{len(itms)} parts: the sub-parts first, then the parent {code}. A part already in X3 "
+                               "has its line rejected on import - expected." if multi else
+                               ("Already in X3 as '" + d["existing"][1] + "': X3 rejects this line on import - expected.")
+                               if d.get("existing") else "New part: this line creates it in X3.")).font = Font(italic=True)
     pf.freeze_panes = "A2"
     cf = wb.create_sheet("Cost file")
     _head(cf, 1, list(d.get("cost_head") or []) or ["Cost file"], [8, 6, 16, 9, 10, 14, 11, 11, 10, 14, 15, 18])
@@ -233,6 +251,19 @@ def write(res, path):
     else:
         cf.cell(2, 1, "No cost file: " + ("the part is already in X3 - its cost stays as X3 has it." if d.get("existing")
                                          else "the estimate has no unit cost.")).font = Font(italic=True)
+    if multi:                                                    # 7 Dec: what each part is
+        pt = wb.create_sheet("Parts")
+        _head(pt, 1, ["Part", "Role", "In Sage X3", "Description", "Description from", "BOM lines", "Route operations",
+                      "On the BOM of"], [16, 10, 12, 32, 34, 10, 16, 28])
+        _rows(pt, 2, [[p["code"], p["role"], f"already ({p['existing'][1]})" if p.get("existing") else "new",
+                       p["description"], p.get("description_from", ""), p["bom"], p["ops"],
+                       ", ".join(f"{a} x {g(q)}" for a, q in p.get("used_on") or []) or
+                       ("-" if p["role"] == "parent" else "NOT ON ANY BOM")] for p in parts], wrap=False)
+        pt.cell(len(parts) + 3, 1, "Load order: every product first (the sub-parts, then the parent), then every BOM, "
+                                   "then every route - so each sub-part is in Sage X3 before the parent's BOM names it. "
+                                   "A sub-part's lines are the ones with its code in column A; quantities are per one "
+                                   "of that sub-part, as typed.").font = Font(italic=True)
+        pt.freeze_panes = "A2"
     ck = wb.create_sheet("Checks")
     _head(ck, 1, ["Level", "Cell", "Check", "Detail"], [8, 12, 60, 80])
     for i, c in enumerate(res["checks"], 2):

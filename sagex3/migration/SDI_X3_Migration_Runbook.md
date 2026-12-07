@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 15:00)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 17:30)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -34,6 +34,7 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~Sue and Lee~~ **sent by James, 6 Dec.**
 - ~~Rachael, Simon / James Ryan, Dave, James Ryan (Regional Revenue)~~ **sent by James, 7 Dec.** Waiting for their answers.
 - **Selina, Sue and Dave (7 Dec): SDI Sage X3 Search.** Attach the rewritten `SDI_Sage_X3_Search_how_to.pdf`.
+- **Dave (7 Dec, 17:30): several-part estimates built** (his DAVE5). It covers the A5 parent and each column-A code as its own product, BOM and route; DAVE5 reads as 22 parts; row 66 (BOP METAL 0066, no quantity) is the one thing to fix; four questions. Attach the updated `Estimate_to_SageX3_how_to.pdf`. **Send after the PC pull and robocopy** below.
 - ~~Optional: a short reply to Marc closing off the revenue question.~~ **Sent by James, 7 Dec.**
 - In person: the new Daily Sales passcode to Selina (and Charlotte); the server was restarted at 16:00, so it's live. The Regional Revenue passcode to James Ryan.
 
@@ -69,7 +70,13 @@ open item is listed here until it's done; tick it off in the running log when it
   - WO due date or SO ship date;
   - the prototype allowance, now prototype hours are in the load (6 Dec).
 - **Simon:** that prototype works orders carry their materials and operations in Sage X3, and REP-14 settled.
-- ~~**Dave:** the part-code cell, the template box, multi-part estimates~~ **answered 7 Dec** (see the log). **Waiting for his amended DAVE4 file** to build the several-parts load.
+- ~~**Dave:** the part-code cell, the template box, multi-part estimates~~ **answered 7 Dec**; ~~his amended DAVE4 file~~ **received (DAVE5) and built, 7 Dec 17:30.**
+- **Dave (asked 7 Dec 17:30):**
+  - quantities on a sub-part's lines: per one of that sub-part (as built), or per parent?
+  - DAVE4SUB3 and DAVE4SUB6 have labour but no materials: right?
+  - sheet-steel rows 121–123 have no description or code: delete them?
+  - the sub-part description, taken from its last labour line: OK?
+- **Marc:** a sub-part's standard cost (the estimate's unit cost is the whole assembly's, so it goes on the parent only): X3's cost roll-up, or from the estimate's lines?
 - **Acuity:**
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
@@ -80,6 +87,8 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~Restart SDIIntelligence once more~~ and ~~remove the guard~~: **done 6 Dec** in the laptop deploy. Don't run `--apply` again; the passcode commands are still fine.
 - ~~PC pull and robocopy~~ **done, checked 7 Dec 07:09:** robocopy found all 2,529 files identical on the server (Copied 0), and the portal is on `edcac3f9`. The estimate fix, LO-13 and the guides are on the server. Next: Regenerate Live Orders.
 - Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
+- **PC pull and robocopy (7 Dec, 17:30): several-part estimates.** This brings `est_to_x3.py`, `est_run.py`, `est_workbook.py`, `x3_load.py` and `x3_soap.py`. Nothing to restart, and the current page works with them. Then Dave can pre-check DAVE5 (after fixing row 66) and load it into We are SDI.
+- **Laptop deploy, when next run:** carry `est_x3_page.html` (the Parts tab, the part on each line, a short load prompt for many parts) to jbgray1874 `main-2026` `sdi-intelligence-backend/`. It reaches the server only that way. Until then, the BOM and Route tabs already list every part's rows.
 
 
 **The sign-off reload into SDI Mig.**
@@ -8463,3 +8472,46 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - the load order: sub-parts first, then the parent;
   - the "builds several parts" stop replaced by this.
 - **James Ryan:** `Regional_Revenue_drill_down` (HTML + PDF, 5 pages, `make_regional_revenue_drilldown.py`). It covers from a figure to its lines, the lines, a line opened (its PO or works order), unclassified by reason (with the two-thirds unclassified on the test system and its likely fix), and the week's other news: UK / export (his question 10) and the Ledger check. Email drafted in chat.
+
+### 7 Dec, 17:30 – Several-part estimates built (Dave's DAVE5)
+
+- **Dave's amended estimate** (DAVE5.xls): `PARENT PART` in A4, `DAVE4` in A5. Every line has its part code in column A. DAVE4's own lines: 95 materials, plus 21 BOM lines `DAVE4SUB1`–`21` (rows 88–108; SUB9 × 4; SUB12, 13, 14, 19, 20 × 2) and 2 labour lines. 21 sub-parts, each with its own sheet, boards and labour.
+- **Before:** it stopped at once: "The Part No. box is blank (its label is in A4)". The code is under the label, not beside it.
+- **Built (`est_to_x3.py`):**
+  - **The Part No. box:** the value can be under the label as well as beside it (A4 / A5).
+  - **Parts:** every line read carries its column-A code. In the template layout, a code that isn't the parent's is a sub-part (two or more such codes, or one that is also on a BOM): its lines become its own BOM and route, and it's its own product.
+    - Same category as the parent; Description 2 `Sub-part of DAVE4`; Description 1 from its last labour line without the operation (`BASE FULL ASSY - Rivet` → BASE FULL ASSY).
+    - Lines with the parent's code, or none, are the parent's.
+    - The parent's BOM lists the sub-parts; those aren't "not a product in X3", because they're made in the same load.
+  - **Files:** one per template with every part, the sub-parts first (in the parent's BOM order), then the parent. BOM line and operation numbers restart for each part. YITC for the parent only (the estimate's unit cost is the whole assembly's).
+  - **Checks:**
+    - **STOP:** several parts but no parent code; a part on its own BOM; more than 150 operations in one part's route (replaces the whole-estimate count).
+    - **WARN:** a sub-part on no BOM; a sub-part with no materials or no labour; rows with no column-A code.
+    - DELIVERY / carriage with no code is a **WARN** (not on the BOM), not a STOP.
+    - The "builds several parts" STOP of 2 Dec is gone.
+  - **Write-up workbook** (`est_workbook.py`): a Parts tab; the part on every BOM and route line; every product line.
+  - **Run** (`est_run.py`): `parts`, `itm_rows` and `multi` in run.json. New sub-parts aren't reported as missing after the live check.
+- **Load into Sage X3** (`x3_load.py`, `x3_soap.py`):
+  - **Plan:** one record per part per template.
+  - **Through the import templates (We are SDI):** one import per template with every part's lines (products, then BOMs, then routes, then the cost), so each sub-part exists before DAVE4's BOM names it. Each part is then read back and checked on its own. A problem on any part stops it before the next template.
+  - **Fewer X3 reads:** BOM / route existence is read once per part, and the after-import check is one read, not two.
+  - **SDI Mig (GraphQL):** one create per part, in the same order.
+  - A one-part run works as before.
+- **Page** (`est_x3_page.html`): a Parts tab and tile, the part on each Estimate → X3 line, every product line, a load prompt that counts ("CREATE 22 products, 20 BOMs, 22 routes, 1 standard cost"), and the part on each load result. **It reaches the server with the laptop deploy** (0a).
+- **Tested** (no Sage X3 call):
+  - **Gift Card and Dave's compact estimate:** byte-identical load files, rows and checks, before and after.
+  - **DAVE5:** 22 parts; 96 BOM lines (DAVE4 66, 20 sub-part BOMs); 167 operations (largest route SUB7, 24); 1 STOP, which is Dave's row 66 (BOP METAL 0066, no quantity); 10 WARN (DELIVERY, rows 121–123 with no column-A code, SUB3 and SUB6 with no materials, six other-sheet codes from descriptions).
+  - **DAVE5 with row 66 filled, against a stand-in X3:**
+    - plan: 65 creates;
+    - load: 4 imports (22 products → 97 BOM lines for 20 parts → 167 operations for 22 parts → 1 cost), sub-parts first, every part read back OK;
+    - parts already in X3 are skipped;
+    - a refused route stops the load and names the part;
+    - the GraphQL route makes 64 creates;
+    - in the browser: READY, Parts tab, prompt, LOADED, no page errors.
+  - **The old DAVE4** (no parent box): STOP "builds 74 parts but has no parent part code".
+  - `test_several_parts.py` (new): made-up three-part estimate, build and fake-X3 load. Passes.
+- **Guide:** `Estimate_to_SageX3_how_to` (HTML + PDF) has a several-parts section, a Parts tab picture (made-up DEMO-0003), and the new messages. The page's own guide and `README.md` are updated too.
+- **Questions:**
+  - **Dave:** the sub-part quantity basis; SUB3 and SUB6 have no materials; rows 121–123; the descriptions.
+  - **Marc:** sub-part standard costs.
+- Jira SCRUM-335 (comment); tracker EST-04.

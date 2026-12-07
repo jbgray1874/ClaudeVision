@@ -1,9 +1,10 @@
 """Makes Estimate_to_SageX3_how_to.html: the step-by-step guide to the portal's Estimate -> Sage X3 screen, with the
 screenshots built in (6 Dec, SCRUM-380: it was one of the two screens without one). Taken on a test copy with two
 made-up estimates (DEMO-0001 READY, DEMO-0002 with a missing part code) - no customer names, no customer part codes.
+7 Dec: estimates that build several parts (Dave's answers, DAVE5) - section 5, with e9_parts.png from a made-up DEMO-0003.
 It follows the screen's own in-page guide (est_x3_page.html), which stays the 📖 User guide button.
 
-    python make_estimate_guide.py <folder with e1_top.png .. e8_x3.png> <out.html>
+    python make_estimate_guide.py <folder with e1_top.png .. e9_parts.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -18,8 +19,8 @@ body = f"""
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen, on <b>We are SDI</b> and <b>SDI Mig</b>,
 the Sage X3 test systems: pre-check, the write-up, publishing and loading.</div>
-<div class="next"><span class="t">To agree with Dave</span>Estimates that build several parts (each sub-part its own product, or all
-under the main part), and the Part No. box in the estimating template.</div>
+<div class="next"><span class="t">New, 7 December</span>Estimates that build several parts: each code in column A is its own
+product, with its own BOM and route, and the parent's BOM lists them (section 5), as agreed with Dave.</div>
 <div class="later"><span class="t">From go-live (4 January)</span>Loading into live Sage X3, once it's agreed. Until then it only
 loads into the test systems.</div></div>
 <p class="muted" style="margin:10px 0 0">The pictures in this guide are from a test copy with two made-up estimates.</p></section>
@@ -47,12 +48,12 @@ done.</li></ul>
 (Standard Materials, Wire, Sheet Steel, Other Sheet Material, Labour) is found by its <b>heading</b>, so added or removed rows
 don't matter.</li>
 <li><b>The part code:</b> give the estimate a box labelled <b>Part No.</b> (or Part Number, Part Code, Parent Part) in its top rows
-(1–8), with the code beside it. Without one, the part code comes from the drawing number, or the first code in the labour
-block, as before.</li>
+(1–8), with the code beside it or under it (e.g. <i>PARENT PART</i> in A4, the code in A5). Without one, the part code comes from
+the drawing number, or the first code in the labour block, as before.</li>
 <li><b>The drawing number and revision:</b> with a Part No. box, the <b>Drawing No.</b> and <b>Rev</b> boxes are the SDI drawing
 number and revision. For a new part they go into Sage X3's Description 2, e.g. <i>Drg SDI00012345 Rev B</i>.</li>
-<li><b>One part per estimate.</b> An estimate whose sheet steel and labour lines carry several part codes (sub-assemblies) stops,
-until how those go into Sage X3 is agreed with Dave.</li></ul></section>
+<li><b>Several parts:</b> type each sub-part's code in <b>column A</b> of its lines, and list the sub-parts on the parent's BOM
+(section 5).</li></ul></section>
 
 <section class="card"><h2><span class="n">3</span>Add the estimates and pre-check</h2><ol>
 <li>Drop one or several estimates in the box (or click it to choose them): the .xls or .xlsx exactly as saved. ✕ takes one off
@@ -80,7 +81,18 @@ Sheet steel is matched to a Sage X3 sheet by gauge and size; a component listed 
 60 ÷ the rate per hour × the quantity per unit.</li>
 <li>Scrap isn't loaded: Sage X3's BOM import has no scrap column. It's listed so nothing is hidden.</li></ul>
 {F("e4_bomroute.png", "Sections 2 and 3 of the Estimate → X3 tab: every BOM line and route operation, with how each was worked out.", "The BOM and route")}
-{F("e5_itm.png", "The Product file tab: the line that creates the part in Sage X3 (a part Sage X3 already has is never changed).", "The product file")}</section>
+{F("e5_itm.png", "The Product file tab: the line that creates the part in Sage X3 (a part Sage X3 already has is never changed).", "The product file")}
+<h3>An estimate that builds several parts</h3><ul>
+<li>Type the <b>parent's code</b> in the PARENT PART box (A5) and in column A of the parent's own lines.</li>
+<li>Type each <b>sub-part's code</b> in column A of its lines: its materials, sheet steel, boards and labour. Those lines become the
+sub-part's <b>own BOM and route</b>, and the sub-part goes into Sage X3 as its own product.</li>
+<li>List the sub-parts on the <b>parent's BOM</b> like any material: the code in the Part code column, how many per unit in Qty
+Per Unit. A sub-part's own quantities are per <b>one</b> of that sub-part.</li>
+<li>The <b>Parts</b> tab shows every part: its BOM lines, route operations, the BOM it's on, and its description, which comes from
+its last labour line (e.g. <i>SHELF ASSY - P-Coat</i> gives SHELF ASSY).</li>
+<li>Loading creates every product first (the sub-parts, then the parent), then every BOM, then every route, so each sub-part is in
+Sage X3 before the parent's BOM names it. The estimate's unit cost goes on the parent only.</li></ul>
+{F("e9_parts.png", "DEMO-0003 builds 4 parts: three sub-parts from column A, each with its own BOM and route, on the parent's BOM.", "The Parts tab")}</section>
 
 <section class="card"><h2><span class="n">6</span>NOT READY: what to fix</h2>
 <p style="margin:0">A red banner means at least one <b>STOP</b>. Open the <b>Checks</b> tab: each line says which cell to fix. Fix it in
@@ -95,7 +107,8 @@ never saved for loading or published.</p>
 <tr><td>"no link quantity"</td><td>A line has a code but no quantity per unit.</td></tr>
 <tr><td>Sheet steel: "no X3 sheet" or no gauge / size</td><td>Fill in the gauge and sheet size, or choose the right material option.</td></tr>
 <tr><td>"The Part No. box is blank"</td><td>Type the part code next to it, or in the Part code option.</td></tr>
-<tr><td>"This estimate builds … parts"</td><td>Several sub-parts: send it to James Gray until the structure is agreed.</td></tr></table></div></section>
+<tr><td>"This estimate builds … parts but has no parent part code"</td><td>Type the parent's code in the PARENT PART box (A5), or in the Part code option.</td></tr>
+<tr><td>WARN "Sub-part … isn't on any BOM"</td><td>Add it to the parent's BOM (code and quantity), or take its code out of column A if the lines are the parent's.</td></tr></table></div></section>
 
 <section class="card"><h2><span class="n">7</span>Publish to Sage X3</h2><ul>
 <li><b>② Publish to Sage X3</b> loads every READY estimate on the list; type PUBLISH to confirm.

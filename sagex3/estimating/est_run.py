@@ -154,7 +154,8 @@ def main(argv=None):
                 shutil.rmtree(out, ignore_errors=True)
                 res = est_to_x3.build(a.estimate, out, products, a.parent or None, a.category, a.rev_in_code,
                                       a.sheet_material, live=found)
-            still = [m for m in res.get("missing", []) if m not in found and m != res["code"]]   # a new parent is fine
+            # a new parent is fine - and, 7 Dec, so are the new sub-parts an estimate makes
+            still = [m for m in res.get("missing", []) if m not in found and m not in (res.get("parts") or [res["code"]])]
             if err and not found:
                 res["checks"].append(["INFO", "X3 live check", "Couldn't ask Sage X3 directly about the codes that "
                                       "aren't on the product list", err])
@@ -172,6 +173,9 @@ def main(argv=None):
                     load_files=d["load_files"], files=sorted(p.name for p in out.iterdir() if p.is_file()),
                     head={k: v for k, v in d["head"].items()}, existing=d.get("existing"),
                     bom_rows=d["bom_rows"], rou_rows=d["rou_rows"], itm_row=d["itm_row"],
+                    # 7 Dec (Dave, DAVE5): an estimate that builds several parts - every product row (sub-parts first,
+                    # the parent last) and what each part is. bom_rows / rou_rows hold every part's rows, as the files do
+                    itm_rows=d.get("itm_rows") or [d["itm_row"]], parts=d.get("parts") or [], multi=bool(d.get("multi")),
                     cost_row=d.get("cost_row"), cost_head=d.get("cost_head"),
                     sdi_drawing=d.get("sdi_drawing"),           # 6 Dec (Dave): the Part No. box / SDI drawing number
                     bom_read=[{k: v for k, v in b.items() if k != "sheet"} | ({"sheet": list(b["sheet"])} if b.get("sheet") else {})

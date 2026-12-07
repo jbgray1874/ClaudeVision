@@ -540,6 +540,19 @@ def exists(c, what, code):
 
 
 # ---------------------------------------------------------------- plan and load
+def run_parts(run):
+    """7 Dec (Dave, DAVE5): the parts a run loads, in load order - the sub-parts, then the parent - with each part's own
+    rows: [(code, {"itm_row", "bom_rows", "rou_rows"})]. A run of one part (every run before 7 Dec) gives just that."""
+    itms = run.get("itm_rows") or ([run["itm_row"]] if run.get("itm_row") else [])
+    codes = [str(r[1]) for r in itms] or [run.get("code")]
+    out = []
+    for code in codes:
+        out.append((code, {"itm_row": next((r for r in itms if str(r[1]) == code), run.get("itm_row")),
+                           "bom_rows": [r for r in run.get("bom_rows") or [] if str(r[0]) == code],
+                           "rou_rows": [r for r in run.get("rou_rows") or [] if str(r[0]) == code]}))
+    return out
+
+
 def plan(run_dir, c=None, update=False, keep=None):
     run_dir = Path(run_dir)
     run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
@@ -569,7 +582,8 @@ def plan(run_dir, c=None, update=False, keep=None):
         return out
     out["schema_as_at"] = sch.get("as_at")
     res = resolve(sch["schema"])
-    code = run["code"]
+    parts = run_parts(run)
+    multi = len(parts) > 1
     for what in ("product", "bom", "route"):
         r = res[what]
         rec = {"what": what, "label": WHAT[what], "node": ".".join(r["node"]) if r["node"] else None,
@@ -602,25 +616,33 @@ def plan(run_dir, c=None, update=False, keep=None):
                 f"X3 requires {', '.join(r['required_not_covered'])}, not in our files" if r["required_not_covered"] else "") if x)
             stop(f"{WHAT[what]}: {rec['why']}")
             continue
-        try:
-            rec["send"], rec["notes"] = payloads(what, r, run)
-        except ValueError as e:
-            rec["why"] = str(e)
-            stop(f"{WHAT[what]}: {e}")
-            continue
-        if r["unmapped"]:
-            rec["notes"].append("not sent (no X3 field found; X3's default applies): " + ", ".join(r["unmapped"]))
-        have = exists(c, what, code)
-        if have is None:
-            rec["why"] = "couldn't check in X3 whether it already exists - not created"
-            stop(f"{WHAT[what]}: {rec['why']}")
-        elif have:
-            rec.update(action="skip", why=f"X3 already has {'this product' if what == 'product' else 'one for ' + code}"
-                                           " - left as it is (create-only)")
-        else:
-            n = len(rec["send"])
-            rec.update(action="create", why=f"new in X3 - {n} create{'s' if n != 1 else ''}"
-                                            + (f" ({r['mode']})" if what != "product" else ""))
+        out["records"].pop()                     # one record per part from here (7 Dec: an estimate with sub-parts)
+        for code, own in parts:
+            if what != "product" and not own["bom_rows" if what == "bom" else "rou_rows"]:
+                continue                         # this part has no BOM / route in the estimate
+            rec = {"what": what, "part": code, "label": WHAT[what] + (f" - {code}" if multi else ""),
+                   "node": ".".join(r["node"]), "mode": r.get("mode"), "action": "stop", "why": "", "send": [],
+                   "notes": []}
+            out["records"].append(rec)
+            try:
+                rec["send"], rec["notes"] = payloads(what, r, own)
+            except ValueError as e:
+                rec["why"] = str(e)
+                stop(f"{rec['label']}: {e}")
+                continue
+            if r["unmapped"]:
+                rec["notes"].append("not sent (no X3 field found; X3's default applies): " + ", ".join(r["unmapped"]))
+            have = exists(c, what, code)
+            if have is None:
+                rec["why"] = "couldn't check in X3 whether it already exists - not created"
+                stop(f"{rec['label']}: {rec['why']}")
+            elif have:
+                rec.update(action="skip", why=f"X3 already has {'this product' if what == 'product' else 'one for ' + code}"
+                                               " - left as it is (create-only)")
+            else:
+                n = len(rec["send"])
+                rec.update(action="create", why=f"new in X3 - {n} create{'s' if n != 1 else ''}"
+                                                + (f" ({r['mode']})" if what != "product" else ""))
     out["ok"] = not out["stops"]
     out["creates"] = sum(len(r["send"]) for r in out["records"] if r["action"] == "create")
     out["manual"] = [{k: r.get(k) for k in ("what", "label", "template", "file", "folder")}
@@ -693,10 +715,11 @@ def load(run_dir, confirm, by="", update=False):
                 break
             time.sleep(0.3)
         good = all(m["ok"] for m in made)
-        log["results"].append({"what": rec["what"], "action": "create", "ok": good, "node": rec["node"],
-                               "created": sum(m["ok"] for m in made), "of": len(rec["send"]), "calls": made})
+        log["results"].append({"what": rec["what"], "part": rec.get("part"), "action": "create", "ok": good,
+                               "node": rec["node"], "created": sum(m["ok"] for m in made), "of": len(rec["send"]),
+                               "calls": made})
         if not good:
-            log["error"] = (f"{WHAT[rec['what']]}: X3 refused it - {made[-1]['x3']}. Stopped here: nothing after it "
+            log["error"] = (f"{rec['label']}: X3 refused it - {made[-1]['x3']}. Stopped here: nothing after it "
                             f"was sent." + (f" {sum(m['ok'] for m in made)} of {len(rec['send'])} lines were created "
                                             "before the refusal - check them in X3." if len(made) > 1 else ""))
             return _save_log(run_dir, run, log)
@@ -746,7 +769,8 @@ def _plan_soap(run_dir, run, c, pool, out, update, keep):
     import x3_soap
     stop = out["stops"].append
     out["via"] = f"X3 import templates, web service pool {pool}"
-    product_coming = False
+    coming, known = set(), {}                    # parts whose product this publish creates; parts X3 was read for
+    multi = len(run_parts(run)) > 1
     for what in ("product", "bom", "route", "cost"):
         tpl = x3_soap.BY_WHAT[what]
         stem = x3_soap.TEMPLATES[tpl][1]
@@ -767,35 +791,52 @@ def _plan_soap(run_dir, run, c, pool, out, update, keep):
             stop(f"{WHAT[what]}: {rec['why']}")
             continue
         try:
-            P = x3_soap.prepare(c, tpl, x3_soap.file_lines(fpath), product_coming=product_coming)
-        except (SystemExit, OSError, UnicodeDecodeError) as e:
-            rec["why"] = f"couldn't read X3 or the file: {e}"
+            groups = x3_soap.split_parts(what, x3_soap.file_lines(fpath))
+        except (OSError, UnicodeDecodeError) as e:
+            rec["why"] = f"couldn't read the file: {e}"
             stop(f"{WHAT[what]}: {rec['why']}")
             continue
-        rec.update(file=fname, lines=len(P["lines"]), diff=P["diff"],
-                   notes=P["notes"] + [f"not in the estimate: {g} - left in X3 as it is" for g in P["gone"]])
-        if keep is not None:
-            keep[what] = (P, fpath)
-        n = len(P["lines"])
-        if P["action"] == "stop":
-            rec["why"] = "; ".join(P["stops"])
-            stop(f"{WHAT[what]}: {rec['why']}")
-        elif P["action"] == "skip":
-            rec.update(action="skip", why="X3 already has this product - left as it is (products are never changed)"
-                       if what == "product" else "; ".join(P["notes"]) or "nothing to send")
-        elif P["action"] == "same":
-            extra = [d.split(":", 1)[-1].split("(not in")[0].strip() for d in P.get("x3_only") or []]
-            rec.update(action="skip", why=f"X3 already has this {what}, the same as the estimate"
-                       + (f" - X3 also has {', '.join(extra)}, which isn't in the estimate: left in X3 (remove it there "
-                          "by hand if it should go)" if extra else ""))
-        elif P["action"] == "create":
-            rec.update(action="import", why=f"new in X3 - {n} line{'s' if n != 1 else ''} through template {tpl}")
-            product_coming = product_coming or what == "product"
-        elif update:
-            rec.update(action="update", why=f"X3 has a different {what} - it will be updated: {len(P['diff'])} change(s)")
-        else:
-            rec.update(action="differs", why=f"X3 already has a different {what} ({len(P['diff'])} difference(s)) - "
-                                             "tick Update Sage X3 to change it to match the estimate")
+        out["records"].pop()                     # one record per part (7 Dec: sub-parts first, then the parent)
+        base = rec
+        for part, lines in groups:
+            rec = dict(base, part=part, label=base["label"] + (f" - {part}" if multi else ""), diff=[], notes=[],
+                       send=[])
+            out["records"].append(rec)
+            try:
+                P = x3_soap.prepare(c, tpl, lines, product_coming=part in coming,
+                                    has_product=True if part in coming else known.get(part))
+            except (SystemExit, OSError, UnicodeDecodeError) as e:
+                rec["why"] = f"couldn't read X3 or the file: {e}"
+                stop(f"{rec['label']}: {rec['why']}")
+                continue
+            if what == "product" and P.get("has_it") is not None:
+                known[part] = P["has_it"]
+            rec.update(file=fname, lines=len(P["lines"]), diff=P["diff"],
+                       notes=P["notes"] + [f"not in the estimate: {g} - left in X3 as it is" for g in P["gone"]])
+            if keep is not None:
+                keep[(what, part)] = (P, fpath)
+            n = len(P["lines"])
+            if P["action"] == "stop":
+                rec["why"] = "; ".join(P["stops"])
+                stop(f"{rec['label']}: {rec['why']}")
+            elif P["action"] == "skip":
+                rec.update(action="skip", why="X3 already has this product - left as it is (products are never changed)"
+                           if what == "product" else "; ".join(P["notes"]) or "nothing to send")
+            elif P["action"] == "same":
+                extra = [d.split(":", 1)[-1].split("(not in")[0].strip() for d in P.get("x3_only") or []]
+                rec.update(action="skip", why=f"X3 already has this {what}, the same as the estimate"
+                           + (f" - X3 also has {', '.join(extra)}, which isn't in the estimate: left in X3 (remove it "
+                              "there by hand if it should go)" if extra else ""))
+            elif P["action"] == "create":
+                rec.update(action="import", why=f"new in X3 - {n} line{'s' if n != 1 else ''} through template {tpl}")
+                if what == "product":
+                    coming.add(part)
+            elif update:
+                rec.update(action="update", why=f"X3 has a different {what} - it will be updated: {len(P['diff'])} "
+                                                "change(s)")
+            else:
+                rec.update(action="differs", why=f"X3 already has a different {what} ({len(P['diff'])} difference(s)) - "
+                                                 "tick Update Sage X3 to change it to match the estimate")
     out["ok"] = not out["stops"]
     out["creates"] = sum(r["action"] == "import" for r in out["records"])
     out["updates"] = sum(r["action"] == "update" for r in out["records"])
@@ -814,18 +855,30 @@ def _load_soap(run_dir, run, c, pool, log, by, update):
     if not p["ok"]:
         log["error"] = "Not loaded: " + " | ".join(p["stops"])
         return _save_log(run_dir, run, log)
-    for rec in p["records"]:
-        if rec["action"] not in ("import", "update"):
-            log["results"].append({"what": rec["what"], "action": rec["action"], "why": rec["why"],
-                                   "diff": rec.get("diff") or []})
+    # 7 Dec (DAVE5): every part's product in one import, then every BOM, every route, the cost - the way Usage ->
+    # Imports takes a file of many parts, so each sub-part is in X3 before the parent's BOM names it. One part: as before.
+    for what in ("product", "bom", "route", "cost"):
+        recs = [r for r in p["records"] if r["what"] == what]
+        for rec in recs:
+            if rec["action"] not in ("import", "update"):
+                log["results"].append({"what": rec["what"], "part": rec.get("part"), "action": rec["action"],
+                                       "why": rec["why"], "diff": rec.get("diff") or []})
+        send = [r for r in recs if r["action"] in ("import", "update")]
+        if not send:
             continue
-        P, src = keep[rec["what"]]
-        res = x3_soap.apply(c, pool, P, by, src)
-        res.pop("raw", None) if res["ok"] else None
-        log["results"].append({**res, "action": rec["action"], "label": rec["label"], "diff": rec.get("diff") or []})
-        if not res["ok"]:
+        got = x3_soap.apply_many(c, pool, [keep[(r["what"], r.get("part"))][0] for r in send], by,
+                                 keep[(send[0]["what"], send[0].get("part"))][1])
+        bad = []
+        for rec, res in zip(send, got):
+            res.pop("raw", None) if res["ok"] else None
+            log["results"].append({**res, "action": rec["action"], "label": rec["label"], "diff": rec.get("diff") or []})
+            if not res["ok"]:
+                bad.append((rec, res))
+        if bad:
+            rec, res = bad[0]
             left = [d for d in (res.get("left") or []) if not d.startswith("X3 ONLY")]
-            log["error"] = (f"{rec['label']}: X3 reported a problem (status {res['o_status']}"
+            log["error"] = ((f"{len(bad)} of {len(send)} parts: " if len(send) > 1 else "")
+                            + f"{rec['label']}: X3 reported a problem (status {res['o_status']}"
                             + (f", {res['o_message']}" if res.get("o_message") else "") + ")"
                             + (f" - {len(left)} line(s) don't match the estimate after the import" if left else "")
                             + (f". X3 said: {res['messages'][0][1][:200]}" if res.get("messages") else "")

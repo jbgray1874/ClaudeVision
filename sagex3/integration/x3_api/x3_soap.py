@@ -301,9 +301,20 @@ def part_of(what, line):
     return f[1] if what == "product" else f[2] if what == "cost" else f[0]     # YITC: I;site;product;...
 
 
-def prepare(c, template, lines, keep_numbers=False, product_coming=False):
-    """Read X3 (live) and decide, for one load file: action create / update / same / skip / stop, and what an update
-    would change. Nothing is sent. product_coming: the product is created in this same publish, just before."""
+def split_parts(what, lines):
+    """7 Dec (Dave, DAVE5): a load file with several parts (sub-parts first, then the parent) -> [(part, its lines)], in
+    the file's order. A one-part file gives one group, as before."""
+    out = {}
+    for ln in lines:
+        out.setdefault(part_of(what, ln), []).append(ln)
+    return list(out.items())
+
+
+def prepare(c, template, lines, keep_numbers=False, product_coming=False, has_product=None):
+    """Read X3 (live) and decide, for one part's lines of a load file: action create / update / same / skip / stop, and
+    what an update would change. Nothing is sent. product_coming: the product is created in this same publish, just
+    before. has_product: whether X3 has the product, when the caller has just read it (7 Dec: one read per part, not
+    two, for an estimate with 22 parts)."""
     what = TEMPLATES[template][0]
     P = {"what": what, "template": template, "lines": list(lines), "notes": [], "gone": [], "diff": [], "stops": [],
          "now": None}
@@ -326,7 +337,10 @@ def prepare(c, template, lines, keep_numbers=False, product_coming=False):
             P["action"] = "stop"
         return P
     has_it = x3_load.exists(c, what, part)
-    has_product = has_it if what == "product" else x3_load.exists(c, "product", part)
+    if what == "product":
+        has_product = has_it
+    elif has_product is None:
+        has_product = x3_load.exists(c, "product", part)
     P.update(has_product=has_product, has_it=has_it)
     if has_it is None:
         P["stops"].append(f"couldn't read X3 to see whether it already has {'the product' if what == 'product' else 'a ' + what} for {part}")
@@ -358,27 +372,49 @@ def prepare(c, template, lines, keep_numbers=False, product_coming=False):
 def apply(c, pool, P, by="", src=""):
     """THE WRITE for one prepared file (action create or update): snapshot X3 first if it's an update, import,
     re-read X3, log. Returns the result."""
-    if P["action"] not in ("create", "update"):
-        raise SystemExit(f"Refused: nothing to send for this {P['what']} ({P['action']})")
+    return apply_many(c, pool, [P], by, src)[0]
+
+
+def _snapshot(P):
+    """X3's version of a BOM / route, saved before an update, so it can be put back."""
+    if P["action"] != "update" or not P.get("now"):
+        return None
     what, part, lines = P["what"], P["part"], P["lines"]
-    before = None
-    if P["action"] == "update" and P.get("now"):
-        before = x3_load.HISTORY.parent / "x3_before_update" / f"{part}_{what}_{dt.datetime.now():%Y%m%d-%H%M%S}.txt"
-        before.parent.mkdir(parents=True, exist_ok=True)
-        before.write_bytes("".join(ln + "\r\n" for ln in before_file(what, lines, P["now"])).encode(ENC, "replace"))
+    before = x3_load.HISTORY.parent / "x3_before_update" / f"{part}_{what}_{dt.datetime.now():%Y%m%d-%H%M%S}.txt"
+    before.parent.mkdir(parents=True, exist_ok=True)
+    before.write_bytes("".join(ln + "\r\n" for ln in before_file(what, lines, P["now"])).encode(ENC, "replace"))
+    return before
+
+
+def apply_many(c, pool, Ps, by="", src=""):
+    """THE WRITE for one template: the prepared parts' lines (each action create or update) in ONE import - as Usage ->
+    Imports takes a file with many parts (7 Dec: an estimate with sub-parts; one part is the same as before) - then
+    every part read back from X3 and logged on its own. Returns one result per part, in order."""
+    if not Ps:
+        return []
+    for P in Ps:
+        if P["action"] not in ("create", "update"):
+            raise SystemExit(f"Refused: nothing to send for this {P['what']} ({P['action']})")
+    if len({P["template"] for P in Ps}) != 1 or len({P["part"] for P in Ps}) != len(Ps):
+        raise SystemExit("Refused: one import is for one template, each part once")
+    befores = [_snapshot(P) for P in Ps]
     t0 = time.time()
-    r = import_lines(c, pool, P["template"], lines)
+    r = import_lines(c, pool, Ps[0]["template"], [ln for P in Ps for ln in P["lines"]])
+    return [_checked(c, pool, P, r, before, t0, by, src) for P, before in zip(Ps, befores)]
+
+
+def _checked(c, pool, P, r, before, t0, by, src):
+    """One part after the import: read X3 back, compare with the estimate, log it."""
+    what, part, lines = P["what"], P["part"], P["lines"]
     if what == "cost":                  # nothing to read back: X3's own answer to the import is the result
         after, left = None, []
     elif what == "product":
         after = x3_load.exists(c, what, part)
         left = [] if after else None
-    else:
-        after = x3_load.exists(c, what, part)
-        left = None
-        if after:
-            now2 = current(c, what, part)
-            left = differences(what, now2, from_file(what, lines)) if now2 is not None else None
+    else:                               # 7 Dec: one read, not two (exists, then current) - 22 parts in one load
+        now2 = current(c, what, part)
+        after = None if now2 is None else bool(now2)
+        left = differences(what, now2, from_file(what, lines)) if after else None
     # a component / operation X3 has that the estimate doesn't is left in X3 on purpose - not a failure
     # 30 Nov (Dave, DAVE1): X3 answered status 0 to a BOM update that it HAD applied - the re-read matched the
     # estimate - and the route after it was never sent. What X3 holds afterwards is the test: if reading X3 back
