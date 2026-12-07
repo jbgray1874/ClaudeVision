@@ -425,11 +425,14 @@ function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k
   else if(TAB==='uksup'){
     // 7 Dec (James Ryan: "bought in to be split from UK sub-con"): tick the UK suppliers that are sub-con; every other
     // UK supplier is UK bought-in. Saved with the tags (as SUP:<code>), who and when kept.
-    cols=[['Supplier','t'],['Name','t'],['Counts as','t'],['Revenue','n'],['Share','p'],['Lines','n'],['Products','n'],['Sub-con UK','m']];
-    const M=new Set(B.meta.subcon_marked||[]),c={};(B.meta.uk_suppliers||[]).forEach(u=>c[u[0]]={n:u[1],t:0,l:0,p:new Set()});
+    // 7 Dec: suppliers on Access purchase orders costed to a works order are suggested (likely sub-con) for James Ryan
+    cols=[['Supplier','t'],['Name','t'],['Counts as','t'],['Revenue','n'],['Share','p'],['Lines','n'],['Products','n'],['Suggested','t'],['Sub-con UK','m']];
+    const M=new Set(B.meta.subcon_marked||[]),SG=B.meta.subcon_suggested||{},c={};(B.meta.uk_suppliers||[]).forEach(u=>c[u[0]]={n:u[1],t:0,l:0,p:new Set()});
+    Object.entries(SG).forEach(([k,o])=>{if(!c[k])c[k]={n:o.name||'',t:0,l:0,p:new Set()}});
     rows.forEach(r=>{if(!r[11]||!(r[5]==='ukcon'||r[5]==='ukbought'))return;const o=c[r[11]]||(c[r[11]]={n:'',t:0,l:0,p:new Set()});o.t+=r[7];o.l++;o.p.add(r[4])});
     const ut=Object.values(c).reduce((a,o)=>a+o.t,0);
-    data=Object.entries(c).map(([k,o])=>({k,kind:'sup',sw:M.has(k)?'ukcon':'ukbought',c:[k,o.n||((B.meta.suppliers||{})[k]||[''])[0],M.has(k)?'Sub-con UK':'UK bought-in',o.t,ut?o.t/ut:0,o.l,o.p.size,M.has(k)?1:0]}))}
+    data=Object.entries(c).map(([k,o])=>({k,kind:'sup',sw:M.has(k)?'ukcon':'ukbought',c:[k,o.n||((B.meta.suppliers||{})[k]||[''])[0],M.has(k)?'Sub-con UK':'UK bought-in',o.t,ut?o.t/ut:0,o.l,o.p.size,
+      SG[k]?`★ Access: POs on ${SG[k].wos} works order${SG[k].wos===1?'':'s'}`:'',M.has(k)?1:0]}))}
   else if(TAB==='lines'){cols=[[BASIS?'Accounting date':'Invoice date','d'],['Invoice','t'],['Customer','t'],['Sold to','t'],['Product','t'],['Source','t'],['How','t'],['Supplier','t'],['Supplier country','t'],['Revenue','n']];
     LROWS=rows;data=rows.map((r,i)=>({k:i,kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':'')+(r[21]==='access'?' (Access)':''),r[3]+' '+(B.customers[r[3]]||''),soldTo(r),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
   else{cols=[['Product','t'],['Description','t'],['Category','t'],['Why unclassified / tag','t'],['Revenue','n'],['Lines','n'],['Revenue source tag','x']];
@@ -437,7 +440,7 @@ function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k
     data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'tag',c:[k,p.d||'',p.c||'',(p.tag?'Tagged '+(SRC[SI[p.tag.v]]||{}).label+' by '+p.tag.by+', '+(p.tag.at||'').slice(0,10):(B.meta.reasons[o.why]||o.why))+(p.hint&&!p.tag?' · looks like design work':''),o.t,o.n,p.tag?p.tag.v:'']}})}
   if(tq)data=data.filter(d=>d.c.join(' ').toLowerCase().includes(tq));
   const s=SORT[TAB]||{i:cols.findIndex(c=>c[1]==='n'),d:-1};if(s.i>=0)data.sort((a,b)=>{const x=a.c[s.i],y=b.c[s.i];return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'en',{numeric:true}))*s.d});
-  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged'+untagSummary(rows):TAB==='uksup'?' · UK suppliers on the lines in this period: tick the sub-con ones - every other UK supplier counts as UK bought-in':TAB==='ledger'?' · revenue by the product accounting code Sage X3 posts by: should tie to the sales accounts for the same period, apart from lines without a product':'');
+  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged'+untagSummary(rows):TAB==='uksup'?' · UK suppliers on the lines in this period: tick the sub-con ones - every other UK supplier counts as UK bought-in'+(Object.keys(B.meta.subcon_suggested||{}).length?' · ★ suggested: on Access purchase orders costed to a works order, so likely sub-con - type ★ in the filter to see them':''):TAB==='ledger'?' · revenue by the product accounting code Sage X3 posts by: should tie to the sales accounts for the same period, apart from lines without a product':'');
   const fmt=(v,t)=>t==='n'?(Number.isInteger(v)?v.toLocaleString('en-GB'):(+v).toLocaleString('en-GB',{maximumFractionDigits:2})):t==='p'?pct(v):t==='d'?ukd(v):esc(v);
   const money=i=>/Revenue|^In-house|^China|^Poland|^Sub-con UK$|^UK bought|^Design|^Other|^Unclassified/.test(cols[i][0])&&cols[i][1]==='n';
   const opts=v=>`<select data-tagp aria-label="Revenue source tag"><option value="">Derived (no tag)</option>${SRC.filter(s=>s.id!=='unclassified').map(s=>`<option value="${s.id}" ${s.id===v?'selected':''}>${esc(s.label)}</option>`).join('')}</select>`;

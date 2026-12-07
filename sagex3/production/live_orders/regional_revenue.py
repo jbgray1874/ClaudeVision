@@ -59,6 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "integration" / "x3
 from prototype_orders import day, exports_root, g, made_bought, newest, num, rows_of, yes  # noqa: E402
 
 SCHEMA = "sdi.regional_revenue/1"
+TEST_ENVS = {"mig", "uat"}      # SDI Mig and We are SDI: test invoices, so Access for all its dates (7 Dec)
 SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers", "wo_products",
         "deliveries",                              # 7 Dec: the ship-to country, for UK / export
         "wo_operations",                           # 7 Dec: sub-contract operations on works orders (the check script)
@@ -191,6 +192,13 @@ def access_history(path, x3_first, prod, tags, subcon, sup_name, cust_ctry, note
             by_part[pu].append((d or "0000-00-00", sup, po))
     for v in list(on_wo.values()) + list(on_so.values()) + list(by_part.values()):
         v.sort()
+    # 7 Dec (James: "we should add these in for james"): UK suppliers on Access POs costed to a works order
+    # (POR_COST_WO) - suggested on the UK suppliers tab as likely sub-con; James Ryan confirms by ticking
+    suggest = collections.defaultdict(set)
+    for w, hits in on_wo.items():
+        for _, sup, _ in hits:
+            if (ctry.get(sup) or "GB") == "GB":
+                suggest[sup].add(w)
     rows, later, why_n = [], 0, collections.Counter()
     for L in H.get("lines") or []:
         idate = str(L.get("date") or "")[:10]
@@ -257,7 +265,8 @@ def access_history(path, x3_first, prod, tags, subcon, sup_name, cust_ctry, note
     if meta["unclassified"]:
         notes.append(f"{yr} from Access: {_gbp(meta['unclassified'])} unclassified - mostly products no longer in Sage "
                      "X3 or never bought on a purchase order Access holds; tag them as for Sage X3's lines.")
-    return {"rows": rows, "meta": meta, "names": names, "countries": ctry}
+    return {"rows": rows, "meta": meta, "names": names, "countries": ctry,
+            "suggest": {s: len(w) for s, w in suggest.items()}}
 
 
 def build(root, env="uat", tags=None, ref_file=None):
@@ -501,10 +510,26 @@ def build(root, env="uat", tags=None, ref_file=None):
                      f"{len({x[0] for x in outsrc})} outsourced (FG_OUTSRC) product{'' if len({x[0] for x in outsrc}) == 1 else 's'} "
                      "had a works order for the order: they follow the purchase order, not in-house (James Ryan, 7 Dec).")
     x3_first = min((x[0] for x in rows if x[0]), default="")
-    hist = access_history(files.get("access_history"), x3_first, prod, tags, subcon, sup_name, cust_ctry, notes)
+    # 7 Dec (James: "use Access for all of 2026 on the test systems"): SDI Mig and We are SDI hold test invoices, so
+    # there Access is used for every date it has, and Sage X3's test lines on or before Access's last date are left
+    # out. On live Sage X3 (from go-live) Access stops at Sage X3's first invoice, as before.
+    test = env in TEST_ENVS
+    hist = access_history(files.get("access_history"), "" if test else x3_first, prod, tags, subcon, sup_name,
+                          cust_ctry, notes)
     if hist is not None:
         meta["history"] = hist["meta"]
+        if test and hist["meta"]["last"]:
+            cut = hist["meta"]["last"]
+            gone = [x for x in rows if x[0] and x[0] <= cut]
+            rows = [x for x in rows if not (x[0] and x[0] <= cut)]
+            if gone:
+                notes.append(f"Test system: Access is used for every date it holds (to {cut}); {len(gone):,} Sage X3 "
+                             f"test line{'' if len(gone) == 1 else 's'} ({_gbp(sum(x[7] for x in gone))}) on or before "
+                             "then are left out, so nothing counts twice. On live Sage X3, Access stops at Sage X3's "
+                             "first invoice.")
         rows.extend(hist["rows"])
+        meta["subcon_suggested"] = {s: {"wos": n, "name": hist["names"].get(s, "") or sup_name.get(s, "")}
+                                    for s, n in hist.get("suggest", {}).items()}
     if skipped:
         notes.append(f"{skipped:,} line{'' if skipped == 1 else 's'} on migrated opening items (MINV / MCRN ...) left out: "
                      "they are balances, not sales.")

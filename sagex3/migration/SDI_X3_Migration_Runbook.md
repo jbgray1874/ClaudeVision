@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 17:35)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 18:40)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -8877,3 +8877,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - 220 works orders for those sales orders; 22,564 PO lines (115 costed to a works order); 1,282 suppliers. Copied to `\\10.0.0.5\c$\ProgramData\SDI\LiveOrders\X3_exports_UAT\access_history.json`.
   - **To watch:** 220 works orders across two years' sales orders looks low - check whether `ASC_WOR_TBL.WOR_SALORD` holds the sales order as the view's [SO Number] does (the made-product rule still puts made products in-house either way). And on We are SDI, Access stops at Sage X3's first test invoice (early Nov 2026), so Nov–Dec 2026 show We are SDI's test invoices, not Access: 2026 to date reads low against 2025 on the test screen. Offered: on the test systems, Access for all of 2026.
   - Next: reload the screen; run `regional_revenue_wo_check.py` on the server (section 8: Access lines by how decided, and the UK suppliers on POs costed to works orders = suggested sub-con ticks for James Ryan).
+- **18:40 – Access for all of 2026 on the test systems; suggested sub-con suppliers** (James: "yes use Access for all of 2026 on the test systems. we should add these in for james").
+  - James's check after the load (section 8): Access 26,943 lines £67,764,130.79 on the screen; 85 lines made on a works order for their sales order (£191,815.93); 0 via a sub-con PO on the works order; 0 via a PO raised for the sales order. UK suppliers on POs costed to invoiced 2026 works orders: **PLI500 Plastics Plus Limited** (5 works orders, £7,941.50) and **MOT501 Motion Print Ready Limited** (1, £3,170.60). Access links few POs to works orders (115 PO lines costed to one), so **the supplier tick is the main route to Sub-con UK**: any product whose latest PO is from a ticked UK supplier counts as Sub-con UK.
+  - `regional_revenue.py`: on the test systems (`TEST_ENVS` = SDI Mig, We are SDI) Access is used for every date it holds, and Sage X3's test lines on or before Access's last date are left out (with a note). Live Sage X3 is unchanged: Access stops at Sage X3's first invoice.
+  - Suggestions: UK suppliers on Access POs costed to any works order are sent as `meta.subcon_suggested`; the UK suppliers tab has a **Suggested** column ("★ Access: POs on n works orders"), lists them even with no sales in the period, and says how to filter to them. Suggestions only - nothing counts as Sub-con UK until ticked (James Ryan's call; James Gray can tick them too, it records his name).
+  - Guide steps 10 and 11 updated. Tested on made-up data (test vs live cut-off, the tab). To the server: PC pull + robocopy.
