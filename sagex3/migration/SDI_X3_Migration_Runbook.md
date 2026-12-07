@@ -20,8 +20,9 @@ an old file. Read section 1 before every run.
 
 > **READ FIRST – before ANY file goes to Acuity, every time** (James, 7 Dec: "update the .md so this NEVER happens
 > again. we've been working on this for months"). Each line is a rule that was broken on 7 Dec:
-> 1. **A fresh, complete extract**, in the order of section 12 / the 3 Dec plan: account scripts 1 and 1b, `views_v2`,
->    products, routes, transactions (bins if needed). Never build a hand-over set from an extract known to be wrong -
+> 1. **A fresh, complete extract**, in this order: account scripts 1, 1b and **1c (`add_open_accounts_to_xref.sql`,
+>    7 Dec: a code for every account with anything open)**, `views_v2`, then the extracts - accounts, products,
+>    routes, transactions (bins if needed). The transactions extract's no-account and blank-code counts must read 0. Never build a hand-over set from an extract known to be wrong -
 >    the 2 Dec extract ran after the DELETE that wiped the 18 Nov accounts (section 11) and was still used on 7 Dec.
 > 2. **Nothing is held back (rule 1f).** Every row Access gives goes into its load file. A row with a problem is
 >    still loaded, highlighted, and listed on "Issues to fix" with who fixes it. Never propose holding rows back.
@@ -46,11 +47,14 @@ open item is listed here until it's done; tick it off in the running log when it
   lines), all on the hand-over workbook's 'Issues to fix' with who fixes them.
 - **Still FAILs (so no zip), both fixed only by a new extract:** 117 rows dropped for want of an account (the 2 Dec
   extract ran after the DELETE that wiped the 18 Nov accounts - section 11), and the products extract has no 'as at'.
-- **The new extract (James, PC, SSMS, all read-only towards Access; only `migration.*` changes):**
-  1. `add_new_accounts_to_xref.sql` (insert-only now), then `add_new_accounts_2026-11-18.sql` (puts the 32 / 35 back);
-  2. `views_v2.sql`; 3. `rebuild/sql/extract_products.sql` (now writes its 'as at'); 4. `extract_routes.sql`;
-  5. `extract_transactions.sql` - its CHECK "dropped" lines must read 0; if not, its DROPPED grid names each account
-     (the accounts opened since 18 Nov need codes the same way) and we repeat 1 and 5.
+- **The new extract (James, PC, SSMS; Access data is only read; only our own `migration.*` objects change):**
+  1. `sql/add_new_accounts_to_xref.sql` (insert-only), 1b `sql/add_new_accounts_2026-11-18.sql` (the 32 / 35 back),
+     1c **`sql/add_open_accounts_to_xref.sql` (NEW, 7 Dec)** - a code for every account with anything open, by the
+     18 Nov rule; its last grid lists what it added;
+  2. `sql/views_v2.sql` (**changed 7 Dec**: no view drops a row for want of an account);
+  3. `rebuild/sql/extract_accounts.sql`, `extract_products.sql` (**changed 7 Dec**: writes its 'as at'),
+     `extract_routes.sql`, `extract_transactions.sql` (**changed 7 Dec**: no-account and blank-part / account
+     counts, all must be 0; DROPPED names any row).
   Then Claude builds (`rebuild/run.py`, `run_transactions.py --load-all`, `top_up.py --consolidated`); the check
   makes the zip only if it passes. Agree the moment with Finance (Claire) so their aged reports match.
 - **The stock zip sent 7 Dec 15:45:** loads as it is (its data passes); its two load-first files now have spreadsheets
@@ -499,8 +503,11 @@ ISSUES BUT STILL THEY ARE VISIBLE." (Earlier the same day: "we can't hold ANYTHI
 - **Not "holding back":** products whose codes merge into one X3 code ("Merged codes": both codes' stock, orders and
   BOM lines load on the one product), and products / BOMs / routes outside the agreed scope (1e, "Not migrated" -
   nothing live). Both are listed.
-- **An account with no Sage code is not a reason to drop a row:** give it a code (the account scripts) and re-extract
-  until the dropped count is 0 (section 9). That includes the accounts `add_new_accounts_2026-11-18.sql` left out
+- **An account with no Sage code is not a reason to drop a row:** `sql/add_open_accounts_to_xref.sql` gives every
+  account with anything open a code (the 18 Nov rule: three letters of the name + the first free number from 100),
+  and `views_v2.sql` no longer drops a row whose account has none - it comes through on its Access code, flagged.
+  `extract_transactions.sql` counts those rows, and any open line with a blank part or account code (the only rows
+  the views still can't carry); every count must be 0, or the build and the check stop (section 9). That includes the accounts `add_new_accounts_2026-11-18.sql` left out
   on purpose (customers: 2 ledger accounts, 2 intercompany, 1 with no address; suppliers: 56 staff expense accounts,
   5 non-suppliers): **any of them with an open item or order gets a code too** - its rows are loaded and flagged
   (e.g. intercompany, for Finance), never dropped. The new transactions extract's DROPPED grid names each one.
@@ -9008,4 +9015,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - `rules_gate.py`: FAIL on any "Held back" rows and on extract rows missing from their file; works orders / BOMs / routes on bought-in products and BOM components Access doesn't hold are ISSUE (loaded, flagged).
   - **Regenerated** (`runs/2026-12-02_v3` → `runs/2026-12-02_consolidated_v3`): PO 917, SO 3,829, WO 686, stock 8,363, BICY 843, BISY 2,066 - all of the extract; load first 584 products / 584 costs / 1,099 BOM lines / 1,193 route operations. Check: PASS 120, ISSUE 6, NOTE 3, **FAIL 4** - the 117 dropped rows and the products extract's missing 'as at', both fixed only by the new extract (0a lists the steps). No zip until then.
 - **21:45 – James: "SO NOTHING IS HELD BACK NOW? we cannot leave rows out... is this clear?"** Yes. In the build, nothing: every row the extract gives is in its file (counts match for all six files; the check fails otherwise). Still out, at the extract: the 117 rows the 2 Dec extract dropped for want of an account code - they come in with the new extract. Rule 1f now also says the accounts the 18 Nov script left out on purpose (ledger, intercompany, no-address, staff expense, non-suppliers) get codes if they have anything open. Dormant products outside the agreed scope (23,325, "Not migrated") are listed, not held back - bringing them in is James's call.
+- **22:15 – James: "do we not need new [scripts] and do they HOLD ALL THE RULES WE NEED?"** No, they didn't. Checked every join and filter in the extract SQL:
+  - **`views_v2.sql` dropped rows by design:** sales order lines, purchase order lines, customer and supplier items all INNER JOINed the cross-reference, so any row whose account had no Sage code vanished (counted, but dropped: the 117). **Fixed:** LEFT JOIN; such a row comes through on its Access code (with COLLATE DATABASE_DEFAULT, as the joins), and the build / check flag it.
+  - **The account scripts were fixed lists** (27 Oct, 18 Nov): accounts opened since, and those left out on purpose, never got a code. **New `sql/add_open_accounts_to_xref.sql`**: insert-only, explicit COMMIT, a code for every account with an open SO / PO line or ledger item, by the 18 Nov rule, never clashing with a code in either cross-reference; lists what it added. (Accounts that only traded in 24 months, with nothing open, stay with the accounts extract's NEWC / NEWS lists, as on 18 Nov.)
+  - **The views silently left out open lines with a blank part or account code** (not even counted). **Fixed:** `extract_transactions.sql` counts them ("... - not in the extract") and DROPPED lists each; a count of completed (status C) lines with quantity outstanding is shown for information.
+  - **`run_transactions.py` / `rules_gate.py`:** the STOP reads every "no Sage account" and "not in the extract" count (old labels too); all must be 0.
+  - Checked: all three SQL files parse as T-SQL (sqlglot); not run here (no SQL Server). The rest of the extract already held the rules: as-at in every extract, orders sorted by order number, every warehouse, archived items kept, credit-note types.
 

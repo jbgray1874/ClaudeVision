@@ -1,9 +1,10 @@
 -- extract_transactions.sql  -  READ ONLY, changes nothing.
 --
 -- The live opening transactions for the six YA004 files, in one run, each grid labelled:
---   CHECK   new accounts in the cross-reference (86 / 83) and rows the views drop for want of an
---           account - STOP if not 0 or only the accounts left out on purpose
---   DROPPED each dropped row (account, reference, amount as held in Access), for the reconciliation walk
+--   CHECK   new accounts in the cross-reference, rows whose account has no Sage code (7 Dec: in the extract on
+--           the Access code, no longer dropped) and rows with a blank part / account code (not in the extract).
+--           Every one must read 0 - the build and the rules check STOP otherwise (runbook 1f, section 9)
+--   DROPPED each such row (account, reference, amount as held in Access), named one by one
 --   AGEDDR  Access aged debtors with transactions: every open customer item, every account (3 Dec)
 --   AGEDCR  Access aged creditors with transactions: every open supplier item, every account (3 Dec)
 --   STOCKVAL Access stock valuation by warehouse: lots, quantity, material / labour / overhead / other / full
@@ -20,7 +21,10 @@
 --   1. sql/add_new_accounts_to_xref.sql   - the 86 + 83 accounts added on 27 Oct (insert-only since 3 Dec)
 --   1b. sql/add_new_accounts_2026-11-18.sql - the 32 + 35 accounts added on 18 Nov (CHECK 'new ... accounts'
 --       below then reads 118 / 118; on 2 Dec it read 86 / 83 because script 1 had deleted them)
---   2. sql/views_v2.sql                   - the views this reads, current definitions
+--   1c. sql/add_open_accounts_to_xref.sql - 7 Dec: a code for EVERY account with anything open (rule 1f)
+--   2. sql/views_v2.sql                   - the views this reads, current definitions (7 Dec: drop no row)
+--   then rebuild/sql/extract_accounts.sql (the customer / supplier files, new accounts included),
+--   extract_products.sql, extract_routes.sql, and this
 -- Every extract is taken from live data on the day of the run (runbook, rule 1).
 --
 -- Results To File, tab delimited, ONE file: <run>/extract/extract_transactions.txt.
@@ -37,33 +41,71 @@ UNION ALL
 SELECT 'CHECK', 'new supplier accounts in the cross-reference', CAST(COUNT(*) AS varchar(19))
 FROM migration.XREF_SAGE_BPS WHERE MATCHED_BY = 'new account'
 UNION ALL
-SELECT 'CHECK', 'SOH lines dropped - customer has no Sage account', CAST(COUNT(*) AS varchar(19))
+SELECT 'CHECK', 'SOH lines with no Sage account (in the extract on the Access code)', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_COR_TBL c
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
 WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) <> '' AND xc.SAGE_CODE IS NULL
 UNION ALL
-SELECT 'CHECK', 'POH lines dropped - supplier has no Sage account', CAST(COUNT(*) AS varchar(19))
+SELECT 'CHECK', 'POH lines with no Sage account (in the extract on the Access code)', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_POR_TBL p
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
 WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
   AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> '' AND xs.SAGE_CODE IS NULL
 UNION ALL
-SELECT 'CHECK', 'BICX items dropped - customer has no Sage account', CAST(COUNT(*) AS varchar(19))
+SELECT 'CHECK', 'BICX items with no Sage account (in the extract on the Access code)', CAST(COUNT(*) AS varchar(19))
 FROM dbo.SL_TRANSACTIONS t
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT
 WHERE t.ST_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.ST_COPYCUST, ''))) <> '' AND xc.SAGE_CODE IS NULL
 UNION ALL
-SELECT 'CHECK', 'BISX items dropped - supplier has no Sage account', CAST(COUNT(*) AS varchar(19))
+SELECT 'CHECK', 'BISX items with no Sage account (in the extract on the Access code)', CAST(COUNT(*) AS varchar(19))
 FROM dbo.PL_TRANSACTIONS t
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
-WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) <> '' AND xs.SAGE_CODE IS NULL;
+WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) <> '' AND xs.SAGE_CODE IS NULL
+-- 7 Dec (rule 1f): the views leave out a line with a blank part or account code - counted here, never silently
+UNION ALL
+SELECT 'CHECK', 'SOH lines with no part code - not in the extract', CAST(COUNT(*) AS varchar(19))
+FROM dbo.ASC_COR_TBL c
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+  AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
+  AND LTRIM(RTRIM(ISNULL(c.COR_PART_ONLY, ''))) = ''
+UNION ALL
+SELECT 'CHECK', 'SOH lines with no customer code - not in the extract', CAST(COUNT(*) AS varchar(19))
+FROM dbo.ASC_COR_TBL c
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+  AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
+  AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) = ''
+UNION ALL
+SELECT 'CHECK', 'POH lines with no part code - not in the extract', CAST(COUNT(*) AS varchar(19))
+FROM dbo.ASC_POR_TBL p
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+  AND LTRIM(RTRIM(ISNULL(p.POR_PART_ONLY, ''))) = ''
+UNION ALL
+SELECT 'CHECK', 'POH lines with no supplier code - not in the extract', CAST(COUNT(*) AS varchar(19))
+FROM dbo.ASC_POR_TBL p
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+  AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) = ''
+UNION ALL
+SELECT 'CHECK', 'BICX items with no customer code - not in the extract', CAST(COUNT(*) AS varchar(19))
+FROM dbo.SL_TRANSACTIONS t
+WHERE t.ST_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.ST_COPYCUST, ''))) = ''
+UNION ALL
+SELECT 'CHECK', 'BISX items with no supplier code - not in the extract', CAST(COUNT(*) AS varchar(19))
+FROM dbo.PL_TRANSACTIONS t
+WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) = ''
+UNION ALL
+-- for information: closed in Access (status C) with quantity still outstanding - not open, so not loaded
+SELECT 'CHECK', 'SOH lines completed in Access (status C) with quantity outstanding - closed, for information',
+       CAST(COUNT(*) AS varchar(19))
+FROM dbo.ASC_COR_TBL c
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0 AND ISNULL(c.COR_ORDER_STATUS, '') = 'C';
 
--- DROPPED (3 Dec): every row counted as dropped above, one by one, so the reconciliation walk from Access's
--- aged reports to what's loaded names each account and amount. It should hold only the accounts left out on
--- purpose (intercompany, ledger accounts, staff expense accounts with nothing to load). On 2 Dec it also held
--- the 18 Nov accounts, which script 1 had removed from the cross-reference. Amounts are as held in Access.
+-- DROPPED (3 Dec): every row counted above, one by one, so the reconciliation walk from Access's aged reports to
+-- what's loaded names each account and amount. 7 Dec (rule 1f): it should be EMPTY - every account with anything
+-- open has a code (add_open_accounts_to_xref.sql), and a row with no code now comes through on its Access code
+-- instead of being dropped. On 2 Dec it held 117 rows: the 18 Nov accounts, which script 1 had removed from the
+-- cross-reference, and the accounts then left out on purpose. Amounts are as held in Access.
 SELECT 'DROPPED' AS grid, 'customer item' AS what, LTRIM(RTRIM(t.ST_COPYCUST)) COLLATE DATABASE_DEFAULT AS access_account,
        LTRIM(RTRIM(ISNULL(t.ST_TRANTYPE, ''))) COLLATE DATABASE_DEFAULT AS tran_type,
        LTRIM(RTRIM(ISNULL(t.ST_HEADER_REF, ''))) COLLATE DATABASE_DEFAULT AS item_reference,
@@ -98,6 +140,22 @@ FROM dbo.ASC_POR_TBL p
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
 WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
   AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> '' AND xs.SAGE_CODE IS NULL
+UNION ALL
+SELECT 'DROPPED', 'SO line with no part / customer code', LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) COLLATE DATABASE_DEFAULT,
+       CAST(ISNULL(c.COR_ORDER_STATUS, '') AS varchar(10)) COLLATE DATABASE_DEFAULT,
+       CAST(LTRIM(RTRIM(c.COR_OUR_NUMBER)) AS varchar(20)) COLLATE DATABASE_DEFAULT + '/' + CAST(c.COR_LINE_NUM AS varchar(10)), '',
+       CAST(c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) AS decimal(18, 2)), ''
+FROM dbo.ASC_COR_TBL c
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+  AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
+  AND (LTRIM(RTRIM(ISNULL(c.COR_PART_ONLY, ''))) = '' OR LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) = '')
+UNION ALL
+SELECT 'DROPPED', 'PO line with no part / supplier code', LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) COLLATE DATABASE_DEFAULT, '',
+       LTRIM(RTRIM(CAST(p.POR_NUMBER AS varchar(20)))) + '/' + CAST(p.POR_LINE_NO AS varchar(10)), '',
+       CAST(p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) AS decimal(18, 2)), ''
+FROM dbo.ASC_POR_TBL p
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+  AND (LTRIM(RTRIM(ISNULL(p.POR_PART_ONLY, ''))) = '' OR LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) = '')
 ORDER BY what, access_account;
 
 -- 3 Dec - Finance's reports, from the same data in the same run, so there is no timing difference at all

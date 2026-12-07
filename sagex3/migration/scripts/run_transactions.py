@@ -655,10 +655,14 @@ def main():
             summary.append("| What | Access account | Rows | Amount / qty (as held in Access) |")
             summary.append("|---|---|---|---|")
             summary += [f"| {k[0]} | {k[1]} | {n:,} | {v:,.2f} |" for k, (n, v) in sorted(by.items())]
-        bad = [r for r in g["CHECK"] if "dropped" in r[0] and r[1] not in ("0", "")]
+        # 7 Dec (rule 1f): a row with no Sage account (now in the extract on its Access code) or with a blank part /
+        # account code (not in the extract) - every count must be 0; nothing is left out on purpose any more
+        bad = [r for r in g["CHECK"] if any(w in r[0] for w in ("dropped", "no Sage account", "not in the extract"))
+               and r[1] not in ("0", "")]
         if bad:
-            summary.append("\n**STOP check: rows dropped for want of an account - " + "; ".join(f"{r[0]} {r[1]}" for r in bad)
-                           + ". Only the accounts left out on purpose may be here (runbook section 9).**")
+            summary.append("\n**STOP check: rows without a Sage account or a code - " + "; ".join(f"{r[0]} {r[1]}" for r in bad)
+                           + ". Every one must be 0 (runbook 1f, section 9): code the accounts "
+                           "(add_open_accounts_to_xref.sql) and re-extract.**")
     xdir = Path(a.x3_lists) if a.x3_lists else run / "ref" / "x3"
     lists = x3_lists(xdir) if xdir.is_dir() else {}
     # 2 Dec: the chain reads only the account codes (column B) from the Run 5 BPC / BPS load files. With the target's own

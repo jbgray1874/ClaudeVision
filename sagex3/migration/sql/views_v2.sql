@@ -24,6 +24,12 @@
 -- The trailing columns are named REF_* and are NOT part of the template. The file build
 -- drops them after using them to group, filter and check.
 --
+-- 7 Dec (James: "we cannot leave rows out"; runbook 1f): no view drops a row for want of an account any more. The
+-- cross-references are LEFT JOINed; an account with no Sage code comes through on its Access code, so the row is
+-- in the extract, and the build and the rules check flag it (the account must be created in Sage X3 first).
+-- add_open_accounts_to_xref.sql gives every account with anything open a code before this runs, so there should
+-- be none.
+--
 -- Two things these views deliberately do NOT do:
 --   1. Nothing. Customer, supplier and product codes all come out as the SAGE codes.
 --      Run xref_sage_codes.sql FIRST - it builds migration.XREF_SAGE_BPC and
@@ -120,7 +126,7 @@ SELECT
     'S01A'                                                      AS SALFCY,
     'SON'                                                       AS SOHTYP,
     ''                                                          AS SOHNUM,
-    xc.SAGE_CODE                                                AS BPCORD,
+    COALESCE(xc.SAGE_CODE, LTRIM(RTRIM(s.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT)    AS BPCORD,        -- 7 Dec, 1f: never dropped
     CONVERT(varchar(8), s.COR_ORDER_DATE, 112)                  AS ORDDAT,
     CONVERT(varchar(8),
             CASE WHEN s.COR_CUSTOMER_DUE  > '19000102' THEN s.COR_CUSTOMER_DUE
@@ -165,7 +171,7 @@ LEFT JOIN migration.ITM_LOOKUP i
        ON i.code = s.ITMREF_KEY
 -- INNER join: a line whose customer has no Sage account has nowhere to go, and a row
 -- with a blank customer would be rejected by X3 anyway. The count is checked below.
-JOIN migration.XREF_SAGE_BPC xc
+LEFT JOIN migration.XREF_SAGE_BPC xc
        ON xc.ACCESS_CODE = LTRIM(RTRIM(s.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT;
 GO
 
@@ -189,7 +195,7 @@ SELECT
     'S01A'                                                      AS POHFCY,
     ''                                                          AS POHNUM,
     CONVERT(varchar(8), s.POR_ORDER_DATE, 112)                  AS ORDDAT,
-    xs.SAGE_CODE                                                AS BPSNUM,
+    COALESCE(xs.SAGE_CODE, LTRIM(RTRIM(s.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT)         AS BPSNUM,        -- 7 Dec, 1f: never dropped
     CASE WHEN LTRIM(RTRIM(ISNULL(s.POR_CURR_CODE, ''))) IN ('EUR', 'USD')
          THEN LTRIM(RTRIM(s.POR_CURR_CODE)) COLLATE DATABASE_DEFAULT ELSE 'GBP' END      AS CUR,
     ''                                                          AS [*71],
@@ -224,7 +230,7 @@ SELECT
 FROM src s
 LEFT JOIN migration.ITM_LOOKUP i
        ON i.code = s.ITMREF_KEY
-JOIN migration.XREF_SAGE_BPS xs
+LEFT JOIN migration.XREF_SAGE_BPS xs
        ON xs.ACCESS_CODE = LTRIM(RTRIM(s.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT;
 GO
 
@@ -315,7 +321,7 @@ SELECT
          ELSE LEFT(LTRIM(RTRIM(s.ST_HEADER_REF)), 18) COLLATE DATABASE_DEFAULT
               + '-' + CAST(s.ref_seq AS varchar(4))
     END                                                         AS Document,
-    xc.SAGE_CODE                                                AS Customer,
+    COALESCE(xc.SAGE_CODE, LTRIM(RTRIM(s.ST_COPYCUST)) COLLATE DATABASE_DEFAULT)          AS Customer,      -- 7 Dec, 1f: never dropped
     'S01A'                                                      AS Site,
     '20261031'                                                  AS AccountingDate,  -- ACCOUNTING DATE
     CASE WHEN LTRIM(RTRIM(ISNULL(s.ST_CURRENCYCODE, ''))) IN ('EUR', 'USD')
@@ -328,7 +334,7 @@ SELECT
               THEN ABS(s.ST_CURR_UNAL)
               ELSE ABS(s.ST_UNALLOCATED) END AS decimal(18, 2)) AS TransactionAmount,
     CONVERT(varchar(8), s.ST_DATE, 112)                         AS SourceDate,
-    xc.SAGE_CODE                                                AS PayingCustomer,
+    COALESCE(xc.SAGE_CODE, LTRIM(RTRIM(s.ST_COPYCUST)) COLLATE DATABASE_DEFAULT)          AS PayingCustomer,
     CONVERT(varchar(8),
             CASE WHEN s.ST_DUEDATE > '19000102' THEN s.ST_DUEDATE ELSE s.ST_DATE END, 112)
                                                                 AS DueDate,
@@ -355,7 +361,7 @@ SELECT
     CONVERT(varchar(8), s.ST_DATE, 112)                         AS REF_TRAN_DATE,
     LTRIM(RTRIM(s.ST_COPYCUST)) COLLATE DATABASE_DEFAULT        AS REF_ACCESS_CUSTOMER
 FROM src s
-JOIN migration.XREF_SAGE_BPC xc
+LEFT JOIN migration.XREF_SAGE_BPC xc
        ON xc.ACCESS_CODE = LTRIM(RTRIM(s.ST_COPYCUST)) COLLATE DATABASE_DEFAULT;
 GO
 
@@ -388,7 +394,7 @@ SELECT
     -- Document = the Access transaction number (PT_PRIMARY): unique, in Access, nothing made up
     -- (agreed with Ethan / Jim, 12 Nov). The 5xxxxxx number is the PO number: it goes in Comments2.
     CAST(s.PT_PRIMARY AS varchar(20))                           AS Document,
-    xs.SAGE_CODE                                                AS Supplier,
+    COALESCE(xs.SAGE_CODE, LTRIM(RTRIM(s.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT)          AS Supplier,      -- 7 Dec, 1f: never dropped
     'S01A'                                                      AS Site,
     '20261031'                                                  AS AccountingDate,  -- ACCOUNTING DATE
     CASE WHEN LTRIM(RTRIM(ISNULL(s.PT_CURRENCYCODE, ''))) IN ('EUR', 'USD')
@@ -400,7 +406,7 @@ SELECT
               THEN ABS(s.PT_CURR_UNAL)
               ELSE ABS(s.PT_UNALLOCATED) END AS decimal(18, 2)) AS TransactionAmount,
     CONVERT(varchar(8), s.PT_DATE, 112)                         AS SourceDate,
-    xs.SAGE_CODE                                                AS PayingSupplier,
+    COALESCE(xs.SAGE_CODE, LTRIM(RTRIM(s.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT)          AS PayingSupplier,
     CONVERT(varchar(8),
             CASE WHEN s.PT_DUEDATE > '19000102' THEN s.PT_DUEDATE ELSE s.PT_DATE END, 112)
                                                                 AS DueDate,
@@ -436,7 +442,7 @@ SELECT
     CONVERT(varchar(8), s.PT_DATE, 112)                         AS REF_TRAN_DATE,
     LTRIM(RTRIM(s.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT        AS REF_ACCESS_SUPPLIER
 FROM src s
-JOIN migration.XREF_SAGE_BPS xs
+LEFT JOIN migration.XREF_SAGE_BPS xs
        ON xs.ACCESS_CODE = LTRIM(RTRIM(s.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
 LEFT JOIN dbo.PL_ACCOUNTS a
        ON LTRIM(RTRIM(a.SUCODE)) COLLATE DATABASE_DEFAULT

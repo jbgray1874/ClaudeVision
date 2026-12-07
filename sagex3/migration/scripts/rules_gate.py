@@ -303,16 +303,18 @@ def check(files, a):
             texts.append(" ".join(str(v) for ws in wb.worksheets for r in ws.iter_rows(values_only=True) for v in r if v))
     dropped = Counter()
     for t in texts:
-        for what, num in re.findall(r"^- (\w+ (?:lines|items)) dropped - [^:\n]+: \*\*(\d+)\*\*$", t, flags=re.M):
+        # the extract's CHECK lines (old label "... dropped - ... no Sage account"; 7 Dec: "... no Sage account (in the
+        # extract on the Access code)" and "... - not in the extract") - every one must be 0 (1f)
+        for what, num in re.findall(r"^- ([^:\n]*(?:no Sage account|not in the extract)[^:\n]*): \*\*(\d+)\*\*$", t, flags=re.M):
             dropped[what] = max(dropped[what], int(num))
     has_acc = any(kind_of(n) in ("YA004POH", "YA004SOHPJ", "YA004BICY", "YA004BISY") for n in loads)
     if not has_acc:
         pass                                     # stock / master data carry no account: the STOP check is the orders'
     elif not texts:
-        g.add("9", "(set)", "STOP check: rows dropped in the extract for want of an account", 1,
+        g.add("9", "(set)", "STOP check: rows without a Sage account or a part / account code (must be 0)", 1,
               ["no RUN_SUMMARY.md to read the extract's CHECK grid from (--run <run dir>)"])
     elif has_acc:
-        g.add("9", "(set)", "STOP check: rows dropped in the extract for want of an account", sum(dropped.values()),
+        g.add("9", "(set)", "STOP check: rows without a Sage account or a part / account code (must be 0)", sum(dropped.values()),
               [f"{k} {v}" for k, v in dropped.items() if v])
     import datetime as _dt
     today = _dt.date.today().strftime("%Y%m%d")
