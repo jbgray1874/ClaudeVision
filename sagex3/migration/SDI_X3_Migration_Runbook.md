@@ -41,7 +41,13 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~**PHANT works orders and SO lines to Marc (cc Ethan, Jim)**~~ **sent by James, 7 Dec ~11:44.** Waiting on Marc (works orders, parent BOMs) and Ethan (the 102 SO lines).
 - ~~**The top-up set (7 Dec, 12:00)**~~ **superseded at 14:20 by the consolidated set** (James: "the consolidated all combined files"; the top-up hadn't been sent or loaded).
 - **The consolidated set (7 Dec, 14:20): ONE complete set for a reload after Ethan resets SDI Mig's transactions.** **14:50, checked row by row: it holds everything** - the five 3 Dec files, the stock zip and all that was held back (log). Nothing has been sent to Acuity today; this is the one to send (`SDI_Mig_consolidated_2Dec1851_all_files.zip`, scratchpad, private; email drafted). It also fixes the 3 Dec order grouping (below). See the 14:20 log.
-- **FGSL: done in SDI Mig (Jim, 7 Dec):** category FGSL 'Managed'; FGSL product-site records 'Managed' and 'FIF'. Still to ask: the same in We are SDI; FGML's valuation; that FIF takes the stock line's price.
+- **FGSL: done in SDI Mig (Jim, 7 Dec):** category FGSL 'Managed'; FGSL product-site records 'Managed' and 'FIF'.
+  - **7 Dec 15:00, trimmed from the email (James: what have we put in, are we still asking):**
+    - **We are SDI's FGSL setting:** not needed for this SDI Mig load. **Go-live checklist:** FGSL Managed + FIF (category and product-site) in the folder that goes live.
+    - **FIF takes the stock line's price:** not asked; checked after the load instead (Sage X3's stock valuation against the file's £ per line).
+    - **Parent BOMs naming the PHANT part:** already with Marc in the PHANT email (~11:44); not blocking the load (it's MRP afterwards). Nothing in the files changes a parent BOM.
+    - **FGML's valuation:** the one question kept. The stock lines carry Access's lot cost whatever the method; with STD, Sage X3 values FGML stock (£0.58m) at standard instead.
+    - **Past dates:** order lines due before 09/12 carry 09/12/2026 (Sage X3 refuses a past required date). Fine if the load is by 9 Dec; otherwise rebuild with a later `--required-date` (each file's "Re-dated" sheet lists the Access date).
 - **The 3 Dec order files grouped some lines under the wrong order** (14:20 log): 195 of the 979 sales orders and 47 of the 247 purchase orders in those files mix accounts. Ethan to check what SDI Mig made of them; the consolidated reload replaces them.
 - ~~**Dave (7 Dec, 09:35): several-part estimates built** (his DAVE5).~~ **Sent: Dave answered at 10:29.** It covers the A5 parent and each column-A code as its own product, BOM and route; DAVE5 reads as 22 parts; row 66 (BOP METAL 0066, no quantity) is the one thing to fix; four questions. Attach the updated `Estimate_to_SageX3_how_to.pdf`. **Send after the PC pull and robocopy** below.
 - ~~Optional: a short reply to Marc closing off the revenue question.~~ **Sent by James, 7 Dec.**
