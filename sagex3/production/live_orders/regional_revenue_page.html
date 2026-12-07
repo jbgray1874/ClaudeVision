@@ -63,7 +63,10 @@ select,input{font:inherit;color:var(--t);background:var(--card);border:1px solid
 .sc .v{font-size:20px;font-weight:800;margin:4px 0 0}.sc .s{font-size:12px;color:var(--t2)}
 .sc .share{height:4px;border-radius:2px;background:var(--soft);margin:6px 0 4px;overflow:hidden}.sc .share i{display:block;height:100%;border-radius:2px}
 .sold .share{display:flex;gap:2px;height:6px;border-radius:3px;background:var(--soft);margin:6px 0 4px;overflow:hidden}.sold .share i{display:block;height:100%;flex:none}
-.sold .s{font-size:13px;color:var(--t2)}.sold a{color:inherit;text-decoration:none;white-space:nowrap}.sold a:hover{text-decoration:underline}.sold .sw{margin-right:5px}
+.sold .s{font-size:13px;color:var(--t2)}
+tr.det>td{background:var(--soft);padding:12px 14px!important;white-space:normal}.det .dk{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 18px;margin-bottom:8px}
+.det .dk div b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--t2);font-weight:700}.det .ev{border-left:3px solid var(--y,#F5D947);padding:4px 10px;margin:6px 0 10px}
+.det table{width:auto;min-width:50%;font-size:13px}.det .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.det .acts button{background:var(--card);color:var(--t);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.det .acts button:hover{border-color:var(--t2)}tr[data-line]{cursor:pointer}tr[data-line].open>td{font-weight:600}.sold a{color:inherit;text-decoration:none;white-space:nowrap}.sold a:hover{text-decoration:underline}.sold .sw{margin-right:5px}
 .grid2{display:grid;grid-template-columns:minmax(320px,1fr) 2fr;gap:16px}.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:1000px){.grid2,.grid2b{grid-template-columns:1fr}}
 h2{font-size:15px;margin:0 0 2px}.cap{color:var(--t2);font-size:12.5px;margin:0 0 10px}
@@ -145,7 +148,7 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
 </main>
 <div id="tip" role="tooltip"></div>
 <script>
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
 let fin='';try{fin=sessionStorage.getItem('sdiRev')||''}catch(e){}   // 6 Dec: its own passcode, kept apart from Daily Sales' sdiFin
@@ -227,8 +230,10 @@ function hero(cur,prev,a,b,ca,cb,both){const v=sum(cur),p=sum(prev),inv=new Set(
      return `<div class="sold"><div class="k" style="margin-top:14px">Sold to</div>
       <div class="share"><i style="width:${t?Math.max(0,uk/t*100):0}%;background:var(--t)"></i><i style="width:${t?Math.max(0,ex/t*100):0}%;background:var(--t2)"></i></div>
       <div class="s"><a href="#" data-d="uk"><span class="sw" style="background:var(--t)"></span>UK ${gbp(uk)} (${t?pct(uk/t):'–'})</a> · <a href="#" data-d="export"><span class="sw" style="background:var(--t2)"></span>Export ${gbp(ex)} (${t?pct(ex/t):'–'})</a></div></div>`})()}
+   <p style="margin:10px 0 0"><a href="#" id="golines">See the ${cur.length.toLocaleString()} invoice line${cur.length===1?'':'s'} behind this ↓</a></p>
    ${unp?`<p style="margin:8px 0 0"><a href="#" id="gotoun">${gbp(sum(un))} unclassified on ${unp} product${unp===1?'':'s'}: tag them</a></p>`:''}`;
-  const g=$('#gotoun');if(g)g.onclick=e=>{e.preventDefault();TAB='untag';render();$('#tbl').scrollIntoView({behavior:'smooth'})}}
+  const g=$('#gotoun');if(g)g.onclick=e=>{e.preventDefault();TAB='untag';render();$('#tbl').scrollIntoView({behavior:'smooth'})};
+  const gl=$('#golines');if(gl)gl.onclick=e=>{e.preventDefault();TAB='lines';render();$('#tbl').scrollIntoView({behavior:'smooth'})}}
 function spark(vals,col){const W=150,H=30,mx=Math.max(...vals.map(Math.abs),1);const pts=vals.map((v,i)=>[i*(W/(vals.length-1||1)),H-3-(Math.max(v,0)/mx)*(H-6)]);
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" aria-hidden="true"><path d="M${pts.map(p=>p.join(',')).join('L')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${col}"/></svg>`}
 function months(endD,n){const out=[];for(let i=n-1;i>=0;i--){const d=D(endD.getUTCFullYear(),endD.getUTCMonth()-i,1);out.push(iso(d).slice(0,7))}return out}
@@ -298,12 +303,43 @@ function topProducts(rows){const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]
   const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>({k,kind:'prod',lab:k||'(no product)',sub:(B.products[(k||'').toUpperCase()]||{}).d||'',t:o.t,src:o.src,v:{}}));
   const used=new Set(items.map(i=>i.src));legend('#leg3',SRC.map(s=>s.id).filter(id=>used.has(id)));hbars('#topp',items,'Top products by revenue, coloured by source',false)}
 
+// 7 Dec: what's unclassified, by reason - the first thing to look at when the share is high
+function untagSummary(rows){const c={};rows.filter(r=>r[5]==='unclassified').forEach(r=>{const o=c[r[6]]||(c[r[6]]={t:0,p:new Set()});o.t+=r[7];o.p.add(r[4])});
+  const e=Object.entries(c).sort((a,b)=>b[1].t-a[1].t);if(!e.length)return '';
+  return ' · unclassified by reason: '+e.map(([k,o])=>`${B.meta.reasons[k]||k} ${gbp(o.t)} (${o.p.size} product${o.p.size===1?'':'s'})`).join('; ')}
+// 7 Dec (James: "can it drill down to underlying data?"): one invoice line, opened - the document that decided its
+// source, the customer and where it went, the product, and the invoice's other lines
+function lineDetail(r){const P=B.products[(r[4]||'').toUpperCase()]||{},su=(B.meta.suppliers||{})[r[11]]||['',''],A=(B.meta.acc||{})[P.acc]||{};
+  const ev=r[17]?`<b>${esc(r[17])}</b>${r[18]?' dated '+ukd(r[18]):''}`:'';
+  const why={wo:`${ev||'A works order'} was made for this sales order${r[9]?' ('+esc(r[9])+')':''}, so it's in-house.`,
+    po_project:`${ev||'A purchase order'} on this order's project${r[10]?' ('+esc(r[10])+')':''}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
+    po:`The latest purchase order for this product before the invoice: ${ev||'?'}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
+    po_after:`No purchase order before the invoice; the first one after it: ${ev||'?'}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
+    made_acc:`The product's accounting code is <b>FG_MANUF</b> (sales account 600100): made in-house.`,
+    made:`The product's category (<b>${esc(P.c||'')}</b>) says we make it; Sage X3 gave no accounting code.`,
+    tag:`Finance tagged this product${P.tag?' ('+esc(P.tag.by||'')+', '+esc((P.tag.at||'').slice(0,10))+')':''}.`,
+    ref:`Its supplier's country (${esc(r[12])}) comes from the purchase history file.`,
+    no_po:`We buy it, but Sage X3 has no purchase order for it, so its source can't be told. Tag it, or it fills in once it's bought in Sage X3.`,
+    no_supplier:`The purchase order's supplier (${esc(r[11])}) isn't in the supplier list read from Sage X3.`,
+    no_category:`The product has no category (or accounting code) in Sage X3.`,no_product:`The line has no product.`}[r[6]]||esc(B.meta.reasons[r[6]]||r[6]);
+  const others=B.rows.filter(x=>x[2]===r[2]&&x!==r);
+  return `<div class="dk"><div><b>Invoice</b>${esc(r[2])}${r[19]?' line '+esc(r[19]):''}${r[13]?' (credit note)':''} · ${ukd(r[0])}${r[1]&&r[1]!==r[0]?' (accounting '+ukd(r[1])+')':''}</div>
+    <div><b>Customer</b>${esc(r[3])} ${esc(B.customers[r[3]]||'')}</div>
+    <div><b>Sold to</b>${esc(soldTo(r))||'–'}${r[16]==='delivery'?' (the delivery)':''}</div>
+    <div><b>Sales order</b>${esc(r[9]||'–')}${r[20]?' line '+esc(r[20]):''}${r[10]?' · project '+esc(r[10]):''}</div>
+    <div><b>Product</b>${esc(r[4]||'–')} ${esc(P.d||'')}</div>
+    <div><b>Category / accounting code</b>${esc(P.c||'–')} / ${esc(P.acc||P.acc_t||'–')}${A.sales?' (sales '+A.sales+')':''}${P.differs?' ≠ category':''}</div>
+    <div><b>Quantity · revenue</b>${(+r[8]).toLocaleString('en-GB')} · ${gbp(r[7])}</div>
+    <div><b>Source</b><span class="sw" style="background:${COL[r[5]]};margin-right:6px"></span>${esc(SRC[SI[r[5]]].label)}</div></div>
+    <div class="ev"><b>Why:</b> ${why}</div>
+    ${others.length?`<b>Other lines on ${esc(r[2])}</b><table><tr><th>Product</th><th>Source</th><th class="n">Revenue</th></tr>${others.slice(0,30).map(x=>`<tr><td>${esc(x[4]||'–')}</td><td><span class="sw" style="background:${COL[x[5]]};margin-right:6px"></span>${esc(SRC[SI[x[5]]].label)}</td><td class="n">${gbp(x[7])}</td></tr>`).join('')}</table>`:''}
+    <div class="acts"><button data-cust="${esc(r[3])}">Show only this customer</button>${r[4]?`<button data-prod="${esc(r[4])}">Show only this product</button>`:''}${r[5]==='unclassified'&&r[4]?`<button data-totag="1">Tag this product</button>`:''}</div>`}
 // UK / export for one line, with the country and where it came from (the delivery, or the customer's own country)
 function soldTo(r){if(!r[14])return '';const c=r[15]||'',how=r[16]==='customer'?' (customer)':r[16]==='none'?' (no country)':'';
   return (r[14]==='uk'?'UK':'Export')+(r[14]==='export'&&c?' · '+c:'')+how}
 // ---------------------------------------------------------------- tables
 const TABS=[['sources','Sources'],['cust','Customers'],['prod','Products'],['lines','Invoice lines'],['untag','Unclassified & tags'],['ledger','Ledger check']];
-let CUR=null;
+let CUR=null,LROWS=[];
 function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===TAB?'on':''}">${l}</button>`).join('');
   const t=sum(rows),tq=$('#tq').value.trim().toLowerCase();let cols=[],data=[];
   const P=c=>B.products[(c||'').toUpperCase()]||{};
@@ -321,18 +357,18 @@ function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k
     const A=B.meta.acc||{},c={};rows.forEach(r=>{const p=P(r[4]),k=p.acc||(r[4]?'(no code read)':'(no product)');const o=c[k]||(c[k]={t:0,n:0,p:new Set(),d:new Set()});o.t+=r[7];o.n++;o.p.add(r[4]);if(p.differs)o.d.add(r[4])});
     data=Object.entries(c).map(([k,o])=>({k,kind:'acc',c:[k,(A[k]||{}).label||(k==='(no code read)'?'Sage X3 gave no readable accounting code: the category decides':'Lines without a product'),(A[k]||{}).sales||'',o.t,t?o.t/t:0,o.n,o.p.size,o.d.size]}))}
   else if(TAB==='lines'){cols=[[BASIS?'Accounting date':'Invoice date','d'],['Invoice','t'],['Customer','t'],['Sold to','t'],['Product','t'],['Source','t'],['How','t'],['Supplier','t'],['Supplier country','t'],['Revenue','n']];
-    data=rows.map(r=>({k:r[2],kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':''),r[3]+' '+(B.customers[r[3]]||''),soldTo(r),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
+    LROWS=rows;data=rows.map((r,i)=>({k:i,kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':''),r[3]+' '+(B.customers[r[3]]||''),soldTo(r),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
   else{cols=[['Product','t'],['Description','t'],['Category','t'],['Why unclassified / tag','t'],['Revenue','n'],['Lines','n'],['Revenue source tag','x']];
     const c={};rows.forEach(r=>{const p=P(r[4]);if(r[5]!=='unclassified'&&!p.tag&&!p.hint)return;const o=c[r[4]]||(c[r[4]]={t:0,n:0,why:r[6]});o.t+=r[7];o.n++});
     data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'tag',c:[k,p.d||'',p.c||'',(p.tag?'Tagged '+(SRC[SI[p.tag.v]]||{}).label+' by '+p.tag.by+', '+(p.tag.at||'').slice(0,10):(B.meta.reasons[o.why]||o.why))+(p.hint&&!p.tag?' · looks like design work':''),o.t,o.n,p.tag?p.tag.v:'']}})}
   if(tq)data=data.filter(d=>d.c.join(' ').toLowerCase().includes(tq));
   const s=SORT[TAB]||{i:cols.findIndex(c=>c[1]==='n'),d:-1};if(s.i>=0)data.sort((a,b)=>{const x=a.c[s.i],y=b.c[s.i];return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'en',{numeric:true}))*s.d});
-  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged':TAB==='ledger'?' · revenue by the product accounting code Sage X3 posts by: should tie to the sales accounts for the same period, apart from lines without a product':'');
+  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged'+untagSummary(rows):TAB==='ledger'?' · revenue by the product accounting code Sage X3 posts by: should tie to the sales accounts for the same period, apart from lines without a product':'');
   const fmt=(v,t)=>t==='n'?(Number.isInteger(v)?v.toLocaleString('en-GB'):(+v).toLocaleString('en-GB',{maximumFractionDigits:2})):t==='p'?pct(v):t==='d'?ukd(v):esc(v);
   const money=i=>/Revenue|^In-house|^China|^Poland|^Sub-con|^Design|^Other|^Unclassified/.test(cols[i][0]);
   const opts=v=>`<select data-tagp aria-label="Revenue source tag"><option value="">Derived (no tag)</option>${SRC.filter(s=>s.id!=='unclassified').map(s=>`<option value="${s.id}" ${s.id===v?'selected':''}>${esc(s.label)}</option>`).join('')}</select>`;
   $('#tbl').innerHTML=`<thead><tr>${cols.map((c,i)=>`<th data-i="${i}" class="${c[1]==='n'||c[1]==='p'?'n':''}">${esc(c[0])}${s.i===i?(s.d<0?' ▾':' ▴'):''}</th>`).join('')}</tr></thead><tbody>${
-    data.slice(0,2000).map(d=>`<tr class="${['s','cust','prod'].includes(d.kind)?'cl':''}" data-${d.kind}="${esc(d.k)}">${d.c.map((v,i)=>{const t=cols[i][1];
+    data.slice(0,2000).map(d=>`<tr class="${['s','cust','prod','line'].includes(d.kind)?'cl':''}" data-${d.kind}="${esc(d.k)}">${d.c.map((v,i)=>{const t=cols[i][1];
       if(t==='x')return `<td>${opts(v)}</td>`;
       const sw=(i===0&&d.sw&&d.kind==='s')||(cols[i][0]==='Source'&&d.sw)?`<span class="sw" style="background:${COL[d.sw]};margin-right:6px"></span>`:'';
       return `<td class="${t==='n'||t==='p'?'n':''}">${sw}${t==='n'&&money(i)?gbp(v):fmt(v,t)}</td>`}).join('')}</tr>`).join('')}</tbody>`+
@@ -350,6 +386,9 @@ document.addEventListener('click',e=>{const t=e.target;
   const tb=t.closest('[data-t]');if(tb){TAB=tb.dataset.t;render();return}
   const th=t.closest('th[data-i]');if(th){const i=+th.dataset.i,s=SORT[TAB];SORT[TAB]={i,d:s&&s.i===i?-s.d:-1};table(currentRows());return}
   if(t.closest('select'))return;
+  if(t.closest('[data-totag]')){const tr=t.closest('tr.det').previousElementSibling,r=LROWS[+tr.dataset.line];TAB='untag';render();$('#tq').value=r[4];table(currentRows());$('#tbl').scrollIntoView({behavior:'smooth'});return}
+  const ln=t.closest('tr[data-line]');if(ln&&!t.closest('tr.det')){const open=ln.classList.contains('open');$$('#tbl tr.det').forEach(x=>x.remove());$$('#tbl tr.open').forEach(x=>x.classList.remove('open'));
+    if(!open){const r=LROWS[+ln.dataset.line];if(!r)return;ln.classList.add('open');const d=document.createElement('tr');d.className='det';d.innerHTML=`<td colspan="${ln.children.length}">${lineDetail(r)}</td>`;ln.after(d)}return}
   const s=t.closest('[data-s]');if(s){F.src=F.src===s.dataset.s?null:s.dataset.s;render();return}
   const c=t.closest('[data-cust]');if(c){F.cust=F.cust===c.dataset.cust?null:c.dataset.cust;render();return}
   const pr=t.closest('[data-prod]');if(pr){F.prod=F.prod===pr.dataset.prod?null:pr.dataset.prod;render();return}});

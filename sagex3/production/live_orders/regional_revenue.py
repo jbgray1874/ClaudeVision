@@ -188,12 +188,14 @@ def build(root, env="uat", tags=None, ref_file=None):
         s = str(g(r, "orderFromSupplier._id", "orderFromSupplier.code", "orderFromSupplier")).strip().upper()
         pj = str(g(r, "project.id", "project") or "").strip()
         if p and s:
-            pos[p].append((day(r.get("orderDate")) or "0000-00-00", s, bool(pj) and pj not in general))
+            pos[p].append((day(r.get("orderDate")) or "0000-00-00", s, bool(pj) and pj not in general,
+                           str(g(r, "purchaseOrder.id", "purchaseOrder") or "").strip()))
     for v in pos.values():
         v.sort()
     # 6 Dec: the order's own evidence. Works orders made for a sales order (any status - finished ones count), and
     # purchase order lines by project (general projects - billed to more than one customer - left out, above).
-    wo_for = {(str(g(r, "salesOrder")).strip(), str(g(r, "product.code")).strip().upper()) for r in data["wo_products"]
+    wo_for = {(str(g(r, "salesOrder")).strip(), str(g(r, "product.code")).strip().upper()):
+              str(g(r, "workOrder.number", "workOrder") or "").strip() for r in data["wo_products"]
               if str(g(r, "salesOrder") or "").strip() and str(g(r, "product.code") or "").strip()}
     po_proj = collections.defaultdict(list)
     for r in data["po_lines"]:
@@ -201,7 +203,8 @@ def build(root, env="uat", tags=None, ref_file=None):
         p = str(g(r, "product.code")).strip().upper()
         s = str(g(r, "orderFromSupplier._id", "orderFromSupplier.code", "orderFromSupplier")).strip().upper()
         if pj and p and s and pj not in general:
-            po_proj[(pj, p)].append((day(r.get("orderDate")) or "0000-00-00", s))
+            po_proj[(pj, p)].append((day(r.get("orderDate")) or "0000-00-00", s,
+                                     str(g(r, "purchaseOrder.id", "purchaseOrder") or "").strip()))
     for v in po_proj.values():
         v.sort()
     if not files["wo_products"]:                            # not read at all (an empty read just means none)
@@ -253,6 +256,7 @@ def build(root, env="uat", tags=None, ref_file=None):
         idate = day(r.get("invoiceDate")) or day(h.get("invoiceDate"))
         adate = day(h.get("accountingDate")) or idate
         src, why, sup, ctry = "unclassified", "no_product", "", ""
+        ev, ev_date = "", ""                                # the document that decided it: a PO or works order
         p = prod.get(pu)
         t = (tags.get(pu) or {}).get("v", "")
         so = str(g(r, "salesOrder.id", "salesOrder") or "").strip()
@@ -264,9 +268,11 @@ def build(root, env="uat", tags=None, ref_file=None):
             pass
         elif so and (so, pu) in wo_for:                     # made for this very order
             src, why = "inhouse", "wo"
+            ev = f"WO {wo_for[(so, pu)]}".strip()
         elif pp:                                            # bought for this order's project
             before = [x for x in pp if x[0] <= (idate or "9999")]
-            sup = (before[-1] if before else pp[0])[1]
+            hitp = before[-1] if before else pp[0]
+            sup, ev, ev_date = hitp[1], f"PO {hitp[2]}".strip(), hitp[0]
             if sup in country:
                 ctry, why = country[sup], "po_project"
                 src = COUNTRY.get(ctry, "overseas")
@@ -283,6 +289,7 @@ def build(root, env="uat", tags=None, ref_file=None):
             hit = (before[-1], "po") if before else ((lst[0], "po_after") if lst else (None, ""))
             if hit[0]:
                 sup, why = hit[0][1], hit[1]
+                ev, ev_date = f"PO {hit[0][3]}".strip(), hit[0][0]
                 if sup in country:
                     ctry = country[sup]
                 else:
@@ -296,7 +303,9 @@ def build(root, env="uat", tags=None, ref_file=None):
         cc = str(g(r, "billToCustomer._id", "billToCustomer.code") or g(h, "billToCustomer._id", "soldToCustomer._id"))
         rows.append([idate, adate, inv, cc, part, src, why, round(gbp, 2), num(r.get("quantityInSalesUnitInvoiced")),
                      str(g(r, "salesOrder.id", "salesOrder") or ""), str(g(r, "project.id", "project") or ""), sup, ctry,
-                     1 if inv in credits else 0, *sold_to(r, cc)])
+                     1 if inv in credits else 0, *sold_to(r, cc), ev if ev not in ("PO", "WO") else "",
+                     ev_date if ev_date != "0000-00-00" else "", str(g(r, "lineNumber") or ""),
+                     str(g(r, "salesOrderLineNumber") or "")])
     if skipped:
         notes.append(f"{skipped:,} line{'' if skipped == 1 else 's'} on migrated opening items (MINV / MCRN ...) left out: "
                      "they are balances, not sales.")
@@ -331,7 +340,7 @@ def build(root, env="uat", tags=None, ref_file=None):
             "products": products,
             "cols": ["invoice_date", "accounting_date", "invoice", "customer", "product", "source", "why", "gbp", "qty",
                      "sales_order", "project", "supplier", "country", "credit", "sold_to", "sold_to_country",
-                     "sold_to_how"],
+                     "sold_to_how", "evidence", "evidence_date", "invoice_line", "sales_order_line"],
             "rows": rows}
 
 

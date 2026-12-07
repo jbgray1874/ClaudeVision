@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 12:00)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 14:00)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -8433,3 +8433,22 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
 - **To confirm on real data after the next products read:** what the accounting code's `_id` and description actually hold. If the Ledger check shows everything as "(no code read)", send me the note it shows.
 - **Optional reply to Marc** drafted in chat, keeping the work in house.
 - **7 Dec, after 12:00:** James ran the PC pull and robocopy (UK / export and the accounting code are on the server) and sent Marc the reply. Nothing to run on the server: the screens read the engine, page and reader from `C:\SDI_X3\repo` fresh each time. Next: Read fresh on Regional Revenue (We are SDI); tomorrow after 05:30, the Ledger check tab.
+
+### 7 Dec, 14:00 – Regional Revenue on We are SDI: numbers showing; drill down to the invoice line
+
+- **James, after Read fresh on We are SDI (UAT):**
+  - The numbers show: £442k year to date. In-house £133k (30.1%), China £14.2k, Poland £251, sub-con UK £1.5k, design £0, other overseas £0.
+  - **Unclassified is £294k (66.3%).** The data starts 21/10/26.
+- **"Can it drill down to underlying data?" Partly, already:** a source card, ring slice, column or bar filters everything, and the Invoice lines table lists every line. **Added:**
+  - **Engine:** each line keeps the document that decided it: the PO number and date (own project, latest before the invoice, or first after it) or the works order number. Also the invoice line and sales order line numbers. That's four more row fields, 21 in all.
+  - **Page:**
+    - **Click an invoice line** to open the evidence ("Why: the latest purchase order before the invoice: PO … dated …, from … in …"), the customer and ship-to, the sales order and project, the product with its category and accounting code, quantity and revenue, and the invoice's other lines.
+    - Buttons: Show only this customer, Show only this product, and Tag this product (unclassified lines).
+    - "See the N invoice lines behind this ↓" under the total.
+    - The Unclassified tab adds up what's unclassified **by reason**.
+  - Tested on made-up data in the browser: no errors.
+  - The guide has a new "Open an invoice line" section and picture. The documents are rebuilt: 23 pages.
+- **The 66% unclassified, to look at next:**
+  - Likeliest: products bought before Sage X3's data starts (21/10/26) have no purchase order in Sage X3, so "Bought, but no purchase order found".
+  - The new reason summary will say which reasons, and how much each.
+  - If it's that: the screen already takes a product → supplier-country file from Access's purchase history (`REVENUE_PRODUCT_COUNTRY` in the portal `.env`; `sql/products_by_supplier_country.sql` is the read-only starting point, with Access codes mapped to Sage X3 codes).

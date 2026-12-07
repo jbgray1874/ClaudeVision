@@ -5,7 +5,7 @@
   Regional_Revenue_for_the_Board.html   the write-up for James Ryan and the board: the question, how each pound is
                                         given a source, what the board sees, the assumptions made and the questions
 
-    python make_regional_revenue_docs.py <folder with 0_lock.png .. 14_prod_acc.png, dark_overview.png> <out folder>
+    python make_regional_revenue_docs.py <folder with 0_lock.png .. 16_line_detail.png, dark_overview.png> <out folder>
 
 The screenshots are taken on a test copy with made-up customers, products and values - no real data. They are
 embedded as JPEG (quality 86) to keep each file small enough to email.
@@ -152,6 +152,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2><span class="n">5</span>Drill in</h2>
 <p>Click a <b>source card</b>, a <b>slice</b> of the ring, a <b>column segment</b>, a <b>customer</b> or a <b>product</b>. The whole screen - total, charts and tables - shows just that. The drill shows as a chip next to the search box; press <b>✕</b> on it to go back. Drills combine (e.g. China, then a customer).</p>
+<p><b>Down to the invoice line:</b> under the total, <b>See the invoice lines behind this ↓</b> opens the Invoice lines table with exactly the lines that make up the figure (step 8).</p>
 {fig("5_drill.png", "China clicked: the total and the charts show China only; the chip at the top right undoes it.", "A drill into China")}</section>
 
 <section class="card"><h2><span class="n">6</span>UK or export: where we sold to</h2>
@@ -173,6 +174,14 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <li><b>⬇ Excel (CSV)</b> downloads the table you're looking at, as shown.</li></ul>
 {fig("7_customers.png", "Customers: revenue by source for each.", "The Customers table")}
 {fig("8_lines.png", "Invoice lines: every line, with where it was sold to and the reason for its source.", "The Invoice lines table")}
+<h3>Open an invoice line</h3>
+<p>Click any invoice line to open what's behind it:</p>
+<ul><li><b>Why it counts where it does</b>: the <b>purchase order</b> (number, date, supplier and country) or the <b>works order</b> that decided its source, or the accounting code, category or tag.</li>
+<li>The invoice and line, the customer and where it was shipped, the sales order and project, the product with its category and accounting code, the quantity and revenue.</li>
+<li>The invoice's <b>other lines</b>, each with its source.</li>
+<li><b>Show only this customer</b> or <b>this product</b> drills the whole screen to it. On an unclassified line, <b>Tag this product</b> goes straight to its tag.</li></ul>
+<p>Click the line again to close it.</p>
+{fig("16_line_detail.png", "A Poland line opened: it counts as Poland because the latest purchase order before the invoice, PO00016 of 22/01/26, is from a supplier in Gdansk. The invoice's other three lines are listed with their sources.", "An invoice line opened")}
 <h3>Ledger check (Finance)</h3>
 <p>Sage X3 posts each sale to a sales account set by the product's <b>accounting code</b>: <b>FG_MANUF</b> (manufactured) to 600100, <b>FG_OUTSRC</b> (outsourced) to 600500, <b>RAWMAT</b> (raw materials) to 600400. The screen's made or bought follows the same code, so its in-house and bought-in figures tie to those accounts.</p>
 <ul><li>The <b>Ledger check</b> tab shows the period's revenue by accounting code, beside its sales account. Compare it with the sales accounts in Sage X3 for the same dates: they should agree, apart from lines without a product.</li>
@@ -182,7 +191,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("14_prod_acc.png", "Products: the two products whose accounting code disagrees with their category are marked, and count as in-house, as the ledger posts them.", "Accounting codes on the Products tab")}</section>
 
 <section class="card"><h2><span class="n">9</span>Unclassified and tags (Finance)</h2>
-<p>This tab lists the products the screen can't place (with the reason), the products that look like design work, and every product already tagged.</p>
+<p>This tab lists the products the screen can't place (with the reason), the products that look like design work, and every product already tagged. The line above the table adds up what's unclassified <b>by reason</b> (e.g. "Bought, but no purchase order found £25,307 (1 product)"), so the biggest gap is plain.</p>
 <ol><li>Choose the product's source in <b>Revenue source tag</b>. The first time, it asks your name.</li>
 <li>The screen re-works at once. The tag applies to every sale of that product, past and future, and shows who set it and when.</li>
 <li>Choose <b>Derived (no tag)</b> to take a tag off.</li></ol>
