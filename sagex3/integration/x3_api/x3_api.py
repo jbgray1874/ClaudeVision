@@ -595,7 +595,10 @@ OPTIONAL = {
                  "workInProgressOrderNumber", "workOrderInProgressType", "salesOrder { id }"],
     # 6 Dec (LO-13): confirmed by `fields x3Manufacturing.workOrderOperationLine` on We are SDI; also tried here so a
     # server whose api_datasets.json was drafted before 6 Dec still gets them
-    "wo_operations": ["operationDescription", "timeUnit", "baseQuantity", "completedSetupTime"],
+    "wo_operations": ["operationDescription", "timeUnit", "baseQuantity", "completedSetupTime",
+                      # 7 Dec (Regional Revenue, UK sub-con work on works orders): confirmed by `fields
+                      # x3Manufacturing.workOrderOperationLine` on We are SDI (x3_fields_subcon.txt), none guessed
+                      "subcontract", "businessPartner { code }", "purchaseOrder", "subcontractWorkCenter { code }"],
     # 7 Dec (Marc Davies: the product accounting code - FG_MANUF / FG_OUTSRC / RAWMAT - sets the sales account):
     # confirmed by `fields x3MasterData.product` on We are SDI; for Regional Revenue's made / bought and ledger check
     "products": ["accountingCode { _id localizedDescription }"],

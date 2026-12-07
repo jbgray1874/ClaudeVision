@@ -61,10 +61,12 @@ from prototype_orders import day, exports_root, g, made_bought, newest, num, row
 SCHEMA = "sdi.regional_revenue/1"
 SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers", "wo_products",
         "deliveries",                              # 7 Dec: the ship-to country, for UK / export
+        "wo_operations",                           # 7 Dec: sub-contract operations on works orders (the check script)
         "access_history"]                          # 7 Dec (James Ryan): 2026 from Access, put there by hand, never pulled
 PULL_SETS = ["sales_invoices", "sales_invoice_lines", "suppliers", "customers", "po_lines",   # the page's "read fresh"
              "wo_products",                     # 6 Dec: the works order lines, for "made for this sales order"
-             "deliveries"]                      # 7 Dec: the delivery's ship-to country, for UK / export
+             "deliveries",                      # 7 Dec: the delivery's ship-to country, for UK / export
+             "wo_operations"]                   # 7 Dec: works order operations with their sub-con supplier / PO
 # the board's sources, in this fixed order (the page colours them in the same order, never by rank)
 SOURCES = [("inhouse", "In-house manufactured"), ("china", "China"), ("poland", "Poland"), ("ukcon", "Sub-con UK"),
            ("ukbought", "UK bought-in"),       # 7 Dec (James Ryan): "bought in to be split from UK sub-con"
