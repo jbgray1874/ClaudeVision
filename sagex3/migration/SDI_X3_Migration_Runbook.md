@@ -500,7 +500,13 @@ ISSUES BUT STILL THEY ARE VISIBLE." (Earlier the same day: "we can't hold ANYTHI
   BOM lines load on the one product), and products / BOMs / routes outside the agreed scope (1e, "Not migrated" -
   nothing live). Both are listed.
 - **An account with no Sage code is not a reason to drop a row:** give it a code (the account scripts) and re-extract
-  until the dropped count is 0 (section 9).
+  until the dropped count is 0 (section 9). That includes the accounts `add_new_accounts_2026-11-18.sql` left out
+  on purpose (customers: 2 ledger accounts, 2 intercompany, 1 with no address; suppliers: 56 staff expense accounts,
+  5 non-suppliers): **any of them with an open item or order gets a code too** - its rows are loaded and flagged
+  (e.g. intercompany, for Finance), never dropped. The new transactions extract's DROPPED grid names each one.
+- **The only things not in the load are not rows held back:** merged product codes (they load on the kept product)
+  and dormant master data outside the agreed scope (1e: no stock, no open order, nothing sold, bought or made in the
+  last two years - "Not migrated", listed). Bringing those in too is James's call.
 - **The build enforces it:** `run_transactions.py --load-all` sets `LOAD_ALL` for every builder (`populate_guides.py`,
   `build_mfg.py`); `rebuild/boms.py` and `routes.py` hold nothing back; `rules_gate.py` FAILs on any "Held back" sheet
   with rows and on any extract row missing from its file (extract grid count vs file lines).
@@ -9001,4 +9007,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - `top_up.py`: the hand-over workbook's 'Exceptions' becomes 'Issues to fix', gathering every file's and the check's issues with owners.
     - `rules_gate.py`: FAIL on any "Held back" rows and on extract rows missing from their file; works orders / BOMs / routes on bought-in products and BOM components Access doesn't hold are ISSUE (loaded, flagged).
   - **Regenerated** (`runs/2026-12-02_v3` → `runs/2026-12-02_consolidated_v3`): PO 917, SO 3,829, WO 686, stock 8,363, BICY 843, BISY 2,066 - all of the extract; load first 584 products / 584 costs / 1,099 BOM lines / 1,193 route operations. Check: PASS 120, ISSUE 6, NOTE 3, **FAIL 4** - the 117 dropped rows and the products extract's missing 'as at', both fixed only by the new extract (0a lists the steps). No zip until then.
+- **21:45 – James: "SO NOTHING IS HELD BACK NOW? we cannot leave rows out... is this clear?"** Yes. In the build, nothing: every row the extract gives is in its file (counts match for all six files; the check fails otherwise). Still out, at the extract: the 117 rows the 2 Dec extract dropped for want of an account code - they come in with the new extract. Rule 1f now also says the accounts the 18 Nov script left out on purpose (ledger, intercompany, no-address, staff expense, non-suppliers) get codes if they have anything open. Dormant products outside the agreed scope (23,325, "Not migrated") are listed, not held back - bringing them in is James's call.
 
