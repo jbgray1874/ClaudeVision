@@ -126,6 +126,7 @@ def x3_rules(path, sheet, first, cats, required, order_floor="20240101", order_t
         hb = wb["Held back"] if "Held back" in wb.sheetnames else wb.create_sheet("Held back")
         for r in held:
             hb.append(r)
+        _renote(wb, stem, keep, held)
     if redated:
         ws2 = wb.create_sheet("Re-dated")
         ws2.append(["Account", "Order date", "Customer order ref", "Line", "Product", "Quantity", "Field",
@@ -222,8 +223,27 @@ def x3_check(path, sheet, first, lists, label, hold_phant):
     hb = wb["Held back"] if "Held back" in wb.sheetnames else wb.create_sheet("Held back")
     for r in held:
         hb.append(r)
+    _renote(wb, stem, keep, held)
     wb.save(path)
     return got
+
+
+def _renote(wb, stem, keep, held):
+    """7 Dec: the Notes sheet's counts were written before these rows were held back, so it still said every row was
+    in the load (SMR: 8,363 in, 0 held, while the data had 8,135). Put them right; the stock values too."""
+    if "Notes" not in wb.sheetnames:
+        return
+    val = lambda rows: round(sum(float(r[9] or 0) * float(r[12] or 0) for r in rows), 2)
+    for row in wb["Notes"].iter_rows(min_col=1, max_col=2):
+        k, c = row[0].value, row[1]
+        if k == "rows in the load":
+            c.value = len(keep)
+        elif k == "rows held back" and isinstance(c.value, (int, float)):
+            c.value += len(held)
+        elif stem == "YA004SMR" and k == "stock value in the load":
+            c.value = val(keep)
+        elif stem == "YA004SMR" and k == "stock value held back" and isinstance(c.value, (int, float)):
+            c.value = round(c.value + val(held), 2)
 
 
 def _first(folder, *patterns):
@@ -523,8 +543,12 @@ def main():
             raise SystemExit("extract_transactions.txt: no 'as at' line - give --accounting-date")
         a.accounting_date = asat[0][1].strip()[:10].replace("-", "")
     summary.append(f"Accounting date (BICY / BISY column F): {a.accounting_date}")
+    if a.stock_date:
+        summary.append(f"Stock posted date (SMR column D): {a.stock_date}")
+    as_at = next((r[1].strip()[:16] for r in g.get("CHECK", []) if len(r) > 1 and r[0].strip() == "as at"), "") \
+        if not a.legacy_views else ""
     env = dict(os.environ, MIG_BASE=str(work), STOCK_DATE=a.stock_date, COMPANY=a.company,
-               ACCOUNTING_DATE=a.accounting_date,
+               ACCOUNTING_DATE=a.accounting_date, EXTRACT_AS_AT=as_at,
                CUSTOMER_FILE=a.customers, SUPPLIER_FILE=a.suppliers)
     env.pop("OUT_DIR", None)
     if a.extra:

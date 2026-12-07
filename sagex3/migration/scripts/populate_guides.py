@@ -411,13 +411,16 @@ for tmpl, rows in DATA.items():
         n["lines priced at zero"] = sum(1 for r in good if float(r[18] or 0) == 0)
     n.update(fixes)
     if tmpl == "YA004SMR":
-        n["posted date (column D) - the day the stock is loaded"] = STOCK_DATE
+        n["posted date (column D) - the agreed stock date"] = STOCK_DATE
         n["description (column E) - the product code, the product key on each line"] = "every line"
 
     notes = wb["Notes"]
     notes.insert_rows(3, amount=len(n) + 4)
     notes.cell(3, 1, "This file, as built").font = BOLD
-    notes.cell(4, 1, "Data exported 21 October 2026 from views_v2.sql. Stock and open items "
+    # 7 Dec: the date the extract was taken, from run_transactions.py (it said "21 October" whatever the extract)
+    as_at = os.environ.get("EXTRACT_AS_AT", "")
+    notes.cell(4, 1, (f"Data extracted from Access as at {as_at}." if as_at else
+                      "Data exported 21 October 2026 from views_v2.sql.") + " Stock and open items "
                      "move daily - re-export on the agreed as-at date before the real load.").font = BF
     for i, (k, v) in enumerate(n.items(), start=5):
         notes.cell(i, 1, k).font = BF

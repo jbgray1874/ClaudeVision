@@ -93,6 +93,7 @@ open item is listed here until it's done; tick it off in the running log when it
     - **FGSL: Marc asked Jim (7 Dec)** whether to set FGSL to stock-managed (it is still "Not Managed") and its valuation from STD to FIF, as RAWML. Jim's decision; **James has followed up with the questions below.** Recommended: yes to both. With FIF, the bought-in stock (RAWML and FGSL) should load at Access's lot cost and match Access. Asked with it: that the change reaches the 451 FGSL products already loaded (not only the category), in SDI Mig and We are SDI; that a FIF line takes the SMR price as its cost; and which method FGML and PHANT use (if STD, made stock is valued at the YITC standard, not Access's lot cost).
     - **Stock date: 01/12/2026 in the file** (reply to James's status table, 7 Dec): SMR Posted Date 20261201, `--stock-date 20261201`. Go-live's date (20261231 in section 6.9, or 01/01/2027 by the same pattern) to confirm.
     - Still open: made-product cost, the 205 PHANT lots, and FGSL until Marc has made the change.
+    - **Draft SMR built 7 Dec 11:00** (log): 8,135 lots, £4.53m, dated 20261201, on Jim's locations. **FGSL is 2,545 of those lots, £2.75m (61%)**, so Marc's FGSL change decides most of the load. Not sent.
   - **A Sage X3 user for Ellis Gee (PM):** asked of Jim, 7 Dec.
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
@@ -8706,3 +8707,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **For SDI Mig this is fine:** the stock loads, with A001 as the catch-all, listed lot by lot. **For go-live:** create locations under TUNN / WH02 (and say which Access warehouses or bins go there), or move / count the A001 stock into real locations after cut-over (the go-live issue in section 7).
 - **BARD:** the BARD type still has its 2,310 racking locations, and £1.14m of the stock maps to them. Jim's "Delete BARD" most likely means the new EXT location BARD; worth his yes, since if the type went, that stock would need a new home.
 - **So locations are no longer a blocker.** The stock file waits on the stock date, made-product cost, the PHANT lots and FGSL (Marc / Jim).
+
+### 7 Dec, 11:00 – Stock date 01/12; Dave's engine on the server; a draft stock file from the 2 Dec cut-off
+
+- **Stock date: 01/12/2026 "in the file"** (reply to James's status table). SMR Posted Date = 20261201 (`--stock-date 20261201`). The five files loaded on 3 Dec carry accounting date 20261202. Go-live's stock date to confirm (section 6.9 says 20261231).
+- **Server:** James's PC pull (`f872d77..a4000f7`) then robocopy: Copied 0, Skipped 2,536, so the server already matched the PC. The check before it read True for James Ryan's Regional Revenue, False for Dave's engine and page; to check again. Dave's page needs the laptop (`main-2026` `1ef35cec`, still its head).
+- **Access history:** the converter ran again before SSMS had made its results file. SSMS step spelled out again (0a).
+- **Draft stock file (YA004SMR), built in a copy of the 2 Dec run** (`runs/2026-12-02_stock`, scratchpad, private): the same extract (as at 2 Dec 18:51), Jim's `Locations.xlsx`, `--stock-date 20261201 --hold-phant --fix-credit-notes --required-date 20261204`, checked against SDI Mig's own lists.
+  - **The other five files came out byte-identical to the ones loaded on 3 Dec**, so the stock matches them.
+  - **In the load: 8,135 lots, £4,528,764.22**, all dated 20261201. Held back 228 lots (£85,884): 205 on PHANT products (128 products, £40,329) and 23 whose product isn't in SDI Mig (18 products, £45,555). Total 8,363 lots, £4.61m, as the extract.
+  - **By location:** BARD 2,065 lots £1.12m; EXT 182 £0.32m; GDSIN 1,856 £0.20m; DESP 67 £0.03m; **A001 3,965 £2.87m**.
+  - **By SDI Mig category: FGSL 2,545 lots £2.75m; RAWML 4,134 £1.24m; FGML 1,456 £0.54m.**
+    - FGSL is 61% of the value. Until Marc makes FGSL stock-managed, those lines fail as in Run 3.
+    - With FIF on FGSL and RAWML, £3.99m (88%) loads at Access's lot cost. Only FGML's £0.54m depends on the made-product cost question.
+  - 432 lines (276 products) carry a zero cost: Access has none for them.
+  - **Not sent.** It waits on FGSL (Marc / Jim), FGML's valuation, and the PHANT lots (held back and listed meanwhile).
+- **Two fixes in the files' Notes sheet** (`populate_guides.py`, `run_transactions.py`):
+  - it said "Data exported 21 October 2026" whatever the extract; it now gives the extract's as-at (2 Dec 18:51);
+  - its counts were written before the SDI Mig check held rows back, so the SMR said 8,363 in the load and 0 held. They now follow the hold-backs (8,135 in, 228 held, £4.53m). The data rows themselves were always right.
