@@ -103,8 +103,8 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <main class="w">
 
 <section class="card"><h2>Where it stands</h2>
-<div class="state"><div class="ok"><span class="t">Ready to try now</span>The whole screen on <b>We are SDI</b> (the Sage X3 test system) and <b>SDI Mig</b>: every chart, drill-down, table, tag and export.</div>
-<div class="next"><span class="t">To agree</span>A few rules with James Ryan: Hong Kong as China, which date, the year start, UK sub-con vs UK bought-in, and who tags design work. The screen works now with the assumptions in this guide.</div>
+<div class="state"><div class="ok"><span class="t">Beta: ready to test now</span>The whole screen on <b>We are SDI</b> (the Sage X3 test system) and <b>SDI Mig</b>: every chart, drill-down, table, tag and export.</div>
+<div class="next"><span class="t">To finalise this week (from 7 December)</span>A few rules with James Ryan: Hong Kong as China, which date, the year start, UK sub-con vs UK bought-in, who tags design work and who sees it. The screen works now with the assumptions in this guide.</div>
 <div class="later"><span class="t">From go-live (4 January)</span>The same screen on live Sage X3. Comparisons with last year fill in as Sage X3 builds up history.</div></div>
 <p style="margin:10px 0 0" class="muted">The screen reads Sage X3 and never changes it. The pictures in this guide are from a test copy with made-up customers, products and values.</p></section>
 
@@ -288,8 +288,8 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {QROWS}</section>
 
 <section class="card"><h2>Where it stands</h2>
-<div class="state"><div class="ok"><span class="t">Built</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>http://10.0.0.5:8071/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
-<div class="next"><span class="t">Next</span>Your answers to the questions above; Finance tag the design products. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
+<div class="state"><div class="ok"><span class="t">Beta: for testing now</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>http://10.0.0.5:8071/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
+<div class="next"><span class="t">To finalise and switch on this week (from 7 December)</span>Your answers to the questions above (a yes is enough); Finance tag the design products; then the passcode goes to the people you name. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
 <div class="later"><span class="t">From go-live (4 January 2027)</span>Live figures from the first invoice. With 2026 brought in from Access, comparisons with last year from day one.</div></div></section>
 </main>
 <footer class="w">SDI Intelligence · Regional Revenue Generation Sage X3 · {TODAY}. The pictures use a test copy with made-up customers, products and values.</footer>

@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 6 Dec 17:45)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 07:30)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -26,7 +26,7 @@ open item is listed here until it's done; tick it off in the running log when it
 **Emails drafted, for James to send:**
 - **Charlotte:** the screens and who shaped them, the reconciliation, and James's feedback on the team.
   - Attach `SDI_Intelligence_built_with_the_team_for_Charlotte.pdf` (with the feedback; sent in chat, **not in git**) and `Finance_automated_reconciliation.pdf`.
-- **James Ryan:** Regional Revenue, with 10 questions. Attach `Regional_Revenue_for_the_Board.pdf` and `Regional_Revenue_how_to.pdf`. The passcode is given in person.
+- **James Ryan (re-issued 7 Dec):** Regional Revenue is a beta for testing; to finalise and switch on this week; 10 questions, answers by Wednesday 9 Dec. Attach `Regional_Revenue_Sage_X3_walkthrough.pdf` (the board write-up and the step-by-step guide in one, 18 pages). The passcode is given in person.
 - **Rachael (re-issued 6 Dec, 17:45):** everything she asked for, the capacity charts and, new, prototype hours in the load; **5 questions** (the 5th: the prototype allowance). Attach the updated `Live_Orders_Capacity_how_to.pdf` (section 7 added).
 - **Simon and James Ryan (6 Dec, 17:45; replaces the Simon / Dave PROT email):** prototype work, the PROT rule and Live Orders' prototype works orders. Attach `Prototype_work_whats_new.pdf` (new, with before / after pictures) and `Prototype_Orders_how_to.pdf`.
 - **Dave (6 Dec, 17:45; replaces the Part No. box email):** the Part No. box, the single-part stop fixed, the new step-by-step guide, three questions. Attach `Estimate_to_SageX3_how_to.pdf`.
@@ -80,7 +80,7 @@ open item is listed here until it's done; tick it off in the running log when it
 
 **Server and security:**
 - ~~Restart SDIIntelligence once more~~ and ~~remove the guard~~: **done 6 Dec** in the laptop deploy. Don't run `--apply` again; the passcode commands are still fine.
-- **PC pull and robocopy** (not yet run): brings the estimate fix, LO-13, the guides and the updated Capacity guide to the server. Nothing of Monday2Friday is in it.
+- ~~PC pull and robocopy~~ **done, checked 7 Dec 07:09:** robocopy found all 2,529 files identical on the server (Copied 0), and the portal is on `edcac3f9`. The estimate fix, LO-13 and the guides are on the server. Next: Regenerate Live Orders.
 - Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
 
 
@@ -8350,3 +8350,16 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
 - **Dave:** an update email drafted: the Part No. box, the single-part stop fixed (any single-part estimate with sheet steel stopped from 2 to 6 Dec), the new step-by-step guide, and his three open questions.
 - **Sue and Lee:** James sent their emails, 6 Dec.
 - **Send order:** Rachael's, Simon / James Ryan's and Dave's emails go after the PC pull and robocopy, which bring the estimate fix and LO-13 to the server.
+
+### 7 Dec, 07:30 – Server checked up to date; James Ryan's Regional Revenue letter and one combined document
+
+- **Server check (James, 07:09):**
+  - `git -C C:\SDI_X3\repo pull`: already up to date.
+  - Robocopy to the server: 2,529 files, Copied 0, all identical. The estimate fix, LO-13, the Prototype write-up and the updated Capacity guide are on the server.
+  - `C:\ClaudeVision\.sdi-commit` is `edcac3f9`, the 6 Dec deploy. `main-2026` has changed nothing since: the Monday2Friday commit and its undo cancel out.
+  - So Rachael's, Simon / James Ryan's and Dave's emails can go once Live Orders is regenerated.
+- **James Ryan (James: "state that it's beta and for testing but that we need to get it live and finalised this week"):**
+  - Both Regional Revenue documents now say beta for testing, to finalise and switch on this week (from 7 December). The pictures are the 6 Dec 13:03 set, taken after the own-passcode and order-level-rules changes.
+  - New: `Regional_Revenue_Sage_X3_walkthrough.pdf`, the board write-up (9 pages, with the 10 questions) followed by the step-by-step guide (9 pages, 11 screenshots).
+  - The letter asks for answers by Wednesday 9 Dec, to finalise by Friday 11 Dec.
+  - The figures stay test data until Sage X3 goes live on 4 January.
