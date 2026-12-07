@@ -5,9 +5,12 @@
   Regional_Revenue_for_the_Board.html   the write-up for James Ryan and the board: the question, how each pound is
                                         given a source, what the board sees, the assumptions made and the questions
 
-    python make_regional_revenue_docs.py <folder with 0_lock.png .. 17_uksup.png, dark_overview.png> <out folder>
+    python make_regional_revenue_docs.py <folder with 0_lock.png .. 19_po_for_so.png, dark_overview.png> <out folder>
 7 Dec: James Ryan's answers - UK bought-in split from Sub-con UK by marking the sub-con suppliers (UK suppliers tab), an
 outsourced (FG_OUTSRC) product's works order doesn't make it in-house, 2026 from Access, the board only.
+7 Dec (evening): the order's own evidence now reads what each purchase order line was raised for - a works order
+sub-contracted to a ticked UK supplier counts as Sub-con UK, and a purchase order raised for the sales order gives that
+supplier's country. Pictures 18_subcon_line.png and 19_po_for_so.png (a line of each, opened).
 
 The screenshots are taken on a test copy with made-up customers, products and values - no real data. They are
 embedded as JPEG (quality 86) to keep each file small enough to email.
@@ -84,8 +87,9 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 
 RULES = f"""<div class="tw"><table><tr><th>Source</th><th>When an invoice line counts here (first rule that applies)</th></tr>
 <tr><td><b>Tagged</b></td><td>The product has a <b>Revenue source tag</b>. A tag always wins - it is how design work is marked, and how Finance corrects any product.</td></tr>
+<tr><td><b>This order's works order, sub-contracted in the UK</b></td><td>A purchase order raised against <b>this order's works order</b> (Sage X3 keeps the works order on the purchase order line) went to a UK supplier <b>marked sub-con</b> → <span class="sw" style="background:var(--s3)"></span><b>Sub-con UK</b>, even though it was made on a works order. James Ryan, 7 December: UK sub-contracted jobs often have works orders.</td></tr>
 <tr><td><b>This order's own works order</b></td><td>A works order made this product for <b>this sales order</b> → <span class="sw" style="background:var(--s0)"></span><b>In-house manufactured</b>, whatever the product's category - except a product whose accounting code is <b>FG_OUTSRC</b> (outsourced): UK sub-contracted jobs often have works orders, so it follows its purchase order instead (James Ryan, 7 December).</td></tr>
-<tr><td><b>This order's own purchase order</b></td><td>A purchase order for this product on <b>this order's project</b> (every job except a repeat or standard line has one) → that supplier's country. A project billed to more than one customer is a general project and isn't used.</td></tr>
+<tr><td><b>This order's own purchase order</b></td><td>A purchase order <b>raised for this sales order</b> (Sage X3 keeps the sales order on the purchase order line), or one for this product on <b>this order's project</b> (every job except a repeat or standard line has one) → that supplier's country. A project billed to more than one customer is a general project and isn't used.</td></tr>
 <tr><td><span class="sw" style="background:var(--s0)"></span>In-house manufactured</td><td>Otherwise: we make the product - its Sage X3 <b>accounting code</b> is <b>FG_MANUF</b> (sales account 600100). Where Sage X3 gives no accounting code, its category: <b>FGML</b> (finished goods, made) or <b>PHANT</b>.</td></tr>
 <tr><td><span class="sw" style="background:var(--s1)"></span>China</td><td>We buy it (accounting code <b>FG_OUTSRC</b> or <b>RAWMAT</b>; else category <b>FGSL</b> or <b>RAWML</b>) and the supplier on its purchase order is in China - <b>or Hong Kong</b> (James Ryan: yes).</td></tr>
 <tr><td><span class="sw" style="background:var(--s2)"></span>Poland</td><td>Bought, and the supplier is in Poland.</td></tr>
@@ -107,7 +111,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Beta: ready to test now</span>The whole screen on <b>We are SDI</b> (the Sage X3 test system) and <b>SDI Mig</b>: every chart, drill-down, table, tag and export.</div>
-<div class="next"><span class="t">To finalise by Friday 11 December</span>James Ryan answered the ten questions on 7 December, and the screen follows them: UK bought-in split from Sub-con UK (mark the sub-con suppliers, step 10), an outsourced product's works order doesn't make it in-house, 2026 from Access for comparisons with last year, the board only.</div>
+<div class="next"><span class="t">To finalise by Friday 11 December</span>James Ryan answered the ten questions on 7 December, and the screen follows them: UK bought-in split from Sub-con UK (mark the sub-con suppliers, step 10), an outsourced product's works order doesn't make it in-house, a works order sub-contracted to a ticked UK supplier counts as Sub-con UK, 2026 from Access for comparisons with last year, the board only.</div>
 <div class="later"><span class="t">From go-live (4 January)</span>The same screen on live Sage X3. Comparisons with last year fill in as Sage X3 builds up history.</div></div>
 <p style="margin:10px 0 0" class="muted">The screen reads Sage X3 and never changes it. The pictures in this guide are from a test copy with made-up customers, products and values.</p></section>
 
@@ -179,12 +183,14 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("8_lines.png", "Invoice lines: every line, with where it was sold to and the reason for its source.", "The Invoice lines table")}
 <h3>Open an invoice line</h3>
 <p>Click any invoice line to open what's behind it:</p>
-<ul><li><b>Why it counts where it does</b>: the <b>purchase order</b> (number, date, supplier and country) or the <b>works order</b> that decided its source, or the accounting code, category or tag.</li>
+<ul><li><b>Why it counts where it does</b>: the <b>purchase order</b> (number, date, supplier and country) or the <b>works order</b> that decided its source - or both, for a works order sub-contracted in the UK - or the accounting code, category or tag.</li>
 <li>The invoice and line, the customer and where it was shipped, the sales order and project, the product with its category and accounting code, the quantity and revenue.</li>
 <li>The invoice's <b>other lines</b>, each with its source.</li>
 <li><b>Show only this customer</b> or <b>this product</b> drills the whole screen to it. On an unclassified line, <b>Tag this product</b> goes straight to its tag.</li></ul>
 <p>Click the line again to close it.</p>
 {fig("16_line_detail.png", "A Poland line opened: it counts as Poland because the latest purchase order before the invoice, PO00016 of 22/01/26, is from a supplier in Gdansk. The invoice's other three lines are listed with their sources.", "An invoice line opened")}
+{fig("18_subcon_line.png", "A Sub-con UK line opened: the product is made (FG_MANUF) on works order WO-DEMO-1, but purchase order PO-SUBCON-1 on that works order went to a UK supplier ticked sub-con, so it counts as Sub-con UK. Made-up order, works order and supplier.", "A Sub-con UK line opened")}
+{fig("19_po_for_so.png", "A line whose purchase order was raised for this sales order: PO-FOR-SO to a supplier in China, so it counts as China. Made-up data.", "A line bought for this sales order")}
 <h3>Ledger check (Finance)</h3>
 <p>Sage X3 posts each sale to a sales account set by the product's <b>accounting code</b>: <b>FG_MANUF</b> (manufactured) to 600100, <b>FG_OUTSRC</b> (outsourced) to 600500, <b>RAWMAT</b> (raw materials) to 600400. The screen's made or bought follows the same code, so its in-house and bought-in figures tie to those accounts.</p>
 <ul><li>The <b>Ledger check</b> tab shows the period's revenue by accounting code, beside its sales account. Compare it with the sales accounts in Sage X3 for the same dates: they should agree, apart from lines without a product.</li>
@@ -206,6 +212,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <ol><li>Tick <b>sub-con</b> against each UK sub-contractor. The first time, it asks your name.</li>
 <li>The screen re-works at once: that supplier's revenue moves to <b>Sub-con UK</b>, past and future. Every UK supplier not ticked counts as <b>UK bought-in</b>.</li>
 <li>Untick to undo. Who marked it, and when, is kept.</li></ol>
+<p>The tick also covers <b>works orders sent out</b>: when a purchase order on a sales order's works order went to a ticked supplier, that line counts as <b>Sub-con UK</b>, even though it was made on a works order (James Ryan, 7 December: UK sub-con jobs often have works orders). Open the line to see the purchase order and the works order (step 8). Sage X3 lines and the 2026 lines from Access are both treated this way.</p>
 <p class="muted">Until the sub-con suppliers are ticked, all UK revenue shows as UK bought-in, and a note above the rules says so.</p>
 {fig("17_uksup.png", "The UK suppliers tab: one supplier ticked sub-con (Sub-con UK), the other two UK bought-in (made-up suppliers).", "UK suppliers")}</section>
 
@@ -213,7 +220,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p>So the board has comparisons with last year from the first day of Sage X3, <b>2026 comes from Access</b>: Access's invoiced lines (the same ones the Daily Sales report shows), each given its source by the same rules from Access's works orders and purchase orders. Tags and sub-con marks apply to them too. They're marked <b>(Access)</b> on the Invoice lines tab, and "from Access" when opened. Only dates before Sage X3's first invoice are used, so nothing counts twice. James Gray loads them once, from a read-only Access extract.</p></section>
 
 <section class="card"><h2><span class="n">12</span>Get fresh data</h2>
-<p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, deliveries, suppliers, customers, purchase orders and works orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
+<p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, deliveries, suppliers, customers, purchase orders (with the works order or sales order each was raised for) and works orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
 
 <section class="card"><h2>How the source of each sale is worked out</h2>
 {RULES}
@@ -227,7 +234,7 @@ X3DATA = """<div class="tw"><table><tr><th>Sage X3 data</th><th>What the screen 
 <tr><td><b>Sales invoices</b></td><td>Invoice number, type, credit or debit, invoice date, accounting date, currency, customer, total excluding tax in the invoice's currency and in pounds</td><td>Which invoices count; credit notes negative; the pounds rate; the dates the periods run on</td></tr>
 <tr><td><b>Sales invoice lines</b></td><td>Invoice and line, product and description, quantity, net price, amount excluding tax, sales order and line, project</td><td>The revenue itself, line by line</td></tr>
 <tr><td><b>Products</b></td><td>Code, <b>accounting code</b> (FG_MANUF, FG_OUTSRC, RAWMAT), <b>category</b> (FGML, FGSL, PHANT, RAWML), descriptions, made / bought flags</td><td>Made in-house or bought in, as the sales ledger posts it</td></tr>
-<tr><td><b>Purchase order lines</b></td><td>Order, <b>supplier</b>, order date, product, project</td><td>Who we buy each product from, and from when; which purchases belong to which job</td></tr>
+<tr><td><b>Purchase order lines</b></td><td>Order, <b>supplier</b>, order date, product, project, and the <b>works order</b> or <b>sales order</b> it was raised for</td><td>Who we buy each product from, and from when; which purchases belong to which job; which works orders went out to a UK sub-contractor</td></tr>
 <tr><td><b>Works order lines</b></td><td>Works order, product, the <b>sales order</b> it was made for</td><td>What we made for each order</td></tr>
 <tr><td><b>Suppliers</b></td><td>Code, name, <b>country</b></td><td>The region: China, Poland, UK, other</td></tr>
 <tr><td><b>Customers</b></td><td>Code, name, country</td><td>Names in the customer views; UK or export where a line has no delivery</td></tr>
@@ -253,7 +260,9 @@ Q.append(("UK and export", "Acuity mentioned the <b>shipping destination</b>. It
 A = ["Yes. Built.", "Invoice date, year to date. Built.", "January. Built.", "Yes. Built.",
      "Bought-in to be split from UK sub-con; he can list the sub-con suppliers. Built: the UK suppliers tab, where the "
      "sub-con suppliers are ticked; every other UK supplier is UK bought-in. Also from his note: UK sub-con jobs often "
-     "have works orders, so an outsourced (FG_OUTSRC) product's works order no longer makes it in-house.",
+     "have works orders, so an outsourced (FG_OUTSRC) product's works order no longer makes it in-house, and a works order "
+     "whose purchase order went to a ticked UK supplier counts as Sub-con UK (the screen reads the works order off the "
+     "purchase order line).",
      "One line. Built.", "Yes. Built: tagged on the screen, by James Ryan or whoever he names, as the screen is the board's.",
      "Yes. Built: 2026 from Access, loaded once.", "The board only, for now. The passcode is given in person.",
      "Yes, a second view showing the split. Built (Sold to)."]
@@ -297,7 +306,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p>Every sales invoice line gets <b>one</b> source - the first rule that applies:</p>
 <div class="flow">
 <div><span class="h">1 · Tagged?</span>A product's tag always wins - design work, or a correction by Finance.</div>
-<div><span class="h">2 · What did this order do?</span>Made on a works order for this sales order → <b>In-house</b>; bought on a purchase order for this order's project → that supplier's country.</div>
+<div><span class="h">2 · What did this order do?</span>Its works order sent out to a UK sub-con supplier → <b>Sub-con UK</b>; otherwise made on a works order for this sales order → <b>In-house</b>; bought on a purchase order raised for this sales order or its project → that supplier's country.</div>
 <div><span class="h">3 · Do we make the product?</span>Category FGML or PHANT → <span class="sw" style="background:var(--s0)"></span><b>In-house manufactured</b></div>
 <div><span class="h">4 · Who do we buy it from?</span>The supplier on its latest purchase order, and that supplier's country → China / Poland / sub-con UK / other overseas.</div>
 <div><span class="h">5 · Nothing to go on?</span>Unclassified - listed with the reason, <b>never guessed</b>.</div></div>
@@ -311,7 +320,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <tr><td>Marc, 7 December: the <b>product accounting code</b> - FG_MANUF (manufactured), FG_OUTSRC (outsourced), RAWMAT (raw materials) - set from the category but kept on the product, gives each its own sales account; the <b>source location isn't held</b></td><td>Used: made or bought follows the accounting code, so in-house against bought-in <b>ties to the sales ledger</b> (600100, 600500, 600400). A <b>Ledger check</b> tab shows revenue by accounting code beside its sales account, and lists any product whose code and category disagree. The location (China, Poland, UK) comes from the supplier, as Marc says it isn't held.</td></tr>
 <tr><td>The <b>same product</b> can be sold into more than one scenario</td><td>Handled: the source is decided for <b>each invoice line</b>, not fixed on the product. A product we usually buy from China but made for one job counts as in-house on that job.</td></tr>
 <tr><td>An indicator on the <b>customer</b></td><td>Not needed: the customer says who bought it, not where it was made or sourced.</td></tr>
-<tr><td>An attribute of the transaction: the <b>project</b></td><td>Used: a purchase order on the order's own project is that order's purchase, so its supplier's country is the source. The order's own <b>works order</b> is used the same way, for in-house.</td></tr>
+<tr><td>An attribute of the transaction: the <b>project</b></td><td>Used: a purchase order raised for the sales order, or on the order's own project, is that order's purchase, so its supplier's country is the source. The order's own <b>works order</b> is used the same way: in-house, or Sub-con UK when a purchase order on it went to a UK sub-con supplier.</td></tr>
 <tr><td>An attribute of the transaction: the <b>shipping destination</b></td><td>Says where we sold to, not where it came from, so it isn't used for the source. It's now the screen's <b>UK / export</b> view (Sold to, built 7 December; question 10).</td></tr>
 <tr><td>Anything Sage X3 can't tell</td><td><b>Design work</b> only: Finance tag design products on the screen, with who and when.</td></tr></table></div>
 <p class="muted" style="margin:8px 0 0">So nothing has to change in Sage X3: no new fields, no development and no extra keying at order entry. The rules are SDI's own and can be changed in a day if the board wants them different.</p></section>
@@ -320,7 +329,8 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("3_mix_month.png", "The mix for the period, and the rolling year by month - hover any month for its split.", "Mix and monthly charts")}
 {fig("5_drill.png", "Click China: the total, the charts and the tables show China alone.", "A drill into China")}
 {fig("6_top.png", "The top customers split by source, and the top products coloured by source.", "Top customers and products")}
-{fig("9_untag.png", "Finance's view: what can't be placed, and why; design work tagged with who and when.", "Unclassified and tags")}</section>
+{fig("9_untag.png", "Finance's view: what can't be placed, and why; design work tagged with who and when.", "Unclassified and tags")}
+{fig("18_subcon_line.png", "Down to the invoice line: a job made on a works order, part of it sub-contracted to a UK supplier ticked sub-con, counts as Sub-con UK - and the line says which purchase order and works order decided it. Made-up data.", "A Sub-con UK invoice line")}</section>
 
 <section class="card"><h2>How it links to Sage X3</h2>
 <p>Everything on the screen comes from eight sets of Sage X3 data. It is the same data Sage X3's own sales and purchasing screens show - the screen joins it up.</p>
@@ -331,7 +341,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <ol><li><b>Hong Kong counts as China</b> (confirmed).</li>
 <li><b>Raw materials sold on</b> count by their supplier's country.</li>
 <li><b>A UK supplier marked sub-con</b> is <b>Sub-con UK</b>; any other UK supplier (or one with no country) is <b>UK bought-in</b> (James Ryan, 7 December). Any country other than China, Hong Kong, Poland and the UK is <b>other overseas</b>.</li>
-<li>The <b>order's own evidence comes first</b>: its works order (in-house - not for an outsourced FG_OUTSRC product, which follows its purchase order) or a purchase order on its project. Otherwise the supplier is the one on the <b>latest purchase order before the invoice</b> - so a product that moves supplier moves region from that date.</li>
+<li>The <b>order's own evidence comes first</b>: a purchase order on its works order to a UK sub-con supplier (Sub-con UK); its works order (in-house - not for an outsourced FG_OUTSRC product, which follows its purchase order); or a purchase order raised for the sales order or on its project. Otherwise the supplier is the one on the <b>latest purchase order before the invoice</b> - so a product that moves supplier moves region from that date.</li>
 <li><b>Made or bought follows the product's accounting code</b> (FG_MANUF made; FG_OUTSRC and RAWMAT bought), as the sales ledger does. Where Sage X3 gives none, the category: FGML and PHANT made, FGSL and RAWML bought (Sage X3 also flags FGSL as manufactured; in Access they were "bought out").</li>
 <li><b>Design work</b> is only what's tagged.</li>
 <li>Revenue is <b>excluding tax, in pounds</b>; credit notes reduce it; <b>migrated opening balances are not sales</b>.</li>
@@ -343,7 +353,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Beta: for testing now</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>http://10.0.0.5:8071/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
-<div class="next"><span class="t">To finalise by Friday 11 December</span>Your answers are built. Left: tick the UK sub-con suppliers (UK suppliers tab), tag the design products, and load 2026 from Access; then the passcode goes to the board. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
+<div class="next"><span class="t">To finalise by Friday 11 December</span>Your answers are built, including UK sub-con work done on works orders. Left: tick the UK sub-con suppliers (UK suppliers tab), tag the design products, and load 2026 from Access; then the passcode goes to the board. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
 <div class="later"><span class="t">From go-live (4 January 2027)</span>Live figures from the first invoice. With 2026 brought in from Access, comparisons with last year from day one.</div></div></section>
 </main>
 <footer class="w">SDI Intelligence · Regional Revenue Generation Sage X3 · {TODAY}. The pictures use a test copy with made-up customers, products and values.</footer>

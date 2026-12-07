@@ -2,9 +2,12 @@
 James Gray: "new document and e-mail for James on invoice drill down"), with what else is new that week - UK / export
 (his question 10) and the Ledger check (Marc Davies' accounting-code point). Pictures from a test copy with made-up
 customers, products and values.
+7 Dec (evening, James Gray: "have we included works orders for UK sub contracted work including drill downs?"): a works
+order sub-contracted to a ticked UK supplier counts as Sub-con UK, and a purchase order raised for the sales order gives
+its supplier's country - each shown when the line is opened (18_subcon_line.png, 19_po_for_so.png).
 
     python make_regional_revenue_drilldown.py <folder with 15_golines.png, 8_lines.png, 16_line_detail.png, 9_untag.png,
-                                               11_soldto.png, 13_ledger.png> <out.html>
+                                               11_soldto.png, 13_ledger.png, 18_subcon_line.png, 19_po_for_so.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -30,6 +33,8 @@ here are from a test copy with made-up customers, products and values.</p></sect
 lines behind this</b>.</li>
 <li><b>Open any line</b> to see why it counts where it does: the purchase order (number, date, supplier and country) or the
 works order that decided it.</li>
+<li><b>UK sub-con work on works orders:</b> a job made on a works order, with part of it sent out to a UK supplier ticked
+sub-con, counts as <b>Sub-con UK</b>, and its line shows the purchase order and the works order (section 3).</li>
 <li><b>What's unclassified, and why:</b> a total for each reason, so the biggest gap is plain.</li>
 <li>Also new this week: <b>UK or export</b> (your question 10) and a <b>Ledger check</b> that ties the screen to the sales
 accounts.</li></ul></section>
@@ -49,12 +54,25 @@ the supplier and its country, and the revenue. Sort by any column, filter, or do
 <p style="margin:0">Click any line. It opens underneath with:</p><ul>
 <li><b>Why it counts where it does</b>, in a sentence, e.g. "The latest purchase order for this product before the invoice:
 PO00016 dated 22/01/26, from a supplier in Gdansk, Poland", or "Works order WO… was made for this sales order, so it's
-in-house".</li>
+in-house", or "PO … on WO …: part of the works order was sub-contracted to … a UK supplier marked sub-con, so it counts
+as Sub-con UK".</li>
 <li>The invoice and line, the customer and where it was shipped, the sales order and project.</li>
 <li>The product, with its category and accounting code (and so its sales account).</li>
 <li>The invoice's other lines, each with its source.</li>
 <li>Buttons to show only that customer or that product, or, on an unclassified line, to tag it.</li></ul>
-{F("16_line_detail.png", "A Poland line opened: the purchase order that decided it, and the invoice's other lines.", "An invoice line opened")}</section>
+{F("16_line_detail.png", "A Poland line opened: the purchase order that decided it, and the invoice's other lines.", "An invoice line opened")}
+<h3>UK sub-con work on a works order</h3>
+<p style="margin:0">UK sub-contracted jobs often have works orders (your note of 7 December). Sage X3 keeps the works order on
+each purchase order line raised against it, so the screen can see when part of a job went out. Where a purchase order on the
+sales order's works order went to a UK supplier ticked <b>sub-con</b> (UK suppliers tab), the line counts as <b>Sub-con UK</b>,
+even though it was made on a works order. Opened, it names the purchase order, the works order and the supplier.</p>
+{F("18_subcon_line.png", "A Sub-con UK line opened: made (FG_MANUF) on works order WO-DEMO-1, with purchase order PO-SUBCON-1 on that works order to a UK supplier ticked sub-con. Made-up data.", "A Sub-con UK line opened")}
+<h3>A purchase order raised for the sales order</h3>
+<p style="margin:0">Sage X3 also keeps the sales order a purchase order was raised for. That purchase order decides the line,
+ahead of the product's general buying history: its supplier's country is the source.</p>
+{F("19_po_for_so.png", "Bought for this sales order: PO-FOR-SO to a supplier in China, so the line counts as China. Made-up data.", "A line bought for this sales order")}
+<p class="muted" style="margin:6px 0 0">The 2026 lines brought in from Access follow the same rules, from Access's own works
+orders and purchase orders.</p></section>
 
 <section class="card"><h2><span class="n">4</span>What's unclassified, and why</h2>
 <p style="margin:0">The <b>Unclassified &amp; tags</b> tab lists every product the screen can't place, and now adds them up by
