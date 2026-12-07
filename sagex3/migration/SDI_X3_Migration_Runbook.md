@@ -84,14 +84,15 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~**Dave (asked 7 Dec 09:35)**~~ **answered 10:29** (log): sub-part lines are per parent, so divide; rows 121–123 are SUB3 / SUB6 materials; descriptions OK. **Built 11:15.** Dave's DAVE6 has two column-A typos and row 66 still blank (email drafted).
 - **Marc:** a sub-part's standard cost (the estimate's unit cost is the whole assembly's, so it goes on the parent only): X3's cost roll-up, or from the estimate's lines?
 - **Acuity:**
-  - **Opening stock (YA004SMR, asked 3 Dec, still open):** ~~the location list~~ (**received 7 Dec, 10:45**), the stock date, lot cost or standard cost, the 205 PHANT lots (~£40k), FGSL stock-managed.
+  - **Opening stock (YA004SMR, asked 3 Dec, still open):** ~~the location list~~ (**received 7 Dec, 10:45**), ~~the stock date~~ (**01/12/2026, answered 7 Dec**), lot cost or standard cost, the 205 PHANT lots (~£40k), FGSL stock-managed.
     - 7 Dec: Jim sent We are SDI's location **types**: BARD, DESP, EXT, GDSIN, INT (to delete), TUNN, WH01 and WH02. He asked whether Marc sent a full location listing for each, and offered to resend. **Answer: yes, please resend.**
     - Marc's 22 Oct list has BARD, GDSIN, DESP, EXT and WH01 (just A001). **TUNN and WH02 are new.** What's needed is every location code under each type, not just the types.
     - EXT's description reads "External Location (Delete BARD…" (cut off): is BARD going?
     - **7 Dec 10:45: the full listing came (`Locations.xlsx`, Sage X3's own export): good enough to build the stock file.** 2,475 locations, each with its type: the 22 Oct list again (BARD 2,310, GDSIN 144, DESP 8, WH01 A001) plus an EXT location called BARD (EXT now 8) and 4 INT (to delete, given no stock). **TUNN and WH02 have no locations in it.** Mapping in the 10:50 log.
     - Left with Jim, not blocking: locations under TUNN / WH02 if stock should go there; and whether "Delete BARD" means the new EXT location BARD (most likely) or the BARD type, whose racking holds £1.14m of the mapped stock.
     - **FGSL: Marc asked Jim (7 Dec)** whether to set FGSL to stock-managed (it is still "Not Managed") and its valuation from STD to FIF, as RAWML. Jim's decision; **James has followed up with the questions below.** Recommended: yes to both. With FIF, the bought-in stock (RAWML and FGSL) should load at Access's lot cost and match Access. Asked with it: that the change reaches the 451 FGSL products already loaded (not only the category), in SDI Mig and We are SDI; that a FIF line takes the SMR price as its cost; and which method FGML and PHANT use (if STD, made stock is valued at the YITC standard, not Access's lot cost).
-    - Still open: the stock date, made-product cost, the 205 PHANT lots, and FGSL until Marc has made the change.
+    - **Stock date: 01/12/2026 in the file** (reply to James's status table, 7 Dec): SMR Posted Date 20261201, `--stock-date 20261201`. Go-live's date (20261231 in section 6.9, or 01/01/2027 by the same pattern) to confirm.
+    - Still open: made-product cost, the 205 PHANT lots, and FGSL until Marc has made the change.
   - **A Sage X3 user for Ellis Gee (PM):** asked of Jim, 7 Dec.
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
