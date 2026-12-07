@@ -589,7 +589,10 @@ OPTIONAL = {
                  "majorProductVersion { code }",         # 2 Dec (Dave): the revision ordered on the line
                  "_createUser { code name }",           # 2 Dec: who entered the line - the name `fields` lists on
                  "project { id localizedDescription }"],  # We are SDI (the 1 Dec guesses on the header didn't exist)
-    "po_lines": ["project { id localizedDescription }"],
+    "po_lines": ["project { id localizedDescription }",
+                 # 7 Dec (Regional Revenue, James Ryan's UK sub-con jobs): what the line was raised for - confirmed by
+                 # `fields x3Purchasing.purchaseOrderLine` on We are SDI (x3_fields_subcon.txt), none guessed
+                 "workInProgressOrderNumber", "workOrderInProgressType", "salesOrder { id }"],
     # 6 Dec (LO-13): confirmed by `fields x3Manufacturing.workOrderOperationLine` on We are SDI; also tried here so a
     # server whose api_datasets.json was drafted before 6 Dec still gets them
     "wo_operations": ["operationDescription", "timeUnit", "baseQuantity", "completedSetupTime"],

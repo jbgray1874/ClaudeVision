@@ -315,8 +315,8 @@ function lineDetail(r){const P=B.products[(r[4]||'').toUpperCase()]||{},su=(B.me
   const ev=r[17]?`<b>${esc(r[17])}</b>${r[18]?' dated '+ukd(r[18]):''}`:'';
   const why={wo:`${ev||'A works order'} was made for this sales order${r[9]?' ('+esc(r[9])+')':''}, so it's in-house.`,
     po_project:`${ev||'A purchase order'} on this order's project${r[10]?' ('+esc(r[10])+')':''}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
-    po_so:`${ev||'A purchase order'} raised for this sales order${r[9]?' ('+esc(r[9])+')':''} in Access, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
-    po_wo_subcon:`${ev||'A purchase order on its works order'}: the works order went to <b>${esc(r[11])} ${esc(su[0])}</b>, a UK supplier marked sub-con, so it counts as Sub-con UK (Access).`,
+    po_so:`${ev||'A purchase order'} raised for this sales order${r[9]?' ('+esc(r[9])+')':''}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
+    po_wo_subcon:`${ev||'A purchase order on its works order'}: the works order went to <b>${esc(r[11])} ${esc(su[0])}</b>, a UK supplier marked sub-con, so it counts as Sub-con UK, even though it was made on a works order.`,
     po:`The latest purchase order for this product before the invoice: ${ev||'?'}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
     po_after:`No purchase order before the invoice; the first one after it: ${ev||'?'}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
     made_acc:`The product's accounting code is <b>FG_MANUF</b> (sales account 600100): made in-house.`,

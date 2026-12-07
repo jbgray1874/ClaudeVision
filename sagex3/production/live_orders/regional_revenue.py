@@ -30,6 +30,11 @@ Each invoice line gets ONE source, first rule that applies:
     to be split from UK sub-con"). Marks are kept with the screen's tags, as "SUP:<supplier code>" = ukcon.
   * "UK sub-contracted work often have works orders": a product whose accounting code is FG_OUTSRC (outsourced, sales
     account 600500) is not counted in-house because of its works order (rule 2) - it follows its PO (rules 3 and 5).
+  * 7 Dec, the rest of his point: a job made on a works order that a UK sub-con supplier worked on. A purchase order
+    line names the works order it was raised for (purchaseOrderLine.workInProgressOrderNumber, and its sales order:
+    salesOrder { id } - both listed by `x3_api.py fields` on We are SDI, 7 Dec). So, after the tag: a PO on this
+    order's works order to a supplier marked sub-con = Sub-con UK (as Access's history already did); and before the
+    project PO: a PO raised for this very sales order = that supplier's country.
   * 2026 from Access, for comparisons with last year: access_history.json in the exports folder (made by
     regional_revenue_history.py from the read-only regional_revenue_history.sql) - Access's invoiced lines classified by
     the same rules, from Access's own works orders and purchase orders, for dates before Sage X3's first invoice.
@@ -103,8 +108,8 @@ MIGRATION_TYPES = {"MINV", "MCRN", "MREC", "MJDT", "MJCT"}
 # words that suggest design work, for the Unclassified list's "looks like design" hint only - never classified by them
 DESIGN_HINT = re.compile(r"\bDESIGN|\bARTWORK\b|TECHNICAL DRAWING|\bVISUALS?\b|\bRENDER", re.I)
 REASONS = {"tag": "Revenue source tag", "wo": "Made in-house on a works order for this sales order",
-           "po_so": "Supplier on the purchase order for this sales order (Access)",
-           "po_wo_subcon": "Its works order has a purchase order with a UK sub-con supplier (Access)",
+           "po_so": "Supplier on the purchase order raised for this sales order",
+           "po_wo_subcon": "Its works order has a purchase order with a UK sub-con supplier",
            "made_acc": "Made in-house (accounting code FG_MANUF)",
            "po_project": "Supplier on the purchase order for this project", "made": "Made in-house (category)",
            "po": "Supplier on the latest PO before the invoice", "po_after": "Supplier on the first PO after the invoice",
@@ -266,9 +271,11 @@ def build(root, env="uat", tags=None, ref_file=None):
                                             if n != "access_history" or f},
                 sources=[{"id": s, "label": l, "slot": SLOT[s]} for s, l in SOURCES], reasons=REASONS, notes=notes,
                 rules=["A Revenue source tag comes first (Finance's choice, e.g. design work).",
-                       "Then the order's own evidence: a works order for the product on this sales order = in-house; "
-                       "a purchase order for the product on this order's project = that supplier's country. So the "
-                       "same product can count differently on different orders.",
+                       "Then the order's own evidence: a purchase order on this order's works order to a UK supplier "
+                       "marked sub-con = Sub-con UK; otherwise a works order for the product on this sales order = "
+                       "in-house; a purchase order raised for this sales order, or for the product on this order's "
+                       "project = that supplier's country. So the same product can count differently on different "
+                       "orders.",
                        "Then the product: made = its accounting code FG_MANUF (sales account 600100) = in-house; "
                        "bought (FG_OUTSRC 600500, RAWMAT 600400) = the country of the supplier on its latest purchase "
                        "order before the invoice. Without an accounting code, the category: FGML / PHANT made, FGSL / "
@@ -344,6 +351,21 @@ def build(root, env="uat", tags=None, ref_file=None):
     wo_for = {(str(g(r, "salesOrder")).strip(), str(g(r, "product.code")).strip().upper()):
               str(g(r, "workOrder.number", "workOrder") or "").strip() for r in data["wo_products"]
               if str(g(r, "salesOrder") or "").strip() and str(g(r, "product.code") or "").strip()}
+    # 7 Dec: what a PO line was raised for - a works order (workInProgressOrderNumber) or a sales order (salesOrder.id)
+    po_wo, po_so = collections.defaultdict(list), collections.defaultdict(list)
+    for r in data["po_lines"]:
+        s = str(g(r, "orderFromSupplier._id", "orderFromSupplier.code", "orderFromSupplier")).strip().upper()
+        if not s:
+            continue
+        x = (day(r.get("orderDate")) or "0000-00-00", s, str(g(r, "purchaseOrder.id", "purchaseOrder") or "").strip())
+        w = str(r.get("workInProgressOrderNumber") or "").strip()
+        if w:
+            po_wo[w].append(x)
+        o, p_ = str(g(r, "salesOrder.id", "salesOrder") or "").strip(), str(g(r, "product.code")).strip().upper()
+        if o and p_:
+            po_so[(o, p_)].append(x)
+    for v in list(po_wo.values()) + list(po_so.values()):
+        v.sort()
     po_proj = collections.defaultdict(list)
     for r in data["po_lines"]:
         pj = str(g(r, "project.id", "project") or "").strip()
@@ -410,13 +432,28 @@ def build(root, env="uat", tags=None, ref_file=None):
         pj = str(g(r, "project.id", "project") or "").strip()
         pp = po_proj.get((pj, pu), []) if pj and pu else []
         aside = wo_for.get((so, pu), "") if so and pu and p and p["acc"] == "FG_OUTSRC" and (so, pu) in wo_for else None
+        wo_no = wo_for.get((so, pu), "") if so and pu else ""
+        subpo = next((x for x in po_wo.get(wo_no, []) if x[1] in subcon), None) if wo_no else None
+        sopo = po_so.get((so, pu), []) if so and pu else []
         if t in SOURCE_IDS and t != "unclassified":
             src, why = t, "tag"
         elif not pu:
             pass
+        elif subpo:                                         # 7 Dec: a UK sub-con supplier worked on this job's works order
+            sup, ev, ev_date = subpo[1], f"PO {subpo[2]} on WO {wo_no}".strip(), subpo[0]
+            ctry, src, why = country.get(sup, ""), "ukcon", "po_wo_subcon"
         elif so and (so, pu) in wo_for and not (p and p["acc"] == "FG_OUTSRC"):     # made for this very order
             src, why = "inhouse", "wo"
             ev = f"WO {wo_for[(so, pu)]}".strip()
+        elif sopo:                                          # 7 Dec: a PO raised for this very sales order
+            before = [x for x in sopo if x[0] <= (idate or "9999")]
+            hits = before[-1] if before else sopo[0]
+            sup, ev, ev_date = hits[1], f"PO {hits[2]}".strip(), hits[0]
+            if sup in country:
+                ctry, why = country[sup], "po_so"
+                src = source_of(ctry, sup, subcon)
+            else:
+                why = "no_supplier"
         elif pp:                                            # bought for this order's project
             before = [x for x in pp if x[0] <= (idate or "9999")]
             hitp = before[-1] if before else pp[0]
@@ -448,7 +485,7 @@ def build(root, env="uat", tags=None, ref_file=None):
                 why = "no_po"
             if why in ("po", "po_after", "ref"):
                 src = source_of(ctry, sup, subcon)           # a blank country on a supplier record is taken as GB
-        if aside is not None and why != "tag":           # James Ryan, 7 Dec: an outsourced product's works order
+        if aside is not None and why not in ("tag", "po_wo_subcon"):   # James Ryan, 7 Dec: an outsourced product's WO
             outsrc.append((pu, gbp))
             ev = ((ev + "; ") if ev not in ("", "PO", "WO") else "") + f"WO {aside} set aside: FG_OUTSRC".replace("WO  ", "WO ")
         cc = str(g(r, "billToCustomer._id", "billToCustomer.code") or g(h, "billToCustomer._id", "soldToCustomer._id"))
