@@ -87,8 +87,8 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~Restart SDIIntelligence once more~~ and ~~remove the guard~~: **done 6 Dec** in the laptop deploy. Don't run `--apply` again; the passcode commands are still fine.
 - ~~PC pull and robocopy~~ **done, checked 7 Dec 07:09:** robocopy found all 2,529 files identical on the server (Copied 0), and the portal is on `edcac3f9`. The estimate fix, LO-13 and the guides are on the server. Next: Regenerate Live Orders.
 - Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
-- **PC pull and robocopy (7 Dec, 17:30): several-part estimates.** This brings `est_to_x3.py`, `est_run.py`, `est_workbook.py`, `x3_load.py` and `x3_soap.py`. Nothing to restart, and the current page works with them. Then Dave can pre-check DAVE5 (after fixing row 66) and load it into We are SDI.
-- **Laptop deploy, when next run:** carry `est_x3_page.html` (the Parts tab, the part on each line, a short load prompt for many parts) to jbgray1874 `main-2026` `sdi-intelligence-backend/`. It reaches the server only that way. Until then, the BOM and Route tabs already list every part's rows.
+- ~~**PC pull and robocopy (7 Dec, 17:30): several-part estimates.**~~ **Done 7 Dec:** the server has `est_to_x3.py` with `def sub_description` (line 501). Dave's email can go. This brings `est_to_x3.py`, `est_run.py`, `est_workbook.py`, `x3_load.py` and `x3_soap.py`. Nothing to restart, and the current page works with them. Then Dave can pre-check DAVE5 (after fixing row 66) and load it into We are SDI.
+- **Laptop deploy, when next run** (checked 7 Dec: `main-2026` has the 6 Dec page, so nothing is rewound; it only lacks the Parts tab): carry `est_x3_page.html` (the Parts tab, the part on each line, a short load prompt for many parts) to jbgray1874 `main-2026` `sdi-intelligence-backend/`. It reaches the server only that way. Until then, the BOM and Route tabs already list every part's rows.
 
 
 **The sign-off reload into SDI Mig.**
@@ -8515,3 +8515,15 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - **Dave:** the sub-part quantity basis; SUB3 and SUB6 have no materials; rows 121–123; the descriptions.
   - **Marc:** sub-part standard costs.
 - Jira SCRUM-335 (comment); tracker EST-04.
+
+### 7 Dec, 18:00 – Server has the several-part estimates; the laptop chat's 6 Dec merge re-checked
+
+- **Server:** `Select-String` found `def sub_description` at line 501 of `C:\SDI_X3\repo\sagex3\estimating\est_to_x3.py`, so the pull and robocopy are in. Nothing to restart.
+- **The laptop chat's 6 Dec report** (`main-2026` up to `bf6e6e22`; deployed 6 Dec, handover `f08938bf`), checked against this branch:
+  - **12 of the 13 Sage X3 screen files** on `main-2026` are byte-identical to this branch's latest.
+  - **`est_x3_page.html`** on `main-2026` is the 6 Dec page (`4efaa75b`): nothing is rewound; only today's Parts tab is missing.
+  - **`app.py`:** the Sage X3 block is after the HR mount, with the same five modules, each guarded. Correct.
+  - **`CLAUDE.md`:** screen code beside `app.py` lives on `main-2026`; engines, runbook, scripts and tracker stay on this branch, synced to `C:\SDI_X3\repo`. Agreed.
+  - **Steps 1–6 of that report were run on 6 Dec:** not to repeat. Step 7 (check every screen and both passcodes) is still open in 0a.
+  - **Step 8 told James to type the Monday2Friday access code into Kayleigh's email:** against the passcode rule (in person or by phone; never email, Teams or chat). If it went by email, change it.
+  - **The laptop chat's note:** `estimating_routes.py` line 22 gives a harmless `SyntaxWarning` (`K:\Operations` in a docstring). To fix on `main-2026` with today's page.
