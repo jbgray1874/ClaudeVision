@@ -5,7 +5,7 @@
   Regional_Revenue_for_the_Board.html   the write-up for James Ryan and the board: the question, how each pound is
                                         given a source, what the board sees, the assumptions made and the questions
 
-    python make_regional_revenue_docs.py <folder with 0_lock.png .. 12_export.png, dark_overview.png> <out folder>
+    python make_regional_revenue_docs.py <folder with 0_lock.png .. 14_prod_acc.png, dark_overview.png> <out folder>
 
 The screenshots are taken on a test copy with made-up customers, products and values - no real data. They are
 embedded as JPEG (quality 86) to keep each file small enough to email.
@@ -84,8 +84,8 @@ RULES = f"""<div class="tw"><table><tr><th>Source</th><th>When an invoice line c
 <tr><td><b>Tagged</b></td><td>The product has a <b>Revenue source tag</b>. A tag always wins - it is how design work is marked, and how Finance corrects any product.</td></tr>
 <tr><td><b>This order's own works order</b></td><td>A works order made this product for <b>this sales order</b> → <span class="sw" style="background:var(--s0)"></span><b>In-house manufactured</b>, whatever the product's category.</td></tr>
 <tr><td><b>This order's own purchase order</b></td><td>A purchase order for this product on <b>this order's project</b> (every job except a repeat or standard line has one) → that supplier's country. A project billed to more than one customer is a general project and isn't used.</td></tr>
-<tr><td><span class="sw" style="background:var(--s0)"></span>In-house manufactured</td><td>Otherwise: we make the product - its Sage X3 category is <b>FGML</b> (finished goods, made) or <b>PHANT</b>.</td></tr>
-<tr><td><span class="sw" style="background:var(--s1)"></span>China</td><td>We buy it (<b>FGSL</b> or <b>RAWML</b>) and the supplier on its purchase order is in China - <b>or Hong Kong</b> (assumed; to confirm).</td></tr>
+<tr><td><span class="sw" style="background:var(--s0)"></span>In-house manufactured</td><td>Otherwise: we make the product - its Sage X3 <b>accounting code</b> is <b>FG_MANUF</b> (sales account 600100). Where Sage X3 gives no accounting code, its category: <b>FGML</b> (finished goods, made) or <b>PHANT</b>.</td></tr>
+<tr><td><span class="sw" style="background:var(--s1)"></span>China</td><td>We buy it (accounting code <b>FG_OUTSRC</b> or <b>RAWMAT</b>; else category <b>FGSL</b> or <b>RAWML</b>) and the supplier on its purchase order is in China - <b>or Hong Kong</b> (assumed; to confirm).</td></tr>
 <tr><td><span class="sw" style="background:var(--s2)"></span>Poland</td><td>Bought, and the supplier is in Poland.</td></tr>
 <tr><td><span class="sw" style="background:var(--s3)"></span>Sub-con UK</td><td>Bought, and the supplier is in the UK (or has no country in Sage X3).</td></tr>
 <tr><td><span class="sw" style="background:var(--s4)"></span>Design work</td><td>Only by tag - Sage X3 has no reliable marker for design work yet. The screen lists products whose description looks like design (design, artwork, visuals, render) so they are quick to tag.</td></tr>
@@ -168,11 +168,18 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("6_top.png", "Who buys what, and where it comes from.", "Top customers and top products")}</section>
 
 <section class="card"><h2><span class="n">8</span>The tables</h2>
-<ul><li><b>Sources</b>, <b>Customers</b> (revenue by source per customer), <b>Products</b> (with category and source) and <b>Invoice lines</b> (every line: dates, invoice, customer, sold to, product, source and why, value, sales order, project, supplier and the supplier's country).</li>
+<ul><li><b>Sources</b>, <b>Customers</b> (revenue by source per customer), <b>Products</b> (with category, accounting code and source) and <b>Invoice lines</b> (every line: dates, invoice, customer, sold to, product, source and why, value, sales order, project, supplier and the supplier's country) and <b>Ledger check</b> (below).</li>
 <li>Click a heading to sort; type in <b>Filter this table</b> to narrow it; click a row to drill in.</li>
 <li><b>⬇ Excel (CSV)</b> downloads the table you're looking at, as shown.</li></ul>
 {fig("7_customers.png", "Customers: revenue by source for each.", "The Customers table")}
-{fig("8_lines.png", "Invoice lines: every line, with where it was sold to and the reason for its source.", "The Invoice lines table")}</section>
+{fig("8_lines.png", "Invoice lines: every line, with where it was sold to and the reason for its source.", "The Invoice lines table")}
+<h3>Ledger check (Finance)</h3>
+<p>Sage X3 posts each sale to a sales account set by the product's <b>accounting code</b>: <b>FG_MANUF</b> (manufactured) to 600100, <b>FG_OUTSRC</b> (outsourced) to 600500, <b>RAWMAT</b> (raw materials) to 600400. The screen's made or bought follows the same code, so its in-house and bought-in figures tie to those accounts.</p>
+<ul><li>The <b>Ledger check</b> tab shows the period's revenue by accounting code, beside its sales account. Compare it with the sales accounts in Sage X3 for the same dates: they should agree, apart from lines without a product.</li>
+<li><b>Category disagrees</b> counts products whose accounting code doesn't match their category (say, an outsourced category with a manufactured code). The code wins, as it does in the ledger. The <b>Products</b> tab marks them "≠ category", so Finance can correct whichever is wrong.</li>
+<li><b>(no code read)</b>: products Sage X3 gave no readable accounting code for. The category decides those.</li></ul>
+{fig("13_ledger.png", "Ledger check: revenue by accounting code and its sales account; two manufactured-code products have an outsourced category.", "The Ledger check tab")}
+{fig("14_prod_acc.png", "Products: the two products whose accounting code disagrees with their category are marked, and count as in-house, as the ledger posts them.", "Accounting codes on the Products tab")}</section>
 
 <section class="card"><h2><span class="n">9</span>Unclassified and tags (Finance)</h2>
 <p>This tab lists the products the screen can't place (with the reason), the products that look like design work, and every product already tagged.</p>
@@ -196,12 +203,13 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 X3DATA = """<div class="tw"><table><tr><th>Sage X3 data</th><th>What the screen reads</th><th>What it's used for</th></tr>
 <tr><td><b>Sales invoices</b></td><td>Invoice number, type, credit or debit, invoice date, accounting date, currency, customer, total excluding tax in the invoice's currency and in pounds</td><td>Which invoices count; credit notes negative; the pounds rate; the dates the periods run on</td></tr>
 <tr><td><b>Sales invoice lines</b></td><td>Invoice and line, product and description, quantity, net price, amount excluding tax, sales order and line, project</td><td>The revenue itself, line by line</td></tr>
-<tr><td><b>Products</b></td><td>Code, <b>category</b> (FGML, FGSL, PHANT, RAWML), descriptions, made / bought flags</td><td>Made in-house or bought in</td></tr>
+<tr><td><b>Products</b></td><td>Code, <b>accounting code</b> (FG_MANUF, FG_OUTSRC, RAWMAT), <b>category</b> (FGML, FGSL, PHANT, RAWML), descriptions, made / bought flags</td><td>Made in-house or bought in, as the sales ledger posts it</td></tr>
 <tr><td><b>Purchase order lines</b></td><td>Order, <b>supplier</b>, order date, product, project</td><td>Who we buy each product from, and from when; which purchases belong to which job</td></tr>
 <tr><td><b>Works order lines</b></td><td>Works order, product, the <b>sales order</b> it was made for</td><td>What we made for each order</td></tr>
 <tr><td><b>Suppliers</b></td><td>Code, name, <b>country</b></td><td>The region: China, Poland, UK, other</td></tr>
-<tr><td><b>Customers</b></td><td>Code, name, country</td><td>Names in the customer views</td></tr></table></div>
-<p class="muted" style="margin:8px 0 0">Read through the portal's read-only link to Sage X3 when someone presses <b>↻ Read fresh from Sage X3</b> (products also every morning at 05:30). Nothing is written back to Sage X3, and nothing is read from Access. The only thing the screen keeps is Finance's product tags, on SDI's server, with who set each one and when.</p>"""
+<tr><td><b>Customers</b></td><td>Code, name, country</td><td>Names in the customer views; UK or export where a line has no delivery</td></tr>
+<tr><td><b>Deliveries</b></td><td>Delivery, <b>ship-to country</b></td><td>UK or export (where we sold to)</td></tr></table></div>
+<p class="muted" style="margin:8px 0 0">Read through the portal's read-only link to Sage X3 when someone presses <b>↻ Read fresh from Sage X3</b> (products, with their accounting codes, also every morning at 05:30). Nothing is written back to Sage X3, and nothing is read from Access. The only thing the screen keeps is Finance's product tags, on SDI's server, with who set each one and when.</p>"""
 
 Q = [("Hong Kong", "Do we count suppliers in <b>Hong Kong as China</b>?", "Yes - built that way now."),
      ("Which date", "Should the board's figures run on the <b>invoice date</b> or the <b>accounting (posting) date</b>? And which period should the screen open on?",
@@ -267,7 +275,8 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <section class="card"><h2>Acuity's advice, and how the screen answers it</h2>
 <p>When you asked Acuity, Marc Davies' advice was to see whether the two main attributes of a sale - the <b>customer</b> and the <b>product</b> - can carry an indicator without anyone keying it in; that the same product can be sold into more than one of these scenarios; and, if neither is enough, to use an attribute of the <b>transaction</b> itself, such as the <b>project</b> or the <b>shipping destination</b>. The screen does exactly that, from data Sage X3 already holds:</p>
 <div class="tw"><table><tr><th>Acuity's point</th><th>What the screen does</th></tr>
-<tr><td>An indicator on the <b>product</b>, with no keying</td><td>Used: the product's Sage X3 category says whether we make it or buy it in.</td></tr>
+<tr><td>An indicator on the <b>product</b>, with no keying</td><td>Used: the product's Sage X3 <b>accounting code</b> says whether we make it or buy it in (below).</td></tr>
+<tr><td>Marc, 7 December: the <b>product accounting code</b> - FG_MANUF (manufactured), FG_OUTSRC (outsourced), RAWMAT (raw materials) - set from the category but kept on the product, gives each its own sales account; the <b>source location isn't held</b></td><td>Used: made or bought follows the accounting code, so in-house against bought-in <b>ties to the sales ledger</b> (600100, 600500, 600400). A <b>Ledger check</b> tab shows revenue by accounting code beside its sales account, and lists any product whose code and category disagree. The location (China, Poland, UK) comes from the supplier, as Marc says it isn't held.</td></tr>
 <tr><td>The <b>same product</b> can be sold into more than one scenario</td><td>Handled: the source is decided for <b>each invoice line</b>, not fixed on the product. A product we usually buy from China but made for one job counts as in-house on that job.</td></tr>
 <tr><td>An indicator on the <b>customer</b></td><td>Not needed: the customer says who bought it, not where it was made or sourced.</td></tr>
 <tr><td>An attribute of the transaction: the <b>project</b></td><td>Used: a purchase order on the order's own project is that order's purchase, so its supplier's country is the source. The order's own <b>works order</b> is used the same way, for in-house.</td></tr>
@@ -282,7 +291,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {fig("9_untag.png", "Finance's view: what can't be placed, and why; design work tagged with who and when.", "Unclassified and tags")}</section>
 
 <section class="card"><h2>How it links to Sage X3</h2>
-<p>Everything on the screen comes from seven sets of Sage X3 data. It is the same data Sage X3's own sales and purchasing screens show - the screen joins it up.</p>
+<p>Everything on the screen comes from eight sets of Sage X3 data. It is the same data Sage X3's own sales and purchasing screens show - the screen joins it up.</p>
 {X3DATA}</section>
 
 <section class="card"><h2>The assumptions we've made</h2>
@@ -291,7 +300,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <li><b>Raw materials sold on</b> count by their supplier's country.</li>
 <li><b>Any UK supplier</b> (or a supplier with no country) is <b>sub-con UK</b>; any country other than China, Hong Kong, Poland and the UK is <b>other overseas</b>.</li>
 <li>The <b>order's own evidence comes first</b>: its works order (in-house) or a purchase order on its project. Otherwise the supplier is the one on the <b>latest purchase order before the invoice</b> - so a product that moves supplier moves region from that date.</li>
-<li><b>FGSL</b> products are <b>bought</b> (Sage X3 also flags them as manufactured, as in Access they were "bought out").</li>
+<li><b>Made or bought follows the product's accounting code</b> (FG_MANUF made; FG_OUTSRC and RAWMAT bought), as the sales ledger does. Where Sage X3 gives none, the category: FGML and PHANT made, FGSL and RAWML bought (Sage X3 also flags FGSL as manufactured; in Access they were "bought out").</li>
 <li><b>Design work</b> is only what's tagged.</li>
 <li>Revenue is <b>excluding tax, in pounds</b>; credit notes reduce it; <b>migrated opening balances are not sales</b>.</li>
 <li>The figures are <b>finance data</b>: the screen opens with a passcode and reads Sage X3 without changing it.</li></ol></section>

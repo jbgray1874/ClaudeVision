@@ -302,7 +302,7 @@ function topProducts(rows){const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]
 function soldTo(r){if(!r[14])return '';const c=r[15]||'',how=r[16]==='customer'?' (customer)':r[16]==='none'?' (no country)':'';
   return (r[14]==='uk'?'UK':'Export')+(r[14]==='export'&&c?' · '+c:'')+how}
 // ---------------------------------------------------------------- tables
-const TABS=[['sources','Sources'],['cust','Customers'],['prod','Products'],['lines','Invoice lines'],['untag','Unclassified & tags']];
+const TABS=[['sources','Sources'],['cust','Customers'],['prod','Products'],['lines','Invoice lines'],['untag','Unclassified & tags'],['ledger','Ledger check']];
 let CUR=null;
 function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===TAB?'on':''}">${l}</button>`).join('');
   const t=sum(rows),tq=$('#tq').value.trim().toLowerCase();let cols=[],data=[];
@@ -312,9 +312,14 @@ function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k
   else if(TAB==='cust'){cols=[['Customer','t'],['Name','t'],['Revenue','n'],['Share','p'],...SRC.map(s=>[s.label,'n']),['Invoices','n']];
     const c={};rows.forEach(r=>{const o=c[r[3]]||(c[r[3]]={t:0,v:{},i:new Set()});o.t+=r[7];o.v[r[5]]=(o.v[r[5]]||0)+r[7];o.i.add(r[2])});
     data=Object.entries(c).map(([k,o])=>({k,kind:'cust',c:[k,B.customers[k]||'',o.t,t?o.t/t:0,...SRC.map(s=>o.v[s.id]||0),o.i.size]}))}
-  else if(TAB==='prod'){cols=[['Product','t'],['Description','t'],['Category','t'],['Source','t'],['How','t'],['Revenue','n'],['Share','p'],['Qty','n'],['Lines','n'],['Tag','t']];
+  else if(TAB==='prod'){cols=[['Product','t'],['Description','t'],['Category','t'],['Accounting code','t'],['Source','t'],['How','t'],['Revenue','n'],['Share','p'],['Qty','n'],['Lines','n'],['Tag','t']];
     const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]={t:0,q:0,n:0,src:r[5],why:r[6]});o.t+=r[7];o.q+=r[8];o.n++});
-    data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'prod',sw:o.src,c:[k,p.d||'',p.c||'',SRC[SI[o.src]].label,B.meta.reasons[o.why]||o.why,o.t,t?o.t/t:0,o.q,o.n,p.tag?(SRC[SI[p.tag.v]]||{}).label+' ('+p.tag.by+')':'']}})}
+    data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'prod',sw:o.src,c:[k,p.d||'',p.c||'',(p.acc||p.acc_t||'')+(p.differs?' (≠ category)':''),SRC[SI[o.src]].label,B.meta.reasons[o.why]||o.why,o.t,t?o.t/t:0,o.q,o.n,p.tag?(SRC[SI[p.tag.v]]||{}).label+' ('+p.tag.by+')':'']}})}
+  else if(TAB==='ledger'){
+    // 7 Dec (Marc Davies): the product accounting code sets the sales account, so these totals should tie to the ledger
+    cols=[['Accounting code','t'],['What it is','t'],['Sales account','t'],['Revenue','n'],['Share','p'],['Lines','n'],['Products','n'],['Category disagrees','n']];
+    const A=B.meta.acc||{},c={};rows.forEach(r=>{const p=P(r[4]),k=p.acc||(r[4]?'(no code read)':'(no product)');const o=c[k]||(c[k]={t:0,n:0,p:new Set(),d:new Set()});o.t+=r[7];o.n++;o.p.add(r[4]);if(p.differs)o.d.add(r[4])});
+    data=Object.entries(c).map(([k,o])=>({k,kind:'acc',c:[k,(A[k]||{}).label||(k==='(no code read)'?'Sage X3 gave no readable accounting code: the category decides':'Lines without a product'),(A[k]||{}).sales||'',o.t,t?o.t/t:0,o.n,o.p.size,o.d.size]}))}
   else if(TAB==='lines'){cols=[[BASIS?'Accounting date':'Invoice date','d'],['Invoice','t'],['Customer','t'],['Sold to','t'],['Product','t'],['Source','t'],['How','t'],['Supplier','t'],['Supplier country','t'],['Revenue','n']];
     data=rows.map(r=>({k:r[2],kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':''),r[3]+' '+(B.customers[r[3]]||''),soldTo(r),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
   else{cols=[['Product','t'],['Description','t'],['Category','t'],['Why unclassified / tag','t'],['Revenue','n'],['Lines','n'],['Revenue source tag','x']];
@@ -322,7 +327,7 @@ function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k
     data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'tag',c:[k,p.d||'',p.c||'',(p.tag?'Tagged '+(SRC[SI[p.tag.v]]||{}).label+' by '+p.tag.by+', '+(p.tag.at||'').slice(0,10):(B.meta.reasons[o.why]||o.why))+(p.hint&&!p.tag?' · looks like design work':''),o.t,o.n,p.tag?p.tag.v:'']}})}
   if(tq)data=data.filter(d=>d.c.join(' ').toLowerCase().includes(tq));
   const s=SORT[TAB]||{i:cols.findIndex(c=>c[1]==='n'),d:-1};if(s.i>=0)data.sort((a,b)=>{const x=a.c[s.i],y=b.c[s.i];return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'en',{numeric:true}))*s.d});
-  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged':'');
+  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged':TAB==='ledger'?' · revenue by the product accounting code Sage X3 posts by: should tie to the sales accounts for the same period, apart from lines without a product':'');
   const fmt=(v,t)=>t==='n'?(Number.isInteger(v)?v.toLocaleString('en-GB'):(+v).toLocaleString('en-GB',{maximumFractionDigits:2})):t==='p'?pct(v):t==='d'?ukd(v):esc(v);
   const money=i=>/Revenue|^In-house|^China|^Poland|^Sub-con|^Design|^Other|^Unclassified/.test(cols[i][0]);
   const opts=v=>`<select data-tagp aria-label="Revenue source tag"><option value="">Derived (no tag)</option>${SRC.filter(s=>s.id!=='unclassified').map(s=>`<option value="${s.id}" ${s.id===v?'selected':''}>${esc(s.label)}</option>`).join('')}</select>`;

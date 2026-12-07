@@ -63,12 +63,34 @@ UK_NAMES = {"UNITED KINGDOM", "UK", "GB", "GREAT BRITAIN", "ENGLAND", "SCOTLAND"
             "UNITED KINGDOM OF GREAT BRITAIN AND NORTHERN IRELAND"}
 UK_CODES = {"GB", "UK", "XI"}                       # XI: Northern Ireland, as some systems code it since 2021
 DESTS = [("uk", "UK"), ("export", "Export")]
+# 7 Dec (Marc Davies, Acuity): the product's accounting code - defaulted from its category, but kept on the product -
+# is FG_MANUF, FG_OUTSRC or RAWMAT, and decides the sales account (Jim Hildreth, 18 Nov: 600100 / 600500 / 600400).
+# Made / bought follows it where Sage X3 gives it, so in-house vs bought-in ties to the sales ledger; else the category.
+ACC = {"FG_MANUF": ("made", "600100", "Manufactured finished goods"),
+       "FG_OUTSRC": ("bought", "600500", "Outsourced finished goods"),
+       "RAWMAT": ("bought", "600400", "Raw materials")}
+
+
+def acc_of(r):
+    """(FG_MANUF / FG_OUTSRC / RAWMAT or '', what Sage X3 showed). Read from the code or its description, as Sage X3
+    may give a record key as the _id (it does for customers)."""
+    raw = " ".join(x for x in (str(g(r, "accountingCode._id") or "").strip(),
+                               str(g(r, "accountingCode.localizedDescription") or "").strip()) if x)
+    u = raw.upper().replace("-", "_")
+    if "FG_MANUF" in u or "MANUFACTURED" in u:
+        return "FG_MANUF", raw
+    if "FG_OUTSRC" in u or "OUTSOURCED" in u:
+        return "FG_OUTSRC", raw
+    if "RAWMAT" in u or "RAW MATERIAL" in u:
+        return "RAWMAT", raw
+    return "", raw
 DEST_HOW = {"delivery": "the delivery's ship-to country", "customer": "the customer's country (no delivery on the line)",
             "none": "no country on the delivery or the customer: counted as UK"}
 MIGRATION_TYPES = {"MINV", "MCRN", "MREC", "MJDT", "MJCT"}
 # words that suggest design work, for the Unclassified list's "looks like design" hint only - never classified by them
 DESIGN_HINT = re.compile(r"\bDESIGN|\bARTWORK\b|TECHNICAL DRAWING|\bVISUALS?\b|\bRENDER", re.I)
 REASONS = {"tag": "Revenue source tag", "wo": "Made in-house on a works order for this sales order",
+           "made_acc": "Made in-house (accounting code FG_MANUF)",
            "po_project": "Supplier on the purchase order for this project", "made": "Made in-house (category)",
            "po": "Supplier on the latest PO before the invoice", "po_after": "Supplier on the first PO after the invoice",
            "ref": "Supplier country from the purchase history file", "no_po": "Bought, but no purchase order found",
@@ -107,9 +129,10 @@ def build(root, env="uat", tags=None, ref_file=None):
                        "Then the order's own evidence: a works order for the product on this sales order = in-house; "
                        "a purchase order for the product on this order's project = that supplier's country. So the "
                        "same product can count differently on different orders.",
-                       "Then the product: made (category FGML / PHANT) = in-house; bought = the country of the "
-                       "supplier on its latest purchase order before the invoice. Else Unclassified, listed, never "
-                       "guessed.",
+                       "Then the product: made = its accounting code FG_MANUF (sales account 600100) = in-house; "
+                       "bought (FG_OUTSRC 600500, RAWMAT 600400) = the country of the supplier on its latest purchase "
+                       "order before the invoice. Without an accounting code, the category: FGML / PHANT made, FGSL / "
+                       "RAWML bought. Else Unclassified, listed, never guessed.",
                        "Hong Kong is counted as China (assumed - to confirm with James Ryan).",
                        "Raw materials sold on count by their supplier's country.",
                        "Design work = products tagged Design (no reliable marker in Sage X3 yet).",
@@ -118,7 +141,8 @@ def build(root, env="uat", tags=None, ref_file=None):
                        "UK or export (where we sold to, separate from where the product came from): the country the "
                        "line's delivery was shipped to; without a delivery, the customer's own country. United "
                        "Kingdom = UK, any other country = export."],
-                dests=[{"id": d, "label": l} for d, l in DESTS], dest_how=DEST_HOW)
+                dests=[{"id": d, "label": l} for d, l in DESTS], dest_how=DEST_HOW,
+                acc={k: {"made": v[0] == "made", "sales": v[1], "label": v[2]} for k, v in ACC.items()})
     if not files["sales_invoice_lines"]:
         notes.append("No sales invoice lines read from Sage X3 yet for this environment - press Read fresh from "
                      "Sage X3 (or Build on Daily Sales).")
@@ -131,7 +155,21 @@ def build(root, env="uat", tags=None, ref_file=None):
         if c:
             cat = str(g(r, "productCategory.code") or "").strip().upper()
             made, bought = made_bought(cat, yes(r.get("isManufactured")), yes(r.get("isPurchased")))
-            prod[c.upper()] = dict(code=c, d=g(r, "localizedDescription1"), cat=cat, made=made, bought=bought)
+            acc, acc_t = acc_of(r)
+            cat_made = made
+            if acc:                                          # the accounting code decides, as the ledger does
+                made, bought = ACC[acc][0] == "made", ACC[acc][0] == "bought"
+            prod[c.upper()] = dict(code=c, d=g(r, "localizedDescription1"), cat=cat, made=made, bought=bought,
+                                   acc=acc, acc_t=acc_t, differs=bool(acc and cat and cat_made != made))
+    read_acc = sum(1 for p in prod.values() if p["acc"])
+    if prod and not read_acc and not any(p["acc_t"] for p in prod.values()):
+        notes.append("Product accounting codes not read yet, so made / bought comes from the category. They're read "
+                     "with the products (every morning at 05:30, or Refresh on Live Orders).")
+    odd = sorted({p["acc_t"] for p in prod.values() if p["acc_t"] and not p["acc"]})
+    if odd:
+        notes.append(f"{sum(1 for p in prod.values() if p['acc_t'] and not p['acc']):,} products' accounting codes "
+                     f"couldn't be read as FG_MANUF / FG_OUTSRC / RAWMAT (Sage X3 shows e.g. \"{odd[0][:40]}\"): their "
+                     "category is used.")
     # suppliers: country; purchase order lines by product, oldest first
     country = {str(g(r, "_id", "code")).strip().upper(): str(g(r, "country.code") or "").strip().upper()
                for r in data["suppliers"]}
@@ -237,7 +275,7 @@ def build(root, env="uat", tags=None, ref_file=None):
         elif not p or not p["cat"] and not (p["made"] or p["bought"]):
             why = "no_category"
         elif p["made"]:
-            src, why = "inhouse", "made"
+            src, why = "inhouse", "made_acc" if p["acc"] else "made"
         else:
             lst = pos.get(pu, [])
             lst = [x for x in lst if not x[2]] or lst              # other jobs' own purchases only if nothing else
@@ -279,7 +317,13 @@ def build(root, env="uat", tags=None, ref_file=None):
         d = p.get("d", "") or next((g(r, "productDescriptionInUserLanguage") for r in data["sales_invoice_lines"]
                                      if str(g(r, "product.code")).strip().upper() == pu), "")
         products[pu] = {"d": d, "c": p.get("cat", ""), "hint": bool(DESIGN_HINT.search(f"{pu} {d}")),
-                        "tag": tags.get(pu)}
+                        "tag": tags.get(pu), "acc": p.get("acc", ""), "acc_t": p.get("acc_t", ""),
+                        "differs": p.get("differs", False)}
+    differs = sorted(pu for pu in used if products[pu]["differs"])
+    if differs:
+        notes.append(f"{len(differs)} product{'' if len(differs) == 1 else 's'} sold in this data have an accounting "
+                     f"code that disagrees with the category ({', '.join(differs[:3])}{' ...' if len(differs) > 3 else ''}): "
+                     "the accounting code is used, as the ledger does. See the Ledger check tab.")
     meta.update(lines=len(rows), credits=sum(x[13] for x in rows),
                 first=min((x[0] for x in rows if x[0]), default=""), last=max((x[0] for x in rows if x[0]), default=""),
                 suppliers={s: [sup_name.get(s, ""), country.get(s, "")] for s in {x[11] for x in rows if x[11]}})

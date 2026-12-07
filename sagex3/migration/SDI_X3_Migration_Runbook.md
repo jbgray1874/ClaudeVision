@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 10:30)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 12:00)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -8410,3 +8410,25 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
     - All Regional Revenue pictures retaken. A test customer named after a real retailer is renamed "Sports Retail Demo" in the test data, so it no longer appears in the pictures.
   - **To the server:** PC pull and robocopy (engine and page; no laptop deploy needed), then Read fresh on We are SDI.
 - **Laptop check:** `git fetch` failed with "not a git repository" because it was run in `C:\Users\james.gray`. Run it in `C:\ClaudeVision` on the laptop.
+
+### 7 Dec, 12:00 – Marc's second answer: made / bought follows the product accounting code; Ledger check tab
+
+- **Marc Davies (Acuity), replying to James Ryan:**
+  - The product accounting code is set from the product category but kept on the product record: FG_MANUF (manufactured finished goods), FG_OUTSRC (outsourced finished goods), RAWMAT (raw materials).
+  - Each has its own sales account. Jim Hildreth, 18 Nov: 600100, 600500 and 600400.
+  - The source location isn't held in Sage X3.
+- **What it means:**
+  - His advice and the screen agree, and no Sage X3 development is needed.
+  - One gap: the screen took made / bought from the category. A product whose accounting code was changed, but not its category, would make the screen disagree with the sales ledger.
+- **The field, confirmed** by `fields x3MasterData.product` on We are SDI: `accountingCode { _id localizedDescription }`.
+  - It's read as an optional field: tried on one row first, and left out if Sage X3 refuses, so the 05:30 products read can't fail because of it.
+  - For customers the same field's `_id` turned out to be a record key, so the code is read from either the `_id` or the description: FG_MANUF / Manufactured, FG_OUTSRC / Outsourced, RAWMAT / Raw material.
+- **Built (`regional_revenue.py`, page):**
+  - Made / bought follows the accounting code where it can be read, and the category where it can't.
+  - A new reason: "Made in-house (accounting code FG_MANUF)".
+  - Notes cover three cases: codes not read yet; codes that can't be read; and products whose code disagrees with their category (the code wins, as in the ledger).
+  - A new **Ledger check** tab: revenue by accounting code beside its sales account, with lines, products and how many disagree with their category. The Products tab has an Accounting code column, with "≠ category" where they disagree.
+- **Tested on made-up data:** two FGSL products given FG_MANUF count as in-house, with the note. The other codes follow their category. Products without a code fall back to the category.
+- **Documents:** both updated: the rules table, the Ledger check section with two pictures, a new row for Marc's point in the advice table, the data-sets table (eight sets, with deliveries), and the assumptions. All pictures retaken. 23 pages combined.
+- **To confirm on real data after the next products read:** what the accounting code's `_id` and description actually hold. If the Ledger check shows everything as "(no code read)", send me the note it shows.
+- **Optional reply to Marc** drafted in chat, keeping the work in house.

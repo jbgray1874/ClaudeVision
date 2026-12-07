@@ -593,6 +593,9 @@ OPTIONAL = {
     # 6 Dec (LO-13): confirmed by `fields x3Manufacturing.workOrderOperationLine` on We are SDI; also tried here so a
     # server whose api_datasets.json was drafted before 6 Dec still gets them
     "wo_operations": ["operationDescription", "timeUnit", "baseQuantity", "completedSetupTime"],
+    # 7 Dec (Marc Davies: the product accounting code - FG_MANUF / FG_OUTSRC / RAWMAT - sets the sales account):
+    # confirmed by `fields x3MasterData.product` on We are SDI; for Regional Revenue's made / bought and ledger check
+    "products": ["accountingCode { _id localizedDescription }"],
 }
 # (2 Dec, fields on We are SDI: salesOrderLine and purchaseOrderLine have project { id _id localizedDescription };
 #  workOrderProductLine has no project - only projectTaskNumber - so works orders link through their sales order)
