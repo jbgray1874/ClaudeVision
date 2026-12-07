@@ -11,18 +11,20 @@
   Sales'). Read-only to
   Sage X3; the only thing it saves is a product's Revenue source tag (who and when kept).
   Colours: the six sources take the validated categorical slots in a fixed order (light and dark checked with the
-  data-viz validator: adjacent CVD dE >= 11.8 / 10.1); Unclassified is a neutral grey. Text never wears a series colour.
+  data-viz validator: adjacent CVD dE >= 11.8 / 10.1); Unclassified is a neutral grey. 7 Dec: UK bought-in takes the
+  palette's next slot, violet (--s8), beside Sub-con UK; each source keeps its own colour (the engine's slot), and the
+  display order validated again in both modes (worst adjacent CVD dE 11.8 / 10.1). Text never wears a series colour.
 -->
 <style>
 :root{color-scheme:light;--y:#F5D947;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;--line:#e3e4e0;--t:#191919;--t2:#666;--grid:#e7e7e7;
   --axis:#c2c2c2;--up:#006c10;--down:#b42318;--ink:#1d1e1d;--hover:rgba(0,0,0,.04);
-  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#a8aaa6}
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#a8aaa6;--s8:#6a4ce2}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--bg:#0b0b0b;--card:#191919;
   --soft:#222322;--line:#303030;--t:#efefef;--t2:#9c9c9c;--grid:#303030;--axis:#474747;--up:#53c556;--down:#ff8d84;
-  --hover:rgba(255,255,255,.05);--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#6b6d6a}}
+  --hover:rgba(255,255,255,.05);--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#6b6d6a;--s8:#9887ef}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0b0b0b;--card:#191919;--soft:#222322;--line:#303030;--t:#efefef;--t2:#9c9c9c;
   --grid:#303030;--axis:#474747;--up:#53c556;--down:#ff8d84;--hover:rgba(255,255,255,.05);
-  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#6b6d6a}
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#6b6d6a;--s8:#9887ef}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{background:linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
@@ -172,7 +174,7 @@ function tryUnlock(){const p=$('#pass').value;if(!p)return;fin=p;$('#unlock').di
   api('/api/live-orders/revenue/unlock',{method:'POST'}).then(()=>{try{sessionStorage.setItem('sdiRev',p)}catch(e){}load()}).catch(e=>{fin='';$('#lockmsg').textContent=e.message}).finally(()=>{$('#unlock').disabled=false})}
 $('#unlock').onclick=tryUnlock;$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock()});
 $('#lockbtn').onclick=()=>lock('Locked.');
-function load(){api('/api/live-orders/revenue').then(b=>{B=b;SRC=b.meta.sources;SI={};SRC.forEach((s,i)=>{SI[s.id]=i;COL[s.id]=`var(--s${i+1})`});
+function load(){api('/api/live-orders/revenue').then(b=>{B=b;SRC=b.meta.sources;SI={};SRC.forEach((s,i)=>{SI[s.id]=i;COL[s.id]=`var(--s${s.slot||i+1})`});
   $('#lockcard').classList.add('hide');$('#app').classList.remove('hide');$('#lockbtn').classList.remove('hide');
   const days=Object.values(b.meta.days||{}).filter(Boolean).sort();
   $('#sub').innerHTML=`Sage X3 sales by where the product comes from · data of ${esc(days.length?ukd(days[days.length-1]):'-')} · <span class="badge">${esc(b.meta.label||ENV)}</span>`;
@@ -244,11 +246,11 @@ function cards(cur,prev,b){const t=sum(cur),cs=bySrc(cur),ps=bySrc(prev),ms=mont
     <div class="top"><span class="sw" style="background:${COL[s.id]}"></span>${esc(s.label)}</div><div class="v">${gbpk(v)}</div>
     <div class="share"><i style="width:${t?Math.max(0,v/t*100):0}%;background:${COL[s.id]}"></i></div>
     <div class="s">${t?pct(v/t):'–'} of revenue · ${delta(v,ps[s.id]||0)}</div>${spark(trend[s.id],COL[s.id])}</div>`}).join('')
-    + (()=>{const made=cs.inhouse||0,bought=['china','poland','ukcon','overseas'].reduce((a,k)=>a+(cs[k]||0),0);
+    + (()=>{const made=cs.inhouse||0,bought=['china','poland','ukcon','ukbought','overseas'].reduce((a,k)=>a+(cs[k]||0),0);
       return `<div class="sc sum" title="Made in-house against bought in from every region (design work and unclassified sit outside both)">
       <div class="top">Made vs bought in</div><div class="v">${t?pct(made/t):'–'} / ${t?pct(bought/t):'–'}</div>
       <div class="share"><i style="width:${t?Math.max(0,made/t*100):0}%;background:${COL.inhouse}"></i><i style="width:${t?Math.max(0,bought/t*100):0}%;background:var(--t2)"></i></div>
-      <div class="s">Made ${gbpk(made)} · bought in ${gbpk(bought)} (China, Poland, sub-con UK, other overseas)</div></div>`})()}
+      <div class="s">Made ${gbpk(made)} · bought in ${gbpk(bought)} (China, Poland, sub-con UK, UK bought-in, other overseas)</div></div>`})()}
 function legend(el,ids){$(el).innerHTML=(ids||SRC.map(s=>s.id)).map(id=>`<span data-s="${id}"><span class="sw" style="background:${COL[id]}"></span>${esc(SRC[SI[id]].label)}</span>`).join('')}
 
 // donut: thin ring, 2px surface gaps between segments, centre total, a list beside it as the legend + direct labels
@@ -313,6 +315,8 @@ function lineDetail(r){const P=B.products[(r[4]||'').toUpperCase()]||{},su=(B.me
   const ev=r[17]?`<b>${esc(r[17])}</b>${r[18]?' dated '+ukd(r[18]):''}`:'';
   const why={wo:`${ev||'A works order'} was made for this sales order${r[9]?' ('+esc(r[9])+')':''}, so it's in-house.`,
     po_project:`${ev||'A purchase order'} on this order's project${r[10]?' ('+esc(r[10])+')':''}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
+    po_so:`${ev||'A purchase order'} raised for this sales order${r[9]?' ('+esc(r[9])+')':''} in Access, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
+    po_wo_subcon:`${ev||'A purchase order on its works order'}: the works order went to <b>${esc(r[11])} ${esc(su[0])}</b>, a UK supplier marked sub-con, so it counts as Sub-con UK (Access).`,
     po:`The latest purchase order for this product before the invoice: ${ev||'?'}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
     po_after:`No purchase order before the invoice; the first one after it: ${ev||'?'}, from <b>${esc(r[11])} ${esc(su[0])}</b> in ${esc(r[12]||'?')}.`,
     made_acc:`The product's accounting code is <b>FG_MANUF</b> (sales account 600100): made in-house.`,
@@ -323,7 +327,7 @@ function lineDetail(r){const P=B.products[(r[4]||'').toUpperCase()]||{},su=(B.me
     no_supplier:`The purchase order's supplier (${esc(r[11])}) isn't in the supplier list read from Sage X3.`,
     no_category:`The product has no category (or accounting code) in Sage X3.`,no_product:`The line has no product.`}[r[6]]||esc(B.meta.reasons[r[6]]||r[6]);
   const others=B.rows.filter(x=>x[2]===r[2]&&x!==r);
-  return `<div class="dk"><div><b>Invoice</b>${esc(r[2])}${r[19]?' line '+esc(r[19]):''}${r[13]?' (credit note)':''} · ${ukd(r[0])}${r[1]&&r[1]!==r[0]?' (accounting '+ukd(r[1])+')':''}</div>
+  return `<div class="dk"><div><b>Invoice</b>${esc(r[2])}${r[19]?' line '+esc(r[19]):''}${r[13]?' (credit note)':''}${r[21]==='access'?' · from Access':''} · ${ukd(r[0])}${r[1]&&r[1]!==r[0]?' (accounting '+ukd(r[1])+')':''}</div>
     <div><b>Customer</b>${esc(r[3])} ${esc(B.customers[r[3]]||'')}</div>
     <div><b>Sold to</b>${esc(soldTo(r))||'–'}${r[16]==='delivery'?' (the delivery)':''}</div>
     <div><b>Sales order</b>${esc(r[9]||'–')}${r[20]?' line '+esc(r[20]):''}${r[10]?' · project '+esc(r[10]):''}</div>
@@ -338,7 +342,7 @@ function lineDetail(r){const P=B.products[(r[4]||'').toUpperCase()]||{},su=(B.me
 function soldTo(r){if(!r[14])return '';const c=r[15]||'',how=r[16]==='customer'?' (customer)':r[16]==='none'?' (no country)':'';
   return (r[14]==='uk'?'UK':'Export')+(r[14]==='export'&&c?' · '+c:'')+how}
 // ---------------------------------------------------------------- tables
-const TABS=[['sources','Sources'],['cust','Customers'],['prod','Products'],['lines','Invoice lines'],['untag','Unclassified & tags'],['ledger','Ledger check']];
+const TABS=[['sources','Sources'],['cust','Customers'],['prod','Products'],['lines','Invoice lines'],['untag','Unclassified & tags'],['uksup','UK suppliers'],['ledger','Ledger check']];
 let CUR=null,LROWS=[];
 function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===TAB?'on':''}">${l}</button>`).join('');
   const t=sum(rows),tq=$('#tq').value.trim().toLowerCase();let cols=[],data=[];
@@ -356,26 +360,35 @@ function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k
     cols=[['Accounting code','t'],['What it is','t'],['Sales account','t'],['Revenue','n'],['Share','p'],['Lines','n'],['Products','n'],['Category disagrees','n']];
     const A=B.meta.acc||{},c={};rows.forEach(r=>{const p=P(r[4]),k=p.acc||(r[4]?'(no code read)':'(no product)');const o=c[k]||(c[k]={t:0,n:0,p:new Set(),d:new Set()});o.t+=r[7];o.n++;o.p.add(r[4]);if(p.differs)o.d.add(r[4])});
     data=Object.entries(c).map(([k,o])=>({k,kind:'acc',c:[k,(A[k]||{}).label||(k==='(no code read)'?'Sage X3 gave no readable accounting code: the category decides':'Lines without a product'),(A[k]||{}).sales||'',o.t,t?o.t/t:0,o.n,o.p.size,o.d.size]}))}
+  else if(TAB==='uksup'){
+    // 7 Dec (James Ryan: "bought in to be split from UK sub-con"): tick the UK suppliers that are sub-con; every other
+    // UK supplier is UK bought-in. Saved with the tags (as SUP:<code>), who and when kept.
+    cols=[['Supplier','t'],['Name','t'],['Counts as','t'],['Revenue','n'],['Share','p'],['Lines','n'],['Products','n'],['Sub-con UK','m']];
+    const M=new Set(B.meta.subcon_marked||[]),c={};(B.meta.uk_suppliers||[]).forEach(u=>c[u[0]]={n:u[1],t:0,l:0,p:new Set()});
+    rows.forEach(r=>{if(!r[11]||!(r[5]==='ukcon'||r[5]==='ukbought'))return;const o=c[r[11]]||(c[r[11]]={n:'',t:0,l:0,p:new Set()});o.t+=r[7];o.l++;o.p.add(r[4])});
+    const ut=Object.values(c).reduce((a,o)=>a+o.t,0);
+    data=Object.entries(c).map(([k,o])=>({k,kind:'sup',sw:M.has(k)?'ukcon':'ukbought',c:[k,o.n||((B.meta.suppliers||{})[k]||[''])[0],M.has(k)?'Sub-con UK':'UK bought-in',o.t,ut?o.t/ut:0,o.l,o.p.size,M.has(k)?1:0]}))}
   else if(TAB==='lines'){cols=[[BASIS?'Accounting date':'Invoice date','d'],['Invoice','t'],['Customer','t'],['Sold to','t'],['Product','t'],['Source','t'],['How','t'],['Supplier','t'],['Supplier country','t'],['Revenue','n']];
-    LROWS=rows;data=rows.map((r,i)=>({k:i,kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':''),r[3]+' '+(B.customers[r[3]]||''),soldTo(r),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
+    LROWS=rows;data=rows.map((r,i)=>({k:i,kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':'')+(r[21]==='access'?' (Access)':''),r[3]+' '+(B.customers[r[3]]||''),soldTo(r),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
   else{cols=[['Product','t'],['Description','t'],['Category','t'],['Why unclassified / tag','t'],['Revenue','n'],['Lines','n'],['Revenue source tag','x']];
     const c={};rows.forEach(r=>{const p=P(r[4]);if(r[5]!=='unclassified'&&!p.tag&&!p.hint)return;const o=c[r[4]]||(c[r[4]]={t:0,n:0,why:r[6]});o.t+=r[7];o.n++});
     data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'tag',c:[k,p.d||'',p.c||'',(p.tag?'Tagged '+(SRC[SI[p.tag.v]]||{}).label+' by '+p.tag.by+', '+(p.tag.at||'').slice(0,10):(B.meta.reasons[o.why]||o.why))+(p.hint&&!p.tag?' · looks like design work':''),o.t,o.n,p.tag?p.tag.v:'']}})}
   if(tq)data=data.filter(d=>d.c.join(' ').toLowerCase().includes(tq));
   const s=SORT[TAB]||{i:cols.findIndex(c=>c[1]==='n'),d:-1};if(s.i>=0)data.sort((a,b)=>{const x=a.c[s.i],y=b.c[s.i];return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'en',{numeric:true}))*s.d});
-  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged'+untagSummary(rows):TAB==='ledger'?' · revenue by the product accounting code Sage X3 posts by: should tie to the sales accounts for the same period, apart from lines without a product':'');
+  CUR={cols,data};$('#tcount').textContent=`${data.length.toLocaleString()} row${data.length===1?'':'s'}`+(TAB==='untag'?' · products with no source, or that look like design work, or already tagged'+untagSummary(rows):TAB==='uksup'?' · UK suppliers on the lines in this period: tick the sub-con ones - every other UK supplier counts as UK bought-in':TAB==='ledger'?' · revenue by the product accounting code Sage X3 posts by: should tie to the sales accounts for the same period, apart from lines without a product':'');
   const fmt=(v,t)=>t==='n'?(Number.isInteger(v)?v.toLocaleString('en-GB'):(+v).toLocaleString('en-GB',{maximumFractionDigits:2})):t==='p'?pct(v):t==='d'?ukd(v):esc(v);
-  const money=i=>/Revenue|^In-house|^China|^Poland|^Sub-con|^Design|^Other|^Unclassified/.test(cols[i][0]);
+  const money=i=>/Revenue|^In-house|^China|^Poland|^Sub-con UK$|^UK bought|^Design|^Other|^Unclassified/.test(cols[i][0])&&cols[i][1]==='n';
   const opts=v=>`<select data-tagp aria-label="Revenue source tag"><option value="">Derived (no tag)</option>${SRC.filter(s=>s.id!=='unclassified').map(s=>`<option value="${s.id}" ${s.id===v?'selected':''}>${esc(s.label)}</option>`).join('')}</select>`;
   $('#tbl').innerHTML=`<thead><tr>${cols.map((c,i)=>`<th data-i="${i}" class="${c[1]==='n'||c[1]==='p'?'n':''}">${esc(c[0])}${s.i===i?(s.d<0?' ▾':' ▴'):''}</th>`).join('')}</tr></thead><tbody>${
     data.slice(0,2000).map(d=>`<tr class="${['s','cust','prod','line'].includes(d.kind)?'cl':''}" data-${d.kind}="${esc(d.k)}">${d.c.map((v,i)=>{const t=cols[i][1];
       if(t==='x')return `<td>${opts(v)}</td>`;
-      const sw=(i===0&&d.sw&&d.kind==='s')||(cols[i][0]==='Source'&&d.sw)?`<span class="sw" style="background:${COL[d.sw]};margin-right:6px"></span>`:'';
+      if(t==='m')return `<td><label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-mark="${esc(d.k)}" ${v?'checked':''}>sub-con</label></td>`;
+      const sw=(i===0&&d.sw&&d.kind==='s')||((cols[i][0]==='Source'||cols[i][0]==='Counts as')&&d.sw)?`<span class="sw" style="background:${COL[d.sw]};margin-right:6px"></span>`:'';
       return `<td class="${t==='n'||t==='p'?'n':''}">${sw}${t==='n'&&money(i)?gbp(v):fmt(v,t)}</td>`}).join('')}</tr>`).join('')}</tbody>`+
     (data.length>2000?`<caption class="muted" style="caption-side:bottom;padding:6px">First 2,000 of ${data.length.toLocaleString()} rows shown; ⬇ Excel has them all.</caption>`:'')}
 function how(){const m=B.meta;$('#howbody').innerHTML=`<ol>${(m.rules||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ol>
   ${(m.notes||[]).map(n=>`<div class="note">${esc(n)}</div>`).join('')}
-  <p class="muted">Read-only to Sage X3. The only thing this screen saves is a product's Revenue source tag (with who and when), kept by the portal until Sage X3 has a product statistical group for it. Data read: ${Object.entries(m.days||{}).map(([k,v])=>esc(k)+' '+(v?ukd(v):'not read')).join(' · ')}.</p>`}
+  <p class="muted">Read-only to Sage X3. The only things this screen saves are a product's Revenue source tag and which UK suppliers are sub-con (each with who and when), kept by the portal until Sage X3 has a product statistical group for it. Data read: ${Object.entries(m.days||{}).map(([k,v])=>esc(k)+' '+(v?ukd(v):'not read')).join(' · ')}.</p>`}
 
 // ---------------------------------------------------------------- events
 document.addEventListener('click',e=>{const t=e.target;
@@ -398,7 +411,10 @@ $('#cmp').value=store('revCmp')||'ly';$('#cmp').addEventListener('change',()=>{s
 $('#tq').addEventListener('input',()=>table(currentRows()));
 $('#fy').innerHTML=MON.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');$('#fy').value=store('revFy')||'1';
 $('#fy').onchange=()=>{store('revFy',$('#fy').value);render()};
-document.addEventListener('change',e=>{const s=e.target.closest('select[data-tagp]');if(!s)return;const prod=s.closest('tr').dataset.tag;
+document.addEventListener('change',e=>{const m=e.target.closest('input[data-mark]');if(m){
+  let by=store('sdiName')||'';if(!by){by=(prompt('Your name, so others can see who marked it:')||'').trim();if(!by){render();return}store('sdiName',by)}
+  api('/api/live-orders/revenue/tags',{method:'POST',body:JSON.stringify({product:'SUP:'+m.dataset.mark,source:m.checked?'ukcon':'',by})}).then(()=>load()).catch(err=>{alert('Not saved: '+err.message);render()});return}
+  const s=e.target.closest('select[data-tagp]');if(!s)return;const prod=s.closest('tr').dataset.tag;
   let by=store('sdiName')||'';if(!by){by=(prompt('Your name, so others can see who tagged it:')||'').trim();if(!by){render();return}store('sdiName',by)}
   api('/api/live-orders/revenue/tags',{method:'POST',body:JSON.stringify({product:prod,source:s.value,by})}).then(()=>load()).catch(err=>{alert('Not saved: '+err.message);render()})});
 // tooltip: one per mark, follows the pointer

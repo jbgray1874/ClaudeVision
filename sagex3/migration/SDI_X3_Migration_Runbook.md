@@ -49,10 +49,11 @@ open item is listed here until it's done; tick it off in the running log when it
 - **From then on:** Sage X3 portal changes reach the server only through the laptop's deploy. Before every `-Apply`, the laptop merges jbgray1874 `main-2026` and checks it's in. Never run the installer's `--apply` or `add_m2f_to_portal.py` on the server again; the passcode commands are still fine (they only write `.env`).
 
 **To build:**
-- **Regional Revenue, to finalise by Fri 11 Dec (James Ryan's answers, 7 Dec):**
-  1. A product with accounting code FG_OUTSRC isn't counted in-house because of its works order: it follows its PO (UK sub-con jobs often have works orders). Check on the Ledger check after the 05:30 read on 8 Dec.
-  2. Split UK bought-in from UK sub-con, by marking the sub-con suppliers: tagged on the screen, or from his list. Supplier names stay out of git.
-  3. 2026 from Access, for comparisons with last year: a read-only extract of 2026 invoice lines, classified by the same rules.
+- ~~**Regional Revenue, to finalise by Fri 11 Dec (James Ryan's answers, 7 Dec)**~~ **built 7 Dec, 10:50** (log): the FG_OUTSRC rule, UK bought-in / Sub-con UK by supplier marks (UK suppliers tab), and 2026 from Access. **Still to do:**
+  - PC pull and robocopy. No restart: the engine, page and guide are read from `C:\SDI_X3\repo`.
+  - Load 2026 from Access: run `regional_revenue_history.sql` (read-only), then `regional_revenue_history.py`, then copy `access_history.json` into the server's UAT exports folder. Re-run it in early January for December.
+  - James Ryan ticks the UK sub-con suppliers and tags the design products (he's a director: he gets the passcode and does it himself).
+  - After 05:30 on 8 Dec, check the FG_OUTSRC rule on real accounting codes (the Ledger check tab, and the note that counts the works orders set aside).
 - ~~SCRUM-379 (LO-13): Live Orders and prototype works orders.~~ **Built 6 Dec:** a works order whose part has no BOM or route of its own uses the works order's own components and operations. **To confirm:** one 3-row trial pull of `wo_operations` on We are SDI, to check the time units on real data.
   - First, read-only: `x3_api.py fields x3Manufacturing.workOrderOperationLine`, then `pull wo_operations --limit 3 --env uat`.
   - **6 Dec:** the first try said "No settings yet". The settings aren't under James's own Windows account. Set `$env:X3_API_CONFIG` from the portal `.env` first; the command is in the chat.
@@ -8604,3 +8605,39 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
     - **Part level:** the product's accounting code FG_OUTSRC (outsourced; sales account 600500, Marc's point) beats the works order, so the line follows its PO and supplier country.
     - **Supplier level:** his UK sub-con supplier list, or tags on the screen, marks the UK sub-con suppliers. That splits UK sub-con from UK bought-in.
     - The accounting codes are read from 05:30 on 8 Dec, so the rule can be checked on real codes then (the Ledger check tab).
+
+### 7 Dec, 10:50 – Regional Revenue: James Ryan's answers built (FG_OUTSRC, UK bought-in / Sub-con UK, 2026 from Access)
+
+James: "yes build all three. we give him all that he needs. He's a director." So James Ryan ticks the sub-con suppliers and tags design work himself.
+- **Engine** (`regional_revenue.py`):
+  1. **FG_OUTSRC beats the works order.** A product whose accounting code is FG_OUTSRC (outsourced, 600500) isn't counted in-house because a works order was made for the order. It follows the project PO or its latest PO; with neither, it's Unclassified "no PO", never guessed. The line's evidence says "WO … set aside: FG_OUTSRC", and a note counts the lines and £.
+  2. **UK bought-in.** A new source, `ukbought`, sits beside Sub-con UK.
+     - A UK supplier (or one with no country) is **UK bought-in** unless it's **marked sub-con**; then it's **Sub-con UK**.
+     - Marks are kept with the screen's tags as `SUP:<supplier code>` = `ukcon` (the existing tag route; Sage X3 product codes never contain a colon), so there's no portal or `.env` change.
+     - `meta.uk_suppliers` holds each UK supplier's revenue and mark. Until any supplier is marked, a note says all UK counts as bought-in.
+     - Each source has a fixed colour slot (`SLOT`): UK bought-in is slot 8, violet (`#6a4ce2` / `#9887ef`). The display order was re-validated in both modes: worst adjacent CVD ΔE 11.8 light / 10.1 dark, all checks pass.
+  3. **2026 from Access.**
+     - An optional `access_history.json` in the env's exports folder (in `SETS`, so the screen's cache sees it). Rows end `"access"`.
+     - **Same rules, from Access's evidence:** tag → a PO on its works order to a marked UK sub-con supplier (Sub-con UK, `po_wo_subcon`) → the order's own works order (in-house; not for FG_OUTSRC) → a PO for the product on this sales order (`po_so`) → made product (Sage X3 accounting code / category) → latest PO before the invoice (else first after).
+     - Codes are matched by the migration's product code rule; customers and suppliers by `XREF_SAGE_BPC` / `BPS`; the customer's Sage X3 country gives UK / export.
+     - Only lines dated before Sage X3's first invoice are used, so nothing is counted twice. On We are SDI that's Jan–Oct 2026; from go-live, all of 2026.
+- **Extract** (`regional_revenue_history.sql`, read-only), every field one an existing extract already reads:
+  - `UDEF_SALES_HISTORY_VIEW_V2`, filtered as the Daily Sales Invoiced tab;
+  - `ASC_WOR_TBL` (WOR_ORDER / ITEM_ONLY / SALORD);
+  - `POR_TBL` (POR_NUMBER / PART_ONLY / SUP_CODE / ORDER_DATE / SO_NO / COST_WO) plus `ASC_POR_TBL`;
+  - `PL_ACCOUNTS.SU_COUNTRY_CODE`; the XREFs.
+  - A CHECK grid counts the view's lines by Period year.
+  - **Converter:** `regional_revenue_history.py` (SSMS Results To File → `access_history.json`; uses the migration's `read_grids`). The output holds supplier names: PC / server only, never git.
+- **Page** (`regional_revenue_page.html`):
+  - the UK bought-in card;
+  - a **UK suppliers** tab: every UK supplier on the period's lines, with revenue, share, lines, products, "Counts as" and a **sub-con** tick box, which saves the mark (name asked once);
+  - "(Access)" on history lines and "from Access" in the line detail;
+  - line-detail sentences for the two new reasons;
+  - "Made vs bought in" includes UK bought-in.
+- **Tested on made-up data** (no Sage X3, no Access):
+  - No marks: everything as before except UK £1.19m moving from Sub-con UK to UK bought-in.
+  - Marking GBS01 moved £742k to Sub-con UK.
+  - FG_OUTSRC on two works-order products set both works orders aside, with the note.
+  - A made-up Access extract (300 lines): converter OK; 300 history rows classified (works order in-house 30, PO on works order to a marked sub-con supplier 5, the rest by POs); the screen's first date moved back a year, so "vs same period last year" lit up.
+  - Browser: the new card, UK suppliers tab, a tick saved (`SUP:GBS02` with name), the Access lines and detail; no page errors.
+- **Documents:** `Regional_Revenue_how_to` (new steps 10 "UK suppliers" with a picture, and 11 "2026 from Access"; rules updated) and `Regional_Revenue_for_the_Board` (James Ryan's answer under each question; assumptions and "where it stands" updated). HTML + PDF, plus `Regional_Revenue_Sage_X3_walkthrough.pdf` (24 pages).

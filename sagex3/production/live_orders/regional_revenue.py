@@ -25,6 +25,14 @@ Each invoice line gets ONE source, first rule that applies:
                 history, optional). CN = China, HK = China (ASSUMED - question to James Ryan), PL = Poland,
                 GB / blank = Sub-con UK, any other country = Other overseas
   6. unclassified  no product, no category, or a bought product with no supplier found - listed, never guessed
+7 Dec, James Ryan's answers (the 10 questions):
+  * UK split: a UK supplier MARKED sub-con on the screen = Sub-con UK; any other UK supplier = UK bought-in ("bought in
+    to be split from UK sub-con"). Marks are kept with the screen's tags, as "SUP:<supplier code>" = ukcon.
+  * "UK sub-contracted work often have works orders": a product whose accounting code is FG_OUTSRC (outsourced, sales
+    account 600500) is not counted in-house because of its works order (rule 2) - it follows its PO (rules 3 and 5).
+  * 2026 from Access, for comparisons with last year: access_history.json in the exports folder (made by
+    regional_revenue_history.py from the read-only regional_revenue_history.sql) - Access's invoiced lines classified by
+    the same rules, from Access's own works orders and purchase orders, for dates before Sage X3's first invoice.
 Revenue = the line's amount excluding tax, in GBP (the invoice header's company-currency total / its own-currency
 total, applied to the line); credit notes count negative. Migrated opening items (types MINV, MCRN, MREC, MJDT,
 MJCT) are not revenue and are left out. Both dates are kept (invoice date, accounting date): the page chooses.
@@ -47,15 +55,20 @@ from prototype_orders import day, exports_root, g, made_bought, newest, num, row
 
 SCHEMA = "sdi.regional_revenue/1"
 SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers", "wo_products",
-        "deliveries"]                              # 7 Dec: the ship-to country, for UK / export
+        "deliveries",                              # 7 Dec: the ship-to country, for UK / export
+        "access_history"]                          # 7 Dec (James Ryan): 2026 from Access, put there by hand, never pulled
 PULL_SETS = ["sales_invoices", "sales_invoice_lines", "suppliers", "customers", "po_lines",   # the page's "read fresh"
              "wo_products",                     # 6 Dec: the works order lines, for "made for this sales order"
              "deliveries"]                      # 7 Dec: the delivery's ship-to country, for UK / export
 # the board's sources, in this fixed order (the page colours them in the same order, never by rank)
 SOURCES = [("inhouse", "In-house manufactured"), ("china", "China"), ("poland", "Poland"), ("ukcon", "Sub-con UK"),
+           ("ukbought", "UK bought-in"),       # 7 Dec (James Ryan): "bought in to be split from UK sub-con"
            ("design", "Design work"), ("overseas", "Other overseas"), ("unclassified", "Unclassified")]
 SOURCE_IDS = {s for s, _ in SOURCES}
-COUNTRY = {"CN": "china", "HK": "china", "PL": "poland", "GB": "ukcon", "UK": "ukcon", "": "ukcon"}
+# each source's colour slot on the page: fixed per source, so adding UK bought-in (slot 8, violet) repaints nothing
+SLOT = {"inhouse": 1, "china": 2, "poland": 3, "ukcon": 4, "design": 5, "overseas": 6, "unclassified": 7, "ukbought": 8}
+COUNTRY = {"CN": "china", "HK": "china", "PL": "poland", "GB": "uk", "UK": "uk", "": "uk"}   # HK = China: James Ryan, 7 Dec
+SUP_MARK = "SUP:"                               # a supplier's mark in the tags: "SUP:<code>" = {"v": "ukcon", ...}
 # 7 Dec (James: "for the revenue view we should do UK / export split"): where we SOLD to, as opposed to where the
 # product came from. Sage X3 gives the delivery's ship-to country as a name (shipToCustomerCountryName) and the
 # customer's as a code (country { code }); these count as the UK, anything else named is export.
@@ -90,12 +103,20 @@ MIGRATION_TYPES = {"MINV", "MCRN", "MREC", "MJDT", "MJCT"}
 # words that suggest design work, for the Unclassified list's "looks like design" hint only - never classified by them
 DESIGN_HINT = re.compile(r"\bDESIGN|\bARTWORK\b|TECHNICAL DRAWING|\bVISUALS?\b|\bRENDER", re.I)
 REASONS = {"tag": "Revenue source tag", "wo": "Made in-house on a works order for this sales order",
+           "po_so": "Supplier on the purchase order for this sales order (Access)",
+           "po_wo_subcon": "Its works order has a purchase order with a UK sub-con supplier (Access)",
            "made_acc": "Made in-house (accounting code FG_MANUF)",
            "po_project": "Supplier on the purchase order for this project", "made": "Made in-house (category)",
            "po": "Supplier on the latest PO before the invoice", "po_after": "Supplier on the first PO after the invoice",
            "ref": "Supplier country from the purchase history file", "no_po": "Bought, but no purchase order found",
            "no_supplier": "The PO's supplier isn't in the supplier list",
            "no_product": "No product on the line", "no_category": "Product has no category in Sage X3"}
+
+
+def source_of(ctry, sup, subcon):
+    """The board's source for a supplier's country: UK split by the supplier's sub-con mark (James Ryan, 7 Dec)."""
+    s = COUNTRY.get(ctry, "overseas")
+    return ("ukcon" if sup in subcon else "ukbought") if s == "uk" else s
 
 
 def credit_ids(heads):
@@ -117,14 +138,133 @@ def read_ref(path):
     return out
 
 
+def _gbp(v):
+    return f"£{v:,.0f}"
+
+
+def access_history(path, x3_first, prod, tags, subcon, sup_name, cust_ctry, notes):
+    """2026 from Access (James Ryan, 7 Dec: "bring 2026 in from Access" - comparisons with last year from day one).
+    access_history.json, written by regional_revenue_history.py from the read-only regional_revenue_history.sql:
+    Access's invoiced lines (UDEF_SALES_HISTORY_VIEW_V2, as the Daily Sales report reads them), its works orders made
+    for a sales order (ASC_WOR_TBL), its purchase order lines (POR_TBL, with the sales order and works order they were
+    raised for) and each supplier's country (PL_ACCOUNTS), with Sage X3's customer and supplier codes (XREF_SAGE_BPC /
+    BPS). Each line gets its source by the same rules, from Access's own evidence:
+      tag -> a PO against its works order to a UK supplier marked sub-con (Sub-con UK) -> the order's own works order
+      (in-house; not for FG_OUTSRC) -> a PO for this product on this sales order -> made product (Sage X3's accounting
+      code / category) -> the latest PO for the product on or before the invoice date (else the first after).
+    Only lines dated before Sage X3's first invoice are used, so nothing is counted twice. Rows end "access"."""
+    if not path:
+        return None
+    try:
+        H = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        notes.append(f"2026 from Access: access_history.json couldn't be read ({e.__class__.__name__}) - not used.")
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "migration" / "rebuild"))
+    from common import product_code                       # the migration's code rule: Access code -> Sage X3 code
+    pc = lambda c: product_code(str(c or ""))
+    ctry = {str(k).strip().upper(): str(v or "").strip().upper() for k, v in (H.get("suppliers") or {}).items()}
+    names = {str(k).strip().upper(): str(v or "") for k, v in (H.get("supplier_names") or {}).items()}
+    wos = {}                                              # (sales order, product) -> works order
+    for w in H.get("wos") or []:
+        so, pu = str(w.get("so") or "").strip(), pc(w.get("part"))
+        if so and pu:
+            wos.setdefault((so, pu), str(w.get("wo") or "").strip())
+    on_wo, on_so, by_part = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
+    for x in H.get("pos") or []:
+        pu, sup = pc(x.get("part")), str(x.get("sup") or "").strip().upper()
+        d, po = str(x.get("date") or "")[:10], str(x.get("po") or "").strip()
+        if not sup:
+            continue
+        if x.get("wo"):
+            on_wo[str(x["wo"]).strip()].append((d, sup, po))
+        if pu and x.get("so"):
+            on_so[(str(x["so"]).strip(), pu)].append((d, sup, po))
+        if pu:
+            by_part[pu].append((d or "0000-00-00", sup, po))
+    for v in list(on_wo.values()) + list(on_so.values()) + list(by_part.values()):
+        v.sort()
+    rows, later, why_n = [], 0, collections.Counter()
+    for L in H.get("lines") or []:
+        idate = str(L.get("date") or "")[:10]
+        if not idate:
+            continue
+        if x3_first and idate >= x3_first:
+            later += 1
+            continue
+        gbp = round(num(L.get("net")), 2)
+        part, so, cc = str(L.get("part") or "").strip(), str(L.get("so") or "").strip(), str(L.get("cus") or "").strip()
+        pu = pc(part)
+        p = prod.get(pu)
+        t = (tags.get(pu) or {}).get("v", "")
+        src, why, sup, c, ev, ev_date = "unclassified", "no_product", "", "", "", ""
+        wo = wos.get((so, pu), "") if so and pu else ""
+        subpo = next((x for x in on_wo.get(wo, []) if x[1] in subcon), None) if wo else None
+        if t in SOURCE_IDS and t != "unclassified":
+            src, why = t, "tag"
+        elif not pu:
+            pass
+        elif subpo:                                       # a UK sub-con supplier worked on this job's works order
+            sup, c, ev, ev_date = subpo[1], ctry.get(subpo[1], "GB"), f"PO {subpo[2]} on WO {wo}", subpo[0]
+            src, why = "ukcon", "po_wo_subcon"
+        elif wo and not (p and p["acc"] == "FG_OUTSRC"):
+            src, why, ev = "inhouse", "wo", f"WO {wo}"
+        else:
+            hit = on_so.get((so, pu)) if so else None
+            if hit:
+                h = [x for x in hit if x[0] <= idate] or hit
+                sup, ev, ev_date, why = h[-1][1], f"PO {h[-1][2]}", h[-1][0], "po_so"
+            elif p and not p["cat"] and not (p["made"] or p["bought"]):
+                why = "no_category"
+            elif p and p["made"]:
+                src, why = "inhouse", "made_acc" if p["acc"] else "made"
+            elif not p and not by_part.get(pu):
+                why = "no_category"
+            else:
+                lst = by_part.get(pu, [])
+                before = [x for x in lst if x[0] <= idate]
+                h = before[-1] if before else (lst[0] if lst else None)
+                if h:
+                    sup, ev, ev_date, why = h[1], f"PO {h[2]}", h[0], "po" if before else "po_after"
+                else:
+                    why = "no_po"
+            if why in ("po_so", "po", "po_after"):
+                c = ctry.get(sup, "GB") or "GB"
+                src = source_of(c, sup, subcon)
+            if wo and p and p["acc"] == "FG_OUTSRC" and why != "tag":
+                ev = (ev + "; " if ev else "") + f"WO {wo} set aside: FG_OUTSRC"
+        why_n[why] += 1
+        dest = cust_ctry.get(cc, "")
+        dest_row = (("uk" if dest in UK_CODES else "export"), dest, "customer") if dest else ("uk", "", "none")
+        rows.append([idate, idate, str(L.get("ref") or ""), cc, pu or part, src, why, gbp, 0, so, "", sup, c,
+                     1 if gbp < 0 else 0, *dest_row, ev, ev_date if ev_date != "0000-00-00" else "", "", "", "access"])
+    used = [r for r in rows]
+    meta = dict(file=str(path), made=H.get("made", ""), year=H.get("year", ""), lines=len(used),
+                total=round(sum(r[7] for r in used), 2), first=min((r[0] for r in used), default=""),
+                last=max((r[0] for r in used), default=""), after_x3=later,
+                unclassified=round(sum(r[7] for r in used if r[5] == "unclassified"), 2))
+    yr = H.get("year") or "2026"
+    notes.append(f"{yr} from Access: {len(used):,} invoiced lines, {_gbp(meta['total'])}, {meta['first']} to "
+                 f"{meta['last']}" + (f"; {later:,} lines on or after Sage X3's first invoice ({x3_first}) left out, so "
+                                      "nothing counts twice" if later else "") + ".")
+    if meta["unclassified"]:
+        notes.append(f"{yr} from Access: {_gbp(meta['unclassified'])} unclassified - mostly products no longer in Sage "
+                     "X3 or never bought on a purchase order Access holds; tag them as for Sage X3's lines.")
+    return {"rows": rows, "meta": meta, "names": names, "countries": ctry}
+
+
 def build(root, env="uat", tags=None, ref_file=None):
     files = {n: newest(root, n) for n in SETS}
-    data = {n: rows_of(f) for n, f in files.items()}
+    data = {n: rows_of(f) for n, f in files.items() if n != "access_history"}
     tags = tags or {}
+    subcon = {k[len(SUP_MARK):].strip().upper() for k, v in tags.items()
+              if k.startswith(SUP_MARK) and (v or {}).get("v") == "ukcon"}
+    tags = {k: v for k, v in tags.items() if not k.startswith(SUP_MARK)}
     notes = []
     built = dt.datetime.now().isoformat(timespec="seconds")
-    meta = dict(env=env, built=built, days={n: (f.parent.name if f else None) for n, f in files.items()},
-                sources=[{"id": s, "label": l} for s, l in SOURCES], reasons=REASONS, notes=notes,
+    meta = dict(env=env, built=built, days={n: (f.parent.name if f else None) for n, f in files.items()
+                                            if n != "access_history" or f},
+                sources=[{"id": s, "label": l, "slot": SLOT[s]} for s, l in SOURCES], reasons=REASONS, notes=notes,
                 rules=["A Revenue source tag comes first (Finance's choice, e.g. design work).",
                        "Then the order's own evidence: a works order for the product on this sales order = in-house; "
                        "a purchase order for the product on this order's project = that supplier's country. So the "
@@ -133,11 +273,18 @@ def build(root, env="uat", tags=None, ref_file=None):
                        "bought (FG_OUTSRC 600500, RAWMAT 600400) = the country of the supplier on its latest purchase "
                        "order before the invoice. Without an accounting code, the category: FGML / PHANT made, FGSL / "
                        "RAWML bought. Else Unclassified, listed, never guessed.",
-                       "Hong Kong is counted as China (assumed - to confirm with James Ryan).",
+                       "UK: a supplier marked sub-con (UK suppliers tab) = Sub-con UK; any other UK supplier = UK "
+                       "bought-in (James Ryan, 7 Dec).",
+                       "A works order doesn't make an FG_OUTSRC (outsourced) product in-house: it follows its purchase "
+                       "order, as UK sub-con jobs often have works orders (James Ryan, 7 Dec).",
+                       "Hong Kong is counted as China (James Ryan, 7 Dec).",
                        "Raw materials sold on count by their supplier's country.",
                        "Design work = products tagged Design (no reliable marker in Sage X3 yet).",
                        "Revenue = invoice line excluding tax, in GBP; credit notes negative; migrated opening "
                        "items left out.",
+                       "2026 from Access (when loaded): Access's invoiced lines, as the Daily Sales report reads them, "
+                       "by the same rules from Access's works orders and purchase orders; only dates before Sage X3's "
+                       "first invoice, so nothing is counted twice.",
                        "UK or export (where we sold to, separate from where the product came from): the country the "
                        "line's delivery was shipped to; without a delivery, the customer's own country. United "
                        "Kingdom = UK, any other country = export."],
@@ -233,7 +380,7 @@ def build(root, env="uat", tags=None, ref_file=None):
         if code:
             return ("uk" if code in UK_CODES else "export"), code, "customer"
         return "uk", "", "none"
-    rows, skipped, unconverted = [], 0, 0
+    rows, skipped, unconverted, outsrc = [], 0, 0, []
     for r in data["sales_invoice_lines"]:
         inv = str(g(r, "salesInvoice.id", "salesInvoice"))
         h = heads.get(inv, {})
@@ -262,11 +409,12 @@ def build(root, env="uat", tags=None, ref_file=None):
         so = str(g(r, "salesOrder.id", "salesOrder") or "").strip()
         pj = str(g(r, "project.id", "project") or "").strip()
         pp = po_proj.get((pj, pu), []) if pj and pu else []
+        aside = wo_for.get((so, pu), "") if so and pu and p and p["acc"] == "FG_OUTSRC" and (so, pu) in wo_for else None
         if t in SOURCE_IDS and t != "unclassified":
             src, why = t, "tag"
         elif not pu:
             pass
-        elif so and (so, pu) in wo_for:                     # made for this very order
+        elif so and (so, pu) in wo_for and not (p and p["acc"] == "FG_OUTSRC"):     # made for this very order
             src, why = "inhouse", "wo"
             ev = f"WO {wo_for[(so, pu)]}".strip()
         elif pp:                                            # bought for this order's project
@@ -275,7 +423,7 @@ def build(root, env="uat", tags=None, ref_file=None):
             sup, ev, ev_date = hitp[1], f"PO {hitp[2]}".strip(), hitp[0]
             if sup in country:
                 ctry, why = country[sup], "po_project"
-                src = COUNTRY.get(ctry, "overseas")
+                src = source_of(ctry, sup, subcon)
             else:
                 why = "no_supplier"
         elif not p or not p["cat"] and not (p["made"] or p["bought"]):
@@ -299,13 +447,25 @@ def build(root, env="uat", tags=None, ref_file=None):
             else:
                 why = "no_po"
             if why in ("po", "po_after", "ref"):
-                src = COUNTRY.get(ctry, "overseas")        # a blank country on a supplier record is taken as GB
+                src = source_of(ctry, sup, subcon)           # a blank country on a supplier record is taken as GB
+        if aside is not None and why != "tag":           # James Ryan, 7 Dec: an outsourced product's works order
+            outsrc.append((pu, gbp))
+            ev = ((ev + "; ") if ev not in ("", "PO", "WO") else "") + f"WO {aside} set aside: FG_OUTSRC".replace("WO  ", "WO ")
         cc = str(g(r, "billToCustomer._id", "billToCustomer.code") or g(h, "billToCustomer._id", "soldToCustomer._id"))
         rows.append([idate, adate, inv, cc, part, src, why, round(gbp, 2), num(r.get("quantityInSalesUnitInvoiced")),
                      str(g(r, "salesOrder.id", "salesOrder") or ""), str(g(r, "project.id", "project") or ""), sup, ctry,
                      1 if inv in credits else 0, *sold_to(r, cc), ev if ev not in ("PO", "WO") else "",
                      ev_date if ev_date != "0000-00-00" else "", str(g(r, "lineNumber") or ""),
                      str(g(r, "salesOrderLineNumber") or "")])
+    if outsrc:
+        notes.append(f"{len(outsrc):,} line{'' if len(outsrc) == 1 else 's'} ({_gbp(sum(x[1] for x in outsrc))}) on "
+                     f"{len({x[0] for x in outsrc})} outsourced (FG_OUTSRC) product{'' if len({x[0] for x in outsrc}) == 1 else 's'} "
+                     "had a works order for the order: they follow the purchase order, not in-house (James Ryan, 7 Dec).")
+    x3_first = min((x[0] for x in rows if x[0]), default="")
+    hist = access_history(files.get("access_history"), x3_first, prod, tags, subcon, sup_name, cust_ctry, notes)
+    if hist is not None:
+        meta["history"] = hist["meta"]
+        rows.extend(hist["rows"])
     if skipped:
         notes.append(f"{skipped:,} line{'' if skipped == 1 else 's'} on migrated opening items (MINV / MCRN ...) left out: "
                      "they are balances, not sales.")
@@ -333,14 +493,28 @@ def build(root, env="uat", tags=None, ref_file=None):
         notes.append(f"{len(differs)} product{'' if len(differs) == 1 else 's'} sold in this data have an accounting "
                      f"code that disagrees with the category ({', '.join(differs[:3])}{' ...' if len(differs) > 3 else ''}): "
                      "the accounting code is used, as the ledger does. See the Ledger check tab.")
+    uk = collections.defaultdict(lambda: [0.0, 0])           # UK suppliers by revenue, for marking the sub-con ones
+    for x in rows:
+        if x[11] and COUNTRY.get(x[12], "overseas") == "uk":
+            uk[x[11]][0] += x[7]
+            uk[x[11]][1] += 1
+    meta["uk_suppliers"] = sorted(([s, sup_name.get(s, "") or (hist or {}).get("names", {}).get(s, ""), round(v[0], 2), v[1],
+                                    s in subcon] for s, v in uk.items()), key=lambda z: -z[2])
+    meta["subcon_marked"] = sorted(subcon)
+    if uk and not subcon:
+        notes.append(f"No UK supplier is marked sub-con yet, so all {len(uk)} UK suppliers' revenue counts as UK bought-in. "
+                     "Mark the sub-con ones on the UK suppliers tab (James Ryan, 7 Dec: \"bought in to be split from UK "
+                     "sub-con\").")
     meta.update(lines=len(rows), credits=sum(x[13] for x in rows),
                 first=min((x[0] for x in rows if x[0]), default=""), last=max((x[0] for x in rows if x[0]), default=""),
-                suppliers={s: [sup_name.get(s, ""), country.get(s, "")] for s in {x[11] for x in rows if x[11]}})
+                suppliers={s: [sup_name.get(s, "") or (hist or {}).get("names", {}).get(s, ""),
+                               country.get(s, "") or (hist or {}).get("countries", {}).get(s, "")]
+                           for s in {x[11] for x in rows if x[11]}})
     return {"schema": SCHEMA, "meta": meta, "customers": {c: cust.get(c, "") for c in {x[3] for x in rows}},
             "products": products,
             "cols": ["invoice_date", "accounting_date", "invoice", "customer", "product", "source", "why", "gbp", "qty",
                      "sales_order", "project", "supplier", "country", "credit", "sold_to", "sold_to_country",
-                     "sold_to_how", "evidence", "evidence_date", "invoice_line", "sales_order_line"],
+                     "sold_to_how", "evidence", "evidence_date", "invoice_line", "sales_order_line", "origin"],
             "rows": rows}
 
 
