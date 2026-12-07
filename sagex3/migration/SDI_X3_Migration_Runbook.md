@@ -18,10 +18,20 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 11:25)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 16:00)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
+
+**Where it stands, 7 Dec 16:00 (James: "what items are still outstanding and can we not work them out?")**
+- **We can work out ourselves (no one to wait for):**
+  - Selina's two deferred orders (10017141, 10017198): a standalone sales order file of each order's positive lines from the 2 Dec extract; the negative lines listed for credit notes.
+  - A sub-part's standard cost (asked of Marc): default to each sub-part's own estimate lines (materials + labour per sub-part); the parent keeps the estimate's unit cost. Tell Marc what we did instead of waiting.
+  - The Regional Revenue drill-down document: add the FG_OUTSRC and Access sub-con examples now; the Sage X3 sub-con case after the field check.
+  - Each screen's 📖 button to open its full guide (SCRUM-380 leftover).
+  - James Ryan's UK sub-con suppliers: suggest them from Access (suppliers on purchase orders raised against works orders) once the history SQL has run; he confirms the ticks.
+- **Needs a command from James (minutes each):** the field check for the sub-con gap (the 16:00 attempt printed nothing: set `$env:X3_API_CONFIG` and use the full Python path); the 2026 Access history (SSMS, converter, copy); the `wo_operations` 3-row trial (LO-13); `access_part_invoiced_check.sql`; deploy step 7 (screens and passcodes); after 05:30 on 8 Dec, the FG_OUTSRC check; passcodes in person; security (DB password, BrightHR secret, private repo).
+- **Waiting on others, with the default if no answer:** Acuity (import rights for the 146 and the stock load; FGML valuation - default STD; Ethan's grouping check - default reload with the consolidated set after a reset; Ellis Gee's user; drawing / revision fields; country of origin; import logs, aged reports, TB); James Ryan (sub-con ticks, FG_OUTSRC fit, design tags); Dave (DAVE6 cells; materials divided - default yes, as built); Rachael (5); Simon (1); Claire (6); Finance (22 negative order lines as credit notes; accounts with no Sage code).
 
 **Emails drafted, for James to send:**
 - **Dave (7 Dec, 10:15): Live Orders.** Press ↻ Regenerate on We are SDI to see the PO; a browser refresh only reloads the last board.
