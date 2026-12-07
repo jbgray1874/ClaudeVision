@@ -20,6 +20,7 @@ param(
   [string]$From = ""                         # the plain way: the grid saved from SSMS - skips step 1
 )
 $ErrorActionPreference = "Stop"
+$env:PYTHONIOENCODING = "utf-8"; try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}   # so £ shows as £
 $here = $PSScriptRoot
 $rpt = Join-Path $Work "regional_revenue_history.rpt"
 $json = Join-Path $Work "access_history.json"

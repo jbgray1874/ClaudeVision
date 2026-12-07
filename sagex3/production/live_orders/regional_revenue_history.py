@@ -38,6 +38,10 @@ def num(v):
         return 0.0
 
 
+_THIS = dt.date.today().year
+EXPECT = {_THIS: "C", _THIS - 1: "L"}       # the sales history view's [Period year]: Current / Last, relative to today
+
+
 def convert(path, years, flags=None):
     flags = dict(flags or {})
     if not Path(path).is_file():
@@ -66,8 +70,9 @@ def convert(path, years, flags=None):
             flag = flags[str(y)]
         elif not mine or not any(have):              # an older results file (no flag column): the dates decide
             flag = None
-        elif y == max(years) and "C" in have:          # the latest year: 'C', as the Daily Sales report
-            flag = "C"
+        elif EXPECT.get(y) in have:                     # 7 Dec, seen in SDILive: 'C' this year (as the Daily Sales
+            flag = EXPECT[y]                            # report), 'L' last year - 2025: 'L' 14,911 lines £37.48m,
+                                                        # 'C' 2 lines £0.00. Relative to today, so it holds in January
         elif len(have) == 1:
             flag = next(iter(have))
         else:
