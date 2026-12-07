@@ -46,14 +46,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "integration" / "x3
 from prototype_orders import day, exports_root, g, made_bought, newest, num, rows_of, yes  # noqa: E402
 
 SCHEMA = "sdi.regional_revenue/1"
-SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers", "wo_products"]
+SETS = ["sales_invoice_lines", "sales_invoices", "products", "po_lines", "suppliers", "customers", "wo_products",
+        "deliveries"]                              # 7 Dec: the ship-to country, for UK / export
 PULL_SETS = ["sales_invoices", "sales_invoice_lines", "suppliers", "customers", "po_lines",   # the page's "read fresh"
-             "wo_products"]                     # 6 Dec: the works order lines, for "made for this sales order"
+             "wo_products",                     # 6 Dec: the works order lines, for "made for this sales order"
+             "deliveries"]                      # 7 Dec: the delivery's ship-to country, for UK / export
 # the board's sources, in this fixed order (the page colours them in the same order, never by rank)
 SOURCES = [("inhouse", "In-house manufactured"), ("china", "China"), ("poland", "Poland"), ("ukcon", "Sub-con UK"),
            ("design", "Design work"), ("overseas", "Other overseas"), ("unclassified", "Unclassified")]
 SOURCE_IDS = {s for s, _ in SOURCES}
 COUNTRY = {"CN": "china", "HK": "china", "PL": "poland", "GB": "ukcon", "UK": "ukcon", "": "ukcon"}
+# 7 Dec (James: "for the revenue view we should do UK / export split"): where we SOLD to, as opposed to where the
+# product came from. Sage X3 gives the delivery's ship-to country as a name (shipToCustomerCountryName) and the
+# customer's as a code (country { code }); these count as the UK, anything else named is export.
+UK_NAMES = {"UNITED KINGDOM", "UK", "GB", "GREAT BRITAIN", "ENGLAND", "SCOTLAND", "WALES", "NORTHERN IRELAND",
+            "UNITED KINGDOM OF GREAT BRITAIN AND NORTHERN IRELAND"}
+UK_CODES = {"GB", "UK", "XI"}                       # XI: Northern Ireland, as some systems code it since 2021
+DESTS = [("uk", "UK"), ("export", "Export")]
+DEST_HOW = {"delivery": "the delivery's ship-to country", "customer": "the customer's country (no delivery on the line)",
+            "none": "no country on the delivery or the customer: counted as UK"}
 MIGRATION_TYPES = {"MINV", "MCRN", "MREC", "MJDT", "MJCT"}
 # words that suggest design work, for the Unclassified list's "looks like design" hint only - never classified by them
 DESIGN_HINT = re.compile(r"\bDESIGN|\bARTWORK\b|TECHNICAL DRAWING|\bVISUALS?\b|\bRENDER", re.I)
@@ -103,7 +114,11 @@ def build(root, env="uat", tags=None, ref_file=None):
                        "Raw materials sold on count by their supplier's country.",
                        "Design work = products tagged Design (no reliable marker in Sage X3 yet).",
                        "Revenue = invoice line excluding tax, in GBP; credit notes negative; migrated opening "
-                       "items left out."])
+                       "items left out.",
+                       "UK or export (where we sold to, separate from where the product came from): the country the "
+                       "line's delivery was shipped to; without a delivery, the customer's own country. United "
+                       "Kingdom = UK, any other country = export."],
+                dests=[{"id": d, "label": l} for d, l in DESTS], dest_how=DEST_HOW)
     if not files["sales_invoice_lines"]:
         notes.append("No sales invoice lines read from Sage X3 yet for this environment - press Read fresh from "
                      "Sage X3 (or Build on Daily Sales).")
@@ -165,6 +180,18 @@ def build(root, env="uat", tags=None, ref_file=None):
 
     heads = {str(g(h, "id")): h for h in data["sales_invoices"]}
     credits = credit_ids(data["sales_invoices"])
+    ship_to = {str(g(d, "id")).strip(): str(d.get("shipToCustomerCountryName") or "").strip() for d in data["deliveries"]}
+    cust_ctry = {str(g(r, "_id", "code")).strip(): str(g(r, "country.code") or "").strip().upper() for r in data["customers"]}
+
+    def sold_to(r, cc):
+        """(uk / export, the country, how): the delivery's ship-to country first, then the customer's own."""
+        name = ship_to.get(str(g(r, "salesDelivery.id", "salesDelivery") or "").strip(), "")
+        if name:
+            return ("uk" if re.sub(r"[^A-Z ]", "", name.upper()).strip() in UK_NAMES else "export"), name, "delivery"
+        code = cust_ctry.get(cc, "")
+        if code:
+            return ("uk" if code in UK_CODES else "export"), code, "customer"
+        return "uk", "", "none"
     rows, skipped, unconverted = [], 0, 0
     for r in data["sales_invoice_lines"]:
         inv = str(g(r, "salesInvoice.id", "salesInvoice"))
@@ -231,13 +258,20 @@ def build(root, env="uat", tags=None, ref_file=None):
         cc = str(g(r, "billToCustomer._id", "billToCustomer.code") or g(h, "billToCustomer._id", "soldToCustomer._id"))
         rows.append([idate, adate, inv, cc, part, src, why, round(gbp, 2), num(r.get("quantityInSalesUnitInvoiced")),
                      str(g(r, "salesOrder.id", "salesOrder") or ""), str(g(r, "project.id", "project") or ""), sup, ctry,
-                     1 if inv in credits else 0])
+                     1 if inv in credits else 0, *sold_to(r, cc)])
     if skipped:
         notes.append(f"{skipped:,} line{'' if skipped == 1 else 's'} on migrated opening items (MINV / MCRN ...) left out: "
                      "they are balances, not sales.")
     if unconverted:
         notes.append(f"{unconverted} foreign-currency lines had no GBP total on their invoice: shown at the currency "
                      "amount.")
+    if not files["deliveries"]:
+        notes.append("UK / export: deliveries not read yet, so each line uses its customer's own country - press Read "
+                     "fresh from Sage X3 for the ship-to country.")
+    nodest = sum(1 for x in rows if x[16] == "none")
+    if nodest:
+        notes.append(f"UK / export: {nodest:,} line{'' if nodest == 1 else 's'} had no country on the delivery or the "
+                     "customer, counted as UK.")
     used = {x[4].upper() for x in rows if x[4]}
     products = {}
     for pu in used:
@@ -252,7 +286,8 @@ def build(root, env="uat", tags=None, ref_file=None):
     return {"schema": SCHEMA, "meta": meta, "customers": {c: cust.get(c, "") for c in {x[3] for x in rows}},
             "products": products,
             "cols": ["invoice_date", "accounting_date", "invoice", "customer", "product", "source", "why", "gbp", "qty",
-                     "sales_order", "project", "supplier", "country", "credit"],
+                     "sales_order", "project", "supplier", "country", "credit", "sold_to", "sold_to_country",
+                     "sold_to_how"],
             "rows": rows}
 
 

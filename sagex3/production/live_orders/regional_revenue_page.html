@@ -62,6 +62,8 @@ select,input{font:inherit;color:var(--t);background:var(--card);border:1px solid
 .sc .top{display:flex;align-items:center;gap:7px;font-weight:700;font-size:12.5px}
 .sc .v{font-size:20px;font-weight:800;margin:4px 0 0}.sc .s{font-size:12px;color:var(--t2)}
 .sc .share{height:4px;border-radius:2px;background:var(--soft);margin:6px 0 4px;overflow:hidden}.sc .share i{display:block;height:100%;border-radius:2px}
+.sold .share{display:flex;gap:2px;height:6px;border-radius:3px;background:var(--soft);margin:6px 0 4px;overflow:hidden}.sold .share i{display:block;height:100%;flex:none}
+.sold .s{font-size:13px;color:var(--t2)}.sold a{color:inherit;text-decoration:none;white-space:nowrap}.sold a:hover{text-decoration:underline}.sold .sw{margin-right:5px}
 .grid2{display:grid;grid-template-columns:minmax(320px,1fr) 2fr;gap:16px}.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:1000px){.grid2,.grid2b{grid-template-columns:1fr}}
 h2{font-size:15px;margin:0 0 2px}.cap{color:var(--t2);font-size:12.5px;margin:0 0 10px}
@@ -115,6 +117,7 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
     <span id="custom" class="hide"><label>From <input type="date" id="from"></label> <label>to <input type="date" id="to"></label></span>
     <label>Year starts <select id="fy"></select></label>
     <label>Date <span class="seg" id="basis"><button data-b="0" class="on">Invoice</button><button data-b="1">Accounting</button></span></label>
+    <label>Sold to <span class="seg" id="dest"><button data-d="" class="on">All</button><button data-d="uk">UK</button><button data-d="export">Export</button></span></label>
     <label>Compare <select id="cmp"><option value="ly">same period last year</option><option value="prev">previous period</option></select></label>
     <input id="q" type="search" placeholder="Search customer or product…" style="min-width:200px;flex:1" aria-label="Search">
     <span class="chips" id="chips"></span>
@@ -157,7 +160,7 @@ const pct=v=>(v*100).toFixed(v>=.995||v<.0995?0:1)+'%';
 const ukd=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-let B=null,SRC=[],SI={},COL={},F={src:null,cust:null,prod:null},PRESET=store('revPreset')||'ytd',BASIS=+(store('revBasis')||0),TAB='sources',SORT={};
+let B=null,SRC=[],SI={},COL={},F={src:null,cust:null,prod:null},PRESET=store('revPreset')||'ytd',BASIS=+(store('revBasis')||0),TAB='sources',SORT={},DEST=store('revDest')||'';
 const PRESETS=[['mtd','Month to date'],['qtd','Quarter to date'],['ytd','Year to date'],['lm','Last month'],['lq','Last quarter'],['l12','Last 12 months'],['all','All'],['custom','Custom']];
 
 // ---------------------------------------------------------------- lock / load
@@ -195,7 +198,7 @@ function comparePeriod(a,b){if($('#cmp').value==='ly')return [D(a.getUTCFullYear
 function matchQ(r,q){if(!q)return true;const c=r[3],p=r[4];return (c+' '+(B.customers[c]||'')+' '+p+' '+((B.products[(p||'').toUpperCase()]||{}).d||'')).toLowerCase().includes(q)}
 function rowsIn(a,b,opts){const A=iso(a),Z=iso(b),q=$('#q').value.trim().toLowerCase();opts=opts||{};
   return B.rows.filter(r=>{const d=r[BASIS];if(!d||d<A||d>Z)return false;
-    if(F.src&&!opts.allSrc&&r[5]!==F.src)return false;if(F.cust&&r[3]!==F.cust)return false;if(F.prod&&r[4]!==F.prod)return false;return matchQ(r,q)})}
+    if(F.src&&!opts.allSrc&&r[5]!==F.src)return false;if(DEST&&!opts.allDest&&r[14]!==DEST)return false;if(F.cust&&r[3]!==F.cust)return false;if(F.prod&&r[4]!==F.prod)return false;return matchQ(r,q)})}
 function bySrc(rows){const o={};SRC.forEach(s=>o[s.id]=0);rows.forEach(r=>o[r[5]]=(o[r[5]]||0)+r[7]);return o}
 const sum=rows=>rows.reduce((t,r)=>t+r[7],0);
 
@@ -204,21 +207,26 @@ function render(){if(!B)return;
   $('#presets').innerHTML=PRESETS.map(([k,l])=>`<button data-p="${k}" class="${k===PRESET?'on':''}">${l}</button>`).join('');
   $('#custom').classList.toggle('hide',PRESET!=='custom');
   $('#basis').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.b===BASIS));
+  $('#dest').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.d===DEST));
   const [a,b]=period(),[ca,cb]=comparePeriod(a,b);
   const cur=rowsIn(a,b),curAll=rowsIn(a,b,{allSrc:true}),prev=rowsIn(ca,cb),prevAll=rowsIn(ca,cb,{allSrc:true});
   CMP_OK=!!B.meta.first&&iso(ca)>=B.meta.first;
-  chips();hero(cur,prev,a,b,ca,cb);cards(curAll,prevAll,b);mix(curAll);monthly(a,b);topCustomers(cur);topProducts(cur);table(cur);how()}
+  chips();hero(cur,prev,a,b,ca,cb,rowsIn(a,b,{allDest:true}));cards(curAll,prevAll,b);mix(curAll);monthly(a,b);topCustomers(cur);topProducts(cur);table(cur);how()}
 function chips(){const c=[];if(F.src)c.push(['src',`<span class="sw" style="background:${COL[F.src]}"></span>${esc(SRC[SI[F.src]].label)}`]);
   if(F.cust)c.push(['cust','Customer: '+esc(F.cust+' '+(B.customers[F.cust]||''))]);if(F.prod)c.push(['prod','Product: '+esc(F.prod)]);
   $('#chips').innerHTML=c.map(([k,h])=>`<span class="chip">${h}<button data-x="${k}" aria-label="Remove filter">✕</button></span>`).join('')}
 let CMP_OK=true;   // the comparison period lies wholly inside the data read (it won't for the first year after go-live)
 function delta(v,p){if(!CMP_OK)return '<span class="muted">no comparison yet</span>';if(!p)return '<span class="muted">nothing to compare</span>';const d=(v-p)/Math.abs(p);const up=d>=0;
   return `<span class="delta ${up?'up':'down'}">${up?'▲':'▼'} ${pct(Math.abs(d))}</span>`}
-function hero(cur,prev,a,b,ca,cb){const v=sum(cur),p=sum(prev),inv=new Set(cur.map(r=>r[2])).size,cu=new Set(cur.map(r=>r[3])).size;
+function hero(cur,prev,a,b,ca,cb,both){const v=sum(cur),p=sum(prev),inv=new Set(cur.map(r=>r[2])).size,cu=new Set(cur.map(r=>r[3])).size;
   const un=cur.filter(r=>r[5]==='unclassified'),unp=new Set(un.map(r=>r[4])).size;
-  $('#total').innerHTML=`<div class="k">Revenue ${F.src||F.cust||F.prod?'(filtered)':''}</div><div class="v">${gbp(v)}</div>
+  $('#total').innerHTML=`<div class="k">Revenue ${F.src||F.cust||F.prod?'(filtered)':''}${DEST?' · '+(DEST==='uk'?'UK':'export')+' only':''}</div><div class="v">${gbp(v)}</div>
    <div>${CMP_OK?`${delta(v,p)} <span class="muted">vs ${gbp(p)} (${ukd(iso(ca))} – ${ukd(iso(cb))})</span>`:`<span class="muted">No comparison yet: the Sage X3 data starts ${ukd(B.meta.first)}, after the comparison period (${ukd(iso(ca))} – ${ukd(iso(cb))}).</span>`}</div>
    <p class="muted" style="margin:10px 0 0">${ukd(iso(a))} – ${ukd(iso(b))} · ${inv.toLocaleString()} invoices · ${cu.toLocaleString()} customers · ${cur.length.toLocaleString()} lines</p>
+   ${(()=>{const t=sum(both),uk=sum(both.filter(r=>r[14]==='uk')),ex=t-uk;if(!both.length)return '';
+     return `<div class="sold"><div class="k" style="margin-top:14px">Sold to</div>
+      <div class="share"><i style="width:${t?Math.max(0,uk/t*100):0}%;background:var(--t)"></i><i style="width:${t?Math.max(0,ex/t*100):0}%;background:var(--t2)"></i></div>
+      <div class="s"><a href="#" data-d="uk"><span class="sw" style="background:var(--t)"></span>UK ${gbp(uk)} (${t?pct(uk/t):'–'})</a> · <a href="#" data-d="export"><span class="sw" style="background:var(--t2)"></span>Export ${gbp(ex)} (${t?pct(ex/t):'–'})</a></div></div>`})()}
    ${unp?`<p style="margin:8px 0 0"><a href="#" id="gotoun">${gbp(sum(un))} unclassified on ${unp} product${unp===1?'':'s'}: tag them</a></p>`:''}`;
   const g=$('#gotoun');if(g)g.onclick=e=>{e.preventDefault();TAB='untag';render();$('#tbl').scrollIntoView({behavior:'smooth'})}}
 function spark(vals,col){const W=150,H=30,mx=Math.max(...vals.map(Math.abs),1);const pts=vals.map((v,i)=>[i*(W/(vals.length-1||1)),H-3-(Math.max(v,0)/mx)*(H-6)]);
@@ -226,7 +234,7 @@ function spark(vals,col){const W=150,H=30,mx=Math.max(...vals.map(Math.abs),1);c
 function months(endD,n){const out=[];for(let i=n-1;i>=0;i--){const d=D(endD.getUTCFullYear(),endD.getUTCMonth()-i,1);out.push(iso(d).slice(0,7))}return out}
 function cards(cur,prev,b){const t=sum(cur),cs=bySrc(cur),ps=bySrc(prev),ms=months(b,12);
   const q=$('#q').value.trim().toLowerCase(),trend={};SRC.forEach(s=>trend[s.id]=ms.map(()=>0));
-  B.rows.forEach(r=>{const d=r[BASIS];if(!d)return;const k=ms.indexOf(d.slice(0,7));if(k<0||d>iso(b))return;if(F.cust&&r[3]!==F.cust)return;if(F.prod&&r[4]!==F.prod)return;if(!matchQ(r,q))return;trend[r[5]][k]+=r[7]});
+  B.rows.forEach(r=>{const d=r[BASIS];if(!d)return;const k=ms.indexOf(d.slice(0,7));if(k<0||d>iso(b))return;if(DEST&&r[14]!==DEST)return;if(F.cust&&r[3]!==F.cust)return;if(F.prod&&r[4]!==F.prod)return;if(!matchQ(r,q))return;trend[r[5]][k]+=r[7]});
   $('#cards').innerHTML=SRC.map(s=>{const v=cs[s.id]||0;return `<div class="sc ${F.src===s.id?'on':''}" data-s="${s.id}" title="Click to show only ${esc(s.label)}">
     <div class="top"><span class="sw" style="background:${COL[s.id]}"></span>${esc(s.label)}</div><div class="v">${gbpk(v)}</div>
     <div class="share"><i style="width:${t?Math.max(0,v/t*100):0}%;background:${COL[s.id]}"></i></div>
@@ -240,7 +248,7 @@ function legend(el,ids){$(el).innerHTML=(ids||SRC.map(s=>s.id)).map(id=>`<span d
 
 // donut: thin ring, 2px surface gaps between segments, centre total, a list beside it as the legend + direct labels
 function mix(rows){const v=bySrc(rows),t=Object.values(v).reduce((a,b)=>a+Math.max(b,0),0);
-  $('#mixcap').textContent='Share of revenue in the period'+(F.cust||F.prod?' (filtered)':'')+'. Click a source to drill in.';
+  $('#mixcap').textContent='Share of revenue in the period'+(F.cust||F.prod?' (filtered)':'')+(DEST?' · '+(DEST==='uk'?'UK':'export')+' only':'')+'. Click a source to drill in.';
   const R=78,r=54,cx=90,cy=90;let a0=-Math.PI/2,g='';
   SRC.forEach(s=>{const x=Math.max(v[s.id]||0,0);if(!x||!t)return;const a1=a0+x/t*2*Math.PI,gap=Math.min(.012,(a1-a0)/4);
     const p=(rr,a)=>[cx+rr*Math.cos(a),cy+rr*Math.sin(a)],large=(a1-a0-2*gap)>Math.PI?1:0,[x0,y0]=p(R,a0+gap),[x1,y1]=p(R,a1-gap),[x2,y2]=p(r,a1-gap),[x3,y3]=p(r,a0+gap);
@@ -253,7 +261,7 @@ function mix(rows){const v=bySrc(rows),t=Object.values(v).reduce((a,b)=>a+Math.m
 // stacked monthly columns: 13 months to the period end, 2px surface gap between segments, rounded top
 function monthly(a,b){const ms=months(b,13),A=iso(a).slice(0,7),Z=iso(b).slice(0,7),q=$('#q').value.trim().toLowerCase();
   const m={};ms.forEach(k=>{m[k]={};SRC.forEach(s=>m[k][s.id]=0)});
-  B.rows.forEach(r=>{const d=r[BASIS];if(!d||d>iso(b))return;const k=d.slice(0,7);if(!m[k])return;if(F.src&&r[5]!==F.src)return;if(F.cust&&r[3]!==F.cust)return;if(F.prod&&r[4]!==F.prod)return;if(!matchQ(r,q))return;m[k][r[5]]+=r[7]});
+  B.rows.forEach(r=>{const d=r[BASIS];if(!d||d>iso(b))return;const k=d.slice(0,7);if(!m[k])return;if(F.src&&r[5]!==F.src)return;if(DEST&&r[14]!==DEST)return;if(F.cust&&r[3]!==F.cust)return;if(F.prod&&r[4]!==F.prod)return;if(!matchQ(r,q))return;m[k][r[5]]+=r[7]});
   const tot=ms.map(k=>SRC.reduce((t,s)=>t+Math.max(m[k][s.id],0),0)),mx=Math.max(...tot,1),nice=niceMax(mx);
   const W=760,H=290,L=54,Rr=8,T=12,Bm=44,pw=W-L-Rr,ph=H-T-Bm,bw=pw/ms.length,cw=Math.min(38,bw*.62);
   let g='';for(let i=0;i<=4;i++){const y=T+ph-ph*i/4;g+=`<line x1="${L}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L-8}" y="${y+4}" text-anchor="end" style="font-variant-numeric:tabular-nums">${gbpk(nice*i/4)}</text>`}
@@ -290,6 +298,9 @@ function topProducts(rows){const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]
   const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>({k,kind:'prod',lab:k||'(no product)',sub:(B.products[(k||'').toUpperCase()]||{}).d||'',t:o.t,src:o.src,v:{}}));
   const used=new Set(items.map(i=>i.src));legend('#leg3',SRC.map(s=>s.id).filter(id=>used.has(id)));hbars('#topp',items,'Top products by revenue, coloured by source',false)}
 
+// UK / export for one line, with the country and where it came from (the delivery, or the customer's own country)
+function soldTo(r){if(!r[14])return '';const c=r[15]||'',how=r[16]==='customer'?' (customer)':r[16]==='none'?' (no country)':'';
+  return (r[14]==='uk'?'UK':'Export')+(r[14]==='export'&&c?' · '+c:'')+how}
 // ---------------------------------------------------------------- tables
 const TABS=[['sources','Sources'],['cust','Customers'],['prod','Products'],['lines','Invoice lines'],['untag','Unclassified & tags']];
 let CUR=null;
@@ -304,8 +315,8 @@ function table(rows){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-t="${k
   else if(TAB==='prod'){cols=[['Product','t'],['Description','t'],['Category','t'],['Source','t'],['How','t'],['Revenue','n'],['Share','p'],['Qty','n'],['Lines','n'],['Tag','t']];
     const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]={t:0,q:0,n:0,src:r[5],why:r[6]});o.t+=r[7];o.q+=r[8];o.n++});
     data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'prod',sw:o.src,c:[k,p.d||'',p.c||'',SRC[SI[o.src]].label,B.meta.reasons[o.why]||o.why,o.t,t?o.t/t:0,o.q,o.n,p.tag?(SRC[SI[p.tag.v]]||{}).label+' ('+p.tag.by+')':'']}})}
-  else if(TAB==='lines'){cols=[[BASIS?'Accounting date':'Invoice date','d'],['Invoice','t'],['Customer','t'],['Product','t'],['Source','t'],['How','t'],['Supplier','t'],['Country','t'],['Revenue','n']];
-    data=rows.map(r=>({k:r[2],kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':''),r[3]+' '+(B.customers[r[3]]||''),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
+  else if(TAB==='lines'){cols=[[BASIS?'Accounting date':'Invoice date','d'],['Invoice','t'],['Customer','t'],['Sold to','t'],['Product','t'],['Source','t'],['How','t'],['Supplier','t'],['Supplier country','t'],['Revenue','n']];
+    data=rows.map(r=>({k:r[2],kind:'line',sw:r[5],c:[r[BASIS],r[2]+(r[13]?' (credit)':''),r[3]+' '+(B.customers[r[3]]||''),soldTo(r),r[4],SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[11]?(r[11]+' '+((B.meta.suppliers||{})[r[11]]||[''])[0]):'',r[12],r[7]]}))}
   else{cols=[['Product','t'],['Description','t'],['Category','t'],['Why unclassified / tag','t'],['Revenue','n'],['Lines','n'],['Revenue source tag','x']];
     const c={};rows.forEach(r=>{const p=P(r[4]);if(r[5]!=='unclassified'&&!p.tag&&!p.hint)return;const o=c[r[4]]||(c[r[4]]={t:0,n:0,why:r[6]});o.t+=r[7];o.n++});
     data=Object.entries(c).map(([k,o])=>{const p=P(k);return {k,kind:'tag',c:[k,p.d||'',p.c||'',(p.tag?'Tagged '+(SRC[SI[p.tag.v]]||{}).label+' by '+p.tag.by+', '+(p.tag.at||'').slice(0,10):(B.meta.reasons[o.why]||o.why))+(p.hint&&!p.tag?' · looks like design work':''),o.t,o.n,p.tag?p.tag.v:'']}})}
@@ -329,6 +340,7 @@ function how(){const m=B.meta;$('#howbody').innerHTML=`<ol>${(m.rules||[]).map(r
 document.addEventListener('click',e=>{const t=e.target;
   const p=t.closest('[data-p]');if(p){PRESET=p.dataset.p;store('revPreset',PRESET);render();return}
   const bb=t.closest('#basis button');if(bb){BASIS=+bb.dataset.b;store('revBasis',BASIS);render();return}
+  const dd=t.closest('#dest button,a[data-d]');if(dd){e.preventDefault();DEST=dd.tagName==='A'&&DEST===dd.dataset.d?'':dd.dataset.d;store('revDest',DEST);render();return}
   const x=t.closest('[data-x]');if(x){F[x.dataset.x]=null;render();return}
   const tb=t.closest('[data-t]');if(tb){TAB=tb.dataset.t;render();return}
   const th=t.closest('th[data-i]');if(th){const i=+th.dataset.i,s=SORT[TAB];SORT[TAB]={i,d:s&&s.i===i?-s.d:-1};table(currentRows());return}

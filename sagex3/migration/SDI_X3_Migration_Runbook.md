@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 09:00)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 10:30)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -8381,3 +8381,32 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - New: Invoiced and Loaded by; made / bought from the category; PROT parts; a "which part is for you" table; Customer Services' two walk-throughs (a customer's orders, and an order from the customer's PO); a useful-searches table.
   - No column dragging on this screen (Live Orders only), so the guide doesn't mention it.
   - It answers **CSQ-46** (Selina, 13 Nov: "search for and view all the orders loaded under a particular PO"), now marked Answered in the tracker.
+
+### 7 Dec, 10:30 – Regional Revenue: UK / export split built; why the screen showed £0; James's Sage login
+
+- **Why the screen showed £0 (James's screenshot):** it was on **SDI Mig (test)**, which has no sales invoices: Acuity's reload of the transactions hasn't happened. Switch to We are SDI (UAT). If that's also £0, press ↻ Read fresh from Sage X3; it reports an error if Sage X3 can't be reached.
+- **James's Sage login (Sage ID, "We could not send the notification"):** that's the push to the Sage Verify app on his phone.
+  - Use "Enter verification code instead" with the 6-digit code in the Sage Verify app (it works without the push), or "Authenticate a different way".
+  - If neither works, Sage ID's multi-factor sign-in has to be reset by whoever administers SDI's Sage ID accounts (via Acuity or Sage).
+  - The portal doesn't use his login: it reads Sage X3 through its own connected application.
+- **UK / export split built** (James: "for the revenue view we should do UK / export split"):
+  - **The difference from the UK question (5):** the sources say where a product came from (the supplier side; question 5 was about splitting UK suppliers into sub-con and bought-in). UK / export says where it went (the customer side). They are two separate views of the same sale.
+  - **Engine (`regional_revenue.py`):**
+    - `deliveries` added to the data read and to Read fresh.
+    - Each line gets sold-to, its country and how it was decided, as three new fields at the end of each row: first the country of the line's delivery (`salesDelivery { id }` to `shipToCustomerCountryName`); else the customer's `country { code }`; else counted as UK, with a note.
+    - All field names come from the field list confirmed on We are SDI.
+    - A new rule is shown on the screen.
+  - **Page (`regional_revenue_page.html`):**
+    - **Sold to** (All / UK / Export) in the filter bar; everything follows it.
+    - A UK / export bar under the total, with values and shares; click either part to filter.
+    - A **Sold to** column next to Customer on Invoice lines ("(customer)" when it came from the customer's country). The old Country column is now "Supplier country".
+  - **Tested on made-up data:**
+    - 924 lines placed by their delivery, 123 by the customer's own country;
+    - 83% UK and 17% export;
+    - Export only gives £1.31m, and the cards and charts follow.
+    - The engine compiles on Python 3.10, and the page script parses.
+  - **Documents:**
+    - The how-to has a new step 6, "UK or export", with two pictures. The Board write-up's question 10 now says built, and so does the row on Acuity's shipping-destination advice. The combined walkthrough is 20 pages.
+    - All Regional Revenue pictures retaken. A test customer named after a real retailer is renamed "Sports Retail Demo" in the test data, so it no longer appears in the pictures.
+  - **To the server:** PC pull and robocopy (engine and page; no laptop deploy needed), then Read fresh on We are SDI.
+- **Laptop check:** `git fetch` failed with "not a git repository" because it was run in `C:\Users\james.gray`. Run it in `C:\ClaudeVision` on the laptop.

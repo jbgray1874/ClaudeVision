@@ -5,7 +5,7 @@
   Regional_Revenue_for_the_Board.html   the write-up for James Ryan and the board: the question, how each pound is
                                         given a source, what the board sees, the assumptions made and the questions
 
-    python make_regional_revenue_docs.py <folder with 0_lock.png .. 10_how.png, dark_overview.png> <out folder>
+    python make_regional_revenue_docs.py <folder with 0_lock.png .. 12_export.png, dark_overview.png> <out folder>
 
 The screenshots are taken on a test copy with made-up customers, products and values - no real data. They are
 embedded as JPEG (quality 86) to keep each file small enough to email.
@@ -114,6 +114,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <li><b>One number at the top</b> - revenue for the period - then <b>one card per source</b> with its share, its change on last year and a 12-month trend line.</li>
 <li><b>Charts</b>: the revenue mix (ring), revenue by month (stacked columns), top customers and top products.</li>
 <li><b>Click anything to drill in</b>: a source, a slice, a column, a customer or a product. Everything on the screen follows.</li>
+<li><b>UK or export</b> (7 December): where we sold to, beside where the product came from. <b>Sold to</b> shows all, the UK only or export only.</li>
 <li><b>Tables</b> by source, customer, product and invoice line; <b>⬇ Excel (CSV)</b> downloads the table you're looking at.</li>
 <li><b>Unclassified &amp; tags</b>: the products the screen can't place, and where Finance tags design work.</li>
 <li><b>📖 User guide</b> (this page) and <b>🏗 Architecture</b> (how it's built and what it reads from Sage X3) are on the screen.</li></ul></section>
@@ -129,15 +130,17 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <ul><li><b>Month to date</b>, <b>Quarter to date</b>, <b>Year to date</b>, <b>Last month</b>, <b>Last quarter</b>, <b>Last 12 months</b>, <b>All</b> - or <b>Custom</b> for any from / to dates.</li>
 <li><b>Year starts</b>: the month the financial year starts (quarters and year to date follow it).</li>
 <li><b>Date</b>: <b>Invoice</b> date or <b>Accounting</b> (posting) date.</li>
+<li><b>Sold to</b>: <b>All</b>, <b>UK</b> or <b>Export</b> (step 6).</li>
 <li><b>Compare</b>: with the <b>same period last year</b>, or the <b>previous period</b> of the same length.</li>
 <li><b>Search</b> narrows everything to a customer or product as you type.</li></ul>
 <p class="muted">Your choices are remembered on your PC.</p>
-{fig("2_bar.png", "The period, year start, date and comparison - one row above everything else.", "The filter bar")}</section>
+{fig("2_bar.png", "The period, year start, date, sold to and comparison - one row above everything else.", "The filter bar")}</section>
 
 <section class="card"><h2><span class="n">3</span>Read the headline</h2>
 <ul><li><b>Revenue</b> for the period, with the change on the comparison period. Until Sage X3 has a year of history it says <i>No comparison yet</i> rather than show a misleading change.</li>
 <li><b>One card per source</b>: revenue, share of the total (the bar), the change, and the last 12 months as a trend line.</li>
 <li><b>Made vs bought in</b>: in-house against everything bought in from every region.</li>
+<li><b>Sold to</b>, under the total: how much went to UK customers and how much was exported.</li>
 <li>A link under the total takes you straight to anything <b>unclassified</b>.</li></ul>
 {fig("1_overview.png", "Year to date: the total, the seven sources and the made / bought split.", "The headline and source cards")}</section>
 
@@ -151,18 +154,27 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p>Click a <b>source card</b>, a <b>slice</b> of the ring, a <b>column segment</b>, a <b>customer</b> or a <b>product</b>. The whole screen - total, charts and tables - shows just that. The drill shows as a chip next to the search box; press <b>✕</b> on it to go back. Drills combine (e.g. China, then a customer).</p>
 {fig("5_drill.png", "China clicked: the total and the charts show China only; the chip at the top right undoes it.", "A drill into China")}</section>
 
-<section class="card"><h2><span class="n">6</span>Top customers and products</h2>
+<section class="card"><h2><span class="n">6</span>UK or export: where we sold to</h2>
+<p>The sources say where a product <b>came from</b>. <b>Sold to</b> says where it <b>went</b>: a China-made product shipped to a customer in France counts as China <i>and</i> export. The two are separate views of the same sales.</p>
+<ul><li><b>How each line is placed:</b> the country its <b>delivery</b> was shipped to, in Sage X3. A line with no delivery (a charge, say) uses the <b>customer's own country</b>. The United Kingdom is UK; any other country is export.</li>
+<li><b>Under the total:</b> UK and export, each with its value and share. Click either to show only that.</li>
+<li><b>Sold to</b> in the filter bar does the same: <b>All</b>, <b>UK</b> or <b>Export</b>. The total, the source cards, the charts and the tables all follow, so you can see, for example, what share of our exports is made in-house.</li>
+<li>The <b>Invoice lines</b> table shows each line's Sold to and country; "(customer)" means it came from the customer's own country.</li></ul>
+{fig("11_soldto.png", "Under the total: 83% to UK customers, 17% exported. Click either part to show only that.", "UK and export under the total", 1000).replace("<figure>", '<figure style="max-width:440px">', 1)}
+{fig("12_export.png", "Export only: the total, the source cards and the charts show what we shipped abroad, and where it came from.", "Export only")}</section>
+
+<section class="card"><h2><span class="n">7</span>Top customers and products</h2>
 <p>The ten largest customers, each split by source, and the ten largest products, coloured by their source. Click one to drill in.</p>
 {fig("6_top.png", "Who buys what, and where it comes from.", "Top customers and top products")}</section>
 
-<section class="card"><h2><span class="n">7</span>The tables</h2>
-<ul><li><b>Sources</b>, <b>Customers</b> (revenue by source per customer), <b>Products</b> (with category and source) and <b>Invoice lines</b> (every line: dates, invoice, customer, product, source and why, value, sales order, project, supplier and country).</li>
+<section class="card"><h2><span class="n">8</span>The tables</h2>
+<ul><li><b>Sources</b>, <b>Customers</b> (revenue by source per customer), <b>Products</b> (with category and source) and <b>Invoice lines</b> (every line: dates, invoice, customer, sold to, product, source and why, value, sales order, project, supplier and the supplier's country).</li>
 <li>Click a heading to sort; type in <b>Filter this table</b> to narrow it; click a row to drill in.</li>
 <li><b>⬇ Excel (CSV)</b> downloads the table you're looking at, as shown.</li></ul>
 {fig("7_customers.png", "Customers: revenue by source for each.", "The Customers table")}
-{fig("8_lines.png", "Invoice lines: every line, with the reason for its source.", "The Invoice lines table")}</section>
+{fig("8_lines.png", "Invoice lines: every line, with where it was sold to and the reason for its source.", "The Invoice lines table")}</section>
 
-<section class="card"><h2><span class="n">8</span>Unclassified and tags (Finance)</h2>
+<section class="card"><h2><span class="n">9</span>Unclassified and tags (Finance)</h2>
 <p>This tab lists the products the screen can't place (with the reason), the products that look like design work, and every product already tagged.</p>
 <ol><li>Choose the product's source in <b>Revenue source tag</b>. The first time, it asks your name.</li>
 <li>The screen re-works at once. The tag applies to every sale of that product, past and future, and shows who set it and when.</li>
@@ -170,8 +182,8 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p class="muted">Tags are the only thing this screen saves. They're kept by the portal, with a log of every change, until Sage X3 has a product field for them (to agree with Acuity).</p>
 {fig("9_untag.png", "Two products tagged Design work, two still unclassified with their reasons.", "Unclassified and tags")}</section>
 
-<section class="card"><h2><span class="n">9</span>Get fresh data</h2>
-<p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, suppliers, customers, purchase orders and works orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
+<section class="card"><h2><span class="n">10</span>Get fresh data</h2>
+<p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, deliveries, suppliers, customers, purchase orders and works orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
 
 <section class="card"><h2>How the source of each sale is worked out</h2>
 {RULES}
@@ -204,8 +216,8 @@ Q = [("Hong Kong", "Do we count suppliers in <b>Hong Kong as China</b>?", "Yes -
      ("History", "Sage X3 starts on 4 January, so 'same period last year' is blank until 2028. Do you want <b>2026 brought in from Access</b>, worked out the same way, so the board has comparisons from day one?",
       "Worth doing - we can build it from Access's invoices and purchase orders (read-only)."),
      ("Who sees it", "The screen now has its <b>own passcode</b> (not Finance's Daily Sales one). <b>Who should have it</b>: the whole board, or named directors only?", "The board and Finance; James Gray gives it out in person, and it can be changed at any time.")]
-Q.append(("UK and export", "Acuity mentioned the <b>shipping destination</b>. It doesn't change where a product came from, but do you also want revenue split by <b>UK and export</b> (where we sold to)?",
-          "Worth adding as a second view if the board wants it - Sage X3's deliveries already hold the destination country."))
+Q.append(("UK and export", "Acuity mentioned the <b>shipping destination</b>. It doesn't change where a product came from, so it's a separate view: revenue split by <b>UK and export</b> (where we sold to). Is it what you'd want?",
+          "Built (7 December): <b>Sold to</b> - All, UK or Export - from the country each delivery was shipped to (the customer's own country where a line has no delivery). Everything on the screen follows it."))
 QROWS = "".join(f'<div class="q"><span class="k">{i}</span><div><b>{html.escape(t)}</b><br>{q}<br><span class="muted">Our suggestion: {s}</span></div></div>'
                 for i, (t, q, s) in enumerate(Q, 1))
 
@@ -220,7 +232,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 @media (max-width:760px){{.flow{{grid-template-columns:1fr}}}}
 .q{{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}}
 .q .k{{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:var(--y);color:#1d1e1d;font-weight:800;font-size:13px}}
-.keys{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
+.keys{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 .keys div{{border:1px solid var(--line);border-radius:10px;padding:10px 12px}}.keys b{{display:block}}
 @media (max-width:760px){{.keys{{grid-template-columns:1fr}}}}
 </style></head><body>
@@ -238,6 +250,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <div class="keys" style="margin-top:12px">
 <div><b>Any period, one click</b>Month, quarter or year to date, last month or quarter, last 12 months, or any dates - against the same period last year.</div>
 <div><b>Drill into anything</b>Click a source, a month, a customer or a product: every chart and table follows.</div>
+<div><b>UK or export</b>Where we sold to, beside where it came from: all, UK only or export only, from each delivery's ship-to country.</div>
 <div><b>Down to the invoice line</b>Every pound traces to an invoice line, with the reason for its source - and exports to Excel.</div></div></section>
 
 <section class="card"><h2>How each pound gets its source</h2>
@@ -258,7 +271,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <tr><td>The <b>same product</b> can be sold into more than one scenario</td><td>Handled: the source is decided for <b>each invoice line</b>, not fixed on the product. A product we usually buy from China but made for one job counts as in-house on that job.</td></tr>
 <tr><td>An indicator on the <b>customer</b></td><td>Not needed: the customer says who bought it, not where it was made or sourced.</td></tr>
 <tr><td>An attribute of the transaction: the <b>project</b></td><td>Used: a purchase order on the order's own project is that order's purchase, so its supplier's country is the source. The order's own <b>works order</b> is used the same way, for in-house.</td></tr>
-<tr><td>An attribute of the transaction: the <b>shipping destination</b></td><td>Says where we sold to, not where it came from, so it isn't used for the source. It could add a UK / export split if the board wants one (question 10).</td></tr>
+<tr><td>An attribute of the transaction: the <b>shipping destination</b></td><td>Says where we sold to, not where it came from, so it isn't used for the source. It's now the screen's <b>UK / export</b> view (Sold to, built 7 December; question 10).</td></tr>
 <tr><td>Anything Sage X3 can't tell</td><td><b>Design work</b> only: Finance tag design products on the screen, with who and when.</td></tr></table></div>
 <p class="muted" style="margin:8px 0 0">So nothing has to change in Sage X3: no new fields, no development and no extra keying at order entry. The rules are SDI's own and can be changed in a day if the board wants them different.</p></section>
 
