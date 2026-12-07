@@ -111,6 +111,45 @@ def main(argv=None):
             print(f"   WO {w} op {o.get('operationNumber')} | subcontract {o.get('subcontract')} | supplier "
                   f"{o.get('businessPartner.code')} | PO {o.get('purchaseOrder') or '-'} | sales order {so or '-'}"
                   + (" (invoiced)" if so in invoiced_so else ""))
+
+    # 7 Dec: 2026 from Access - Access records the works order a PO was costed to (POR_COST_WO), so this is where real
+    # works orders, and sub-con work on them, show before go-live; and the UK suppliers on those POs are the likely
+    # sub-con suppliers for James Ryan to tick (open item: "suggest them from Access")
+    acc = [r for r in rows if len(r) > C.get("origin", 99) and r[C["origin"]] == "access"]
+    hf = newest(root, "access_history")
+    print("\n8. 2026 from Access: " + (f"{len(acc):,} lines on the screen, £{sum(r[C['gbp']] for r in acc):,.2f} (from {hf})"
+                                       if hf else "not loaded yet - no access_history.json in the exports folder"))
+    if hf:
+        n, v = collections.Counter(), collections.defaultdict(float)
+        for r in acc:
+            n[r[C["why"]]] += 1
+            v[r[C["why"]]] += r[C["gbp"]]
+        for k in ("wo", "po_wo_subcon", "po_so"):
+            print(f"   {rr.REASONS.get(k, k)}: {n[k]:,} lines, £{v[k]:,.2f}")
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "migration" / "rebuild"))
+        from common import product_code                    # the same code rule the screen uses for Access parts
+        h = json.loads(hf.read_text(encoding="utf-8-sig"))
+        ctry = {str(k).upper(): str(c or "GB").upper() for k, c in (h.get("suppliers") or {}).items()}
+        names = {str(k).upper(): s for k, s in (h.get("supplier_names") or {}).items()}
+        wo_of = {}
+        for w in h.get("wos") or []:
+            wo_of.setdefault((str(w.get("so") or "").strip(), product_code(str(w.get("part") or ""))), str(w.get("wo") or "").strip())
+        on_wo = collections.defaultdict(set)
+        for p in h.get("pos") or []:
+            if str(p.get("wo") or "").strip() and str(p.get("sup") or "").strip():
+                on_wo[str(p["wo"]).strip()].add(str(p["sup"]).strip().upper())
+        tot = collections.defaultdict(lambda: [0.0, set()])
+        for L in h.get("lines") or []:
+            w = wo_of.get((str(L.get("so") or "").strip(), product_code(str(L.get("part") or ""))))
+            for s in on_wo.get(w, ()):
+                if ctry.get(s, "GB") == "GB":
+                    tot[s][0] += float(L.get("net") or 0)
+                    tot[s][1].add(w)
+        print(f"   UK suppliers on purchase orders costed to the 2026 works orders that were invoiced ({len(tot)}) - "
+              "likely sub-con, for James Ryan to tick on the UK suppliers tab:")
+        for s, (val, ws) in sorted(tot.items(), key=lambda x: -x[1][0])[:30]:
+            print(f"     {s} {names.get(s, '')} | {len(ws):,} works orders | £{val:,.2f} of 2026 sales"
+                  + (" (ticked)" if s in marked else ""))
     return 0
 
 
