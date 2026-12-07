@@ -213,6 +213,37 @@ def stock_on_s_copies(path, sheet, first, s_map, is_phant):
     return len(moved), round(sum(float(m[4] or 0) * float(m[5] or 0) for m in moved), 2)
 
 
+ORDER_S_COLS = {"YA004POH": (7, None), "YA004SOHPJ": (16, None), "YA004MFG": (2, 7)}   # product col, routing col
+
+
+def orders_on_s_copies(path, sheet, first, stem, s_map, is_phant, new_s, known):
+    """7 Dec (--load-all, James: "we can't hold ANYTHING back"): a PHANT part's order lines and works orders go on its
+    S code, as its stock does. A PHANT with no S copy yet (made, not stocked / bought / sold - e.g. only on a works
+    order) gets one here by the same rule, code + S (Marc, 7 Dec: "a NEW product code ... suffix of your choice"),
+    recorded in new_s for the master data. Returns the rows moved."""
+    pcol, rcol = ORDER_S_COLS[stem]
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    moved = 0
+    for row in ws.iter_rows(min_row=first):
+        p = str(row[pcol].value or "").strip()
+        if row[0].value is None or not p or not is_phant(p):
+            continue
+        s = s_map.get(p) or new_s.get(p)
+        if not s:
+            s = p + "S"
+            if len(s) > 20 or s in known:
+                raise SystemExit(f"{p}: its S code {s} is too long or already a product - pick its code by hand")
+            new_s[p] = s
+        row[pcol].value = s
+        if rcol is not None and str(row[rcol].value or "").strip() == p:
+            row[rcol].value = s
+        moved += 1
+    if moved:
+        wb.save(path)
+    return moved
+
+
 def x3_check(path, sheet, first, lists, label, hold_phant, keep_all=False):
     """Hold back, in place, every row the target X3 can't take for want of master data, and renumber what's left of each
     order from 1000 (orders start at line 1000 - populate_guides.py). Returns {reason: (rows, GBP)}.
@@ -242,6 +273,8 @@ def x3_check(path, sheet, first, lists, label, hold_phant, keep_all=False):
             keep.append(r)
             order.append(n)
             held.append(r + [why])
+            c, v = got.get(why, (0, 0.0))
+            got[why] = (c + 1, v)
         elif why:
             held.append(r + [why])
             c, v = got.get(why, (0, 0.0))
@@ -489,6 +522,11 @@ def main():
                     help="hold no opening stock back (James, 7 Dec): PHANT lots go on their S copies (<run>/out/"
                          "phant_s_codes.csv) and lots whose product the target doesn't hold yet stay in the file, listed "
                          "on 'Load first' - the products to load before the stock")
+    ap.add_argument("--load-all", action="store_true",
+                    help="hold nothing back for want of master data (James, 7 Dec): --stock-all for the stock, and PHANT "
+                         "parts' order lines and works orders on their S codes (new S codes where needed, in "
+                         "out/phant_s_codes_new.csv); every line whose product the target doesn't hold stays in, listed "
+                         "on 'Load first'. top_up.py --consolidated then builds the master data to load before")
     ap.add_argument("--hold-phant", action="store_true",
                     help="hold back lines on PHANT products (off: James, 5 Nov - Ethan's fixes only)")
     ap.add_argument("--x3-lists", default="", help="the target X3's own products / customers / suppliers (.json or .csv "
@@ -540,6 +578,14 @@ def main():
                         r[0] = "MCRN" if r[0] == "MINV" else "MINV"
                         swapped += 1
             summary.append(f"Credit notes re-typed (--fix-credit-notes, extract made with the pre-3 Dec views): {swapped}")
+        # 7 Dec: the extract's SELECT had no ORDER BY, so an Access order's lines came back scattered (1,008 sales
+        # orders in 3,004 runs, 262 purchase orders in 591) and the build's "line 1000 starts an order" put lines
+        # under the wrong order - in the 3 Dec files too. Sort by the Access order number (the first REF_ column,
+        # just after the template's columns) and line here, while it's still on the row.
+        for k, ln in (("SOH", 13), ("POH", 6)):
+            n = dict(GRIDS)[k]
+            if g[k] and len(g[k][0]) > n:
+                g[k].sort(key=lambda r: (r[n].strip(), float(r[ln] or 0)))
         blocks = [["X\t0"]] * 6 + [["\t".join(r[:n]) for r in g[k]] for k, n in GRIDS]
         n_accounts = {r[0]: r[1] for r in g["CHECK"]}
         if n_accounts.get("new customer accounts in the cross-reference") == "0":
@@ -626,6 +672,7 @@ def main():
     cats = ({r[1]: r[0] for r in data_rows(run / "out" / "ZSDIITM_products_MAPPED.xlsx", "Data with Headings", 4)}
             if a.hold_phant and "products" not in lists else {})
     applied, checked = [], []
+    s_all, new_s = None, {}
     if a.without_stock:
         summary.append("\n**YA004SMR (opening stock) NOT BUILT: Marc's X3 location list isn't in this run, so the bins can't be "
                        "mapped. Re-run with the list in <run>/ref for the stock file. The other five files are complete.**\n")
@@ -635,7 +682,19 @@ def main():
         src = work / rel
         dst = out / src.name
         shutil.copy(src, dst)
-        stock_all = a.stock_all and "YA004SMR" in rel
+        stock_all = (a.stock_all or a.load_all) and "YA004SMR" in rel
+        order_stem = next((k for k in ORDER_S_COLS if k in rel), None) if a.load_all else None
+        if order_stem:
+            if s_all is None:
+                s_file = run / "out" / "phant_s_codes.csv"
+                s_all = ({r["PHANT product"]: r["S copy"] for r in csv.DictReader(open(s_file, encoding="utf-8-sig"))}
+                         if s_file.exists() else {})
+            tp = lists.get("products") if lists else None
+            cat_of = (lambda c: tp.get(c)) if isinstance(tp, dict) else (lambda c: cats.get(c) or prod_cats(run).get(c))
+            known = set(prod_cats(run)) | (set(tp) if isinstance(tp, dict) else set())
+            n_o = orders_on_s_copies(dst, sheet, first, order_stem, s_all, lambda c: cat_of(c) == "PHANT", new_s, known)
+            applied.append(f"- {dst.name}: {n_o:,} lines on PHANT parts put on their S codes; nothing held back for "
+                           "want of master data (--load-all)")
         if stock_all:
             s_file = run / "out" / "phant_s_codes.csv"
             s_map = ({r["PHANT product"]: r["S copy"] for r in csv.DictReader(open(s_file, encoding="utf-8-sig"))}
@@ -648,8 +707,10 @@ def main():
         h, d = x3_rules(dst, sheet, first, {} if stock_all else cats, a.required_date, a.order_floor, a.order_to)
         if h or d:
             applied.append(f"- {dst.name}: {h:,} lines held back on PHANT products; {d:,} past dates set to {a.required_date}")
-        for why, (c, v) in x3_check(dst, sheet, first, lists, a.target, a.hold_phant, keep_all=stock_all).items():
-            checked.append(f"- {dst.name}: {c:,} held back - {why}" + (f" (GBP {v:,.2f})" if v else ""))
+        for why, (c, v) in x3_check(dst, sheet, first, lists, a.target, a.hold_phant,
+                                     keep_all=stock_all or bool(order_stem)).items():
+            checked.append(f"- {dst.name}: {c:,} " + (why if why.startswith("in the file") else f"held back - {why}")
+                           + (f" (GBP {v:,.2f})" if v else ""))
         txt, n, _ = write_load(dst, sheet, first)
         wb = load_workbook(dst, read_only=True)
         held = []
@@ -657,6 +718,13 @@ def main():
             held = [r for r in wb["Held back"].iter_rows(min_row=2, values_only=True) if r and any(r)]
         reasons = Counter(str([v for v in r if v not in (None, "")][-1])[:60] for r in held)
         summary.append(f"| {dst.name} | {n:,} | {len(held):,} | " + "; ".join(f"{k} {v}" for k, v in reasons.most_common(3)) + " |")
+    if a.load_all:
+        with open(out / "phant_s_codes_new.csv", "w", newline="", encoding="utf-8-sig") as fh:
+            w = csv.writer(fh)
+            w.writerow(["PHANT product", "S copy"])
+            w.writerows(sorted(new_s.items()))
+        applied.append(f"- {len(new_s):,} new S codes for PHANT parts on orders / works orders only "
+                       "(phant_s_codes_new.csv) - top_up.py --consolidated builds their product, cost, BOM and route")
     if applied:
         summary.append("\n## Ethan's Run 3 rules (5 Nov)\n")
         summary += applied

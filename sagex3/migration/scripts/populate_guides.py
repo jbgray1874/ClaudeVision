@@ -164,6 +164,11 @@ for tmpl, rows in DATA.items():
     # exactly. Tag every row with its order now, before any line is held back - working it
     # out afterwards from the line numbers merges orders whose first line was removed.
     ln_col = {"YA004SOH": 13, "YA004POH": 6}.get(tmpl)
+    # 7 Dec: the rows must arrive with each Access order's lines together - run_transactions.py sorts them by the
+    # Access order number before handing them over (the extract's SELECT had no ORDER BY). Check it, don't assume it.
+    if ln_col is not None:
+        if rows and rows[0][ln_col].strip() != "1000":
+            raise SystemExit(f"{tmpl}: the first row isn't an order's line 1000 - the rows aren't grouped by order")
     oids, oid = [], 0
     for r in rows:
         if ln_col is not None and r[ln_col].strip() == "1000":

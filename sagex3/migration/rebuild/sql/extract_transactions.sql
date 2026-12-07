@@ -166,8 +166,8 @@ SELECT 'TOTALS', 'open sales order lines', COUNT(*), NULL FROM migration.vw_SOH_
 UNION ALL
 SELECT 'TOTALS', 'open purchase order lines', COUNT(*), NULL FROM migration.vw_POH_V2;
 
-SELECT 'SOH' AS grid, * FROM migration.vw_SOH_V2;
-SELECT 'POH' AS grid, * FROM migration.vw_POH_V2;
+SELECT 'SOH' AS grid, * FROM migration.vw_SOH_V2 ORDER BY REF_ORDER_NUMBER, SOPLIN;   -- 7 Dec: an order's lines together
+SELECT 'POH' AS grid, * FROM migration.vw_POH_V2 ORDER BY REF_ORDER_NUMBER, POPLIN;
 SELECT 'SMR' AS grid, * FROM migration.vw_SMR_V2;
 SELECT 'BICX' AS grid, * FROM migration.vw_BICX_V2;
 SELECT 'BISX' AS grid, * FROM migration.vw_BISX_V2;

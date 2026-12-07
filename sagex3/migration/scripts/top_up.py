@@ -83,6 +83,11 @@ def main(argv=None):
     ap.add_argument("sent", help="the set loaded on 3 Dec (its Held back sheets are what this adds)")
     ap.add_argument("stock", help="out folder of run_transactions.py --stock-all (YA004SMR, phant_s_codes.csv)")
     ap.add_argument("out")
+    ap.add_argument("--consolidated", action="store_true",
+                    help="7 Dec (James: 'the consolidated all combined files'): ONE complete set for a reload after SDI "
+                         "Mig's transactions are reset. <sent> and <stock> are then the out folder of run_transactions.py "
+                         "--load-all (every line in, each order's lines grouped by its Access order number); this adds "
+                         "the master data to load first and the Everything-accounted-for workbook")
     ap.add_argument("--required-date", default=(dt.date.today() + dt.timedelta(days=1)).strftime("%Y%m%d"),
                     help="a past required / expected date becomes this (X3 refuses past dates); default tomorrow")
     a = ap.parse_args(argv)
@@ -104,6 +109,8 @@ def main(argv=None):
     s_map = {r["PHANT product"]: r["S copy"] for r in csv.DictReader(open(stock / "phant_s_codes.csv", encoding="utf-8-sig"))}
     is_phant = lambda c: (mig.get(c) or (itm.get(c, ";").split(";")[0])) == "PHANT"
     new_s = {}                                  # PHANT -> S code made here (parts with open works orders only)
+    if a.consolidated:
+        return consolidated(a, run, sent, out, mig, itm, itc, bom, rou, s_map)
 
     def s_code(p):
         if p in s_map:
@@ -135,7 +142,7 @@ def main(argv=None):
             exceptions.append((stem, why, r))
         if stem == "YA004MFG":
             works_products |= {str(r[pcol]) for r, _ in keep}
-        # renumber each order's lines 1000, 2000 ... (the import makes one order per header)
+        # renumber each order's lines 1000, 2000 ... (the import starts an order at line 1000)
         if hcols is not None:
             seq = collections.Counter()
             for r, _ in keep:
@@ -176,6 +183,27 @@ def main(argv=None):
         named |= {str(r[pcol]) for r in wb[sheet].iter_rows(min_row=first, values_only=True) if r and r[0]}
     need = sorted(p for p in named if p not in mig)
     phant_of = {s: p for p, s in list(s_map.items()) + list(new_s.items())}
+    m_itm, m_itc, m_bom, m_rou, gaps = master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of)
+    for f in stock.glob("YA004SMR_*"):
+        shutil.copy(f, out / "2_stock" / f.name)
+    order_names = {"YA004POH": "6_", "YA004SOHPJ": "7_", "YA004MFG": "8_"}
+    for f in sorted((out / "3_orders").iterdir()):
+        stem = f.name.split("_")[0]
+        if stem in order_names:
+            f.rename(f.with_name(order_names[stem] + f.name))
+    for f in sorted((out / "2_stock").iterdir()):
+        f.rename(f.with_name("5_" + f.name))
+
+    # ---- Everything accounted for ----------------------------------------------------------------------------
+    report = summary(m_itm, m_itc, m_bom, m_rou, gaps, need, phant_of, new_s, topped, exceptions, sent)
+    accounted(out, run, sent, stock, report, exceptions, a.required_date)
+    print(report)
+    return report
+
+
+def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of):
+    """Files 1-4: every product the set names that SDI Mig doesn't hold - an S code as its PHANT's record under FGML
+    (Marc, 7 Dec), anything else from the build - with its cost, and a BOM and route where it has a works order."""
     m_itm, m_itc, m_bom, m_rou, gaps = [], [], [], [], []
     for p in need:
         base = phant_of.get(p)
@@ -210,28 +238,66 @@ def main(argv=None):
     write_lines(out / "1_master_data" / "2_YITC_costs_topup.txt", m_itc)
     write_lines(out / "1_master_data" / "3_YA00408BOM_boms_topup.txt", m_bom)
     write_lines(out / "1_master_data" / "4_ZSDIROU2_routes_topup.txt", m_rou)
-    for f in stock.glob("YA004SMR_*"):
-        shutil.copy(f, out / "2_stock" / f.name)
-    order_names = {"YA004POH": "6_", "YA004SOHPJ": "7_", "YA004MFG": "8_"}
-    for f in sorted((out / "3_orders").iterdir()):
-        stem = f.name.split("_")[0]
-        f.rename(f.with_name(order_names[stem] + f.name))
-    for f in sorted((out / "2_stock").iterdir()):
-        f.rename(f.with_name("5_" + f.name))
+    return m_itm, m_itc, m_bom, m_rou, gaps
 
-    # ---- Everything accounted for ----------------------------------------------------------------------------
+
+def summary(m_itm, m_itc, m_bom, m_rou, gaps, need, phant_of, new_s, topped, exceptions, sent):
     cats = collections.Counter(ln.split(";")[0] for ln in m_itm)
     s_all = [p for p in need if p in phant_of]
-    report = dict(products=len(m_itm), cats=dict(cats), s_codes=len(s_all), s_new=len([p for p in s_all if phant_of[p] in new_s]),
-                  costs=len(m_itc), bom_lines=len(m_bom), bom_parents=len({ln.split(';')[0] for ln in m_bom}),
-                  route_lines=len(m_rou), route_parents=len({ln.split(';')[0] for ln in m_rou}),
-                  topped=topped, exceptions=collections.Counter((s, w[:60]) for s, w, _ in exceptions), gaps=gaps)
-    accounted(out, run, sent, stock, report, exceptions, a.required_date)
+    return dict(products=len(m_itm), cats=dict(cats), s_codes=len(s_all),
+                s_new=len([p for p in s_all if phant_of[p] in new_s]), costs=len(m_itc), bom_lines=len(m_bom),
+                bom_parents=len({ln.split(';')[0] for ln in m_bom}), route_lines=len(m_rou),
+                route_parents=len({ln.split(';')[0] for ln in m_rou}), topped=topped,
+                bicy=len(lines(next(sent.glob("YA004BICY_*.txt")))), bisy=len(lines(next(sent.glob("YA004BISY_*.txt")))),
+                exceptions=collections.Counter((s, w[:60]) for s, w, _ in exceptions), gaps=gaps)
+
+
+
+def consolidated(a, run, build, out, mig, itm, itc, bom, rou, s_map):
+    """--consolidated: the whole set from one --load-all build - every line already in its file, each order's lines
+    grouped by its Access order number - numbered in load order, with the master data it needs first."""
+    new_file = build / "phant_s_codes_new.csv"
+    new_s = ({r["PHANT product"]: r["S copy"] for r in csv.DictReader(open(new_file, encoding="utf-8-sig"))}
+             if new_file.exists() else {})
+    prefix = {"YA004SMR": ("2_stock", "5_"), "YA004POH": ("3_orders", "6_"), "YA004SOHPJ": ("3_orders", "7_"),
+              "YA004MFG": ("3_orders", "8_"), "YA004BICY": ("3_orders", "9_"), "YA004BISY": ("3_orders", "10_")}
+    for stem, (d, n) in prefix.items():
+        for f in build.glob(f"{stem}_*"):
+            shutil.copy(f, out / d / (n + f.name))
+    rows_of = lambda stem, sheet, first: [r for r in load_workbook(next(build.glob(f"{stem}_*.xlsx")), read_only=True)[sheet]
+                                          .iter_rows(min_row=first, values_only=True) if r and r[0] not in (None, "")]
+    smr = rows_of("YA004SMR", "Data with Headings", 3)
+    named = {str(r[7]) for r in smr}
+    topped, exceptions, works_products = {}, [], set()
+    for stem, (sheet, first, pcol, hcols, lcol, rcol) in ORDERS.items():
+        rows = rows_of(stem, sheet, first)
+        named |= {str(r[pcol]) for r in rows}
+        if stem == "YA004MFG":
+            works_products = {str(r[pcol]) for r in rows}
+        orders = sum(1 for r in rows if str(r[lcol]).split(".")[0] == "1000") if lcol is not None else len(rows)
+        tmpl, other, _ = held_rows(build, stem)          # --load-all holds only what isn't loadable as data
+        exceptions += [(stem, why, r) for r, why in tmpl + other]
+        topped[stem] = (len(rows), 0, orders)
+    need = sorted(p for p in named if p not in mig)
+    phant_of = {s: p for p, s in list(s_map.items()) + list(new_s.items())}
+    m_itm, m_itc, m_bom, m_rou, gaps = master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of)
+    for f in (out / "1_master_data").iterdir():           # not a top-up here: the products to load first
+        f.rename(f.with_name(f.name.replace("_topup", "_load_first")))
+    with open(out / "1_master_data" / "PHANT_to_S_codes.csv", "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.writer(fh)
+        w.writerow(["PHANT part (kept)", "S code (FGML, new)", "Why it has one"])
+        for s_ in need:
+            if s_ in phant_of:
+                w.writerow([phant_of[s_], s_, "works order only - made here" if phant_of[s_] in new_s
+                            else "stock, sales or purchases (Run 5)"])
+    report = summary(m_itm, m_itc, m_bom, m_rou, gaps, need, phant_of, new_s, topped, exceptions, build)
+    report["stock_lots"] = len(smr)
+    accounted(out, run, build, build, report, exceptions, a.required_date, cons=True)
     print(report)
     return report
 
 
-def accounted(out, run, sent, stock, rep, exceptions, required):
+def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
     wb = Workbook()
     s = wb.active
     s.title = "Accounted for"
@@ -250,12 +316,22 @@ def accounted(out, run, sent, stock, rep, exceptions, required):
         sheet, first = ORDERS[stem][:2]
         loaded = sum(1 for r in load_workbook(f, read_only=True)[sheet].iter_rows(min_row=first, values_only=True) if r and r[0])
         top, exc = rep["topped"][stem][0], ex[stem]
-        s.append([label, loaded + top + exc, loaded, top, exc, "yes"])
+        if cons:
+            s.append([label, top + exc, top, exc, "yes"])
+        else:
+            s.append([label, loaded + top + exc, loaded, top, exc, "yes"])
     smr = sum(1 for r in load_workbook(next((out / "2_stock").glob("*.xlsx")), read_only=True)["Data with Headings"].iter_rows(min_row=3, values_only=True) if r and r[0])
-    s.append(["Opening stock lots", smr, 0, smr, 0, "yes"])
+    s.append(["Opening stock lots", smr, smr, 0, "yes"] if cons else ["Opening stock lots", smr, 0, smr, 0, "yes"])
     for stem, label in (("YA004BICY", "Customer open items"), ("YA004BISY", "Supplier open items")):
         n = len(lines(next(sent.glob(f"{stem}_*.txt"))))
-        s.append([label, n, n, 0, 0, "yes - none held back"])
+        s.append([label, n, n, 0, "yes"] if cons else [label, n, n, 0, 0, "yes - none held back"])
+    if cons:
+        for c, v in enumerate(["Area", "In the extract", "In this set", "Exceptions", "Adds up?", None], 1):
+            s.cell(4, c).value = v
+        s.cell(2, 1).value = ("ONE COMPLETE SET, for a reload after SDI Mig's transactions are reset (otherwise "
+                              "everything doubles). Every row of the Access extract is in this set or on the Exceptions "
+                              "sheet with its reason and owner. Each sales and purchase order's lines are grouped by its "
+                              "Access order number and start at line 1000. Nothing is dropped silently.")
     s.append([])
     s.append(["Dropped at the extract, before any file (the account has no Sage code yet): sales order lines 66, "
               "purchase order lines 8, customer items 9, supplier items 34 - on the Exceptions sheet."])
@@ -284,6 +360,29 @@ def accounted(out, run, sent, stock, rep, exceptions, required):
         [8, "8_YA004MFG_topup_2Dec1851.txt", "works orders held back on 3 Dec, PHANT parts on their S codes",
             t["YA004MFG"][0], "Ethan", "1, 3, 4"]):
         o.append(row)
+    if cons:
+        o.delete_rows(2, o.max_row)
+        for row in (
+            [0, "-", "RESET SDI Mig's transactions first (the 3 Dec load) - this set holds everything again, so without "
+                "a reset it all doubles", "", "Ethan", "-"],
+            [1, "1_ZSDIITM_products_load_first.txt", f"products SDI Mig doesn't hold: {rep['s_codes']} S codes of PHANT parts "
+                f"({rep['s_new']} new, for open works orders) and the other products the files name; "
+                + ", ".join(f"{k} {v}" for k, v in rep["cats"].items()), rep["products"], "SDI (Marc, 7 Dec) / Ethan", "0"],
+            [2, "2_YITC_costs_load_first.txt", "their standard costs (an S code costs as its PHANT)", rep["costs"], "as 1", "1"],
+            [3, "3_YA00408BOM_boms_load_first.txt", f"BOMs for the products here with open works orders ({rep['bom_parents']} parts)",
+                rep["bom_lines"], "as 1", "1"],
+            [4, "4_ZSDIROU2_routes_load_first.txt", f"routes for the same ({rep['route_parents']} parts)", rep["route_lines"], "as 1", "1"],
+            [5, "5_YA004SMR_guide_MAPPED_clean_run.txt", "opening stock, every lot, dated 01/12/2026, PHANT lots on their S codes",
+                rep["stock_lots"], "Ethan", "1-2; FGSL stock-managed + FIF (done in SDI Mig, Jim 7 Dec)"],
+            [6, "6_YA004POH_guide_MAPPED_clean_run.txt", f"purchase order lines, {t['YA004POH'][2]} orders",
+                t["YA004POH"][0], "Ethan", "1"],
+            [7, "7_YA004SOHPJ_guide_MAPPED_clean_run.txt", f"sales order lines, {t['YA004SOHPJ'][2]} orders, PHANT parts on "
+                "their S codes", t["YA004SOHPJ"][0], "Ethan", "1"],
+            [8, "8_YA004MFG_works_orders_MAPPED_clean_run.txt", "works orders, PHANT parts on their S codes",
+                t["YA004MFG"][0], "Ethan", "1, 3, 4"],
+            [9, "9_YA004BICY_guide_MAPPED.txt", "customer open items", rep["bicy"], "Ethan", "-"],
+            [10, "10_YA004BISY_guide_MAPPED.txt", "supplier open items", rep["bisy"], "Ethan", "-"]):
+            o.append(row)
     for i, w in enumerate([4, 36, 90, 8, 22, 36], 1):
         o.column_dimensions[get_column_letter(i)].width = w
     for r in o.iter_rows(min_row=2):
@@ -335,8 +434,11 @@ def accounted(out, run, sent, stock, rep, exceptions, required):
          "A works order needs both; Marc: 'a BOM created if needed'", "Marc"),
         ("Parent BOMs are left naming the PHANT part for now", "Changing them is Marc's call; until then MRP could "
          "pull a sub-assembly's materials twice (once on its own works order, once in the parent's)", "Marc"),
-        ("Held-back order lines go in as their own orders, numbered 1000, 2000 ...",
-         "The import makes new orders; it can't add lines to an order loaded on 3 Dec", "Ethan"),
+        (("Each sales / purchase order's lines are grouped by its Access order number and numbered 1000, 2000 ..."
+          if cons else "Held-back order lines go in as their own orders, numbered 1000, 2000 ..."),
+         ("The 3 Dec files grouped some lines under the wrong order (the extract wasn't sorted by order number); "
+          "fixed in this build" if cons else "The import makes new orders; it can't add lines to an order loaded on 3 Dec"),
+         "Ethan"),
         (f"A required / expected date before {required} is set to {required}", "Sage X3 refuses past dates "
          "(as on 3 Dec)", "Ethan: the load day"),
         ("Stock is dated 01/12/2026, at Access's lot cost", "Acuity's answer on the stock date; FIF takes the "
