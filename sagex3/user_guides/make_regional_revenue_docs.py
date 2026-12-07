@@ -5,12 +5,16 @@
   Regional_Revenue_for_the_Board.html   the write-up for James Ryan and the board: the question, how each pound is
                                         given a source, what the board sees, the assumptions made and the questions
 
-    python make_regional_revenue_docs.py <folder with 0_lock.png .. 19_po_for_so.png, dark_overview.png> <out folder>
+    python make_regional_revenue_docs.py <folder with 0_lock.png .. 23_excel.png, dark_overview.png> <out folder>
 7 Dec: James Ryan's answers - UK bought-in split from Sub-con UK by marking the sub-con suppliers (UK suppliers tab), an
 outsourced (FG_OUTSRC) product's works order doesn't make it in-house, 2026 from Access, the board only.
 7 Dec (evening): the order's own evidence now reads what each purchase order line was raised for - a works order
 sub-contracted to a ticked UK supplier counts as Sub-con UK, and a purchase order raised for the sales order gives that
 supplier's country. Pictures 18_subcon_line.png and 19_po_for_so.png (a line of each, opened).
+7 Dec (late, James: "exports for James ... make the graphs and charts much more professional"): the Excel and PDF board
+packs, Change on last year by source, the month chart's £ / Share % and its same-month-last-year line, made / bought
+under the total, two-line labels on the top tens. Pictures retaken on made-up data with a made-up 2025 (20_yoy,
+21_month_pct, 22_boardpack, 23_excel new).
 
 The screenshots are taken on a test copy with made-up customers, products and values - no real data. They are
 embedded as JPEG (quality 86) to keep each file small enough to email.
@@ -122,7 +126,9 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <li><b>Charts</b>: the revenue mix (ring), revenue by month (stacked columns), top customers and top products.</li>
 <li><b>Click anything to drill in</b>: a source, a slice, a column, a customer or a product. Everything on the screen follows.</li>
 <li><b>UK or export</b> (7 December): where we sold to, beside where the product came from. <b>Sold to</b> shows all, the UK only or export only.</li>
-<li><b>Tables</b> by source, customer, product and invoice line; <b>⬇ Excel (CSV)</b> downloads the table you're looking at.</li>
+<li><b>Change on last year, by source</b>: what grew and what fell, in pounds and per cent.</li>
+<li><b>Tables</b> by source, customer, product and invoice line; <b>⬇ This table (CSV)</b> downloads the one you're looking at.</li>
+<li><b>Board pack</b> (7 December): <b>⬇ Excel board pack</b> - one workbook with the summary, months, customers, products and every invoice line - and <b>🖨 Board pack (PDF)</b>, the screen on two A4 pages (step 13).</li>
 <li><b>Unclassified &amp; tags</b>: the products the screen can't place, and where Finance tags design work.</li>
 <li><b>📖 User guide</b> (this page) and <b>🏗 Architecture</b> (how it's built and what it reads from Sage X3) are on the screen.</li></ul></section>
 
@@ -146,16 +152,20 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <section class="card"><h2><span class="n">3</span>Read the headline</h2>
 <ul><li><b>Revenue</b> for the period, with the change on the comparison period. Until Sage X3 has a year of history it says <i>No comparison yet</i> rather than show a misleading change.</li>
 <li><b>One card per source</b>: revenue, share of the total (the bar), the change, and the last 12 months as a trend line.</li>
-<li><b>Made vs bought in</b>: in-house against everything bought in from every region.</li>
 <li><b>Sold to</b>, under the total: how much went to UK customers and how much was exported.</li>
+<li><b>Made vs bought in</b>, under Sold to: in-house against everything bought in from every region (design work and unclassified are neither).</li>
 <li>A link under the total takes you straight to anything <b>unclassified</b>.</li></ul>
-{fig("1_overview.png", "Year to date: the total, the seven sources and the made / bought split.", "The headline and source cards")}</section>
+{fig("1_overview.png", "Year to date: the total, with UK / export and made / bought under it, and the eight sources, each with its share, its change on last year and its trend. Made-up figures.", "The headline and source cards")}</section>
 
 <section class="card"><h2><span class="n">4</span>The charts</h2>
 <ul><li><b>Revenue mix</b>: each source's share of the period, with the values beside it.</li>
-<li><b>Revenue by month</b>: the rolling year to the end of the period, stacked by source. The bars under the axis mark the months in your period. <b>Hover</b> a column for its split and total.</li></ul>
-{fig("3_mix_month.png", "The mix and the monthly picture side by side.", "Revenue mix and revenue by month")}
-{fig("4_tooltip.png", "Hover a month for its split by source.", "A month's tooltip", 1400)}</section>
+<li><b>Revenue by month</b>: the rolling year to the end of the period, stacked by source. The bars under the axis mark the months in your period. The dark line is the <b>same month last year</b> (where there's data that far back). <b>Hover</b> a column for its split, each source's share, the total, and the change on the same month last year.</li>
+<li><b>£ revenue / Share %</b>, top right of the monthly chart: Share % shows each month as 100%, so a shift in the mix (say, more from Poland) is plain even when the months differ in size.</li>
+<li><b>Change on last year, by source</b>: each source this period and last, the change in pounds and per cent, and a bar from a centre line - to the right it grew, to the left it fell. With <b>Compare: previous period</b> it compares with the period before instead. Click a source to drill in.</li></ul>
+{fig("3_mix_month.png", "The mix and the monthly picture side by side; the line is the same month last year.", "Revenue mix and revenue by month")}
+{fig("4_tooltip.png", "Hover a month for its split by source, each source's share, and the change on the same month last year.", "A month's tooltip", 1400)}
+{fig("21_month_pct.png", "Share %: each month as 100%, to see the mix move.", "Revenue by month as shares", 1500)}
+{fig("20_yoy.png", "Change on last year, by source: in-house and sub-con UK grew, Poland and other overseas fell. Made-up figures.", "Change on last year by source")}</section>
 
 <section class="card"><h2><span class="n">5</span>Drill in</h2>
 <p>Click a <b>source card</b>, a <b>slice</b> of the ring, a <b>column segment</b>, a <b>customer</b> or a <b>product</b>. The whole screen - total, charts and tables - shows just that. The drill shows as a chip next to the search box; press <b>✕</b> on it to go back. Drills combine (e.g. China, then a customer).</p>
@@ -168,17 +178,17 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <li><b>Under the total:</b> UK and export, each with its value and share. Click either to show only that.</li>
 <li><b>Sold to</b> in the filter bar does the same: <b>All</b>, <b>UK</b> or <b>Export</b>. The total, the source cards, the charts and the tables all follow, so you can see, for example, what share of our exports is made in-house.</li>
 <li>The <b>Invoice lines</b> table shows each line's Sold to and country; "(customer)" means it came from the customer's own country.</li></ul>
-{fig("11_soldto.png", "Under the total: 83% to UK customers, 17% exported. Click either part to show only that.", "UK and export under the total", 1000).replace("<figure>", '<figure style="max-width:440px">', 1)}
+{fig("11_soldto.png", "Under the total: 83% to UK customers, 17% exported, and made against bought in. Click UK or Export to show only that.", "UK and export under the total", 1100).replace("<figure>", '<figure style="max-width:520px">', 1)}
 {fig("12_export.png", "Export only: the total, the source cards and the charts show what we shipped abroad, and where it came from.", "Export only")}</section>
 
 <section class="card"><h2><span class="n">7</span>Top customers and products</h2>
-<p>The ten largest customers, each split by source, and the ten largest products, coloured by their source. Click one to drill in.</p>
+<p>The ten largest customers, each split by source (the account code under the name), and the ten largest products, coloured by their source (the description under the code). Click one to drill in.</p>
 {fig("6_top.png", "Who buys what, and where it comes from.", "Top customers and top products")}</section>
 
 <section class="card"><h2><span class="n">8</span>The tables</h2>
 <ul><li><b>Sources</b>, <b>Customers</b> (revenue by source per customer), <b>Products</b> (with category, accounting code and source) and <b>Invoice lines</b> (every line: dates, invoice, customer, sold to, product, source and why, value, sales order, project, supplier and the supplier's country) and <b>Ledger check</b> (below).</li>
 <li>Click a heading to sort; type in <b>Filter this table</b> to narrow it; click a row to drill in.</li>
-<li><b>⬇ Excel (CSV)</b> downloads the table you're looking at, as shown.</li></ul>
+<li><b>⬇ This table (CSV)</b>, above the table, downloads the table you're looking at, as shown. For everything at once, use the board pack (step 13).</li></ul>
 {fig("7_customers.png", "Customers: revenue by source for each.", "The Customers table")}
 {fig("8_lines.png", "Invoice lines: every line, with where it was sold to and the reason for its source.", "The Invoice lines table")}
 <h3>Open an invoice line</h3>
@@ -221,6 +231,18 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2><span class="n">12</span>Get fresh data</h2>
 <p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, deliveries, suppliers, customers, purchase orders (with the works order or sales order each was raised for) and works orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
+
+<section class="card"><h2><span class="n">13</span>Board pack: Excel and PDF</h2>
+<p>Both follow what's on screen: the period, the date, Sold to, the comparison and any drill or search. Set the screen first, then press the button.</p>
+<ul><li><b>⬇ Excel board pack</b> downloads one workbook, made in your browser (nothing is sent anywhere):
+<ul><li><b>Summary</b>: what it covers (period, comparison, date, Sold to, filters, which Sage X3 and its data date), revenue by source with last year and the change, made or bought, and UK or export;</li>
+<li><b>By month</b>: each month of the period by source, with the same month last year and the change;</li>
+<li><b>Customers</b>, <b>Products</b> and <b>Invoice lines</b> (every line, with how its source was decided, the purchase order or works order, the supplier and its country), each with filters and frozen headings;</li>
+<li><b>Notes</b>: the rules, the UK sub-con suppliers ticked, and when the data was read.</li></ul>
+Pounds, percentages and dates are real numbers in Excel, so totals and pivots work straight away.</li>
+<li><b>🖨 Board pack (PDF)</b> lays the screen out on two A4 landscape pages - the headline, cards and charts, then the change by source and the top tens - with a heading that says what it shows. In the print window choose <b>Save as PDF</b>. It always prints in the light theme.</li></ul>
+{fig("23_excel.png", "The Excel board pack's Summary sheet (made-up figures).", "The Excel board pack", 1500)}
+{fig("22_boardpack.png", "The PDF board pack, page 1 (made-up figures).", "The PDF board pack", 1600)}</section>
 
 <section class="card"><h2>How the source of each sale is worked out</h2>
 {RULES}
@@ -300,7 +322,9 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <div><b>Any period, one click</b>Month, quarter or year to date, last month or quarter, last 12 months, or any dates - against the same period last year.</div>
 <div><b>Drill into anything</b>Click a source, a month, a customer or a product: every chart and table follows.</div>
 <div><b>UK or export</b>Where we sold to, beside where it came from: all, UK only or export only, from each delivery's ship-to country.</div>
-<div><b>Down to the invoice line</b>Every pound traces to an invoice line, with the reason for its source - and exports to Excel.</div></div></section>
+<div><b>Down to the invoice line</b>Every pound traces to an invoice line, with the reason for its source.</div>
+<div><b>What grew, what fell</b>Each source against last year, in pounds and per cent, and the mix month by month.</div>
+<div><b>Board pack in one click</b>An Excel workbook with every figure and invoice line, or the screen as a two-page PDF.</div></div></section>
 
 <section class="card"><h2>How each pound gets its source</h2>
 <p>Every sales invoice line gets <b>one</b> source - the first rule that applies:</p>
@@ -326,7 +350,8 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p class="muted" style="margin:8px 0 0">So nothing has to change in Sage X3: no new fields, no development and no extra keying at order entry. The rules are SDI's own and can be changed in a day if the board wants them different.</p></section>
 
 <section class="card"><h2>A closer look</h2>
-{fig("3_mix_month.png", "The mix for the period, and the rolling year by month - hover any month for its split.", "Mix and monthly charts")}
+{fig("20_yoy.png", "Change on last year, by source: what grew and what fell. Made-up figures.", "Change on last year by source")}
+{fig("3_mix_month.png", "The mix for the period, and the rolling year by month against the same month last year - hover any month for its split.", "Mix and monthly charts")}
 {fig("5_drill.png", "Click China: the total, the charts and the tables show China alone.", "A drill into China")}
 {fig("6_top.png", "The top customers split by source, and the top products coloured by source.", "Top customers and products")}
 {fig("9_untag.png", "Finance's view: what can't be placed, and why; design work tagged with who and when.", "Unclassified and tags")}

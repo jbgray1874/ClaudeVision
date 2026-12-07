@@ -95,6 +95,33 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
 .lock{max-width:420px;margin:60px auto}.lock h2{margin-bottom:8px}.err{color:var(--down);min-height:18px;margin-top:6px}
 .hide{display:none!important}
 .note{background:var(--soft);border-left:4px solid var(--y);padding:8px 12px;border-radius:6px;margin:6px 0;font-size:13px}
+/* 7 Dec (James: "make the graphs and charts much more professional"): card headers with a control on the right; the
+   change-by-source panel (a diverging bar from a zero line: the source colour is identity, the numbers stay in text ink) */
+.hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}.hd>div{flex:1 1 280px;min-width:0}.hd .seg{flex:none;margin-top:2px}
+.hero>section:last-child{display:flex;flex-direction:column}.hero .cards{flex:1;grid-auto-rows:1fr}
+.yoy .r{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(84px,.65fr)) minmax(200px,2.4fr);gap:12px;align-items:center;
+  padding:6px 4px;border-top:1px solid var(--line);font-size:13px;cursor:pointer}
+.yoy .r:hover{background:var(--hover)}.yoy .r.h{cursor:default;border-top:0;color:var(--t2);font-size:11px;text-transform:uppercase;
+  letter-spacing:.05em;font-weight:700;padding-top:0}.yoy .r.h:hover,.yoy .r.tot:hover{background:none}
+.yoy .r.tot{font-weight:700;cursor:default;border-top:1px solid var(--axis)}
+.yoy .lbl{display:flex;align-items:center;gap:7px;min-width:0}.yoy .num{text-align:right}
+.vb{position:relative;height:14px}.vb .z{position:absolute;left:50%;top:-6px;bottom:-6px;width:1px;background:var(--axis)}
+.vb i{position:absolute;top:0;height:100%}
+@media (max-width:900px){.yoy .r{grid-template-columns:minmax(110px,1fr) repeat(2,minmax(70px,.6fr)) minmax(110px,1.3fr)}.yoy .opt{display:none}}
+.mb{margin-top:14px}
+.lyk{display:inline-flex;gap:6px;align-items:center;cursor:default}
+#printhead{display:none}
+/* 7 Dec: the board pack (PDF) - the screen as it stands, printed on A4 landscape in the light theme */
+@media print{@page{size:A4 landscape;margin:8mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff;font-size:12px;zoom:.74}header,.bar,#tabsec,#howsec,#tip,#lockcard,#golines,#gotoun,.hd .seg{display:none!important}
+  main{padding:0}#printhead{display:block;border-bottom:3px solid #F5D947;margin:0 0 10px;padding:0 0 6px}
+  #printhead h1{font-size:20px;margin:0}#printhead p{margin:2px 0 0;color:#555;font-size:11.5px}
+  .card{break-inside:avoid;box-shadow:none;margin-bottom:10px;padding:12px 14px}
+  .hero{grid-template-columns:minmax(230px,1fr) 3fr;gap:10px;margin-bottom:10px}.grid2{grid-template-columns:minmax(280px,1fr) 2fr;gap:10px}
+  .grid2b{grid-template-columns:1fr 1fr;gap:10px}.cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .yoy .r{grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(84px,.65fr)) minmax(200px,2.4fr)}.yoy .opt{display:block}
+  .pb{break-before:page}}
 </style>
 </head>
 <body>
@@ -106,7 +133,8 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
     <button id="ugbtn" title="How to use this screen">📖 User guide</button>
     <button id="archbtn" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button>
     <button id="pull" title="Read the invoices, suppliers, customers and purchase orders fresh from Sage X3 (read-only)">↻ Read fresh from Sage X3</button>
-    <button id="csv">⬇ Excel (CSV)</button>
+    <button id="xlsx" title="One Excel workbook for the period and filters on screen: summary and change by source, by month, customers, products, every invoice line, and the rules">⬇ Excel board pack</button>
+    <button id="pdf" title="The screen as it stands, laid out for A4 landscape: choose Save as PDF in the print window">🖨 Board pack (PDF)</button>
     <button id="lockbtn" class="hide">🔒 Lock</button>
   </div></div></header>
 <main>
@@ -117,6 +145,7 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
   <div class="err" id="lockmsg"></div>
 </section>
 <div id="app" class="hide">
+  <div id="printhead"></div>
   <div class="bar" id="bar">
     <div class="seg" id="presets"></div>
     <span id="custom" class="hide"><label>From <input type="date" id="from"></label> <label>to <input type="date" id="to"></label></span>
@@ -133,19 +162,22 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
   </div>
   <div class="grid2">
     <section class="card"><h2>Revenue mix</h2><p class="cap" id="mixcap"></p><div class="mix" id="mix"></div></section>
-    <section class="card"><h2>Revenue by month</h2><p class="cap">The rolling year to the end of the period, by source. The selected period is marked under the axis. Click a column segment to drill in.</p>
+    <section class="card"><div class="hd"><div><h2>Revenue by month</h2><p class="cap" id="moncap"></p></div>
+      <span class="seg" id="monmode" title="Show each month in pounds, or as each source's share of the month"><button data-mm="gbp">£ revenue</button><button data-mm="pct">Share %</button></span></div>
       <div class="legend" id="leg1"></div><div id="monthly"></div></section>
   </div>
+  <section class="card pb"><h2 id="yoyh">Change on last year, by source</h2><p class="cap" id="yoycap"></p><div class="yoy" id="yoy"></div></section>
   <div class="grid2b">
     <section class="card"><h2>Top customers</h2><p class="cap">The ten largest in the period, split by source. Click one to drill in.</p><div class="legend" id="leg2"></div><div id="topc"></div></section>
     <section class="card"><h2>Top products</h2><p class="cap">The ten largest in the period, coloured by their source. Click one to drill in.</p><div class="legend" id="leg3"></div><div id="topp"></div></section>
   </div>
-  <section class="card">
+  <section class="card" id="tabsec">
     <div class="tabs" id="tabs"></div>
-    <div class="tools"><input id="tq" type="search" placeholder="Filter this table…" style="min-width:220px" aria-label="Filter the table"><span class="muted" id="tcount"></span></div>
+    <div class="tools"><input id="tq" type="search" placeholder="Filter this table…" style="min-width:220px" aria-label="Filter the table"><span class="muted" id="tcount"></span>
+      <button id="csv" title="This table as it stands, every row, as a CSV file Excel opens" style="margin-left:auto">⬇ This table (CSV)</button></div>
     <div class="tw"><table id="tbl"></table></div>
   </section>
-  <section class="card"><details class="how" id="how"><summary>📖 How the source of each sale is worked out</summary><div id="howbody"></div></details></section>
+  <section class="card" id="howsec"><details class="how" id="how"><summary>📖 How the source of each sale is worked out</summary><div id="howbody"></div></details></section>
 </div>
 </main>
 <div id="tip" role="tooltip"></div>
@@ -165,7 +197,7 @@ const pct=v=>(v*100).toFixed(v>=.995||v<.0995?0:1)+'%';
 const ukd=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-let B=null,SRC=[],SI={},COL={},F={src:null,cust:null,prod:null},PRESET=store('revPreset')||'ytd',BASIS=+(store('revBasis')||0),TAB='sources',SORT={},DEST=store('revDest')||'';
+let B=null,SRC=[],SI={},COL={},F={src:null,cust:null,prod:null},PRESET=store('revPreset')||'ytd',BASIS=+(store('revBasis')||0),TAB='sources',SORT={},DEST=store('revDest')||'',MMODE=store('revMon')||'gbp';
 const PRESETS=[['mtd','Month to date'],['qtd','Quarter to date'],['ytd','Year to date'],['lm','Last month'],['lq','Last quarter'],['l12','Last 12 months'],['all','All'],['custom','Custom']];
 
 // ---------------------------------------------------------------- lock / load
@@ -176,7 +208,7 @@ $('#unlock').onclick=tryUnlock;$('#pass').addEventListener('keydown',e=>{if(e.ke
 $('#lockbtn').onclick=()=>lock('Locked.');
 function load(){api('/api/live-orders/revenue').then(b=>{B=b;SRC=b.meta.sources;SI={};SRC.forEach((s,i)=>{SI[s.id]=i;COL[s.id]=`var(--s${s.slot||i+1})`});
   $('#lockcard').classList.add('hide');$('#app').classList.remove('hide');$('#lockbtn').classList.remove('hide');
-  const days=Object.values(b.meta.days||{}).filter(Boolean).sort();
+  const days=Object.values(b.meta.days||{}).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d||'')).sort();
   $('#sub').innerHTML=`Sage X3 sales by where the product comes from · data of ${esc(days.length?ukd(days[days.length-1]):'-')} · <span class="badge">${esc(b.meta.label||ENV)}</span>`;
   render()}).catch(e=>{if(!/passcode/i.test(e.message)){$('#lockcard').classList.remove('hide');$('#lockmsg').textContent=e.message}})}
 
@@ -216,14 +248,14 @@ function render(){if(!B)return;
   const [a,b]=period(),[ca,cb]=comparePeriod(a,b);
   const cur=rowsIn(a,b),curAll=rowsIn(a,b,{allSrc:true}),prev=rowsIn(ca,cb),prevAll=rowsIn(ca,cb,{allSrc:true});
   CMP_OK=!!B.meta.first&&iso(ca)>=B.meta.first;
-  chips();hero(cur,prev,a,b,ca,cb,rowsIn(a,b,{allDest:true}));cards(curAll,prevAll,b);mix(curAll);monthly(a,b);topCustomers(cur);topProducts(cur);table(cur);how()}
+  chips();hero(cur,prev,a,b,ca,cb,rowsIn(a,b,{allDest:true}),curAll);cards(curAll,prevAll,b);mix(curAll);monthly(a,b);yoy(curAll,prevAll);topCustomers(cur);topProducts(cur);table(cur);how()}
 function chips(){const c=[];if(F.src)c.push(['src',`<span class="sw" style="background:${COL[F.src]}"></span>${esc(SRC[SI[F.src]].label)}`]);
   if(F.cust)c.push(['cust','Customer: '+esc(F.cust+' '+(B.customers[F.cust]||''))]);if(F.prod)c.push(['prod','Product: '+esc(F.prod)]);
   $('#chips').innerHTML=c.map(([k,h])=>`<span class="chip">${h}<button data-x="${k}" aria-label="Remove filter">✕</button></span>`).join('')}
 let CMP_OK=true;   // the comparison period lies wholly inside the data read (it won't for the first year after go-live)
 function delta(v,p){if(!CMP_OK)return '<span class="muted">no comparison yet</span>';if(!p)return '<span class="muted">nothing to compare</span>';const d=(v-p)/Math.abs(p);const up=d>=0;
   return `<span class="delta ${up?'up':'down'}">${up?'▲':'▼'} ${pct(Math.abs(d))}</span>`}
-function hero(cur,prev,a,b,ca,cb,both){const v=sum(cur),p=sum(prev),inv=new Set(cur.map(r=>r[2])).size,cu=new Set(cur.map(r=>r[3])).size;
+function hero(cur,prev,a,b,ca,cb,both,all){const v=sum(cur),p=sum(prev),inv=new Set(cur.map(r=>r[2])).size,cu=new Set(cur.map(r=>r[3])).size;
   const un=cur.filter(r=>r[5]==='unclassified'),unp=new Set(un.map(r=>r[4])).size;
   $('#total').innerHTML=`<div class="k">Revenue ${F.src||F.cust||F.prod?'(filtered)':''}${DEST?' · '+(DEST==='uk'?'UK':'export')+' only':''}</div><div class="v">${gbp(v)}</div>
    <div>${CMP_OK?`${delta(v,p)} <span class="muted">vs ${gbp(p)} (${ukd(iso(ca))} – ${ukd(iso(cb))})</span>`:`<span class="muted">No comparison yet: the Sage X3 data starts ${ukd(B.meta.first)}, after the comparison period (${ukd(iso(ca))} – ${ukd(iso(cb))}).</span>`}</div>
@@ -232,6 +264,10 @@ function hero(cur,prev,a,b,ca,cb,both){const v=sum(cur),p=sum(prev),inv=new Set(
      return `<div class="sold"><div class="k" style="margin-top:14px">Sold to</div>
       <div class="share"><i style="width:${t?Math.max(0,uk/t*100):0}%;background:var(--t)"></i><i style="width:${t?Math.max(0,ex/t*100):0}%;background:var(--t2)"></i></div>
       <div class="s"><a href="#" data-d="uk"><span class="sw" style="background:var(--t)"></span>UK ${gbp(uk)} (${t?pct(uk/t):'–'})</a> · <a href="#" data-d="export"><span class="sw" style="background:var(--t2)"></span>Export ${gbp(ex)} (${t?pct(ex/t):'–'})</a></div></div>`})()}
+   ${(()=>{const cs=bySrc(all||[]),t=sum(all||[]),made=cs.inhouse||0,bought=['china','poland','ukcon','ukbought','overseas'].reduce((x,k)=>x+(cs[k]||0),0);if(!t)return '';
+     return `<div class="sold mb" title="Made in-house against bought in from every region (design work and unclassified sit outside both)"><div class="k">Made vs bought in</div>
+      <div class="share"><i style="width:${Math.max(0,made/t*100)}%;background:${COL.inhouse}"></i><i style="width:${Math.max(0,bought/t*100)}%;background:var(--t2)"></i></div>
+      <div class="s"><span class="sw" style="background:${COL.inhouse};margin-right:5px"></span>Made ${gbp(made)} (${pct(made/t)}) · <span class="sw" style="background:var(--t2);margin-right:5px"></span>Bought in ${gbp(bought)} (${pct(bought/t)})</div></div>`})()}
    <p style="margin:10px 0 0"><a href="#" id="golines">See the ${cur.length.toLocaleString()} invoice line${cur.length===1?'':'s'} behind this ↓</a></p>
    ${unp?`<p style="margin:8px 0 0"><a href="#" id="gotoun">${gbp(sum(un))} unclassified on ${unp} product${unp===1?'':'s'}: tag them</a></p>`:''}`;
   const g=$('#gotoun');if(g)g.onclick=e=>{e.preventDefault();TAB='untag';render();$('#tbl').scrollIntoView({behavior:'smooth'})};
@@ -245,12 +281,7 @@ function cards(cur,prev,b){const t=sum(cur),cs=bySrc(cur),ps=bySrc(prev),ms=mont
   $('#cards').innerHTML=SRC.map(s=>{const v=cs[s.id]||0;return `<div class="sc ${F.src===s.id?'on':''}" data-s="${s.id}" title="Click to show only ${esc(s.label)}">
     <div class="top"><span class="sw" style="background:${COL[s.id]}"></span>${esc(s.label)}</div><div class="v">${gbpk(v)}</div>
     <div class="share"><i style="width:${t?Math.max(0,v/t*100):0}%;background:${COL[s.id]}"></i></div>
-    <div class="s">${t?pct(v/t):'–'} of revenue · ${delta(v,ps[s.id]||0)}</div>${spark(trend[s.id],COL[s.id])}</div>`}).join('')
-    + (()=>{const made=cs.inhouse||0,bought=['china','poland','ukcon','ukbought','overseas'].reduce((a,k)=>a+(cs[k]||0),0);
-      return `<div class="sc sum" title="Made in-house against bought in from every region (design work and unclassified sit outside both)">
-      <div class="top">Made vs bought in</div><div class="v">${t?pct(made/t):'–'} / ${t?pct(bought/t):'–'}</div>
-      <div class="share"><i style="width:${t?Math.max(0,made/t*100):0}%;background:${COL.inhouse}"></i><i style="width:${t?Math.max(0,bought/t*100):0}%;background:var(--t2)"></i></div>
-      <div class="s">Made ${gbpk(made)} · bought in ${gbpk(bought)} (China, Poland, sub-con UK, UK bought-in, other overseas)</div></div>`})()}
+    <div class="s">${t?pct(v/t):'–'} of revenue · ${delta(v,ps[s.id]||0)}</div>${spark(trend[s.id],COL[s.id])}</div>`}).join('')}
 function legend(el,ids){$(el).innerHTML=(ids||SRC.map(s=>s.id)).map(id=>`<span data-s="${id}"><span class="sw" style="background:${COL[id]}"></span>${esc(SRC[SI[id]].label)}</span>`).join('')}
 
 // donut: thin ring, 2px surface gaps between segments, centre total, a list beside it as the legend + direct labels
@@ -265,33 +296,64 @@ function mix(rows){const v=bySrc(rows),t=Object.values(v).reduce((a,b)=>a+Math.m
   $('#mix').innerHTML=`<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Revenue mix by source">${g}</svg>
    <div class="mixl">${SRC.map(s=>{const x=v[s.id]||0;return `<div data-s="${s.id}"><span class="sw" style="background:${COL[s.id]}"></span><span>${esc(s.label)}</span><span class="num">${gbp(x)}</span><span class="num muted">${t?pct(Math.max(x,0)/t):'–'}</span></div>`}).join('')}</div>`}
 
-// stacked monthly columns: 13 months to the period end, 2px surface gap between segments, rounded top
-function monthly(a,b){const ms=months(b,13),A=iso(a).slice(0,7),Z=iso(b).slice(0,7),q=$('#q').value.trim().toLowerCase();
+// stacked monthly columns: 13 months to the period end, 2px surface gap between segments, rounded top. 7 Dec: £ or each
+// source's share of the month (Share %), and in £ the same month last year's total as a 2px line with ringed markers
+// (one axis, one measure), where the data reaches back that far
+function monthly(a,b){const ms=months(b,13),A=iso(a).slice(0,7),Z=iso(b).slice(0,7),q=$('#q').value.trim().toLowerCase(),pc=MMODE==='pct';
+  $('#monmode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.mm===MMODE));
+  const ok=r=>!(F.src&&r[5]!==F.src)&&!(DEST&&r[14]!==DEST)&&!(F.cust&&r[3]!==F.cust)&&!(F.prod&&r[4]!==F.prod)&&matchQ(r,q);
   const m={};ms.forEach(k=>{m[k]={};SRC.forEach(s=>m[k][s.id]=0)});
-  B.rows.forEach(r=>{const d=r[BASIS];if(!d||d>iso(b))return;const k=d.slice(0,7);if(!m[k])return;if(F.src&&r[5]!==F.src)return;if(DEST&&r[14]!==DEST)return;if(F.cust&&r[3]!==F.cust)return;if(F.prod&&r[4]!==F.prod)return;if(!matchQ(r,q))return;m[k][r[5]]+=r[7]});
-  const tot=ms.map(k=>SRC.reduce((t,s)=>t+Math.max(m[k][s.id],0),0)),mx=Math.max(...tot,1),nice=niceMax(mx);
-  const W=760,H=290,L=54,Rr=8,T=12,Bm=44,pw=W-L-Rr,ph=H-T-Bm,bw=pw/ms.length,cw=Math.min(38,bw*.62);
-  let g='';for(let i=0;i<=4;i++){const y=T+ph-ph*i/4;g+=`<line x1="${L}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L-8}" y="${y+4}" text-anchor="end" style="font-variant-numeric:tabular-nums">${gbpk(nice*i/4)}</text>`}
+  const lyOf=k=>(+k.slice(0,4)-1)+k.slice(4),lyEnd=iso(D(b.getUTCFullYear()-1,b.getUTCMonth(),b.getUTCDate())),first=(B.meta.first||'9999').slice(0,7),ly={};
+  ms.forEach(k=>{if(lyOf(k)>=first)ly[lyOf(k)]=0});
+  B.rows.forEach(r=>{const d=r[BASIS];if(!d||!ok(r))return;const k=d.slice(0,7);if(m[k]&&d<=iso(b))m[k][r[5]]+=r[7];if(k in ly&&d<=lyEnd)ly[k]+=r[7]});
+  const tot=ms.map(k=>SRC.reduce((t,s)=>t+Math.max(m[k][s.id],0),0)),lyv=ms.map(k=>lyOf(k) in ly?ly[lyOf(k)]:null),showLy=!pc&&lyv.some(v=>v!==null);
+  const nice=pc?1:niceMax(Math.max(...tot,...(showLy?lyv.filter(v=>v!==null):[]),1));
+  $('#moncap').textContent=(pc?'Each source\'s share of the month':'Revenue by source')+', the rolling year to the end of the period. The selected period is marked under the axis.'+(showLy?' The line is the same month last year.':'')+' Click a column segment to drill in.';
+  const W=760,H=290,L=54,Rr=8,T=14,Bm=44,pw=W-L-Rr,ph=H-T-Bm,bw=pw/ms.length,cw=Math.min(38,bw*.62),fy=v=>pc?Math.round(v*100)+'%':gbpk(v);
+  let g='';for(let i=0;i<=4;i++){const y=T+ph-ph*i/4;g+=`<line x1="${L}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L-8}" y="${y+4}" text-anchor="end" style="font-variant-numeric:tabular-nums">${fy(nice*i/4)}</text>`}
   g+=`<line x1="${L}" x2="${W-Rr}" y1="${T+ph}" y2="${T+ph}" stroke="var(--axis)"/>`;
-  ms.forEach((k,i)=>{const x=L+i*bw+(bw-cw)/2;let y=T+ph;const segs=SRC.filter(s=>m[k][s.id]>0);
-    segs.forEach((s,j)=>{const h=m[k][s.id]/nice*ph,top=j===segs.length-1;const hh=Math.max(h-(top?0:2),0);
-      const tip=`<b>${MON[+k.slice(5)-1]} ${k.slice(0,4)}</b>`+SRC.filter(z=>m[k][z.id]).map(z=>`<div class="r"><span class="sw" style="background:${COL[z.id]}"></span>${esc(z.label)}<span class="num">${gbp(m[k][z.id])}</span></div>`).join('')+`<div class="r" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span></span>Total<span class="num"><b style="display:inline">${gbp(tot[i])}</b></span></div>`;
+  ms.forEach((k,i)=>{const x=L+i*bw+(bw-cw)/2;let y=T+ph;const segs=SRC.filter(s=>m[k][s.id]>0),mo=`${MON[+k.slice(5)-1]} ${k.slice(0,4)}`;
+    const lyLine=lyv[i]!==null?`<div class="r" style="margin-top:4px"><span></span>Same month last year<span class="num">${gbp(lyv[i])}</span></div>`+(lyv[i]?`<div class="r"><span></span>Change<span class="num">${delta(tot[i],lyv[i])}</span></div>`:''):'';
+    const tip=`<b>${mo}</b>`+SRC.filter(z=>m[k][z.id]).map(z=>`<div class="r"><span class="sw" style="background:${COL[z.id]}"></span>${esc(z.label)}<span class="num">${gbp(m[k][z.id])}${tot[i]?' · '+pct(Math.max(m[k][z.id],0)/tot[i]):''}</span></div>`).join('')+`<div class="r" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span></span>Total<span class="num"><b style="display:inline">${gbp(tot[i])}</b></span></div>`+lyLine;
+    segs.forEach((s,j)=>{const h=(pc?(tot[i]?m[k][s.id]/tot[i]:0):m[k][s.id]/nice)*ph,top=j===segs.length-1;const hh=Math.max(h-(top?0:2),0);
       g+=top?`<path class="hit" data-s="${s.id}" data-tip="${esc(tip)}" d="${roundTop(x,y-h,cw,hh,Math.min(4,hh))}" fill="${COL[s.id]}"/>`
             :`<rect class="hit" data-s="${s.id}" data-tip="${esc(tip)}" x="${x}" y="${y-h+2}" width="${cw}" height="${hh}" fill="${COL[s.id]}"/>`;y-=h});
     const inP=k>=A&&k<=Z;g+=`<text x="${x+cw/2}" y="${T+ph+16}" text-anchor="middle" ${inP?'class="lab"':''}>${MON[+k.slice(5)-1]}</text>`;
     if(k.slice(5)==='01'||i===0)g+=`<text x="${x+cw/2}" y="${T+ph+30}" text-anchor="middle">${k.slice(0,4)}</text>`;
     if(inP)g+=`<rect x="${L+i*bw+2}" y="${T+ph+36}" width="${bw-4}" height="3" rx="1.5" fill="var(--t)"/>`});
-  const li=ms.length-1;if(tot[li])g+=`<text x="${L+li*bw+bw/2}" y="${T+ph-tot[li]/nice*ph-6}" text-anchor="middle" class="lab">${gbpk(tot[li])}</text>`;
-  legend('#leg1');$('#monthly').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Revenue by month, stacked by source">${g}</svg>`}
+  if(showLy){let d='',pts='';lyv.forEach((v,i)=>{if(v===null){d+=' ';return}const x=L+i*bw+bw/2,y=T+ph-v/nice*ph,prev=i>0&&lyv[i-1]!==null;d+=(prev?'L':'M')+x.toFixed(1)+','+y.toFixed(1);
+      const lm=ms[i],t2=`<b>${MON[+lm.slice(5)-1]} ${+lm.slice(0,4)-1}</b><div class="r"><span></span>Same month last year<span class="num">${gbp(v)}</span></div>`;
+      pts+=`<circle class="hit" data-tip="${esc(t2)}" cx="${x}" cy="${y}" r="4" fill="var(--t)" stroke="var(--card)" stroke-width="2"/>`});
+    g+=`<path d="${d.trim()}" fill="none" stroke="var(--t)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity=".8"/>${pts}`}
+  const li=ms.length-1;if(!pc&&tot[li])g+=`<text x="${L+li*bw+bw/2}" y="${T+ph-Math.max(tot[li],showLy&&lyv[li]!==null?lyv[li]:0)/nice*ph-8}" text-anchor="middle" class="lab">${gbpk(tot[li])}</text>`;
+  legend('#leg1');if(showLy)$('#leg1').insertAdjacentHTML('beforeend',`<span class="lyk"><svg width="22" height="10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" stroke="var(--t)" stroke-width="2"/><circle cx="11" cy="5" r="3.5" fill="var(--t)" stroke="var(--card)" stroke-width="1.5"/></svg>Same month last year</span>`);
+  $('#monthly').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${pc?'Share of each month by source':'Revenue by month, stacked by source'}">${g}</svg>`}
+// 7 Dec (board): change on the comparison period, by source - fixed source order, a diverging bar from a zero line in
+// the source's colour (identity), the figures in text ink, the total underneath
+function yoy(cur,prev){const ly=$('#cmp').value==='ly',cs=bySrc(cur),ps=bySrc(prev),T=sum(cur),P=sum(prev);
+  $('#yoyh').textContent=ly?'Change on last year, by source':'Change on the previous period, by source';
+  if(!CMP_OK){$('#yoycap').textContent='';$('#yoy').innerHTML=`<p class="muted" style="margin:0">No comparison yet: the data starts ${ukd(B.meta.first)}, after the comparison period.</p>`;return}
+  const [a,b]=period(),[ca,cb]=comparePeriod(a,b);
+  $('#yoycap').textContent=`${ukd(iso(a))} – ${ukd(iso(b))} against ${ukd(iso(ca))} – ${ukd(iso(cb))}`+(F.cust||F.prod||$('#q').value.trim()?' (filtered)':'')+(DEST?' · '+(DEST==='uk'?'UK':'export')+' only':'')+'. Bars to the right grew, to the left fell; click a source to drill in.';
+  const sg=v=>(v>0?'+':v<0?'−':'')+gbp(Math.abs(v)),sp=(v,p)=>p?(v>=p?'+':'−')+pct(Math.abs((v-p)/Math.abs(p))):v?'new':'–';
+  const ch=SRC.map(s=>(cs[s.id]||0)-(ps[s.id]||0)),mx=Math.max(...ch.map(Math.abs),1);
+  const bar=(c,col)=>{const w=Math.abs(c)/mx*50;return `<div class="vb opt"><span class="z"></span>${w>0.05?`<i style="${c>=0?`left:50%;width:${w}%;border-radius:0 4px 4px 0`:`left:${50-w}%;width:${w}%;border-radius:4px 0 0 4px`};background:${col}"></i>`:''}</div>`};
+  const cmpL=ly?'Last year':'Previous period';
+  $('#yoy').innerHTML=`<div class="r h"><span>Source</span><span class="num">This period</span><span class="num opt">${cmpL}</span><span class="num">Change</span><span class="num opt">Change %</span><span class="opt" style="text-align:center">Change, against the largest</span></div>`+
+    SRC.map((s,i)=>{const v=cs[s.id]||0,p=ps[s.id]||0,c=ch[i];
+      const tip=`<b>${esc(s.label)}</b><div class="r"><span></span>This period<span class="num">${gbp(v)}</span></div><div class="r"><span></span>${cmpL}<span class="num">${gbp(p)}</span></div><div class="r"><span></span>Change<span class="num">${sg(c)} (${sp(v,p)})</span></div>`;
+      return `<div class="r" data-s="${s.id}" data-tip="${esc(tip)}"><span class="lbl"><span class="sw" style="background:${COL[s.id]}"></span>${esc(s.label)}</span><span class="num">${gbp(v)}</span><span class="num opt muted">${gbp(p)}</span><span class="num">${sg(c)}</span><span class="num opt">${sp(v,p)}</span>${bar(c,COL[s.id])}</div>`}).join('')+
+    `<div class="r tot"><span>Total</span><span class="num">${gbp(T)}</span><span class="num opt">${gbp(P)}</span><span class="num">${sg(T-P)}</span><span class="num opt">${sp(T,P)}</span><span class="opt"></span></div>`}
 function roundTop(x,y,w,h,r){return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`}
 function roundRight(x,y,w,h,r){return `M${x},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h-r}Q${x+w},${y+h} ${x+w-r},${y+h}H${x}Z`}
 function niceMax(v){const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
 
 // horizontal bars: customers stacked by source; products one colour (their source)
-function hbars(el,items,label,stack){const W=560,rowH=28,L=170,Rr=70,H=items.length*rowH+8;if(!items.length){$(el).innerHTML='<p class="muted">Nothing in the period.</p>';return}
+function hbars(el,items,label,stack){const W=560,rowH=36,L=190,Rr=70,H=items.length*rowH+8;if(!items.length){$(el).innerHTML='<p class="muted">Nothing in the period.</p>';return}
   const mx=niceMax(Math.max(...items.map(x=>x.t),1));let g='';
   items.forEach((it,i)=>{const y=4+i*rowH,bh=16,by=y+(rowH-bh)/2;let x=L;
-    g+=`<text x="${L-8}" y="${by+12}" text-anchor="end" class="lab">${esc(it.lab.length>24?it.lab.slice(0,23)+'…':it.lab)}</text>`;
+    const cut=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;   // 7 Dec: two lines - the name, and its code or description beneath
+    g+=`<text x="${L-10}" y="${it.l2?by+6:by+12}" text-anchor="end" class="lab">${esc(cut(it.lab,26))}</text>`+(it.l2?`<text x="${L-10}" y="${by+19}" text-anchor="end" style="font-size:10px">${esc(cut(it.l2,32))}</text>`:'');
     const segs=stack?SRC.filter(s=>it.v[s.id]>0):[{id:it.src}];const vals=stack?segs.map(s=>it.v[s.id]):[Math.max(it.t,0)];
     segs.forEach((s,j)=>{const w=vals[j]/mx*(W-L-Rr),last=j===segs.length-1,ww=Math.max(w-(last?0:2),0);
       const tip=`<b>${esc(it.lab)}</b>`+(stack?SRC.filter(z=>it.v[z.id]).map(z=>`<div class="r"><span class="sw" style="background:${COL[z.id]}"></span>${esc(z.label)}<span class="num">${gbp(it.v[z.id])}</span></div>`).join(''):`<div class="r"><span class="sw" style="background:${COL[it.src]}"></span>${esc(SRC[SI[it.src]].label)}<span class="num">${gbp(it.t)}</span></div>`)+(it.sub?`<div class="muted">${esc(it.sub)}</div>`:'');
@@ -299,10 +361,10 @@ function hbars(el,items,label,stack){const W=560,rowH=28,L=170,Rr=70,H=items.len
     g+=`<text x="${x+6}" y="${by+12}" style="font-variant-numeric:tabular-nums">${gbpk(it.t)}</text>`});
   $(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}">${g}</svg>`}
 function topCustomers(rows){const c={};rows.forEach(r=>{const o=c[r[3]]||(c[r[3]]={t:0,v:{}});o.t+=r[7];o.v[r[5]]=(o.v[r[5]]||0)+r[7]});
-  const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>({k,kind:'cust',lab:B.customers[k]||k,sub:k,t:o.t,v:o.v}));
+  const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>({k,kind:'cust',lab:B.customers[k]||k,l2:B.customers[k]?k:'',sub:k,t:o.t,v:o.v}));
   const used=new Set(items.flatMap(i=>Object.keys(i.v).filter(s=>i.v[s]>0)));legend('#leg2',SRC.map(s=>s.id).filter(id=>used.has(id)));hbars('#topc',items,'Top customers by revenue, split by source',true)}
 function topProducts(rows){const c={};rows.forEach(r=>{const o=c[r[4]]||(c[r[4]]={t:0,src:r[5]});o.t+=r[7]});
-  const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>({k,kind:'prod',lab:k||'(no product)',sub:(B.products[(k||'').toUpperCase()]||{}).d||'',t:o.t,src:o.src,v:{}}));
+  const items=Object.entries(c).sort((a,b)=>b[1].t-a[1].t).slice(0,10).map(([k,o])=>{const d=(B.products[(k||'').toUpperCase()]||{}).d||'';return {k,kind:'prod',lab:k||'(no product)',l2:d,sub:d,t:o.t,src:o.src,v:{}}});
   const used=new Set(items.map(i=>i.src));legend('#leg3',SRC.map(s=>s.id).filter(id=>used.has(id)));hbars('#topp',items,'Top products by revenue, coloured by source',false)}
 
 // 7 Dec: what's unclassified, by reason - the first thing to look at when the share is high
@@ -393,6 +455,7 @@ function how(){const m=B.meta;$('#howbody').innerHTML=`<ol>${(m.rules||[]).map(r
 // ---------------------------------------------------------------- events
 document.addEventListener('click',e=>{const t=e.target;
   const p=t.closest('[data-p]');if(p){PRESET=p.dataset.p;store('revPreset',PRESET);render();return}
+  const mm=t.closest('[data-mm]');if(mm){MMODE=mm.dataset.mm;store('revMon',MMODE);const [a,b]=period();monthly(a,b);return}
   const bb=t.closest('#basis button');if(bb){BASIS=+bb.dataset.b;store('revBasis',BASIS);render();return}
   const dd=t.closest('#dest button,a[data-d]');if(dd){e.preventDefault();DEST=dd.tagName==='A'&&DEST===dd.dataset.d?'':dd.dataset.d;store('revDest',DEST);render();return}
   const x=t.closest('[data-x]');if(x){F[x.dataset.x]=null;render();return}
@@ -426,6 +489,116 @@ $('#csv').onclick=()=>{if(!CUR)return;const q=v=>{v=String(v??'');return /[",\n]
   const lines=[CUR.cols.map(c=>q(c[0])).join(','),...CUR.data.map(d=>d.c.map((v,i)=>q(CUR.cols[i][1]==='p'?(v*100).toFixed(1)+'%':typeof v==='number'?v.toFixed(2):v)).join(','))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
   a.download=`SDI_Regional_Revenue_${TAB}_${iso(new Date())}.csv`;a.click()};
+// ---------------------------------------------------------------- Excel board pack (7 Dec, James: "exports for James")
+// A real .xlsx made here in the browser (no library, nothing sent anywhere): Summary (change by source, made / bought,
+// UK / export), By month, Customers, Products, Invoice lines and Notes, with £ / % / date formats, frozen headings and
+// filters. It follows the period and filters on screen; the source split on the Summary is always every source.
+const XS={gen:0,head:1,gbp:2,pct:3,date:4,title:5,bold:6,bgbp:7,bpct:8,note:9,int:10,bint:11,chg:12,chgp:13,bchg:14,bchgp:15,headr:16,month:17,label:18,bmonth:19};
+const XSTYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+ '<numFmts count="6"><numFmt numFmtId="164" formatCode="&quot;£&quot;#,##0;\\-&quot;£&quot;#,##0"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/>'+
+ '<numFmt numFmtId="167" formatCode="+&quot;£&quot;#,##0;\\-&quot;£&quot;#,##0;&quot;£&quot;0"/><numFmt numFmtId="168" formatCode="+0.0%;\\-0.0%;0.0%"/><numFmt numFmtId="169" formatCode="mmm yyyy"/></numFmts>'+
+ '<fonts count="5"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>'+
+ '<font><b/><sz val="16"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/><family val="2"/></font></fonts>'+
+ '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D1E1D"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+ '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF808080"/></top><bottom style="double"><color rgb="FF808080"/></bottom><diagonal/></border></borders>'+
+ '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="20">'+
+ [[0,0,0,0],[0,1,2,0,'left'],[164,0,0,0],[165,0,0,0],[166,0,0,0],[0,2,0,0],[0,3,0,1],[164,3,0,1],[165,3,0,1],[0,4,0,0],[3,0,0,0],[3,3,0,1],
+  [167,0,0,0],[168,0,0,0],[167,3,0,1],[168,3,0,1],[0,1,2,0,'right'],[169,0,0,0],[0,3,0,0],[169,3,0,1]].map(([n,f,fi,b,al])=>
+  `<xf numFmtId="${n}" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0"${n?' applyNumberFormat="1"':''}${f?' applyFont="1"':''}${fi?' applyFill="1"':''}${b?' applyBorder="1"':''}${al?` applyAlignment="1"><alignment horizontal="${al}" vertical="center"/></xf>`:'/>'}`).join('')+
+ '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+const xcol=n=>{let s='';n++;while(n){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+const xesc=v=>String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const xday=d=>d?(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+(d.slice(8,10)||1))-Date.UTC(1899,11,30))/864e5:null;
+function xsheet(sh){const rows=sh.rows.map((row,ri)=>`<row r="${ri+1}">${row.map((c,ci)=>{if(c==null)return '';const o=typeof c==='object'?c:{v:c};const v=o.v,st=XS[o.s||(typeof v==='number'?'int':'gen')]||0,ref=xcol(ci)+(ri+1);
+    if(v===''||v==null)return o.s?`<c r="${ref}" s="${st}"/>`:'';if(typeof v==='number')return isFinite(v)?`<c r="${ref}" s="${st}"><v>${+v.toFixed(6)}</v></c>`:'';
+    return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`}).join('')}</row>`).join('');
+  const fr=sh.freeze?`<pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze+1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${sh.freeze+1}" sqref="A${sh.freeze+1}"/>`:'';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+    `<sheetViews><sheetView workbookViewId="0"${sh.grid===false?' showGridLines="0"':''}>${fr}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>`+
+    (sh.widths?`<cols>${sh.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:'')+
+    `<sheetData>${rows}</sheetData>`+(sh.filter?`<autoFilter ref="A${sh.filter[0]}:${xcol(sh.filter[2]-1)}${sh.filter[1]}"/>`:'')+'</worksheet>'}
+const CRC32=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}
+  return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}})();
+async function xzip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  const le=(v,n)=>{const a=[];for(let i=0;i<n;i++)a.push((v>>>(8*i))&255);return a};
+  const n=new Date(),tm=(n.getHours()<<11)|(n.getMinutes()<<5)|(n.getSeconds()>>1),dy=((n.getFullYear()-1980)<<9)|((n.getMonth()+1)<<5)|n.getDate();
+  for(const f of files){const nm=enc.encode(f.name),raw=enc.encode(f.data),crc=CRC32(raw);let body=raw,meth=0;
+    if(typeof CompressionStream!=='undefined'){try{const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());if(z.length<raw.length){body=z;meth=8}}catch(e){}}
+    const h=new Uint8Array([...le(0x04034b50,4),...le(20,2),...le(0x0800,2),...le(meth,2),...le(tm,2),...le(dy,2),...le(crc,4),...le(body.length,4),...le(raw.length,4),...le(nm.length,2),...le(0,2)]);
+    cd.push(new Uint8Array([...le(0x02014b50,4),...le(20,2),...le(20,2),...le(0x0800,2),...le(meth,2),...le(tm,2),...le(dy,2),...le(crc,4),...le(body.length,4),...le(raw.length,4),...le(nm.length,2),...le(0,2),...le(0,2),...le(0,2),...le(0,2),...le(0,4),...le(off,4)]),nm);
+    parts.push(h,nm,body);off+=h.length+nm.length+body.length}
+  const cdl=cd.reduce((a,x)=>a+x.length,0);
+  return new Blob([...parts,...cd,new Uint8Array([...le(0x06054b50,4),0,0,0,0,...le(files.length,2),...le(files.length,2),...le(cdl,4),...le(off,4),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+async function xlsxFile(sheets){const W='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const dn=sheets.map((s,i)=>s.filter?`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xesc(s.name)}'!$A$${s.filter[0]}:$${xcol(s.filter[2]-1)}$${s.filter[1]}</definedName>`:'').join('');
+  return xzip([{name:'[Content_Types].xml',data:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>'},
+    {name:'_rels/.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:X+`<workbook xmlns="${W}" xmlns:r="${R}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${xesc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>${dn?`<definedNames>${dn}</definedNames>`:''}</workbook>`},
+    {name:'xl/_rels/workbook.xml.rels',data:X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml',data:XSTYLES},...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:xsheet(s)}))])}
+function packSheets(){const [a,b]=period(),[ca,cb]=comparePeriod(a,b),ly=$('#cmp').value==='ly',q=$('#q').value.trim();
+  const all=rowsIn(a,b,{allSrc:true}),pall=rowsIn(ca,cb,{allSrc:true}),rows=rowsIn(a,b),both=rowsIn(a,b,{allSrc:true,allDest:true});
+  const cs=bySrc(all),ps=bySrc(pall),T=sum(all),P=sum(pall),H=v=>({v,s:'head'}),HR=v=>({v,s:'headr'}),L=v=>({v,s:'label'}),G=v=>({v,s:'gbp'}),Pc=v=>({v,s:'pct'});
+  const days=Object.values(B.meta.days||{}).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d||'')).sort(),cmpL=ly?'Last year':'Previous period',P2=c=>B.products[(c||'').toUpperCase()]||{};
+  const flt=[F.src?'Source: '+SRC[SI[F.src]].label:'',F.cust?'Customer: '+F.cust+' '+(B.customers[F.cust]||''):'',F.prod?'Product: '+F.prod:'',q?'Search: "'+q+'"':''].filter(Boolean).join(' · ')||'None';
+  // Summary
+  const S=[[{v:'Regional Revenue Generation',s:'title'}],[{v:'we.are.sdi · Sage X3 sales by where the product comes from · read-only from Sage X3',s:'note'}],[],
+    [L('Period'),`${ukd(iso(a))} – ${ukd(iso(b))}`],[L('Compared with'),CMP_OK?`${ly?'The same period last year':'The previous period'}: ${ukd(iso(ca))} – ${ukd(iso(cb))}`:`No comparison yet (the data starts ${ukd(B.meta.first)})`],
+    [L('Date'),BASIS?'Accounting date':'Invoice date'],[L('Sold to'),DEST==='uk'?'UK only':DEST==='export'?'Export only':'All: UK and export'],[L('Filters'),flt],
+    [L('Sage X3'),`${B.meta.label||ENV} · data of ${days.length?ukd(days[days.length-1]):'-'}`],[L('Made'),new Date().toLocaleString('en-GB')+(store('sdiName')?' by '+store('sdiName'):'')],[],
+    [H('Revenue by source'),HR('Revenue'),HR('Share'),HR(CMP_OK?cmpL:'Comparison'),HR('Change'),HR('Change %')]];
+  const top=S.length;
+  SRC.forEach(s=>{const v=cs[s.id]||0,p=ps[s.id]||0;S.push([s.label,G(v),Pc(T?v/T:0),CMP_OK?G(p):null,CMP_OK?{v:v-p,s:'chg'}:null,CMP_OK&&p?{v:(v-p)/Math.abs(p),s:'chgp'}:null])});
+  S.push([{v:'Total',s:'bold'},{v:T,s:'bgbp'},{v:T?1:0,s:'bpct'},CMP_OK?{v:P,s:'bgbp'}:{v:'',s:'bold'},CMP_OK?{v:T-P,s:'bchg'}:{v:'',s:'bold'},CMP_OK&&P?{v:(T-P)/Math.abs(P),s:'bchgp'}:{v:'',s:'bold'}]);
+  const made=cs.inhouse||0,bought=['china','poland','ukcon','ukbought','overseas'].reduce((x,k)=>x+(cs[k]||0),0),bt=sum(both),uk=sum(both.filter(r=>r[14]==='uk'));
+  S.push([],[H('Made or bought'),HR('Revenue'),HR('Share')],['Made in-house',G(made),Pc(T?made/T:0)],['Bought in: China, Poland, sub-con UK, UK bought-in, other overseas',G(bought),Pc(T?bought/T:0)],
+    ['Design work and unclassified (neither)',G(T-made-bought),Pc(T?(T-made-bought)/T:0)],[],[H('Where we sold to'),HR('Revenue'),HR('Share')],['UK',G(uk),Pc(bt?uk/bt:0)],['Export',G(bt-uk),Pc(bt?(bt-uk)/bt:0)],
+    [],[{v:'Revenue is each invoice line excluding tax, in pounds; credit notes count negative. Each line\'s source is worked out from Sage X3 (the Notes sheet has the rules). Where we sold to ignores the Sold to filter.',s:'note'}]);
+  // By month: every month in the period, with the same month last year
+  const mk=[];for(let d=D(a.getUTCFullYear(),a.getUTCMonth(),1);d<=b;d=D(d.getUTCFullYear(),d.getUTCMonth()+1,1))mk.push(iso(d).slice(0,7));
+  const lyRows=rowsIn(D(a.getUTCFullYear()-1,a.getUTCMonth(),a.getUTCDate()),D(b.getUTCFullYear()-1,b.getUTCMonth(),b.getUTCDate()));
+  const mm={},lm={};mk.forEach(k=>{mm[k]={};lm[k]=0});rows.forEach(r=>{const k=(r[BASIS]||'').slice(0,7);if(mm[k])mm[k][r[5]]=(mm[k][r[5]]||0)+r[7]});
+  lyRows.forEach(r=>{const d=r[BASIS]||'',k=(+d.slice(0,4)+1)+d.slice(4,7);if(k in lm)lm[k]+=r[7]});
+  const lyOk=k=>B.meta.first&&((+k.slice(0,4)-1)+k.slice(4))>=B.meta.first.slice(0,7);
+  const used=SRC.filter(s=>mk.some(k=>mm[k][s.id]));
+  const M=[[H('Month'),...used.map(s=>HR(s.label)),HR('Total'),HR('Same month last year'),HR('Change'),HR('Change %')]];
+  mk.forEach(k=>{const t=used.reduce((x,s)=>x+(mm[k][s.id]||0),0),l=lyOk(k)?lm[k]:null;M.push([{v:xday(k+'-01'),s:'month'},...used.map(s=>G(mm[k][s.id]||0)),{v:t,s:'gbp'},l===null?null:G(l),l===null?null:{v:t-l,s:'chg'},l?{v:(t-l)/Math.abs(l),s:'chgp'}:null])});
+  const mt=mk.map(k=>used.reduce((x,s)=>x+(mm[k][s.id]||0),0)).reduce((x,y)=>x+y,0),ml=mk.reduce((x,k)=>x+(lyOk(k)?lm[k]:0),0),mlAll=mk.every(lyOk);
+  M.push([{v:'Total',s:'bold'},...used.map(s=>({v:mk.reduce((x,k)=>x+(mm[k][s.id]||0),0),s:'bgbp'})),{v:mt,s:'bgbp'},mlAll?{v:ml,s:'bgbp'}:{v:'',s:'bold'},mlAll?{v:mt-ml,s:'bchg'}:{v:'',s:'bold'},mlAll&&ml?{v:(mt-ml)/Math.abs(ml),s:'bchgp'}:{v:'',s:'bold'}]);
+  // Customers, Products, Invoice lines (these follow every filter on screen, a source drill too)
+  const t=sum(rows),cu={};rows.forEach(r=>{const o=cu[r[3]]||(cu[r[3]]={t:0,v:{},i:new Set(),n:0});o.t+=r[7];o.v[r[5]]=(o.v[r[5]]||0)+r[7];o.i.add(r[2]);o.n++});
+  const C=[[H('Customer'),H('Name'),HR('Revenue'),HR('Share'),...SRC.map(s=>HR(s.label)),HR('Invoices'),HR('Lines')]];
+  Object.entries(cu).sort((x,y)=>y[1].t-x[1].t).forEach(([k,o])=>C.push([k,B.customers[k]||'',G(o.t),Pc(t?o.t/t:0),...SRC.map(s=>o.v[s.id]?G(o.v[s.id]):null),o.i.size,o.n]));
+  const pr={};rows.forEach(r=>{const o=pr[r[4]]||(pr[r[4]]={t:0,q:0,n:0,src:{},why:r[6]});o.t+=r[7];o.q+=r[8]||0;o.n++;o.src[r[5]]=(o.src[r[5]]||0)+r[7]});
+  const Pp=[[H('Product'),H('Description'),H('Category'),H('Accounting code'),H('Source (most revenue)'),H('How'),HR('Revenue'),HR('Share'),HR('Quantity'),HR('Lines'),H('Tag')]];
+  Object.entries(pr).sort((x,y)=>y[1].t-x[1].t).forEach(([k,o])=>{const p=P2(k),sid=Object.entries(o.src).sort((x,y)=>y[1]-x[1])[0][0];
+    Pp.push([k,p.d||'',p.c||'',p.acc||p.acc_t||'',SRC[SI[sid]].label,B.meta.reasons[o.why]||o.why,G(o.t),Pc(t?o.t/t:0),{v:o.q,s:'gen'},o.n,p.tag?(SRC[SI[p.tag.v]]||{}).label+' ('+p.tag.by+')':''])});
+  const sup=B.meta.suppliers||{};
+  const IL=[[H('Invoice date'),H('Accounting date'),H('Invoice'),HR('Line'),H('Credit note'),H('Customer'),H('Customer name'),H('Sold to'),H('Ship-to country'),H('Product'),H('Description'),H('Source'),H('How decided'),H('Purchase / works order'),H('Its date'),H('Supplier'),H('Supplier name'),H('Supplier country'),H('Sales order'),H('Project'),HR('Quantity'),HR('Revenue'),H('From')]];
+  rows.slice().sort((x,y)=>(x[BASIS]||'').localeCompare(y[BASIS]||'')||String(x[2]).localeCompare(String(y[2]))).forEach(r=>IL.push([{v:xday(r[0]),s:'date'},{v:xday(r[1]),s:'date'},r[2],{v:+r[19]||r[19]||'',s:'gen'},r[13]?'Yes':'',r[3],B.customers[r[3]]||'',r[14]==='uk'?'UK':r[14]==='export'?'Export':'',r[15]||'',
+    r[4],P2(r[4]).d||'',SRC[SI[r[5]]].label,B.meta.reasons[r[6]]||r[6],r[17]||'',r[18]?{v:xday(r[18]),s:'date'}:null,r[11]||'',r[11]?(sup[r[11]]||[''])[0]:'',r[12]||'',r[9]||'',r[10]||'',{v:r[8],s:'gen'},G(r[7]),r[21]==='access'?'Access (2026 history)':'Sage X3']));
+  // Notes
+  const N=[[{v:'How the source of each sale is worked out',s:'title'}],[],...(B.meta.rules||[]).map((r,i)=>[`${i+1}. ${r}`]),[],...(B.meta.notes||[]).map(n=>[{v:n,s:'note'}]),[],
+    [L('UK suppliers ticked sub-con'),(B.meta.subcon_marked||[]).join(', ')||'None yet'],[L('Data read from Sage X3'),Object.entries(B.meta.days||{}).map(([k,v])=>k+' '+(v?ukd(v):'not read')).join(' · ')],
+    [L('Read-only'),'Nothing is written to Sage X3. The only things the screen saves are product tags and the UK sub-con ticks, with who and when.']];
+  return {a,b,sheets:[{name:'Summary',rows:S,widths:[62,16,10,18,15,11],grid:false},
+    {name:'By month',rows:M,widths:[12,...used.map(()=>15),15,19,14,11],freeze:1},
+    {name:'Customers',rows:C,widths:[12,34,15,9,...SRC.map(()=>14),10,8],freeze:1,filter:[1,C.length,C[0].length]},
+    {name:'Products',rows:Pp,widths:[18,36,10,15,22,40,15,9,11,8,24],freeze:1,filter:[1,Pp.length,Pp[0].length]},
+    {name:'Invoice lines',rows:IL,widths:[12,12,15,7,8,10,30,8,16,18,32,20,40,30,11,10,28,9,15,14,9,14,18],freeze:1,filter:[1,IL.length,IL[0].length]},
+    {name:'Notes',rows:N,widths:[30,120],grid:false}]}}
+$('#xlsx').onclick=async()=>{if(!B)return;const btn=$('#xlsx'),was=btn.textContent;btn.disabled=true;btn.textContent='Making the workbook…';
+  try{const {a,b,sheets}=packSheets(),blob=await xlsxFile(sheets),el=document.createElement('a');el.href=URL.createObjectURL(blob);
+    el.download=`SDI_Regional_Revenue_${iso(a)}_to_${iso(b)}.xlsx`;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(el.href),5000)}
+  catch(e){alert('The workbook could not be made: '+e.message)}finally{btn.disabled=false;btn.textContent=was}};
+// the board pack (PDF): the screen as it stands, in the light theme, with a heading that says what it shows
+function printHead(){const [a,b]=period(),[ca,cb]=comparePeriod(a,b),q=$('#q').value.trim(),days=Object.values(B.meta.days||{}).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d||'')).sort();
+  const flt=[F.src?SRC[SI[F.src]].label+' only':'',F.cust?'customer '+F.cust+' '+(B.customers[F.cust]||''):'',F.prod?'product '+F.prod:'',q?'search "'+q+'"':'',DEST?(DEST==='uk'?'UK':'export')+' only':''].filter(Boolean).join(' · ');
+  $('#printhead').innerHTML=`<div style="color:#8a7300;font-weight:800;font-size:11px">we.are.sdi · Board · Sage X3</div><h1>Regional Revenue Generation</h1>
+   <p>${ukd(iso(a))} – ${ukd(iso(b))} · by ${BASIS?'accounting':'invoice'} date${CMP_OK?` · compared with ${$('#cmp').value==='ly'?'the same period last year':'the previous period'} (${ukd(iso(ca))} – ${ukd(iso(cb))})`:''}${flt?' · '+esc(flt):''}</p>
+   <p>${esc(B.meta.label||ENV)} · Sage X3 data of ${days.length?ukd(days[days.length-1]):'-'} · printed ${new Date().toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})} · excluding tax, in pounds</p>`}
+$('#pdf').onclick=()=>{if(!B)return;const R=document.documentElement,th=R.getAttribute('data-theme');printHead();R.setAttribute('data-theme','light');
+  setTimeout(()=>{window.print();if(th)R.setAttribute('data-theme',th);else R.removeAttribute('data-theme')},60)};
 // environments, read fresh, guide
 function envs(){document.querySelectorAll('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV))}
 $('#envsw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ENV=b.dataset.env;store('sdiX3Env',ENV);envs();load()});
