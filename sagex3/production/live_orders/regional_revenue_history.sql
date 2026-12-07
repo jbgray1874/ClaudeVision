@@ -23,6 +23,8 @@
 -- Grids (first column the label): CHECK, LINES, WOS, POS, POA, SUPPLIERS. Supplier names are in SUPPLIERS: the
 -- output file stays on the PC / server, never in git.
 
+USE SDILive;                             -- 7 Dec: as every other Access script (without it SSMS ran it in its default
+                                         -- database: "Invalid object name 'dbo.UDEF_SALES_HISTORY_VIEW_V2'")
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 
