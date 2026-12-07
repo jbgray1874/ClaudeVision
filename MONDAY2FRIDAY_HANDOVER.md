@@ -3,10 +3,18 @@
 4 December 2026. For JG, and for the session that brings the Monday2Friday work and the Sage X3
 work together.
 
-> **Status, 6 Dec 2026:** §3 steps 2 and 3 are done on `main-2026` (the Sage X3 session agreed, and wrote the
-> `app.py` block, `2c3fd0be`). Git now holds the Sage X3 screens and Monday2Friday CRM. Step 4, the deploy, is JG's;
-> the rules from here are in `CLAUDE.md` and `SDI_Intelligence_HANDOFF_STATE_2.md`. Read §1 to §3 before changing `app.py`, `sdi-intelligence-portal.html` or anything
-on the server.
+> **Status, 6 Dec 2026: the merge is done and deployed.** §3 steps 2 and 3 are done on `main-2026` (the Sage X3
+> session agreed, and wrote the `app.py` block, `2c3fd0be`). Step 4, the deploy, is done too: the laptop merged
+> `main-2026` at `bf6e6e22` into its portal branch (`git merge -X theirs`, because that branch already carried
+> 20 Nov copies of the Live Orders and Estimate files: only those old lines were replaced), published it, and
+> deployed it with `push-to-server.ps1`. The server runs that merge (portal header `EDCAC3F9`), with all 8 Sage X3
+> screens and Monday2Friday CRM in the menu. The "SDI X3 screens guard" task is gone from the server. James set
+> the access code in Settings, and Kayleigh has the walkthrough email
+> (`output/Kayleigh_Monday2Friday_walkthrough_6_Dec.eml`); the code went to her separately.
+> Still to do: the monday.com key (`M2F_MONDAY_TOKEN` in the server's `sdi-intelligence-backend\.env`, then a
+> restart), and the Sage X3 IDs (§6). The rules from here are in `CLAUDE.md` and
+> `SDI_Intelligence_HANDOFF_STATE_2.md`. Read §1 to §3 before changing `app.py`, `sdi-intelligence-portal.html` or
+> anything on the server.
 
 ---
 
