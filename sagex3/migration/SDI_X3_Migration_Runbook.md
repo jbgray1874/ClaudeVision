@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 14:00)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 15:00)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -69,11 +69,7 @@ open item is listed here until it's done; tick it off in the running log when it
   - WO due date or SO ship date;
   - the prototype allowance, now prototype hours are in the load (6 Dec).
 - **Simon:** that prototype works orders carry their materials and operations in Sage X3, and REP-14 settled.
-- **Dave:**
-  - the cell he meant for the part code;
-  - adding a Part No. box to the template;
-  - how multi-part estimates like DAVE4 go into Sage X3;
-  - 167 operations is over the 150-per-route limit.
+- ~~**Dave:** the part-code cell, the template box, multi-part estimates~~ **answered 7 Dec** (see the log). **Waiting for his amended DAVE4 file** to build the several-parts load.
 - **Acuity:**
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
@@ -8452,3 +8448,18 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - Likeliest: products bought before Sage X3's data starts (21/10/26) have no purchase order in Sage X3, so "Bought, but no purchase order found".
   - The new reason summary will say which reasons, and how much each.
   - If it's that: the screen already takes a product → supplier-country file from Access's purchase history (`REVENUE_PRODUCT_COUNTRY` in the portal `.env`; `sql/products_by_supplier_country.sql` is the read-only starting point, with Access codes mapped to Sage X3 codes).
+
+### 7 Dec, 15:00 – Dave's answers on Estimate → Sage X3; drill-down document for James Ryan
+
+- **Dave (08:52, cc Tim Wilkes):**
+  1. **The parent part is in cell A5.** On the 2 Dec DAVE4, A5 is empty, so it's in his amended copy.
+  2. **No Part No. box in the template:** "part numbers don't exist at estimating stage - but we will always use column A when we want to create them".
+  3. **Several-part estimates:** yes, each sub-part is its own product with its own BOM and route, and the main part's BOM lists them. That keeps each route under 150 operations.
+  - He sent an **amended DAVE4** with the sub-parts added to the BOM, for the top-level DAVE4 parent. **The file hasn't reached this chat yet**: it's needed to build and test.
+- **To build once the file is here:**
+  - the parent part from A5;
+  - each column-A code with its own BOM lines and operations becoming its own product, BOM and route;
+  - the parent's BOM listing the sub-parts;
+  - the load order: sub-parts first, then the parent;
+  - the "builds several parts" stop replaced by this.
+- **James Ryan:** `Regional_Revenue_drill_down` (HTML + PDF, 5 pages, `make_regional_revenue_drilldown.py`). It covers from a figure to its lines, the lines, a line opened (its PO or works order), unclassified by reason (with the two-thirds unclassified on the test system and its likely fix), and the week's other news: UK / export (his question 10) and the Ledger check. Email drafted in chat.
