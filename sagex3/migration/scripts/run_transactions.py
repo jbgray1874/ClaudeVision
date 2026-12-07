@@ -39,7 +39,8 @@ SET = BASE / "Current_mapped_set_2026-11-04"
 # from <run>/ref (see reference_inputs), with Acuity's Track 1 guides from the repo's own template zip.
 TEMPLATES_ZIP = HERE.parent.parent / "Sage X3 Essentials Import Templates.zip"
 TRACK1 = ["YA004SOH", "YA004POH", "YA004SMR", "YA004BICX", "YA004BISX"]      # build_mapped_guides.py's guides
-LOC_TYPES = {"BARD", "GDSIN", "DESP", "EXT", "WH01"}                         # Marc's X3 location types (runbook 7)
+LOC_TYPES = {"BARD", "GDSIN", "DESP", "EXT", "WH01", "TUNN", "WH02"}         # X3 location types (runbook 7); INT
+#   is left out on purpose: its type reads "TO BE DELETED" (Jim, 7 Dec), so its four locations get no stock
 # the grids populate_guides reads, in its order, with the number of columns each view returns
 GRIDS = [("SOH", 20), ("POH", 15), ("SMR", 19), ("BICX", 23), ("BISX", 24)]
 CHAIN = ["map_bins.py", "build_mapped_guides.py", "populate_guides.py", "recode_ledgers_v7.py", "build_mfg.py",
@@ -241,15 +242,38 @@ def locations(path):
         with open(path, newline="", encoding="utf-8-sig") as f:
             sheets = [list(csv.reader(f))]
     else:
-        wb = load_workbook(path, read_only=True, data_only=True)
+        wb = _open_xlsx(path)
         sheets = [[["" if v is None else str(v).strip() for v in r] for r in ws.iter_rows(values_only=True)]
                   for ws in wb.worksheets]
+    # the type either side of the code: Marc's 22 Oct sheet had Type, Location; Sage X3's own export (7 Dec) has
+    # Site, Location, Location Type
     for grid in sheets:
         for i in range(max((len(r) for r in grid), default=0) - 1):
-            got = [[r[i].upper(), r[i + 1]] for r in grid if len(r) > i + 1 and r[i].upper() in LOC_TYPES and r[i + 1]]
-            if len(got) > len(rows):
-                rows = got
+            for t, c in ((i, i + 1), (i + 1, i)):
+                got = [[r[t].upper(), r[c]] for r in grid if len(r) > i + 1 and r[t].upper() in LOC_TYPES and r[c]]
+                if len(got) > len(rows):
+                    rows = got
     return rows
+
+
+def _open_xlsx(path):
+    """A workbook exported from Sage X3 (7 Dec, Locations.xlsx) carries a gradient fill openpyxl can't read
+    ("Duplicate position"). Only the values are wanted, so on that error the fills are dropped and it's read again."""
+    try:
+        return load_workbook(path, read_only=True, data_only=True)
+    except ValueError:
+        import io
+        import re
+        import zipfile
+        out = io.BytesIO()
+        with zipfile.ZipFile(path) as zi, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
+            for n in zi.namelist():
+                b = zi.read(n)
+                if n == "xl/styles.xml":
+                    b = re.sub(rb"<gradientFill.*?</gradientFill>", b"<patternFill/>", b, flags=re.S)
+                zo.writestr(n, b)
+        out.seek(0)
+        return load_workbook(out, read_only=True, data_only=True)
 
 
 def reference_inputs(run, work, a):
