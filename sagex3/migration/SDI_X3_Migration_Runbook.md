@@ -18,7 +18,7 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 10:15)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 11:25)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -35,8 +35,10 @@ open item is listed here until it's done; tick it off in the running log when it
 - **Send Rachael's, Simon's and Dave's after the PC pull and robocopy**, when the estimate fix and LO-13 are on the server.
 - ~~Sue and Lee~~ **sent by James, 6 Dec.**
 - ~~Rachael, Simon / James Ryan, Dave, James Ryan (Regional Revenue)~~ **sent by James, 7 Dec.** Waiting for their answers.
-- **Selina, Sue and Dave (7 Dec): SDI Sage X3 Search.** Attach the rewritten `SDI_Sage_X3_Search_how_to.pdf`.
-- **Dave (7 Dec, 09:35): several-part estimates built** (his DAVE5). It covers the A5 parent and each column-A code as its own product, BOM and route; DAVE5 reads as 22 parts; row 66 (BOP METAL 0066, no quantity) is the one thing to fix; four questions. Attach the updated `Estimate_to_SageX3_how_to.pdf`. **Send after the PC pull and robocopy** below.
+- ~~**Selina, Sue and Dave (7 Dec): SDI Sage X3 Search.**~~ **Sent 7 Dec** (tracker).
+- **Dave (7 Dec, 11:15): DAVE6.** The division (materials too: ask him to confirm), the DAVESUB3 / DAVESUB6 typos, row 66, the Parts tab "Lines ÷" (live since 11:14). Attach the updated `Estimate_to_SageX3_how_to.pdf`.
+- ~~**Opening stock to Marc and Jim (cc Ethan)**~~ **sent by James, 7 Dec ~11:20,** with the zip (four files). Waiting on Acuity (below).
+- ~~**Dave (7 Dec, 09:35): several-part estimates built** (his DAVE5).~~ **Sent: Dave answered at 10:29.** It covers the A5 parent and each column-A code as its own product, BOM and route; DAVE5 reads as 22 parts; row 66 (BOP METAL 0066, no quantity) is the one thing to fix; four questions. Attach the updated `Estimate_to_SageX3_how_to.pdf`. **Send after the PC pull and robocopy** below.
 - ~~Optional: a short reply to Marc closing off the revenue question.~~ **Sent by James, 7 Dec.**
 - In person: the new Daily Sales passcode to Selina (and Charlotte); the server was restarted at 16:00, so it's live. The Regional Revenue passcode to James Ryan.
 
@@ -94,7 +96,8 @@ open item is listed here until it's done; tick it off in the running log when it
     - **Stock date: 01/12/2026 in the file** (reply to James's status table, 7 Dec): SMR Posted Date 20261201, `--stock-date 20261201`. Go-live's date (20261231 in section 6.9, or 01/01/2027 by the same pattern) to confirm.
     - Still open: made-product cost, the 205 PHANT lots, and FGSL until Marc has made the change.
     - **Draft SMR built 7 Dec 11:00** (log): 8,135 lots, £4.53m, dated 20261201, on Jim's locations. **FGSL is 2,545 of those lots, £2.75m (61%)**, so Marc's FGSL change decides most of the load. Not sent.
-    - **11:10, James: "we don't want to hold anything back".** Rebuilt with `--stock-all`: **all 8,363 lots, £4,614,648.59**. The 205 PHANT lots go on their S copies; 146 products must be loaded first (128 S copies, 18 SDI Mig lacks), cut into their own ZSDIITM / YITC files. Email to Marc and Jim (cc Ethan) drafted with the four asks.
+    - **11:10, James: "we don't want to hold anything back".** Rebuilt with `--stock-all`: **all 8,363 lots, £4,614,648.59**. The 205 PHANT lots go on their S copies; 146 products must be loaded first (128 S copies, 18 SDI Mig lacks), cut into their own ZSDIITM / YITC files.
+    - **SENT to Marc and Jim (cc Ethan), 7 Dec ~11:20, with the zip.** Waiting on Acuity for: FGSL stock-managed + FIF (Marc to go ahead); load the 146 products and costs; FGML's valuation method; that a FIF line takes the SMR price as its cost; TUNN / WH02 locations if wanted; BARD; go-live's stock date. Then Ethan loads the stock.
   - **A Sage X3 user for Ellis Gee (PM):** asked of Jim, 7 Dec.
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
@@ -8731,6 +8734,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **What SDI Mig needs before it loads (email to Marc and Jim, cc Ethan, drafted):** FGSL stock-managed + FIF; the 146 products and costs; FGML's valuation method (FGML and the S copies, £0.58m); that a FIF line takes the SMR price as its cost (87% of the value). Also: TUNN / WH02 locations if wanted, BARD, and go-live's stock date.
   - The files: `SDI_Mig_opening_stock_2Dec1851_stock_date_20261201.zip` (scratchpad, private: SMR xlsx + txt, the two load-first files, run summary). Sent to James to attach.
 - **Server checked, 7 Dec ~11:15 (James's PC check, all True):** James Ryan's Regional Revenue (`regional_revenue.py`), Dave's dividing and typo check (`est_to_x3.py`) and Dave's Parts tab page (`est_x3_page.html`, by `push-to-server.ps1 -Apply`: 356 files considered, 1 differed). **All of James Ryan's and Dave's fixes are live.** Still to do for them: load the Access history (SSMS first) for James Ryan's 2026 comparison; Dave fixes DAVE6's three column-A cells and row 66.
+- **~11:20: the stock email SENT by James to Marc and Jim (cc Ethan),** with `SDI_Mig_opening_stock_2Dec1851_stock_date_20261201.zip`: the two load-first files (146 products, 146 costs), the SMR load file and the SMR workbook. Location figures in it are the full file's: A001 4,092 lots £2.93m (£2.08m with no Access bin), BARD £1.14m. **Now waiting on Acuity** (0a).
 - **Two fixes in the files' Notes sheet** (`populate_guides.py`, `run_transactions.py`):
   - it said "Data exported 21 October 2026" whatever the extract; it now gives the extract's as-at (2 Dec 18:51);
   - its counts were written before the SDI Mig check held rows back, so the SMR said 8,363 in the load and 0 held. They now follow the hold-backs (8,135 in, 228 held, £4.53m). The data rows themselves were always right.
