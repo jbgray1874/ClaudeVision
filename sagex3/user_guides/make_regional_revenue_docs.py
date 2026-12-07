@@ -226,8 +226,8 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p class="muted">Until the sub-con suppliers are ticked, all UK revenue shows as UK bought-in, and a note above the rules says so.</p>
 {fig("17_uksup.png", "The UK suppliers tab: one supplier ticked sub-con (Sub-con UK), the other two UK bought-in (made-up suppliers).", "UK suppliers")}</section>
 
-<section class="card"><h2><span class="n">11</span>2026 from Access</h2>
-<p>So the board has comparisons with last year from the first day of Sage X3, <b>2026 comes from Access</b>: Access's invoiced lines (the same ones the Daily Sales report shows), each given its source by the same rules from Access's works orders and purchase orders. Tags and sub-con marks apply to them too. They're marked <b>(Access)</b> on the Invoice lines tab, and "from Access" when opened. Only dates before Sage X3's first invoice are used, so nothing counts twice. James Gray loads them once, from a read-only Access extract.</p></section>
+<section class="card"><h2><span class="n">11</span>2025 and 2026 from Access</h2>
+<p>So the board has comparisons with last year now and from the first day of Sage X3, <b>2025 and 2026 come from Access</b> (James Gray, 7 December: both years, so 2026 compares with 2025 straight away): Access's invoiced lines (the same ones the Daily Sales report shows), each given its source by the same rules from Access's works orders and purchase orders. Tags and sub-con marks apply to them too. They're marked <b>(Access)</b> on the Invoice lines tab, and "from Access" when opened. Only dates before Sage X3's first invoice are used, so nothing counts twice. James Gray loads them once, from a read-only Access extract. Access also records which works order a purchase order was costed to, so its jobs sub-contracted in the UK show as Sub-con UK once their suppliers are ticked (step 10).</p></section>
 
 <section class="card"><h2><span class="n">12</span>Get fresh data</h2>
 <p><b>↻ Read fresh from Sage X3</b> reads the sales invoices, deliveries, suppliers, customers, purchase orders (with the works order or sales order each was raised for) and works orders again (read-only) and takes a few minutes. Only one read runs at a time, shared with Live Orders. The line under the title says which day's Sage X3 data you're looking at.</p></section>
@@ -261,7 +261,7 @@ X3DATA = """<div class="tw"><table><tr><th>Sage X3 data</th><th>What the screen 
 <tr><td><b>Suppliers</b></td><td>Code, name, <b>country</b></td><td>The region: China, Poland, UK, other</td></tr>
 <tr><td><b>Customers</b></td><td>Code, name, country</td><td>Names in the customer views; UK or export where a line has no delivery</td></tr>
 <tr><td><b>Deliveries</b></td><td>Delivery, <b>ship-to country</b></td><td>UK or export (where we sold to)</td></tr></table></div>
-<p class="muted" style="margin:8px 0 0">Read through the portal's read-only link to Sage X3 when someone presses <b>↻ Read fresh from Sage X3</b> (products, with their accounting codes, also every morning at 05:30). Nothing is written back to Sage X3. 2026 comes from Access, once, from a read-only extract of its invoiced lines, works orders and purchase orders, so there are comparisons with last year. The only things the screen keeps are the product tags and the sub-con marks on UK suppliers, on SDI's server, with who set each one and when.</p>"""
+<p class="muted" style="margin:8px 0 0">Read through the portal's read-only link to Sage X3 when someone presses <b>↻ Read fresh from Sage X3</b> (products, with their accounting codes, also every morning at 05:30). Nothing is written back to Sage X3. 2025 and 2026 come from Access, once, from a read-only extract of its invoiced lines, works orders and purchase orders, so there are comparisons with last year now and from go-live. The only things the screen keeps are the product tags and the sub-con marks on UK suppliers, on SDI's server, with who set each one and when.</p>"""
 
 Q = [("Hong Kong", "Do we count suppliers in <b>Hong Kong as China</b>?", "Yes - built that way now."),
      ("Which date", "Should the board's figures run on the <b>invoice date</b> or the <b>accounting (posting) date</b>? And which period should the screen open on?",
@@ -286,7 +286,7 @@ A = ["Yes. Built.", "Invoice date, year to date. Built.", "January. Built.", "Ye
      "whose purchase order went to a ticked UK supplier counts as Sub-con UK (the screen reads the works order off the "
      "purchase order line).",
      "One line. Built.", "Yes. Built: tagged on the screen, by James Ryan or whoever he names, as the screen is the board's.",
-     "Yes. Built: 2026 from Access, loaded once.", "The board only, for now. The passcode is given in person.",
+     "Yes. Built: 2026 from Access, loaded once - with 2025 too, so 2026 compares with 2025 now.", "The board only, for now. The passcode is given in person.",
      "Yes, a second view showing the split. Built (Sold to)."]
 QROWS = "".join(f'<div class="q"><span class="k">{i}</span><div><b>{html.escape(t)}</b><br>{q}<br><span class="muted">Our suggestion: {s}</span>'
                 f'<br><b>James Ryan, 7 December:</b> {A[i - 1]}</div></div>'
@@ -378,7 +378,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Beta: for testing now</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>http://10.0.0.5:8071/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
-<div class="next"><span class="t">To finalise by Friday 11 December</span>Your answers are built, including UK sub-con work done on works orders. Left: tick the UK sub-con suppliers (UK suppliers tab), tag the design products, and load 2026 from Access; then the passcode goes to the board. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
+<div class="next"><span class="t">To finalise by Friday 11 December</span>Your answers are built, including UK sub-con work done on works orders. Left: tick the UK sub-con suppliers (UK suppliers tab), tag the design products, and load 2025 and 2026 from Access (so this year compares with last); then the passcode goes to the board. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
 <div class="later"><span class="t">From go-live (4 January 2027)</span>Live figures from the first invoice. With 2026 brought in from Access, comparisons with last year from day one.</div></div></section>
 </main>
 <footer class="w">SDI Intelligence · Regional Revenue Generation Sage X3 · {TODAY}. The pictures use a test copy with made-up customers, products and values.</footer>

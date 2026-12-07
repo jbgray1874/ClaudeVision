@@ -1,7 +1,10 @@
 -- regional_revenue_history.sql  -  READ ONLY: SELECTs and #temp tables only; nothing in SDILive is changed.
 --
 -- Regional Revenue Generation: 2026 from Access, so the board has comparisons with last year from day one
--- (James Ryan, 7 Dec 2026: "BRING 2026 IN FROM ACCESS - YES").
+-- (James Ryan, 7 Dec 2026: "BRING 2026 IN FROM ACCESS - YES"). 7 Dec (James Gray: "make the extract take both years"):
+-- 2025 and 2026, so 2026 can be compared with 2025 on the screen now. Both years' lines come out with the view's
+-- [Year] and [Period year]; the converter keeps 2026's 'C' lines (as the Daily Sales report does) and, for 2025, the
+-- one Period year flag the view uses for it - if there's more than one it stops and asks (never guessed).
 --
 -- Run against SDILive in SSMS, Results To File, tab delimited (as the migration extracts). Then, on the PC:
 --     python regional_revenue_history.py <the results file> access_history.json
@@ -23,16 +26,17 @@
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 
-DECLARE @YEAR int = 2026;
-DECLARE @PO_FROM date = '20240101';      -- purchase orders from here, so a 2026 sale finds its latest purchase
+DECLARE @Y1 int = 2025, @Y2 int = 2026;   -- 7 Dec: both years
+DECLARE @PO_FROM date = '20230101';      -- purchase orders from here, so a 2025 sale finds its latest purchase
 
--- ===== CHECK: what the sales history view holds for the year, by its Period year flag =====
-SELECT 'CHECK' AS grid, v.[Period year], COUNT(*) AS lines, CAST(SUM(v.[Adjusted Nett]) AS decimal(18, 2)) AS net
+-- ===== CHECK: what the sales history view holds for each year, by its Period year flag =====
+SELECT 'CHECK' AS grid, v.[Year], v.[Period year], COUNT(*) AS lines, CAST(SUM(v.[Adjusted Nett]) AS decimal(18, 2)) AS net
 FROM dbo.UDEF_SALES_HISTORY_VIEW_V2 v
-WHERE v.[Year] = @YEAR
-GROUP BY v.[Period year];
+WHERE v.[Year] BETWEEN @Y1 AND @Y2
+GROUP BY v.[Year], v.[Period year]
+ORDER BY v.[Year], v.[Period year];
 
--- ===== the year's invoiced lines =====
+-- ===== both years' invoiced lines (every Period year flag: the converter picks, see the top) =====
 IF OBJECT_ID('tempdb..#l') IS NOT NULL DROP TABLE #l;
 SELECT CONVERT(varchar(10), CAST(v.[Date] AS date), 23)                                         AS d,
        LTRIM(RTRIM(ISNULL(CAST(v.[Type] AS varchar(20)), ''))) COLLATE DATABASE_DEFAULT          AS typ,
@@ -40,20 +44,22 @@ SELECT CONVERT(varchar(10), CAST(v.[Date] AS date), 23)                         
        LTRIM(RTRIM(ISNULL(CAST(v.[Cuscode] AS varchar(40)), ''))) COLLATE DATABASE_DEFAULT       AS cus_access,
        UPPER(LTRIM(RTRIM(ISNULL(CAST(v.[Part code] AS varchar(60)), '')))) COLLATE DATABASE_DEFAULT AS part,
        LTRIM(RTRIM(ISNULL(CAST(v.[SO Number] AS varchar(30)), ''))) COLLATE DATABASE_DEFAULT     AS so,
-       CAST(v.[Adjusted Nett] AS decimal(18, 2))                                               AS net
+       CAST(v.[Adjusted Nett] AS decimal(18, 2))                                               AS net,
+       CAST(v.[Year] AS varchar(4))                                                            AS yr,
+       LTRIM(RTRIM(ISNULL(CAST(v.[Period year] AS varchar(10)), ''))) COLLATE DATABASE_DEFAULT  AS py
 INTO #l
 FROM dbo.UDEF_SALES_HISTORY_VIEW_V2 v
-WHERE v.[Period year] = 'C' AND v.[Year] = @YEAR;
+WHERE v.[Year] BETWEEN @Y1 AND @Y2;
 
 SELECT 'LINES' AS grid, l.d, l.typ, l.ref,
        COALESCE(NULLIF(LTRIM(RTRIM(x.SAGE_CODE)), ''), l.cus_access) AS cus,
-       l.part, l.so, l.net
+       l.part, l.so, l.net, l.yr, l.py
 FROM #l l
 OUTER APPLY (SELECT TOP 1 c.SAGE_CODE FROM migration.XREF_SAGE_BPC c
              WHERE LTRIM(RTRIM(c.ACCESS_CODE)) COLLATE DATABASE_DEFAULT = l.cus_access) x
 ORDER BY l.d, l.ref;
 
--- ===== works orders made for the year's sales orders =====
+-- ===== works orders made for those sales orders =====
 IF OBJECT_ID('tempdb..#w') IS NOT NULL DROP TABLE #w;
 SELECT LTRIM(RTRIM(CAST(w.WOR_ORDER AS varchar(30)))) COLLATE DATABASE_DEFAULT             AS wo,
        UPPER(LTRIM(RTRIM(CAST(w.WOR_ITEM_ONLY AS varchar(60))))) COLLATE DATABASE_DEFAULT   AS part,
@@ -65,7 +71,7 @@ WHERE LTRIM(RTRIM(ISNULL(CAST(w.WOR_SALORD AS varchar(30)), ''))) COLLATE DATABA
 
 SELECT 'WOS' AS grid, wo, part, so FROM #w ORDER BY so, part;
 
--- ===== purchase order lines: for the year's products, or raised against their works orders =====
+-- ===== purchase order lines: for those products, or raised against their works orders =====
 SELECT 'POS' AS grid,
        LTRIM(RTRIM(ISNULL(CAST(p.POR_NUMBER AS varchar(30)), '')))                         AS po,
        UPPER(LTRIM(RTRIM(ISNULL(CAST(p.POR_PART_ONLY AS varchar(60)), ''))))               AS part,
