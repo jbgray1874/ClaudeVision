@@ -34,7 +34,7 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~Sue and Lee~~ **sent by James, 6 Dec.**
 - ~~Rachael, Simon / James Ryan, Dave, James Ryan (Regional Revenue)~~ **sent by James, 7 Dec.** Waiting for their answers.
 - **Selina, Sue and Dave (7 Dec): SDI Sage X3 Search.** Attach the rewritten `SDI_Sage_X3_Search_how_to.pdf`.
-- Optional: a short reply to Marc closing off the revenue question.
+- ~~Optional: a short reply to Marc closing off the revenue question.~~ **Sent by James, 7 Dec.**
 - In person: the new Daily Sales passcode to Selina (and Charlotte); the server was restarted at 16:00, so it's live. The Regional Revenue passcode to James Ryan.
 
 **To run (the laptop chat's deploy, checked 6 Dec 15:30):**
@@ -8432,3 +8432,4 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
 - **Documents:** both updated: the rules table, the Ledger check section with two pictures, a new row for Marc's point in the advice table, the data-sets table (eight sets, with deliveries), and the assumptions. All pictures retaken. 23 pages combined.
 - **To confirm on real data after the next products read:** what the accounting code's `_id` and description actually hold. If the Ledger check shows everything as "(no code read)", send me the note it shows.
 - **Optional reply to Marc** drafted in chat, keeping the work in house.
+- **7 Dec, after 12:00:** James ran the PC pull and robocopy (UK / export and the accounting code are on the server) and sent Marc the reply. Nothing to run on the server: the screens read the engine, page and reader from `C:\SDI_X3\repo` fresh each time. Next: Read fresh on Regional Revenue (We are SDI); tomorrow after 05:30, the Ledger check tab.
