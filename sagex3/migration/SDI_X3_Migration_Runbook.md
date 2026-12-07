@@ -18,12 +18,14 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 17:30)
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 10:15)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
 
 **Emails drafted, for James to send:**
+- **Dave (7 Dec, 10:15): Live Orders.** Press ↻ Regenerate on We are SDI to see the PO; a browser refresh only reloads the last board.
+- **James Ryan (7 Dec, 10:15): reply to his answers.** Covers the works-order point (FG_OUTSRC), the UK bought-in / sub-con split, 2026 from Access, and board only.
 - **Charlotte:** the screens and who shaped them, the reconciliation, and James's feedback on the team.
   - Attach `SDI_Intelligence_built_with_the_team_for_Charlotte.pdf` (with the feedback; sent in chat, **not in git**) and `Finance_automated_reconciliation.pdf`.
 - **James Ryan (re-issued 7 Dec):** Regional Revenue is a beta for testing; to finalise and switch on this week; 10 questions, answers by Wednesday 9 Dec. Attach `Regional_Revenue_Sage_X3_walkthrough.pdf` (the board write-up and the step-by-step guide in one, 18 pages). The passcode is given in person.
@@ -34,7 +36,7 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~Sue and Lee~~ **sent by James, 6 Dec.**
 - ~~Rachael, Simon / James Ryan, Dave, James Ryan (Regional Revenue)~~ **sent by James, 7 Dec.** Waiting for their answers.
 - **Selina, Sue and Dave (7 Dec): SDI Sage X3 Search.** Attach the rewritten `SDI_Sage_X3_Search_how_to.pdf`.
-- **Dave (7 Dec, 17:30): several-part estimates built** (his DAVE5). It covers the A5 parent and each column-A code as its own product, BOM and route; DAVE5 reads as 22 parts; row 66 (BOP METAL 0066, no quantity) is the one thing to fix; four questions. Attach the updated `Estimate_to_SageX3_how_to.pdf`. **Send after the PC pull and robocopy** below.
+- **Dave (7 Dec, 09:35): several-part estimates built** (his DAVE5). It covers the A5 parent and each column-A code as its own product, BOM and route; DAVE5 reads as 22 parts; row 66 (BOP METAL 0066, no quantity) is the one thing to fix; four questions. Attach the updated `Estimate_to_SageX3_how_to.pdf`. **Send after the PC pull and robocopy** below.
 - ~~Optional: a short reply to Marc closing off the revenue question.~~ **Sent by James, 7 Dec.**
 - In person: the new Daily Sales passcode to Selina (and Charlotte); the server was restarted at 16:00, so it's live. The Regional Revenue passcode to James Ryan.
 
@@ -47,6 +49,10 @@ open item is listed here until it's done; tick it off in the running log when it
 - **From then on:** Sage X3 portal changes reach the server only through the laptop's deploy. Before every `-Apply`, the laptop merges jbgray1874 `main-2026` and checks it's in. Never run the installer's `--apply` or `add_m2f_to_portal.py` on the server again; the passcode commands are still fine (they only write `.env`).
 
 **To build:**
+- **Regional Revenue, to finalise by Fri 11 Dec (James Ryan's answers, 7 Dec):**
+  1. A product with accounting code FG_OUTSRC isn't counted in-house because of its works order: it follows its PO (UK sub-con jobs often have works orders). Check on the Ledger check after the 05:30 read on 8 Dec.
+  2. Split UK bought-in from UK sub-con, by marking the sub-con suppliers: tagged on the screen, or from his list. Supplier names stay out of git.
+  3. 2026 from Access, for comparisons with last year: a read-only extract of 2026 invoice lines, classified by the same rules.
 - ~~SCRUM-379 (LO-13): Live Orders and prototype works orders.~~ **Built 6 Dec:** a works order whose part has no BOM or route of its own uses the works order's own components and operations. **To confirm:** one 3-row trial pull of `wo_operations` on We are SDI, to check the time units on real data.
   - First, read-only: `x3_api.py fields x3Manufacturing.workOrderOperationLine`, then `pull wo_operations --limit 3 --env uat`.
   - **6 Dec:** the first try said "No settings yet". The settings aren't under James's own Windows account. Set `$env:X3_API_CONFIG` from the portal `.env` first; the command is in the chat.
@@ -62,7 +68,10 @@ open item is listed here until it's done; tick it off in the running log when it
   - The gap it closed is still open: on the office link anyone who has the code can change it or turn it off.
 
 **Waiting on answers:**
-- **James Ryan:** the 10 Regional Revenue questions.
+- ~~**James Ryan:** the 10 Regional Revenue questions~~ **answered 7 Dec, 09:59** (see the log). Now waiting on him for:
+  - the list of UK sub-con suppliers, or he tags them on the screen;
+  - whether the FG_OUTSRC rule fits his sub-con jobs;
+  - who tags design products, now that the screen is board only.
 - **Rachael:**
   - the work centres per process;
   - Joinery assembly (which week);
@@ -70,8 +79,8 @@ open item is listed here until it's done; tick it off in the running log when it
   - WO due date or SO ship date;
   - the prototype allowance, now prototype hours are in the load (6 Dec).
 - **Simon:** that prototype works orders carry their materials and operations in Sage X3, and REP-14 settled.
-- ~~**Dave:** the part-code cell, the template box, multi-part estimates~~ **answered 7 Dec**; ~~his amended DAVE4 file~~ **received (DAVE5) and built, 7 Dec 17:30.**
-- **Dave (asked 7 Dec 17:30):**
+- ~~**Dave:** the part-code cell, the template box, multi-part estimates~~ **answered 7 Dec**; ~~his amended DAVE4 file~~ **received (DAVE5) and built, 7 Dec 09:35.**
+- **Dave (asked 7 Dec 09:35):**
   - quantities on a sub-part's lines: per one of that sub-part (as built), or per parent?
   - DAVE4SUB3 and DAVE4SUB6 have labour but no materials: right?
   - sheet-steel rows 121–123 have no description or code: delete them?
@@ -91,7 +100,7 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~Restart SDIIntelligence once more~~ and ~~remove the guard~~: **done 6 Dec** in the laptop deploy. Don't run `--apply` again; the passcode commands are still fine.
 - ~~PC pull and robocopy~~ **done, checked 7 Dec 07:09:** robocopy found all 2,529 files identical on the server (Copied 0), and the portal is on `edcac3f9`. The estimate fix, LO-13 and the guides are on the server. Next: Regenerate Live Orders.
 - Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
-- ~~**PC pull and robocopy (7 Dec, 17:30): several-part estimates.**~~ **Done 7 Dec:** the server has `est_to_x3.py` with `def sub_description` (line 501). Dave's email can go. This brings `est_to_x3.py`, `est_run.py`, `est_workbook.py`, `x3_load.py` and `x3_soap.py`. Nothing to restart, and the current page works with them. Then Dave can pre-check DAVE5 (after fixing row 66) and load it into We are SDI.
+- ~~**PC pull and robocopy (7 Dec, 09:35): several-part estimates.**~~ **Done 7 Dec:** the server has `est_to_x3.py` with `def sub_description` (line 501). Dave's email can go. This brings `est_to_x3.py`, `est_run.py`, `est_workbook.py`, `x3_load.py` and `x3_soap.py`. Nothing to restart, and the current page works with them. Then Dave can pre-check DAVE5 (after fixing row 66) and load it into We are SDI.
 - ~~**Laptop deploy: the Estimate page's Parts tab.**~~ **Done 7 Dec:** the laptop is on `afe3cbf5` (merges `a7abb708`), and `push-to-server.ps1 -Apply` copied exactly `est_x3_page.html` and `estimating_routes.py`. Still to do: James checks the Parts tab with DAVE5 at 10.0.0.5:8071. It's on jbgray1874 `main-2026` as **`a7abb708`** (7 Dec, James: "yes, we need the parts tab"), with the `estimating_routes.py` docstring escape fix.
   - Laptop: sync (prints "fixes in" for `a7abb708`), publish, then `push-to-server.ps1` preview and `-Apply`.
   - No restart: the page is read on every request.
@@ -8480,7 +8489,7 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - the "builds several parts" stop replaced by this.
 - **James Ryan:** `Regional_Revenue_drill_down` (HTML + PDF, 5 pages, `make_regional_revenue_drilldown.py`). It covers from a figure to its lines, the lines, a line opened (its PO or works order), unclassified by reason (with the two-thirds unclassified on the test system and its likely fix), and the week's other news: UK / export (his question 10) and the Ledger check. Email drafted in chat.
 
-### 7 Dec, 17:30 – Several-part estimates built (Dave's DAVE5)
+### 7 Dec, 09:35 – Several-part estimates built (Dave's DAVE5)
 
 - **Dave's amended estimate** (DAVE5.xls): `PARENT PART` in A4, `DAVE4` in A5. Every line has its part code in column A. DAVE4's own lines: 95 materials, plus 21 BOM lines `DAVE4SUB1`–`21` (rows 88–108; SUB9 × 4; SUB12, 13, 14, 19, 20 × 2) and 2 labour lines. 21 sub-parts, each with its own sheet, boards and labour.
 - **Before:** it stopped at once: "The Part No. box is blank (its label is in A4)". The code is under the label, not beside it.
@@ -8523,7 +8532,7 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - **Marc:** sub-part standard costs.
 - Jira SCRUM-335 (comment); tracker EST-04.
 
-### 7 Dec, 18:00 – Server has the several-part estimates; the laptop chat's 6 Dec merge re-checked
+### 7 Dec, 09:45 – Server has the several-part estimates; the laptop chat's 6 Dec merge re-checked
 
 - **Server:** `Select-String` found `def sub_description` at line 501 of `C:\SDI_X3\repo\sagex3\estimating\est_to_x3.py`, so the pull and robocopy are in. Nothing to restart.
 - **The laptop chat's 6 Dec report** (`main-2026` up to `bf6e6e22`; deployed 6 Dec, handover `f08938bf`), checked against this branch:
@@ -8535,7 +8544,7 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - **Step 8 told James to type the Monday2Friday access code into Kayleigh's email:** against the passcode rule (in person or by phone; never email, Teams or chat). If it went by email, change it.
   - **The laptop chat's note:** `estimating_routes.py` line 22 gives a harmless `SyntaxWarning` (`K:\Operations` in a docstring). To fix on `main-2026` with today's page.
 
-### 7 Dec, 18:30 – Parts tab on main-2026; opening stock and the location types; Search stays without a passcode
+### 7 Dec, 10:00 – Parts tab on main-2026; opening stock and the location types; Search stays without a passcode
 
 - **`main-2026` `a7abb708`** (James: "yes, we need the parts tab"):
   - `sdi-intelligence-backend/est_x3_page.html` from this branch's `f32ca361`;
@@ -8566,3 +8575,32 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - `push-to-server.ps1` preview: 356 files considered, 2 differ (`est_x3_page.html`, `estimating_routes.py`), then `-Apply`. No restart needed.
   - Dave's email now says the Parts tab is live, not "in the next portal update".
   - Seen in the laptop's output, not part of this deploy: the laptop's estimating runner slot `-s2` is on `b07a958`, not HEAD ("run install-runner-slot.ps1"). That's the laptop chat's to deal with.
+
+### 7 Dec, 10:15 – Dave on Live Orders; James Ryan's answers on Regional Revenue
+
+- **Times:** today's entries above were first stamped 17:30–18:30 by mistake. The work happened between 09:35 and 10:15, and the headings are corrected.
+- **Dave (10:02, cc Adam Baldwin, Laurisa Boulter), Live Orders:**
+  - He loves the part in red on the BOM.
+  - He ordered the part (PAINT085, for MFG-S01A000083 on SON-S01A000041) in Sage X3 and "refreshed both". When will Live Orders show it on order?
+  - **Answer:** at the next **↻ Regenerate**, with We are SDI selected.
+    - Live Orders reads works orders, stock and PO lines from Sage X3 only at a Regenerate. A browser refresh reloads the last board, and the 05:30 overnight read is products, BOMs and routes only.
+    - Any open PO line with quantity still to receive counts as on order for that part code (`x3_columns.json`: closed lines and nothing-left lines dropped). The line goes amber, or green, depending on the PO's due date.
+    - If it's still red after a Regenerate: send the PO number. A purchase unit different from the stock unit would show the wrong quantity, but not none.
+- **The Estimate page's ERROR runs, 08:53–09:17** (DAVE3, DAVE4, Blank Estimate Sheet 2027): these were before the new import reached the server (about 09:45). The likely cause is the part code under its PARENT PART label, which the old import couldn't read. To re-run them. A blank template still stops ("Part No. box is blank"), as it should.
+- **James Ryan (09:59): the 10 Regional Revenue questions, answered:**
+  1. Hong Kong counts as China: **yes** (built).
+  2. **Invoice date, year to date** (built).
+  3. Year starts **January** (built).
+  4. Raw materials by supplier country: **yes** (built).
+  5. **Split UK bought-in from UK sub-con.** He can provide a list of UK sub-con suppliers (to build).
+  6. **One "Other overseas" line** (built).
+  7. Design work tagged: **yes** (built).
+  8. **2026 from Access: yes** (to build).
+  9. **Board only for now** (passcode in person). Who tags design products, if Finance doesn't see it?
+  10. **UK / export second view: yes** (built 7 Dec, "Sold to").
+- **His point:** "UK sub-contracted work often have works orders, so is there another way of identifying those jobs? ... plenty of data fields we can use at part level."
+  - **Confirmed in `regional_revenue.py`.** The rules run: tag → the order's own works order (in-house) → a PO on the job's project → a made product → the latest PO. A sub-con job with a works order is counted in-house.
+  - **Proposed:**
+    - **Part level:** the product's accounting code FG_OUTSRC (outsourced; sales account 600500, Marc's point) beats the works order, so the line follows its PO and supplier country.
+    - **Supplier level:** his UK sub-con supplier list, or tags on the screen, marks the UK sub-con suppliers. That splits UK sub-con from UK bought-in.
+    - The accounting codes are read from 05:30 on 8 Dec, so the rule can be checked on real codes then (the Ledger check tab).
