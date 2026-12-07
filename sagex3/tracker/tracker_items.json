@@ -362,7 +362,7 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": " 7 Dec: PHANT stock done as agreed (S codes, FGML). James: nothing held back. Works orders - question to Marc: 348 PHANT parts with open WOs (406 WOs) all have a BOM and route, so S codes (285 new) with copied BOM/route are possible, but 336 are components in other BOMs (double materials unless parent BOMs name the S code). SO lines (102, 52 orders, 43 already loaded without them) - for Ethan: by hand or as extra orders.",
+   "answer": " 7 Dec: PHANT stock done as agreed (S codes, FGML). James: nothing held back. Works orders - question to Marc: 348 PHANT parts with open WOs (406 WOs) all have a BOM and route, so S codes (285 new) with copied BOM/route are possible, but 336 are components in other BOMs (double materials unless parent BOMs name the S code). SO lines (102, 52 orders, 43 already loaded without them) - for Ethan: by hand or as extra orders. 11:50: Marc's note - the PHANT S codes (stock) are SDI's to create before the upload. SDI Mig has no SOAP pool, so James imports them by hand (Usage -> Imports: ZSDIITM then YITC, 128 each; split files ready).",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-07",
