@@ -92,7 +92,7 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~PC pull and robocopy~~ **done, checked 7 Dec 07:09:** robocopy found all 2,529 files identical on the server (Copied 0), and the portal is on `edcac3f9`. The estimate fix, LO-13 and the guides are on the server. Next: Regenerate Live Orders.
 - Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
 - ~~**PC pull and robocopy (7 Dec, 17:30): several-part estimates.**~~ **Done 7 Dec:** the server has `est_to_x3.py` with `def sub_description` (line 501). Dave's email can go. This brings `est_to_x3.py`, `est_run.py`, `est_workbook.py`, `x3_load.py` and `x3_soap.py`. Nothing to restart, and the current page works with them. Then Dave can pre-check DAVE5 (after fixing row 66) and load it into We are SDI.
-- **Laptop deploy: the Estimate page's Parts tab.** It's on jbgray1874 `main-2026` as **`a7abb708`** (7 Dec, James: "yes, we need the parts tab"), with the `estimating_routes.py` docstring escape fix.
+- ~~**Laptop deploy: the Estimate page's Parts tab.**~~ **Done 7 Dec:** the laptop is on `afe3cbf5` (merges `a7abb708`), and `push-to-server.ps1 -Apply` copied exactly `est_x3_page.html` and `estimating_routes.py`. Still to do: James checks the Parts tab with DAVE5 at 10.0.0.5:8071. It's on jbgray1874 `main-2026` as **`a7abb708`** (7 Dec, James: "yes, we need the parts tab"), with the `estimating_routes.py` docstring escape fix.
   - Laptop: sync (prints "fixes in" for `a7abb708`), publish, then `push-to-server.ps1` preview and `-Apply`.
   - No restart: the page is read on every request.
   - Never the installer `--apply`.
@@ -8561,3 +8561,8 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - It sits behind the portal's access key, like Live Orders, Estimate and Tracker.
   - It shows purchase and sales prices on its PO and SO lists.
   - Daily Sales, Regional Revenue and Monday2Friday keep their own passcodes.
+- **Laptop deploy done (7 Dec):**
+  - laptop on `afe3cbf5`; 8071 and 8072 on HEAD;
+  - `push-to-server.ps1` preview: 356 files considered, 2 differ (`est_x3_page.html`, `estimating_routes.py`), then `-Apply`. No restart needed.
+  - Dave's email now says the Parts tab is live, not "in the next portal update".
+  - Seen in the laptop's output, not part of this deploy: the laptop's estimating runner slot `-s2` is on `b07a958`, not HEAD ("run install-runner-slot.ps1"). That's the laptop chat's to deal with.
