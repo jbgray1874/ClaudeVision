@@ -291,7 +291,8 @@ def x3_check(path, sheet, first, lists, label, hold_phant, keep_all=False):
         return {}
     if keep_all:
         lf = wb.create_sheet("Load first")
-        lf.append([f"These lines are IN the file. Their product isn't in {label} yet: load it first, or the line fails."])
+        lf.append([f"These lines are IN the file. Their product or account isn't in {label} yet: load it first, or the "
+                   "line fails."])
         for r in held:
             lf.append(r)
         wb.save(path)
@@ -311,6 +312,48 @@ def x3_check(path, sheet, first, lists, label, hold_phant, keep_all=False):
     _renote(wb, stem, keep, held)
     wb.save(path)
     return got
+
+
+def flag_not_made(path, sheet, first, cat):
+    """Runbook 1f (James, 7 Dec: "NO WE DONT HOLD ANYTHING BACK ... WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES"): a
+    works order on a product that isn't made (FGSL / RAWML: X3 makes works orders on FGML / PHANT) stays in the file
+    and is listed on "Issues to fix". Returns how many."""
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    hits = []
+    for i, row in enumerate(ws.iter_rows(min_row=first, values_only=True)):
+        if not row or row[0] is None:
+            continue
+        c = cat(str(row[2] or "").strip())
+        if c and c not in ("FGML", "PHANT"):
+            hits.append([first + i, f"works order on a bought-in product ({c}) - loaded; Marc to make the product FGML "
+                                    "(made here), or Production to close the works order"] + list(row))
+    if hits:
+        iss = wb["Issues to fix"] if "Issues to fix" in wb.sheetnames else wb.create_sheet("Issues to fix")
+        if iss.max_row <= 1 and iss["A1"].value is None:
+            iss.append(["Row on Data With Headings", "Issue (the order IS in the load)"])
+        for h in hits:
+            iss.append(h)
+        wb.save(path)
+    return len(hits)
+
+
+def highlight_issues(path, sheet):
+    """Runbook 1f (James, 7 Dec: "WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES BUT STILL THEY ARE VISIBLE"): every row
+    listed on "Issues to fix" is in the load; colour it on the data sheet, as the last step before the load file is
+    written (no step after the builders moves or removes rows under --load-all). Returns how many."""
+    from openpyxl.styles import PatternFill
+    wb = load_workbook(path)
+    if "Issues to fix" not in wb.sheetnames:
+        return 0
+    ws, fill, n = wb[sheet], PatternFill("solid", fgColor="FFEB9C"), 0
+    for r in wb["Issues to fix"].iter_rows(min_row=2, values_only=True):
+        if r and isinstance(r[0], (int, float)):
+            for c in ws[int(r[0])]:
+                c.fill = fill
+            n += 1
+    wb.save(path)
+    return n
 
 
 def _renote(wb, stem, keep, held):
@@ -654,6 +697,8 @@ def main():
                ACCOUNTING_DATE=a.accounting_date, EXTRACT_AS_AT=as_at,
                CUSTOMER_FILE=a.customers, SUPPLIER_FILE=a.suppliers)
     env.pop("OUT_DIR", None)
+    if a.load_all:                     # runbook 1f (James, 7 Dec): every builder in the chain keeps every row
+        env["LOAD_ALL"] = "1"
     if a.extra:
         env["EXTRA_EXPORT"] = a.extra
     with open(work / "chain.log", "w") as log:
@@ -708,16 +753,23 @@ def main():
         if h or d:
             applied.append(f"- {dst.name}: {h:,} lines held back on PHANT products; {d:,} past dates set to {a.required_date}")
         for why, (c, v) in x3_check(dst, sheet, first, lists, a.target, a.hold_phant,
-                                     keep_all=stock_all or bool(order_stem)).items():
+                                     keep_all=stock_all or bool(order_stem) or a.load_all).items():
             checked.append(f"- {dst.name}: {c:,} " + (why if why.startswith("in the file") else f"held back - {why}")
                            + (f" (GBP {v:,.2f})" if v else ""))
+        if a.load_all and order_stem == "YA004MFG":
+            made_s = set(s_all.values()) | set(new_s.values())
+            n_nm = flag_not_made(dst, sheet, first, lambda c: "FGML" if c in made_s else cat_of(c))
+            if n_nm:
+                applied.append(f"- {dst.name}: {n_nm:,} works orders on bought-in products - IN the file, on 'Issues to fix'")
+        n_iss = highlight_issues(dst, sheet)
         txt, n, _ = write_load(dst, sheet, first)
         wb = load_workbook(dst, read_only=True)
         held = []
         if "Held back" in wb.sheetnames:
             held = [r for r in wb["Held back"].iter_rows(min_row=2, values_only=True) if r and any(r)]
         reasons = Counter(str([v for v in r if v not in (None, "")][-1])[:60] for r in held)
-        summary.append(f"| {dst.name} | {n:,} | {len(held):,} | " + "; ".join(f"{k} {v}" for k, v in reasons.most_common(3)) + " |")
+        summary.append(f"| {dst.name} | {n:,} | {len(held):,} | " + "; ".join(f"{k} {v}" for k, v in reasons.most_common(3))
+                       + (f" (in the load with an issue, highlighted: {n_iss:,})" if n_iss else "") + " |")
     if a.load_all:
         with open(out / "phant_s_codes_new.csv", "w", newline="", encoding="utf-8-sig") as fh:
             w = csv.writer(fh)

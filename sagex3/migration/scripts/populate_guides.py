@@ -38,6 +38,7 @@ LOADS = f"{OUT}/load_files"
 os.makedirs(LOADS, exist_ok=True)
 HF = Font(name="Arial", bold=True, size=10, color="FFFFFF")
 HFILL = PatternFill("solid", fgColor="C00000")
+ISSUE_FILL = PatternFill("solid", fgColor="FFEB9C")          # a row with an issue, in the load (1f)
 BF = Font(name="Arial", size=10)
 BOLD = Font(name="Arial", bold=True, size=10)
 
@@ -52,6 +53,10 @@ def read_semi(p):
 # four grids: SOH, POH, BICX, BISX). Its rows are cut to the columns of the original export
 # (the views also return REF_ columns) and go through exactly the same rules.
 EXTRA = os.environ.get("EXTRA_EXPORT")
+# 7 Dec (James: "WE DONT HOLD ANYTHING BACK ... WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES BUT STILL THEY ARE
+# VISIBLE"; runbook 1f). run_transactions.py --load-all sets it: every row stays in the load; a row with an issue
+# is listed on "Issues to fix" with its row on the data sheet, and highlighted there.
+LOAD_ALL = os.environ.get("LOAD_ALL") == "1"
 CUSTOMER_FILE = os.environ.get("CUSTOMER_FILE", f"{BASE}/upl2/bpc.txt")
 SUPPLIER_FILE = os.environ.get("SUPPLIER_FILE", f"{BASE}/upl2/bps.txt")
 blocks, cur = [], []
@@ -160,6 +165,7 @@ for tmpl, rows in DATA.items():
     s = SPEC[tmpl]
     fixes = Counter()
     good, held, good_oid = [], [], []
+    issues = []                                       # (the row as loaded, the issue) - LOAD_ALL
     # The view numbers each Access order's lines from 1000, so 1000 marks an order start
     # exactly. Tag every row with its order now, before any line is held back - working it
     # out afterwards from the line numbers merges orders whose first line was removed.
@@ -193,7 +199,18 @@ for tmpl, rows in DATA.items():
                and r[c].strip().lstrip("-").replace(".", "", 1).isdigit()):
             reason = (reason + "; " if reason else "") + \
                 "Negative value - a credit on an order, which X3 needs as a credit note instead"
-        if reason:
+        issue = None
+        if reason and LOAD_ALL:
+            # loaded, never held back (1f). The template takes no negative value (Marc), so a credit on an order
+            # line loads at 0 with the Access value beside it - as a past date loads as the required date
+            neg = [c for c in sorted(s["nums"]) if c < len(r) and r[c].strip().startswith("-")
+                   and r[c].strip().lstrip("-").replace(".", "", 1).isdigit()]
+            was = [r[c].strip() for c in neg]
+            for c in neg:
+                r[c] = "0"
+            issue = (reason + (f" - loaded at 0 (Access: {', '.join(was)}); Finance to raise it as a credit note"
+                               if neg else " - loaded as it is; X3's import log will say if it can't take it"))
+        elif reason:
             if tmpl == "YA004SMR":
                 r[4] = r[s["item"]]
                 r[3] = STOCK_DATE
@@ -241,6 +258,8 @@ for tmpl, rows in DATA.items():
             r[3] = STOCK_DATE                  # Posted Date (column D) = the load day
         good.append(r)
         good_oid.append(this_oid)
+        if issue:
+            issues.append((r, issue))
 
     # Renumber within each Access order so every order starts at 1000 and goes up in
     # 1000s, as the guide asks - held-back lines leave gaps otherwise.
@@ -387,6 +406,21 @@ for tmpl, rows in DATA.items():
         ws.append([as_cell(i, v, nums) for i, v in enumerate(r)])
     ws.freeze_panes = ws.cell(s["head"] + 1, 1)
 
+    if issues:                                        # LOAD_ALL: in the load, listed and highlighted
+        at = {id(r): i for i, r in enumerate(good)}
+        hs = wb.create_sheet("Issues to fix")
+        hs.append(["Row on Data with Headings", "Issue (the row IS in the load)"] + [c.value for c in ws[1]])
+        for c in hs[1]:
+            c.font, c.fill = HF, HFILL
+        for r, why_ in sorted(issues, key=lambda x: at[id(x[0])]):
+            i = at[id(r)]
+            row = out_good[i]
+            hs.append([s["head"] + 1 + i, why_] + [as_cell(j, v, nums) for j, v in enumerate(row)])
+            for c in ws[s["head"] + 1 + i]:
+                c.fill = ISSUE_FILL
+        hs.freeze_panes = "C2"
+        hs.column_dimensions["B"].width = 70
+
     if held:
         hs = wb.create_sheet("Held back")
         hdr = [c.value for c in ws[1]][:len(out_held[0]) - 1] + ["Why it is held back"]
@@ -400,6 +434,8 @@ for tmpl, rows in DATA.items():
 
     # ---- numbers for the Notes sheet --------------------------------------
     n = {"rows in the load": len(good), "rows held back": len(held)}
+    if LOAD_ALL:
+        n["rows with an issue (in the load, highlighted; 'Issues to fix')"] = len(issues)
     if tmpl == "YA004SOH":
         n["orders"] = len(set(good_oid))
     if s["qty"] is not None and s["price"] is not None and tmpl == "YA004SMR":

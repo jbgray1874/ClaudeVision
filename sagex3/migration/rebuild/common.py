@@ -149,6 +149,22 @@ def extract_line(path):
                         "SQL (runbook 1d)"])
 
 
+ISSUE_FILL = PatternFill("solid", fgColor="FFEB9C")
+
+
+def issues_sheet(wb, ws, first_row, issues, head):
+    """Runbook 1f (James, 7 Dec: "WE DONT HOLD ANYTHING BACK ... WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES"):
+    issues = [(index in the data rows, issue, row)] - every one IS in the load. Listed on "Issues to fix" with its row
+    on the data sheet, and that row highlighted."""
+    if not issues:
+        return
+    add_sheet(wb, "Issues to fix", [f"Row on {ws.title}", "Issue (the row IS in the load)"] + list(head),
+              [[first_row + i, why] + list(r) for i, why, r in issues], [10, 70] + [14] * len(head))
+    for i, _, _ in issues:
+        for c in ws[first_row + i]:
+            c.fill = ISSUE_FILL
+
+
 def notes(wb, lines, index=None):
     ws = wb.create_sheet("Notes", index)
     for line in lines:

@@ -32,6 +32,7 @@ and, from it, the load file ZSDIITM_products_MAPPED.txt (; separated, as X3 impo
 import argparse
 import datetime as dt
 import re
+BOM_ALL_RAW = set()
 from collections import defaultdict
 from pathlib import Path
 
@@ -92,6 +93,10 @@ def load(extract):
     # hard-coded list of 51 components left out (discovery, 31 Oct)
     bom = {(val(r[0]), val(r[1])) for r in grids["BOM"] if len(r) < 3 or num(r[2]) > 0}
     rate = {val(r[0]): (num(r[2]), num(r[3]), num(r[4]), val(r[1])) for r in grids.get("RATE", [])}
+    # 7 Dec (runbook 1f): every line of a migrated BOM now loads, a 0-quantity one too - so its component must be a
+    # product. Used only to bring components in; the categories still follow the lines with a quantity (as before)
+    global BOM_ALL_RAW
+    BOM_ALL_RAW = {(val(r[0]), val(r[1])) for r in grids["BOM"]}
     return item, master, use, bom, rate
 
 
@@ -154,6 +159,10 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
         if p != c:
             comps[p].add(c)
             parents[c].add(p)
+    comps_all = defaultdict(set)                         # every BOM line, 0 quantity too (1f) - for bringing components in
+    for p, c in {(code.get(p, p), code.get(c, c)) for p, c in BOM_ALL_RAW}:
+        if p != c:
+            comps_all[p].add(c)
 
     # ---- which products go in, and why ----------------------------------------------------
     why = defaultdict(list)
@@ -176,7 +185,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
     todo = list(why)
     while todo:                              # every component of a BOM that goes in, at any depth
         p = todo.pop()
-        for c in comps.get(p, ()):
+        for c in comps_all.get(p, ()):
             if c not in act:
                 continue                     # not a product Access holds: shows on the BOM file
             if c not in why:
@@ -312,7 +321,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
     live = [x for x, a in act.items() if a["stock_qty"] > 0 or a["so"] or a["po"] or a["wo"]]
     missing = [x for x in live if x not in rows]
     assert not missing, f"live products left out: {missing[:10]}"
-    gaps = [(p, c) for p in rows for c in comps.get(p, ()) if c in act and c not in rows]
+    gaps = [(p, c) for p in rows for c in comps_all.get(p, ()) if c in act and c not in rows]
     assert not gaps, f"BOM components left out: {gaps[:10]}"
     assert len(rows) == len({r[1] for r in rows.values()})
 
@@ -394,7 +403,9 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
     add_sheet(wb, "PHANT S copies", ["PHANT product (kept)", "S copy (FGML)", "Description", "Why", "Stock qty",
                                      "Open SO lines", "Open PO lines", "Last sale", "Last purchase", "Has a supplier"],
               s_rows, [20, 20, 32, 24, 10, 8, 8, 10, 10, 8])
-    add_sheet(wb, "Held back", ["Category", "Product", "Access code", "Description", "Why"], held, [9, 20, 20, 32, 90])
+    # 7 Dec (runbook 1f): not held back - merged. Both Access codes map to the one X3 code (common.product_codes),
+    # so the other code's stock, orders and BOM lines load on the kept product
+    add_sheet(wb, "Merged codes", ["Category", "Product", "Access code", "Description", "Why"], held, [9, 20, 20, 32, 90])
     add_sheet(wb, "Descriptions filled", ["Product", "Description 1 in Access", "Description 1 now", "Taken from"],
               codes_only, [20, 32, 32, 60])
     add_sheet(wb, "Not migrated", ["Product", "Access code(s)", "Description", "Grade", "Last sale", "Last purchase",
@@ -428,7 +439,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
                          f"{sum(1 for r in codes_only if not r[2]):,} with no text anywhere in Access - the "
                          "'Descriptions filled' tab lists each"],
         ["Units", "EA, conversion 1, as the template's guide records SDI's decision"],
-        ["Held back", f"{len(held):,} Access products whose code becomes the same X3 code as another - X3 keeps one"],
+        ["Merged codes", f"{len(held):,} Access products whose code becomes the same X3 code as another: one X3 product, "
+                         "and both codes' stock, orders and BOM lines load on it ('Merged codes')"],
         ["Not migrated", f"{len(not_migrated):,} Access products that are not live - each with its last activity"],
         ["Check", f"{len(check):,} lines for SDI to look at - none stops the load"],
         ["PHANT S copies", f"{len(S_COPIES):,} PHANT products are stocked, bought or sold: each keeps its PHANT record "

@@ -20,6 +20,10 @@ from openpyxl.utils import get_column_letter
 
 BASE = os.environ.get("MIG_BASE", "/tmp/claude-0/-home-user-ClaudeVision/e9ffe9d9-c7dd-5e34-8a16-6cb3c65dadea/scratchpad")   # run_transactions.py sets a fresh folder per run
 OUT = f"{BASE}/out_mfg"
+# 7 Dec (James: "WE DONT HOLD ANYTHING BACK ... WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES"; runbook 1f):
+# run_transactions.py --load-all sets it. Every open works order is loaded; one with an issue is listed on
+# "Issues to fix" with its row, and highlighted there.
+LOAD_ALL = os.environ.get("LOAD_ALL") == "1"
 ENC = "cp850"
 
 
@@ -65,6 +69,7 @@ def num(s):
 
 
 load, held, why = [], [], Counter()
+issues = []                                           # (load index, issue) - LOAD_ALL
 for w in wor:
     code = by_key.get(key(w["product"]))
     todo = float(w["orig_qty"]) - float(w["good_qty"])
@@ -80,7 +85,22 @@ for w in wor:
     start = w["created"]
     end = w["scheduled"] if w["scheduled"] not in ("", "NULL") else start
     row = {"w": w, "code": code, "todo": todo, "start": start, "end": end}
-    if reason:
+    if reason and LOAD_ALL:
+        if todo <= 0:
+            # X3 needs a quantity to make the order: it loads at the quantity ordered, so it is in Sage X3,
+            # and is listed for Production to complete or close it there
+            row["todo"] = float(w["orig_qty"]) or 1.0
+            reason = (f"nothing left to make in Access (made {num(w['good_qty'])} of {num(w['orig_qty'])}) - "
+                      f"loaded at the {num(row['todo'])} ordered; Production to complete or close it in Sage X3")
+        elif code is None:
+            row["code"] = w["product"].strip().upper()
+            reason += " - loaded on its Access code; load the product first or the line fails"
+        else:
+            reason += " - loaded as it is; Marc / Production to add it, or X3's import log will say"
+        why[reason.split(" - ")[0]] += 1
+        issues.append((len(load), reason))
+        load.append(row)
+    elif reason:
         why[reason] += 1
         held.append((row, reason))
     else:
@@ -93,7 +113,7 @@ def line(r, code):
 
 now = [line(r, r["code"]) for r in load if r["code"] in uat]
 not_in_uat = [r for r in load if r["code"] not in uat]
-clean = [line(r, to_v7[r["code"]]) for r in load]
+clean = [line(r, to_v7.get(r["code"], r["code"])) for r in load]
 write(f"{OUT}/YA004MFG_load1_UAT_now.txt", now)
 write(f"{OUT}/YA004MFG_load7_clean_run.txt", clean)
 
@@ -149,6 +169,7 @@ for r in [
     ["In the load (clean run)", len(clean)],
     ["In the load (UAT now)", len(now), f"{len(not_in_uat)} more once the 137 added products are in"],
     ["Held back", len(held)],
+] + ([["With an issue - IN the load, highlighted, on 'Issues to fix'", len(issues)]] if LOAD_ALL else []) + [
 ] + [[f"   {k}", v] for k, v in why.most_common()] + [
     [],
     ["Part made", sum(1 for w in wos if float(w["good_qty"]) > 0), "quantity is what is still to make"],
@@ -192,8 +213,17 @@ table(a, ["X3 product", "Access works order", "Parent order", "Sales order", "Ty
         float(r["w"]["orig_qty"]), float(r["w"]["good_qty"]), r["todo"], r["start"], r["w"]["scheduled"],
         round(float(r["w"]["booked_mat"]) + float(r["w"]["booked_lab"]) + float(r["w"]["booked_subcon"]), 2)]
        for r in load], [18, 14, 12, 18, 6, 8, 8, 8, 10, 10, 11])
-h = wb.create_sheet("Held back")
-table(h, ["Access product", "Access works order", "Type", "Ordered", "Made", "Scheduled", "Reason"],
+if issues:
+    from openpyxl.styles import PatternFill as _PF
+    iss = wb.create_sheet("Issues to fix")
+    table(iss, ["Row on Data With Headings", "Issue (the order IS in the load)", "X3 product", "Access works order",
+                "Type", "Ordered", "Made", "Loaded quantity", "Scheduled"],
+          [[3 + i, why_, load[i]["code"], load[i]["w"]["works_order"], load[i]["w"]["order_type"],
+            float(load[i]["w"]["orig_qty"]), float(load[i]["w"]["good_qty"]), load[i]["todo"], load[i]["w"]["scheduled"]]
+           for i, why_ in issues], [10, 70, 18, 14, 6, 8, 8, 10, 10])
+if held or not LOAD_ALL:
+  h = wb.create_sheet("Held back")
+  table(h, ["Access product", "Access works order", "Type", "Ordered", "Made", "Scheduled", "Reason"],
       [[r["w"]["product"], r["w"]["works_order"], r["w"]["order_type"], float(r["w"]["orig_qty"]),
         float(r["w"]["good_qty"]), r["w"]["scheduled"], why_] for r, why_ in held], [20, 14, 6, 8, 8, 10, 34])
 wb.save(f"{OUT}/YA004MFG_guide_MAPPED.xlsx")

@@ -18,30 +18,43 @@ an old file. Read section 1 before every run.
 
 ## 0. Where it stands – 4 December 2026 (kept current; the running log is at the end of the file)
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 20:15)
+> **READ FIRST – before ANY file goes to Acuity, every time** (James, 7 Dec: "update the .md so this NEVER happens
+> again. we've been working on this for months"). Each line is a rule that was broken on 7 Dec:
+> 1. **A fresh, complete extract**, in the order of section 12 / the 3 Dec plan: account scripts 1 and 1b, `views_v2`,
+>    products, routes, transactions (bins if needed). Never build a hand-over set from an extract known to be wrong -
+>    the 2 Dec extract ran after the DELETE that wiped the 18 Nov accounts (section 11) and was still used on 7 Dec.
+> 2. **Nothing is held back (rule 1f).** Every row Access gives goes into its load file. A row with a problem is
+>    still loaded, highlighted, and listed on "Issues to fix" with who fixes it. Never propose holding rows back.
+> 3. **Build only with the scripts, with `--load-all`:** `rebuild/run.py`, then `run_transactions.py --load-all`,
+>    then `top_up.py --consolidated`. Never cut, edit or zip a file by hand.
+> 4. **The rules check runs by itself at the end of every build** (`rules_gate.py`, section 9). FAIL = no zip,
+>    nothing sent. The zip is made only by `rules_gate.py <set> --zip`, and carries `RULES_CHECK.md`. ISSUE = in the
+>    load and flagged, never a stop.
+> 5. **Every change, the same day:** this runbook (0a and the running log), Jira and the tracker.
+
+### 0a. Open items – don't forget (kept current; last checked 7 Dec 21:30)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
 
-**The rules gate, 7 Dec 20:15 - nothing goes to Acuity until it passes** (James: "we know to run this for every extract").
-`rules_gate.py` now runs at the end of every build (section 9). The consolidated set (rebuilt, load files byte-identical
-to 14:20's) **FAILS on 5 checks**, so it has no zip and must not be sent as it stands. Decisions for James:
-- **117 rows dropped for want of an account** (SOH lines 66, POH 8, BICX items 9, BISX items 34) - section 9's STOP.
-  Either add those accounts to the cross-reference and re-extract (the rule), or accept with your name in
-  `agreed_exceptions.json` (who / when / why).
-- **14 works orders on FGSL products** (rule: works orders only on FGML or PHANT; the list is in the set's `RULES_CHECK.md`): hold them back, or Marc changes the products' category.
-- **The 2 Dec products extract has no 'as at' time**, so the ZSDIITM / YITC / BOM files can't state theirs (rule 1).
-  `extract_products.sql` now writes one: re-extract products (rule 1b: a complete new extract), or agree an exception.
-- **Also from the audit (not gate FAILs):** the MS-PROTOTYPE works order; 86 order lines on 11 shared codes; whether
-  the 383 SO order dates moved square with "order dates never changed"; the BACS-2..8 keys (sections 5 and 11 disagree);
-  the Re-dated tab; master-data scope naming (1e); mark the top-up zip and the older folders superseded.
-- **NOTEs (shown, not blocking):** 161 lots identical but for the line number (check the stock valuation); 34 products at
-  zero cost (SDI to supply); two pairs of adjacent orders with the same header (#28/#29, #197/#198) - how
-  X3 splits orders is still Ethan's check.
-- **The stock zip already sent (15:45):** its two load-first files had no spreadsheet (rule 1c). Made now from the same
-  rows, the .txt written from them **byte-identical to what Acuity has**: `runs/2026-12-02_stockall/addendum`
-  (scratchpad, private). Offer them as an addendum; nothing to reload. It still FAILs rule 1 (no 'as at' in the products
-  extract), as above.
+**The Sage X3 files, 7 Dec 21:30 - regenerated, nothing held back (rule 1f); one step left: a NEW extract.**
+- Rebuilt from the 2 Dec extract with every rule built in (`runs/2026-12-02_v3`, then `runs/2026-12-02_consolidated_v3`,
+  scratchpad, private): **every extract row is in its file** - PO 917 / 917, SO 3,829 / 3,829, WO 686 / 686, stock
+  8,363, customer items 843, supplier items 2,066; load first: 584 products, 584 costs, 1,099 BOM lines, 1,193 route
+  operations. **109 rows are in the load with an issue, highlighted** (22 negative-value order lines at 0 for
+  Finance; 80 works orders: 28 on bought-in products, 39 fully made, 12 with no BOM, 1 with no route; BOM and route
+  lines), all on the hand-over workbook's 'Issues to fix' with who fixes them.
+- **Still FAILs (so no zip), both fixed only by a new extract:** 117 rows dropped for want of an account (the 2 Dec
+  extract ran after the DELETE that wiped the 18 Nov accounts - section 11), and the products extract has no 'as at'.
+- **The new extract (James, PC, SSMS, all read-only towards Access; only `migration.*` changes):**
+  1. `add_new_accounts_to_xref.sql` (insert-only now), then `add_new_accounts_2026-11-18.sql` (puts the 32 / 35 back);
+  2. `views_v2.sql`; 3. `rebuild/sql/extract_products.sql` (now writes its 'as at'); 4. `extract_routes.sql`;
+  5. `extract_transactions.sql` - its CHECK "dropped" lines must read 0; if not, its DROPPED grid names each account
+     (the accounts opened since 18 Nov need codes the same way) and we repeat 1 and 5.
+  Then Claude builds (`rebuild/run.py`, `run_transactions.py --load-all`, `top_up.py --consolidated`); the check
+  makes the zip only if it passes. Agree the moment with Finance (Claire) so their aged reports match.
+- **The stock zip sent 7 Dec 15:45:** loads as it is (its data passes); its two load-first files now have spreadsheets
+  (`runs/2026-12-02_stockall/addendum`, .txt byte-identical) - superseded by the new full set anyway.
 
 **Where it stands, 7 Dec 16:00 (James: "what items are still outstanding and can we not work them out?")**
 - **We can work out ourselves (no one to wait for):**
@@ -465,6 +478,32 @@ commit. The evening upload didn't include a rerun, and that had to be asked for 
 
 Track 1 = opening transactions. Track 2 = master data. A failure in Track 1 is usually a
 follow-through from Track 2: a missing product, customer or supplier.
+
+### 1f. Nothing is held back – import it and highlight the issue (James, 7 Dec)
+
+James, 7 Dec: "NO WE DONT HOLD ANYTHING BACK. THIS IS NOT A COLLEGE PROJECT. WE GET THEM IMPORTED AND HIGHLIGHT THE
+ISSUES BUT STILL THEY ARE VISIBLE." (Earlier the same day: "we can't hold ANYTHING back".)
+- **Every row Access gives goes into its load file.** A row with a problem stays in, is **highlighted** on the data
+  sheet and listed on that workbook's **"Issues to fix"** sheet (its row, the issue, who fixes it). The hand-over
+  workbook (`0_Everything_accounted_for`) gathers every file's issues, and the rules check's, on one sheet.
+- **Where a template can't take a value, the row loads with the nearest value it can take, and the Access value is
+  listed beside it** - as past dates load as the required date ("Re-dated"):
+  - a negative value on an order line (a credit; Marc: the template takes positive values only) loads at 0 - Finance
+    raises it as a credit note;
+  - a works order with nothing left to make loads at the quantity ordered (X3 needs a quantity) - Production
+    completes or closes it in Sage X3;
+  - a BOM line with no quantity loads at 0 - Engineering sets it.
+- **Loaded as they are, flagged:** works orders, BOMs and routes on bought-in products (FGSL / RAWML: Marc makes the
+  product FGML or the order is closed); works orders whose product has no BOM / route; exact repeat BOM lines; BOM
+  components Access doesn't hold as products. If Sage X3 refuses one, its import log says so - it is still listed.
+- **Not "holding back":** products whose codes merge into one X3 code ("Merged codes": both codes' stock, orders and
+  BOM lines load on the one product), and products / BOMs / routes outside the agreed scope (1e, "Not migrated" -
+  nothing live). Both are listed.
+- **An account with no Sage code is not a reason to drop a row:** give it a code (the account scripts) and re-extract
+  until the dropped count is 0 (section 9).
+- **The build enforces it:** `run_transactions.py --load-all` sets `LOAD_ALL` for every builder (`populate_guides.py`,
+  `build_mfg.py`); `rebuild/boms.py` and `routes.py` hold nothing back; `rules_gate.py` FAILs on any "Held back" sheet
+  with rows and on any extract row missing from its file (extract grid count vs file lines).
 
 ---
 
@@ -1139,6 +1178,11 @@ Access bin to X3 location (`scripts/map_bins.py`):
 
 ## 9. Checks before handing files over
 
+**Rule 1f (7 Dec 21:30) - also checked:** no load workbook has rows on a "Held back" sheet; every row of the
+extract's SOH / POH / WOR / SMR / BICX / BISX grids is in its file (counts compared); rows with an issue are
+reported as **ISSUE** (in the load, highlighted, never a stop). The STOP below must read **0** - give the accounts
+codes and re-extract; nothing is "left out on purpose" without James's name in `agreed_exceptions.json`.
+
 **Automatic since 7 Dec 20:15: `scripts/rules_gate.py`** (James: "we shouldn't even be running this.. we know to run
 this for every extract"). It runs at the end of every build - `run_transactions.py` and `top_up.py --consolidated` -
 writes `RULES_CHECK.md` into the set, and **any FAIL stops the build** ("Fix the build (not the file by hand)"). The
@@ -1192,6 +1236,20 @@ There is no data dictionary for Access; everything below was found by querying t
 ---
 
 ## 11. Traps we hit – don't hit them again
+
+**Lessons from 7 Dec – the worst day of the migration so far (James: "this is very poor work"):**
+- **Zips went to Acuity without the rules applied.** The stock zip was sent with load-first files that had no
+  spreadsheet (1c); the consolidated set was ready to send with 117 rows dropped (section 9's STOP) and works orders
+  on FGSL. Now the rules check runs inside every build and no zip is made unless it passes (section 0, READ FIRST).
+- **A known-bad extract was still used.** The 3 Dec lessons below said the 2 Dec extract had lost the 18 Nov accounts
+  (the DELETE), and the 3 Dec plan said re-extract - yet every 7 Dec set was built from it. A set is built only
+  from a fresh, complete extract.
+- **Rows were held back after James had said "we can't hold ANYTHING back"** (22 negative-value order lines, 52
+  works orders, 169 BOM lines, 93 route operations), and holding back 14 more works orders was even proposed. Rule 1f:
+  load it, highlight it, list who fixes it.
+- **The runbook carried a wrong figure** (4,041 SO dates re-set; the build said 2,507). Figures in the log are copied
+  from the build's own summary, never typed from memory.
+- **Names in the public repo:** two supplier names went into the runbook and tracker. Codes only (section 0, rules).
 
 **Lessons from 3 Dec – read before every extract:**
 - **An "add" script must never delete.** `add_new_accounts_to_xref.sql` deleted every 'new account' row before re-adding its own 86 / 83. On 2 Dec that silently removed the 32 / 35 accounts of 18 Nov, and their items and orders dropped out. Every cross-reference script is now insert-only. The CHECK lines (new accounts 118 / 118; dropped counts) must be read before any build.
@@ -8932,5 +8990,15 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **The stock zip already sent:** spreadsheets made for its two load-first files; the .txt written from them are byte-identical to what Acuity has (`runs/2026-12-02_stockall/addendum`). Re-gated with them: rule 1c passes; rule 1 FAILs (the products extract has no 'as at').
 - **20:40 – Dave's DAVE8: "is it thinking too much on this bit?"** (his 17:18 email; DAVE8 = the DAVE6 estimate with a fresh parent part). No: DAVE8's BOM names **DAVE4SUB3** (H90) and **DAVE4SUB6** (H93), and their labour rows (192–196, 199) say the same, but the sheet-steel rows **A121–A122 say DAVESUB3 and A123 DAVESUB6** - the same three cells as DAVE6. Let through, those would become two new products nothing uses, and DAVE4SUB3 / DAVE4SUB6 would be made with empty BOMs (no steel). With the three cells corrected (checked here): DAVE4SUB3 gets its 2 sheet lines, DAVE4SUB6 its 1, 21 sub-parts, no stray products. `est_to_x3.py`: the stop now says where the estimate already uses the right code ("rows 121, 122 say DAVESUB3, but the BOM names DAVE4SUB3 (H90); rows 192–196 have DAVE4SUB3 in column A"); test added. To the server with the PC pull + robocopy (engine). Reply to Dave drafted.
 - **20:50 – Deployed and sent.** PC pull + robocopy done (the gate, the builders and the DAVE8 message, `04738330`, on the server); James's reply to Dave sent (correct A121–A123).
-  - **James: "do we need to regenerate the files for Sage to upload?"** Yes, but from a **new extract**, not by re-running the 2 Dec build (that gives the same 5 FAILs). The 117 dropped rows and the products' missing 'as at' can only be fixed at source; the 3 Dec plan already said the 2 Dec extract is the dry run, not the sign-off run (re-extract at a moment agreed with Finance). The 2 Dec extract predates the DROPPED grid, so the dropped accounts can't be named from it: the new transactions extract lists them one by one. Proposed: the build holds the 14 FGSL works orders back on the Exceptions sheet (owner Marc) - awaiting James's yes. The stock zip already sent can load as it is.
+  - **James: "do we need to regenerate the files for Sage to upload?"** Yes, but from a **new extract**, not by re-running the 2 Dec build (that gives the same 5 FAILs). The 117 dropped rows and the products' missing 'as at' can only be fixed at source; the 3 Dec plan already said the 2 Dec extract is the dry run, not the sign-off run (re-extract at a moment agreed with Finance). The 2 Dec extract predates the DROPPED grid, so the dropped accounts can't be named from it: the new transactions extract lists them one by one. Proposed: the build holds the 14 FGSL works orders back on the Exceptions sheet (owner Marc). **James: "NO WE DONT HOLD ANYTHING BACK" - wrong proposal; see 21:30 and rule 1f.** The stock zip already sent can load as it is.
+- **21:30 – "Update the .md so this NEVER happens again ... let's regenerate"; "NO WE DONT HOLD ANYTHING BACK ... WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES BUT STILL THEY ARE VISIBLE"** (James, on the proposal to hold back the FGSL works orders).
+  - **Runbook:** a READ FIRST box at the top of section 0 (fresh extract, nothing held back, scripts only, the check makes the zip, update everything); new golden rule **1f**; section 9 (no "Held back" rows, extract vs file counts, ISSUE status, the STOP must read 0); section 11 "Lessons from 7 Dec".
+  - **Build - nothing held back anywhere:**
+    - `run_transactions.py --load-all` sets `LOAD_ALL` for the chain; open items keep every row (`keep_all`); works orders on bought-in products are listed (`flag_not_made`); every row on a workbook's "Issues to fix" is highlighted before its load file is written (`highlight_issues`).
+    - `populate_guides.py`: a negative value on an order line loads at 0 with the Access value on "Issues to fix" (Finance: credit note) - 21 SO lines, 1 PO line.
+    - `build_mfg.py`: works orders with nothing left to make load at the quantity ordered (Production to complete / close), no-BOM / no-route ones load as they are - 52 works orders.
+    - `rebuild/boms.py`: zero-quantity, repeat, bought-in-parent and missing-component lines load, flagged (167); `routes.py`: routes on bought-in products load, flagged (93); `products.py`: components of every BOM line now come in (categories unchanged; 'Held back' renamed 'Merged codes' - those codes load as one product); `common.issues_sheet`.
+    - `top_up.py`: the hand-over workbook's 'Exceptions' becomes 'Issues to fix', gathering every file's and the check's issues with owners.
+    - `rules_gate.py`: FAIL on any "Held back" rows and on extract rows missing from their file; works orders / BOMs / routes on bought-in products and BOM components Access doesn't hold are ISSUE (loaded, flagged).
+  - **Regenerated** (`runs/2026-12-02_v3` → `runs/2026-12-02_consolidated_v3`): PO 917, SO 3,829, WO 686, stock 8,363, BICY 843, BISY 2,066 - all of the extract; load first 584 products / 584 costs / 1,099 BOM lines / 1,193 route operations. Check: PASS 120, ISSUE 6, NOTE 3, **FAIL 4** - the 117 dropped rows and the products extract's missing 'as at', both fixed only by the new extract (0a lists the steps). No zip until then.
 

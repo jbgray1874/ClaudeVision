@@ -10,8 +10,9 @@ rules below reproduce that file exactly from LOAD_ROU (checked 5 Nov on all 31,2
   * setup time as Access; run time per unit = Access run time / its 'per' quantity, 4 places
   * description: Access's, through Ethan's character rule, 30 characters; blank -> the work
     centre's usual text (work_centres.csv)
-  * routes only on made products (FGML / PHANT); a route on a bought-in product is held back
-  * an operation on a work centre with no X3 mapping is held back and listed, for Marc
+  * 7 Dec (James: "WE DONT HOLD ANYTHING BACK"; runbook 1f): every operation of a migrated product goes in. A route
+    on a bought-in product (X3 routes manufactured products) or an operation on a work centre with no X3 mapping
+    is listed on "Issues to fix" with its row, and highlighted
   * a route whose product isn't in the product file is listed on 'Not migrated'
 Codes go through the product file's code map.
 """
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from common import extract_line, add_sheet, ensure_dir, notes, read_grids, write_load, x3_text
+from common import extract_line, add_sheet, ensure_dir, issues_sheet, notes, read_grids, write_load, x3_text
 
 HERE = Path(__file__).resolve().parent
 H1 = ["ROUTING"] * 6 + ["ROUOPE"] * 5
@@ -62,7 +63,7 @@ def build(run_dir, rows, code):
         raw = r[0].strip()
         ops[code.get(raw, raw)].append(r)
 
-    data, held, not_mig = [], [], []
+    data, held, not_mig, issues = [], [], [], []
     why = Counter()
     for p in sorted(ops):
         ls = sorted(ops[p], key=lambda r: (int(num(r[1])), int(num(r[3])), int(num(r[4]))))
@@ -82,10 +83,10 @@ def build(run_dir, rows, code):
                 reason = f"route on a bought-in product ({rows[p][0]}) - X3 routes manufactured products only"
             elif not w:
                 reason = f"Access work centre {r[6].strip() or '(blank)'} has no X3 work centre - Marc to map"
-            if reason:
-                held.append(line + [reason])
+            if reason:                                   # in the load, listed and highlighted (1f)
                 why[reason.split(" (")[0] if "bought-in" in reason else reason] += 1
-                continue
+                issues.append((len(data), reason + (" - Marc to make it FGML, or X3's import log will say"
+                                                    if "bought-in" in reason else "; X3's import log will say until then")))
             n += 5
             line[6] = n
             data.append(line)
@@ -102,7 +103,7 @@ def build(run_dir, rows, code):
     for r in data:
         ws.append(r)
     ws.freeze_panes = "A4"
-    add_sheet(wb, "Held back", H3 + ["Why"], held, [18, 8, 6, 6, 6, 8, 8, 10, 30, 8, 8, 60])
+    issues_sheet(wb, ws, 4, [(i, why_, data[i]) for i, why_ in issues], H3)
     add_sheet(wb, "Not migrated", ["Product", "Operations", "Why"], not_mig, [22, 10, 50])
     long = sorted((c, p) for p, c in Counter(r[0] for r in data).items() if c > 150)
     notes(wb, [["ZSDIROU2 - routes"], [], extract_line(Path(run_dir) / "extract" / "extract_routes.txt"),
@@ -110,13 +111,15 @@ def build(run_dir, rows, code):
                ["Rows", f"{len(data):,} operations on {len({r[0] for r in data}):,} products"],
                ["Rules", "Route 10, site S01A, use status 1, minutes, mode 4; operations 5, 10, 15 in Access order; "
                          "run time per unit = run time / per quantity; Access work centres mapped as the 27 Oct file"],
-               ["Held back", f"{len(held):,}: " + "; ".join(f"{k} {v:,}" for k, v in why.items() if k != "product not migrated")],
+               ["Held back", "none - every operation of a migrated product is in the load (runbook 1f)"],
+               ["With an issue", f"{len(issues):,}, in the load and highlighted ('Issues to fix'): "
+                + "; ".join(f"{k} {v:,}" for k, v in why.items() if k != "product not migrated")],
                ["Not migrated", f"{len(not_mig):,} products ({why['product not migrated']:,} operations) not in the product file"],
                ["Over 150 operations", ", ".join(f"{p} ({c})" for c, p in long) or "none"
                 + " - X3's screen holds 150 (Run 2: 'Table is full 150')"]], index=0)
     wb.save(out)
     txt, n, _ = write_load(out, "ZSDROU2", 4)
     assert n == len(data), (n, len(data))
-    return out, dict(operations=len(data), products=len({r[0] for r in data}), held=len(held),
+    return out, dict(operations=len(data), products=len({r[0] for r in data}), held=len(held), issues=len(issues),
                      held_why={k: v for k, v in why.items() if k != "product not migrated"},
                      not_migrated_products=len(not_mig), over_150=len(long), load_file=f"{txt.name} ({n:,} lines)")

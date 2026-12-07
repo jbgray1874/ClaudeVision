@@ -1,8 +1,11 @@
 """Rules gate: a hand-over set is checked against the runbook's rules before it can be zipped or sent.
 
 James, 7 Dec 2026: "we shouldn't even be running this.. we know to run this for every extract". Every load file in the
-set is checked against the rules (runbook sections 1, 1a-1e, 4.1, 5, 6.6-6.9, 7, 9 and the 2-7 Dec decisions). Any FAIL
+set is checked against the rules (runbook sections 1, 1a-1f, 4.1, 5, 6.6-6.9, 7, 9 and the 2-7 Dec decisions). Any FAIL
 stops it: no zip is made and it exits 1. RULES_CHECK.md (and .xlsx) goes in the set, so the zip carries its own proof.
+Rule 1f (James, 7 Dec: "WE DONT HOLD ANYTHING BACK ... WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES BUT STILL THEY
+ARE VISIBLE"): a row held back, or an extract row missing from its file, is a FAIL; a data problem on a row that IS in
+the load is an ISSUE - listed, never blocking.
 
     python rules_gate.py <set folder or .zip> --run <run dir> --stock-date 20261201 --required-date 20261209
                          --extract "2 Dec 2026 18:51" [--zip <out .zip>] [--report <folder>]
@@ -64,8 +67,8 @@ class Gate:
     def __init__(self):
         self.rows = []                                   # (rule, file, check, status, count, detail)
 
-    def add(self, rule, file, check, bad, examples=(), note=False):
-        status = "PASS" if not bad else ("NOTE" if note else "FAIL")
+    def add(self, rule, file, check, bad, examples=(), note=False, issue=False):
+        status = "PASS" if not bad else ("ISSUE" if issue else "NOTE" if note else "FAIL")
         ex = ", ".join(str(e) for e in list(examples)[:6])
         self.rows.append([rule, file, check, status, bad, ex])
 
@@ -157,6 +160,13 @@ def check(files, a):
         # ---- 9 every product resolves (target's list + load-first products)
         if known:
             miss = sorted({c for _, c in codes if c not in known})
+            if k == "YA00408BOM":
+                # 1f: a BOM component Access doesn't hold as a product - the line is loaded and flagged by the build
+                # ('Issues to fix'); Engineering creates the product or removes the line
+                comp_miss = sorted({r[8] for r in rows if len(r) > 8 and r[8] not in known})
+                g.add("9 / 1f", n, "BOM components Access doesn't hold as products (loaded, flagged for Engineering)",
+                      len(comp_miss), comp_miss, issue=True)
+                miss = sorted({r[0] for r in rows if r[0] not in known})
             g.add("9", n, "every product is in the target X3 or loaded first", len(miss), miss)
         else:
             g.add("9", n, "every product is in the target X3 or loaded first", 1, ["no product list (--run <run>/ref/x3)"])
@@ -231,7 +241,9 @@ def check(files, a):
         if K.get("parent") is not None or K.get("wo"):
             col = K.get("parent", 2)
             bad = sorted({r[col] for r in rows if cat_of.get(r[col]) not in ("FGML", "PHANT")})
-            g.add("9", n, "parents / routed / works-order products are FGML or PHANT", len(bad), bad)
+            # 1f (James, 7 Dec): loaded and highlighted, not held back - an ISSUE (Marc: make it FGML), never a stop
+            g.add("9 / 1f", n, "parents / routed / works-order products are FGML or PHANT (else loaded and flagged for Marc)",
+                  len(bad), bad, issue=True)
         if K.get("key"):
             dup = [kk for kk, c in Counter(tuple(r[i] for i in K["key"]) for r in rows).items() if c > 1]
             g.add("9", n, "keys unique", len(dup), ["/".join(d) for d in dup])
@@ -251,6 +263,35 @@ def check(files, a):
     for s_, n in xl.items():
         if s_ not in tx:
             g.add("1c", n, "has its load file beside it", 1, [Path(s_).name + ".txt missing"])
+    # ---- 1f nothing held back: no load workbook keeps rows aside; every row with an issue is in the load
+    from openpyxl import load_workbook as _lw
+    for n in sorted(books):
+        try:
+            wb = _lw(io.BytesIO(files[n]), read_only=True)
+        except Exception:                                    # noqa: BLE001
+            continue
+        if "Held back" in wb.sheetnames:
+            held = sum(1 for r in wb["Held back"].iter_rows(min_row=2, values_only=True) if r and any(v not in (None, "") for v in r))
+            g.add("1f", n, "nothing held back (every row in the load, issues highlighted)", held,
+                  [f"{held} rows on its 'Held back' sheet - build with --load-all"])
+        if "Issues to fix" in wb.sheetnames:
+            iss = [r for r in wb["Issues to fix"].iter_rows(min_row=2, values_only=True) if r and r[1]]
+            kinds = Counter(str(r[1]).split(" - ")[0][:60] for r in iss)
+            g.add("1f", n, "rows with an issue - IN the load, highlighted, on 'Issues to fix'", len(iss),
+                  [f"{k} x{v}" for k, v in kinds.most_common()], issue=True)
+    # ---- 1f every extract row is in its file (transactions): the extract's grids against the load files
+    ext = Path(a.run) / "extract" / "extract_transactions.txt" if a.run else None
+    if ext and ext.exists():
+        raw = ext.read_bytes()
+        t = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8-sig", "replace")
+        grid = Counter(ln.split("\t", 1)[0] for ln in t.splitlines() if ln.strip())
+        for kind, gname in (("YA004SOHPJ", "SOH"), ("YA004POH", "POH"), ("YA004MFG", "WOR"), ("YA004SMR", "SMR"),
+                            ("YA004BICY", "BICX"), ("YA004BISY", "BISX")):
+            for n, (k, rows) in parsed.items():
+                if k == kind and grid.get(gname):
+                    short = grid[gname] - len(rows)
+                    g.add("1f", n, f"every extract row is in the file ({gname} {grid[gname]:,} in the extract, "
+                          f"{len(rows):,} in the file)", max(short, 0), [f"{short:,} rows missing"] if short > 0 else [])
     # ---- 9 STOP: rows dropped in the extract for want of an account (RUN_SUMMARY / the accounted-for workbook)
     texts = [b.decode("utf-8", "replace") for n, b in files.items() if n.lower().endswith(".md") and "RULES_CHECK" not in n]
     if a.run and (Path(a.run) / "out" / "RUN_SUMMARY.md").exists():

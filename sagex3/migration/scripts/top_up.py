@@ -60,6 +60,8 @@ def held_rows(sent, stem):
     f = next(sent.glob(f"{stem}_*.xlsx"))
     sheet, first, pcol, *_ = ORDERS[stem]
     wb = load_workbook(f, read_only=True)
+    if "Held back" not in wb.sheetnames:                 # runbook 1f: --load-all holds nothing back
+        return [], [], f
     head = next(wb[sheet].iter_rows(min_row=1, max_row=1, values_only=True))
     width = max(i + 1 for i, v in enumerate(head) if v not in (None, ""))
     tmpl, other = [], []
@@ -354,6 +356,19 @@ def gate(out, run, a):
                   for r in [(f.read_text(encoding=ENC).splitlines() or [""])[0].split(";")] if len(r) > 3), "")
     rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", stock or a.required_date,
                           "--required-date", a.required_date, "--extract", as_at_of(run)])
+    # 1f: the check's ISSUE rows (in the load, flagged) go on the hand-over workbook's 'Issues to fix' too
+    md = Path(out) / "RULES_CHECK.md"
+    acc = next(Path(out).glob("0_*.xlsx"), None)
+    if md.exists() and acc:
+        wb = load_workbook(acc)
+        e = wb["Issues to fix"]
+        e.append([])
+        e.append(["From the rules check (RULES_CHECK.md) - in the load, flagged", "", "", "", ""])
+        for ln in md.read_text(encoding="utf-8").splitlines():
+            c = [x.strip() for x in ln.strip("|").split("|")]
+            if len(c) == 6 and c[3] in ("ISSUE", "NOTE", "FAIL"):
+                e.append([c[1], f"{c[3]}: {c[2]} ({c[4]})", "", c[5], ""])
+        wb.save(acc)
     if rc:
         raise SystemExit("The set FAILED the rules gate (RULES_CHECK.md in it): fix the build and run again. No zip.")
 
@@ -395,7 +410,7 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
                               "Access order number and start at line 1000. Nothing is dropped silently.")
     s.append([])
     s.append(["Dropped at the extract, before any file (the account has no Sage code yet): sales order lines 66, "
-              "purchase order lines 8, customer items 9, supplier items 34 - on the Exceptions sheet."])
+              "purchase order lines 8, customer items 9, supplier items 34 - on the 'Issues to fix' sheet."])
     for i, w in enumerate([34, 16, 14, 12, 12, 22], 1):
         s.column_dimensions[get_column_letter(i)].width = w
 
@@ -451,7 +466,29 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
     for r in o.iter_rows(min_row=2):
         r[2].alignment = Alignment(wrap_text=True, vertical="top")
 
-    e = wb.create_sheet("Exceptions")
+    # runbook 1f (James, 7 Dec: "WE DONT HOLD ANYTHING BACK ... IMPORTED AND HIGHLIGHT THE ISSUES"): every row is in
+    # its file; each file's "Issues to fix" rows (highlighted there) are gathered here, with who fixes them
+    e = wb.create_sheet("Issues to fix")
+    e.append(["File", "Issue - the row IS in the load (highlighted in its file)", "Owner", "What fixes it", "Row on the data sheet"])
+    for c in e[1]:
+        c.font, c.fill = HF, FILL
+    own = [("Negative value", "Finance", "Raise the credit as a credit note; the line loads at 0"),
+           ("nothing left to make", "Production", "Complete or close the works order in Sage X3"),
+           ("no BOM", "Marc / Production", "Add a BOM in Sage X3"), ("no route", "Marc / Production", "Add a route in Sage X3"),
+           ("bought-in", "Marc", "Make the product FGML (made), or confirm it is bought in and close the works order"),
+           ("not in", "Ethan / SDI", "Load the product or account first"), ("", "SDI", "Check")]
+    for f in sorted(Path(out).rglob("*.xlsx")):
+        if f.name.startswith("0_"):
+            continue
+        b = load_workbook(f, read_only=True)
+        if "Issues to fix" not in b.sheetnames:
+            continue
+        for r in b["Issues to fix"].iter_rows(min_row=2, values_only=True):
+            if r and r[1]:
+                o_, what = next((w, t) for k, w, t in own if k in str(r[1]))
+                e.append([f.name, r[1], o_, what, r[0]])
+    e.append([])
+    e.append(["Not in any file", "", "", "", ""])
     e.append(["File", "Why it isn't loaded as data", "Owner", "What brings it in", "Row (as held)"])
     for c in e[1]:
         c.font, c.fill = HF, FILL
@@ -465,9 +502,10 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
         o_, what = next((w, t) for k, w, t in owner if k in why)
         e.append([stem, why, o_, what, " | ".join("" if v is None else str(v) for v in r)])
     for line in (("extract", "SO 66 lines, PO 8 lines, customer items 9, supplier items 34: the account had no Sage code "
-                  "at the cut-off (intercompany and expense accounts left out on purpose; accounts opened since 18 Nov)",
-                  "Finance / Ethan", "Set the account up in Sage X3, then a complete new extract and build (rule 1b: never a "
-                  "top-up). The 2 Dec extract counted these but didn't list them"),
+                  "at the cut-off - the 2 Dec extract ran after an older add_new_accounts_to_xref.sql removed the 18 Nov "
+                  "accounts (fixed 3 Dec), plus accounts opened since 18 Nov",
+                  "Finance / James", "Re-run the account scripts (1, 1b), code any new account, then a complete new extract "
+                  "and build (rule 1b: never a top-up). The new extract lists them one by one (DROPPED grid)"),
                  ("MFG", "552 works orders tied to an Access sales order: the works order template has no sales "
                   "order field", "Ethan", "How Sage X3 should carry the link"),
                  ("MFG", "56 open works orders with cost already booked (work in progress, £259,229.89)", "Jim",

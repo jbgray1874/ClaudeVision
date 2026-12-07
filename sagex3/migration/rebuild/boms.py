@@ -2,12 +2,10 @@
 
 The BOM grid is every parent - component line in ASC_BOM_TBL, nothing filtered in SQL. The rules
 (runbook 3 and 6.2, as the 27 Oct file):
-  * a BOM goes in when its parent is in the product file and is made (FGML or PHANT); X3 builds
-    manufactured products only. A BOM on a bought-in parent (RAWML / FGSL) is held back.
-  * a line goes in when it has a quantity (vw_BOMP's rule; a 0 quantity is held back) and is not
-    an exact repeat of another line on the same parent.
-  * a component not in the product file can't load: the line is held back and listed. products.py
-    puts every component of a migrated BOM in the product file, so this should be none.
+  * 7 Dec (James: "WE DONT HOLD ANYTHING BACK ... WE GET THEM IMPORTED AND HIGHLIGHT THE ISSUES"; runbook 1f):
+    every line of a migrated parent goes in. A line with an issue - a BOM on a bought-in parent (RAWML / FGSL;
+    X3 builds manufactured products), no quantity in Access (loads at 0), an exact repeat of another line, a
+    component not in the product file - is listed on "Issues to fix" with its row, and highlighted.
   * BOM code 10, use status 2, base quantity 1, management unit 1, component type 1 (the file
     loaded in Run 2). Valid from / to are Access's dates, blank where Access has none.
   * sequence 10, 20, 30 ... per parent, in Access's own line order (BOM_UNIQUE).
@@ -20,7 +18,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from common import extract_line, add_sheet, ensure_dir, notes, read_grids, write_load
+from common import extract_line, product_code, add_sheet, ensure_dir, issues_sheet, notes, read_grids, write_load
 
 HEAD = ["ITMREF", "BOMALT", "USESTA", "BOHSTRDAT", "BOHENDDAT", "BASQTY", "QTYCOD", "BOMSEQ", "CPNITMREF",
         "CPNTYP", "LIKQTY"]
@@ -56,9 +54,10 @@ def build(run_dir, rows, code):
     lines = defaultdict(list)                                   # x3 parent -> [(line_id, component, raw row)]
     for r in grids["BOM"]:
         p, c = r[0].strip(), r[1].strip()
-        lines[code.get(p, p)].append((int(num(r[5])) if len(r) > 5 else 0, code.get(c, c), r, p, c))
+        # a component Access doesn't hold as a product keeps a code X3 can read (4.1), so its line loads and is flagged (1f)
+        lines[code.get(p, p)].append((int(num(r[5])) if len(r) > 5 else 0, code.get(c) or product_code(c), r, p, c))
 
-    data, held, not_mig, missing = [], [], [], []
+    data, held, not_mig, missing, issues = [], [], [], [], []
     why = Counter()
     for parent in sorted(lines):
         ls = sorted(lines[parent], key=lambda t: t[0])
@@ -80,10 +79,13 @@ def build(run_dir, rows, code):
                 missing.append([parent, comp])
             elif (comp, row[10], row[3], row[4]) in seen:
                 reason = "exact repeat of another line on this BOM"
-            if reason:
-                held.append(row[:7] + [None] + row[8:] + [reason, line_id])
+            if reason:                                   # in the load, listed and highlighted (1f)
                 why[reason.split(" (")[0]] += 1
-                continue
+                issues.append((len(data), reason + {"no quantity in Access": " - loaded at 0; Engineering to set it",
+                               "component is not in the product file": " - load the component first or this line fails",
+                               "exact repeat of another line on this BOM": " - loaded, so X3 shows both; Engineering "
+                               "to remove one if it isn't needed twice"}.get(reason, " - Marc to make the parent FGML, "
+                               "or X3's import log will say"), line_id))
             seen.add((comp, row[10], row[3], row[4]))
             seq += 10
             row[7] = seq
@@ -91,7 +93,7 @@ def build(run_dir, rows, code):
 
     keys = Counter((r[0], r[1], r[7]) for r in data)
     assert max(keys.values(), default=1) == 1, "parent / BOM code / sequence not unique"
-    assert all(r[8] in rows and r[0] in rows for r in data)
+    assert all(r[0] in rows for r in data)
 
     out = ensure_dir(run_dir / "out") / "YA00408BOM_boms_MAPPED.xlsx"
     wb = Workbook()
@@ -102,7 +104,8 @@ def build(run_dir, rows, code):
     for r in data:
         ws.append(r)
     ws.freeze_panes = "A3"
-    add_sheet(wb, "Held back", TITLES + ["Why", "Access line (BOM_UNIQUE)"], held, [18, 8, 8, 10, 10, 8, 8, 8, 18, 8, 10, 60, 12])
+    issues_sheet(wb, ws, 3, [(i, why_, data[i] + [line_id]) for i, why_, line_id in issues],
+                 TITLES + ["Access line (BOM_UNIQUE)"])
     add_sheet(wb, "Missing components", ["Parent (loads)", "Component not in the product file"], missing, [22, 30])
     add_sheet(wb, "Not migrated", ["Parent", "Access code(s)", "Lines", "Why"], not_mig, [22, 22, 8, 70])
     parents = len({r[0] for r in data})
@@ -111,13 +114,15 @@ def build(run_dir, rows, code):
                ["Rows", f"{len(data):,} lines on {parents:,} BOMs"],
                ["Rules", "Parent in the product file and made (FGML / PHANT); a quantity; component in the product "
                          "file; exact repeats out. BOM code 10, use status 2, sequence 10, 20 ... in Access's line order"],
-               ["Held back", f"{len(held):,}: " + ", ".join(f"{k} {v:,}" for k, v in why.items() if k != 'parent not migrated')],
+               ["Held back", "none - every line of a migrated parent is in the load (runbook 1f)"],
+               ["With an issue", f"{len(issues):,}, in the load and highlighted ('Issues to fix'): "
+                + ", ".join(f"{k} {v:,}" for k, v in why.items() if k != 'parent not migrated')],
                ["Not migrated", f"{len(not_mig):,} BOMs ({why['parent not migrated']:,} lines) whose parent is not live"]],
           index=0)
     wb.save(out)
     txt, n, lost = write_load(out, "Data with Headings", 3)
     assert n == len(data), (n, len(data))
-    return out, dict(lines=len(data), boms=parents, held=len(held),
+    return out, dict(lines=len(data), boms=parents, held=len(held), issues=len(issues),
                      held_why={k: v for k, v in why.items() if k != "parent not migrated"},
                      missing_components=len(missing), not_migrated_boms=len(not_mig),
                      load_file=f"{txt.name} ({n:,} lines)")
