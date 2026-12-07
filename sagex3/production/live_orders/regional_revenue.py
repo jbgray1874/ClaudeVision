@@ -164,7 +164,7 @@ def build(root, env="uat", tags=None, ref_file=None):
     read_acc = sum(1 for p in prod.values() if p["acc"])
     if prod and not read_acc and not any(p["acc_t"] for p in prod.values()):
         notes.append("Product accounting codes not read yet, so made / bought comes from the category. They're read "
-                     "with the products (every morning at 05:30, or Refresh on Live Orders).")
+                     "with the products, every morning at 05:30.")
     odd = sorted({p["acc_t"] for p in prod.values() if p["acc_t"] and not p["acc"]})
     if odd:
         notes.append(f"{sum(1 for p in prod.values() if p['acc_t'] and not p['acc']):,} products' accounting codes "
