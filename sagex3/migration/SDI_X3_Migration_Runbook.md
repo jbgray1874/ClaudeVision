@@ -21,8 +21,9 @@ an old file. Read section 1 before every run.
 > **READ FIRST – before ANY file goes to Acuity, every time** (James, 7 Dec: "update the .md so this NEVER happens
 > again. we've been working on this for months"). Each line is a rule that was broken on 7 Dec:
 > 1. **A fresh, complete extract**, in this order: account scripts 1, 1b and **1c (`add_open_accounts_to_xref.sql`,
->    7 Dec: a code for every account with anything open)**, `views_v2`, then the extracts - accounts, products,
->    routes, transactions (bins if needed). The transactions extract's no-account and blank-code counts must read 0. Never build a hand-over set from an extract known to be wrong -
+>    7 Dec: a code for every account with anything open)**, `views_v2`, then ALL SEVEN extracts (rule 1e: every
+>    file, every run) - accounts, products, product-suppliers, routes, transactions, branch addresses, bins. The
+>    transactions extract's no-account and blank-code counts must read 0. Never build a hand-over set from an extract known to be wrong -
 >    the 2 Dec extract ran after the DELETE that wiped the 18 Nov accounts (section 11) and was still used on 7 Dec.
 > 2. **Nothing is held back (rule 1f).** Every row Access gives goes into its load file. A row with a problem is
 >    still loaded, highlighted, and listed on "Issues to fix" with who fixes it. Never propose holding rows back.
@@ -52,9 +53,12 @@ open item is listed here until it's done; tick it off in the running log when it
      1c **`sql/add_open_accounts_to_xref.sql` (NEW, 7 Dec)** - a code for every account with anything open, by the
      18 Nov rule; its last grid lists what it added;
   2. `sql/views_v2.sql` (**changed 7 Dec**: no view drops a row for want of an account);
-  3. `rebuild/sql/extract_accounts.sql`, `extract_products.sql` (**changed 7 Dec**: writes its 'as at'),
-     `extract_routes.sql`, `extract_transactions.sql` (**changed 7 Dec**: no-account and blank-part / account
-     counts, all must be 0; DROPPED names any row).
+  3. all seven extracts (rule 1e: every file, every run - James, 7 Dec: "why only 4 files to run?"), each Results To
+     File, tab delimited: `rebuild/sql/extract_accounts.sql`; `rebuild/sql/extract_products.sql` (**changed 7 Dec**:
+     writes its 'as at'); `sql/product_suppliers_v4.sql` (**changed 7 Dec**: writes its 'as at');
+     `rebuild/sql/extract_routes.sql`; `rebuild/sql/extract_transactions.sql` (**changed 7 Dec**: no-account and
+     blank-part / account counts, all must be 0; DROPPED names any row); `sql/branch_addresses.sql`;
+     `sql/bins_and_delivery.sql`. (Works orders are in extract_transactions' WOR grid; bank details stay apart.)
   Then Claude builds (`rebuild/run.py`, `run_transactions.py --load-all`, `top_up.py --consolidated`); the check
   makes the zip only if it passes. Agree the moment with Finance (Claire) so their aged reports match.
 - **The stock zip sent 7 Dec 15:45:** loads as it is (its data passes); its two load-first files now have spreadsheets
@@ -9021,4 +9025,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **The views silently left out open lines with a blank part or account code** (not even counted). **Fixed:** `extract_transactions.sql` counts them ("... - not in the extract") and DROPPED lists each; a count of completed (status C) lines with quantity outstanding is shown for information.
   - **`run_transactions.py` / `rules_gate.py`:** the STOP reads every "no Sage account" and "not in the extract" count (old labels too); all must be 0.
   - Checked: all three SQL files parse as T-SQL (sqlglot); not run here (no SQL Server). The rest of the extract already held the rules: as-at in every extract, orders sorted by order number, every warehouse, archived items kept, credit-note types.
+- **22:40 – James: "only these 2 are new.. why only 4 files to run?"** Right on both. New: `add_open_accounts_to_xref.sql`; changed: `views_v2.sql`, and (same names, new content) `extract_transactions.sql`, `extract_products.sql`. And a complete run is SEVEN extracts, not four (rule 1e; the runbook's own morning list): the four plus `product_suppliers_v4.sql`, `branch_addresses.sql`, `bins_and_delivery.sql` - I had listed only the transaction set. `product_suppliers_v4.sql` now writes its 'as at' too (a labelled grid at the end, read apart from grid 2), and `rebuild/product_suppliers.py` puts it in the file's Notes. Run order in 0a.
 

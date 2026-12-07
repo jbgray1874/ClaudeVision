@@ -17,7 +17,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-from common import add_sheet, ensure_dir, notes, read_grids, write_load
+from common import add_sheet, ensure_dir, extract_line, notes, read_grids, write_load
 from products import val
 
 HERE = Path(__file__).resolve().parent
@@ -105,6 +105,7 @@ def build(run_dir, rows, code, suppliers_file, s_copies=None):
                ["Priority", "Not in the load (Ethan, 5 Nov: the extra PIO column made the import fail). The three "
                             "template columns load every pair, main supplier first. The priority (1 = the supplier last "
                             "bought from, then by last order date and order lines) is on the 'Supplier priority' tab"],
+               extract_line(run_dir / "extract" / "product_suppliers.txt"),
                ["Source", "Access purchase orders since September 2022 (product_suppliers_v4.sql, grid 2)"],
                ["Held back", f"{len(held):,} pairs: a product not in the product file, or a supplier not in the "
                              "supplier file - each with its reason"]], index=0)

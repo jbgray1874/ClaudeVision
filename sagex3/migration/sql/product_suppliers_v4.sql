@@ -183,4 +183,8 @@ WHERE p.sage_supplier IS NULL
   AND NOT EXISTS (SELECT 1 FROM #pair o WHERE o.product = p.product AND o.sage_supplier IS NOT NULL)
 GROUP BY p.access_supplier
 ORDER BY 2 DESC;
+
+-- 7 Dec (rule 1: every file states the extract it came from): the time of this run, as the other extracts print it.
+-- A labelled grid, so the build reads it apart from grid 2 (common.read_grids / extract_line).
+SELECT 'CHECK' AS grid, 'as at' AS [check], CONVERT(varchar(19), GETDATE(), 120) AS value;
 GO
