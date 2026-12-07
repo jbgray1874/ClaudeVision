@@ -65,14 +65,22 @@ def main(argv=None):
     po = rows_of(newest(root, "po_lines"))
     with_wo = [p for p in po if str(p.get("workInProgressOrderNumber") or "").strip()]
     with_so = [p for p in po if str(g(p, "salesOrder.id", "salesOrder") or "").strip()]
-    print(f"\n5. Purchase order lines: {len(po):,}; naming a works order {len(with_wo):,}; "
+    print(f"\n5. Purchase order lines: {len(po):,}; with a work-in-progress number {len(with_wo):,}; "
           f"naming a sales order {len(with_so):,}"
           + ("" if any("workInProgressOrderNumber" in p for p in po) else " (works order field not read yet: Read fresh)"))
-    for p in with_wo[:SHOW]:
-        print(f"   PO {g(p, 'purchaseOrder.id')} line {p.get('lineNumber')} | WO {p.get('workInProgressOrderNumber')} | "
-              f"supplier {g(p, 'orderFromSupplier._id')} | {g(p, 'product.code')}")
-
     wop = rows_of(newest(root, "wo_products"))
+    wo_numbers = {str(g(r, "workOrder.number", "workOrder") or "").strip() for r in wop} - {""}
+    # 7 Dec: on We are SDI the numbers read WPJ-..., the works orders MFG-... - so say what they are before trusting them
+    pre = collections.Counter(str(p.get("workInProgressOrderNumber")).strip().split("-")[0] for p in with_wo)
+    typ = collections.Counter(str(p.get("workOrderInProgressType")) for p in po)
+    real = [p for p in with_wo if str(p.get("workInProgressOrderNumber")).strip() in wo_numbers]
+    print("   Number starts: " + (", ".join(f"{k} x{v:,}" for k, v in pre.most_common(8)) or "-"))
+    print("   'workOrderInProgressType' values: " + ", ".join(f"{k} x{v:,}" for k, v in typ.most_common(8)))
+    print(f"   Of those numbers, a works order on wo_products (e.g. MFG-...): {len(real):,}")
+    for p in (real or with_wo)[:SHOW]:
+        print(f"   PO {g(p, 'purchaseOrder.id')} line {p.get('lineNumber')} | {p.get('workInProgressOrderNumber')} | "
+              f"type {p.get('workOrderInProgressType')} | supplier {g(p, 'orderFromSupplier._id')} | {g(p, 'product.code')}")
+
     wo_so = {}
     for r in wop:
         w, s = str(g(r, "workOrder.number", "workOrder") or "").strip(), str(g(r, "salesOrder") or "").strip()
