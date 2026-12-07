@@ -81,11 +81,7 @@ open item is listed here until it's done; tick it off in the running log when it
   - the prototype allowance, now prototype hours are in the load (6 Dec).
 - **Simon:** that prototype works orders carry their materials and operations in Sage X3, and REP-14 settled.
 - ~~**Dave:** the part-code cell, the template box, multi-part estimates~~ **answered 7 Dec**; ~~his amended DAVE4 file~~ **received (DAVE5) and built, 7 Dec 09:35.**
-- **Dave (asked 7 Dec 09:35):**
-  - quantities on a sub-part's lines: per one of that sub-part (as built), or per parent?
-  - DAVE4SUB3 and DAVE4SUB6 have labour but no materials: right?
-  - sheet-steel rows 121–123 have no description or code: delete them?
-  - the sub-part description, taken from its last labour line: OK?
+- ~~**Dave (asked 7 Dec 09:35)**~~ **answered 10:29** (log): sub-part lines are per parent, so divide; rows 121–123 are SUB3 / SUB6 materials; descriptions OK. **Built 11:15.** Dave's DAVE6 has two column-A typos and row 66 still blank (email drafted).
 - **Marc:** a sub-part's standard cost (the estimate's unit cost is the whole assembly's, so it goes on the parent only): X3's cost roll-up, or from the estimate's lines?
 - **Acuity:**
   - **Opening stock (YA004SMR, asked 3 Dec, still open):** the location list, the stock date, lot cost or standard cost, the 205 PHANT lots (~£40k), FGSL stock-managed.
@@ -8641,3 +8637,27 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - A made-up Access extract (300 lines): converter OK; 300 history rows classified (works order in-house 30, PO on works order to a marked sub-con supplier 5, the rest by POs); the screen's first date moved back a year, so "vs same period last year" lit up.
   - Browser: the new card, UK suppliers tab, a tick saved (`SUP:GBS02` with name), the Access lines and detail; no page errors.
 - **Documents:** `Regional_Revenue_how_to` (new steps 10 "UK suppliers" with a picture, and 11 "2026 from Access"; rules updated) and `Regional_Revenue_for_the_Board` (James Ryan's answer under each question; assumptions and "where it stands" updated). HTML + PDF, plus `Regional_Revenue_Sage_X3_walkthrough.pdf` (24 pages).
+
+### 7 Dec, 11:15 – Dave's answers: a sub-part's lines are per parent, so divided; DAVE6's typos caught
+
+- **Dave (10:29, cc Tim Wilkes), on the four questions:**
+  1. Per one sub-part, or per parent? **"IT WILL NEED TO DIVIDE THE LABOUR QTY BY THE NUMBER OF SUB PARTS ON THE BOM - SO LABOUR ON SUBDAVE19 IS FOR 2 PER UNIT - SO THIS WILL BE DIVIDED BY QTY OF SUBDAVE19 ON BOM WHICH IS 2."**
+  2. and 3. SUB3 / SUB6 materials: he put them on rows 121–123.
+  4. Descriptions from the last labour line: "YES THAT'S A GOOD IDEA - SAVE TYPING TWICE".
+- **Built (`est_to_x3.py`):**
+  - Every line of a sub-part (run times and material quantities) is divided by how many of it the parent uses: the sum of the quantities on the BOM lines naming it, taken before any division. Set-up stays (per batch).
+  - Materials are divided like labour. The estimate costs every line per DAVE4, and SUB19's 2 bag hook mains go with its 2 sets of labour. **To confirm with Dave**: asked in the email.
+  - **A column-A code on no BOM that's close to one on a BOM is a STOP**: "did you mean …?" (`difflib`, cutoff 0.8).
+  - The workbook (Parts tab "Lines divided by", the working shows "÷ 2") and the page (Parts tab "Lines ÷"; the working "2 ÷ 323 ÷ 2 = …", "the line is per DAVE4, which uses 2 of DAVE4SUB19") show it.
+  - Guide, page guide and README updated.
+- **DAVE6.xls** (his upload, twice, identical):
+  - rows 121–123 carry `DAVESUB3` / `DAVESUB6`, missing the "4": STOP "did you mean DAVE4SUB3 / DAVE4SUB6?";
+  - row 66 (BOP METAL 0066) still has no quantity.
+  - With those three fixed (scratch copy): **READY**, 22 parts, 98 BOM lines; SUB3 and SUB6 get their sheet steel.
+  - DAVE4SUB19: sheet 0.004457 per SUB19, which is (2/323 + 2/735) ÷ 2; laser run 0.075 min (60/800 × 2 ÷ 2); set-up 5.
+- **Tested:**
+  - Gift Card and compact estimate unchanged.
+  - `test_several_parts.py`: 4 tests pass (division, set-up kept, typo STOP).
+  - Browser: Parts tab ÷ 4 / ÷ 2, no page errors.
+- **Page:** `est_x3_page.html` changed, so it goes to `main-2026` again (permission: "let's do this work, and can we add in the parts view also") and the laptop deploys it.
+- **Access history: James ran the converter first.** The SQL's results file comes first, from SSMS. The UAT exports folder is `C:\ProgramData\SDI\LiveOrders\X3_exports_UAT` (from the server's `X3_EXPORT_DIR`).

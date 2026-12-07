@@ -44,7 +44,9 @@ names them. One part (every estimate before DAVE5) gives exactly the same files 
   --sheet-material  the material of sheet steel picked by gauge (default CR4; e.g. ZINTEC, Galvanised)
 """
 import argparse
+import collections
 import csv
+import difflib
 import re
 import subprocess
 import sys
@@ -626,6 +628,25 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
     for x in bom + ops:                                   # by the X3 code, so 'dave4sub1' and 'DAVE4SUB1' are one part
         c = x3_code(x["owner"], prods) if x.get("owner") else ""
         x["part"] = c if c in subs else code
+    # 7 Dec (Dave, on DAVE5): a sub-part's lines are per PARENT unit, as the estimate costs them - "IT WILL NEED TO
+    # DIVIDE THE LABOUR QTY BY THE NUMBER OF SUB PARTS ON THE BOM ... LABOUR ON SUBDAVE19 IS FOR 2 PER UNIT - SO THIS
+    # WILL BE DIVIDED BY QTY OF SUBDAVE19 ON BOM WHICH IS 2". So every line of a sub-part - its run times and its
+    # material quantities alike - is divided by how many of it the estimate uses per parent (the quantities on the BOM
+    # lines that name it, before any division). Set-up times stay: they're per batch, not per piece.
+    per = collections.Counter()
+    for b in bom:
+        c = x3_code(b["code"], prods) if b.get("code") else ""
+        if c in subs and c != b["part"]:
+            per[c] += num(b["qty"])
+    for b in bom:
+        d = per.get(b["part"], 0)
+        if b["part"] != code and d > 0 and abs(d - 1) > 1e-9:
+            b["qty"], b["div"] = num(b["qty"]) / d, clean(d)
+    for o in ops:
+        d = per.get(o["part"], 0)
+        if o["part"] != code and d > 0 and abs(d - 1) > 1e-9:
+            o["run"], o["per_unit"], o["div"] = o["run"] / d, o["per_unit"] / d, clean(d)
+            o["how"] = o.get("how", "") + f" ÷ {clean(d)} ({code} uses {clean(d)})"
     if multi:
         check("INFO", f"A{others[0][2]}", f"This estimate builds {len(parts)} parts: the parent {code} and "
               f"{len(others)} sub-part{'s' if len(others) != 1 else ''} named in column A "
@@ -755,7 +776,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         else:
             desc, came = sub_description(mb, mo, head["description"] or code)
         rows_in = sorted({x["row"] for x in mb + mo})
-        info.append(dict(code=p, role="parent" if p == code else "sub-part", new=not exists_of[p],
+        info.append(dict(code=p, role="parent" if p == code else "sub-part", new=not exists_of[p], per=clean(per.get(p, 0) or 1),
                          existing=prods.get(p), description=desc, description_from=came, bom=nb, ops=no,
                          used_on=[[a, clean(q)] for a, q in used_on.get(p, [])], rows=len(rows_in),
                          first_row=rows_in[0] if rows_in else None, raw=next((o[1] for o in others if o[0] == p), "")))
@@ -767,14 +788,24 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
               f"BOM {nb} line{'s' if nb != 1 else ''}, route {no} operation{'s' if no != 1 else ''}, from {len(rows_in)} "
               f"row{'s' if len(rows_in) != 1 else ''}"
               + (f"; on {', '.join(f'{a} x {clean(q)}' for a, q in used_on[p])}" if p in used_on else "")
+              + (f"; its lines are per {code}, so its quantities and run times are divided by {clean(per[p])}"
+                 if per.get(p, 0) > 0 and abs(per[p] - 1) > 1e-9 else "")
               + ("" if exists_of[p] else f"; description from {came} - change it in Sage X3 if it should read otherwise"))
         if p in live:
             check("INFO", cell, f"{p}: found in Sage X3 by a live check", "made after the product list was read")
-        if p not in used_on:
+        near = difflib.get_close_matches(p, [q for q in parts if q != p and q in used_on]
+                                         + [c for c in named if c not in parts and c != p], n=1, cutoff=0.8)
+        if p not in used_on and near:                     # 7 Dec, DAVE6: DAVESUB3 in column A, for DAVE4SUB3
+            check("STOP", cell, f"Column A code {p} isn't on any BOM - did you mean {near[0]}?",
+                  f"rows {', '.join(str(r) for r in rows_in[:8])}: type {near[0]} in column A if these lines belong to "
+                  f"it; as it is, {p} would go into Sage X3 as a product of its own that nothing uses")
+        elif p not in used_on:
             check("WARN", cell, f"Sub-part {p} isn't on any BOM in this estimate",
                   f"it will be made as a product with its own BOM and route, but nothing uses it: add it to {code}'s "
                   "BOM (its code in H, the quantity per unit in K) - or remove its code from column A if it belongs to "
                   f"{code}")
+        if p not in used_on and near:                     # the STOP above says it all
+            continue
         if mo and not nb:
             check("WARN", cell, f"Sub-part {p}: no materials read - its BOM will be empty",
                   "its labour is read, but no material, sheet or board line has its code in column A - is that right?")

@@ -74,10 +74,13 @@ def test_build_several_parts():
         assert r["stop"] == 0, [c for c in r["checks"] if c[0] == "STOP"]
         bom = {p: [(x[8], x[10]) for x in d["bom_rows"] if x[0] == p] for p in r["parts"]}
         assert bom["TESTP"] == [("TSCREW1", 4), ("TESTPSUB1", 2), ("TESTPSUB2", 1)], bom["TESTP"]
-        assert bom["TESTPSUB1"] == [("TRIVET1", 6), ("SHEETMETALT1", 0.1)], bom["TESTPSUB1"]
+        # 7 Dec (Dave): a sub-part's lines are per parent unit; TESTP uses 2 TESTPSUB1, so they're halved
+        assert bom["TESTPSUB1"] == [("TRIVET1", 3), ("SHEETMETALT1", 0.05)], bom["TESTPSUB1"]
         assert bom["TESTPSUB2"] == [("SHEETMETALT1", 0.1)], bom["TESTPSUB2"]
         ops = {p: [(x[6], x[7]) for x in d["rou_rows"] if x[0] == p] for p in r["parts"]}
         assert [o[0] for o in ops["TESTPSUB1"]] == [5, 10] and len(ops["TESTP"]) == 1, ops   # numbered per part
+        runs = {p: [(x[9], x[10]) for x in d["rou_rows"] if x[0] == p] for p in r["parts"]}
+        assert runs["TESTPSUB1"] == [(5, 1), (5, 1)] and runs["TESTPSUB2"] == [(5, 2)], runs   # set-up kept, run halved
         assert [x[1] for x in d["itm_rows"]] == r["parts"]
         assert [x[2] for x in d["itm_rows"]] == ["SIDE PANEL", "DOOR ASSY", "TEST UNIT"], d["itm_rows"]
         assert d["itm_rows"][0][3] == "Sub-part of TESTP" and d["itm_rows"][2][3] == "Drg 999 Rev A"
@@ -85,6 +88,20 @@ def test_build_several_parts():
         assert any(c[0] == "WARN" and "DELIVERY" in c[2] for c in r["checks"])       # a cost, not a STOP
         assert "TESTPSUB1" not in [m for m in r["missing"] if m not in r["parts"]]
         assert est_to_x3.part_no_box(est_to_x3.open_estimate(t / "est.xlsx"))[1:] == ("A5", "TESTP")
+
+
+def test_column_a_typo_stops():
+    """DAVE6 (7 Dec): DAVESUB3 in column A, for DAVE4SUB3 - a near-miss code stops, naming the code it looks like."""
+    import est_to_x3
+    from openpyxl import load_workbook
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        f = _estimate(t / "est.xlsx")
+        wb = load_workbook(f)
+        wb["Estimate"]["A27"] = "TESTPSUBB2"                 # the DOOR sheet, mistyped
+        wb.save(f)
+        r = est_to_x3.build(f, t / "out", _products(t / "p.json"))
+        assert any(c[0] == "STOP" and "did you mean TESTPSUB2" in c[2] for c in r["checks"]), r["checks"]
 
 
 def test_several_parts_need_a_parent():
@@ -139,6 +156,7 @@ def test_load_several_parts_fake_x3():
 
 
 if __name__ == "__main__":
-    for f in (test_build_several_parts, test_several_parts_need_a_parent, test_load_several_parts_fake_x3):
+    for f in (test_build_several_parts, test_several_parts_need_a_parent, test_column_a_typo_stops,
+              test_load_several_parts_fake_x3):
         f()
         print("ok", f.__name__)

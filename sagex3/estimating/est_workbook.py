@@ -254,15 +254,17 @@ def write(res, path):
     if multi:                                                    # 7 Dec: what each part is
         pt = wb.create_sheet("Parts")
         _head(pt, 1, ["Part", "Role", "In Sage X3", "Description", "Description from", "BOM lines", "Route operations",
-                      "On the BOM of"], [16, 10, 12, 32, 34, 10, 16, 28])
+                      "On the BOM of", "Lines divided by"], [16, 10, 12, 32, 34, 10, 16, 28, 14])
         _rows(pt, 2, [[p["code"], p["role"], f"already ({p['existing'][1]})" if p.get("existing") else "new",
                        p["description"], p.get("description_from", ""), p["bom"], p["ops"],
                        ", ".join(f"{a} x {g(q)}" for a, q in p.get("used_on") or []) or
-                       ("-" if p["role"] == "parent" else "NOT ON ANY BOM")] for p in parts], wrap=False)
+                       ("-" if p["role"] == "parent" else "NOT ON ANY BOM"),
+                       g(p.get("per")) if p["role"] == "sub-part" and g(p.get("per")) != 1 else "-"] for p in parts], wrap=False)
         pt.cell(len(parts) + 3, 1, "Load order: every product first (the sub-parts, then the parent), then every BOM, "
                                    "then every route - so each sub-part is in Sage X3 before the parent's BOM names it. "
-                                   "A sub-part's lines are the ones with its code in column A; quantities are per one "
-                                   "of that sub-part, as typed.").font = Font(italic=True)
+                                   "A sub-part's lines are the ones with its code in column A. They're per parent unit, "
+                                   "as the estimate costs them, so each sub-part's quantities and run times are divided "
+                                   "by how many the parent uses (Dave, 7 Dec); set-up times stay.").font = Font(italic=True)
         pt.freeze_panes = "A2"
     ck = wb.create_sheet("Checks")
     _head(ck, 1, ["Level", "Cell", "Check", "Detail"], [8, 12, 60, 80])
@@ -284,15 +286,19 @@ def _bom_line(b, x3desc):
         held = (f"{g(b.get('parts'))} off {b.get('size', '')}; {g((b.get('sheet') or ('', '', ''))[2])}mm gauge; "
                 f"{g((b.get('sheet') or ('', ''))[0])} x {g((b.get('sheet') or ('', ''))[1])} sheet; "
                 f"{g(b.get('per'))} per sheet")
-        how = (f"{g(b.get('parts'))} ÷ {g(b.get('per'))} = {g(qty)} sheets per unit; sheet found in X3's product "
+        how = (f"{g(b.get('parts'))} ÷ {g(b.get('per'))}" + (f" ÷ {g(b['div'])}" if b.get("div") else "")
+               + f" = {g(qty)} sheets per unit; sheet found in X3's product "
                f"list by size + gauge ({b.get('material', 'CR4')} assumed)")
     elif b["block"] == "Other sheet material" and b.get("per") is not None:
         held = f"{g(b.get('parts'))} off; {g(b.get('per'))} per sheet"
-        how = f"{g(b.get('parts'))} ÷ {g(b.get('per'))} = {g(qty)} per unit; code taken from the description's first word"
+        how = (f"{g(b.get('parts'))} ÷ {g(b.get('per'))}" + (f" ÷ {g(b['div'])}" if b.get("div") else "")
+               + f" = {g(qty)} per unit; code taken from the description's first word")
     else:
         held = (f"{b['cell']} code {b.get('raw', b.get('code'))}"
                 + (f"; {b['qty_cell']} qty {g(qty)}" if b.get("qty_cell") else ""))
-        how = f"Qty per unit from {b.get('qty_cell') or b['cell']}"
+        how = f"Qty per unit from {b.get('qty_cell') or b['cell']}" + (f" ÷ {g(b['div'])}" if b.get("div") else "")
+    if b.get("div"):                       # 7 Dec (Dave): a sub-part's lines are per parent unit
+        how += f" (the line is per parent unit; the parent uses {g(b['div'])} of {b.get('part')})"
     if scrap:
         how += f"; scrap {scrap} ({b.get('scrap_cell', '')}) not loaded"
     if b.get("raw") and b.get("raw") != b.get("code") and b.get("code"):

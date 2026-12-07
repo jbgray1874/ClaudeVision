@@ -87,7 +87,7 @@ Sheet steel is matched to a Sage X3 sheet by gauge and size; a component listed 
 <li>Type each <b>sub-part's code</b> in column A of its lines: its materials, sheet steel, boards and labour. Those lines become the
 sub-part's <b>own BOM and route</b>, and the sub-part goes into Sage X3 as its own product.</li>
 <li>List the sub-parts on the <b>parent's BOM</b> like any material: the code in the Part code column, how many per unit in Qty
-Per Unit. A sub-part's own quantities are per <b>one</b> of that sub-part.</li>
+Per Unit. Type a sub-part's own lines as the estimate costs them, per <b>parent</b>: the import divides them by how many the parent uses (DAVE4 uses 2 of DAVE4SUB19, so its quantities and run times are halved; set-up stays). The Parts tab shows it under <b>Lines ÷</b>.</li>
 <li>The <b>Parts</b> tab shows every part: its BOM lines, route operations, the BOM it's on, and its description, which comes from
 its last labour line (e.g. <i>SHELF ASSY - P-Coat</i> gives SHELF ASSY).</li>
 <li>Loading creates every product first (the sub-parts, then the parent), then every BOM, then every route, so each sub-part is in
@@ -108,6 +108,7 @@ never saved for loading or published.</p>
 <tr><td>Sheet steel: "no X3 sheet" or no gauge / size</td><td>Fill in the gauge and sheet size, or choose the right material option.</td></tr>
 <tr><td>"The Part No. box is blank"</td><td>Type the part code next to it, or in the Part code option.</td></tr>
 <tr><td>"This estimate builds … parts but has no parent part code"</td><td>Type the parent's code in the PARENT PART box (A5), or in the Part code option.</td></tr>
+<tr><td>"Column A code … isn't on any BOM - did you mean …?"</td><td>A mistyped code in column A (DAVESUB3 for DAVE4SUB3): correct it, or the lines would make a product of their own.</td></tr>
 <tr><td>WARN "Sub-part … isn't on any BOM"</td><td>Add it to the parent's BOM (code and quantity), or take its code out of column A if the lines are the parent's.</td></tr></table></div></section>
 
 <section class="card"><h2><span class="n">7</span>Publish to Sage X3</h2><ul>
