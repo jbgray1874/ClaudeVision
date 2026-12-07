@@ -338,15 +338,15 @@
    "group": "Data migration",
    "area": "",
    "title": "Opening transactions into the rebuild kit: stock, POs, SOs, works orders, open items",
-   "status": "To Do",
+   "status": "In Progress",
    "priority": "",
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": "3 Dec: the five transaction files (BISY, BICY, POH, SOHPJ, MFG) built from the 2 Dec 18:51 cut-off, sent to Ethan and loaded into SDI Mig. Opening stock (YA004SMR) held on five questions to Acuity: the location list, the stock date, lot cost or standard cost, 205 PHANT lots (~£40k), FGSL stock-managed. 7 Dec: Jim sent We are SDI's location types (BARD, DESP, EXT, GDSIN, INT to delete, TUNN, WH01, WH02) and offered to resend Marc's full listing - yes, with every location under each type (TUNN and WH02 are new since 22 Oct; 1,213 bins, £2.47m, fall back to A001 today). SMR is rebuilt from the same cut-off once answered.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-20",
+   "jira_updated": "2026-12-07",
    "sdi_only": false
   },
   {

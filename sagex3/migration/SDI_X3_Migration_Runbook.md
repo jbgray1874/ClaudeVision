@@ -78,6 +78,10 @@ open item is listed here until it's done; tick it off in the running log when it
   - the sub-part description, taken from its last labour line: OK?
 - **Marc:** a sub-part's standard cost (the estimate's unit cost is the whole assembly's, so it goes on the parent only): X3's cost roll-up, or from the estimate's lines?
 - **Acuity:**
+  - **Opening stock (YA004SMR, asked 3 Dec, still open):** the location list, the stock date, lot cost or standard cost, the 205 PHANT lots (~£40k), FGSL stock-managed.
+    - 7 Dec: Jim sent We are SDI's location **types**: BARD, DESP, EXT, GDSIN, INT (to delete), TUNN, WH01 and WH02. He asked whether Marc sent a full location listing for each, and offered to resend. **Answer: yes, please resend.**
+    - Marc's 22 Oct list has BARD, GDSIN, DESP, EXT and WH01 (just A001). **TUNN and WH02 are new.** What's needed is every location code under each type, not just the types.
+    - EXT's description reads "External Location (Delete BARD…" (cut off): is BARD going?
   - SDI Drawing Number / SDI Revision Number columns on ZSDIITM;
   - country of origin;
   - import logs, aged reports, TB lines and order counts (asked 4 Dec).
@@ -88,7 +92,10 @@ open item is listed here until it's done; tick it off in the running log when it
 - ~~PC pull and robocopy~~ **done, checked 7 Dec 07:09:** robocopy found all 2,529 files identical on the server (Copied 0), and the portal is on `edcac3f9`. The estimate fix, LO-13 and the guides are on the server. Next: Regenerate Live Orders.
 - Change the DB password and the BrightHR secret; make the repository private; then untrack `.env`.
 - ~~**PC pull and robocopy (7 Dec, 17:30): several-part estimates.**~~ **Done 7 Dec:** the server has `est_to_x3.py` with `def sub_description` (line 501). Dave's email can go. This brings `est_to_x3.py`, `est_run.py`, `est_workbook.py`, `x3_load.py` and `x3_soap.py`. Nothing to restart, and the current page works with them. Then Dave can pre-check DAVE5 (after fixing row 66) and load it into We are SDI.
-- **Laptop deploy, when next run** (checked 7 Dec: `main-2026` has the 6 Dec page, so nothing is rewound; it only lacks the Parts tab): carry `est_x3_page.html` (the Parts tab, the part on each line, a short load prompt for many parts) to jbgray1874 `main-2026` `sdi-intelligence-backend/`. It reaches the server only that way. Until then, the BOM and Route tabs already list every part's rows.
+- **Laptop deploy: the Estimate page's Parts tab.** It's on jbgray1874 `main-2026` as **`a7abb708`** (7 Dec, James: "yes, we need the parts tab"), with the `estimating_routes.py` docstring escape fix.
+  - Laptop: sync (prints "fixes in" for `a7abb708`), publish, then `push-to-server.ps1` preview and `-Apply`.
+  - No restart: the page is read on every request.
+  - Never the installer `--apply`.
 
 
 **The sign-off reload into SDI Mig.**
@@ -8527,3 +8534,30 @@ This push is its step 2.2. The rest is to do in one session, with a freeze on de
   - **Steps 1–6 of that report were run on 6 Dec:** not to repeat. Step 7 (check every screen and both passcodes) is still open in 0a.
   - **Step 8 told James to type the Monday2Friday access code into Kayleigh's email:** against the passcode rule (in person or by phone; never email, Teams or chat). If it went by email, change it.
   - **The laptop chat's note:** `estimating_routes.py` line 22 gives a harmless `SyntaxWarning` (`K:\Operations` in a docstring). To fix on `main-2026` with today's page.
+
+### 7 Dec, 18:30 – Parts tab on main-2026; opening stock and the location types; Search stays without a passcode
+
+- **`main-2026` `a7abb708`** (James: "yes, we need the parts tab"):
+  - `sdi-intelligence-backend/est_x3_page.html` from this branch's `f32ca361`;
+  - `estimating_routes.py`: the `K:\Operations\Reporting\SageEstimates` path in its docstring had invalid escapes (`\O`, `\R`, `\S`). The backslashes are doubled, so the text reads the same. The same fix is on this branch, so the two copies stay identical.
+  - Backend tests: 226 passed, 1 skipped, before and after; the warning is gone.
+  - To the server: the laptop's sync, publish and `push-to-server.ps1` (0a). No restart.
+- **Opening stock (YA004SMR): why it's held.** It was held on 3 Dec, when the five transaction files went to Ethan (cc Marc, Jim). The questions are in the 3 Dec email and in James's note to Marc:
+  1. **Locations:** each Access bin maps to a Sage location from Marc's 22 Oct list, which needs confirming or updating.
+  2. **Stock date:** the cut-off (02/12/2026) or the last day of the previous period.
+  3. **Cost:** full Access lot cost (material + labour) or Sage's standard cost; with standard cost, the stock value won't match Access.
+  4. **PHANT:** 205 lots (~£40k): wait for the S copies, or go to the S codes once those are loaded.
+  5. **FGSL:** stock-managed in SDI Mig now? It was rejected in Run 3.
+  - The file is built and checked from the same 2 Dec 18:51 cut-off, so it matches the five files loaded. It is built again with the answers.
+- **7 Dec, Jim (09:42): We are SDI's location types:**
+  - S01A BARD Bardon, DESP Despatch, EXT External Location (Delete BARD…), GDSIN Goods In, INT TO BE DELETED, TUNN Tunnels, WH01 Warehoue 1, WH02 Warehouse 2.
+  - They correspond to the types in We are SDI, without INT.
+  - He asked whether Marc sent a full location listing for each, and offered to resend.
+  - **Against Marc's 22 Oct list** (section 7): it had BARD (2,310), GDSIN (144), DESP (8), EXT (7) and WH01 (1: A001). **TUNN and WH02 are new.**
+  - Today 1,213 Access bins (3,986 lots, £2.47m) fall back to A001. Tunnels and Warehouse 2 are likely where many of them belong.
+  - **Reply: yes, please resend the full listing, every location code under each type, TUNN and WH02 included.** Also ask whether BARD is being deleted.
+  - Our reader can't fetch the list: it sees only locations holding stock.
+- **SDI Sage X3 Search: no passcode** (James, 7 Dec).
+  - It sits behind the portal's access key, like Live Orders, Estimate and Tracker.
+  - It shows purchase and sales prices on its PO and SO lists.
+  - Daily Sales, Regional Revenue and Monday2Friday keep their own passcodes.
