@@ -796,9 +796,18 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         near = difflib.get_close_matches(p, [q for q in parts if q != p and q in used_on]
                                          + [c for c in named if c not in parts and c != p], n=1, cutoff=0.8)
         if p not in used_on and near:                     # 7 Dec, DAVE6: DAVESUB3 in column A, for DAVE4SUB3
+            # 7 Dec, DAVE8 (Dave: "is it thinking too much on this bit?"): say where the estimate already uses the
+            # right code, so it's plain that only these cells differ
+            on_bom = [b["cell"] for b in bom if b.get("code") and x3_code(b["code"], prods) == near[0]]
+            own = sorted({x["row"] for x in bom + ops if x["part"] == near[0]})
+            rws = lambda rs: ("row " if len(rs) == 1 else "rows ") + ", ".join(str(r) for r in rs[:6]) + (" ..." if len(rs) > 6 else "")
+            seen = "; ".join(s for s in (f"the BOM names {near[0]} ({', '.join(on_bom[:4])})" if on_bom else "",
+                                         f"{rws(own)} {'has' if len(own) == 1 else 'have'} {near[0]} in column A"
+                                         if own else "") if s)
             check("STOP", cell, f"Column A code {p} isn't on any BOM - did you mean {near[0]}?",
-                  f"rows {', '.join(str(r) for r in rows_in[:8])}: type {near[0]} in column A if these lines belong to "
-                  f"it; as it is, {p} would go into Sage X3 as a product of its own that nothing uses")
+                  f"{rws(rows_in)} {'says' if len(rows_in) == 1 else 'say'} {p}" + (f", but {seen}" if seen else "")
+                  + f". Type {near[0]} in column A of {rws(rows_in)} if these lines belong to it; as it is, {p} would go "
+                  f"into Sage X3 as a product of its own that nothing uses, and {near[0]} would be made without these lines")
         elif p not in used_on:
             check("WARN", cell, f"Sub-part {p} isn't on any BOM in this estimate",
                   f"it will be made as a product with its own BOM and route, but nothing uses it: add it to {code}'s "

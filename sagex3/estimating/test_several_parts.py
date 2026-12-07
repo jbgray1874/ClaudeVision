@@ -101,7 +101,9 @@ def test_column_a_typo_stops():
         wb["Estimate"]["A27"] = "TESTPSUBB2"                 # the DOOR sheet, mistyped
         wb.save(f)
         r = est_to_x3.build(f, t / "out", _products(t / "p.json"))
-        assert any(c[0] == "STOP" and "did you mean TESTPSUB2" in c[2] for c in r["checks"]), r["checks"]
+        stop = next(c for c in r["checks"] if c[0] == "STOP" and "did you mean TESTPSUB2" in c[2])
+        # 7 Dec, DAVE8: it says where the estimate already uses the right code
+        assert "row 27 says TESTPSUBB2, but the BOM names TESTPSUB2 (H" in stop[3], stop
 
 
 def test_several_parts_need_a_parent():
