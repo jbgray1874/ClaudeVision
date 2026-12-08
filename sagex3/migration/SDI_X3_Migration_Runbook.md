@@ -9274,7 +9274,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Orders / Regional Revenue text, "Top-up" in the glossary (laptop deploy); Search guide and the explorer's wording.
   - Dave's changes from this morning (one Description; materials matched or created; the explorer's live read) are on
     the server since James's 11:20 pull and robocopy. Emails to Dave and Marc drafted in chat.
-- **11:50 – Top-up switched on; sub-parts PHANT; laptop deploy staged.**
+- **11:38 – Top-up switched on; sub-parts PHANT; laptop deploy staged.**
   - **James's manual round (11:31):** We are SDI 17.3 s - 2 suppliers updated, 3 new sales order lines (entered after the
     08:49 Regenerate), stock read in full (722); SDI Mig 12.7 s, nothing changed, stock 0 rows (SDI Mig holds no stock
     yet). Scheduled task "SDI Sage X3 top-up" created (every 5 minutes, SYSTEM). sync.log after a few minutes still
