@@ -6,7 +6,10 @@ The page's 📖 User guide button opens it (/api/live-orders/search/guide); it a
 rewritten on today's screen - new pictures (Invoiced and Loaded by on sales orders, made / bought from the category,
 prototype parts), a "which part is for you" section, and a Customer Services walk-through.
 
-    python make_x3_search_guide.py <folder with s1_parts.png .. s8_order.png> <out.html>
+8 Dec (Dave: "Could we combine these boxes into one search box?"): the parts list shows one Description (Sage X3's three
+boxes in one, x3_search.descriptions) with one search box; new picture s1b_description.png.
+
+    python make_x3_search_guide.py <folder with s1_parts.png .. s8_order.png, s1b_description.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -72,7 +75,13 @@ finds rows containing both.</td></tr>
 quantities): more than, less than, at least, equal to, not equal to.</td></tr>
 <tr><td><code>12/26</code></td><td>In date columns: dates containing 12/26 (December 2026). Dates are dd/mm/yy.</td></tr></table></div>
 {F("s1_parts.png", "Parts containing 10 that are needed for sales (Needed for sales &gt;0).", "The parts list with two column filters")}
-<p class="muted" style="margin:6px 0 0">The columns: Part, Description 1-3, Category, Drawing, Rev (the revision on its open
+<h3>One description, one search box</h3>
+<p style="margin:0">Sage X3 keeps a part's description in three boxes (Description, Description 2, Description 3). Here
+they're shown as <b>one Description</b>, joined with <b>·</b>, so one search box finds a word in any of them. Text that
+only repeats another box (the same words, or already inside a longer one) shows once, so nothing is lost and nothing
+shows twice. The part explorer (step 4) shows it the same way.</p>
+{F("s1b_description.png", "Typing gloss in the Description box finds it in Description 3 of one part and Description 2 of another; the repeated WHITE GLOSS FINISH shows once.", "The parts list searched on one Description box")}
+<p class="muted" style="margin:6px 0 0">The columns: Part, Description (Sage X3's three description boxes in one), Category, Drawing, Rev (the revision on its open
 orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical,
 Free, Due in on POs, Needed for sales, Needed for works orders, Due in on works orders, BOM, Route (Y when it has one) and
 Status. A wide list has a scroll bar above it as well as below.</p></section>

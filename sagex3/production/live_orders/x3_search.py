@@ -144,7 +144,21 @@ def _mb(p):
     return "Made in-house" if made else "Bought out" if bought else ""
 
 
-PART_COLS = [("Part", "t"), ("Description", "t"), ("Description 2", "t"), ("Description 3", "t"), ("Category", "t"),
+def descriptions(p):
+    """8 Dec (Dave: "Could we combine these boxes into one search box? To me Description is one thing - it's just that
+    Sage splits it into 3 boxes"): Sage X3's three description fields as ONE description - each in its own words, in
+    order, leaving out any that only repeats text another already holds (same text, or contained in a longer one), so
+    nothing is lost and nothing shows twice. One search box then finds a word from any of the three."""
+    ds = [" ".join(str(g(p, f"localizedDescription{i}") or "").split()) for i in (1, 2, 3)]
+    keep = []
+    for i, d in enumerate(ds):
+        low = d.lower()
+        if d and not any(o and j != i and low in o.lower() and (low != o.lower() or j < i) for j, o in enumerate(ds)):
+            keep.append(d)
+    return keep
+
+
+PART_COLS = [("Part", "t"), ("Description", "t"), ("Category", "t"),
              ("Drawing", "t"), ("Rev (open orders)", "t"), ("Made / bought", "t"), ("Unit", "t"), ("Physical", "n"),
              ("Free", "n"), ("Due in on POs", "n"), ("Needed for sales", "n"), ("Needed for works orders", "n"),
              ("Due in on works orders", "n"), ("BOM", "t"), ("Route", "t"), ("Status", "t")]
@@ -155,8 +169,7 @@ def parts(D):
     rows = []
     for c in sorted(codes):
         p = D.prod.get(c, {})
-        rows.append([c, g(p, "localizedDescription1"), g(p, "localizedDescription2"), g(p, "localizedDescription3"),
-                     g(p, "productCategory.code"), drawing_of(c), D.rev.get(c, ""), _mb(p), g(p, "stockUnit.code"),
+        rows.append([c, " · ".join(descriptions(p)), g(p, "productCategory.code"), drawing_of(c), D.rev.get(c, ""), _mb(p), g(p, "stockUnit.code"),
                      q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
                      "Y" if D.bom.get(c) else "", "Y" if D.route.get(c) else "",
                      g(p, "productStatus") if p else "not in the product list"])
@@ -253,8 +266,7 @@ def explore(D, code, max_levels=12):
     po_rows = [r for r in pos(D)["rows"] if r[4] == code]
     total_run = sum(num(r.get("runTime")) for r in D.route.get(code, []))
     total_setup = sum(num(r.get("setupTime")) for r in D.route.get(code, []))
-    return dict(found=True, code=code, desc=[g(p, "localizedDescription1"), g(p, "localizedDescription2"),
-                                             g(p, "localizedDescription3")],
+    return dict(found=True, code=code, desc=descriptions(p),
                 cat=g(p, "productCategory.code"), mb=_mb(p), unit=g(p, "stockUnit.code"), status=g(p, "productStatus"),
                 drawing=drawing_of(code), rev=D.rev.get(code, ""), stock=_stock(D, code), bom=tree,
                 levels=max((t["level"] for t in tree), default=0), route=route,

@@ -9195,3 +9195,15 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     transactions only, so they stay there. Register J3 and M6 (FGML valuation: £587,786 at lot cost vs £643,981 at
     standard for 1,683 made-stock lots, +£56,195 under STD) updated.
 
+- **10:35 – SDI Sage X3 Search: one Description, one search box** (Dave, 09:12: "Could we combine these boxes into one
+  search box? To me Description is one thing - it's just that Sage splits it into 3 boxes which is a pain").
+  - `x3_search.py`: new `descriptions()` - Sage X3's three description fields as one, joined with " · ", in order,
+    leaving out any that only repeats text another holds (the same words, or inside a longer one): nothing lost, nothing
+    twice. The parts list has ONE Description column (16 columns, was 18) and one search box (words in any order, from
+    any of the three); the part explorer's Description line uses the same rule (it showed repeats before). Only the part
+    code is read by position on the page, so nothing else moved.
+  - Checked: Dave's example (Description 2 and 3 both inside Description 1) shows once; three different descriptions all
+    show; repeats and blanks drop out. On the test copy (made-up data), one search for a word in Description 3 finds it.
+  - Guide `SDI_Sage_X3_Search_how_to.html` / `.pdf`: new "One description, one search box" part with a new picture
+    (`s1b_description.png`), every picture retaken on the new screen, the column list updated.
+  - **To do:** PC pull and robocopy (no restart). Reply to Dave drafted in chat.
