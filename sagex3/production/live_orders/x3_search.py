@@ -153,7 +153,8 @@ class Data:
 
 def _groups_of(rows):
     """8 Dec (SCRUM-382): the products' statistical groups as Sage X3 gives them - one row per product and group field
-    (as its customers' node: code, denormalizedIndex, value { code description }) -> ({part: {field no.: value}},
+    (x3MasterData.productStatisticalGroups: code, denormalizedIndex, statisticalGroup { code description }) ->
+    ({part: {field no.: value}},
     {(field no., value): description}, the columns seen). Field numbers 1-5, whether X3 counts them from 0 or 1."""
     out, desc = collections.defaultdict(dict), {}
     cols = sorted({k for r in rows for k in r})
@@ -161,12 +162,12 @@ def _groups_of(rows):
     first = 0 if "0" in idx else 1
     for r in rows:
         p = str(g(r, "code", "product.code", "product._id", "product")).strip()
-        v = str(g(r, "value.code", "value._id", "value")).strip()
+        v = str(g(r, "statisticalGroup.code", "statisticalGroup._id", "value.code", "value._id", "value")).strip()
         if not p or not v or r.get("denormalizedIndex") in (None, ""):
             continue
         n = int(num(r.get("denormalizedIndex"))) - first + 1
         out[p][n] = v
-        t = g(r, "value.description", "value.localizedDescription", "value.localizedShortDescription")
+        t = g(r, "statisticalGroup.description", "value.description", "value.localizedDescription")
         if t:
             desc[(n, v)] = str(t)
     return out, desc, cols

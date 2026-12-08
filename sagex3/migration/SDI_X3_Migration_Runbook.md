@@ -9395,4 +9395,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     `fields x3MasterData.product` filtered for "statist". Then the email to Acuity with the Support IDs.
   - **SDI Mig (James):** the same - `Sage X3 gives none; refuses code, denormalizedIndex`, system-error on the edges,
     Support ID a66bcc304edcb11c-MAN. So it's the node in this Sage X3, not one environment.
+- **12:40 – Product groups: Sage X3 fails on every statistical-groups node; the read now also tries through the product.**
+  - **James's checks:** `customer_stat_groups` 3-row trial on We are SDI - the same system-error on
+    x3MasterData.customerStatisticalGroups.query.edges (Support ID a66bcdb9cea3b3a5-MAN). So Sage X3 fails on these
+    statistical-groups nodes read on their own, not only the products'. `fields x3MasterData.productStatisticalGroups`:
+    `_access { name } | _updateUser | _createUser | _sortValue | _id | denormalizedIndex | code | statisticalGroup { code
+    _id description } | _etag | _createStamp | _updateStamp` - the group is `statisticalGroup`, not `value` (my copy of
+    the customers' unconfirmed LEAN). `fields x3MasterData.product | Select-String statist`: only statisticalUnit - the
+    product has no group fields of its own (lists inside a record aren't shown by `fields`).
+  - **Changes (`x3_api.py`, `x3_search.py`):** the node is read as code denormalizedIndex statisticalGroup { code
+    description }; the Search screen takes the group from statisticalGroup (value still accepted). If this schema has a
+    statistical-groups LIST inside the product, the read falls back to it when the node is refused - through each
+    product (explode), flattened to the node's columns; the top-up's per-product re-read too, and a refusal there is
+    "not read", not a failed round. `fields --lists` shows the lists inside a record. Tested on made-up data (node
+    refused, read through the product, the Search screen's groups from it).
+  - **Support IDs for Acuity:** a66bc2940d411dcb-MAN, a66bc66a8c852b11-MAN (We are SDI, products), a66bcc304edcb11c-MAN
+    (SDI Mig, products), a66bcdb9cea3b3a5-MAN (We are SDI, customers). Email to Marc drafted (chat).
+  - **To do:** PC pull and robocopy; `fields --lists x3MasterData.product` (server); the groups read again.
 

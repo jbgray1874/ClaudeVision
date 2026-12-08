@@ -670,6 +670,11 @@ def fields_cmd(a):
             continue
         sel = selection(types, node_t, 1)
         out.append(f"{want}: {len(sel)} fields")
+        if getattr(a, "lists", False):               # 8 Dec: lists held inside each record (selection skips them)
+            for x in types.get(node_t, {}).get("fields") or []:
+                lt = _base(x["type"])["name"]
+                if _is_conn(types, lt):
+                    out.append(f"   list: {x['name']} -> {_node_type(types, lt) or lt}")
         line = "   "
         for item in sel:
             if len(line) + len(item) + 3 > 118 and line.strip():
@@ -876,30 +881,74 @@ def product_groups_set():
                         hits.append((len(fld["name"]), top["name"], fld["name"], node_t))
         if hits:
             _, top, node, node_t = min(hits)
-            # 8 Dec 12:30 (We are SDI): every field the schema lists made Sage X3 answer "system-error" - so only what
-            # the customers' node is read with (code denormalizedIndex value { code description }), each checked
-            # against this node's own fields; all of them only if those aren't there
-            fs = {f["name"]: f for f in types[node_t].get("fields") or []}
-            core = []
-            for name in ("code", "product", "denormalizedIndex", "value"):
-                f = fs.get(name)
-                if not f:
-                    continue
-                b = _base(f["type"])
-                if b["kind"] in SCALAR:
-                    core.append(name)
-                elif b["kind"] == "OBJECT":
-                    sub = [x["name"] for x in types.get(b["name"], {}).get("fields") or [] if _base(x["type"])["kind"] in SCALAR]
-                    pick = [x for x in ("code", "description") if x in sub] or sub[:1]
-                    if pick:
-                        core.append(f"{name} {{ {' '.join(pick)} }}")
-            sel = " ".join(core) if len(core) >= 2 else " ".join(selection(types, node_t, 1))
             # optional: a refusal is said on the pull's log line but doesn't mark Live Orders' read as failed
-            found = {"path": [top, node], "fields": sel, "filter": "", "enabled": True, "optional": True}
+            found = {"path": [top, node], "fields": _pg_core(types, node_t), "filter": "", "enabled": True,
+                     "optional": True}
+            # 8 Dec 12:35: Sage X3 answers system-error on this node (and on customerStatisticalGroups) however it's
+            # asked - if the product also holds its groups as a list of its own (in this schema), that's tried instead
+            prod = next((fld for top_f in types[s["queryType"]["name"]]["fields"] or [] if top_f["name"] == top
+                         for fld in types.get(_base(top_f["type"])["name"], {}).get("fields") or []
+                         if fld["name"] == "product"), None)
+            prod_t = _node_type(types, _base(prod["type"])["name"]) if prod else None
+            for fld in (types.get(prod_t, {}).get("fields") or []) if prod_t else []:
+                lt = _base(fld["type"])["name"]
+                if "statistic" in fld["name"].lower() and _is_conn(types, lt) and _node_type(types, lt):
+                    found["fallback"] = {"path": [top, "product"], "fields": "code", "explode": fld["name"],
+                                         "line_fields": _pg_core(types, _node_type(types, lt)), "filter": ""}
+                    break
     except (OSError, ValueError, KeyError, TypeError):
         found = None
     _PG.update(m=m, set=found)
     return found
+
+
+def _pg_core(types, node_t):
+    """8 Dec 12:30 (We are SDI): every field the schema lists made Sage X3 answer "system-error" - so only the product,
+    which group field and the group itself: code / product, denormalizedIndex, statisticalGroup { code description }
+    (`fields x3MasterData.productStatisticalGroups`, 12:33; the customers' node is said to call it value), each checked
+    against this node's own fields; all of them only if those aren't there."""
+    fs = {f["name"]: f for f in types[node_t].get("fields") or []}
+    core = []
+    for name in ("code", "product", "denormalizedIndex", "statisticalGroup", "value"):
+        f = fs.get(name)
+        if not f:
+            continue
+        b = _base(f["type"])
+        if b["kind"] in SCALAR:
+            core.append(name)
+        elif b["kind"] == "OBJECT":
+            sub = [x["name"] for x in types.get(b["name"], {}).get("fields") or [] if _base(x["type"])["kind"] in SCALAR]
+            pick = [x for x in ("code", "description") if x in sub] or sub[:1]
+            if pick:
+                core.append(f"{name} {{ {' '.join(pick)} }}")
+    return " ".join(core) if len(core) >= 2 else " ".join(selection(types, node_t, 1))
+
+
+def _pg_flat(rows, explode):
+    """Groups read through each product (its own list) -> the node's column names, one row per group field."""
+    pre, out = explode + ".", []
+    for r in rows:
+        x = {k[len(pre):]: v for k, v in r.items() if k.startswith(pre)}
+        if x:
+            x.setdefault("code", r.get("code"))
+            out.append(x)
+    return out
+
+
+def _pg_read(c, pg, code=None):
+    """The groups (of one product, or all): the node itself, else through each product's own list (fallback)."""
+    key, forms = _pg_key(pg)
+    try:
+        return _by_parent(c, pg, key, forms, code) if code else pull_graphql(c, pg)
+    except X3Unavailable:
+        raise
+    except (SystemExit, Exception):                    # noqa: BLE001
+        fb = pg.get("fallback")
+        if not fb:
+            raise
+        rows = (_by_parent(c, fb, "code", ["{{code: '{c}'}}", "{{code: {{_eq: '{c}'}}}}"], code) if code
+                else pull_graphql(c, fb))
+        return _pg_flat(rows, fb["explode"])
 
 
 def _pg_key(ds):
@@ -1008,11 +1057,18 @@ def _pull_sets(a, c, sets, names, day, log, down):
                 # 8 Dec: an optional data set Sage X3 refuses is tried field by field - it says which field it won't
                 # give, and the rest are read (only for optional sets: the others fail as before)
                 nd, bad = _narrow(c, ds, n) if ds.get("optional") and not ds.get("class") else (None, [])
-                if not nd:
+                fb = ds.get("fallback") if ds.get("optional") else None
+                if nd:
+                    notes.append(f"read without {', '.join(bad)} - Sage X3 refused {'it' if len(bad) == 1 else 'them'} "
+                                 f"({str(e0)[:120]})")
+                    rows = pull_graphql(c, nd, limit=a.limit, notes=notes)
+                elif fb:
+                    print(f"{n}: Sage X3 refused the node itself - trying each product's own list "
+                          f"({fb['path'][-1]}.{fb['explode']})", flush=True)
+                    rows = _pg_flat(pull_graphql(c, fb, limit=a.limit, notes=notes), fb["explode"])
+                    notes.append(f"read through each product's {fb['explode']} - Sage X3 refused the node itself")
+                else:
                     raise
-                notes.append(f"read without {', '.join(bad)} - Sage X3 refused {'it' if len(bad) == 1 else 'them'} "
-                             f"({str(e0)[:120]})")
-                rows = pull_graphql(c, nd, limit=a.limit, notes=notes)
             write_rows(rows, day / n)
             log.append(dict(name=n, ok=True, rows=len(rows), seconds=round(time.time() - t0, 1), notes=notes))
             print(f"{n}: {len(rows)} rows" + (f" ({'; '.join(notes)})" if notes else ""), flush=True)
@@ -1338,13 +1394,13 @@ def sync(a):
             base = json.loads(pg_f.read_text(encoding="utf-8-sig"))
             base = base if isinstance(base, list) else base.get("rows", [])
             if len(prod_codes) > PARENTS_MAX:
-                rows, how = pull_graphql(c, pg), f"{len(prod_codes)} products changed - read in full"
+                rows, how = _pg_read(c, pg), f"{len(prod_codes)} products changed - read in full"
                 if not rows and base:
                     raise SystemExit(f"Sage X3 returned no rows; the copy has {len(base)} - kept as it is")
             else:
                 fresh = []
                 for p in sorted(prod_codes):
-                    fresh += _by_parent(c, pg, key, forms, p)
+                    fresh += _pg_read(c, pg, p)
                 rows = [r for r in base if str(r.get(key) or "").strip() not in prod_codes] + fresh
                 how = f"{len(prod_codes)} product(s) re-read"
             day.mkdir(parents=True, exist_ok=True)
@@ -1353,8 +1409,8 @@ def sync(a):
             out.append(f"product_groups: {how}")
         except X3Unavailable as e:
             out.append(f"product_groups: Sage X3 isn't answering ({str(e)[:120]})")
-        except (SystemExit, Exception) as e:          # noqa: BLE001
-            out.append(f"product_groups: FAILED - {str(e)[:200]}")
+        except (SystemExit, Exception) as e:          # noqa: BLE001 - optional: said, not a failed round
+            out.append(f"product_groups: not read - {str(e)[:200]}")
     if "stock" in names and _newest(root, "stock", a.env) and sets.get("stock"):
         st = state.setdefault("stock", {})
         last = st.get("full_at")
@@ -1479,6 +1535,7 @@ def main(argv=None):
     fl = sp.add_parser("fields", help="the field names of X3 nodes, from the saved schema (no data): e.g. x3Sales.salesInvoiceLine")
     fl.add_argument("nodes", nargs="+")
     fl.add_argument("--out", help="also save the list in this text file")
+    fl.add_argument("--lists", action="store_true", help="also the lists held inside each record (8 Dec)")
     fl.set_defaults(fn=fields_cmd)
     d = sp.add_parser("draft")
     d.add_argument("--force", action="store_true")
