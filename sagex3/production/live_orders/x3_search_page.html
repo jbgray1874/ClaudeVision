@@ -125,11 +125,12 @@ details.qs .ans{color:var(--g);font-size:12.5px}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
-// 8 Dec: a link can say which tab and environment to open (the portal's #x3search/groups/uat -> &go=groups&env=uat)
+// 8 Dec: a link can say which tab and environment to open (the portal's #x3search/groups/wearesdi -> go=groups&env=wearesdi;
+// James: no "uat" in a link - wearesdi / sdimig, the environments' own names)
 // (in the address before # - the portal puts them there so its frame reloads - or after it, with the key)
 let sdiKey='',GO='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search),
     m=location.hash.match(/key=([^&]+)/),g0=hp.get('go')||qp.get('go')||'';
-  GO=/^[a-z]+$/.test(g0)?g0:'';HENV=hp.get('env')||qp.get('env')||'';
+  GO=/^[a-z]+$/.test(g0)?g0:'';HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;
   if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]))}
   if(m||GO||HENV){qp.delete('go');qp.delete('env');history.replaceState(null,'',location.pathname+(qp.toString()?'?'+qp:''))}
   sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}

@@ -175,8 +175,8 @@ we like - a customer's standard (repeat) lines, or products with a purpose such 
 each field, so it can be in a range and in a purpose group at once. The groups are set on the product in Sage X3; the
 <b>🏷 Product groups</b> tab reports on them: each grouped product's stock, what's needed, works orders and POs in
 progress, what was sold and issued to works orders, and its customers - with totals for the group you pick.</p>
-<div class="where">Straight to it: <a href="{URL}/#x3search/groups/uat">{URL}/#x3search/groups/uat</a> opens SDI Sage X3
-Search at Product groups on We are SDI (<code>…/groups/mig</code> for SDI Mig).</div>
+<div class="where" style="overflow-wrap:anywhere">Straight to it: <a href="{URL}/#x3search/groups/wearesdi">{URL}/#x3search/groups/wearesdi</a> opens
+SDI Sage X3 Search at Product groups on We are SDI (<code>…/groups/sdimig</code> for SDI Mig).</div>
 <h3>What this report needs</h3>
 <p style="margin:0 0 6px">At the top of the tab, each thing the report depends on shows where it stands:</p>
 <div class="tw"><table><tr><th style="width:24%">Shown as</th><th>Means</th></tr>
@@ -190,7 +190,7 @@ questions listed under it. <b>📋 Copy the open questions</b> copies them for a
 see what each column will hold. It's never in the Excel download. As soon as a product has a group in Sage X3, the real
 rows replace it.</p>
 {F("s10a_groups_needs.png", "We are SDI before any product has a group: what the report needs (ready, waiting for data, needs an answer), the questions for SDI, and the report's layout with one made-up row.", "The Product groups tab waiting for data")}
-<h3>Setting groups up in Sage X3 (We are SDI, for testing)</h3>
+<h3>Setting groups up in Sage X3 (We are SDI)</h3>
 <ol>
 <li>Each group field takes its values from a list in Sage X3 (a miscellaneous table). Open any product, find its
 statistical group fields, and use the lookup on one of them to see which table it uses.</li>

@@ -9481,4 +9481,20 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   Guide section 10 and the architecture page give the link. Email to Selina redrafted with the link, step-by-step
   instructions and the questions (chat). To do: PC pull and robocopy; laptop deploy (main-2026 3e4ccfc2 + cfa3a3b9
   + ae7df749 + 687514ec); then the email.
+- **13:25 – The link is #x3search/groups/wearesdi (no "uat" in a link); Dave's 7 Dec answers checked.** James, on
+  http://10.0.0.5:8071/#x3search/groups/uat showing the Dashboard: "don't call anything UAT ... i meant as a url
+  link ... wearesdi is going to be our live prod environment. or mig.. these are THE ONLY ENVS we have". The Dashboard
+  was the old portal (the link handling is in main-2026, not deployed yet). The link now names the environment
+  `wearesdi` / `sdimig` (portal main-2026 `4092668e`; the Search page maps them); guide and architecture give
+  http://10.0.0.5:8071/#x3search/groups/wearesdi. A wider relabel of "We are SDI (UAT)" on the screens was started and
+  undone - James meant the link only (the screens' environment switch still reads "We are SDI (UAT)" / "SDI Mig
+  (test)", as since 22 Nov - asked). My product-groups wording no longer calls We are SDI a test copy. Tested in a
+  browser: the portal link (We are SDI, at Product groups), the page link, a plain #x3search unchanged.
+  - **Dave's 7 Dec answers (James: "did we fix this?"):** Q1 sub-part quantities - yes, 7 Dec: every line of a
+    sub-part (labour run times and material quantities) is divided by how many of it the parent's BOM uses (SUB19's
+    lines ÷ 2), shown on each line; set-up times are not divided (per batch) - to confirm with Dave. Q2/Q3 rows
+    121-123 now SUB3 / SUB6's (Dave's estimate) - nothing to do. Q4 descriptions from the last labour line - agreed,
+    in since 7 Dec.
+  - **To do:** PC pull and robocopy; laptop deploy (main-2026 3e4ccfc2, cfa3a3b9, ae7df749, 687514ec, 4092668e); then
+    the email to Selina (chat).
 
