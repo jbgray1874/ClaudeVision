@@ -61,6 +61,8 @@ an old file. Read section 1 before every run.
 rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); one needed later comes across with
 `scripts/bring_across.py` (section 12a).
 
+**The top-up (8 Dec): the screens kept within 5 minutes of Sage X3 - built and tested (fake X3). To do: PC pull and robocopy; run `x3_sync.ps1` once by hand (server); then the scheduled task (commands in the 8 Dec log); laptop deploy for the architecture page.**
+
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
 **SDI Sage X3 Search - one Description (Dave, 8 Dec 09:12): built 10:35. To do: PC pull and robocopy** (no restart -
@@ -9250,3 +9252,25 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     filter takes one. None of these names is guessed: new read-only `x3_api.py live-check --env uat` finds them (time-like
     fields per data set and whether `_gt` is accepted; `_regex` / `_like` / `_contains`; one part's read time) and
     saves `x3_live_check_uat.txt`. James runs it on the server after a PC pull and robocopy; the design follows its answer.
+- **11:45 – The top-up: the screens kept within 5 minutes of Sage X3** (James: "The lists are topped up every few
+  minutes with only what changed - how do we do this? update the user guide and system architecture also").
+  - **live-check on We are SDI (11:21):** every data set has `_updateStamp` [Datetime]; X3 takes
+    `{_updateStamp: {_gt: '2026-12-07T00:00:00Z'}}` (a date alone is refused: "The date cannot be parsed") in 0.2-0.5 s;
+    `_regex` works on code and description (0.3 s); one part 0.2 s, DAVE8's 61 BOM lines 0.2 s.
+  - **New `x3_api.py sync --env <env>`:** for each data set the screens use, only the records changed since its last
+    round (5 minutes' overlap), merged into the copy by key (product code; order + line; works order + line ...); a
+    changed BOM / route re-read whole for that part (lines taken off go too); stock read in full when anything that
+    moves it changed and every 30 minutes (X3 deletes a stock record when it's used up). A record deleted in X3 has no
+    stamp: the 05:30 and Regenerate full reads still catch those. Never while a full read is writing (`pull` now leaves
+    `_full_read_running.txt` in the exports folder); files swapped in whole; `sync.log`, `sync_state.json`.
+  - **New `x3_sync.ps1`:** one round for We are SDI then SDI Mig, with the portal's settings
+    (`C:\ProgramData\SDI\x3_api.json`, exports `C:\ProgramData\SDI\LiveOrders\X3_exports`). Task Scheduler every 5
+    minutes, as SYSTEM:
+    `schtasks /Create /TN "SDI Sage X3 top-up" /SC MINUTE /MO 5 /RU SYSTEM /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sagex3\integration\x3_api\x3_sync.ps1" /F`
+    (stop it: `schtasks /End /TN "SDI Sage X3 top-up"`; remove: `schtasks /Delete /TN "SDI Sage X3 top-up" /F`).
+  - Tested against a fake Sage X3 on made-up data: a new and a changed product, a BOM line taken off, a changed order
+    line, used-up stock, a quiet round (11 queries), a round skipped while a full read runs.
+  - **Docs:** system architecture - new "How the screens stay current with Sage X3" section and diagram, Search / Live
+    Orders / Regional Revenue text, "Top-up" in the glossary (laptop deploy); Search guide and the explorer's wording.
+  - Dave's changes from this morning (one Description; materials matched or created; the explorer's live read) are on
+    the server since James's 11:20 pull and robocopy. Emails to Dave and Marc drafted in chat.

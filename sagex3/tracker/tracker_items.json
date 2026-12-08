@@ -1635,10 +1635,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": " 8 Dec: the overnight read now has a 5-minute top-up beside it (x3_api.py sync): only what changed in Sage X3 since the last round; the 05:30 full read stays for deletions.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-26",
+   "jira_updated": "2026-12-08",
    "sdi_only": false
   },
   {
@@ -1970,7 +1970,7 @@
    "owner": "",
    "raised_by": "Dave",
    "raised": "2026-12-02",
-   "answer": "2 Dec: built (menu: SDI Sage X3 Search). Parts list like Access's Stock - Part List, a filter under every heading; any part's BOM through every level, where used, route, open orders; every PO and SO line, searchable the same way; CSV; User guide and Architecture. Material cost not shown (X3 standard costs aren't in the data read). To deploy, then Dave to try it. 3 Dec: email to Sue (Customer Services) drafted, with use cases and the user guide. 4 Dec: Made / bought from the product category (X3 flags FGSL as manufactured too - Sue); SO list has an Invoiced column (CSQ-13). Write-up for Marc (Acuity) drafted. 7 Dec: user guide rewritten on today's screen - 8 new pictures (Invoiced and Loaded by, made / bought, PROT parts, a customer's orders, an order from the customer's PO), 'which part is for you', useful searches; emailed to Selina, Sue and Dave. Answers CSQ-46. 8 Dec (Dave: 'Could we combine these boxes into one search box? To me Description is one thing'): the parts list shows ONE Description - Sage X3's three description boxes joined with ' · ', any that only repeats another left out (nothing lost, nothing twice) - with one search box that finds a word in any of them; the part explorer shows it the same way. Guide updated with a new picture (made-up data). Live after the PC pull + robocopy (no restart). 8 Dec (Dave: the explorer didn't show DAVE8, loaded at 09:00): a part the 05:30 read doesn't have is read live from Sage X3 when explored (read-only), with its parts the read lacks, and added to today's data so the parts list and Live Orders see it too. Live after the PC pull + robocopy.",
+   "answer": "2 Dec: built (menu: SDI Sage X3 Search). Parts list like Access's Stock - Part List, a filter under every heading; any part's BOM through every level, where used, route, open orders; every PO and SO line, searchable the same way; CSV; User guide and Architecture. Material cost not shown (X3 standard costs aren't in the data read). To deploy, then Dave to try it. 3 Dec: email to Sue (Customer Services) drafted, with use cases and the user guide. 4 Dec: Made / bought from the product category (X3 flags FGSL as manufactured too - Sue); SO list has an Invoiced column (CSQ-13). Write-up for Marc (Acuity) drafted. 7 Dec: user guide rewritten on today's screen - 8 new pictures (Invoiced and Loaded by, made / bought, PROT parts, a customer's orders, an order from the customer's PO), 'which part is for you', useful searches; emailed to Selina, Sue and Dave. Answers CSQ-46. 8 Dec (Dave: 'Could we combine these boxes into one search box? To me Description is one thing'): the parts list shows ONE Description - Sage X3's three description boxes joined with ' · ', any that only repeats another left out (nothing lost, nothing twice) - with one search box that finds a word in any of them; the part explorer shows it the same way. Guide updated with a new picture (made-up data). Live after the PC pull + robocopy (no restart). 8 Dec (Dave: the explorer didn't show DAVE8, loaded at 09:00): a part the 05:30 read doesn't have is read live from Sage X3 when explored (read-only), with its parts the read lacks, and added to today's data so the parts list and Live Orders see it too. Live after the PC pull + robocopy. 8 Dec 11:45: the top-up (x3_api.py sync, every 5 minutes via x3_sync.ps1 / Task Scheduler) keeps the screens' copy within 5 minutes of Sage X3: only records changed since the last round (X3's _updateStamp, checked on We are SDI), merged by key; deletions still caught by the 05:30 / Regenerate full reads. Architecture page and Search guide updated.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-08",
