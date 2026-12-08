@@ -1042,8 +1042,20 @@ def _and_stamp(flt, since):
 
 def sync(a):
     """One round of the top-up for one environment. Prints a line per data set; appends it to sync.log."""
-    c = for_env(load_conf(), a.env)
     root = exports_root(a.env)
+    try:
+        c = for_env(load_conf(), a.env)
+        if not c.get("site"):
+            raise SystemExit(f"no Sage X3 settings in {CONF} (X3_API_CONFIG)")
+    except (Exception, SystemExit) as e:              # noqa: BLE001 - say why in sync.log, where people look
+        line = f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {a.env}: FAILED before starting - {str(e)[:200]}"
+        print(line)
+        try:
+            with open(root / "sync.log", "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        except OSError:
+            pass
+        return 1
     marker = root / PULL_MARKER
     now = dt.datetime.now(dt.timezone.utc)
     if marker.exists() and (time.time() - marker.stat().st_mtime) < 4 * 3600:

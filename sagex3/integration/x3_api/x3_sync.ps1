@@ -8,7 +8,8 @@
 #
 # Run once by hand first (server window):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sagex3\integration\x3_api\x3_sync.ps1
-# Each round's line is in <exports folder>\sync.log; where each data set got to is in sync_state.json beside it.
+# Each round's line is in <exports folder>\sync.log; where each data set got to is in sync_state.json beside it;
+# every scheduled run, with anything it printed, is in C:\ProgramData\SDI\LiveOrders\x3_sync_task.log.
 param(
     [string]$Python = "C:\Program Files\Python310\python.exe",
     [string]$Config = "C:\ProgramData\SDI\x3_api.json",                # the portal's read-only connection (X3_API_CONFIG)
@@ -19,9 +20,15 @@ $env:X3_API_CONFIG = $Config
 $env:X3_EXPORT_DIR = $Exports
 $env:PYTHONIOENCODING = "utf-8"
 $script = Join-Path $PSScriptRoot "x3_api.py"
+# every run, with whatever it printed (errors too), in x3_sync_task.log beside the exports folders - so a scheduled run
+# that fails before a round starts (settings unreadable, Python missing) still says why
+$log = Join-Path (Split-Path $Exports -Parent) "x3_sync_task.log"
+try { if ((Get-Item $log -ErrorAction Stop).Length -gt 1MB) { Get-Content $log -Tail 2000 | Set-Content $log -Encoding utf8 } } catch {}
+"==== $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') as $([Environment]::UserName)" | Out-File -Append -Encoding utf8 $log
 $code = 0
 foreach ($e in $Envs) {
-    & $Python $script sync --env $e
+    & $Python $script sync --env $e 2>&1 | Out-File -Append -Encoding utf8 $log
     if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+    "  $e exit $LASTEXITCODE" | Out-File -Append -Encoding utf8 $log
 }
 exit $code

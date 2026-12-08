@@ -189,6 +189,10 @@ def x3_code(raw, prods):
 
 
 NEW_MATERIAL = "RAWML"           # 8 Dec: the category a material the estimate creates gets (bought in, on BOMs)
+# 8 Dec (Dave: "make our sub parts PHANTOMS - on DAVE8 it's putting them in as FGML"; Marc Davies, Acuity: "Yes,
+# sub-assemblies will be PHANT as standard. If you ever need to make a sub assembly in the future and hold stock of it,
+# then it will be given a different part number and exist separately to the PHANT version (the stocked one FGML)")
+SUB_CATEGORY = "PHANT"
 
 
 def _alnum(s):
@@ -922,7 +926,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
             continue
         cell = f"A{rows_in[0]}" if rows_in else "A"
         check("INFO", cell, f"Sub-part {p}: " + (f"already in X3 as {prods[p][0]} - '{prods[p][1]}'" if exists_of[p]
-                                                else f"new product, category {category}, '{desc}'"),
+                                                else f"new product, category {SUB_CATEGORY} (a sub-assembly: Marc, 8 Dec), '{desc}'"),
               f"BOM {nb} line{'s' if nb != 1 else ''}, route {no} operation{'s' if no != 1 else ''}, from {len(rows_in)} "
               f"row{'s' if len(rows_in) != 1 else ''}"
               + (f"; on {', '.join(f'{a} x {clean(q)}' for a, q in used_on[p])}" if p in used_on else "")
@@ -1002,7 +1006,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                 itm_rows.append(itm_row)
             else:
                 sd = x3_text(i["description"])[:30].rstrip()
-                itm_rows.append([category, i["code"], sd, x3_text(f"Sub-part of {code}")[:30].rstrip(), sd,
+                itm_rows.append([SUB_CATEGORY, i["code"], sd, x3_text(f"Sub-part of {code}")[:30].rstrip(), sd,
                                  "EA", "EA", 1, "EA", 1, "KG", 0, 0])
         for r in itm_rows:
             s.append(r)
@@ -1014,6 +1018,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                              "Code = the drawing number (C5)" if head["layout"] == "Compact estimate" else
                              "Code = the part code in A63")
                     + "; revision in Description 2; category " + category
+                    + (f"; sub-parts {SUB_CATEGORY} (sub-assemblies, Marc 8 Dec)" if multi else "")
                     + ("; sub-parts: the codes in column A, 'Sub-part of <parent>' in Description 2" if multi else "")]],
               index=0)
         p = out / f"{stem}_ZSDIITM.xlsx"
