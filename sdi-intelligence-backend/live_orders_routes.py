@@ -36,8 +36,13 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/prototypes/xlsx   the same as a workbook
     GET  /api/live-orders/prototypes/page   its page (no data)
     GET  /api/live-orders/prototypes/guide  its user guide (no data)
-    GET  /api/live-orders/search/data       SDI Sage X3 Search (2 Dec): ?what=parts|pos|sos - the parts list, PO lines,
-                                            SO lines from the same X3 pull, for the page's multi-column search
+    GET  /api/live-orders/search/data       SDI Sage X3 Search (2 Dec): ?what=parts|pos|sos|groups|live - the parts list,
+                                            PO lines, SO lines, product groups from the same X3 pull; live = how
+                                            current the copy is (the real-time cache, 8 Dec)
+    GET  /api/live-orders/x3/live           ?env=&sets=products,stock - the same 'how current' answer for any screen
+    GET  /api/live-orders/pinv/page         SDI Purchase Stock Invoice Match Sage X3 (8 Dec, SCRUM-384): its page
+    GET  /api/live-orders/pinv/<what>       info | folder | list | detail | pdf | csv  (x3_invoice_match.py GETS)
+    POST /api/live-orders/pinv/<what>       upload (a PDF) | read (one invoice: Claude reads it, matched to Sage X3)
     GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
     GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
@@ -68,8 +73,9 @@ import sys
 import threading
 from pathlib import Path
 
-from fastapi import APIRouter, Body, Header, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import APIRouter, Body, Header, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 import config
 
@@ -821,7 +827,8 @@ SEARCH_GUIDE = Path(os.getenv("SEARCH_GUIDE", str(HOME.parent.parent / "user_gui
 _search_cache = {}
 
 
-def _search(env):
+def _search_mod():
+    """x3_search.py from the repo, read afresh on each call - so a pull + robocopy changes the screen, no restart."""
     import importlib.util
     f = HOME / "x3_search.py"
     if not f.exists():
@@ -829,6 +836,11 @@ def _search(env):
     spec = importlib.util.spec_from_file_location("x3_search", f)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod, f
+
+
+def _search(env):
+    mod, f = _search_mod()
     root = mod.exports_root(env)
     key = (env, f.stat().st_mtime, tuple((str(x), x.stat().st_mtime) for x in (mod.newest(root, n) for n in mod.SETS) if x))
     hit = _search_cache.get(env)
@@ -843,12 +855,54 @@ def _search(env):
 @router.get("/search/data")
 def search_data(env: str = "uat", what: str = "parts", x_sdi_key: str | None = Header(default=None)):
     _check_key(x_sdi_key)
+    # 8 Dec (the real-time cache): the lists the screen's module offers (WHATS) - a new one needs no change here and no
+    # restart; one in NOCACHE (live: how current the data is) is answered fresh, without building the screen's data
+    mod, _ = _search_mod()
+    whats = tuple(getattr(mod, "WHATS", ("parts", "pos", "sos", "groups")))
+    if what not in whats:
+        raise HTTPException(status_code=400, detail="what is one of " + ", ".join(whats))
+    if what in tuple(getattr(mod, "NOCACHE", ())):
+        return getattr(mod, what)(_env(env))
     mod, D = _search(_env(env))
-    if what not in ("parts", "pos", "sos", "groups"):          # 8 Dec: groups (SCRUM-382, product statistical groups)
-        raise HTTPException(status_code=400, detail="what is parts, pos, sos or groups")
     if what not in D.cache:
         D.cache[what] = getattr(mod, what)(D)
     return {"meta": dict(mod.meta(D, env), label=ENVS[env]["label"]), **D.cache[what]}
+
+
+# 8 Dec (James: "we need to build a real time cache"): the real-time workers (x3_live.py, one per environment) start
+# with the service and keep the Sage X3 copy within ~30 seconds of Sage X3; the 5-minute scheduled task stands aside
+# while they run. OFF unless .env says X3_LIVE=1 (James: "the server has little memory.. maybe we deploy onto the new
+# server and keep as is for now") - off, the portal behaves exactly as before. A file _live_off in an exports folder
+# pauses one environment's worker, no restart.
+def _start_live():
+    try:
+        mod, _ = _search_mod()
+        if hasattr(mod, "live_start"):
+            on = mod.live_start()
+            print("[Sage X3] real-time cache:", on if any(on.values()) else "off (X3_LIVE=1 in .env turns it on)",
+                  flush=True)
+    except Exception as e:                                    # noqa: BLE001 - never stop the portal starting
+        print(f"[Sage X3] real-time cache didn't start: {e}", flush=True)
+
+
+_live_timer = threading.Timer(20, _start_live)
+_live_timer.daemon = True
+_live_timer.start()
+
+
+@router.get("/x3/live")
+def x3_live_status(env: str = "uat", sets: str = "", x_sdi_key: str | None = Header(default=None)):
+    """How current the Sage X3 copy is, for any screen (sets = the data sets it shows, comma-separated; none = the
+    Search screen's). The same answer the Search screen polls - so Prototype Orders, Regional Revenue and the rest can
+    refresh themselves the same way with a page change only, no restart."""
+    _check_key(x_sdi_key)
+    import importlib
+    mod, _ = _search_mod()                     # puts the Sage X3 modules (x3_api, x3_live) on the path
+    live = importlib.import_module("x3_live")
+    names = [s for s in re.split(r"[,\s]+", sets) if re.fullmatch(r"[a-z_]{1,40}", s)][:30] or list(mod.SETS)
+    env = _env(env)
+    live.start(env)
+    return live.status(env, names)
 
 
 @router.get("/search/part")
@@ -866,6 +920,71 @@ def search_page():
     if not SEARCH_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Search page not found: {SEARCH_PAGE} (set SEARCH_PAGE)")
     return FileResponse(SEARCH_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+# 8 Dec (SCRUM-384, INT-X3-07; James: "we need to build the provisional screen SDI PurchaseStockInvoiceMatchSageX3 .
+# we need to start testing ASAP"): supplier invoices read by Claude (from K:\Finance\Purchase Ledger\PL Invoices, or
+# uploaded) and matched to Sage X3's POs and receipts - x3_invoice_match.py. Read-only to Sage X3. The module says which
+# requests it answers (GETS / POSTS), so a new one needs no change here; it's loaded again when its file changes.
+PINV_PAGE = Path(os.getenv("PINV_PAGE", str(HOME / "x3_invoice_match_page.html")))
+_pinv = {}
+
+
+def _pinv_mod():
+    import importlib.util
+    f = HOME / "x3_invoice_match.py"
+    if not f.exists():
+        raise HTTPException(status_code=503, detail=f"x3_invoice_match.py not found in {HOME} - pull and robocopy")
+    m = f.stat().st_mtime
+    if _pinv.get("m") != m:
+        spec = importlib.util.spec_from_file_location("x3_invoice_match", f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _pinv.update(m=m, mod=mod)
+    return _pinv["mod"]
+
+
+def _pinv_answer(out):
+    if isinstance(out, tuple) and out and out[0] == "pdf":
+        return Response(out[1], media_type="application/pdf", headers={"Cache-Control": "no-store"})
+    if isinstance(out, tuple) and out and out[0] == "csv":
+        return Response(out[1], media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{out[2]}"'})
+    return out
+
+
+@router.get("/pinv/page", response_class=HTMLResponse)
+def pinv_page():
+    if not PINV_PAGE.exists():
+        raise HTTPException(status_code=404, detail=f"Page not found: {PINV_PAGE} (set PINV_PAGE)")
+    return FileResponse(PINV_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/pinv/{what}")
+def pinv_get(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _pinv_mod()
+    if what not in getattr(mod, "GETS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env", "path", "id")}
+    try:
+        return _pinv_answer(getattr(mod, "get_" + what)(**q))
+    except mod.ReadError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/pinv/{what}")
+async def pinv_post(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _pinv_mod()
+    if what not in getattr(mod, "POSTS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    body = await request.body()
+    q = {k: v for k, v in request.query_params.items() if k in ("env", "name", "force")}
+    try:        # a read takes Claude 10-60 seconds: in a worker thread, so the rest of the portal carries on
+        return await run_in_threadpool(getattr(mod, "post_" + what), body=body, **q)
+    except mod.ReadError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/topscroll.js")
