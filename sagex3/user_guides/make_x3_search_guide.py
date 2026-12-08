@@ -9,7 +9,10 @@ prototype parts), a "which part is for you" section, and a Customer Services wal
 8 Dec (Dave: "Could we combine these boxes into one search box?"): the parts list shows one Description (Sage X3's three
 boxes in one, x3_search.descriptions) with one search box; new picture s1b_description.png.
 
-    python make_x3_search_guide.py <folder with s1_parts.png .. s8_order.png, s1b_description.png> <out.html>
+8 Dec (SCRUM-382, Selina: products grouped for a customer, with stock, usage, WOs and POs): section 10, the Product
+groups tab (Sage X3's product statistical groups); new picture s10_groups.png. SDI Mig and We are SDI never mix.
+
+    python make_x3_search_guide.py <folder with s1_parts.png .. s8_order.png, s1b_description.png, s10_groups.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -160,6 +163,21 @@ back.</li></ul>
 <p style="margin:0"><b>⬇ Excel (CSV)</b> on each list downloads the rows that match your filters (all of them, not just the
 400 on screen), sorted as you see them. It opens in Excel.</p></section>
 
+<section class="card"><h2><span class="n">10</span>Product groups: a customer's standard lines, ticketing and so on</h2>
+<p style="margin:0 0 8px">Sage X3 has five <b>statistical group</b> fields on every product, for grouping products however
+we like - a customer's standard (repeat) lines, or products with a purpose such as ticketing. A product can be in one
+group in each field, so it can be in a range and in a purpose group at once. The groups are set on the product in Sage X3;
+this tab reports on them.</p><ol>
+<li>Open the <b>🏷 Product groups</b> tab. It lists every product that has a group, with its groups, stock, what's needed
+for sales and works orders, what's due in on works orders and POs, its open order lines, the quantity <b>sold in the last
+3 and 12 months</b> and <b>issued to works orders</b>, and the customers on its orders and invoices.</li>
+<li>Pick a group in <b>Group</b>: the list shows just its products, and the boxes above the list add them up.</li>
+<li>Filter further with the boxes under the headings, as on the other lists, and click a part to explore it.</li>
+<li><b>⬇ Excel (CSV)</b> downloads what you see; the file name says which environment it's from.</li></ol>
+{F("s10_groups.png", "Group 1 = RANGEA picked: its four products, their groups, stock and orders, and the totals above. Made-up parts and groups.", "The Product groups tab")}
+<p class="muted" style="margin:8px 0 0">Set or change a product's group in Sage X3 and it shows here within minutes. Sold
+figures need Sage X3's sales invoices in the data (Daily Sales' Build reads them); quantities are in the sales unit.</p></section>
+
 <section class="card"><h2>Where the information comes from</h2><div class="tw"><table>
 <tr><th style="width:42%">On the screen</th><th>From Sage X3</th></tr>
 <tr><td>Descriptions, category, unit, made / bought, status</td><td>The product</td></tr>
@@ -173,11 +191,17 @@ suggested ones left out)</td></tr>
 <tr><td>BOM, where used</td><td>Bills of materials (each part's first BOM code, as on Live Orders)</td></tr>
 <tr><td>Route</td><td>Routing operations</td></tr>
 <tr><td>Rev</td><td>The product version on the part's open sales and works orders</td></tr>
-<tr><td>Drawing</td><td>Worked out from the part code, as on Live Orders</td></tr></table></div>
+<tr><td>Drawing</td><td>Worked out from the part code, as on Live Orders</td></tr>
+<tr><td>Product groups</td><td>The product's statistical groups (with each group's description)</td></tr>
+<tr><td>Sold last 3 / 12 months; customers</td><td>Sales invoice lines (a credit note counts back) and open sales order
+lines</td></tr>
+<tr><td>Issued to works orders</td><td>Works order material lines (consumed)</td></tr></table></div>
 <p class="muted" style="margin:8px 0 0">Read-only: nothing here changes Sage X3, and Access isn't used. The 🏗 Architecture
 button shows how it fits together.</p></section>
 
 <section class="card"><h2>Good to know</h2><ul>
+<li><b>SDI Mig or We are SDI:</b> everything on the screen is from the environment shown beside the title. Switching
+reads the other one afresh and drops anything still loading from the first, so the two never mix.</li>
 <li>The numbers are Sage X3 as at the date under the title. If something looks out of date, Regenerate on Live Orders, then
 ⟳ Refresh here.</li>
 <li>Material cost (on Access's part list) isn't shown yet: Sage X3's standard costs aren't in the data we read. Say if you

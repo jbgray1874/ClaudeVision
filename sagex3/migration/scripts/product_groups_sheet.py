@@ -16,6 +16,10 @@ extract) and writes a workbook for SDI to decide the groups from what Access alr
   * The five groups - a proposed use of the five fields.
 Read-only: nothing goes to Sage X3 or Access. The workbook holds product data, so it stays out of git (runbook 1e).
 
+James, 8 Dec 12:05: "we are building a SAGEX3 solution. we are not to take anything for any report for SDI Intelligence"
+- this is at most a MIGRATION aid, for filling the groups in Sage X3 if SDI wants a head start. No SDI Intelligence
+screen reads it, or Access's descriptions: the Product groups report (x3_search.py groups) reads Sage X3 only.
+
     python product_groups_sheet.py <run folder> <out.xlsx>
     e.g. python product_groups_sheet.py C:\\SDI_X3\\runs\\2026-12-07 C:\\SDI_X3\\product_groups.xlsx
 """

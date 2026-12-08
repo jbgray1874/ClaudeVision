@@ -97,7 +97,7 @@ XS = diagram("xs", "SDI Sage X3 Search, from the page to the answer, step by ste
      ("msg", 1, 2, "file", "Keep the copy of each data set,\ncurrent to within 5 minutes"),
      ("msg", 0, 1, "user", "Open the screen; choose\nthe environment"),
      ("msg", 1, 2, "file", "Read the newest pull (kept in\nmemory until a newer one lands)"),
-     ("msg", 1, 0, "user", "Parts list, PO lines and SO lines,\nfor searching column by column"),
+     ("msg", 1, 0, "user", "Parts list, PO and SO lines, product\ngroups - all from the environment\nchosen, never the other one"),
      ("msg", 0, 1, "user", "Type in the column boxes,\nor click a part"),
      ("msg", 1, 3, "read", "A part not in the copy yet (just\nloaded): read it live, with its\nnew sub-parts, and add it"),
      ("note", 1, "user", "Explode its BOM through every\nlevel, find where it's used, its\nroute and its open orders"),
@@ -112,6 +112,8 @@ XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search w
 <li><b>Parts list:</b> one row per part - descriptions, category, drawing, made or bought, physical and free stock, due in on purchase orders, needed for sales and for works orders, due in on works orders, BOM and route - searchable column by column, as Access's part list.</li>
 <li><b>BOM and route explorer:</b> any part's BOM through every level (quantities per one of the part), where it's used, its route operations and times, and its open works orders, sales and purchase order lines. Click a component to explore it in turn.</li>
 <li><b>Purchase and sales orders:</b> every order line in the pull, open and closed, searchable column by column; click an order number to see all its lines.</li>
+<li><b>Product groups</b> (8 Dec): products grouped by Sage X3's five product statistical groups - a customer's standard lines, or a purpose such as ticketing - with their stock, what's needed, works orders and POs in progress, quantity sold (3 and 12 months, from Sage X3's invoices) and issued to works orders, and totals for the group picked. Where Sage X3 keeps the groups is taken from its own schema; they're read with the products and topped up when a product changes.</li>
+<li><b>The two environments never mix</b> (8 Dec): SDI Mig and We are SDI each have their own Sage X3 connection, exports folder and in-memory copy; each day's folder records which Sage X3 its data came from, and a folder from the other environment (copied to the wrong place by hand) is left out by every screen and by the top-up, and named on the screen. Switching environment on the page drops anything still loading for the one you left.</li>
 <li><b>Nothing is written to Sage X3, and Access isn't read.</b> Material cost isn't shown: Sage X3's standard costs aren't in the data we read.</li>
 </ol>
 <!-- /x3-search -->

@@ -834,12 +834,100 @@ def load_datasets():
     """api_datasets.json if there (written by  draft , may be edited); otherwise the Live Orders data sets straight from
     NODES / LEAN above - so a fresh copy of the repo (e.g. on the portal server, 20 Nov) can pull without a draft."""
     code = {n: {"path": NODES[n], "fields": LEAN[n], "filter": "", "enabled": n in LIVE_ORDERS} for n in NODES if n in LEAN}
+    pg = product_groups_set()
+    if pg:
+        code["product_groups"] = pg
     if DATASETS.exists():
         sets = json.loads(DATASETS.read_text())
         for n, d in code.items():                    # 1 Dec: data sets added in the code since the file was drafted
             sets.setdefault(n, d)                    # (not enabled: pulled only when asked for by name)
         return sets
     return code
+
+
+# 8 Dec (SCRUM-382). Selina: products grouped for a customer - standard / repeat lines, or a purpose such as ticketing -
+# with their stock, usage, works orders and POs; Marc: Sage X3's five product statistical groups are free to use. Sage
+# X3 holds a customer's statistical groups as a node of their own (customerStatisticalGroups: code denormalizedIndex
+# value). The product's node is found in this Sage X3's own saved schema (x3_schema.json, written by `schema`): the
+# node named product...statistical... (not a product category's), with the fields the schema lists for it - so no name
+# is guessed. Not in the schema: not read, and the Search screen's Groups tab says so.
+_PG = {}
+
+
+def product_groups_set():
+    f = CONF.parent / "x3_schema.json"
+    try:
+        m = f.stat().st_mtime
+    except OSError:
+        return None
+    if _PG.get("m") == m:
+        return _PG["set"]
+    found = None
+    try:
+        s = json.loads(f.read_text())["__schema"]
+        types = {t["name"]: t for t in s["types"]}
+        hits = []
+        for top in types[s["queryType"]["name"]]["fields"] or []:
+            for fld in types.get(_base(top["type"])["name"], {}).get("fields") or []:
+                n = fld["name"].lower()
+                if n.startswith("product") and "statistic" in n and "categ" not in n:
+                    node_t = _node_type(types, _base(fld["type"])["name"])
+                    if node_t:
+                        hits.append((len(fld["name"]), top["name"], fld["name"], node_t))
+        if hits:
+            _, top, node, node_t = min(hits)
+            # optional: a refusal is said on the pull's log line but doesn't mark Live Orders' read as failed
+            found = {"path": [top, node], "fields": " ".join(selection(types, node_t, 1)), "filter": "", "enabled": True,
+                     "optional": True}
+    except (OSError, ValueError, KeyError, TypeError):
+        found = None
+    _PG.update(m=m, set=found)
+    return found
+
+
+def _pg_key(ds):
+    """The product-code column of the groups node, and the filter forms that ask for one product's rows."""
+    cols = set(flat_names(ds.get("fields", "")))
+    if "code" in cols:
+        return "code", ["{{code: '{c}'}}", "{{code: {{_eq: '{c}'}}}}"]
+    return "product.code", ["{{product: {{code: '{c}'}}}}", "{{product: '{c}'}}"]
+
+
+# 8 Dec (James: "when we switch environments - mig and wearesdi - that we don't mix them up"). Each environment has its
+# own exports folder, Sage X3 connection and cache already; this makes a day folder say which Sage X3 its data came
+# from (environment.json, beside the pull's api_log.json), and every reader skips a folder from the OTHER environment -
+# e.g. one copied into the wrong folder by hand - instead of showing or topping it up as this one's.
+def stamp_env(day, env):
+    if env in ENVS and Path(day).is_dir() and not (Path(day) / "environment.json").exists():
+        (Path(day) / "environment.json").write_text(json.dumps({"env": env, "endpoint": ENVS[env]["endpoint"]}))
+
+
+def folder_env(day):
+    """'mig' / 'uat': which Sage X3 a day folder's data came from (environment.json, else the pull's api_log.json)."""
+    for name, key in (("environment.json", "endpoint"), ("api_log.json", "endpoint")):
+        try:
+            ep = json.loads((Path(day) / name).read_text(encoding="utf-8-sig")).get(key)
+        except (OSError, ValueError, AttributeError):
+            continue
+        hit = next((e for e, v in ENVS.items() if v["endpoint"] == ep), None)
+        if hit:
+            return hit
+    return None
+
+
+def env_of_root(root):
+    try:
+        r = Path(root).resolve()
+        return next((e for e in ENVS if Path(exports_root(e)).resolve() == r), None)
+    except OSError:
+        return None
+
+
+def wrong_env(day, root=None, want=None):
+    """True when this day folder holds the OTHER environment's data (a folder that doesn't say is taken as its own).
+    want: the environment the caller is working on (the top-up knows it); otherwise worked out from the folder."""
+    want, got = want or env_of_root(root or Path(day).parent), folder_env(day)
+    return bool(want and got and got != want)
 
 
 PULL_MARKER = "_full_read_running.txt"     # 8 Dec: in the environment's exports folder while a pull writes
@@ -868,7 +956,10 @@ def pull(a):
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text(f"{dt.datetime.now().isoformat(timespec='seconds')} {os.getpid()} {' '.join(names)}\n")
     try:
-        return _pull_sets(a, c, sets, names, day, log, down)
+        rc = _pull_sets(a, c, sets, names, day, log, down)
+        if env and marker:
+            stamp_env(day, env)                      # 8 Dec: the folder says which Sage X3 it came from
+        return rc
     finally:
         if marker:
             marker.unlink(missing_ok=True)
@@ -910,7 +1001,7 @@ def _pull_sets(a, c, sets, names, day, log, down):
     with open(day / "api_log_history.jsonl", "a", encoding="utf-8") as f:   # every pull of the day, kept (20 Nov:
         f.write(json.dumps(entry) + "\n")                                # a later pull overwrote the routes note)
     print(f"Files in {day}")
-    return 0 if all(l["ok"] for l in log) else 1
+    return 0 if all(l["ok"] or sets.get(l["name"], {}).get("optional") for l in log) else 1
 
 
 def flat_names(fields):
@@ -989,10 +1080,11 @@ SYNC_STATE = "sync_state.json"   # in the environment's exports folder: where ea
 PARENTS_MAX = 300                # more changed BOMs / routes than this in one go: read that data set in full instead
 
 
-def _newest(root, name):
+def _newest(root, name, env=None):
     days = sorted((d for d in root.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name)),
                   key=lambda d: d.name, reverse=True) if root.exists() else []
-    return next((d / f"{name}.json" for d in days if (d / f"{name}.json").exists()), None)
+    # never top up from (or into the day of) a folder that holds the other environment's data
+    return next((d / f"{name}.json" for d in days if (d / f"{name}.json").exists() and not wrong_env(d, root, env)), None)
 
 
 def _utc(s):
@@ -1075,12 +1167,24 @@ def sync(a):
         state = {}
     sets = load_datasets()
     day = root / dt.date.today().isoformat()
+    if day.exists() and wrong_env(day, root, a.env):
+        # today's folder holds the other environment's data (copied in by hand?): never top it up as this one's
+        line = (f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {a.env}: FAILED - {day} holds "
+                f"{ENVS[folder_env(day)]['label']} data, not {ENVS[a.env]['label']}: move it out; nothing was changed")
+        print(line)
+        try:
+            with open(root / "sync.log", "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        except OSError:
+            pass
+        return 1
     names = a.names or list(SYNC_KEYS) + list(SYNC_PARENT) + ["stock"]
     out, moved, t_all = [], set(), time.time()
+    prod_codes = set()                                 # products changed this round: their statistical groups too
     for n in names:
         if n == "stock":
             continue                                   # below, once the others are known
-        base_f = _newest(root, n)
+        base_f = _newest(root, n, a.env)
         ds = sets.get(n)
         if not base_f or not ds or ds.get("class") or ds.get("explode"):
             continue                                   # never read in full here yet: nothing to top up
@@ -1103,6 +1207,8 @@ def sync(a):
             seen = set(st.get("seen") or [])
             top = max((str(r.get("_updateStamp") or "") for r in changed), default="")
             changed = [r for r, s in zip(changed, sigs) if s not in seen]
+            if n == "products":
+                prod_codes = {str(r.get("code") or "").strip() for r in changed} - {""}
             if not changed:
                 out.append(f"{n}: no change")
                 st.update(wm=top if top and top > wm else wm, at=now.isoformat(timespec="seconds"), changed=0,
@@ -1143,6 +1249,7 @@ def sync(a):
                         rows[i] = r
                 how = f"{len(changed) - new} updated, {new} new"
             day.mkdir(parents=True, exist_ok=True)
+            stamp_env(day, a.env)
             _swap_in(rows, day, n)
             f = day / f"{n}.json"
             st.update(wm=top if top and top > wm else wm, at=now.isoformat(timespec="seconds"), changed=len(changed),
@@ -1154,7 +1261,33 @@ def sync(a):
             break
         except (SystemExit, Exception) as e:          # noqa: BLE001 - one data set failing never stops the rest
             out.append(f"{n}: FAILED - {str(e)[:200]}")
-    if "stock" in names and _newest(root, "stock") and sets.get("stock"):
+    # 8 Dec (SCRUM-382): a product's statistical groups are part of the product in Sage X3, so a product changed this
+    # round has its groups read again - a group set in Sage X3 shows on the Search screen's Groups tab within minutes
+    pg_f, pg = _newest(root, "product_groups", a.env), sets.get("product_groups")
+    if prod_codes and pg_f and pg and not any("isn't answering" in o for o in out):
+        try:
+            key, forms = _pg_key(pg)
+            base = json.loads(pg_f.read_text(encoding="utf-8-sig"))
+            base = base if isinstance(base, list) else base.get("rows", [])
+            if len(prod_codes) > PARENTS_MAX:
+                rows, how = pull_graphql(c, pg), f"{len(prod_codes)} products changed - read in full"
+                if not rows and base:
+                    raise SystemExit(f"Sage X3 returned no rows; the copy has {len(base)} - kept as it is")
+            else:
+                fresh = []
+                for p in sorted(prod_codes):
+                    fresh += _by_parent(c, pg, key, forms, p)
+                rows = [r for r in base if str(r.get(key) or "").strip() not in prod_codes] + fresh
+                how = f"{len(prod_codes)} product(s) re-read"
+            day.mkdir(parents=True, exist_ok=True)
+            stamp_env(day, a.env)
+            _swap_in(rows, day, "product_groups")
+            out.append(f"product_groups: {how}")
+        except X3Unavailable as e:
+            out.append(f"product_groups: Sage X3 isn't answering ({str(e)[:120]})")
+        except (SystemExit, Exception) as e:          # noqa: BLE001
+            out.append(f"product_groups: FAILED - {str(e)[:200]}")
+    if "stock" in names and _newest(root, "stock", a.env) and sets.get("stock"):
         st = state.setdefault("stock", {})
         last = st.get("full_at")
         due = not last or (now - dt.datetime.fromisoformat(last)).total_seconds() > STOCK_EVERY * 60
@@ -1163,10 +1296,11 @@ def sync(a):
                 if "fields" not in st or st.get("fields_day") != str(dt.date.today()):
                     st["fields"], st["fields_day"] = with_optional(c, "stock", sets["stock"])["fields"], str(dt.date.today())
                 rows = pull_graphql(c, dict(sets["stock"], fields=st["fields"]))
-                had = st.get("rows") or len(json.loads(_newest(root, "stock").read_text(encoding="utf-8-sig")))
+                had = st.get("rows") or len(json.loads(_newest(root, "stock", a.env).read_text(encoding="utf-8-sig")))
                 if not rows and had:
                     raise SystemExit(f"Sage X3 returned no stock rows; the copy has {had} - kept as it is")
                 day.mkdir(parents=True, exist_ok=True)
+                stamp_env(day, a.env)
                 _swap_in(rows, day, "stock")
                 f = day / "stock.json"
                 st.update(full_at=now.isoformat(timespec="seconds"), rows=len(rows), base=str(f),

@@ -63,7 +63,7 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **The top-up (8 Dec): the screens kept within 5 minutes of Sage X3 - LIVE on the server since 11:33 (scheduled task "SDI Sage X3 top-up", every 5 minutes as SYSTEM; both environments exit 0, 2-6 s a round; `x3_sync_task.log` and each exports folder's `sync.log`). 11:51 fix (rows handed back by the 5-minute overlap counted as changes every round): PC pull and robocopy. Still to do: laptop deploy for the architecture page.**
 
-**Product groups (8 Dec 12:02, SCRUM-382): Sage X3's 5 product statistical groups, seeded from Access description 2 (`scripts/product_groups_sheet.py`); a Groups view in SDI Sage X3 Search. Waiting on James + SDI to decide the fields and list, then Marc.**
+**Product groups (8 Dec, SCRUM-382): BUILT 12:15 - the 🏷 Product groups tab in SDI Sage X3 Search reads ONLY Sage X3's product statistical groups (+ stock, orders, invoices), for the environment chosen - Selina tests on SDI Mig / We are SDI until go-live. Reports never take data from Access (James 12:05). Every screen and the top-up now refuse a day folder from the other environment. To do: PC pull and robocopy; `schema statistical` (server) to confirm Sage X3's node; laptop deploy for the route; Marc sets the groups up in a test environment; James + SDI decide the fields and list.**
 
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
@@ -9324,7 +9324,39 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     SO / WO / PO, customer accounts, looks like, proposed group, SDI's keep / merge / leave out), Products, Ticketing,
     The five groups. Workbook in the scratchpad (data, not git).
   - **Search tool:** a Groups view (pick a group: stock, needed, on WOs, due on POs, usage, customers; drill in), from
-    description 2 until the statistical groups are loaded. Not built - waits for the decision.
+    description 2 until the statistical groups are loaded. Not built - waits for the decision. **SUPERSEDED 12:15:**
+    built on Sage X3's statistical groups only - no description 2 / Access data in any report (James 12:05).
   - **To do:** James with SDI (the fields, the list, who sets a new product's group, go-live or after), then Marc
     (the lists in Sage X3; statistical group columns on ZSDIITM or a small update). Find the GraphQL field with
     `x3_api.py fields x3MasterData.product` before building.
+- **12:15 – Product groups report built, on Sage X3 only; the two environments can't mix (SCRUM-382).**
+  - **James (12:05):** "we are building a SAGEX3 solution. we are not to take anything for any report for SDI Intelligence
+    for anything. Selina was merely saying what she has in access today but that she wants in sagex3 from jan 4th, so we
+    build a report in SDI intelligence to switch between the 2 environments for her to test until go-live. the reporting
+    off files for caching and speed. we have to ensure that when we switch environments - mig and wearesdi that we don't
+    mix them up." So: no report reads Access or description 2; `product_groups_sheet.py` is at most a migration aid
+    for filling the groups in Sage X3, never a report source. The "group by description 2 meanwhile" and "load
+    Access's 12 months of usage" ideas (12:02, chat) are withdrawn.
+  - **`x3_api.py`:** `product_groups_set()` finds where Sage X3 keeps the products' statistical groups in its own saved
+    schema (x3_schema.json): the node named product...statistical... (not a category's), with the fields the schema
+    lists - as the customers' `customerStatisticalGroups` (code, denormalizedIndex, value). None in the schema: not
+    read. Pulled with Live Orders' read (optional: a refusal doesn't fail the read); the top-up re-reads a product's
+    groups whenever the product changes (by code, the same way as a BOM's lines).
+  - **Environments never mix:** a day folder now says which Sage X3 it came from (`environment.json`, else the pull's
+    `api_log.json` endpoint). Every screen's reader (`prototype_orders.newest`) and the top-up (`_newest`) skip a
+    folder from the OTHER environment; the top-up refuses to write into one (FAILED line, nothing changed); the Search
+    screen names any folder left out. On the page each load is numbered: an answer that lands after a switch, or says
+    it's from the other environment, is dropped (found in testing: a slow We are SDI answer could otherwise land on SDI
+    Mig's screen). The explorer's answer carries its environment.
+  - **`x3_search.py` `groups()`** + the **🏷 Product groups** tab: one row per product with a group; Group 1-5 (code -
+    description), physical, free, due in on POs, needed for sales / WOs, due in on WOs, open SO / WO / PO lines, sold
+    last 3 and 12 months (invoice lines, credit notes back), issued to works orders, customers; a group picker with
+    totals; CSV named with the environment. Tested on made-up data: totals, a group picked, SDI Mig's folder planted in
+    We are SDI's left out, a mid-load switch, the top-up re-reading a changed product's groups and refusing the wrong
+    folder, the schema search choosing the product node over the customer and product-category ones.
+  - **Docs:** user guide section 10 (Product groups, picture s10_groups.png on made-up data; 11 pages) and the SDI Mig /
+    We are SDI note; architecture (Search: product groups, environments never mix).
+  - **To do:** PC pull and robocopy (x3_api, x3_search, page, guide). Server: `schema statistical` to confirm Sage X3's
+    node (refreshes the saved schema - read-only). Laptop deploy of `live_orders_routes.py` (lets the page ask for
+    `groups`; the explorer's answer says its environment) and `system_architecture.html`. Then Marc sets up the group
+    values in a test environment and Selina sets a few products to try it.

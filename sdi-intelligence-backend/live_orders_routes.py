@@ -844,8 +844,8 @@ def _search(env):
 def search_data(env: str = "uat", what: str = "parts", x_sdi_key: str | None = Header(default=None)):
     _check_key(x_sdi_key)
     mod, D = _search(_env(env))
-    if what not in ("parts", "pos", "sos"):
-        raise HTTPException(status_code=400, detail="what is parts, pos or sos")
+    if what not in ("parts", "pos", "sos", "groups"):          # 8 Dec: groups (SCRUM-382, product statistical groups)
+        raise HTTPException(status_code=400, detail="what is parts, pos, sos or groups")
     if what not in D.cache:
         D.cache[what] = getattr(mod, what)(D)
     return {"meta": dict(mod.meta(D, env), label=ENVS[env]["label"]), **D.cache[what]}
@@ -857,7 +857,8 @@ def search_part(code: str, env: str = "uat", x_sdi_key: str | None = Header(defa
     if len(code) > 60:
         raise HTTPException(status_code=400, detail="A part code is at most 60 characters")
     mod, D = _search(_env(env))
-    return mod.explore(D, code)
+    # 8 Dec: the answer says which environment it's from, so the page never shows it under the other one
+    return dict(mod.explore(D, code), env=env)
 
 
 @router.get("/search/page", response_class=HTMLResponse)

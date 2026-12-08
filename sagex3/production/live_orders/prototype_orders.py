@@ -63,16 +63,32 @@ def exports_root(env):
     return er(env)
 
 
+WRONG_ENV = {}       # 8 Dec: exports folder -> day folders left out because they hold the other environment's data
+
+
 def newest(root, name):
-    """The newest day folder that has this data set (a day's pull may have stopped part-way)."""
+    """The newest day folder that has this data set (a day's pull may have stopped part-way). 8 Dec (James: "when we
+    switch environments - mig and wearesdi - that we don't mix them up"): a day folder that says it holds the OTHER
+    environment's data (environment.json / api_log.json - e.g. copied into the wrong folder by hand) is never read."""
     root = Path(root)
     days = sorted((d for d in root.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name)),
                   key=lambda d: d.name, reverse=True) if root.exists() else []
     for d in days + [root]:
         f = d / f"{name}.json"
         if f.exists():
+            if d != root and _wrong_env(d, root):
+                WRONG_ENV.setdefault(str(root), set()).add(d.name)
+                continue
             return f
     return None
+
+
+def _wrong_env(day, root):
+    try:
+        from x3_api import wrong_env
+    except ImportError:                                   # a copy without the API module: nothing to check against
+        return False
+    return wrong_env(day, root)
 
 
 def rows_of(f):

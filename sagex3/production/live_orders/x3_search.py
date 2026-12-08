@@ -28,10 +28,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import prototype_orders  # noqa: E402
 from prototype_orders import closed, day, exports_root, g, made_bought, newest, num, q, rows_of, yes  # noqa: E402
 
 SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_materials", "boms", "routes", "customers",
-        "work_centres", "sales_invoices", "sales_invoice_lines"]   # 4 Dec: invoices (pulled by Daily Sales' Build)
+        "work_centres", "sales_invoices", "sales_invoice_lines",   # 4 Dec: invoices (pulled by Daily Sales' Build)
+        "product_groups"]          # 8 Dec (SCRUM-382): the products' statistical groups in Sage X3 (x3_api.py)
 
 
 def drawing_of(code):
@@ -92,11 +94,28 @@ class Data:
         credit = {str(g(r, "id")) for r in d["sales_invoices"]
                   if str(r.get("debitOrCredit")).strip() in ("-1", "credit") or "credit" in str(r.get("category")).lower()}
         self.invoiced = collections.Counter() if d["sales_invoice_lines"] else None
+        # 8 Dec (SCRUM-382, the Groups tab): quantity sold per part in the last 3 and 12 months, and who it was sold to
+        self.sold3, self.sold12 = collections.Counter(), collections.Counter()
+        self.sold_to = collections.defaultdict(set)
+        d3, d12 = (str(dt.date.today() - dt.timedelta(days=n)) for n in (91, 365))
         for r in d["sales_invoice_lines"]:
             k = (str(g(r, "salesOrder.id", "salesOrder")).strip(), str(g(r, "salesOrderLineNumber")).strip())
+            sign = -1 if str(g(r, "salesInvoice.id", "salesInvoice")) in credit else 1
+            qty = sign * num(r.get("quantityInSalesUnitInvoiced"))
             if k[0]:
-                sign = -1 if str(g(r, "salesInvoice.id", "salesInvoice")) in credit else 1
-                self.invoiced[k] += sign * num(r.get("quantityInSalesUnitInvoiced"))
+                self.invoiced[k] += qty
+            p, when = str(g(r, "product.code")).strip(), day(r.get("invoiceDate"))
+            if p and when >= d12:
+                self.sold12[p] += qty
+                self.sold_to[p].add(str(g(r, "billToCustomer._id", "billToCustomer")).strip())
+                if when >= d3:
+                    self.sold3[p] += qty
+        self.groups, self.group_desc, self.group_cols = _groups_of(d["product_groups"])
+        self.issued = collections.Counter()           # issued (consumed) to works orders, as Sage X3 holds it
+        for r in d["wo_materials"]:
+            self.issued[str(g(r, "product.code")).strip()] += num(r.get("consumedQuantity"))
+        self.n_so, self.n_po, self.n_wo = collections.Counter(), collections.Counter(), collections.Counter()
+        self.cust_open = collections.defaultdict(set)
         # orders
         self.so, self.po, self.wo, self.wom = d["so_lines"], d["po_lines"], d["wo_products"], d["wo_materials"]
         self.on_po, self.for_sales = collections.Counter(), collections.Counter()
@@ -104,10 +123,13 @@ class Data:
         for r in self.po:
             if not (yes(r.get("isClosed")) or closed(r.get("lineStatus"))):
                 self.on_po[str(g(r, "product.code")).strip()] += max(0.0, _po_left(r))
+                self.n_po[str(g(r, "product.code")).strip()] += 1
         for r in self.so:
             if not closed(r.get("lineStatus")):
                 p = str(g(r, "product.code")).strip()
                 self.for_sales[p] += max(0.0, num(r.get("quantityInSalesUnitOrdered")) - num(r.get("quantityInSalesUnitDelivered")))
+                self.n_so[p] += 1
+                self.cust_open[p].add(str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer")).strip())
                 if g(r, "majorProductVersion.code"):
                     self.rev.setdefault(p, g(r, "majorProductVersion.code"))
         open_wo = set()
@@ -118,6 +140,7 @@ class Data:
             p = str(g(r, "product.code")).strip()
             open_wo.add(str(g(r, "workOrder.number", "workOrder")))
             self.on_wo[p] += _wo_left(r)
+            self.n_wo[p] += 1
             if g(r, "majorProductVersion.code"):
                 self.rev[p] = g(r, "majorProductVersion.code")      # a works order's version wins
         for r in self.wom:
@@ -126,6 +149,27 @@ class Data:
                 self.for_wo[str(g(r, "product.code")).strip()] += max(0.0, num(r.get("requiredQuantity"))
                                                                        - num(r.get("consumedQuantity")))
         self.days = {n: f.parent.name for n, f in self.files.items() if f}
+
+
+def _groups_of(rows):
+    """8 Dec (SCRUM-382): the products' statistical groups as Sage X3 gives them - one row per product and group field
+    (as its customers' node: code, denormalizedIndex, value { code description }) -> ({part: {field no.: value}},
+    {(field no., value): description}, the columns seen). Field numbers 1-5, whether X3 counts them from 0 or 1."""
+    out, desc = collections.defaultdict(dict), {}
+    cols = sorted({k for r in rows for k in r})
+    idx = {str(r.get("denormalizedIndex")).strip() for r in rows if r.get("denormalizedIndex") not in (None, "")}
+    first = 0 if "0" in idx else 1
+    for r in rows:
+        p = str(g(r, "code", "product.code", "product._id", "product")).strip()
+        v = str(g(r, "value.code", "value._id", "value")).strip()
+        if not p or not v or r.get("denormalizedIndex") in (None, ""):
+            continue
+        n = int(num(r.get("denormalizedIndex"))) - first + 1
+        out[p][n] = v
+        t = g(r, "value.description", "value.localizedDescription", "value.localizedShortDescription")
+        if t:
+            desc[(n, v)] = str(t)
+    return out, desc, cols
 
 
 def _wo_left(r):
@@ -222,6 +266,34 @@ def sos(D):
                      "Y" if op else "", g(r, "lineStatus"), g(r, "project.id"), g(r, "_createUser.code", "_createUser.name")])
     rows.sort(key=lambda x: (x[0], num(x[1])))
     return dict(cols=SO_COLS, rows=rows)
+
+
+def groups(D):
+    """8 Dec (SCRUM-382). Selina: products grouped for a customer - standard / repeat lines, or a purpose such as
+    ticketing - with their stock, usage and the works orders and POs in progress. One row per product that has a value
+    in any of Sage X3's five product statistical groups, read from Sage X3 like everything on this screen."""
+    fields = sorted({n for v in D.groups.values() for n in v})
+    cols = [("Part", "t"), ("Description", "t"), ("Category", "t")] + [(f"Group {n}", "t") for n in fields] + [
+        ("Physical", "n"), ("Free", "n"), ("Due in on POs", "n"), ("Needed for sales", "n"),
+        ("Needed for works orders", "n"), ("Due in on works orders", "n"), ("Open SO lines", "n"),
+        ("Open works orders", "n"), ("Open PO lines", "n"), ("Sold last 3 months", "n"), ("Sold last 12 months", "n"),
+        ("Issued to works orders", "n"), ("Customers", "t")]
+    sold = D.files.get("sales_invoice_lines") is not None
+    rows = []
+    for c in sorted(D.groups):
+        p, gv = D.prod.get(c, {}), D.groups[c]
+        who = sorted((D.cust_open.get(c, set()) | D.sold_to.get(c, set())) - {""})
+        rows.append([c, " · ".join(descriptions(p)), g(p, "productCategory.code")]
+                    + [(gv[n] + (f" - {D.group_desc[(n, gv[n])]}" if D.group_desc.get((n, gv[n])) else "")) if n in gv
+                       else "" for n in fields]
+                    + [q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
+                       D.n_so[c], D.n_wo[c], D.n_po[c], q(D.sold3[c]) if sold else "", q(D.sold12[c]) if sold else "",
+                       q(D.issued[c]), ", ".join(D.cust.get(w) or w for w in who)])
+    values = [dict(field=n, code=v, desc=D.group_desc.get((n, v), ""),
+                   parts=sum(1 for gv in D.groups.values() if gv.get(n) == v))
+              for n in fields for v in sorted({gv[n] for gv in D.groups.values() if n in gv})]
+    return dict(cols=cols, rows=rows, fields=fields, values=values, read=D.files.get("product_groups") is not None,
+                group_rows=sum(len(v) for v in D.groups.values()), columns=D.group_cols, sold=sold)
 
 
 def _stock(D, c):
@@ -389,7 +461,9 @@ def explore(D, code, max_levels=12):
 def meta(D, env=""):
     return dict(env=env, days=D.days, parts=len(D.prod), boms=len(D.bom), routes=len(D.route), po_lines=len(D.po),
                 so_lines=len(D.so), missing=[n for n in ("products", "stock", "po_lines", "so_lines", "boms", "routes")
-                                             if not D.files.get(n)])
+                                             if not D.files.get(n)],
+                # 8 Dec: day folders left out because they hold the OTHER environment's data (prototype_orders.newest)
+                wrong_env=sorted(prototype_orders.WRONG_ENV.get(str(Path(D.root)), set())))
 
 
 def main(argv=None):
