@@ -9274,3 +9274,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Orders / Regional Revenue text, "Top-up" in the glossary (laptop deploy); Search guide and the explorer's wording.
   - Dave's changes from this morning (one Description; materials matched or created; the explorer's live read) are on
     the server since James's 11:20 pull and robocopy. Emails to Dave and Marc drafted in chat.
+- **11:50 – Top-up switched on; sub-parts PHANT; laptop deploy staged.**
+  - **James's manual round (11:31):** We are SDI 17.3 s - 2 suppliers updated, 3 new sales order lines (entered after the
+    08:49 Regenerate), stock read in full (722); SDI Mig 12.7 s, nothing changed, stock 0 rows (SDI Mig holds no stock
+    yet). Scheduled task "SDI Sage X3 top-up" created (every 5 minutes, SYSTEM). sync.log after a few minutes still
+    showed only the manual round - to confirm with `schtasks /Query`; the script now logs every scheduled run, as whom
+    and any error, to `C:\ProgramData\SDI\LiveOrders\x3_sync_task.log`.
+  - **Safety added:** an empty answer never replaces a copy that has rows (SDI Mig's stock came back 0); a data set's own
+    filter (if `api_datasets.json` gives one) is kept, ANDed with the stamp.
+  - **Sub-parts PHANT** (Dave 09:32: "make our sub parts PHANTOMS - on DAVE8 it's putting them in as FGML"; Marc 10:23:
+    "Yes, sub-assemblies will be PHANT as standard. If you ever need to make a sub assembly ... and hold stock of it, then
+    it will be given a different part number ... (the stocked one would be FGML)"). `est_to_x3.py`: column-A sub-parts are
+    created PHANT; the parent keeps its category. DAVE8: 21 PHANT, 3 RAWML, parent FGML. The 21 DAVE4SUB parts already
+    in We are SDI stay FGML (a product X3 has is never changed by the tool) - change by hand if wanted.
+  - **Open with Marc:** does a phantom's ROUTE go onto the parent's works order? If not, the sub-parts' labour (most of
+    DAVE8's) is on no works order - then it should move to the parent's route. Asked in the reply.
+  - **Laptop deploy:** `est_x3_page.html` (help: materials matched / created, sub-parts PHANT) and
+    `system_architecture.html` (the top-up section) on `main-2026` as `3e4ccfc2` - two files only. Laptop: merge
+    `main-2026`, then `push-to-server.ps1` preview and `-Apply`; no `--apply` of the installer.
