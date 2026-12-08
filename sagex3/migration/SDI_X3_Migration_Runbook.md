@@ -9395,7 +9395,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     `fields x3MasterData.product` filtered for "statist". Then the email to Acuity with the Support IDs.
   - **SDI Mig (James):** the same - `Sage X3 gives none; refuses code, denormalizedIndex`, system-error on the edges,
     Support ID a66bcc304edcb11c-MAN. So it's the node in this Sage X3, not one environment.
-- **12:40 – Product groups: Sage X3 fails on every statistical-groups node; the read now also tries through the product.**
+- **12:36 – Product groups: Sage X3 fails on every statistical-groups node; the read now also tries through the product.**
   - **James's checks:** `customer_stat_groups` 3-row trial on We are SDI - the same system-error on
     x3MasterData.customerStatisticalGroups.query.edges (Support ID a66bcdb9cea3b3a5-MAN). So Sage X3 fails on these
     statistical-groups nodes read on their own, not only the products'. `fields x3MasterData.productStatisticalGroups`:
