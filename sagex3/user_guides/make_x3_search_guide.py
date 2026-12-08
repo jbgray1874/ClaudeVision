@@ -67,8 +67,12 @@ POs</td><td>Step 10: Product groups</td></tr></table></div></section>
 orders, Product groups.</li></ol>
 <p class="muted" style="margin:6px 0 0">There's no Regenerate on this screen: it reads the portal's copy of Sage X3's
 data, through its read-only connection. The copy is read in full every morning at 05:30 (and orders and stock at each
-↻ Regenerate on Live Orders), and <b>topped up every 5 minutes</b> with whatever has changed in Sage X3 since - so it's
-never more than a few minutes behind. Press ⟳ Refresh to see the latest.</p>
+↻ Regenerate on Live Orders), and <b>kept current every 30 seconds</b> with whatever has changed in Sage X3 since
+(8 Dec, the real-time cache). Beside the title, <b>● Live · Sage X3 as at 14:02:31</b> says how current it is; when
+anything on the screen changes in Sage X3, the lists update themselves within about a minute - keeping what you've typed
+in the boxes, the sort and where you'd scrolled (never while you're typing in a box). <b>⚠ … not updating</b> means Sage
+X3 isn't answering just now: the lists show the last copy read, and hovering over it says why. ⟳ Refresh still reads
+everything again.</p>
 <p class="muted" style="margin:6px 0 0"><b>A part loaded since the morning</b> (an estimate loaded into Sage X3 today, for
 example) and not in the copy yet: explore it and it's read from Sage X3 there and then, with any of its parts that are
 new too. The explorer says "Read from Sage X3 at …", and from then on it's in the parts list too.</p></section>
@@ -237,8 +241,8 @@ button shows how it fits together.</p></section>
 <section class="card"><h2>Good to know</h2><ul>
 <li><b>SDI Mig or We are SDI:</b> everything on the screen is from the environment shown beside the title. Switching
 reads the other one afresh and drops anything still loading from the first, so the two never mix.</li>
-<li>The numbers are Sage X3 as at the date under the title. If something looks out of date, Regenerate on Live Orders, then
-⟳ Refresh here.</li>
+<li>The numbers are Sage X3 as at the time beside the title (● Live). Something deleted in Sage X3 today goes at the next
+05:30 read, or at Regenerate on Live Orders for orders, works orders and stock - then ⟳ Refresh here.</li>
 <li>Material cost (on Access's part list) isn't shown yet: Sage X3's standard costs aren't in the data we read. Say if you
 need it.</li>
 <li>A part with stock or orders but no product record shows as not in the product list.</li>

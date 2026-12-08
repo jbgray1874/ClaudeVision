@@ -36,6 +36,27 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
         "product_groups"]          # 8 Dec (SCRUM-382): the products' statistical groups in Sage X3 (x3_api.py)
 
 
+# 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
+# route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
+WHATS = ("parts", "pos", "sos", "groups", "live")
+NOCACHE = ("live",)
+
+
+def live(env):
+    """How current this screen's data is: when the copy was last brought up to date with Sage X3, whether the
+    portal's real-time worker is running (started here if it isn't), and a version that changes when any of this
+    screen's data sets changes - the page polls this and refreshes its lists when the version moves."""
+    import x3_live
+    x3_live.start(env)
+    return x3_live.status(env, SETS)
+
+
+def live_start():
+    """Start the real-time workers for both environments (the portal calls this when the service starts)."""
+    import x3_live
+    return x3_live.start_all()
+
+
 def drawing_of(code):
     """As Live Orders: a customer prefix comes off the code (ABC-9149-00-GA1 -> 9149-00-GA1)."""
     m = re.match(r"^[A-Z&]{2,5}-(\d.*)$", code)
@@ -498,17 +519,37 @@ def read_live(D, code):
 def merge_live(root, got, parts):
     """Today's products / boms / routes = the newest pull, with these parts' rows replaced by what was just read.
     Written beside the pull's own files and swapped in whole (os.replace), so nothing reads half a file."""
+    import time
     import x3_api
     today = Path(root) / dt.date.today().isoformat()
     today.mkdir(parents=True, exist_ok=True)
-    done = set(parts)
-    for n, (key, _) in LIVE_FORMS.items():
-        base = rows_of(newest(root, n))
-        rows = [r for r in base if str(g(r, key)).strip() not in done] + got[n]
-        tmp = today / f"_live_{n}"
-        x3_api.write_rows(rows, tmp)
-        for ext in (".json", ".csv"):
-            os.replace(tmp.with_suffix(ext), today / f"{n}{ext}")
+    # 8 Dec (the real-time cache): the portal's worker also writes these files every 30 seconds - wait for its round to
+    # finish (a few seconds) so neither undoes the other's change; after 10 seconds go ahead as before
+    take = getattr(x3_api, "_take_lock", None)
+    lock = None
+    for _ in range(40):
+        lock = take(root) if take else None
+        if lock or not take:
+            break
+        time.sleep(0.25)
+    try:
+        env = getattr(x3_api, "env_of_root", lambda r: None)(root)
+        if env and hasattr(x3_api, "stamp_env"):
+            x3_api.stamp_env(today, env)              # a new day's folder says which Sage X3 it's from
+        done = set(parts)
+        for n, (key, _) in LIVE_FORMS.items():
+            base = rows_of(newest(root, n))
+            rows = [r for r in base if str(g(r, key)).strip() not in done] + got[n]
+            tmp = today / f"_live_{n}"
+            x3_api.write_rows(rows, tmp)
+            for ext in (".json", ".csv"):
+                os.replace(tmp.with_suffix(ext), today / f"{n}{ext}")
+    finally:
+        if lock:
+            try:
+                lock.unlink()
+            except OSError:
+                pass
 
 
 def explore(D, code, max_levels=12):

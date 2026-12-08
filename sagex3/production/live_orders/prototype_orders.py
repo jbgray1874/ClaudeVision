@@ -92,8 +92,17 @@ def _wrong_env(day, root):
 
 
 def rows_of(f):
+    """A data set's rows. 8 Dec (the real-time cache): through x3_live's shared in-memory copy, so a screen re-reads
+    only the data sets whose file changed - every Sage X3 screen that reads through here (Search, Prototype Orders,
+    Regional Revenue) shares it. Read straight from the file if x3_live isn't there (an older copy of the repo)."""
     if not f:
         return []
+    try:
+        from x3_live import cached_rows
+    except ImportError:
+        cached_rows = None
+    if cached_rows:
+        return cached_rows(f)
     try:
         r = json.loads(f.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):

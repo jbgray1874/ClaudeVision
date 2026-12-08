@@ -42,6 +42,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -145,24 +146,28 @@ def make_jwt(c, aud=None):
     return f"{head}.{body}.{_b64(sig)}"
 
 
-_TOKEN = {}
+_TOKEN = {}                       # (site, client, endpoint) -> {tok, exp}
+_TOKEN_LOCK = threading.Lock()    # 8 Dec: the portal's real-time workers (one per environment) share this process
 
 
 def bearer(c, aud=None):
     """The token to send. If diagnose found an exchange (token_url), swap our signed JWT for X3's access token
-    (cached until shortly before it expires); otherwise send the signed JWT itself."""
+    (cached until shortly before it expires, one per connection and environment); otherwise send the signed JWT."""
     if not c.get("token_url"):
         return make_jwt(c, aud)
-    if _TOKEN.get("exp", 0) > time.time() + 20:
-        return _TOKEN["tok"]
-    code, _, text = exchange(c, c["token_url"], c["token_mode"])
-    try:
-        out = json.loads(text)
-        tok = out["access_token"]
-    except (ValueError, KeyError, TypeError):
-        raise SystemExit(f"Token exchange {code}: {redact(text)[:300]}")
-    _TOKEN.update(tok=tok, exp=time.time() + int(out.get("expires_in") or c.get("token_seconds", 300)))
-    return tok
+    k = (c.get("site"), c.get("client_id"), c.get("endpoint"))
+    with _TOKEN_LOCK:
+        t = _TOKEN.get(k) or {}
+        if t.get("exp", 0) > time.time() + 20:
+            return t["tok"]
+        code, _, text = exchange(c, c["token_url"], c["token_mode"])
+        try:
+            out = json.loads(text)
+            tok = out["access_token"]
+        except (ValueError, KeyError, TypeError):
+            raise SystemExit(f"Token exchange {code}: {redact(text)[:300]}")
+        _TOKEN[k] = dict(tok=tok, exp=time.time() + int(out.get("expires_in") or c.get("token_seconds", 300)))
+        return tok
 
 
 TOKEN_PATHS = ["/auth/oauth2/token", "/oauth2/token", "/auth/token", "/xtrem/auth/token", "/api/auth/token",
@@ -1218,6 +1223,43 @@ STOCK_MOVES = {"stock", "so_lines", "po_lines", "wo_materials", "wo_products", "
 STOCK_EVERY = 30                 # minutes: stock read in full at least this often while the top-up runs
 SYNC_STATE = "sync_state.json"   # in the environment's exports folder: where each data set's top-up got to
 PARENTS_MAX = 300                # more changed BOMs / routes than this in one go: read that data set in full instead
+# 8 Dec (James: "we need to build a real time cache"): the portal service runs these rounds itself every ~30 seconds
+# (x3_live.py). While it does, it keeps LIVE_BEAT fresh in the exports folder and the 5-minute scheduled task stands
+# aside (one writer at a time); if the service stops, the task carries on within minutes. Stock moves often in the
+# day, so its full read waits at least STOCK_GAP seconds after the last one.
+LIVE_BEAT = "_live_worker.json"
+STOCK_GAP = 120
+LAST = {}                        # env -> the last round: line, when, whether Sage X3 answered (for x3_live's status)
+SYNC_LOCK = "_sync.lock"         # one round at a time per environment, whoever runs it (worker or scheduled task)
+LOCK_STALE = 15 * 60             # a lock older than this was left by a round that died: taken over
+QUIET_LOG = 5 * 60               # the worker logs a "no change" round at most this often (it runs every 30 s)
+_logged = {}                     # env -> when the worker last wrote a "no change" line to sync.log
+
+
+def _take_lock(root):
+    """One writer at a time: the scheduled task and the portal's worker could otherwise both be mid-round when the
+    worker starts or stops, writing the same files. Returns the lock file, or None if another round holds it."""
+    f = Path(root) / SYNC_LOCK
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    for _ in range(2):
+        try:
+            fd = os.open(str(f), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, f"{os.getpid()} {dt.datetime.now().isoformat(timespec='seconds')}".encode())
+            os.close(fd)
+            return f
+        except FileExistsError:
+            try:
+                if time.time() - f.stat().st_mtime < LOCK_STALE:
+                    return None
+                f.unlink()                         # left behind by a round that never finished
+            except OSError:
+                return None
+        except OSError:
+            return None
+    return None
 
 
 def _newest(root, name, env=None):
@@ -1288,6 +1330,7 @@ def sync(a):
             raise SystemExit(f"no Sage X3 settings in {CONF} (X3_API_CONFIG)")
     except (Exception, SystemExit) as e:              # noqa: BLE001 - say why in sync.log, where people look
         line = f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {a.env}: FAILED before starting - {str(e)[:200]}"
+        LAST[a.env] = dict(line=line, at=dt.datetime.now().isoformat(timespec="seconds"), answered=False, changed=False)
         print(line)
         try:
             with open(root / "sync.log", "a", encoding="utf-8") as fh:
@@ -1300,6 +1343,31 @@ def sync(a):
     if marker.exists() and (time.time() - marker.stat().st_mtime) < 4 * 3600:
         print(f"{a.env}: a full read is running ({marker.read_text().strip()[:60]}) - skipped this round")
         return 0
+    if not getattr(a, "worker", False):
+        try:                                       # the portal service's own worker is keeping this environment current
+            beat = json.loads((root / LIVE_BEAT).read_text(encoding="utf-8"))
+            age = time.time() - dt.datetime.fromisoformat(beat["at"]).timestamp()
+            if age < max(3 * int(beat.get("interval") or 30), 120):
+                print(f"{a.env}: the portal's real-time worker is keeping this current (last round {int(age)} s ago) - "
+                      "skipped this round")
+                return 0
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    lock = _take_lock(root)
+    if not lock:
+        print(f"{a.env}: another top-up round is running - skipped this round")
+        return 0
+    try:
+        return _round(a, c, root, now)
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+
+
+def _round(a, c, root, now):
+    """One top-up round, under the environment's lock (sync)."""
     state_f = root / SYNC_STATE
     try:
         state = json.loads(state_f.read_text(encoding="utf-8")) if state_f.exists() else {}
@@ -1430,7 +1498,18 @@ def sync(a):
     if "stock" in names and _newest(root, "stock", a.env) and sets.get("stock"):
         st = state.setdefault("stock", {})
         last = st.get("full_at")
-        due = not last or (now - dt.datetime.fromisoformat(last)).total_seconds() > STOCK_EVERY * 60
+        age = (now - dt.datetime.fromisoformat(last)).total_seconds() if last else None
+        due = age is None or age > STOCK_EVERY * 60
+        pending = set(st.get("pending") or []) if isinstance(st.get("pending"), list) else set()
+        if (moved or pending) and age is not None and age < STOCK_GAP:
+            st["pending"] = sorted(pending | moved)    # read it once the gap is up, not on every 30-second round
+            if moved - pending:
+                out.append(f"stock: {', '.join(sorted(moved - pending))} changed - read in full in "
+                           f"{int(STOCK_GAP - age)} s (no more than every {STOCK_GAP} s)")
+            moved = set()
+        elif pending:
+            st.pop("pending", None)
+            moved = moved | pending
         if moved or due:
             try:
                 if "fields" not in st or st.get("fields_day") != str(dt.date.today()):
@@ -1454,7 +1533,19 @@ def sync(a):
     tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
     os.replace(tmp, state_f)
     line = f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {a.env} ({time.time() - t_all:.1f}s): " + "; ".join(out)
-    print(line)
+    LAST[a.env] = dict(line=line, at=dt.datetime.now().isoformat(timespec="seconds"),
+                       answered=not any("isn't answering" in o for o in out), changed=bool(moved) or any(
+                           " changed" in o or "re-read" in o or "read in full" in o for o in out))
+    if not getattr(a, "quiet", False):
+        print(line)
+    # the worker runs every 30 s: a quiet round goes in sync.log at most every 5 minutes (as often as the scheduled task
+    # used to), so the log keeps days of history; every change, refusal or failure is still written
+    quiet = getattr(a, "worker", False) and not LAST[a.env]["changed"] and not any(
+        "FAILED" in o or "isn't answering" in o or "not read" in o for o in out)
+    if quiet and time.time() - _logged.get(a.env, 0) < QUIET_LOG:
+        return 0
+    if quiet:
+        _logged[a.env] = time.time()
     try:
         lf = root / "sync.log"
         old = lf.read_text(encoding="utf-8").splitlines()[-3000:] if lf.exists() else []

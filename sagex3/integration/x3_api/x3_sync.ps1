@@ -6,6 +6,10 @@
 # 0.2-second questions. The 05:30 full read and Live Orders' Regenerate carry on as before (they also catch records
 # deleted in Sage X3, which have no change time to find). Nothing is written to Sage X3.
 #
+# 8 Dec, the real-time cache: the portal service now runs these rounds itself every 30 seconds (x3_live.py). While its
+# heartbeat (_live_worker.json in the exports folder) is fresh, this task's rounds say "the portal's real-time worker is
+# keeping this current - skipped" and change nothing; if the portal stops, they carry on as before. Keep the task.
+#
 # Run once by hand first (server window):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sagex3\integration\x3_api\x3_sync.ps1
 # Each round's line is in <exports folder>\sync.log; where each data set got to is in sync_state.json beside it;

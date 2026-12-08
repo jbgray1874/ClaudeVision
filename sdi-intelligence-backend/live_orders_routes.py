@@ -36,8 +36,10 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/prototypes/xlsx   the same as a workbook
     GET  /api/live-orders/prototypes/page   its page (no data)
     GET  /api/live-orders/prototypes/guide  its user guide (no data)
-    GET  /api/live-orders/search/data       SDI Sage X3 Search (2 Dec): ?what=parts|pos|sos - the parts list, PO lines,
-                                            SO lines from the same X3 pull, for the page's multi-column search
+    GET  /api/live-orders/search/data       SDI Sage X3 Search (2 Dec): ?what=parts|pos|sos|groups|live - the parts list,
+                                            PO lines, SO lines, product groups from the same X3 pull; live = how
+                                            current the copy is (the real-time cache, 8 Dec)
+    GET  /api/live-orders/x3/live           ?env=&sets=products,stock - the same 'how current' answer for any screen
     GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
     GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
@@ -821,7 +823,8 @@ SEARCH_GUIDE = Path(os.getenv("SEARCH_GUIDE", str(HOME.parent.parent / "user_gui
 _search_cache = {}
 
 
-def _search(env):
+def _search_mod():
+    """x3_search.py from the repo, read afresh on each call - so a pull + robocopy changes the screen, no restart."""
     import importlib.util
     f = HOME / "x3_search.py"
     if not f.exists():
@@ -829,6 +832,11 @@ def _search(env):
     spec = importlib.util.spec_from_file_location("x3_search", f)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod, f
+
+
+def _search(env):
+    mod, f = _search_mod()
     root = mod.exports_root(env)
     key = (env, f.stat().st_mtime, tuple((str(x), x.stat().st_mtime) for x in (mod.newest(root, n) for n in mod.SETS) if x))
     hit = _search_cache.get(env)
@@ -843,12 +851,50 @@ def _search(env):
 @router.get("/search/data")
 def search_data(env: str = "uat", what: str = "parts", x_sdi_key: str | None = Header(default=None)):
     _check_key(x_sdi_key)
+    # 8 Dec (the real-time cache): the lists the screen's module offers (WHATS) - a new one needs no change here and no
+    # restart; one in NOCACHE (live: how current the data is) is answered fresh, without building the screen's data
+    mod, _ = _search_mod()
+    whats = tuple(getattr(mod, "WHATS", ("parts", "pos", "sos", "groups")))
+    if what not in whats:
+        raise HTTPException(status_code=400, detail="what is one of " + ", ".join(whats))
+    if what in tuple(getattr(mod, "NOCACHE", ())):
+        return getattr(mod, what)(_env(env))
     mod, D = _search(_env(env))
-    if what not in ("parts", "pos", "sos", "groups"):          # 8 Dec: groups (SCRUM-382, product statistical groups)
-        raise HTTPException(status_code=400, detail="what is parts, pos, sos or groups")
     if what not in D.cache:
         D.cache[what] = getattr(mod, what)(D)
     return {"meta": dict(mod.meta(D, env), label=ENVS[env]["label"]), **D.cache[what]}
+
+
+# 8 Dec (James: "we need to build a real time cache"): the real-time workers (x3_live.py, one per environment) start
+# with the service and keep the Sage X3 copy within ~30 seconds of Sage X3; the 5-minute scheduled task stands aside
+# while they run. X3_LIVE_OFF=1 in .env keeps them off; a file _live_off in an exports folder pauses one, no restart.
+def _start_live():
+    try:
+        mod, _ = _search_mod()
+        if hasattr(mod, "live_start"):
+            print("[Sage X3] real-time cache:", mod.live_start(), flush=True)
+    except Exception as e:                                    # noqa: BLE001 - never stop the portal starting
+        print(f"[Sage X3] real-time cache didn't start: {e}", flush=True)
+
+
+_live_timer = threading.Timer(20, _start_live)
+_live_timer.daemon = True
+_live_timer.start()
+
+
+@router.get("/x3/live")
+def x3_live_status(env: str = "uat", sets: str = "", x_sdi_key: str | None = Header(default=None)):
+    """How current the Sage X3 copy is, for any screen (sets = the data sets it shows, comma-separated; none = the
+    Search screen's). The same answer the Search screen polls - so Prototype Orders, Regional Revenue and the rest can
+    refresh themselves the same way with a page change only, no restart."""
+    _check_key(x_sdi_key)
+    import importlib
+    mod, _ = _search_mod()                     # puts the Sage X3 modules (x3_api, x3_live) on the path
+    live = importlib.import_module("x3_live")
+    names = [s for s in re.split(r"[,\s]+", sets) if re.fullmatch(r"[a-z_]{1,40}", s)][:30] or list(mod.SETS)
+    env = _env(env)
+    live.start(env)
+    return live.status(env, names)
 
 
 @router.get("/search/part")

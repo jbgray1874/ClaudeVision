@@ -57,6 +57,8 @@ tbody tr.click{cursor:pointer}a.pl{color:var(--m);font-weight:600;cursor:pointer
 .pill{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700}.pill.y1{background:var(--gb);color:var(--g)}.pill.n1{background:var(--rb);color:var(--r)}
 .warn{border-left:4px solid var(--a);background:var(--ab);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
 .err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+/* 8 Dec (the real-time cache): how current the data is */
+.live{margin-left:10px;font-size:12px;color:#cfd1ce}.live.on{color:#7fd39a;font-weight:700}.live.warn1{color:#f2c661;font-weight:700}
 /* 8 Dec (SCRUM-382): what the Product groups report needs - data from Sage X3, or an answer from SDI */
 .needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px;margin:8px 0 10px}
 .need{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
@@ -79,7 +81,7 @@ details.qs .ans{color:var(--g);font-size:12.5px}
 <div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
 <header><div class="w hd">
   <div><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Sage X3 Search</h1>
-    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
+    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span><span id="live" class="live"></span></div></div>
   <div class="bar">
     <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
     <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
@@ -146,8 +148,10 @@ const MAX=400;
 // ---------------------------------------------------------------- a grid with a filter box under every heading
 const G={};
 function grid(id,data,opt={}){
-  const g=G[id]={id,cols:data.cols,rows:data.rows,f:data.cols.map(()=>''),sort:null,opt};
-  const el=$('#'+id+'-grid');
+  // 8 Dec: opt.keep (a refresh from the real-time cache) keeps the boxes typed in, the sort and where the list was scrolled
+  const old=G[id],keep=!!(opt.keep&&old&&old.cols.map(c=>c[0]).join('|')===data.cols.map(c=>c[0]).join('|'));
+  const g=G[id]={id,cols:data.cols,rows:data.rows,f:keep?old.f:data.cols.map(()=>''),sort:keep?old.sort:null,opt};
+  const el=$('#'+id+'-grid'),st=keep?el.scrollTop:0,sl=keep?el.scrollLeft:0;
   el.innerHTML=`<table><thead><tr>${g.cols.map(([c,t],i)=>`<th data-i="${i}" class="${t==='n'?'n':''}" title="Click to sort">${esc(c)} <span class="muted"></span></th>`).join('')}</tr>
     <tr class="flt">${g.cols.map(([c,t],i)=>`<td><input data-i="${i}" aria-label="Search ${esc(c)}" placeholder="${t==='n'?'>0, =5':t==='d'?'dd/mm/yy':'contains…'}"></td>`).join('')}</tr></thead><tbody></tbody></table>`;
   let tm;el.querySelectorAll('tr.flt input').forEach(inp=>inp.addEventListener('input',()=>{g.f[+inp.dataset.i]=inp.value;clearTimeout(tm);tm=setTimeout(()=>body(id),120)}));
@@ -155,7 +159,9 @@ function grid(id,data,opt={}){
     el.querySelectorAll('thead th span').forEach((s,k)=>s.textContent=k===i?(g.sort.dir>0?'▲':'▼'):'');body(id)}));
   el.querySelector('tbody').addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a&&g.opt.go){g.opt.go(a.dataset.go,a.dataset.col);return}
     const tr=e.target.closest('tr[data-r]');if(tr&&g.opt.row)g.opt.row(g.view[+tr.dataset.r])});
-  body(id)}
+  if(keep){el.querySelectorAll('tr.flt input').forEach(inp=>inp.value=g.f[+inp.dataset.i]||'');
+    if(g.sort)el.querySelectorAll('thead th span').forEach((s,k)=>s.textContent=k===g.sort.i?(g.sort.dir>0?'▲':'▼'):'')}
+  body(id);if(keep){el.scrollTop=st;el.scrollLeft=sl}}
 function test(v,f,t){f=f.trim();if(!f)return true;
   if(t==='n'){const m=f.match(/^(>=|<=|!=|<>|>|<|=)?\s*(-?[\d.,]+)$/);if(m){const x=+String(m[2]).replace(/,/g,''),y=+v||0;
       switch(m[1]){case '>':return y>x;case '<':return y<x;case '>=':return y>=x;case '<=':return y<=x;case '!=':case '<>':return y!==x;default:return y===x}}
@@ -229,6 +235,11 @@ $('#xlv').onchange=()=>{if(XCUR)explore(XCUR,false)};
 
 // ---------------------------------------------------------------- loading
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+const OPT={parts:()=>({row:x=>explore(x[0])}),
+  pos:()=>({pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}}),
+  sos:()=>({pre:x=>!$('#so-open').checked||x[18]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})};
+function asat(m){const days=Object.values(m.days||{}).sort();
+  $('#asat').textContent=days.length?`Sage X3 data of ${ukd(days.slice(-1)[0])} · ${m.parts.toLocaleString('en-GB')} parts, ${m.boms.toLocaleString('en-GB')} BOMs, ${m.routes.toLocaleString('en-GB')} routes`:'No Sage X3 data yet'}
 // 8 Dec (James: "when we switch environments - mig and wearesdi - that we don't mix them up"): each load is numbered;
 // an answer that arrives after a switch, or that says it's from the other environment, is dropped, never shown
 let GEN=0;
@@ -236,22 +247,47 @@ function load(){showEnv();const gen=++GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&
   $('#asat').textContent='Loading…';$('#msgs').innerHTML='';$('#gmsg').innerHTML='';$('#gtiles').innerHTML='';$('#gneeds').innerHTML='<p class="muted">Reading…</p>';$('#gqs').innerHTML='';$('#gsel').innerHTML='<option value="">All grouped products</option>';
   ['parts','pos','sos','groups'].forEach(id=>{delete G[id];$('#'+id+'-grid').innerHTML='<p class="muted" style="padding:10px">Reading…</p>';$('#'+id+'-cnt').textContent=''});
   const ps=[];
-  ps.push(get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;const m=d.meta,days=Object.values(m.days||{}).sort();
-    $('#asat').textContent=days.length?`Sage X3 data of ${ukd(days.slice(-1)[0])} · ${m.parts.toLocaleString('en-GB')} parts, ${m.boms.toLocaleString('en-GB')} BOMs, ${m.routes.toLocaleString('en-GB')} routes`:'No Sage X3 data yet';
+  LIVEV='';showLive(null);
+  ps.push(get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;const m=d.meta;asat(m);
     if(m.missing.length)$('#msgs').innerHTML=`<div class="warn">Not in the Sage X3 data yet for ${esc(ENVS[ENV])}: ${esc(m.missing.join(', '))}. Press Regenerate on Live Orders to pull them.</div>`;
     if((m.wrong_env||[]).length)$('#msgs').innerHTML+=`<div class="err"><b>Left out:</b> the data in ${esc(m.wrong_env.join(', '))} came from the other Sage X3 environment, so it isn't shown under ${esc(ENVS[ENV])}. It's in the wrong folder on the server - tell James.</div>`;
-    grid('parts',d,{row:x=>explore(x[0])})}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load:</b> ${esc(e.message)}</div>`}));
-  ps.push(get('/api/live-orders/search/data?what=pos').then(d=>{if(mine(d))grid('pos',d,{pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}})}).catch(()=>{}));
-  ps.push(get('/api/live-orders/search/data?what=sos').then(d=>{if(mine(d))grid('sos',d,{pre:x=>!$('#so-open').checked||x[18]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})}).catch(()=>{}));
+    grid('parts',d,OPT.parts())}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load:</b> ${esc(e.message)}</div>`}));
+  ps.push(get('/api/live-orders/search/data?what=pos').then(d=>{if(mine(d))grid('pos',d,OPT.pos())}).catch(()=>{}));
+  ps.push(get('/api/live-orders/search/data?what=sos').then(d=>{if(mine(d))grid('sos',d,OPT.sos())}).catch(()=>{}));
   ps.push(get('/api/live-orders/search/data?what=groups').then(d=>{if(mine(d))groups(d)}).catch(e=>{if(gen===GEN){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=/what is parts/.test(e.message)?`<div class="warn">The groups need the portal's next update (the screen's server part) - until then this tab is empty. The other tabs are unaffected.</div>`:`<div class="err">Couldn't load the groups: ${esc(e.message)}</div>`}}));
-  if(GO){const t=GO;GO='';Promise.allSettled(ps).then(()=>{const el=document.getElementById(t);if(gen===GEN&&el&&el.classList.contains('card'))el.scrollIntoView()})}}
+  if(GO){const t=GO;GO='';Promise.allSettled(ps).then(()=>{const el=document.getElementById(t);if(gen===GEN&&el&&el.classList.contains('card'))el.scrollIntoView()})}
+  Promise.allSettled(ps).then(()=>{if(gen===GEN)livePoll()})}
+
+// ---------------------------------------------------------------- 8 Dec: the real-time cache
+// The portal keeps its copy of Sage X3 within ~30 seconds (x3_live.py). Every 20 seconds the page asks how current it
+// is (what=live: tiny) and, when this screen's data changed, refreshes its lists in place - keeping what's typed in the
+// boxes, the sort and the scroll; never while someone is typing in that list, at most once a minute, not when hidden.
+let LIVEV='',LIVEAT=0;
+function showLive(d){const el=$('#live');if(!el)return;
+  if(!d){el.className='live';el.textContent='';el.title='';return}
+  const t=d.as_at?String(d.as_at).slice(11,19):'';
+  if(d.live&&!d.error){el.className='live on';el.textContent=`● Live · Sage X3 as at ${t}`;el.title=`The portal checks Sage X3 for changes every ${d.interval} seconds; this screen refreshes itself when anything changes.`}
+  else if(d.error){el.className='live warn1';el.textContent=t?`⚠ Sage X3 as at ${t} · not updating`:'⚠ Not updating from Sage X3';el.title=d.error+' (the lists show the last copy read)'}
+  else{el.className='live';el.textContent=t?`Sage X3 as at ${t} · checked every 5 minutes`:'';el.title='The real-time worker isn\'t running, so the 5-minute check keeps this current.'}}
+function livePoll(){const gen=GEN,env=ENV;
+  get('/api/live-orders/search/data?what=live').then(d=>{if(gen!==GEN||env!==ENV||(d.env&&d.env!==env))return;showLive(d);
+    const changed=LIVEV&&d.version!==LIVEV;if(!LIVEV){LIVEV=d.version;return}
+    // a list someone is typing in is left as it is: the change stays 'not yet shown' and is tried again next check
+    if(changed&&document.visibilityState==='visible'&&Date.now()-LIVEAT>55000){LIVEAT=Date.now();if(refresh())LIVEV=d.version}})
+  .catch(()=>{if(gen===GEN)showLive(null)})}
+function refresh(){const gen=GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&(!d.meta||d.meta.env===env),typing=id=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#'+id+'-grid');
+  if(!typing('parts'))get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;asat(d.meta);grid('parts',d,Object.assign(OPT.parts(),{keep:1}))}).catch(()=>{});
+  ['pos','sos'].forEach(id=>{if(!typing(id))get('/api/live-orders/search/data?what='+id).then(d=>{if(mine(d))grid(id,d,Object.assign(OPT[id](),{keep:1}))}).catch(()=>{})});
+  if(!typing('groups'))get('/api/live-orders/search/data?what=groups').then(d=>{if(mine(d))groups(d,true)}).catch(()=>{});
+  return !['parts','pos','sos','groups'].some(typing)}
+setInterval(livePoll,20000);
 
 // ---------------------------------------------------------------- 8 Dec (SCRUM-382): product groups
 // What the report needs (ready / waiting for Sage X3 data / needs an answer from SDI), SDI's open questions, and -
 // while no product has a group - a template of the report, so it can be seen and checked before the data is there.
 let GSEL=null,GD=null;   // GSEL: {col, code} of the group picked; GD: the last answer
 const ST={ok:'✓ Ready',data:'⏳ Waiting for data',ask:'❓ Needs an answer'};
-function groups(d){GD=d;
+function groups(d,keep){GD=d;const picked=keep?$('#gsel').value:'';
   $('#gneeds').innerHTML=(d.needs||[]).map(n=>`<div class="need"><span class="st ${esc(n.state)}">${ST[n.state]||esc(n.state)}</span><div><b>${esc(n.item)}</b><span class="d">${esc(n.detail)}</span></div></div>`).join('');
   const qs=d.questions||[],open=qs.filter(q=>q.status!=='answered');
   $('#gqs').innerHTML=qs.length?`<details class="qs"${open.length?' open':''}><summary>Questions for SDI - ${open.length} open of ${qs.length}</summary><ol>${qs.map(q=>`<li><b>${esc(q.id)}</b> ${esc(q.ask)}${q.answer?`<div class="ans">✓ ${esc(q.answer)}</div>`:''}</li>`).join('')}</ol><button id="gqcopy" type="button">📋 Copy the open questions</button> <span class="muted" id="gqcopied"></span></details>`:'';
@@ -259,9 +295,9 @@ function groups(d){GD=d;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$('#gqcopied').textContent='copied - paste them into an email').catch(()=>$('#gqcopied').textContent='copy didn\'t work here - select the text above')};
   if(!d.rows.length){template(d);return}
   $('#gsel').innerHTML='<option value="">All grouped products ('+d.rows.length.toLocaleString('en-GB')+')</option>'+d.values.map(v=>`<option value="${v.field}|${esc(v.code)}">${esc(v.label)}: ${esc(v.code)}${v.desc?' - '+esc(v.desc):''} (${v.parts})</option>`).join('');
-  GSEL=null;
+  if(picked&&[...$('#gsel').options].some(o=>o.value===picked)){$('#gsel').value=picked}else{GSEL=null}
   const at=c=>d.cols.findIndex(x=>x[0]===c),num=['Physical','Free','Due in on POs','Needed for sales','Needed for works orders','Due in on works orders','Sold last 3 months','Sold last 12 months','Issued to works orders'];
-  grid('groups',d,{row:x=>explore(x[0]),
+  grid('groups',d,{row:x=>explore(x[0]),keep:!!keep,
     pre:x=>{if(!GSEL)return true;const v=String(x[GSEL.col]||'');return v===GSEL.code||v.startsWith(GSEL.code+' - ')},
     after:r=>{$('#gtiles').innerHTML=`<div class="tile"><b>${r.length.toLocaleString('en-GB')}</b><span>Products</span></div>`+num.filter(c=>at(c)>=0&&(d.sold||!/^Sold/.test(c))).map(c=>`<div class="tile"><b>${fmt(r.reduce((s,x)=>s+(+x[at(c)]||0),0))}</b><span>${esc(c)}</span></div>`).join('')}});
   if(!d.sold)$('#gmsg').innerHTML=`<p class="muted" style="margin:0 0 6px">Sold figures need Sage X3's sales invoices, which aren't in the data for ${esc(ENVS[ENV])} yet (Daily Sales' Build reads them).</p>`}

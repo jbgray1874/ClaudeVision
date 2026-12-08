@@ -93,10 +93,10 @@ PT_SECTION = ("<!-- prototype-orders -->\n<h2 id=\"prototype-orders\">How Protot
 XS = diagram("xs", "SDI Sage X3 Search, from the page to the answer, step by step",
     [("Anyone", "SDI Sage X3 Search (browser)"), ("SDI Intelligence portal", "server SDI-APP01"),
      ("Exports folder", "the newest X3 pull · server"), ("Sage X3", "SDI Mig or We are SDI")],
-    [("msg", 1, 3, "read", "05:30 and Regenerate: the full read;\nevery 5 minutes: only what changed\n(the top-up)"),
-     ("msg", 1, 2, "file", "Keep the copy of each data set,\ncurrent to within 5 minutes"),
+    [("msg", 1, 3, "read", "05:30 and Regenerate: the full read;\nevery 30 seconds: only what changed\n(the real-time cache)"),
+     ("msg", 1, 2, "file", "Keep the copy of each data set,\ncurrent to within 30 seconds"),
      ("msg", 0, 1, "user", "Open the screen; choose\nthe environment"),
-     ("msg", 1, 2, "file", "Read the newest pull (kept in\nmemory until a newer one lands)"),
+     ("msg", 1, 2, "file", "Read each data set (kept in\nmemory until it changes)"),
      ("msg", 1, 0, "user", "Parts list, PO and SO lines, product\ngroups - all from the environment\nchosen, never the other one"),
      ("msg", 0, 1, "user", "Type in the column boxes,\nor click a part"),
      ("msg", 1, 3, "read", "A part not in the copy yet (just\nloaded): read it live, with its\nnew sub-parts, and add it"),
@@ -107,7 +107,7 @@ XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search w
               '<p class="muted">Searching parts, exploring a BOM and route, looking up orders. Numbers follow the order '
               "things happen; read down the page.</p>\n" + KEY_READ + "\n" + XS + """
 <ol class="flow">
-<li><b>No pull of its own:</b> it reads the copy of Sage X3's data the portal keeps - read in full at 05:30 (products, BOMs, routes) and at Live Orders' Regenerate (works orders, stock, orders), and <b>topped up every 5 minutes with what changed</b> (see How the screens stay current). One Description column holds Sage X3's three description boxes.</li>
+<li><b>No pull of its own:</b> it reads the copy of Sage X3's data the portal keeps - read in full at 05:30 (products, BOMs, routes) and at Live Orders' Regenerate (works orders, stock, orders), and <b>kept current every 30 seconds with what changed</b> - the screen shows ● Live and the time, and refreshes its lists itself (see How the screens stay current). One Description column holds Sage X3's three description boxes.</li>
 <li><b>A part loaded since the last read</b> (an estimate just loaded): the explorer reads it from Sage X3 there and then, with any of its parts that are new too, and adds them to the copy - it says "Read from Sage X3 at …".</li>
 <li><b>Parts list:</b> one row per part - descriptions, category, drawing, made or bought, physical and free stock, due in on purchase orders, needed for sales and for works orders, due in on works orders, BOM and route - searchable column by column, as Access's part list.</li>
 <li><b>BOM and route explorer:</b> any part's BOM through every level (quantities per one of the part), where it's used, its route operations and times, and its open works orders, sales and purchase order lines. Click a component to explore it in turn.</li>
@@ -125,7 +125,7 @@ RR = diagram("rr", "Regional Revenue Generation, from the passcode to the board'
      ("note", 1, "user", "Check it against the stored hash\n(5 wrong tries: locked 1 minute)"),
      ("msg", 0, 1, "user", "↻ Read fresh from Sage X3"),
      ("msg", 1, 3, "read", "Read sales invoices and their lines,\nsuppliers, customers, PO lines\nand works order lines"),
-     ("msg", 1, 2, "file", "Keep the newest pull of each data set\n(products kept current by the top-up)"),
+     ("msg", 1, 2, "file", "Keep the newest pull of each data set\n(products kept current every 30 s)"),
      ("msg", 1, 2, "file", "Read the revenue source tags"),
      ("note", 1, "user", "Give every invoice line one source:\ntag, the order's own works order\nor project PO, made, the country\nof the supplier on the PO before\nthe invoice - else Unclassified"),
      ("msg", 1, 0, "user", "Every line in GBP, with its\nsource and the reason"),
@@ -138,7 +138,7 @@ RR_SECTION = ("<!-- regional-revenue -->\n<h2 id=\"regional-revenue\">How Region
               "the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + RR + """
 <ol class="flow">
 <li><b>Its own passcode:</b> the screen opens with the Regional Revenue passcode, not the Daily Sales one (6 Dec), so the board's passcode opens only this screen. Only a hash of it is kept on the server (REVENUE_PASS_HASH, made by <code>--revenue-passcode</code>); the page sends the passcode with each request and forgets it when the tab closes.</li>
-<li><b>↻ Read fresh from Sage X3</b> reads, read-only: <b>sales invoices</b> (number, type, credit or debit, invoice date, accounting date, currency, customer, totals excluding tax in the invoice's currency and in pounds), <b>sales invoice lines</b> (invoice, line, product and description, quantity, net price, amount excluding tax, sales order and line, project), <b>suppliers</b> (code, name, <b>country</b>), <b>customers</b> (code, name, country), <b>purchase order lines</b> (order, supplier, order date, product, project) and <b>works order lines</b> (works order, product, the sales order it was made for). Products (code, <b>category</b>, descriptions, made / bought flags) come from the portal's copy - read in full at 05:30 and topped up every 5 minutes with what changed. One pull at a time, shared with Live Orders.</li>
+<li><b>↻ Read fresh from Sage X3</b> reads, read-only: <b>sales invoices</b> (number, type, credit or debit, invoice date, accounting date, currency, customer, totals excluding tax in the invoice's currency and in pounds), <b>sales invoice lines</b> (invoice, line, product and description, quantity, net price, amount excluding tax, sales order and line, project), <b>suppliers</b> (code, name, <b>country</b>), <b>customers</b> (code, name, country), <b>purchase order lines</b> (order, supplier, order date, product, project) and <b>works order lines</b> (works order, product, the sales order it was made for). Products (code, <b>category</b>, descriptions, made / bought flags) come from the portal's copy - read in full at 05:30 and kept current every 30 seconds with what changed. One pull at a time, shared with Live Orders.</li>
 <li><b>One source per invoice line</b>, the first rule that applies: the product's <b>tag</b>; the <b>order's own evidence</b> (6 Dec) - a works order for the product made for this sales order = in-house, or a purchase order for the product on this order's project = that supplier's country (a project billed to more than one customer is general and not used); <b>made</b> (category FGML or PHANT) = in-house; <b>bought</b> (FGSL, RAWML) = the country of the supplier on the latest purchase order for that product on or before the invoice date, leaving out other jobs' project purchases unless there's nothing else (else the first one after): China (and Hong Kong), Poland, UK = sub-con UK, any other country = other overseas; otherwise <b>Unclassified</b>, with the reason - never guessed.</li>
 <li><b>Money:</b> the line's amount excluding tax, in pounds at the invoice's own rate (its total in pounds ÷ its total in its currency); credit notes negative; the migrated opening balances (types MINV, MCRN, MREC, MJDT, MJCT) left out.</li>
 <li><b>Tags</b> are the only thing the screen saves: per product, in the environment's runs folder on the server, with who and when and a log of every change - until Sage X3 has a product field for them.</li>
@@ -146,26 +146,33 @@ RR_SECTION = ("<!-- regional-revenue -->\n<h2 id=\"regional-revenue\">How Region
 </ol>
 <!-- /regional-revenue -->
 """)
-TU = diagram("tu", "How the screens stay current with Sage X3, one top-up round, step by step",
-    [("Task Scheduler", "server SDI-APP01 · every 5 minutes"), ("The top-up (x3_api.py sync)", "server SDI-APP01"),
+TU = diagram("tu", "How the screens stay current with Sage X3, the real-time cache, step by step",
+    [("Anyone", "a Sage X3 screen (browser)"), ("SDI Intelligence portal", "server SDI-APP01 · real-time worker"),
      ("Exports folder", "the copy the screens read · server"), ("Sage X3", "SDI Mig or We are SDI")],
-    [("msg", 0, 1, "user", "Every 5 minutes: one round\nfor each environment"),
-     ("msg", 1, 2, "file", "A full read writing just now?\nThen skip this round"),
+    [("note", 1, "user", "Every 30 seconds: one round\nper environment (a worker\neach); one at a time (a lock)"),
      ("msg", 1, 3, "read", "For each data set the screens use:\nwhat has changed since last time?"),
      ("msg", 3, 1, "read", "Only the changed records - usually\nnone (about 0.2 s a question)"),
-     ("note", 1, "user", "Swap them in by key; a changed\nBOM or route re-read whole; stock\nre-read when anything moved it"),
-     ("msg", 1, 2, "file", "Write each copy whole (no screen\nreads half a file); note the time"),
+     ("note", 1, "user", "Swap them in by key; a changed\nBOM or route re-read whole;\nstock re-read when moved\n(no more than every 2 min)"),
+     ("msg", 1, 2, "file", "Write each copy whole; note the\ntime; keep the heartbeat fresh"),
+     ("note", 1, "user", "Each data set held in memory once,\nshared by every screen; only a\nfile that changed is read again"),
+     ("msg", 0, 1, "user", "Every 20 seconds: anything\nnew? (a few bytes)"),
+     ("msg", 1, 0, "user", "'Live - as at' time; the lists\nrefresh in place, filters, sort\nand scroll kept"),
      ("msg", 1, 3, "read", "05:30 and Regenerate: the full read,\nwhich also drops records deleted\nin Sage X3")])
 
 TU_SECTION = ("<!-- x3-topup -->\n<h2 id=\"x3-topup\">How the screens stay current with Sage X3</h2>\n"
-              '<p class="muted">One top-up round, step by step (8 Dec). Numbers follow the order things happen; read '
+              '<p class="muted">The real-time cache (8 Dec), step by step. Numbers follow the order things happen; read '
               "down the page.</p>\n" + KEY_READ + "\n" + TU + """
 <ol class="flow">
 <li><b>Why a copy at all:</b> a full read of We are SDI is 16,694 products, 30,395 BOM lines and 32,301 route operations - 10 to 20 minutes through Sage X3's API. So the screens open from a copy on the server, and the copy is kept up to date instead of read again in full.</li>
-<li><b>How it knows what changed:</b> Sage X3 stamps every record when it changes (<code>_updateStamp</code>), and its API answers "changed since" in about 0.2 seconds (checked on We are SDI, 8 Dec: <code>x3_api.py live-check</code>). Every 5 minutes, for each data set the screens use - products, BOMs, routes, works orders and their lines, stock, sales and purchase order lines, customers, suppliers, invoices - the top-up asks only for what changed since its last round.</li>
-<li><b>How it updates the copy:</b> changed records replace the old ones by their key (a product's code, an order's number and line, …); a changed BOM or route is read again whole for that part, so a line taken off goes too; stock is read again in full whenever an order, works order or stock record changed, and at least every 30 minutes, because Sage X3 deletes a stock record when it's used up.</li>
+<li><b>Real time</b> (8 Dec, James: "we need to build a real time cache"): the portal itself runs a round <b>every 30 seconds</b> for each environment - one worker for SDI Mig and one for We are SDI, started with the portal (<code>x3_live.py</code>). A change made in Sage X3 is on SDI Sage X3 Search within about a minute, without anyone pressing anything.</li>
+<li><b>How it knows what changed:</b> Sage X3 stamps every record when it changes (<code>_updateStamp</code>), and its API answers "changed since" in about 0.2 seconds (checked on We are SDI, 8 Dec: <code>x3_api.py live-check</code>). Each round asks, for each data set the screens use - products, BOMs, routes, works orders and their lines, stock, sales and purchase order lines, customers, suppliers, invoices, work centres - only for what changed since its last round: 14 small questions per environment, about one a second between both. A quiet round changes nothing.</li>
+<li><b>How it updates the copy:</b> changed records replace the old ones by their key (a product's code, an order's number and line, …); a changed BOM or route is read again whole for that part, so a line taken off goes too; a changed product has its statistical groups read again; stock is read again in full when an order, works order or stock record changed - no more than every 2 minutes, so a busy morning doesn't re-read it every 30 seconds - and at least every 30 minutes, because Sage X3 deletes a stock record when it's used up.</li>
+<li><b>In memory:</b> each data set's copy is held in the portal's memory once and shared by every screen that reads it (SDI Sage X3 Search, Prototype Orders, Regional Revenue); only a data set whose file changed is read again. Before 8 Dec any change meant every screen read the whole copy again.</li>
+<li><b>On the screen:</b> SDI Sage X3 Search shows <b>● Live · Sage X3 as at hh:mm:ss</b>. Every 20 seconds it asks the portal how current its data is (a few bytes); when anything it shows has changed, its lists refresh in place - keeping what's typed in the column boxes, the sort and the scroll - never in a list someone is typing in, at most once a minute, and not while the tab is hidden. <b>⚠ … not updating</b> means Sage X3 isn't answering (hover for why); the lists keep the last copy read.</li>
 <li><b>What it can't see:</b> a record deleted in Sage X3 has no change time. The full read at 05:30, and Live Orders' Regenerate for works orders, stock and orders, still catch those - as before.</li>
-<li><b>Safe:</b> read-only; never while a full read is writing; each copy is written whole and swapped in. Each round is a line in <code>sync.log</code> in the exports folder, and where each data set got to is in <code>sync_state.json</code>. Run by Task Scheduler (<code>x3_sync.ps1</code>); stopping the task simply returns the screens to the 05:30 copy.</li>
+<li><b>Safe, with a fall-back:</b> read-only; one round at a time for each environment, whoever runs it (a lock file, <code>_sync.lock</code>); never while a full read is writing; each copy is written whole and swapped in. The 5-minute scheduled task (<code>x3_sync.ps1</code>) stays: while the worker's heartbeat (<code>_live_worker.json</code>) is fresh it stands aside; if the portal stops, or Sage X3 stops answering, it carries on within minutes. <code>sync.log</code> in the exports folder has every change and failure (a quiet round at most every 5 minutes); where each data set got to is in <code>sync_state.json</code>.</li>
+<li><b>Off switch, no restart:</b> a file named <code>_live_off</code> in an environment's exports folder pauses its worker (the 5-minute task takes over); <code>X3_LIVE_OFF=1</code> in the portal's settings keeps both off; <code>X3_LIVE_SECONDS</code> sets the interval (30 by default, 10 at least).</li>
+<li><b>The other screens:</b> Prototype Orders and Regional Revenue read the same in-memory copy, so opening or reloading them shows data no more than about 30 seconds old; their pages don't refresh themselves yet - the portal's <code>/api/live-orders/x3/live</code> gives them the same "how current" answer when they do. Live Orders' board is a workbook built at Regenerate and is unchanged.</li>
 <li><b>Single parts are read live:</b> a part the copy doesn't have yet is read from Sage X3 when it's explored (SDI Sage X3 Search), so a part loaded a minute ago shows straight away.</li>
 </ol>
 <!-- /x3-topup -->
@@ -178,7 +185,7 @@ PG = diagram("pg", "Product groups, from a group set in Sage X3 to the report, s
      ("msg", 2, 1, "read", "05:30 with the products: each\nproduct's own list of statistical\ngroups (read-only)"),
      ("msg", 1, 2, "read", "Product code, which field (1-5),\nthe group's code and description"),
      ("msg", 2, 3, "file", "One row per product and field, in\nthat environment's folder only"),
-     ("msg", 2, 1, "read", "Every 5 minutes: products changed?\nRe-read just their groups"),
+     ("msg", 2, 1, "read", "Every 30 seconds: products changed?\nRe-read just their groups"),
      ("note", 2, "user", "Join with stock, orders, works\norders, invoices; check what the\nreport still needs"),
      ("msg", 2, 0, "user", "Product groups tab: the groups,\ntotals, what's still needed, and\nquestions for SDI")])
 
@@ -188,7 +195,7 @@ PG_SECTION = ("<!-- product-groups -->\n<h2 id=\"product-groups\">How Product gr
 <ol class="flow">
 <li><b>What it's for:</b> SDI groups products for certain customers - a customer's standard (repeat) lines, or products with a purpose such as ticketing - and reports each group's stock, usage, and works orders and POs in progress. In Access this was a shared description; in Sage X3 it's the product's five <b>statistical group</b> fields, each holding one value from a list set up in Sage X3. Nothing is taken from Access: the report reads Sage X3 only.</li>
 <li><b>Where Sage X3 keeps them:</b> the API's schema (<code>x3_api.py schema</code> / <code>fields</code>, read-only) shows a node <code>x3MasterData.productStatisticalGroups</code> (code, denormalizedIndex = which field, statisticalGroup { code description }) and the same as a list inside each product (<code>product.statisticalGroups</code>). Asked for on its own, Sage X3 answers "system-error" on that node - and on <code>customerStatisticalGroups</code> - in both environments (Support IDs in the runbook, 8 Dec), even one field and five rows at a time. Read as each product's own list it answers cleanly: 16,000+ products on We are SDI and 20,000+ on SDI Mig, no errors. So that's how it's read; the node is only a fallback. The names are taken from the schema, never guessed.</li>
-<li><b>When:</b> with the products every morning at 05:30 (and Live Orders' Regenerate), into each environment's own exports folder; then the top-up, every 5 minutes, re-reads the groups of any product changed in Sage X3. A page Sage X3 sends with part of a record missing is noted on the read's log line, never taken silently.</li>
+<li><b>When:</b> with the products every morning at 05:30 (and Live Orders' Regenerate), into each environment's own exports folder; then the real-time cache, every 30 seconds, re-reads the groups of any product changed in Sage X3, and the tab refreshes itself. A page Sage X3 sends with part of a record missing is noted on the read's log line, never taken silently.</li>
 <li><b>The report:</b> one row per product with a group - its groups, physical and free stock, due in on POs, needed for sales and works orders, due in on works orders, open order lines, quantity sold in the last 3 and 12 months (sales invoice lines, credit notes counting back), issued to works orders, and customers - joined from the same copy as the rest of the screen. Pick a group for its products and totals.</li>
 <li><b>What the report needs:</b> the tab checks, each time it's read, what it depends on - the groups read, products with a group, stock and orders read, invoices read (for the Sold columns), the field names - and shows each as Ready, Waiting for data or Needs an answer, with SDI's open questions. While no product has a group it shows the report's layout with one made-up row, never in the download. A link goes straight to it: the portal's <code>#x3search/groups/wearesdi</code> (or <code>/sdimig</code>) opens the screen at this tab in that environment. The field names and questions are held in one place in <code>x3_search.py</code> (PG_SPEC), so an answer changes the screen with one edit.</li>
 <li><b>Environments:</b> SDI Mig and We are SDI are read, stored and cached separately; a folder from the other environment is never read, and the page drops any answer that arrives after a switch.</li>
