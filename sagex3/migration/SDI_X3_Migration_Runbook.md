@@ -9211,3 +9211,27 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Guide `SDI_Sage_X3_Search_how_to.html` / `.pdf`: new "One description, one search box" part with a new picture
     (`s1b_description.png`), every picture retaken on the new screen, the column list updated.
   - **To do:** PC pull and robocopy (no restart). Reply to Dave drafted in chat.
+- **11:05 – Dave's DAVE8 follow-ups: materials not in Sage X3, and the explorer** (Dave 09:09: "Done it - success! had
+  to delete 3 parts as they didn't exist in SAGE ... the 'BOM & route explorer' not showing the DAVE8 BOM and route";
+  James: "i thought we created the product and product price file, so if a part doesn't exist, they will be added /
+  created? ... we need to try to pattern match"; "YES definitely" to the explorer reading a new part live).
+  - **Why the 3 parts:** the estimate made products and costs only for the parts it MAKES (DAVE8 and its 21
+    sub-parts). A material not in Sage X3 STOPPED ("set it up in X3 by hand" - Marc, 30 Nov); pre-check had already
+    asked X3 live, so the 3 really weren't in We are SDI. Deleting them left DAVE8's BOM short of them and their cost.
+  - **Now (`est_to_x3.py`):** asked of X3 live first, then pattern-matched (`Matcher`: the same letters and numbers;
+    leading zeros; a code named in the line's description; the same description). A near miss (same digits, letters
+    nearly) STOPs "did you mean". Anything else is **created as a new RAWML material** from the line's description
+    (a supplier reference at its start goes to Description 3) and cost (line cost / quantity / scrap), first in the
+    product and cost files, so it's in X3 before any BOM names it; Purchasing adds the supplier. **This reverses
+    Marc's 30 Nov rule - tell Marc.** New WARN: a line whose description names a different X3 code (DAVE8 H25:
+    FIXING1112 described as "FIXING1122 - 4.0 x 10mm C/SUNK RIVET" - both in X3; Dave to check).
+  - Tested: DAVE8 against SDI Mig's real product list with 3 materials removed and one renamed -> READY, the 3
+    created with costs (19.07, 7.87, 0.03), TECHPOLE-1113 matched TECHPOLE1113; the several-parts tests pass.
+  - **The explorer (`x3_search.py`):** the Search screen reads the products / BOMs / routes the portal pulls through
+    the Sage X3 API at 05:30 (`LIVE_ORDERS_OVERNIGHT`); orders and stock at a Live Orders Regenerate (products / BOMs
+    / routes again only when over 24 hours old). Now a part not in that read is read from the API when explored
+    (read-only, the estimate loader's filter forms), with its parts the read lacks (up to 40), and merged into
+    today's files - the parts list and Live Orders see it too until the next read. Tested against a fake Sage X3
+    and in the browser on made-up data; first real use is Dave's next look at DAVE8.
+  - **To do:** PC pull and robocopy (no restart). The Estimate page's help text changed too
+    (`est_x3_page.html`): it goes with the next laptop deploy. Reply to Dave drafted in chat.
