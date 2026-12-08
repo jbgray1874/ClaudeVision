@@ -1,0 +1,728 @@
+"""SDI Purchase Stock Invoice Match Sage X3 (8 Dec 2026, SCRUM-384 / INT-X3-07) - the provisional screen.
+
+James, 8 Dec: "Sage x3 is replacing access. read the K:\\Finance\\Purchase Ledger\\PL Invoices for the reading of the
+documents....we need to build the provisional screen SDI PurchaseStockInvoiceMatchSageX3 . we need to start testing
+ASAP. go live no go live decision this friday". And on sending invoices to Claude to read: "yes, details outside are
+ok.. we already have sagex3 outside".
+
+What Capture + Access's Purchase Invoice Register do today (Farhana's notes, 14 Oct), rebuilt on Sage X3:
+  1. the supplier's invoice PDF - from the PL Invoices folder (read in place, read-only) or uploaded on the screen;
+  2. READ by Claude (the portal's ANTHROPIC_API_KEY): supplier, VAT number, invoice number and date, PO numbers,
+     delivery notes, currency, net / VAT / gross, and every line (code, description, quantity, unit price, net) -
+     any supplier's layout, scans too. Each PDF is read once (kept by its SHA-1 in the work folder);
+  3. MATCHED to Sage X3 (the environment chosen: SDI Mig or We are SDI, never mixed): the PO numbers on the invoice -
+     Sage X3's own (POH-...) or the Access number (5xxxxxx), through the legacy-number register the go-live load
+     builds (legacy_numbers.py) - then each line to its PO line: product code, unit price (within PINV_PRICE_TOL),
+     quantity against what's been received; the supplier (the PO's, against the invoice's VAT number / name); the
+     totals (lines = net, net + VAT = gross); the same invoice number read twice;
+  4. SHOWN as Matched / Check (with every reason) / No PO / Not read.
+Nothing is written to Sage X3 - posting the matched invoices is the next step, once Finance agrees the rules.
+
+Read-only to Sage X3 and to the folder. Writes only its work folder (PINV_WORK, default <exports folder's parent>\\
+PurchaseInvoices): uploads\\<sha>.pdf, reads\\<sha>.json, folder_index.json. Invoices are business documents: the work
+folder stays on the server, never in git.
+
+    python x3_invoice_match.py read <pdf> [--env uat|mig]       read one PDF (needs ANTHROPIC_API_KEY) and match it
+    python x3_invoice_match.py match --env uat|mig              match everything already read, as the screen does
+"""
+import base64
+import csv
+import datetime as dt
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from prototype_orders import exports_root, g, newest, num, rows_of  # noqa: E402
+
+FOLDER = Path(os.environ.get("PINV_FOLDER") or r"\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices")
+FOLDER_USER = os.environ.get("PINV_FOLDER_USER") or r"K:\Finance\Purchase Ledger\PL Invoices"
+MODEL = os.environ.get("PINV_MODEL") or "claude-opus-5-5"
+EFFORT = os.environ.get("PINV_EFFORT") or ""             # blank: the API's default
+PRICE_TOL = float(os.environ.get("PINV_PRICE_TOL") or 0.01)   # per unit, in the invoice's currency - Finance to set (Q3)
+TOTAL_TOL = 0.02
+MAX_MB = 25
+REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
+ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
+GETS = ("info", "folder", "list", "detail", "pdf", "csv")       # what the portal's route may ask for (no restart for more)
+POSTS = ("upload", "read")
+_lock = threading.Lock()
+
+
+def work_dir():
+    w = Path(os.environ.get("PINV_WORK") or Path(exports_root("mig")).parent / "PurchaseInvoices")
+    for sub in ("uploads", "reads"):
+        (w / sub).mkdir(parents=True, exist_ok=True)
+    return w
+
+
+class ReadError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- 1. the invoices: the PL Invoices folder and uploads
+def _safe(rel):
+    """A path inside the PL Invoices folder (never outside it)."""
+    rel = str(rel or "").replace("\\", "/").strip("/")
+    if rel and (":" in rel or any(p in ("..", "", ".") for p in rel.split("/"))):
+        raise ReadError("not a path inside the PL Invoices folder")
+    p = (FOLDER / rel) if rel else FOLDER
+    return p, rel
+
+
+def _index():
+    f = work_dir() / "folder_index.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _index_put(rel, size, mtime, sha):
+    with _lock:
+        idx = _index()
+        idx[rel] = dict(size=size, mtime=mtime, sha=sha)
+        f = work_dir() / "folder_index.json"
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(idx), encoding="utf-8")
+        os.replace(tmp, f)
+
+
+def get_folder(path="", **_):
+    """The PL Invoices folder, one level at a time: its sub-folders and PDFs (newest first), and which are read."""
+    try:
+        base, rel = _safe(path)
+        if not base.is_dir():
+            shown = FOLDER_USER + ("\\" + rel.replace("/", "\\") if rel else "")
+            return dict(ok=False, base=FOLDER_USER, path=rel, dirs=[], files=[],
+                        why=f"The portal can't open {shown} (not there, or the server's account has no access to "
+                            "it). Upload the PDFs instead, or ask IT to give the server read access to the folder.")
+        idx, reads = _index(), _read_ids()
+        dirs, files = [], []
+        for e in os.scandir(base):
+            try:
+                if e.is_dir():
+                    dirs.append(dict(name=e.name))
+                elif e.name.lower().endswith(".pdf"):
+                    st = e.stat()
+                    r = f"{rel}/{e.name}" if rel else e.name
+                    hit = idx.get(r)
+                    sha = hit["sha"] if hit and hit["size"] == st.st_size and abs(hit["mtime"] - st.st_mtime) < 2 else ""
+                    files.append(dict(name=e.name, rel=r, size=st.st_size, mtime=st.st_mtime,
+                                      when=dt.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
+                                      id=sha if sha in reads else ""))
+            except OSError:
+                continue
+        dirs.sort(key=lambda d: d["name"].lower(), reverse=True)
+        files.sort(key=lambda f: f["mtime"], reverse=True)
+        return dict(ok=True, base=FOLDER_USER, path=rel, dirs=dirs[:500], files=files[:1000], more=len(files) > 1000)
+    except ReadError as e:
+        return dict(ok=False, base=FOLDER_USER, path="", dirs=[], files=[], why=str(e))
+    except OSError as e:
+        return dict(ok=False, base=FOLDER_USER, path=str(path or ""), dirs=[], files=[],
+                    why=f"The portal couldn't list the folder: {e.strerror or e}")
+
+
+def post_upload(body=b"", name="", **_):
+    """A PDF uploaded on the screen: kept in the work folder by its SHA-1 (the same PDF twice = one copy)."""
+    if not body or not body[:5].startswith(b"%PDF"):
+        raise ReadError("That isn't a PDF.")
+    if len(body) > MAX_MB * 1024 * 1024:
+        raise ReadError(f"That PDF is over {MAX_MB} MB.")
+    sha = hashlib.sha1(body).hexdigest()
+    f = work_dir() / "uploads" / f"{sha}.pdf"
+    if not f.exists():
+        f.write_bytes(body)
+    nm = re.sub(r"[^\w .()&+,-]", "_", str(name or "upload.pdf"))[:120]
+    (work_dir() / "uploads" / f"{sha}.name").write_text(nm, encoding="utf-8")
+    return dict(id=sha, name=nm, read=(work_dir() / "reads" / f"{sha}.json").exists())
+
+
+def _pdf_of(src):
+    """(bytes, display name, source, rel) of an invoice: {'rel': path in PL Invoices} or {'id': uploaded sha}."""
+    if src.get("rel"):
+        p, rel = _safe(src["rel"])
+        if p.suffix.lower() != ".pdf" or not p.is_file():
+            raise ReadError(f"{rel} isn't a PDF in the PL Invoices folder.")
+        b = p.read_bytes()
+        st = p.stat()
+        _index_put(rel, st.st_size, st.st_mtime, hashlib.sha1(b).hexdigest())
+        return b, p.name, "folder", rel
+    sha = re.sub(r"[^0-9a-f]", "", str(src.get("id") or ""))
+    f = work_dir() / "uploads" / f"{sha}.pdf"
+    if not sha or not f.exists():
+        raise ReadError("That uploaded PDF isn't on the server any more - upload it again.")
+    nf = f.with_suffix(".name")
+    return f.read_bytes(), (nf.read_text(encoding="utf-8") if nf.exists() else f.name), "upload", ""
+
+
+# ---------------------------------------------------------------- 2. reading an invoice (Claude)
+SYSTEM = """You read supplier invoices and credit notes sent to SDI Displays Ltd, a UK manufacturer (metal, joinery
+and acrylic display fixtures). SDI is the CUSTOMER on these documents; the supplier is the company that issued it.
+Your reading is matched automatically to SDI's purchase orders in Sage X3, so copy what is printed exactly and never
+invent or guess a value: leave a field "" when the document doesn't show it.
+
+Rules:
+- Numbers: plain digits with a decimal point - no currency symbols, no thousands separators ("1,234.50" -> "1234.50").
+  A credit note's amounts stay as printed (positive); document_type says it's a credit.
+- Dates: YYYY-MM-DD. UK documents print day/month/year (13/10/2026 -> 2026-10-13).
+- po_numbers: every SDI purchase order number on the document - labelled "Customer Order No", "Your Order", "Order
+  No", "PO", "Purchase Order", "Your Ref", "Order Ref" or similar. SDI's older POs are 7 digits starting 50 (e.g.
+  5029998); Sage X3 POs look like POH-S01A000123. Copy each as printed. Not the supplier's own sales order number,
+  unless it is the only order number shown - then put it in notes instead.
+- delivery_note_numbers: delivery note / despatch note numbers.
+- account_ref: SDI's account number at the supplier ("Account Ref", "Customer No"), if shown.
+- Lines: EVERY line printed in the item table, in order - including zero-value lines and text-only lines (sizes,
+  fittings, notes); a carriage / delivery / freight charge is a line too. our_part_code is SDI's part code if the
+  line shows one (often a code in the description, or a "Your part no" column); supplier_code is the supplier's own
+  product code. unit_price is the price per unit before VAT; net_amount the line's value before VAT.
+- currency: ISO code (GBP, EUR, USD). vat_rate: the main rate as a percentage number ("20").
+- readable: "yes", "partly" (some of it can't be read - say what in notes) or "no".
+- document_type: "invoice", "credit_note", "statement", "remittance", "proforma" or "other"."""
+
+PROMPT = "Read this document and return every field. Copy exactly; leave a field empty when it isn't shown."
+_S = {"type": "string"}
+_LINE = ["line_ref", "our_part_code", "supplier_code", "description", "quantity", "unit", "unit_price", "discount",
+         "net_amount", "vat_rate", "po_number"]
+_HEAD = ["document_type", "supplier_name", "supplier_vat_number", "supplier_company_number", "invoice_number",
+         "invoice_date", "due_date", "account_ref", "currency", "net_total", "vat_total", "gross_total", "vat_rate",
+         "carriage_total", "payment_terms", "readable", "notes"]
+SCHEMA = {"type": "object", "additionalProperties": False,
+          "properties": dict({k: _S for k in _HEAD},
+                             po_numbers={"type": "array", "items": _S},
+                             delivery_note_numbers={"type": "array", "items": _S},
+                             lines={"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                               "properties": {k: _S for k in _LINE},
+                                                               "required": _LINE}}),
+          "required": _HEAD + ["po_numbers", "delivery_note_numbers", "lines"]}
+
+
+def claude_read(pdf):
+    """The invoice's fields and lines, read by Claude from the PDF itself (any layout; scans too)."""
+    if not os.getenv("ANTHROPIC_API_KEY", "").strip():
+        raise ReadError("Claude isn't switched on for the portal (no ANTHROPIC_API_KEY in its .env) - tell James.")
+    try:
+        import anthropic
+    except ImportError:
+        raise ReadError("The anthropic package isn't installed for the portal's Python - tell James.")
+    client = anthropic.Anthropic().with_options(timeout=300.0, max_retries=2)
+    content = [{"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                               "data": base64.standard_b64encode(pdf).decode("ascii")}},
+               {"type": "text", "text": PROMPT}]
+    oc = {"format": {"type": "json_schema", "schema": SCHEMA}}
+    if EFFORT:
+        oc["effort"] = EFFORT
+    kw = dict(model=MODEL, max_tokens=32000, system=SYSTEM, messages=[{"role": "user", "content": content}])
+    t0 = time.time()
+    try:
+        try:
+            r = client.messages.create(**kw, output_config=oc)
+        except TypeError:      # an older anthropic package that doesn't know output_config: the same request as is
+            r = client.messages.create(**kw, extra_body={"output_config": oc})
+    except anthropic.AuthenticationError:
+        raise ReadError("The portal's Claude key was refused - tell James.")
+    except anthropic.RateLimitError:
+        raise ReadError("Claude is busy - read it again in a minute.")
+    except anthropic.APIStatusError as e:
+        raise ReadError(f"Claude answered with an error ({e.status_code}): {str(e)[:200]}")
+    except anthropic.APIConnectionError:
+        raise ReadError("The portal couldn't reach Claude - check the server's internet access.")
+    if r.stop_reason == "refusal":
+        raise ReadError("Claude didn't read this document (refused).")
+    if r.stop_reason == "max_tokens":
+        raise ReadError("The document is too long to read in one go.")
+    text = next((b.text for b in r.content if getattr(b, "type", "") == "text"), "")
+    try:
+        data = json.loads(text)
+    except ValueError:
+        raise ReadError("Claude's answer wasn't readable - read it again.")
+    u = getattr(r, "usage", None)
+    return data, dict(model=getattr(r, "model", MODEL), seconds=round(time.time() - t0, 1),
+                      input_tokens=getattr(u, "input_tokens", None), output_tokens=getattr(u, "output_tokens", None))
+
+
+def _read_ids():
+    return {f.stem for f in (work_dir() / "reads").glob("*.json")}
+
+
+def _load_read(sha):
+    try:
+        return json.loads((work_dir() / "reads" / f"{sha}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def post_read(body=b"", env="uat", force="", **_):
+    """Read one invoice (once - kept by its SHA-1; force=1 reads it again) and match it to Sage X3 for env."""
+    try:
+        src = json.loads(body or b"{}")
+    except ValueError:
+        raise ReadError("Say which PDF to read.")
+    pdf, name, source, rel = _pdf_of(src)
+    sha = hashlib.sha1(pdf).hexdigest()
+    rec = _load_read(sha)
+    if rec is None or str(force) == "1" or rec.get("error"):
+        rec = dict(id=sha, name=name, source=source, rel=rel, size=len(pdf),
+                   read_at=dt.datetime.now().isoformat(timespec="seconds"))
+        if source == "upload":
+            rec["stored"] = f"uploads/{sha}.pdf"
+        try:
+            if len(pdf) > MAX_MB * 1024 * 1024:
+                raise ReadError(f"Over {MAX_MB} MB - not read.")
+            rec["data"], rec["claude"] = claude_read(pdf)
+            rec["error"] = ""
+        except ReadError as e:
+            rec["data"], rec["error"] = None, str(e)
+        f = work_dir() / "reads" / f"{sha}.json"
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, f)
+    else:
+        rec.setdefault("rel", rel)
+    return _row(rec, match(rec, _x3(_env(env)), _dups()), env)
+
+
+# ---------------------------------------------------------------- 3. Sage X3 (one environment) and the register
+_X3 = {}
+
+
+def _env(env):
+    if env not in ENVS:
+        raise ReadError("env is mig (SDI Mig) or uat (We are SDI)")
+    return env
+
+
+def _norm(s):
+    return re.sub(r"[^A-Z0-9]", "", str(s or "").upper())
+
+
+def _vat(s):
+    v = _norm(s)
+    return v[2:] if v.startswith("GB") else v
+
+
+NAME_DROP = {"LTD", "LIMITED", "PLC", "LLP", "INC", "CO", "COMPANY", "UK", "GROUP", "THE", "AND", "SONS", "GMBH",
+             "SRL", "SPA", "SL", "SA", "BV", "SAS", "SARL"}
+
+
+def _name(s):
+    return " ".join(w for w in re.findall(r"[A-Z0-9]+", str(s or "").upper().replace("&", " AND ")) if w not in NAME_DROP)
+
+
+def _x3(env):
+    """Sage X3's purchase order lines, suppliers and products for one environment, indexed - and the legacy-number
+    register (Access PO number -> Sage X3 PO). Rebuilt when any of the files changes; only what matching needs."""
+    root = exports_root(env)
+    files = {n: newest(root, n) for n in ("po_lines", "suppliers", "products")}
+    regs = [REGISTER.with_name(f"{REGISTER.stem}_{env}{REGISTER.suffix}"), REGISTER]
+    key = tuple((n, str(f), f.stat().st_mtime if f else 0) for n, f in files.items()) + tuple(
+        r.stat().st_mtime if r.exists() else 0 for r in regs)
+    hit = _X3.get(env)
+    if hit and hit["key"] == key:
+        return hit
+    po = {}
+    for r in rows_of(files["po_lines"]):
+        pid = str(g(r, "purchaseOrder.id", "purchaseOrder")).strip()
+        if not pid:
+            continue
+        po.setdefault(pid, []).append(dict(
+            po=pid, line=str(g(r, "lineNumber")).strip(), supplier=str(g(r, "orderFromSupplier._id")).strip(),
+            part=str(g(r, "product.code")).strip(), desc=str(g(r, "productDescriptionInUserLanguage") or ""),
+            unit=str(g(r, "purchaseUnit.code") or ""), ordered=num(r.get("quantityInPurchaseUnitOrdered")),
+            received=num(r.get("quantityInPurchaseUnitReceived")),
+            to_receive=num(r.get("remainingQuantityToReceiveInPurchaseUnit")), price=num(r.get("grossPrice")),
+            currency=str(g(r, "currency.code") or ""), date=str(g(r, "orderDate") or "")[:10],
+            closed=str(g(r, "isClosed")).lower() in ("true", "1", "yes"), status=str(g(r, "lineStatus") or "")))
+    by_norm = {_norm(p): p for p in po}
+    sup, by_vat, by_name = {}, {}, {}
+    for r in rows_of(files["suppliers"]):
+        c = str(g(r, "_id", "code")).strip()
+        if not c:
+            continue
+        nm = str(g(r, "companyName1", "shortCompanyName") or "")
+        sup[c] = dict(code=c, name=nm, vat=" ".join(x for x in (str(g(r, "europeanUnionVatNumber") or ""),
+                                                                 str(g(r, "vatNumber") or "")) if x.strip()))
+        for v in (g(r, "europeanUnionVatNumber"), g(r, "vatNumber")):
+            if _vat(v) and len(_vat(v)) >= 6:
+                by_vat.setdefault(_vat(v), set()).add(c)
+        for n in (nm, g(r, "shortCompanyName")):
+            if _name(n):
+                by_name.setdefault(_name(n), set()).add(c)
+    prod = {}
+    for r in rows_of(files["products"]):
+        c = str(g(r, "code")).strip()
+        if c:
+            prod[c.upper()] = " ".join(str(g(r, k) or "") for k in ("localizedDescription1", "localizedDescription2",
+                                                                    "localizedDescription3", "description1")).strip()
+    # the register pairs Access numbers with the Sage X3 numbers of the environment the load went into: a per-
+    # environment copy (legacy_numbers_uat.csv / _mig.csv beside it) wins; an entry counts only if that Sage X3 PO is
+    # here AND with the same supplier - so SDI Mig's numbers are never taken for We are SDI's, or the other way round
+    reg = REGISTER.with_name(f"{REGISTER.stem}_{env}{REGISTER.suffix}")
+    reg = reg if reg.exists() else REGISTER
+    legacy = {}
+    try:
+        with open(reg, encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                x3n = (r.get("X3 number") or "").strip()
+                if (r.get("Kind") or "").strip().upper() != "PO" or not x3n:
+                    continue
+                acc = (r.get("Account") or "").strip()
+                ok = x3n in po and (not acc or any(ln["supplier"] == acc for ln in po[x3n]))
+                legacy.setdefault(_norm(r.get("Access number")), {})[x3n] = ok
+    except OSError:
+        reg = None
+    out = dict(key=key, env=env, po=po, by_norm=by_norm, sup=sup, by_vat=by_vat, by_name=by_name, prod=prod,
+               legacy=legacy, days={n: (f.parent.name if f else "") for n, f in files.items()},
+               register=bool(reg), register_file=str(reg or ""))
+    _X3[env] = out
+    return out
+
+
+# ---------------------------------------------------------------- 4. matching one invoice
+def _n(v):
+    s = str(v or "").replace(",", "").replace("£", "").replace("€", "").replace("$", "").strip()
+    if s.endswith("-"):
+        s = "-" + s[:-1]
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _words(s):
+    return {w for w in re.findall(r"[a-z0-9]+", str(s or "").lower()) if len(w) >= 3}
+
+
+CARRIAGE = re.compile(r"\b(carriage|delivery|freight|postage|shipping|transport|courier|haulage)\b", re.I)
+
+
+def _find_pos(d, X):
+    """The Sage X3 POs an invoice names: Sage X3's own numbers, or an Access number through the register."""
+    found, notes = [], []
+    seen = set()
+    names = [p for p in (d.get("po_numbers") or []) if str(p).strip()]
+    names += [ln.get("po_number") for ln in (d.get("lines") or []) if str(ln.get("po_number") or "").strip()]
+    for raw in names:
+        n = _norm(raw)
+        if not n or n in seen:
+            continue
+        seen.add(n)
+        hits = []
+        if n in X["by_norm"]:
+            hits = [X["by_norm"][n]]
+        elif n in X["legacy"]:
+            hits = sorted(p for p, ok in X["legacy"][n].items() if ok)
+            if hits:
+                notes.append(f"{raw} is the Access number of {', '.join(hits)} (legacy-number register)")
+            else:
+                notes.append(f"{raw} is the Access number of {', '.join(sorted(X['legacy'][n]))} in the register, but "
+                             f"that PO isn't in {ENVS[X['env']]}'s Sage X3 data with that supplier")
+        elif len(n) >= 6:
+            hits = [p for k, p in X["by_norm"].items() if k.endswith(n) and len(n) >= len(k) - 4]
+        if hits:
+            found += [h for h in hits if h not in found]
+        elif n not in X["legacy"]:
+            notes.append(f"{raw}: no such PO in Sage X3 ({ENVS[X['env']]})"
+                         + ("" if X["register"] else " - and no legacy-number register on the server yet"))
+    return found, notes
+
+
+def match(rec, X, dups=None):
+    """Matched / check / no_po / not_read, with every check and its reason."""
+    d = rec.get("data") or {}
+    res = dict(status="", reasons=[], checks=[], lines=[], pos=[], supplier=None, notes=[])
+    if rec.get("error") or not d:
+        res.update(status="not_read", reasons=[rec.get("error") or "Not read."])
+        return res
+    kind = (d.get("document_type") or "").lower()
+    if kind not in ("invoice", "credit_note", ""):
+        res.update(status="not_read", reasons=[f"Not an invoice: Claude read it as a {kind.replace('_', ' ')}."])
+        return res
+
+    def chk(ok, what, detail=""):
+        res["checks"].append(dict(ok=ok, what=what, detail=detail))
+        if ok is False:
+            res["reasons"].append(f"{what}: {detail}" if detail else what)
+
+    if (d.get("readable") or "").lower() in ("partly", "no"):
+        chk(False, "Readable", f"only partly - {d.get('notes') or 'see the PDF'}")
+    if kind == "credit_note":
+        chk(False, "Credit note", "the provisional screen matches invoices; check a credit note by hand")
+    chk(bool(d.get("invoice_number")), "Invoice number", d.get("invoice_number") or "not found on the document")
+    chk(bool(d.get("invoice_date")), "Invoice date", d.get("invoice_date") or "not found on the document")
+    # the supplier, from the invoice itself (VAT number first, then name)
+    inv_sup, how = set(), ""
+    if _vat(d.get("supplier_vat_number")) in X["by_vat"]:
+        inv_sup, how = X["by_vat"][_vat(d["supplier_vat_number"])], "VAT number"
+    elif _name(d.get("supplier_name")) in X["by_name"]:
+        inv_sup, how = X["by_name"][_name(d["supplier_name"])], "name"
+    pos, notes = _find_pos(d, X)
+    res["notes"] += notes
+    res["pos"] = pos
+    po_lines = [ln for p in pos for ln in X["po"][p]]
+    po_sup = sorted({ln["supplier"] for ln in po_lines if ln["supplier"]})
+    if po_sup:
+        res["supplier"] = dict(code=po_sup[0], name=X["sup"].get(po_sup[0], {}).get("name", ""), how="the PO")
+        if inv_sup and not (inv_sup & set(po_sup)):
+            chk(False, "Supplier", f"the invoice's {how} is {', '.join(sorted(inv_sup))}; the PO is with "
+                                   f"{', '.join(po_sup)}")
+        else:
+            chk(True, "Supplier", f"{po_sup[0]} (the PO" + (f"; the invoice's {how} agrees)" if inv_sup else ")"))
+    elif inv_sup:
+        c = sorted(inv_sup)[0]
+        res["supplier"] = dict(code=c, name=X["sup"].get(c, {}).get("name", ""), how=f"the invoice's {how}")
+    if not pos:
+        res["status"] = "no_po"
+        res["reasons"].insert(0, "No Sage X3 PO found" + (f": {'; '.join(notes)}" if notes else
+                                                          " - the invoice shows no PO number"))
+        res["lines"] = [dict(inv=ln, po=None, checks=[]) for ln in d.get("lines") or []]
+        return res
+    chk(True, "Purchase order", ", ".join(pos))
+    cur = (d.get("currency") or "").upper()
+    po_cur = sorted({ln["currency"].upper() for ln in po_lines if ln["currency"]})
+    if cur and po_cur and cur not in po_cur:
+        chk(False, "Currency", f"invoice {cur}, PO {', '.join(po_cur)}")
+    # lines: each valued invoice line to its best PO line
+    inv = []
+    for i, ln in enumerate(d.get("lines") or []):
+        q, p, net = _n(ln.get("quantity")), _n(ln.get("unit_price")), _n(ln.get("net_amount"))
+        if p is None and q and net is not None:
+            p = round(net / q, 5)
+        if net is None and q is not None and p is not None:
+            net = round(q * p, 2)
+        inv.append(dict(i=i, ln=ln, q=q, p=p, net=net, valued=bool((net or 0) or ((q or 0) and (p or 0)))))
+    score = []
+    for a in inv:
+        if not a["valued"]:
+            continue
+        codes = {_norm(a["ln"].get("our_part_code")), _norm(a["ln"].get("supplier_code"))} - {""}
+        aw = _words(a["ln"].get("description"))
+        for j, b in enumerate(po_lines):
+            s = 0.0
+            pc = _norm(b["part"])
+            if pc and (pc in codes or pc in _norm(a["ln"].get("description"))):
+                s += 5
+            if a["p"] is not None and abs(a["p"] - b["price"]) <= PRICE_TOL:
+                s += 3
+            elif a["p"] and b["price"] and abs(a["p"] - b["price"]) / max(b["price"], 1e-9) < 0.01:
+                s += 1
+            bw = _words(b["desc"]) | _words(X["prod"].get(b["part"].upper(), ""))
+            if aw and bw:
+                s += 2 * len(aw & bw) / max(1, min(len(aw), len(bw)))
+            if a["q"] is not None and a["q"] <= b["received"] + 1e-9:
+                s += 1
+            if str(a["ln"].get("line_ref") or "").strip() and str(a["ln"].get("line_ref")).strip() == b["line"]:
+                s += 1
+            score.append((s, a["i"], j))
+    taken_a, taken_b, pairs = set(), set(), {}
+    valued = [a for a in inv if a["valued"]]
+    for s, i, j in sorted(score, reverse=True):
+        if i in taken_a or j in taken_b:
+            continue
+        if s >= 3 or (len(valued) == 1 and len(po_lines) == 1):
+            pairs[i] = j
+            taken_a.add(i)
+            taken_b.add(j)
+    lines_net = 0.0
+    for a in inv:
+        ln, out = a["ln"], []
+        if not a["valued"]:
+            res["lines"].append(dict(inv=ln, po=None, checks=[dict(ok=None, what="No value",
+                                                                   detail="not matched (as Capture)")]))
+            continue
+        lines_net += a["net"] or 0
+        if a["i"] not in pairs:
+            if CARRIAGE.search(str(ln.get("description") or "")):
+                out.append(dict(ok=False, what="Carriage", detail=f"{a['net']:.2f} - not on the PO"))
+                res["reasons"].append(f"Carriage {a['net']:.2f} isn't on the PO")
+            else:
+                out.append(dict(ok=False, what="PO line", detail="no line on the PO matches it"))
+                res["reasons"].append(f"Line '{str(ln.get('description') or ln.get('our_part_code') or '')[:40]}' "
+                                      "matches no PO line")
+            res["lines"].append(dict(inv=ln, po=None, checks=out))
+            continue
+        b = po_lines[pairs[a["i"]]]
+        tag = f"{b['part'] or b['po']} (PO {b['po']} line {b['line']})"
+        if a["p"] is None:
+            out.append(dict(ok=False, what="Price", detail="no unit price on the invoice"))
+            res["reasons"].append(f"{tag}: no unit price on the invoice")
+        elif abs(a["p"] - b["price"]) <= PRICE_TOL:
+            out.append(dict(ok=True, what="Price", detail=f"{a['p']:.4g} = PO"))
+        else:
+            out.append(dict(ok=False, what="Price", detail=f"invoice {a['p']:.4g}, PO {b['price']:.4g} "
+                                                           f"({a['p'] - b['price']:+.4g})"))
+            res["reasons"].append(f"{tag}: price {a['p']:.4g} on the invoice, {b['price']:.4g} on the PO")
+        if a["q"] is None:
+            out.append(dict(ok=False, what="Quantity", detail="no quantity on the invoice"))
+            res["reasons"].append(f"{tag}: no quantity on the invoice")
+        elif a["q"] <= b["received"] + 1e-9:
+            out.append(dict(ok=True, what="Received", detail=f"{a['q']:g} invoiced, {b['received']:g} received"))
+        else:
+            out.append(dict(ok=False, what="Received", detail=f"{a['q']:g} invoiced, only {b['received']:g} received"))
+            res["reasons"].append(f"{tag}: {a['q']:g} invoiced, only {b['received']:g} received")
+        if a["q"] is not None and a["p"] is not None and a["net"] is not None and abs(a["q"] * a["p"] - a["net"]) > max(
+                TOTAL_TOL, abs(a["net"]) * 0.001):
+            out.append(dict(ok=False, what="Line sum", detail=f"{a['q']:g} x {a['p']:g} isn't {a['net']:.2f}"))
+            res["reasons"].append(f"{tag}: quantity x price isn't the line's value")
+        if b["closed"]:
+            out.append(dict(ok=None, what="PO line", detail="closed in Sage X3"))
+        res["lines"].append(dict(inv=ln, po=b, checks=out))
+    # totals
+    net, vat, gross, rate = (_n(d.get(k)) for k in ("net_total", "vat_total", "gross_total", "vat_rate"))
+    if net is not None and abs(lines_net - net) > max(TOTAL_TOL, abs(net) * 0.001):
+        chk(False, "Lines add up", f"lines {lines_net:.2f}, net total {net:.2f}")
+    elif net is not None:
+        chk(True, "Lines add up", f"{net:.2f}")
+    if None not in (net, vat, gross):
+        if abs(net + vat - gross) > TOTAL_TOL:
+            chk(False, "Net + VAT = gross", f"{net:.2f} + {vat:.2f} isn't {gross:.2f}")
+        else:
+            chk(True, "Net + VAT = gross", f"{gross:.2f}")
+    if None not in (net, vat, rate) and rate and abs(net * rate / 100 - vat) > max(0.05, abs(vat) * 0.01):
+        chk(False, "VAT", f"{vat:.2f} isn't {rate:g}% of {net:.2f} (mixed rates?)")
+    # read twice: the same supplier and invoice number in another PDF
+    k = _dupkey(d)
+    other = [x for x in (dups or {}).get(k, []) if x != rec.get("id")]
+    if k[1] and other:
+        chk(False, "Duplicate", f"the same invoice number is in {len(other)} other PDF(s) read")
+    chk(None, "Already invoiced", "not checked yet - Sage X3's invoiced quantity on PO lines isn't read yet")
+    res["status"] = "check" if res["reasons"] else "matched"
+    return res
+
+
+def _dups():
+    out = {}
+    for f in (work_dir() / "reads").glob("*.json"):
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        k = _dupkey(r.get("data") or {})
+        if k[1]:
+            out.setdefault(k, []).append(r.get("id"))
+    return out
+
+
+def _dupkey(d):
+    """The same invoice twice = the same supplier (VAT number, else name) and the same invoice number."""
+    return (_vat(d.get("supplier_vat_number")) or _name(d.get("supplier_name")), _norm(d.get("invoice_number")))
+
+
+# ---------------------------------------------------------------- 5. what the screen shows
+def _row(rec, m, env):
+    d = rec.get("data") or {}
+    return dict(id=rec.get("id"), name=rec.get("name"), source=rec.get("source"), rel=rec.get("rel", ""),
+                read_at=rec.get("read_at"), env=env, status=m["status"], reasons=m["reasons"],
+                supplier_name=d.get("supplier_name", ""), x3_supplier=(m.get("supplier") or {}).get("code", ""),
+                invoice_number=d.get("invoice_number", ""), invoice_date=d.get("invoice_date", ""),
+                po_numbers=d.get("po_numbers") or [], pos=m["pos"], currency=d.get("currency", ""),
+                net=d.get("net_total", ""), vat=d.get("vat_total", ""), gross=d.get("gross_total", ""),
+                kind=d.get("document_type", ""), lines=len(d.get("lines") or []))
+
+
+def get_list(env="uat", **_):
+    X = _x3(_env(env))
+    dups, rows = _dups(), []
+    for f in sorted((work_dir() / "reads").glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True):
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        rows.append(_row(rec, match(rec, X, dups), env))
+    n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "check", "no_po", "not_read")}
+    return dict(env=env, label=ENVS[env], rows=rows, counts=n, days=X["days"], register=X["register"])
+
+
+def get_detail(id="", env="uat", **_):
+    sha = re.sub(r"[^0-9a-f]", "", str(id))
+    rec = _load_read(sha)
+    if not rec:
+        raise ReadError("Not read yet.")
+    m = match(rec, _x3(_env(env)), _dups())
+    return dict(env=env, row=_row(rec, m, env), data=rec.get("data"), match=m, claude=rec.get("claude"),
+                error=rec.get("error", ""))
+
+
+def get_pdf(id="", **_):
+    """The PDF itself, for the screen to show beside what was read: ('pdf', bytes)."""
+    sha = re.sub(r"[^0-9a-f]", "", str(id))
+    f = work_dir() / "uploads" / f"{sha}.pdf"
+    if f.exists():
+        return ("pdf", f.read_bytes())
+    rec = _load_read(sha) or {}
+    if rec.get("rel"):
+        p, _r = _safe(rec["rel"])
+        if p.is_file():
+            b = p.read_bytes()
+            if hashlib.sha1(b).hexdigest() == sha:
+                return ("pdf", b)
+            raise ReadError("The PDF in the folder has changed since it was read - read it again.")
+    raise ReadError("The PDF isn't there any more.")
+
+
+def get_csv(env="uat", **_):
+    rows = get_list(env)["rows"]
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["Status", "Supplier (invoice)", "Sage X3 supplier", "Invoice", "Date", "PO numbers (invoice)",
+                "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "File", "Read"])
+    for r in rows:
+        w.writerow([r["status"], r["supplier_name"], r["x3_supplier"], r["invoice_number"], r["invoice_date"],
+                    " ".join(r["po_numbers"]), " ".join(r["pos"]), r["currency"], r["net"], r["vat"], r["gross"],
+                    " | ".join(r["reasons"]), r["rel"] or r["name"], r["read_at"]])
+    return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
+
+
+def get_info(env="uat", **_):
+    X = _x3(_env(env))
+    try:
+        folder_ok = FOLDER.is_dir()
+    except OSError:
+        folder_ok = False
+    try:
+        import anthropic  # noqa: F401
+        pkg = True
+    except ImportError:
+        pkg = False
+    return dict(env=env, label=ENVS[env], folder=FOLDER_USER, folder_ok=folder_ok,
+                claude=bool(os.getenv("ANTHROPIC_API_KEY", "").strip()) and pkg, model=MODEL,
+                claude_why="" if pkg else "the anthropic package isn't installed",
+                days=X["days"], po_lines=sum(len(v) for v in X["po"].values()), pos=len(X["po"]),
+                suppliers=len(X["sup"]), register=X["register"], legacy_pos=len(X["legacy"]),
+                price_tol=PRICE_TOL, read=len(_read_ids()))
+
+
+# ---------------------------------------------------------------- command line (testing on the server)
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("read")
+    r.add_argument("pdf")
+    r.add_argument("--env", default="uat")
+    r.add_argument("--force", action="store_true")
+    m = sub.add_parser("match")
+    m.add_argument("--env", default="uat")
+    a = ap.parse_args(argv)
+    if a.cmd == "read":
+        up = post_upload(Path(a.pdf).read_bytes(), Path(a.pdf).name)
+        out = post_read(json.dumps({"id": up["id"]}).encode(), env=a.env, force="1" if a.force else "")
+        print(json.dumps(get_detail(up["id"], a.env), indent=1, ensure_ascii=False)[:20000])
+        print("\nStatus:", out["status"], "|", "; ".join(out["reasons"]) or "all checks passed")
+    else:
+        L = get_list(a.env)
+        print(json.dumps(L["counts"]), "Sage X3 data:", L["days"])
+        for x in L["rows"]:
+            print(f"{x['status']:9} {x['invoice_number']:>12} {x['supplier_name'][:30]:30} {' '.join(x['pos'])[:30]:30} "
+                  f"{'; '.join(x['reasons'])[:120]}")
+
+
+if __name__ == "__main__":
+    main()

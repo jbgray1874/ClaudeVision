@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SDI Purchase Stock Invoice Match Sage X3</title>
+<!--
+  SDI Purchase Stock Invoice Match Sage X3 (8 Dec 2026, SCRUM-384 / INT-X3-07) - provisional. Replaces Capture + Access's
+  Purchase Invoice Register: supplier invoices (K:\Finance\Purchase Ledger\PL Invoices, or uploaded) read by Claude and
+  matched to Sage X3's purchase orders and receipts. Reads /api/live-orders/pinv/* (x3_invoice_match.py). Nothing is
+  written to Sage X3. The portal key comes after # in the address and is never sent to the server in the address.
+-->
+<style>
+:root{--y:#F5D947;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#9a5b00;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--mb:#e6eef8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:2200px;margin:0 auto;padding:0 16px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.brand{color:var(--y);font-weight:800;letter-spacing:.3px;font-size:13px}h1{margin:2px 0 2px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#cfd1ce;font-size:13px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
+.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.3);border-radius:9px;overflow:hidden}.envsw button{border:0;border-radius:0;background:transparent;color:#fff;font-weight:700}
+.envsw button.on{background:var(--y);color:#1c1c1c}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:#d9dcd8;color:#1c1c1c;font-weight:700;font-size:12px}.envb.uat{background:#7ee2a0}
+.prov{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}
+main{padding:14px 0 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:14px 16px;margin:0 0 14px;min-width:0}
+h2{margin:0 0 6px;font-size:18px}h3{font-size:14px;margin:12px 0 6px}.note{color:var(--muted);margin:2px 0 10px}.muted{color:var(--muted)}.hide{display:none!important}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.si{border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:var(--soft)}.si b{display:block}
+.ok{color:var(--g)}.bad{color:var(--r)}.wa{color:var(--a)}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:var(--soft);cursor:pointer;min-width:120px}
+.tile b{display:block;font-size:22px;line-height:1.1}.tile.on{outline:3px solid var(--y)}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-weight:700;font-size:12px;white-space:nowrap}
+.p-matched{background:var(--gb);color:var(--g)}.p-check{background:var(--ab);color:var(--a)}.p-no_po{background:var(--rb);color:var(--r)}.p-not_read{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.tbl{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--soft);z-index:1;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{background:var(--mb)}
+.crumb a{color:var(--m);cursor:pointer;text-decoration:underline}.dirs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.dirs button{padding:4px 10px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--muted)}.drop.over{border-color:var(--y);background:var(--soft)}
+.msg{padding:9px 12px;border-radius:10px;margin:0 0 10px}.msg.warn{background:var(--ab);color:var(--a)}.msg.err{background:var(--rb);color:var(--r)}.msg.info{background:var(--mb);color:var(--m)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px}
+@media (max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}}
+.pdf{width:100%;height:78vh;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 10px}.kv div:nth-child(odd){color:var(--muted)}
+.chk{display:flex;gap:8px;padding:3px 0}.chk i{font-style:normal;width:18px;flex:none}
+.prog{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0}.prog div{height:100%;background:var(--y);width:0}
+.help li{margin:3px 0}
+@media (max-width:640px){h1{font-size:22px}.kv{grid-template-columns:110px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="w hd">
+  <div><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Purchase Stock Invoice Match Sage X3</h1>
+    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb"></span><span class="prov" title="Provisional: reads and matches only - nothing is written to Sage X3">PROVISIONAL · read-only</span></div></div>
+  <div class="bar">
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to match against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <button id="helpbtn" class="ghost">📖 How it works</button>
+    <button id="reload" class="ghost" title="Read the latest Sage X3 data and results again">⟳ Refresh</button>
+  </div>
+</div></header>
+<main class="w">
+  <div id="msgs"></div>
+  <section class="card hide help" id="help"><h2>📖 How it works</h2>
+    <ol>
+      <li><b>Pick the invoices</b>: browse the PL Invoices folder (K:\Finance\Purchase Ledger\PL Invoices - read in place, never changed) and tick PDFs, or drop PDFs onto the upload box.</li>
+      <li><b>Read</b>: Claude reads each PDF - supplier, VAT number, invoice number and date, PO numbers, delivery notes, currency, net, VAT, gross and every line - whatever the supplier's layout, scans too. Each PDF is read once and kept on the server; <b>Read again</b> reads it afresh.</li>
+      <li><b>Match</b> against Sage X3 (the environment chosen at the top - SDI Mig or We are SDI, never mixed): the PO numbers on the invoice, Sage X3's own (POH-…) or the old Access number (5xxxxxx, through the legacy-number register); each line to its PO line by part code, unit price and description; the quantity against what's been <b>received</b>; the supplier (the PO's, against the invoice's VAT number or name); the totals; the same invoice read twice.</li>
+      <li><b>Results</b>: <span class="pill p-matched">Matched</span> every check passed (Capture would process it); <span class="pill p-check">Check</span> read and found the PO, but something differs - each reason is listed; <span class="pill p-no_po">No PO</span> no Sage X3 purchase order found; <span class="pill p-not_read">Not read</span> not an invoice, or couldn't be read. Click an invoice to see the PDF beside what was read and every check.</li>
+      <li><b>Not yet</b> (provisional): nothing is posted to Sage X3; credit notes and invoices without a PO are listed for a look; "already invoiced" isn't checked until Sage X3's invoiced quantity is read. Price tolerance: <span id="tol"></span> per unit (Finance to confirm).</li>
+    </ol></section>
+
+  <section class="card"><h2>Ready?</h2><div class="st" id="status"><div class="si muted">Reading…</div></div></section>
+
+  <section class="card" id="pick"><h2>1 · Pick invoices</h2>
+    <p class="note">From the PL Invoices folder, or upload PDFs. Each PDF is read by Claude once (about 10-60 seconds) and kept; the match to Sage X3 is worked out again every time you look, so it follows Sage X3 as receipts are booked.</p>
+    <h3>📁 <span class="crumb" id="crumb"></span></h3>
+    <div id="fmsg"></div>
+    <div class="dirs" id="dirs"></div>
+    <div class="tools"><button id="newest">Tick the newest 10 not read</button><button id="unread">Tick all not read</button><button id="none">Untick all</button>
+      <button id="readsel" class="y" disabled>Read ticked (0)</button><span class="muted" id="fcnt"></span></div>
+    <div class="tbl" style="max-height:38vh"><table><thead><tr><th style="width:30px"></th><th>PDF</th><th>Saved</th><th class="n">Size</th><th>Read?</th></tr></thead><tbody id="files"><tr><td colspan="5" class="muted">Reading the folder…</td></tr></tbody></table></div>
+    <h3>⬆ Upload</h3>
+    <div class="drop" id="drop">Drop invoice PDFs here, or <label style="color:var(--m);text-decoration:underline;cursor:pointer">choose files<input type="file" id="file" accept="application/pdf,.pdf" multiple class="hide"></label> - they're read as soon as they're uploaded.</div>
+    <div id="progw" class="hide"><div class="prog"><div id="prog"></div></div><span id="progt" class="muted"></span></div>
+  </section>
+
+  <section class="card" id="results"><h2>2 · Matched against Sage X3 · <span id="envl"></span></h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="tools"><input id="q" placeholder="Search supplier, invoice, PO, reason…" style="min-width:280px" aria-label="Search"><button id="csv">⬇ Excel (CSV)</button><span class="muted" id="rcnt"></span></div>
+    <div class="tbl"><table><thead><tr><th>Status</th><th>Invoice</th><th>Date</th><th>Supplier (as printed)</th><th>Sage X3 supplier</th><th>PO on invoice</th><th>Sage X3 PO</th><th class="n">Net</th><th class="n">VAT</th><th class="n">Gross</th><th>Cur</th><th>Why</th><th>PDF</th></tr></thead><tbody id="rows"><tr><td colspan="13" class="muted">Nothing read yet.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="card hide" id="detail"><h2 id="dtitle">Invoice</h2>
+    <div class="tools"><button id="again">↻ Read again</button><button id="dclose">✕ Close</button><span class="muted" id="dmeta"></span></div>
+    <div class="split"><div><iframe class="pdf" id="pdf" title="The invoice PDF"></iframe></div>
+      <div id="dright"></div></div>
+  </section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'},ST={matched:'Matched',check:'Check',no_po:'No PO',not_read:'Not read'};
+let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search),m=location.hash.match(/key=([^&]+)/);
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;
+  if(m)sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));if(m||HENV)history.replaceState(null,'',location.pathname);
+  sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+const HD=(x={})=>Object.assign(sdiKey?{'X-SDI-Key':sdiKey}:{},x);
+const U=p=>'/api/live-orders/pinv/'+p+(p.includes('?')?'&':'?')+'env='+ENV;
+const ans=r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw new Error(j.detail||('error '+r.status));return j});
+const get=p=>fetch(U(p),{headers:HD(),cache:'no-store'}).then(ans);
+const post=(p,body,type)=>fetch(U(p),{method:'POST',headers:HD({'Content-Type':type||'application/json'}),body}).then(ans);
+const money=v=>{const n=parseFloat(String(v??'').replace(/,/g,''));return isNaN(n)?esc(v):n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})};
+const ukd=d=>/^\d{4}-\d\d-\d\d/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):esc(d||'');
+let GEN=0,ROWS=[],FILTER='',FPATH='',FILES=[],CUR='',BUSY=false;
+
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));$('#envb').textContent=ENVS[ENV];$('#envb').className='envb'+(ENV==='uat'?' uat':'');$('#envl').textContent=ENVS[ENV]}
+function load(){showEnv();const gen=++GEN;$('#msgs').innerHTML='';
+  get('info').then(i=>{if(gen!==GEN)return;status(i)}).catch(e=>{$('#status').innerHTML=`<div class="si bad"><b>✗ The screen's server part didn't answer</b>${esc(e.message)}</div>`});
+  list();if(!FILES.length)folder(FPATH)}
+function status(i){$('#tol').textContent=i.price_tol;
+  const d=i.days||{},it=(ok,t,x)=>`<div class="si"><b class="${ok?'ok':'bad'}">${ok?'✓':'✗'} ${t}</b><span class="muted">${x}</span></div>`;
+  $('#asat').textContent=d.po_lines?`Sage X3 PO lines of ${ukd(d.po_lines)} · ${i.pos.toLocaleString('en-GB')} POs · ${i.read} invoice(s) read`:'No Sage X3 PO lines yet for this environment';
+  $('#status').innerHTML=it(i.claude,'Claude reads the PDFs',i.claude?esc(i.model):'Not switched on: '+esc(i.claude_why||'no ANTHROPIC_API_KEY in the portal\'s .env')+' - tell James.')
+   +it(i.folder_ok,'PL Invoices folder',i.folder_ok?esc(i.folder):`The server can't open ${esc(i.folder)} - upload PDFs instead, or ask IT for read access.`)
+   +it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers${d.suppliers?'':' - suppliers not pulled yet'}`:'Not pulled yet - Regenerate on Live Orders.')
+   +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
+
+// ---------------------------------------------------------------- the PL Invoices folder
+function folder(path){FPATH=path||'';get('folder?path='+encodeURIComponent(FPATH)).then(f=>{
+  const parts=f.path?f.path.split('/'):[];$('#crumb').innerHTML=`<a data-p="">${esc(f.base)}</a>`+parts.map((p,i)=>` \\ <a data-p="${esc(parts.slice(0,i+1).join('/'))}">${esc(p)}</a>`).join('');
+  $('#fmsg').innerHTML=f.ok?'':`<div class="msg warn">${esc(f.why)}</div>`;
+  $('#dirs').innerHTML=(f.dirs||[]).map(d=>`<button data-d="${esc((f.path?f.path+'/':'')+d.name)}">📁 ${esc(d.name)}</button>`).join('');
+  FILES=f.files||[];files()}).catch(e=>{$('#fmsg').innerHTML=`<div class="msg err">${esc(e.message)}</div>`})}
+function files(){const t=FILES.map((x,k)=>`<tr><td><input type="checkbox" data-k="${k}" ${x.tick?'checked':''} aria-label="Tick ${esc(x.name)}"></td><td>${esc(x.name)}</td><td>${esc(x.when)}</td><td class="n">${(x.size/1024).toFixed(0)} KB</td><td>${x.id?`<a href="#" data-open="${x.id}">✓ read - open</a>`:'<span class="muted">not read</span>'}</td></tr>`).join('');
+  $('#files').innerHTML=t||`<tr><td colspan="5" class="muted">No PDFs in this folder${$('#dirs').innerHTML?' - open a sub-folder above':''}.</td></tr>`;
+  const n=FILES.filter(x=>x.tick).length;$('#readsel').textContent=`Read ticked (${n})`;$('#readsel').disabled=!n||BUSY;$('#fcnt').textContent=FILES.length?`${FILES.length} PDF(s), ${FILES.filter(x=>x.id).length} read`:''}
+$('#crumb').onclick=e=>{const a=e.target.closest('[data-p]');if(a)folder(a.dataset.p)};
+$('#dirs').onclick=e=>{const b=e.target.closest('[data-d]');if(b)folder(b.dataset.d)};
+$('#files').onchange=e=>{const c=e.target.closest('[data-k]');if(c){FILES[+c.dataset.k].tick=c.checked;files()}};
+$('#files').onclick=e=>{const a=e.target.closest('[data-open]');if(a){e.preventDefault();detail(a.dataset.open)}};
+$('#newest').onclick=()=>{let n=0;FILES.forEach(x=>{if(!x.id&&n<10){x.tick=true;n++}});files()};
+$('#unread').onclick=()=>{FILES.forEach(x=>{if(!x.id)x.tick=true});files()};
+$('#none').onclick=()=>{FILES.forEach(x=>x.tick=false);files()};
+$('#readsel').onclick=()=>run(FILES.filter(x=>x.tick).map(x=>({label:x.name,src:{rel:x.rel},f:x})));
+
+// ---------------------------------------------------------------- uploads
+const drop=$('#drop');['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>upload([...e.dataTransfer.files]));$('#file').onchange=e=>{upload([...e.target.files]);e.target.value=''};
+function upload(fs){fs=fs.filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');if(!fs.length)return;
+  run(fs.map(f=>({label:f.name,file:f})))}
+
+// ---------------------------------------------------------------- reading: two at a time, results as they come
+function run(jobs){if(BUSY||!jobs.length)return;BUSY=true;let done=0,i=0,bad=0;const total=jobs.length;$('#progw').classList.remove('hide');files();
+  const tick=t=>{$('#prog').style.width=(100*done/total)+'%';$('#progt').textContent=t||`Read ${done} of ${total}${bad?` · ${bad} couldn't be read`:''}…`};tick();
+  const one=()=>{if(i>=jobs.length)return Promise.resolve();const j=jobs[i++];
+    const src=j.file?j.file.arrayBuffer().then(b=>post('upload?name='+encodeURIComponent(j.label),b,'application/pdf')).then(u=>({id:u.id})):Promise.resolve(j.src);
+    return src.then(s=>post('read',JSON.stringify(s))).then(r=>{put(r);if(j.f){j.f.id=r.id;j.f.tick=false}if(r.status==='not_read')bad++})
+      .catch(e=>{bad++;$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err"><b>${esc(j.label)}:</b> ${esc(e.message)}</div>`)})
+      .then(()=>{done++;tick();files();return one()})};
+  Promise.all([one(),one()]).then(()=>{BUSY=false;tick(`Done: ${total} read${bad?`, ${bad} couldn't be`:''}.`);files();list()})}
+function put(r){if(r.env&&r.env!==ENV)return;const k=ROWS.findIndex(x=>x.id===r.id);if(k>=0)ROWS[k]=r;else ROWS.unshift(r);rows()}
+
+// ---------------------------------------------------------------- results
+function list(){const gen=GEN,env=ENV;get('list').then(L=>{if(gen!==GEN||L.env!==env)return;ROWS=L.rows;rows()}).catch(e=>{$('#rows').innerHTML=`<tr><td colspan="13" class="bad">${esc(e.message)}</td></tr>`})}
+function rows(){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
+  $('#tiles').innerHTML=`<div class="tile ${FILTER?'':'on'}" data-f=""><b>${ROWS.length}</b>All read</div>`+Object.keys(ST).map(s=>`<div class="tile ${FILTER===s?'on':''}" data-f="${s}"><b>${c[s]||0}</b><span class="pill p-${s}">${ST[s]}</span></div>`).join('');
+  const q=$('#q').value.trim().toLowerCase(),v=ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+  $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
+    <td>${esc(r.invoice_number)}</td><td>${ukd(r.invoice_date)}</td><td>${esc(r.supplier_name)}</td><td>${esc(r.x3_supplier)}</td><td>${esc((r.po_numbers||[]).join(', '))}</td><td>${esc((r.pos||[]).join(', '))}</td>
+    <td class="n">${money(r.net)}</td><td class="n">${money(r.vat)}</td><td class="n">${money(r.gross)}</td><td>${esc(r.currency)}</td>
+    <td>${r.reasons.length?esc(r.reasons[0])+(r.reasons.length>1?` <span class="muted">+${r.reasons.length-1} more</span>`:''):'<span class="ok">✓ all checks passed</span>'}</td><td class="muted">${esc(r.rel||r.name)}</td></tr>`).join('')
+    ||`<tr><td colspan="13" class="muted">${ROWS.length?'Nothing matches.':'Nothing read yet - pick invoices above.'}</td></tr>`;
+  $('#rcnt').textContent=`${v.length} of ${ROWS.length}`}
+$('#tiles').onclick=e=>{const t=e.target.closest('[data-f]');if(t){FILTER=t.dataset.f;rows()}};$('#q').oninput=rows;
+$('#rows').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(tr)detail(tr.dataset.id)};
+$('#csv').onclick=()=>fetch(U('csv'),{headers:HD()}).then(r=>{if(!r.ok)throw new Error('error '+r.status);const n=(r.headers.get('Content-Disposition')||'').match(/filename="([^"]+)"/);return r.blob().then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n?n[1]:'invoice_match.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)})}).catch(e=>alert(e.message));
+
+// ---------------------------------------------------------------- one invoice: the PDF beside what was read and every check
+let PDFURL='';
+function detail(id){CUR=id;rows();const gen=GEN,env=ENV;$('#detail').classList.remove('hide');$('#dright').innerHTML='<p class="muted">Reading…</p>';
+  get('detail?id='+id).then(D=>{if(gen!==GEN||env!==ENV||CUR!==id)return;show(D)}).catch(e=>{$('#dright').innerHTML=`<div class="msg err">${esc(e.message)}</div>`});
+  fetch(U('pdf?id='+id),{headers:HD()}).then(r=>{if(!r.ok)return r.json().then(j=>{throw new Error(j.detail||r.status)});return r.blob()}).then(b=>{if(CUR!==id)return;if(PDFURL)URL.revokeObjectURL(PDFURL);PDFURL=URL.createObjectURL(b);$('#pdf').src=PDFURL})
+    .catch(e=>{$('#pdf').srcdoc=`<p style="font:14px Segoe UI,Arial;padding:16px">${esc(e.message)}</p>`});
+  $('#detail').scrollIntoView({behavior:'smooth'})}
+function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
+  $('#dtitle').innerHTML=`<span class="pill p-${r.status}">${ST[r.status]}</span> ${esc(d.supplier_name||r.name)} · ${esc(d.invoice_number||'')}`;
+  $('#dmeta').textContent=`${r.rel||r.name} · read ${String(r.read_at||'').replace('T',' ')}${c.model?` by ${c.model} in ${c.seconds}s`:''}`;
+  const ic=ok=>ok===true?'<i class="ok">✓</i>':ok===false?'<i class="bad">✗</i>':'<i class="muted">•</i>';
+  const kv=[['Supplier (printed)',d.supplier_name],['VAT number',d.supplier_vat_number],['Sage X3 supplier',m.supplier?`${m.supplier.code} ${m.supplier.name} (from ${m.supplier.how})`:''],['Document',(d.document_type||'').replace('_',' ')],
+    ['Invoice number',d.invoice_number],['Invoice date',ukd(d.invoice_date)],['Due date',ukd(d.due_date)],['PO on invoice',(d.po_numbers||[]).join(', ')],['Sage X3 PO',(m.pos||[]).join(', ')],
+    ['Delivery notes',(d.delivery_note_numbers||[]).join(', ')],['Currency',d.currency],['Net',money(d.net_total)],['VAT',money(d.vat_total)+(d.vat_rate?` (${esc(d.vat_rate)}%)`:'')],['Gross',money(d.gross_total)]];
+  let h=D.error?`<div class="msg err">${esc(D.error)}</div>`:'';
+  h+=`<div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${String(v??'').startsWith('<')?v:esc(v)}</div>`).join('')}</div>`;
+  if(m.notes&&m.notes.length)h+=`<div class="msg info" style="margin-top:10px">${m.notes.map(esc).join('<br>')}</div>`;
+  if((m.reasons||[]).length)h+=`<div class="msg ${m.status==='check'?'warn':'err'}" style="margin-top:10px"><b>Why it needs a look:</b><br>${m.reasons.map(esc).join('<br>')}</div>`;
+  else if(m.status==='matched')h+=`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched:</b> every line found on the PO at the PO's price, no more than received, and the totals add up.</div>`;
+  h+=`<h3>Checks</h3>`+(m.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('');
+  h+=`<h3>Lines - the invoice against Sage X3</h3><div class="tbl" style="max-height:none"><table><thead><tr><th>Invoice line</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Net</th><th>Sage X3 PO line</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">PO price</th><th>Checks</th></tr></thead><tbody>`
+   +(m.lines||[]).map(L=>{const a=L.inv||{},b=L.po;return `<tr><td>${esc([a.our_part_code,a.supplier_code].filter(Boolean).join(' / '))}${a.our_part_code||a.supplier_code?'<br>':''}<span class="muted">${esc(a.description)}</span></td>
+     <td class="n">${esc(a.quantity)}</td><td class="n">${esc(a.unit_price)}</td><td class="n">${money(a.net_amount)}</td>
+     <td>${b?`${esc(b.po)} / ${esc(b.line)}<br><b>${esc(b.part)}</b> <span class="muted">${esc(b.desc)}</span>`:'<span class="muted">-</span>'}</td>
+     <td class="n">${b?b.ordered:''}</td><td class="n">${b?b.received:''}</td><td class="n">${b?b.price:''}</td>
+     <td>${(L.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('')}</td></tr>`}).join('')
+   +`</tbody></table></div>`;
+  if(d.notes)h+=`<p class="muted"><b>Read note:</b> ${esc(d.notes)}</p>`;
+  $('#dright').innerHTML=h}
+$('#dclose').onclick=()=>{CUR='';$('#detail').classList.add('hide');rows()};
+$('#again').onclick=()=>{if(!CUR)return;const id=CUR;$('#again').disabled=true;$('#dright').innerHTML='<p class="muted">Claude is reading it again…</p>';
+  post('read?force=1',JSON.stringify({id})).catch(()=>{const f=ROWS.find(x=>x.id===id);return f&&f.rel?post('read?force=1',JSON.stringify({rel:f.rel})):Promise.reject(new Error('Upload it again to read it again.'))})
+    .then(r=>{put(r);detail(id)}).catch(e=>{$('#dright').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}).then(()=>{$('#again').disabled=false})};
+
+$$('#envsw button').forEach(b=>b.onclick=()=>{if(b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(e){};CUR='';$('#detail').classList.add('hide');load()});
+$('#reload').onclick=load;$('#helpbtn').onclick=()=>$('#help').classList.toggle('hide');
+load();
+</script>
+</body>
+</html>

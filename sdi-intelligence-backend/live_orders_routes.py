@@ -40,6 +40,9 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
                                             PO lines, SO lines, product groups from the same X3 pull; live = how
                                             current the copy is (the real-time cache, 8 Dec)
     GET  /api/live-orders/x3/live           ?env=&sets=products,stock - the same 'how current' answer for any screen
+    GET  /api/live-orders/pinv/page         SDI Purchase Stock Invoice Match Sage X3 (8 Dec, SCRUM-384): its page
+    GET  /api/live-orders/pinv/<what>       info | folder | list | detail | pdf | csv  (x3_invoice_match.py GETS)
+    POST /api/live-orders/pinv/<what>       upload (a PDF) | read (one invoice: Claude reads it, matched to Sage X3)
     GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
     GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
@@ -70,8 +73,9 @@ import sys
 import threading
 from pathlib import Path
 
-from fastapi import APIRouter, Body, Header, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import APIRouter, Body, Header, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 import config
 
@@ -916,6 +920,71 @@ def search_page():
     if not SEARCH_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Search page not found: {SEARCH_PAGE} (set SEARCH_PAGE)")
     return FileResponse(SEARCH_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+# 8 Dec (SCRUM-384, INT-X3-07; James: "we need to build the provisional screen SDI PurchaseStockInvoiceMatchSageX3 .
+# we need to start testing ASAP"): supplier invoices read by Claude (from K:\Finance\Purchase Ledger\PL Invoices, or
+# uploaded) and matched to Sage X3's POs and receipts - x3_invoice_match.py. Read-only to Sage X3. The module says which
+# requests it answers (GETS / POSTS), so a new one needs no change here; it's loaded again when its file changes.
+PINV_PAGE = Path(os.getenv("PINV_PAGE", str(HOME / "x3_invoice_match_page.html")))
+_pinv = {}
+
+
+def _pinv_mod():
+    import importlib.util
+    f = HOME / "x3_invoice_match.py"
+    if not f.exists():
+        raise HTTPException(status_code=503, detail=f"x3_invoice_match.py not found in {HOME} - pull and robocopy")
+    m = f.stat().st_mtime
+    if _pinv.get("m") != m:
+        spec = importlib.util.spec_from_file_location("x3_invoice_match", f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _pinv.update(m=m, mod=mod)
+    return _pinv["mod"]
+
+
+def _pinv_answer(out):
+    if isinstance(out, tuple) and out and out[0] == "pdf":
+        return Response(out[1], media_type="application/pdf", headers={"Cache-Control": "no-store"})
+    if isinstance(out, tuple) and out and out[0] == "csv":
+        return Response(out[1], media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{out[2]}"'})
+    return out
+
+
+@router.get("/pinv/page", response_class=HTMLResponse)
+def pinv_page():
+    if not PINV_PAGE.exists():
+        raise HTTPException(status_code=404, detail=f"Page not found: {PINV_PAGE} (set PINV_PAGE)")
+    return FileResponse(PINV_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/pinv/{what}")
+def pinv_get(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _pinv_mod()
+    if what not in getattr(mod, "GETS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env", "path", "id")}
+    try:
+        return _pinv_answer(getattr(mod, "get_" + what)(**q))
+    except mod.ReadError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/pinv/{what}")
+async def pinv_post(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _pinv_mod()
+    if what not in getattr(mod, "POSTS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    body = await request.body()
+    q = {k: v for k, v in request.query_params.items() if k in ("env", "name", "force")}
+    try:        # a read takes Claude 10-60 seconds: in a worker thread, so the rest of the portal carries on
+        return await run_in_threadpool(getattr(mod, "post_" + what), body=body, **q)
+    except mod.ReadError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/topscroll.js")
