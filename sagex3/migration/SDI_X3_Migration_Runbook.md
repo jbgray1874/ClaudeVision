@@ -9711,7 +9711,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Product groups report, SCRUM-382) - by an Acuity product update or by hand; check the 70 names that may be cut; check
     We are SDI's count (this list is SDI Mig's); the regenerate rule to match (a Description 1 that's a group label takes
     Description 3), so the go-live load doesn't bring it back.
-- **18:20 – Purchase invoice screen pushed to main-2026 (James: "Yes, push the purchase invoice screen to main-2026").**
+- **18:12 – Purchase invoice screen pushed to main-2026 (James: "Yes, push the purchase invoice screen to main-2026").**
   main-2026 `209c4252` on `4092668e` (unchanged since prepared): `live_orders_routes.py` (the /pinv routes; the real-time
   cache code, off unless X3_LIVE=1), `sdi-intelligence-portal.html` (menu item "SDI Purchase Stock Invoice Match Sage
   X3", `#pinvmatch`), `system_architecture.html` (How SDI Purchase Stock Invoice Match works; the real-time cache).
