@@ -212,7 +212,7 @@ def main(details, out):
         "ALTER TABLE migration.XREF_SAGE_BPS ALTER COLUMN SAGE_NAME nvarchar(100) COLLATE DATABASE_DEFAULT NULL;",
         "ALTER TABLE migration.XREF_SAGE_BPS ALTER COLUMN MATCHED_BY varchar(20) COLLATE DATABASE_DEFAULT NULL;",
         "GO",
-           "DELETE FROM migration.XREF_SAGE_BPS WHERE MATCHED_BY = 'new account';",
+           "-- (no DELETE - 8 Dec: it removed the 18 Nov accounts before the 2 Dec extract; insert-only)",
            "INSERT INTO migration.XREF_SAGE_BPS (ACCESS_CODE, SAGE_CODE, ACCESS_NAME, SAGE_NAME, MATCHED_BY)",
            "SELECT p.ACCESS_CODE, p.SAGE_CODE, LTRIM(RTRIM(a.SUNAME)), LTRIM(RTRIM(a.SUNAME)), 'new account'",
            "FROM (VALUES"]

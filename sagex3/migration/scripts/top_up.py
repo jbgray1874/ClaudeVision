@@ -278,7 +278,16 @@ def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of, bu
                     dest.append(";".join([p] + f[1:]))
     comps = {ln.split(";")[8] for ln in m_bom if len(ln.split(";")) > 8}
     for c in sorted(comps - set(mig) - set(need)):
-        gaps.append((c, "a BOM component in neither SDI Mig nor this set - that BOM line will fail"))
+        # 8 Dec (rule 1f): a component the build holds but the target doesn't is loaded first too (20 bought-in
+        # materials on 7 Dec), so its BOM line loads; only one the build doesn't hold either is a gap
+        if c in itm:
+            m_itm.append(itm[c])
+            if c in itc:
+                m_itc.append(itc[c])
+            else:
+                gaps.append((c, "BOM component loaded first, but no cost line in the build - loads with no standard cost"))
+        else:
+            gaps.append((c, "a BOM component in neither SDI Mig, this set nor the build - that BOM line will fail"))
     for name, rows_ in (("1_ZSDIITM_products_topup.txt", m_itm), ("2_YITC_costs_topup.txt", m_itc),
                         ("3_YA00408BOM_boms_topup.txt", m_bom), ("4_ZSDIROU2_routes_topup.txt", m_rou)):
         if build_out:
@@ -331,6 +340,12 @@ def consolidated(a, run, build, out, mig, itm, itc, bom, rou, s_map):
                                                    run / "out", as_at_of(run))
     for f in (out / "1_master_data").iterdir():           # not a top-up here: the products to load first
         f.rename(f.with_name(f.name.replace("_topup", "_load_first")))
+    # 8 Dec: the accounts the files name that the target doesn't hold load before everything (build_accounts_load_first)
+    for n_, stem_ in (("0a_", "YA004BPC_customers_load_first"), ("0b_", "YA004BPCDL_delivery_addresses_load_first"),
+                      ("0c_", "YA004BPS_suppliers_load_first")):
+        for ext in (".txt", ".xlsx"):
+            if (run / "out" / (stem_ + ext)).exists():
+                shutil.copy(run / "out" / (stem_ + ext), out / "1_master_data" / (n_ + stem_ + ext))
     with open(out / "1_master_data" / "PHANT_to_S_codes.csv", "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(["PHANT part (kept)", "S code (FGML, new)", "Why it has one"])
@@ -373,6 +388,40 @@ def gate(out, run, a):
         raise SystemExit("The set FAILED the rules gate (RULES_CHECK.md in it): fix the build and run again. No zip.")
 
 
+def cut_off(run):
+    """The run's extract time, as the files state it (8 Dec: never a date typed in here)."""
+    a = as_at_of(run)
+    if not a:
+        return "", "undated"
+    import datetime as _dt
+    d = _dt.datetime.strptime(a, "%Y-%m-%d %H:%M")
+    return f"{d.day} {d:%b %Y %H:%M}", f"{d.day}{d:%b%H%M}"
+
+
+def extract_and_set_counts(run, out):
+    """8 Dec: the hand-over workbook compares the EXTRACT's own counts with the SET's load files (before, 'in the
+    extract' was worked out from the built files, so it could never show a row missing)."""
+    from common import read_grids
+    g, _ = read_grids(Path(run) / "extract" / "extract_transactions.txt")
+    rows = []
+    for grid, stem, label in (("POH", "YA004POH", "Purchase order lines"), ("SOH", "YA004SOHPJ", "Sales order lines"),
+                              ("WOR", "YA004MFG", "Works orders"), ("SMR", "YA004SMR", "Opening stock lots"),
+                              ("BICX", "YA004BICY", "Customer open items"), ("BISX", "YA004BISY", "Supplier open items")):
+        f = next(Path(out).rglob(f"*{stem}_*.txt"), None)
+        n_set = len(lines(f)) if f else 0
+        x = next(Path(out).rglob(f"*{stem}_*.xlsx"), None)
+        flagged = 0
+        if x:
+            b = load_workbook(x, read_only=True)
+            if "Issues to fix" in b.sheetnames:
+                flagged = sum(1 for r in b["Issues to fix"].iter_rows(min_row=2, values_only=True) if r and r[1])
+        rows.append([label, len(g.get(grid, [])), n_set, flagged,
+                     "yes" if n_set == len(g.get(grid, [])) else "NO - rows missing"])
+    checks = [(r[0].strip(), r[1].strip()) for r in g.get("CHECK", []) if len(r) > 1
+              and ("no Sage account" in r[0] or "not in the extract" in r[0] or "dropped" in r[0])]
+    return rows, checks
+
+
 def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
     wb = Workbook()
     s = wb.active
@@ -402,15 +451,33 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
         n = len(lines(next(sent.glob(f"{stem}_*.txt"))))
         s.append([label, n, n, 0, "yes"] if cons else [label, n, n, 0, 0, "yes - none held back"])
     if cons:
-        for c, v in enumerate(["Area", "In the extract", "In this set", "Exceptions", "Adds up?", None], 1):
-            s.cell(4, c).value = v
+        cut, _ = cut_off(run)
+        cmp_rows, checks = extract_and_set_counts(run, out)
+        s.delete_rows(4, s.max_row)
+        s["A1"].value = f"Everything from the {cut} extract, accounted for"
         s.cell(2, 1).value = ("ONE COMPLETE SET, for a reload after SDI Mig's transactions are reset (otherwise "
-                              "everything doubles). Every row of the Access extract is in this set or on the Exceptions "
-                              "sheet with its reason and owner. Each sales and purchase order's lines are grouped by its "
-                              "Access order number and start at line 1000. Nothing is dropped silently.")
-    s.append([])
-    s.append(["Dropped at the extract, before any file (the account has no Sage code yet): sales order lines 66, "
-              "purchase order lines 8, customer items 9, supplier items 34 - on the 'Issues to fix' sheet."])
+                              "everything doubles). Every row of the Access extract is IN this set (runbook 1f: nothing "
+                              "held back); a row with a problem is highlighted in its file and listed on 'Issues to fix' "
+                              "with who fixes it. Each sales and purchase order's lines are grouped by its Access order "
+                              "number and start at line 1000.")
+        s.append(["Area", "In the extract", "In this set", "Of them flagged ('Issues to fix')", "Adds up?"])
+        for c in s[4]:
+            c.font, c.fill = HF, FILL
+        for r in cmp_rows:
+            s.append(r)
+        s.append([])
+        bad = [(k, v) for k, v in checks if v not in ("0", "")]
+        s.append(["Left out at the extract: " + ("; ".join(f"{k} {v}" for k, v in bad) if bad else
+                  "none - every 'no Sage account' and 'not in the extract' count is 0")])
+        acc = [(n, len(lines(f))) for n in ("YA004BPC_customers", "YA004BPS_suppliers")
+               for f in (out / "1_master_data").glob(f"*{n}_load_first.txt")]
+        if acc:
+            s.append(["Accounts loaded first (not in SDI Mig yet): " + ", ".join(f"{n.split('_')[1]} {k}" for n, k in acc)
+                      + " rows - files 0a-0c"])
+    else:
+        s.append([])
+        s.append(["Dropped at the extract, before any file (the account has no Sage code yet): sales order lines 66, "
+                  "purchase order lines 8, customer items 9, supplier items 34 - on the 'Issues to fix' sheet."])
     for i, w in enumerate([34, 16, 14, 12, 12, 22], 1):
         s.column_dimensions[get_column_letter(i)].width = w
 
@@ -441,6 +508,15 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
         for row in (
             [0, "-", "RESET SDI Mig's transactions first (the 3 Dec load) - this set holds everything again, so without "
                 "a reset it all doubles", "", "Ethan", "-"],
+            ["0a", "0a_YA004BPC_customers_load_first.txt", "customers the files name that SDI Mig doesn't hold (coded 18 Nov / "
+                "7 Dec), with their addresses", sum(1 for _ in (out / "1_master_data").glob("0a_*.txt")) and
+                len(lines(next((out / "1_master_data").glob("0a_*.txt")))), "Ethan", "0"],
+            ["0b", "0b_YA004BPCDL_delivery_addresses_load_first.txt", "their delivery addresses",
+                sum(1 for _ in (out / "1_master_data").glob("0b_*.txt")) and
+                len(lines(next((out / "1_master_data").glob("0b_*.txt")))), "Ethan", "0a"],
+            ["0c", "0c_YA004BPS_suppliers_load_first.txt", "suppliers the files name that SDI Mig doesn't hold",
+                sum(1 for _ in (out / "1_master_data").glob("0c_*.txt")) and
+                len(lines(next((out / "1_master_data").glob("0c_*.txt")))), "Ethan", "0"],
             [1, "1_ZSDIITM_products_load_first.txt", f"products SDI Mig doesn't hold: {rep['s_codes']} S codes of PHANT parts "
                 f"({rep['s_new']} new, for open works orders) and the other products the files name; "
                 + ", ".join(f"{k} {v}" for k, v in rep["cats"].items()), rep["products"], "SDI (Marc, 7 Dec) / Ethan", "0"],
@@ -448,9 +524,10 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
             [3, "3_YA00408BOM_boms_load_first.txt", f"BOMs for the products here with open works orders ({rep['bom_parents']} parts)",
                 rep["bom_lines"], "as 1", "1"],
             [4, "4_ZSDIROU2_routes_load_first.txt", f"routes for the same ({rep['route_parents']} parts)", rep["route_lines"], "as 1", "1"],
-            [5, "5_YA004SMR_guide_MAPPED_clean_run.txt", "opening stock, every lot, dated 01/12/2026, PHANT lots on their S codes. "
-                "LOAD ONCE: the same stock file was sent on its own on 7 Dec - if it's already loaded and the reset leaves "
-                "stock in place, skip this file or the stock doubles", rep["stock_lots"], "Ethan",
+            [5, "5_YA004SMR_guide_MAPPED_clean_run.txt", "opening stock, every lot, PHANT lots on their S codes. LOAD "
+                "ONCE, and THIS file only: it replaces the stock zip sent on its own on 7 Dec (from the 2 Dec extract) - "
+                "if that was loaded and the reset leaves stock in place, remove it first or the stock doubles",
+                rep["stock_lots"], "Ethan",
                 "1-2; FGSL stock-managed + FIF (done in SDI Mig, Jim 7 Dec)"],
             [6, "6_YA004POH_guide_MAPPED_clean_run.txt", f"purchase order lines, {t['YA004POH'][2]} orders",
                 t["YA004POH"][0], "Ethan", "1"],
@@ -501,16 +578,21 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
     for stem, why, r in exceptions:
         o_, what = next((w, t) for k, w, t in owner if k in why)
         e.append([stem, why, o_, what, " | ".join("" if v is None else str(v) for v in r)])
-    for line in (("extract", "SO 66 lines, PO 8 lines, customer items 9, supplier items 34: the account had no Sage code "
-                  "at the cut-off - the 2 Dec extract ran after an older add_new_accounts_to_xref.sql removed the 18 Nov "
-                  "accounts (fixed 3 Dec), plus accounts opened since 18 Nov",
-                  "Finance / James", "Re-run the account scripts (1, 1b), code any new account, then a complete new extract "
-                  "and build (rule 1b: never a top-up). The new extract lists them one by one (DROPPED grid)"),
-                 ("MFG", "552 works orders tied to an Access sales order: the works order template has no sales "
+    # 8 Dec: these come from this run, never typed in (they were the 2 Dec figures)
+    mfg = next((Path(run) / "out").glob("YA004MFG_*.xlsx"), None)
+    ref = ([r for r in load_workbook(mfg, read_only=True)["Access reference"].iter_rows(min_row=2, values_only=True) if r and r[0]]
+           if mfg and "Access reference" in load_workbook(mfg, read_only=True).sheetnames else [])
+    tied = sum(1 for r in ref if len(r) > 3 and r[3] not in (None, "", "NULL"))
+    booked = [float(r[10] or 0) for r in ref if len(r) > 10 and isinstance(r[10], (int, float)) and r[10] > 0]
+    _, checks = extract_and_set_counts(run, out) if cons else (None, [])
+    left = [(k, v) for k, v in checks if v not in ("0", "")]
+    for line in ([("extract", "; ".join(f"{k} {v}" for k, v in left), "Finance / James",
+                   "Code the accounts (add_open_accounts_to_xref.sql) and re-extract")] if left else []) + [
+                 ("MFG", f"{tied} works orders tied to an Access sales order: the works order template has no sales "
                   "order field", "Ethan", "How Sage X3 should carry the link"),
-                 ("MFG", "56 open works orders with cost already booked (work in progress, £259,229.89)", "Jim",
-                  "Through the trial balance"),
-                 ("GL", "The trial balance is not in these files", "Jim", "Load the TB")):
+                 ("MFG", f"{len(booked)} open works orders with cost already booked (work in progress, GBP "
+                  f"{sum(booked):,.2f})", "Jim", "Through the trial balance"),
+                 ("GL", "The trial balance is not in these files", "Jim", "Load the TB")]:
         e.append([line[0], line[1], line[2], line[3], ""])
     for i, w in enumerate([14, 70, 18, 70, 80], 1):
         e.column_dimensions[get_column_letter(i)].width = w
@@ -544,12 +626,12 @@ def accounted(out, run, sent, stock, rep, exceptions, required, cons=False):
          "(as on 3 Dec)", "Ethan: the load day"),
         ("Stock is dated 01/12/2026, at Access's lot cost", "Acuity's answer on the stock date; FIF takes the "
          "line's price", "Marc (FIF, FGML valuation)"),
-        ("Every value comes from the 2 Dec 18:51 extract, the build or SDI Mig's own lists", "One cut-off, so it all "
+        (f"Every value comes from the {cut_off(run)[0]} extract, the build or SDI Mig's own lists", "One cut-off, so it all "
          "reconciles", "-")):
         asm.append(list(row))
     for i, w in enumerate([80, 80, 26], 1):
         asm.column_dimensions[get_column_letter(i)].width = w
-    wb.save(out / "0_Everything_accounted_for_2Dec1851.xlsx")
+    wb.save(out / f"0_Everything_accounted_for_{cut_off(run)[1]}.xlsx")
 
 
 if __name__ == "__main__":

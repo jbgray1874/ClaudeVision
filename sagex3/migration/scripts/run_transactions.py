@@ -610,6 +610,11 @@ def main():
         # the views add reference columns (Access codes, document type) after the template's columns:
         # the chain takes the first n, as it did with the 27 Oct new-accounts export (checked 4 Nov)
         if a.fix_credit_notes:
+            # 8 Dec: never on an extract made after the 3 Dec views - it would flip correct credit notes back
+            asat_ = next((r[1].strip() for r in g.get("CHECK", []) if len(r) > 1 and r[0].strip() == "as at"), "")
+            if asat_[:10] >= "2026-12-04":
+                raise SystemExit(f"STOP: --fix-credit-notes is only for extracts made with the views before 3 Dec; this "
+                                 f"extract is {asat_[:16]} - run without it")
             # 3 Dec: an extract made with the views before 3 Dec typed credit notes the wrong way round (the 17 Nov
             # rule "CRN > 0 -> MINV"; Access holds credit notes positive). Each row still carries Access's own type
             # (BICX column 25, BISX column 26 of the grid), so the type is put right here: a CRN typed MINV was a
@@ -739,7 +744,8 @@ def main():
                 s_all = ({r["PHANT product"]: r["S copy"] for r in csv.DictReader(open(s_file, encoding="utf-8-sig"))}
                          if s_file.exists() else {})
             tp = lists.get("products") if lists else None
-            cat_of = (lambda c: tp.get(c)) if isinstance(tp, dict) else (lambda c: cats.get(c) or prod_cats(run).get(c))
+            cat_of = ((lambda c: tp.get(c) or prod_cats(run).get(c)) if isinstance(tp, dict)  # 8 Dec: new products: the build's category
+                      else (lambda c: cats.get(c) or prod_cats(run).get(c)))
             known = set(prod_cats(run)) | (set(tp) if isinstance(tp, dict) else set())
             n_o = orders_on_s_copies(dst, sheet, first, order_stem, s_all, lambda c: cat_of(c) == "PHANT", new_s, known)
             applied.append(f"- {dst.name}: {n_o:,} lines on PHANT parts put on their S codes; nothing held back for "
@@ -749,7 +755,8 @@ def main():
             s_map = ({r["PHANT product"]: r["S copy"] for r in csv.DictReader(open(s_file, encoding="utf-8-sig"))}
                      if s_file.exists() else {})
             tp = lists.get("products") if lists else None
-            cat_of = (lambda c: tp.get(c)) if isinstance(tp, dict) else (lambda c: cats.get(c) or prod_cats(run).get(c))
+            cat_of = ((lambda c: tp.get(c) or prod_cats(run).get(c)) if isinstance(tp, dict)  # 8 Dec: new products: the build's category
+                      else (lambda c: cats.get(c) or prod_cats(run).get(c)))
             n_s, v_s = stock_on_s_copies(dst, sheet, first, s_map, lambda c: cat_of(c) == "PHANT")
             applied.append(f"- {dst.name}: {n_s:,} PHANT lots (GBP {v_s:,.2f}) put on their S copies "
                            f"({len(s_map):,} S copies in {s_file.name}); nothing held back (--stock-all)")
@@ -797,6 +804,15 @@ def main():
     print("\n".join(summary))
     # 7 Dec (James: "we know to run this for every extract"): every build is checked against the runbook's rules;
     # RULES_CHECK.md goes in <out>. A failing build is not for hand-over - hand-over zips come only from rules_gate.py
+    # 8 Dec (runbook 1e / 1f): records for the accounts these files name that the target doesn't hold, to load first
+    import build_accounts_load_first
+    acc = build_accounts_load_first.build(run)
+    summary.append(f"\n## Accounts to load first\n\n- {acc['customers']} customers ({acc['customer_addresses']} address "
+                   f"rows) and {acc['suppliers']} suppliers the files name that {a.target or 'the target'} doesn't hold - "
+                   f"{', '.join(acc['files']) or 'none needed'}"
+                   + (f"\n- NOT BUILT (no details in the extract): {acc['missing']}" if acc["missing"] else ""))
+    (out / "RUN_SUMMARY.md").write_text("# Opening transactions - run summary\n\n" + "\n".join(summary) + "\n",
+                                        encoding="utf-8")
     import rules_gate
     gate_rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", a.stock_date or "",
                                "--required-date", a.required_date, "--extract", as_at[:16]])

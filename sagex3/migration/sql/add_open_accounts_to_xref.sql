@@ -11,7 +11,8 @@
 --
 -- The code follows the 18 Nov rule (build_customers_to_add.py / build_new_suppliers.py): the first three letters of
 -- the name (a leading 'THE ' dropped, letters A-Z only, padded with X; the Access code's letters if there is no name)
--- and the first free number from 100 - never a code the cross-reference already holds, for either kind.
+-- and the first free number - from 100 for a customer, from 500 for a supplier (8 Dec: every SDI Mig supplier is
+-- 5xx and every customer 1xx, and both share one code list in X3) - never a code either cross-reference holds.
 --
 -- SAFE TO RE-RUN: insert-only; an account already in the cross-reference is never touched (0 / 0 on a re-run).
 -- Explicit transaction and COMMIT (4 Nov: an implicit transaction rolled back when the tab closed).
@@ -86,7 +87,7 @@ BEGIN
         SET @i = @i + 1;
     END;
     SET @b = LEFT(@b + 'XXX', 3);
-    SET @n = 100;
+    SET @n = CASE WHEN @k = 'S' THEN 500 ELSE 100 END;   -- 8 Dec: suppliers are 5xx, customers 1xx (one code list in X3)
     SET @new = @b + CAST(@n AS varchar(7));
     WHILE EXISTS (SELECT 1 FROM migration.XREF_SAGE_BPC x WHERE LTRIM(RTRIM(x.SAGE_CODE)) COLLATE DATABASE_DEFAULT = @new)
        OR EXISTS (SELECT 1 FROM migration.XREF_SAGE_BPS x WHERE LTRIM(RTRIM(x.SAGE_CODE)) COLLATE DATABASE_DEFAULT = @new)

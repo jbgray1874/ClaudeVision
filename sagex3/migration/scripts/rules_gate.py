@@ -39,6 +39,7 @@ KINDS = {
     "YA004MFG":   dict(n=11, product=[2, 7], site=[0], wo=True),
     "YA004BICY":  dict(n=24, site=[4, 18], account=(2, "customers")),
     "YA004BISY":  dict(n=24, site=[4, 18], account=(2, "suppliers")),
+    "ZSDIITMSUP": dict(n=3, product=[0], account=(1, "suppliers")),   # before ZSDIITM: its name contains it (8 Dec)
     "ZSDIITM":    dict(n=13, product=[1], cat=0),
     "YITC":       dict(n=12, product=[2], site=[1]),
     "YA00408BOM": dict(n=11, product=[0, 8], key=[0, 1, 7], parent=0),
@@ -50,8 +51,9 @@ ORDER_FLOOR = "20240101"                              # Ethan, 11 Nov: no order 
 
 
 def kind_of(name):
-    u = name.upper()
-    return next((k for k in KINDS if k in u), None)
+    """The file's kind - the longest matching name, so ZSDIITMSUP is never read as ZSDIITM (8 Dec)."""
+    u = Path(name).name.upper()
+    return max((k for k in KINDS if k in u), key=len, default=None)
 
 
 def read_set(src):
@@ -143,9 +145,9 @@ def check(files, a):
     # 7 Dec: accounts loaded first in this set (its own YA004BPC / YA004BPS load files, code in column 2) count as known
     for n, b in files.items():
         u = Path(n).name.upper()
-        if n.lower().endswith(".txt") and (u.startswith("YA004BPC") and not u.startswith("YA004BPCDL")
-                                            or u.startswith("YA004BPS") and not u.startswith("YA004BPSC")):
-            kind_ = "customers" if u.startswith("YA004BPC") else "suppliers"
+        if n.lower().endswith(".txt") and ("YA004BPC" in u and "YA004BPCDL" not in u
+                                            or "YA004BPS" in u and "YA004BPSC" not in u):
+            kind_ = "customers" if "YA004BPC" in u else "suppliers"
             codes_ = {ln.split(";")[1] for ln in b.decode("cp850", "replace").splitlines() if ln.count(";") >= 1}
             lists.setdefault(kind_, set())
             lists[kind_] = set(lists[kind_]) | codes_

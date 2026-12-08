@@ -17,7 +17,8 @@ ALTER TABLE migration.XREF_SAGE_BPC ALTER COLUMN ACCESS_NAME nvarchar(100) COLLA
 ALTER TABLE migration.XREF_SAGE_BPC ALTER COLUMN SAGE_NAME nvarchar(100) COLLATE DATABASE_DEFAULT NULL;
 ALTER TABLE migration.XREF_SAGE_BPC ALTER COLUMN MATCHED_BY varchar(20) COLLATE DATABASE_DEFAULT NULL;
 GO
-DELETE FROM migration.XREF_SAGE_BPC WHERE MATCHED_BY = 'new account';
+-- (no DELETE - 8 Dec: a DELETE of the 'new account' rows removed the 18 Nov accounts before the 2 Dec extract;
+-- every account script is insert-only: an account already there is skipped by the NOT EXISTS below)
 INSERT INTO migration.XREF_SAGE_BPC (ACCESS_CODE, SAGE_CODE, ACCESS_NAME, SAGE_NAME, MATCHED_BY)
 SELECT p.ACCESS_CODE, p.SAGE_CODE, LTRIM(RTRIM(a.CUNAME)), LTRIM(RTRIM(a.CUNAME)), 'new account'
 FROM (VALUES

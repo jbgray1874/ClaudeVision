@@ -36,6 +36,14 @@ def main():
                     help="the year the YITC costs are dated for: 2026 (fiscal year 3) for test loads, 2027 (fiscal "
                          "year 4) for the go-live run (Acuity, 30 Nov)")
     a = ap.parse_args()
+    # 8 Dec: Sage-code corrections made after the extract (ref/supplier_code_corrections.csv) are applied to the
+    # extract first, so every file is built on the corrected codes (scripts/apply_code_corrections.py)
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    import apply_code_corrections
+    n_fix = apply_code_corrections.apply(a.run_dir)
+    if n_fix:
+        print(f"Code corrections applied to the extract: {n_fix} fields (ref/code_corrections_applied.txt)")
     run = Path(a.run_dir)
 
     loaded = a.loaded or (Path(a.previous) / "ZSDIITM_products_MAPPED.xlsx" if a.previous else None)
