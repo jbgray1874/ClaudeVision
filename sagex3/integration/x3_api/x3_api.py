@@ -888,8 +888,11 @@ def product_groups_set():
             # optional: a refusal is said on the pull's log line but doesn't mark Live Orders' read as failed
             found = {"path": [top, node], "fields": _pg_core(types, node_t), "filter": "", "enabled": True,
                      "optional": True}
-            # 8 Dec 12:35: Sage X3 answers system-error on this node (and on customerStatisticalGroups) however it's
-            # asked - if the product also holds its groups as a list of its own (in this schema), that's tried instead
+            # 8 Dec: Sage X3 answers system-error on this node (and on customerStatisticalGroups) however it's asked
+            # (Support IDs in the runbook, 12:28-12:36). Each product also holds its groups as a list of its own
+            # (product.statisticalGroups, `fields --lists`), and that reads cleanly on both environments (12:54: 16,000+
+            # and 20,000+ products, no errors). So where the schema has that list it's the read, and the node is
+            # only the fallback - no refused queries in every morning's log.
             prod = next((fld for top_f in types[s["queryType"]["name"]]["fields"] or [] if top_f["name"] == top
                          for fld in types.get(_base(top_f["type"])["name"], {}).get("fields") or []
                          if fld["name"] == "product"), None)
@@ -897,8 +900,10 @@ def product_groups_set():
             for fld in (types.get(prod_t, {}).get("fields") or []) if prod_t else []:
                 lt = _base(fld["type"])["name"]
                 if "statistic" in fld["name"].lower() and _is_conn(types, lt) and _node_type(types, lt):
-                    found["fallback"] = {"path": [top, "product"], "fields": "code", "explode": fld["name"],
-                                         "line_fields": _pg_core(types, _node_type(types, lt)), "filter": ""}
+                    node_ds = dict(found)
+                    found = {"path": [top, "product"], "fields": "code", "explode": fld["name"], "flatten": fld["name"],
+                             "line_fields": _pg_core(types, _node_type(types, lt)), "filter": "", "enabled": True,
+                             "optional": True, "fallback": node_ds}
                     break
     except (OSError, ValueError, KeyError, TypeError):
         found = None
@@ -939,20 +944,26 @@ def _pg_flat(rows, explode):
     return out
 
 
+def _flat_if(ds, rows):
+    """Rows read through each product's own list (ds 'flatten') -> one row per group field, as the node's."""
+    return _pg_flat(rows, ds["flatten"]) if ds.get("flatten") else rows
+
+
+def _pg_try(c, ds, code=None):
+    key, forms = _pg_key(ds)
+    return _flat_if(ds, _by_parent(c, ds, key, forms, code) if code else pull_graphql(c, ds))
+
+
 def _pg_read(c, pg, code=None):
-    """The groups (of one product, or all): the node itself, else through each product's own list (fallback)."""
-    key, forms = _pg_key(pg)
+    """The groups (of one product, or all): the data set's own read, else its fallback."""
     try:
-        return _by_parent(c, pg, key, forms, code) if code else pull_graphql(c, pg)
+        return _pg_try(c, pg, code)
     except X3Unavailable:
         raise
     except (SystemExit, Exception):                    # noqa: BLE001
-        fb = pg.get("fallback")
-        if not fb:
+        if not pg.get("fallback"):
             raise
-        rows = (_by_parent(c, fb, "code", ["{{code: '{c}'}}", "{{code: {{_eq: '{c}'}}}}"], code) if code
-                else pull_graphql(c, fb))
-        return _pg_flat(rows, fb["explode"])
+        return _pg_try(c, pg["fallback"], code)
 
 
 def _pg_key(ds):
@@ -1054,23 +1065,24 @@ def _pull_sets(a, c, sets, names, day, log, down):
             notes = []
             ds = with_optional(c, n, ds)
             try:
-                rows = pull_rest(c, ds) if ds.get("class") else pull_graphql(c, ds, limit=a.limit, notes=notes)
+                rows = pull_rest(c, ds) if ds.get("class") else _flat_if(ds, pull_graphql(c, ds, limit=a.limit, notes=notes))
             except X3Unavailable:
                 raise
             except (SystemExit, Exception) as e0:          # noqa: BLE001
                 # 8 Dec: an optional data set Sage X3 refuses is tried field by field - it says which field it won't
                 # give, and the rest are read (only for optional sets: the others fail as before)
-                nd, bad = _narrow(c, ds, n) if ds.get("optional") and not ds.get("class") else (None, [])
+                nd, bad = (_narrow(c, ds, n) if ds.get("optional") and not ds.get("class") and not ds.get("explode")
+                           else (None, []))
                 fb = ds.get("fallback") if ds.get("optional") else None
                 if nd:
                     notes.append(f"read without {', '.join(bad)} - Sage X3 refused {'it' if len(bad) == 1 else 'them'} "
                                  f"({str(e0)[:120]})")
                     rows = pull_graphql(c, nd, limit=a.limit, notes=notes)
                 elif fb:
-                    print(f"{n}: Sage X3 refused the node itself - trying each product's own list "
-                          f"({fb['path'][-1]}.{fb['explode']})", flush=True)
-                    rows = _pg_flat(pull_graphql(c, fb, limit=a.limit, notes=notes), fb["explode"])
-                    notes.append(f"read through each product's {fb['explode']} - Sage X3 refused the node itself")
+                    print(f"{n}: Sage X3 refused that read - trying {'.'.join(fb['path'])} instead ({str(e0)[:120]})",
+                          flush=True)
+                    rows = _flat_if(fb, pull_graphql(c, fb, limit=a.limit, notes=notes))
+                    notes.append(f"read from {'.'.join(fb['path'])} - Sage X3 refused the first way")
                 else:
                     raise
             write_rows(rows, day / n)

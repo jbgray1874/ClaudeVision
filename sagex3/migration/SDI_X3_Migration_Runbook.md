@@ -9432,4 +9432,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   environment's folder now has its product_groups.json (empty): the top-up re-reads a changed product's groups from
   here on, and the 05:30 read reads them with the products. Next: laptop deploy (main-2026 cfa3a3b9) for the Groups
   tab; Marc sets up values in a test environment (email drafted); Selina tags a few products and tests.
+- **12:58 – Product groups: each product's own list is now the first way; no help needed from Acuity.** James: "he's
+  not helpful with anything api / system related. we need to work everything out ourselves." The read through
+  product.statisticalGroups is proven on both environments, so it's now the data set's own read (no refused queries
+  in every morning's log); the productStatisticalGroups node is only its fallback. The top-up re-reads a changed
+  product the same way. Tested on made-up data (list read; list refused -> node; one product). The node error goes
+  to Acuity only as an FYI, if at all. What's left is Sage X3 SET-UP, not API: the group values must exist before
+  anyone can tag a product (Marc: "free for you to populate") - SDI can do that in Sage X3 itself.
 
