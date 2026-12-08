@@ -61,6 +61,8 @@ an old file. Read section 1 before every run.
 rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); one needed later comes across with
 `scripts/bring_across.py` (section 12a).
 
+**DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
+
 **SDI Sage X3 Search - one Description (Dave, 8 Dec 09:12): built 10:35. To do: PC pull and robocopy** (no restart -
 `x3_search.py`, the page and the guide are read from the repo), then James checks the parts list on We are SDI and
 sends Dave the reply (drafted in chat).
@@ -9211,7 +9213,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Guide `SDI_Sage_X3_Search_how_to.html` / `.pdf`: new "One description, one search box" part with a new picture
     (`s1b_description.png`), every picture retaken on the new screen, the column list updated.
   - **To do:** PC pull and robocopy (no restart). Reply to Dave drafted in chat.
-- **11:05 – Dave's DAVE8 follow-ups: materials not in Sage X3, and the explorer** (Dave 09:09: "Done it - success! had
+- **10:57 – Dave's DAVE8 follow-ups: materials not in Sage X3, and the explorer** (Dave 09:09: "Done it - success! had
   to delete 3 parts as they didn't exist in SAGE ... the 'BOM & route explorer' not showing the DAVE8 BOM and route";
   James: "i thought we created the product and product price file, so if a part doesn't exist, they will be added /
   created? ... we need to try to pattern match"; "YES definitely" to the explorer reading a new part live).
