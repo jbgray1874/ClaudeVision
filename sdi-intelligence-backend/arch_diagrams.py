@@ -112,7 +112,7 @@ XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search w
 <li><b>Parts list:</b> one row per part - descriptions, category, drawing, made or bought, physical and free stock, due in on purchase orders, needed for sales and for works orders, due in on works orders, BOM and route - searchable column by column, as Access's part list.</li>
 <li><b>BOM and route explorer:</b> any part's BOM through every level (quantities per one of the part), where it's used, its route operations and times, and its open works orders, sales and purchase order lines. Click a component to explore it in turn.</li>
 <li><b>Purchase and sales orders:</b> every order line in the pull, open and closed, searchable column by column; click an order number to see all its lines.</li>
-<li><b>Product groups</b> (8 Dec): products grouped by Sage X3's five product statistical groups - a customer's standard lines, or a purpose such as ticketing - with their stock, what's needed, works orders and POs in progress, quantity sold (3 and 12 months, from Sage X3's invoices) and issued to works orders, and totals for the group picked. Where Sage X3 keeps the groups is taken from its own schema; they're read with the products and topped up when a product changes.</li>
+<li><b>Product groups</b> (8 Dec): products grouped by Sage X3's five product statistical groups - a customer's standard lines, or a purpose such as ticketing - with their stock, what's needed, works orders and POs in progress, quantity sold and issued to works orders, totals for the group picked, and what the report still needs. See <a href="#product-groups">How Product groups works</a>.</li>
 <li><b>The two environments never mix</b> (8 Dec): SDI Mig and We are SDI each have their own Sage X3 connection, exports folder and in-memory copy; each day's folder records which Sage X3 its data came from, and a folder from the other environment (copied to the wrong place by hand) is left out by every screen and by the top-up, and named on the screen. Switching environment on the page drops anything still loading for the one you left.</li>
 <li><b>Nothing is written to Sage X3, and Access isn't read.</b> Material cost isn't shown: Sage X3's standard costs aren't in the data we read.</li>
 </ol>
@@ -170,6 +170,32 @@ TU_SECTION = ("<!-- x3-topup -->\n<h2 id=\"x3-topup\">How the screens stay curre
 </ol>
 <!-- /x3-topup -->
 """)
+# 8 Dec (SCRUM-382; James: "change the user guide and the architecture to include a section about this"): Product groups
+PG = diagram("pg", "Product groups, from a group set in Sage X3 to the report, step by step",
+    [("SDI (Selina)", "Sage X3 · We are SDI for testing"), ("Sage X3", "SDI Mig or We are SDI · read-only API"),
+     ("SDI Intelligence portal", "server SDI-APP01"), ("Exports folder", "the copy the screens read · server")],
+    [("msg", 0, 1, "user", "Set up the group values; give\nproducts their groups (up to 5 fields)"),
+     ("msg", 2, 1, "read", "05:30 with the products: each\nproduct's own list of statistical\ngroups (read-only)"),
+     ("msg", 1, 2, "read", "Product code, which field (1-5),\nthe group's code and description"),
+     ("msg", 2, 3, "file", "One row per product and field, in\nthat environment's folder only"),
+     ("msg", 2, 1, "read", "Every 5 minutes: products changed?\nRe-read just their groups"),
+     ("note", 2, "user", "Join with stock, orders, works\norders, invoices; check what the\nreport still needs"),
+     ("msg", 2, 0, "user", "Product groups tab: the groups,\ntotals, what's still needed, and\nquestions for SDI")])
+
+PG_SECTION = ("<!-- product-groups -->\n<h2 id=\"product-groups\">How Product groups works</h2>\n"
+              '<p class="muted">The 🏷 Product groups tab of SDI Sage X3 Search (8 Dec, SCRUM-382). Numbers follow the order '
+              "things happen; read down the page.</p>\n" + KEY_READ + "\n" + PG + """
+<ol class="flow">
+<li><b>What it's for:</b> SDI groups products for certain customers - a customer's standard (repeat) lines, or products with a purpose such as ticketing - and reports each group's stock, usage, and works orders and POs in progress. In Access this was a shared description; in Sage X3 it's the product's five <b>statistical group</b> fields, each holding one value from a list set up in Sage X3. Nothing is taken from Access: the report reads Sage X3 only.</li>
+<li><b>Where Sage X3 keeps them:</b> the API's schema (<code>x3_api.py schema</code> / <code>fields</code>, read-only) shows a node <code>x3MasterData.productStatisticalGroups</code> (code, denormalizedIndex = which field, statisticalGroup { code description }) and the same as a list inside each product (<code>product.statisticalGroups</code>). Asked for on its own, Sage X3 answers "system-error" on that node - and on <code>customerStatisticalGroups</code> - in both environments (Support IDs in the runbook, 8 Dec), even one field and five rows at a time. Read as each product's own list it answers cleanly: 16,000+ products on We are SDI and 20,000+ on SDI Mig, no errors. So that's how it's read; the node is only a fallback. The names are taken from the schema, never guessed.</li>
+<li><b>When:</b> with the products every morning at 05:30 (and Live Orders' Regenerate), into each environment's own exports folder; then the top-up, every 5 minutes, re-reads the groups of any product changed in Sage X3. A page Sage X3 sends with part of a record missing is noted on the read's log line, never taken silently.</li>
+<li><b>The report:</b> one row per product with a group - its groups, physical and free stock, due in on POs, needed for sales and works orders, due in on works orders, open order lines, quantity sold in the last 3 and 12 months (sales invoice lines, credit notes counting back), issued to works orders, and customers - joined from the same copy as the rest of the screen. Pick a group for its products and totals.</li>
+<li><b>What the report needs:</b> the tab checks, each time it's read, what it depends on - the groups read, products with a group, stock and orders read, invoices read (for the Sold columns), the field names - and shows each as Ready, Waiting for data or Needs an answer, with SDI's open questions. While no product has a group it shows the report's layout with one made-up row, never in the download. The field names and questions are held in one place in <code>x3_search.py</code> (PG_SPEC), so an answer changes the screen with one edit.</li>
+<li><b>Environments:</b> SDI Mig and We are SDI are read, stored and cached separately; a folder from the other environment is never read, and the page drops any answer that arrives after a switch.</li>
+<li><b>Read-only:</b> nothing is written to Sage X3; the groups are set in Sage X3 itself, by SDI.</li>
+</ol>
+<!-- /product-groups -->
+""")
 PART_RR = ("<tr><td>Regional Revenue Generation</td><td>Reads Sage X3's newest pull (read-only): sales invoices and lines, "
            "products, suppliers and their countries, purchase order lines; gives every invoice line one source (in-house, "
            "China, Poland, sub-con UK, design work, other overseas) with the reason; keeps Finance's product tags"
@@ -204,6 +230,15 @@ def main(argv=None):
     if a4 in s:
         s = s[:s.index(a4)] + s[s.index(b4) + len(b4):]
     s = s.replace(anchor, TU_SECTION + anchor, 1)
+    a5, b5 = "<!-- product-groups -->", "<!-- /product-groups -->\n"       # 8 Dec: Product groups
+    if a5 in s:
+        s = s[:s.index(a5)] + s[s.index(b5) + len(b5):]
+    s = s.replace(anchor, PG_SECTION + anchor, 1)
+    if 'id="g-statgroup"' not in s and "</dl>" in s:                     # 8 Dec: glossary
+        s = s.replace("</dl>", '<dt id="g-statgroup">Statistical group</dt>\n<dd>Five fields on every Sage X3 product '
+                      "for grouping products however SDI likes - a customer's standard lines, a purpose such as ticketing. "
+                      "Each holds one value from a list set up in Sage X3. The Product groups tab of SDI Sage X3 Search "
+                      'reports on them (<a href="#product-groups">How Product groups works</a>).</dd>\n</dl>', 1)
     if "<td>Regional Revenue Generation</td>" not in s:
         s = s.replace("<tr><td>Access-number register</td>", PART_RR + "\n<tr><td>Access-number register</td>", 1)
     s = s.replace("Commercial Invoices and Daily Sales screens, user guides", "Commercial Invoices, Daily Sales and "
@@ -220,7 +255,7 @@ def main(argv=None):
                   "The Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate → X3, Commercial Invoices and Daily "
                   "Sales screens", 1)
     p.write_text(s, encoding="utf-8")
-    print(f"{p}: Prototype Orders, SDI Sage X3 Search, Regional Revenue Generation and top-up sections in place")
+    print(f"{p}: Prototype Orders, SDI Sage X3 Search, Regional Revenue Generation, top-up and Product groups sections in place")
 
 
 if __name__ == "__main__":

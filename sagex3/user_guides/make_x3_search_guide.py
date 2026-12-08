@@ -10,9 +10,10 @@ prototype parts), a "which part is for you" section, and a Customer Services wal
 boxes in one, x3_search.descriptions) with one search box; new picture s1b_description.png.
 
 8 Dec (SCRUM-382, Selina: products grouped for a customer, with stock, usage, WOs and POs): section 10, the Product
-groups tab (Sage X3's product statistical groups); new picture s10_groups.png. SDI Mig and We are SDI never mix.
+groups tab (Sage X3's product statistical groups); new pictures s10_groups.png and s10a_groups_needs.png (what the
+report needs, the template while no product has a group). SDI Mig and We are SDI never mix.
 
-    python make_x3_search_guide.py <folder with s1_parts.png .. s8_order.png, s1b_description.png, s10_groups.png> <out.html>
+    python make_x3_search_guide.py <folder with s1_parts.png .. s8_order.png, s1b_description.png, s10_groups.png, s10a_groups_needs.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -170,18 +171,45 @@ back.</li></ul>
 
 <section class="card"><h2><span class="n">10</span>Product groups: a customer's standard lines, ticketing and so on</h2>
 <p style="margin:0 0 8px">Sage X3 has five <b>statistical group</b> fields on every product, for grouping products however
-we like - a customer's standard (repeat) lines, or products with a purpose such as ticketing. A product can be in one
-group in each field, so it can be in a range and in a purpose group at once. The groups are set on the product in Sage X3;
-this tab reports on them.</p><ol>
-<li>Open the <b>🏷 Product groups</b> tab. It lists every product that has a group, with its groups, stock, what's needed
-for sales and works orders, what's due in on works orders and POs, its open order lines, the quantity <b>sold in the last
-3 and 12 months</b> and <b>issued to works orders</b>, and the customers on its orders and invoices.</li>
+we like - a customer's standard (repeat) lines, or products with a purpose such as ticketing. A product holds one value in
+each field, so it can be in a range and in a purpose group at once. The groups are set on the product in Sage X3; the
+<b>🏷 Product groups</b> tab reports on them: each grouped product's stock, what's needed, works orders and POs in
+progress, what was sold and issued to works orders, and its customers - with totals for the group you pick.</p>
+<h3>What this report needs</h3>
+<p style="margin:0 0 6px">At the top of the tab, each thing the report depends on shows where it stands:</p>
+<div class="tw"><table><tr><th style="width:24%">Shown as</th><th>Means</th></tr>
+<tr><td><b>✓ Ready</b></td><td>It's there and being read from Sage X3.</td></tr>
+<tr><td><b>⏳ Waiting for data</b></td><td>The report is ready for it, but it isn't in Sage X3 (or the copy) yet - for
+example, no product has a group yet.</td></tr>
+<tr><td><b>❓ Needs an answer</b></td><td>A decision or detail only SDI can give - what each group field is called, and the
+questions listed under it. <b>📋 Copy the open questions</b> copies them for an email.</td></tr></table></div>
+<h3>Before any product has a group</h3>
+<p style="margin:0 0 6px">The tab shows the report's layout with one made-up row (in grey italics, marked EXAMPLE), so you can
+see what each column will hold. It's never in the Excel download. As soon as a product has a group in Sage X3, the real
+rows replace it.</p>
+{F("s10a_groups_needs.png", "We are SDI before any product has a group: what the report needs (ready, waiting for data, needs an answer), the questions for SDI, and the report's layout with one made-up row.", "The Product groups tab waiting for data")}
+<h3>Setting groups up in Sage X3 (We are SDI, for testing)</h3>
+<ol>
+<li>Each group field takes its values from a list in Sage X3 (a miscellaneous table). Open any product, find its
+statistical group fields, and use the lookup on one of them to see which table it uses.</li>
+<li>Add your values to that table (Setup → General parameters → Miscellaneous tables).</li>
+<li>Open each product, set its groups, and save.</li></ol>
+<p class="muted" style="margin:6px 0 10px">These steps are to be confirmed in We are SDI (question Q8 on the tab): the exact
+menus and table numbers go here once they're checked.</p>
+<h3>Using it</h3><ol>
 <li>Pick a group in <b>Group</b>: the list shows just its products, and the boxes above the list add them up.</li>
 <li>Filter further with the boxes under the headings, as on the other lists, and click a part to explore it.</li>
 <li><b>⬇ Excel (CSV)</b> downloads what you see; the file name says which environment it's from.</li></ol>
-{F("s10_groups.png", "Group 1 = RANGEA picked: its four products, their groups, stock and orders, and the totals above. Made-up parts and groups.", "The Product groups tab")}
-<p class="muted" style="margin:8px 0 0">Set or change a product's group in Sage X3 and it shows here within minutes. Sold
-figures need Sage X3's sales invoices in the data (Daily Sales' Build reads them); quantities are in the sales unit.</p></section>
+{F("s10_groups.png", "Group 1 = RANGEA picked: its four products, their groups, stock and orders, and the totals above. Made-up parts and groups.", "The Product groups tab with groups")}
+<h3>How it gets the data</h3><ul>
+<li>Everything comes from Sage X3 through its read-only API, like the rest of this screen; Access isn't used and nothing is
+written to Sage X3.</li>
+<li>The groups are read through each product's own list of statistical groups (Sage X3 won't answer when they're asked
+for on their own), every morning with the products, and again within minutes whenever a product is changed in Sage X3.
+If setting a group turns out not to count as changing the product, it shows after the next morning's read instead.</li>
+<li>Sold figures need Sage X3's sales invoices in the data (Daily Sales' Build reads them; then they're kept current);
+quantities are in the sales unit. Issued to works orders is what Sage X3 shows as consumed on works order lines.</li>
+<li>SDI Mig and We are SDI are read and kept separately, and never mixed.</li></ul></section>
 
 <section class="card"><h2>Where the information comes from</h2><div class="tw"><table>
 <tr><th style="width:42%">On the screen</th><th>From Sage X3</th></tr>

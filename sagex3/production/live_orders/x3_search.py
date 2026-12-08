@@ -269,16 +269,54 @@ def sos(D):
     return dict(cols=SO_COLS, rows=rows)
 
 
+# 8 Dec (James: "build a screen for her ... with a template that either needs underlying data or clarifications ... we
+# can change the solution as any new information comes to sight"). What the Product groups report is waiting for, held
+# here so the screen shows it and it changes with one edit (an answer from Selina -> a field's name, a question closed).
+# Field names: "" until SDI names the field in Sage X3; "proposed" is what's suggested meanwhile.
+PG_SPEC = {
+    "fields": {1: {"name": "", "proposed": "Range - a customer's standard / repeat lines"},
+               2: {"name": "", "proposed": "Purpose - e.g. ticketing, installation"},
+               3: {"name": "", "proposed": "Stock policy - e.g. repeat, make to order"},
+               4: {"name": "", "proposed": "Revenue source - e.g. design (the board's revenue report)"},
+               5: {"name": "", "proposed": "Spare"}},
+    "questions": [
+        {"id": "Q1", "ask": "Which groups first? The ranges (and any purpose groups such as ticketing) to set up for "
+                            "testing, and the customer(s) each range is for.", "status": "open", "answer": ""},
+        {"id": "Q2", "ask": "What is each of the five group fields called (proposed: Range, Purpose, Stock policy, "
+                            "Revenue source, spare)?", "status": "open", "answer": ""},
+        {"id": "Q3", "ask": "Usage: is it quantity sold (invoiced), quantity issued to works orders, or both - and over "
+                            "which periods (shown: last 3 and 12 months)?", "status": "open", "answer": ""},
+        {"id": "Q4", "ask": "Stock: is physical and free stock enough, or do you need it by warehouse / location, or "
+                            "against a minimum / reorder level?", "status": "open", "answer": ""},
+        {"id": "Q5", "ask": "Your Access report: which columns, totals and print layout must stay? A copy or screenshot "
+                            "of it would settle it.", "status": "open", "answer": ""},
+        {"id": "Q6", "ask": "Can a product be in more than one range? (Each field holds one value per product.)",
+         "status": "open", "answer": ""},
+        {"id": "Q7", "ask": "Who sets a new product's groups - Customer Services, or Estimating when the part is created "
+                            "(the Estimate tool could do it)?", "status": "open", "answer": ""},
+        {"id": "Q8", "ask": "In Sage X3 (We are SDI): the menu and table numbers you used to set up the values, so they "
+                            "go in the user guide.", "status": "open", "answer": ""},
+    ],
+}
+PG_NUM = ["Physical", "Free", "Due in on POs", "Needed for sales", "Needed for works orders", "Due in on works orders",
+          "Open SO lines", "Open works orders", "Open PO lines", "Sold last 3 months", "Sold last 12 months",
+          "Issued to works orders"]
+
+
+def _pg_label(n):
+    return PG_SPEC["fields"].get(n, {}).get("name") or f"Group {n}"
+
+
 def groups(D):
     """8 Dec (SCRUM-382). Selina: products grouped for a customer - standard / repeat lines, or a purpose such as
     ticketing - with their stock, usage and the works orders and POs in progress. One row per product that has a value
-    in any of Sage X3's five product statistical groups, read from Sage X3 like everything on this screen."""
-    fields = sorted({n for v in D.groups.values() for n in v})
-    cols = [("Part", "t"), ("Description", "t"), ("Category", "t")] + [(f"Group {n}", "t") for n in fields] + [
-        ("Physical", "n"), ("Free", "n"), ("Due in on POs", "n"), ("Needed for sales", "n"),
-        ("Needed for works orders", "n"), ("Due in on works orders", "n"), ("Open SO lines", "n"),
-        ("Open works orders", "n"), ("Open PO lines", "n"), ("Sold last 3 months", "n"), ("Sold last 12 months", "n"),
-        ("Issued to works orders", "n"), ("Customers", "t")]
+    in any of Sage X3's five product statistical groups, read from Sage X3 like everything on this screen. With it,
+    what the report is waiting for ("needs"): data from Sage X3, or a clarification from SDI (PG_SPEC)."""
+    used = sorted({n for v in D.groups.values() for n in v})
+    # the group columns: those in use, else the first three proposed (so the empty report shows its layout)
+    fields = used or [n for n in (1, 2, 3)]
+    cols = ([("Part", "t"), ("Description", "t"), ("Category", "t")] + [(_pg_label(n), "t") for n in fields]
+            + [(c, "n") for c in PG_NUM] + [("Customers", "t")])
     sold = D.files.get("sales_invoice_lines") is not None
     rows = []
     for c in sorted(D.groups):
@@ -290,11 +328,38 @@ def groups(D):
                     + [q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
                        D.n_so[c], D.n_wo[c], D.n_po[c], q(D.sold3[c]) if sold else "", q(D.sold12[c]) if sold else "",
                        q(D.issued[c]), ", ".join(D.cust.get(w) or w for w in who)])
-    values = [dict(field=n, code=v, desc=D.group_desc.get((n, v), ""),
+    values = [dict(field=n, label=_pg_label(n), code=v, desc=D.group_desc.get((n, v), ""),
                    parts=sum(1 for gv in D.groups.values() if gv.get(n) == v))
-              for n in fields for v in sorted({gv[n] for gv in D.groups.values() if n in gv})]
-    return dict(cols=cols, rows=rows, fields=fields, values=values, read=D.files.get("product_groups") is not None,
-                group_rows=sum(len(v) for v in D.groups.values()), columns=D.group_cols, sold=sold)
+              for n in used for v in sorted({gv[n] for gv in D.groups.values() if n in gv})]
+    # what the report needs: ok = there; data = waiting for Sage X3 data; ask = waiting for an answer from SDI
+    day = {k: (f"{v[8:10]}/{v[5:7]}/{v[2:4]}" if re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)) else v) for k, v in D.days.items()}
+    names = {"stock": "stock", "so_lines": "sales orders", "po_lines": "purchase orders", "wo_products": "works orders",
+             "wo_materials": "works order materials"}
+    read = D.files.get("product_groups") is not None
+    needs = [
+        dict(item="Sage X3's product groups read", state="ok" if read else "data",
+             detail=(f"read {day.get('product_groups', '')}, through each product's own list of groups (read-only API)"
+                     if read else "not read yet - they come with the next morning's read of the products")),
+        dict(item="Group values set up in Sage X3, and products tagged", state="ok" if rows else "data",
+             detail=(f"{len(rows):,} product(s) with a group, {len(values):,} group value(s)" if rows else
+                     "none yet - set the values up in Sage X3 and give a few products their groups (Selina, We are SDI)")),
+        dict(item="Stock, sales orders, purchase orders, works orders",
+             state="ok" if all(D.files.get(n) for n in ("stock", "so_lines", "po_lines", "wo_products")) else "data",
+             detail="read " + ", ".join(f"{t} {day.get(n, '- not yet')}" for n, t in names.items())),
+        dict(item="Sales invoices (the Sold columns)", state="ok" if sold else "data",
+             detail=(f"read {day.get('sales_invoice_lines', '')}" if sold else
+                     "not in the data yet - Daily Sales' Build reads them; then they're topped up like the rest")),
+        dict(item="Names of the group fields", state="ok" if all(PG_SPEC["fields"][n]["name"] for n in fields) else "ask",
+             detail="; ".join(f"Group {n}: " + (PG_SPEC['fields'][n]['name']
+                                                 or "proposed " + PG_SPEC['fields'][n]['proposed'].split(' - ')[0])
+                              for n in sorted(PG_SPEC["fields"]))),
+    ]
+    open_q = [x for x in PG_SPEC["questions"] if x["status"] != "answered"]
+    needs.append(dict(item="Questions for SDI", state="ask" if open_q else "ok",
+                      detail=f"{len(open_q)} open of {len(PG_SPEC['questions'])}"))
+    return dict(cols=cols, rows=rows, fields=[dict(n=n, label=_pg_label(n)) for n in fields], values=values, read=read,
+                group_rows=sum(len(v) for v in D.groups.values()), columns=D.group_cols, sold=sold, needs=needs,
+                questions=PG_SPEC["questions"], field_spec={str(k): v for k, v in PG_SPEC["fields"].items()})
 
 
 def _stock(D, c):

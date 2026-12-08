@@ -57,6 +57,16 @@ tbody tr.click{cursor:pointer}a.pl{color:var(--m);font-weight:600;cursor:pointer
 .pill{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700}.pill.y1{background:var(--gb);color:var(--g)}.pill.n1{background:var(--rb);color:var(--r)}
 .warn{border-left:4px solid var(--a);background:var(--ab);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
 .err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+/* 8 Dec (SCRUM-382): what the Product groups report needs - data from Sage X3, or an answer from SDI */
+.needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px;margin:8px 0 10px}
+.need{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.need .st{flex:none;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.need .st.ok{background:var(--gb);color:var(--g)}.need .st.data{background:var(--ab);color:var(--a)}.need .st.ask{background:color-mix(in srgb,var(--m) 16%,transparent);color:var(--m)}
+.need b{display:block;font-size:13px}.need span.d{color:var(--muted);font-size:12px}
+details.qs{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 10px;background:var(--card)}
+details.qs summary{cursor:pointer;font-weight:700}details.qs ol{margin:8px 0 4px;padding-left:22px}details.qs li{margin:4px 0}
+details.qs .ans{color:var(--g);font-size:12.5px}
+.tmpl td{color:var(--muted);font-style:italic}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
 #side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
 #side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
@@ -103,6 +113,9 @@ tbody tr.click{cursor:pointer}a.pl{color:var(--m);font-weight:600;cursor:pointer
 
   <section class="card" id="groups"><h2>🏷 Product groups</h2>
     <p class="note">Products grouped by Sage X3's product statistical groups (up to five group fields on each product), with their stock, what's needed, works orders and POs in progress, and what was sold and issued to works orders. Pick a group to see its products and totals; the boxes under the headings filter as on the other lists. Everything here is read from Sage X3 - set or change a product's groups in Sage X3 and it shows here within minutes.</p>
+    <h3 style="margin-top:10px">What this report needs</h3>
+    <div class="needs" id="gneeds"><p class="muted">Reading…</p></div>
+    <div id="gqs"></div>
     <div class="tools"><label>Group <select id="gsel" aria-label="Group"><option value="">All grouped products</option></select></label><button data-clear="groups">Clear filters</button><button data-csv="groups">⬇ Excel (CSV)</button><span class="cnt" id="groups-cnt"></span></div>
     <div id="gmsg"></div>
     <div class="tiles" id="gtiles" style="margin:6px 0 10px"></div>
@@ -157,7 +170,7 @@ function body(id){const g=G[id],r=filtered(id);g.view=r.slice(0,MAX);
   $('#'+id+'-cnt').textContent=`${r.length.toLocaleString('en-GB')} of ${g.rows.length.toLocaleString('en-GB')}`+(r.length>MAX?` - showing the first ${MAX}: add a filter to narrow it`:'');g.n=r.length;
   if(g.opt.after)g.opt.after(r)}
 function setFilter(id,i,v){const g=G[id];if(!g)return;g.f[i]=v;const inp=$(`#${id}-grid tr.flt input[data-i="${i}"]`);if(inp)inp.value=v;body(id)}
-function csv(id){const g=G[id];if(!g)return;const r=filtered(id),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csv(id){const g=G[id];if(!g){if(id==='groups')$('#groups-cnt').textContent='nothing to download yet - no product has a group';return}const r=filtered(id),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[g.cols.map(c=>c[0]),...r].map(x=>x.map(q).join(',')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`SDI_X3_${id}_${ENV.toUpperCase()}_${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $$('[data-clear]').forEach(b=>b.onclick=()=>{const id=b.dataset.clear,g=G[id];if(!g)return;g.f=g.f.map(()=>'');$$(`#${id}-grid tr.flt input`).forEach(i=>i.value='');body(id)});
@@ -211,7 +224,7 @@ function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.data
 // an answer that arrives after a switch, or that says it's from the other environment, is dropped, never shown
 let GEN=0;
 function load(){showEnv();const gen=++GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&(!d.meta||d.meta.env===env);
-  $('#asat').textContent='Loading…';$('#msgs').innerHTML='';$('#gmsg').innerHTML='';$('#gtiles').innerHTML='';$('#gsel').innerHTML='<option value="">All grouped products</option>';
+  $('#asat').textContent='Loading…';$('#msgs').innerHTML='';$('#gmsg').innerHTML='';$('#gtiles').innerHTML='';$('#gneeds').innerHTML='<p class="muted">Reading…</p>';$('#gqs').innerHTML='';$('#gsel').innerHTML='<option value="">All grouped products</option>';
   ['parts','pos','sos','groups'].forEach(id=>{delete G[id];$('#'+id+'-grid').innerHTML='<p class="muted" style="padding:10px">Reading…</p>';$('#'+id+'-cnt').textContent=''});
   get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;const m=d.meta,days=Object.values(m.days||{}).sort();
     $('#asat').textContent=days.length?`Sage X3 data of ${ukd(days.slice(-1)[0])} · ${m.parts.toLocaleString('en-GB')} parts, ${m.boms.toLocaleString('en-GB')} BOMs, ${m.routes.toLocaleString('en-GB')} routes`:'No Sage X3 data yet';
@@ -223,19 +236,36 @@ function load(){showEnv();const gen=++GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&
   get('/api/live-orders/search/data?what=groups').then(d=>{if(mine(d))groups(d)}).catch(e=>{if(gen===GEN){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=/what is parts/.test(e.message)?`<div class="warn">The groups need the portal's next update (the screen's server part) - until then this tab is empty. The other tabs are unaffected.</div>`:`<div class="err">Couldn't load the groups: ${esc(e.message)}</div>`}})}
 
 // ---------------------------------------------------------------- 8 Dec (SCRUM-382): product groups
-let GSEL=null;   // {col, code} of the group picked
-function groups(d){
-  if(!d.read){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=`<div class="warn">Sage X3's product statistical groups aren't in the data for ${esc(ENVS[ENV])} yet, so this tab has nothing to show. The other tabs are unaffected.</div>`;return}
-  if(!d.rows.length){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=`<div class="warn">No product in ${esc(ENVS[ENV])} has a statistical group yet${d.group_rows?'':' ('+(d.columns||[]).length+' columns read)'}. Set one on a product in Sage X3 and it shows here within minutes.</div>`;return}
-  $('#gsel').innerHTML='<option value="">All grouped products ('+d.rows.length.toLocaleString('en-GB')+')</option>'+d.values.map(v=>`<option value="${v.field}|${esc(v.code)}">Group ${v.field}: ${esc(v.code)}${v.desc?' - '+esc(v.desc):''} (${v.parts})</option>`).join('');
+// What the report needs (ready / waiting for Sage X3 data / needs an answer from SDI), SDI's open questions, and -
+// while no product has a group - a template of the report, so it can be seen and checked before the data is there.
+let GSEL=null,GD=null;   // GSEL: {col, code} of the group picked; GD: the last answer
+const ST={ok:'✓ Ready',data:'⏳ Waiting for data',ask:'❓ Needs an answer'};
+function groups(d){GD=d;
+  $('#gneeds').innerHTML=(d.needs||[]).map(n=>`<div class="need"><span class="st ${esc(n.state)}">${ST[n.state]||esc(n.state)}</span><div><b>${esc(n.item)}</b><span class="d">${esc(n.detail)}</span></div></div>`).join('');
+  const qs=d.questions||[],open=qs.filter(q=>q.status!=='answered');
+  $('#gqs').innerHTML=qs.length?`<details class="qs"${open.length?' open':''}><summary>Questions for SDI - ${open.length} open of ${qs.length}</summary><ol>${qs.map(q=>`<li><b>${esc(q.id)}</b> ${esc(q.ask)}${q.answer?`<div class="ans">✓ ${esc(q.answer)}</div>`:''}</li>`).join('')}</ol><button id="gqcopy" type="button">📋 Copy the open questions</button> <span class="muted" id="gqcopied"></span></details>`:'';
+  const cp=$('#gqcopy');if(cp)cp.onclick=()=>{const t=open.map(q=>q.id+' '+q.ask).join('\n');
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$('#gqcopied').textContent='copied - paste them into an email').catch(()=>$('#gqcopied').textContent='copy didn\'t work here - select the text above')};
+  if(!d.rows.length){template(d);return}
+  $('#gsel').innerHTML='<option value="">All grouped products ('+d.rows.length.toLocaleString('en-GB')+')</option>'+d.values.map(v=>`<option value="${v.field}|${esc(v.code)}">${esc(v.label)}: ${esc(v.code)}${v.desc?' - '+esc(v.desc):''} (${v.parts})</option>`).join('');
   GSEL=null;
   const at=c=>d.cols.findIndex(x=>x[0]===c),num=['Physical','Free','Due in on POs','Needed for sales','Needed for works orders','Due in on works orders','Sold last 3 months','Sold last 12 months','Issued to works orders'];
   grid('groups',d,{row:x=>explore(x[0]),
     pre:x=>{if(!GSEL)return true;const v=String(x[GSEL.col]||'');return v===GSEL.code||v.startsWith(GSEL.code+' - ')},
     after:r=>{$('#gtiles').innerHTML=`<div class="tile"><b>${r.length.toLocaleString('en-GB')}</b><span>Products</span></div>`+num.filter(c=>at(c)>=0&&(d.sold||!/^Sold/.test(c))).map(c=>`<div class="tile"><b>${fmt(r.reduce((s,x)=>s+(+x[at(c)]||0),0))}</b><span>${esc(c)}</span></div>`).join('')}});
   if(!d.sold)$('#gmsg').innerHTML=`<p class="muted" style="margin:0 0 6px">Sold figures need Sage X3's sales invoices, which aren't in the data for ${esc(ENVS[ENV])} yet (Daily Sales' Build reads them).</p>`}
-$('#gsel').onchange=()=>{const v=$('#gsel').value,G0=G.groups;if(!G0)return;
-  if(!v){GSEL=null}else{const [f,code]=v.split('|');GSEL={col:G0.cols.findIndex(c=>c[0]==='Group '+f),code}}
+// the report's layout with one made-up row, until a product has a group (never in the CSV, never mistaken for data)
+function template(d){delete G.groups;$('#groups-cnt').textContent='';$('#gtiles').innerHTML='';
+  const ex={Part:'EXAMPLE-001',Description:'Example shelf ticket strip',Category:'FGML',Physical:240,Free:200,'Due in on POs':0,
+    'Needed for sales':200,'Needed for works orders':0,'Due in on works orders':100,'Open SO lines':2,'Open works orders':1,'Open PO lines':0,
+    'Sold last 3 months':600,'Sold last 12 months':1500,'Issued to works orders':0,Customers:'Example customer Ltd'};
+  const gx=['RANGEA - Example range','TICKET - Ticketing',''];
+  const head=d.cols.map(([c,t])=>(t==='n'?'#':'')+c);
+  const row=d.cols.map(([c,t],i)=>{const v=c in ex?ex[c]:(gx[(d.fields||[]).findIndex(f=>f.label===c)]??'');return `<td class="${t==='n'?'n':''}">${t==='n'?fmt(v):esc(v)}</td>`}).join('');
+  $('#gmsg').innerHTML=`<div class="warn"><b>No product in ${esc(ENVS[ENV])} has a group yet.</b> This is the report's layout, with one made-up row to show what each column holds; it fills in with real products as soon as groups are set on them in Sage X3 (within minutes). The group columns are named ${(d.fields||[]).map(f=>esc(f.label)).join(', ')} until SDI names them - proposed: ${(d.fields||[]).map(f=>esc((d.field_spec[f.n]||{}).proposed||'')).join('; ')}.</div>`;
+  $('#groups-grid').innerHTML=tbl(head,[`<tr class="tmpl">${row}</tr>`])}
+$('#gsel').onchange=()=>{const v=$('#gsel').value,G0=G.groups;if(!G0||!GD)return;
+  if(!v){GSEL=null}else{const [f,code]=v.split('|'),fl=(GD.fields||[]).find(x=>String(x.n)===f);GSEL={col:G0.cols.findIndex(c=>c[0]===(fl?fl.label:'Group '+f)),code}}
   body('groups')};
 $('#po-open').onchange=()=>G.pos&&body('pos');$('#so-open').onchange=()=>G.sos&&body('sos');
 $('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}XSTACK=[];XCUR='';$('#xout').innerHTML='<p class="muted">Type a part code, or click a part in the list above.</p>';load()});
