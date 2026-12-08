@@ -61,6 +61,10 @@ an old file. Read section 1 before every run.
 rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); one needed later comes across with
 `scripts/bring_across.py` (section 12a).
 
+**SDI Sage X3 Search - one Description (Dave, 8 Dec 09:12): built 10:35. To do: PC pull and robocopy** (no restart -
+`x3_search.py`, the page and the guide are read from the repo), then James checks the parts list on We are SDI and
+sends Dave the reply (drafted in chat).
+
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
 
