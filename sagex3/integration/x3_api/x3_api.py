@@ -876,9 +876,26 @@ def product_groups_set():
                         hits.append((len(fld["name"]), top["name"], fld["name"], node_t))
         if hits:
             _, top, node, node_t = min(hits)
+            # 8 Dec 12:30 (We are SDI): every field the schema lists made Sage X3 answer "system-error" - so only what
+            # the customers' node is read with (code denormalizedIndex value { code description }), each checked
+            # against this node's own fields; all of them only if those aren't there
+            fs = {f["name"]: f for f in types[node_t].get("fields") or []}
+            core = []
+            for name in ("code", "product", "denormalizedIndex", "value"):
+                f = fs.get(name)
+                if not f:
+                    continue
+                b = _base(f["type"])
+                if b["kind"] in SCALAR:
+                    core.append(name)
+                elif b["kind"] == "OBJECT":
+                    sub = [x["name"] for x in types.get(b["name"], {}).get("fields") or [] if _base(x["type"])["kind"] in SCALAR]
+                    pick = [x for x in ("code", "description") if x in sub] or sub[:1]
+                    if pick:
+                        core.append(f"{name} {{ {' '.join(pick)} }}")
+            sel = " ".join(core) if len(core) >= 2 else " ".join(selection(types, node_t, 1))
             # optional: a refusal is said on the pull's log line but doesn't mark Live Orders' read as failed
-            found = {"path": [top, node], "fields": " ".join(selection(types, node_t, 1)), "filter": "", "enabled": True,
-                     "optional": True}
+            found = {"path": [top, node], "fields": sel, "filter": "", "enabled": True, "optional": True}
     except (OSError, ValueError, KeyError, TypeError):
         found = None
     _PG.update(m=m, set=found)
@@ -983,7 +1000,19 @@ def _pull_sets(a, c, sets, names, day, log, down):
         try:
             notes = []
             ds = with_optional(c, n, ds)
-            rows = pull_rest(c, ds) if ds.get("class") else pull_graphql(c, ds, limit=a.limit, notes=notes)
+            try:
+                rows = pull_rest(c, ds) if ds.get("class") else pull_graphql(c, ds, limit=a.limit, notes=notes)
+            except X3Unavailable:
+                raise
+            except (SystemExit, Exception) as e0:          # noqa: BLE001
+                # 8 Dec: an optional data set Sage X3 refuses is tried field by field - it says which field it won't
+                # give, and the rest are read (only for optional sets: the others fail as before)
+                nd, bad = _narrow(c, ds, n) if ds.get("optional") and not ds.get("class") else (None, [])
+                if not nd:
+                    raise
+                notes.append(f"read without {', '.join(bad)} - Sage X3 refused {'it' if len(bad) == 1 else 'them'} "
+                             f"({str(e0)[:120]})")
+                rows = pull_graphql(c, nd, limit=a.limit, notes=notes)
             write_rows(rows, day / n)
             log.append(dict(name=n, ok=True, rows=len(rows), seconds=round(time.time() - t0, 1), notes=notes))
             print(f"{n}: {len(rows)} rows" + (f" ({'; '.join(notes)})" if notes else ""), flush=True)
@@ -1006,6 +1035,41 @@ def _pull_sets(a, c, sets, names, day, log, down):
         f.write(json.dumps(entry) + "\n")                                # a later pull overwrote the routes note)
     print(f"Files in {day}")
     return 0 if all(l["ok"] or sets.get(l["name"], {}).get("optional") for l in log) else 1
+
+
+def _units(fields):
+    """'a b { c d } e' -> ['a', 'b { c d }', 'e']: the top-level fields of a selection."""
+    out, depth, cur = [], 0, []
+    for tok in re.findall(r"[{}]|[^\s{}]+", fields or ""):
+        if tok in "{}":
+            depth += 1 if tok == "{" else -1
+            cur.append(tok)
+        else:
+            if depth == 0 and cur:
+                out.append(" ".join(cur))
+                cur = []
+            cur.append(tok)
+    if cur:
+        out.append(" ".join(cur))
+    return out
+
+
+def _narrow(c, ds, name):
+    """Each top-level field on its own (5 rows): -> (the data set with only those Sage X3 gives, the ones it refused),
+    or (None, refused) when it refuses every one or none (then the fault isn't one field)."""
+    ok, bad = [], []
+    for u in _units(ds.get("fields", "")):
+        try:
+            pull_graphql(c, dict(ds, fields=u), limit=5)
+            ok.append(u)
+        except X3Unavailable:
+            raise
+        except (SystemExit, Exception):                  # noqa: BLE001 - that field is the one it won't give
+            bad.append(u)
+        time.sleep(PAUSE)
+    print(f"{name}: field by field - Sage X3 gives {', '.join(ok) or 'none'}; refuses {', '.join(bad) or 'none'}",
+          flush=True)
+    return (dict(ds, fields=" ".join(ok)), bad) if ok and bad else (None, bad)
 
 
 def flat_names(fields):

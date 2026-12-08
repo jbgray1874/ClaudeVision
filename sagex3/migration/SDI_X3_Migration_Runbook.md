@@ -9373,4 +9373,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     "we will need the user guide and architectural guide amended ... a new search item in the same screen").
   - **To do:** PC pull and robocopy; first read of the groups now (server, X3_EXPORT_DIR set to the portal's folder);
     laptop deploy; Marc sets up values in a test environment.
+- **12:33 – Product groups: first read refused by Sage X3; fixed.**
+  - **James's first read (We are SDI):** `product_groups: FAILED - GraphQL 200: "An error occurred. Contact your
+    administrator" ... path x3MasterData.productStatisticalGroups.query.edges, code system-error` (locations column 102 =
+    the edges, column 310 = inside the field list). My mistake: the read asked for EVERY field the schema lists on the
+    node, and one of them makes Sage X3 fail.
+  - **Fix (`x3_api.py`):** the node is read with what the customers' node is read with - `code denormalizedIndex value
+    { code description }` - each checked against this node's own fields in the schema. And an optional data set Sage X3
+    refuses is now tried field by field: the log line says which field it won't give, and the rest are read (tested:
+    a refused field left out, the read OK, the note in api_log.json). Not for other data sets - they fail as before.
+  - **To do:** PC pull and robocopy, then the same two reads again (server window, X3_EXPORT_DIR still set).
 
