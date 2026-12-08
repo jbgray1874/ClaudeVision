@@ -165,7 +165,7 @@ const pl=c=>`<a class="pl" data-x="${esc(c)}">${esc(c)}</a>`;
 function liveNote(d){const l=d.live;if(!l)return '';
   if(l.error)return `<p class="muted" style="margin:0 0 8px">Couldn't ask Sage X3 directly (${esc(l.error)}) - it shows after the next morning's read.</p>`;
   if(!d.found)return ` Sage X3 was asked directly at ${esc(l.at)}: not there either.`;
-  return `<p class="muted" style="margin:0 0 8px">✓ Read from Sage X3 at ${esc(l.at)} - loaded after this morning's data (05:30)${l.parts.length>1?`, with ${l.parts.length-1} of its parts that weren't in it either`:''}${l.more?'; more than 40 parts: the rest show after the next morning\'s read':''}. It's in the parts list now too.</p>`}
+  return `<p class="muted" style="margin:0 0 8px">✓ Read from Sage X3 at ${esc(l.at)} - it wasn't in the copy yet (loaded since the last read)${l.parts.length>1?`, with ${l.parts.length-1} of its parts that weren't in it either`:''}${l.more?'; more than 40 parts: the rest show after the next morning\'s read':''}. It's in the parts list now too.</p>`}
 function explore(code,push=true){code=String(code||'').trim();if(!code)return;$('#xcode').value=code;
   if(push&&XCUR&&XCUR!==code)XSTACK.push(XCUR);$('#xback').classList.toggle('hide',!XSTACK.length);
   $('#xout').innerHTML='<p class="muted">Reading…</p>';$('#explore').scrollIntoView({behavior:'smooth'});

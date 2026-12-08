@@ -842,6 +842,9 @@ def load_datasets():
     return code
 
 
+PULL_MARKER = "_full_read_running.txt"     # 8 Dec: in the environment's exports folder while a pull writes
+
+
 def pull(a):
     c = load_conf()
     sets = load_datasets()
@@ -859,6 +862,19 @@ def pull(a):
         day = day.with_name(day.name + "_" + (a.endpoint or c["endpoint"]))
     print(f"X3 endpoint: {c.get('endpoint')}", flush=True)
     log, down = [], None
+    # 8 Dec: while a full read is writing, the top-up (sync) leaves this environment alone - it sees this marker
+    marker = (exports_root(env) / PULL_MARKER) if not (a.limit or a.endpoint) else None
+    if marker:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(f"{dt.datetime.now().isoformat(timespec='seconds')} {os.getpid()} {' '.join(names)}\n")
+    try:
+        return _pull_sets(a, c, sets, names, day, log, down)
+    finally:
+        if marker:
+            marker.unlink(missing_ok=True)
+
+
+def _pull_sets(a, c, sets, names, day, log, down):
     for n in names:
         if down:                                     # X3 isn't answering for this endpoint: don't wait again per set
             log.append(dict(name=n, ok=False, error=f"not tried - {down}"))
@@ -944,6 +960,194 @@ def rest_cmd(a):
 
 def query_cmd(a):
     print(json.dumps(gql(load_conf(), Path(a.file).read_text()), indent=1, default=str))
+
+
+# ---------------------------------------------------------------- 8 Dec: the top-up (sync)
+# James: "Dave's / SDI Intelligence need to read from sagex3 not from files". The screens open from the newest pull of
+# each data set (a full read takes 10-20 minutes, so it's done at 05:30 and at Regenerate). This keeps those copies
+# current: every few minutes (Task Scheduler, x3_sync.ps1), for each data set, ask Sage X3 only for the records changed
+# since the last ask - live-check (8 Dec, We are SDI) found every data set has _updateStamp and that X3 takes
+# {_updateStamp: {_gt: '<yyyy-mm-ddThh:mm:ssZ>'}} (0.2 s) - and swap those rows into the copy. Read-only.
+#   * merged on each data set's own key (SYNC_KEYS); a changed BOM or route is re-read whole for its part (SYNC_PARENT),
+#     so a line taken off it goes too; stock (no single key, and X3 DELETES a stock record when it's used up) is read
+#     again in full when anything that moves stock changed, and at least every STOCK_EVERY minutes.
+#   * a record DELETED in X3 has no stamp to find: the 05:30 full read (and Regenerate's) still catch those.
+#   * never while a full read is writing (PULL_MARKER); files swapped in whole (os.replace), so no screen reads half.
+SYNC_KEYS = {"products": ("code",), "work_centres": ("code",), "customers": ("_id",), "suppliers": ("_id",),
+             "works_orders": ("number",), "wo_products": ("workOrder.number", "lineNumber"),
+             "wo_materials": ("number.number", "lineNumber._id", "bomSequence", "product.code"),
+             "wo_operations": ("workOrder.number", "operationNumber"),
+             "so_lines": ("salesOrder.id", "lineNumber"), "po_lines": ("purchaseOrder.id", "lineNumber"),
+             "sales_invoices": ("id",), "sales_invoice_lines": ("salesInvoice.id", "lineNumber")}
+SYNC_PARENT = {"boms": ("parentProduct.code", ["{{parentProduct: {{code: '{c}'}}}}", "{{parentProduct: '{c}'}}"]),
+               "routes": ("product.code", ["{{product: {{code: '{c}'}}}}", "{{product: '{c}'}}"])}
+STOCK_MOVES = {"stock", "so_lines", "po_lines", "wo_materials", "wo_products", "works_orders"}
+STOCK_EVERY = 30                 # minutes: stock read in full at least this often while the top-up runs
+SYNC_STATE = "sync_state.json"   # in the environment's exports folder: where each data set's top-up got to
+PARENTS_MAX = 300                # more changed BOMs / routes than this in one go: read that data set in full instead
+
+
+def _newest(root, name):
+    days = sorted((d for d in root.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name)),
+                  key=lambda d: d.name, reverse=True) if root.exists() else []
+    return next((d / f"{name}.json" for d in days if (d / f"{name}.json").exists()), None)
+
+
+def _utc(s):
+    return dt.datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)
+
+
+def _stamp(t):
+    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _key(r, keys):
+    return tuple(str(r.get(k) if r.get(k) is not None else "").strip() for k in keys)
+
+
+def _swap_in(rows, day, name):
+    """Write a data set's rows beside the pull's files and swap them in whole (json and csv)."""
+    tmp = day / f"_sync_{name}"
+    write_rows(rows, tmp)
+    for ext in (".json", ".csv"):
+        os.replace(tmp.with_suffix(ext), day / f"{name}{ext}")
+
+
+def _by_parent(c, ds, key, forms, value):
+    lit = value.replace("\\", "\\\\").replace("'", "\\'")
+    last = ""
+    for form in forms:
+        try:
+            rows = pull_graphql(c, dict(ds, filter=form.format(c=lit)))
+        except X3Unavailable:
+            raise
+        except (SystemExit, Exception) as e:          # noqa: BLE001 - that filter form isn't X3's: try the next
+            last = str(e)[:160]
+            continue
+        mine = [r for r in rows if str(r.get(key) or "").strip() == value]
+        if mine or not rows:
+            return mine
+    raise SystemExit(f"couldn't read {key} = {value}: {last or 'no filter form accepted'}")
+
+
+def sync(a):
+    """One round of the top-up for one environment. Prints a line per data set; appends it to sync.log."""
+    c = for_env(load_conf(), a.env)
+    root = exports_root(a.env)
+    marker = root / PULL_MARKER
+    now = dt.datetime.now(dt.timezone.utc)
+    if marker.exists() and (time.time() - marker.stat().st_mtime) < 4 * 3600:
+        print(f"{a.env}: a full read is running ({marker.read_text().strip()[:60]}) - skipped this round")
+        return 0
+    state_f = root / SYNC_STATE
+    try:
+        state = json.loads(state_f.read_text(encoding="utf-8")) if state_f.exists() else {}
+    except ValueError:
+        state = {}
+    sets = load_datasets()
+    day = root / dt.date.today().isoformat()
+    names = a.names or list(SYNC_KEYS) + list(SYNC_PARENT) + ["stock"]
+    out, moved, t_all = [], set(), time.time()
+    for n in names:
+        if n == "stock":
+            continue                                   # below, once the others are known
+        base_f = _newest(root, n)
+        ds = sets.get(n)
+        if not base_f or not ds or ds.get("class") or ds.get("explode"):
+            continue                                   # never read in full here yet: nothing to top up
+        st = state.setdefault(n, {})
+        wm = st.get("wm") or _stamp(dt.datetime.fromtimestamp(base_f.stat().st_mtime, dt.timezone.utc)
+                                    - dt.timedelta(minutes=60))
+        if st.get("base") != str(base_f) or st.get("base_mtime", 0) < base_f.stat().st_mtime - 1:
+            # a newer full read landed since the last round: start from just before it
+            wm = _stamp(dt.datetime.fromtimestamp(base_f.stat().st_mtime, dt.timezone.utc) - dt.timedelta(minutes=60))
+        since = _stamp(_utc(wm) - dt.timedelta(minutes=5))     # overlap: rows already in are just replaced
+        try:
+            if "fields" not in st or st.get("fields_day") != str(dt.date.today()):
+                st["fields"], st["fields_day"] = with_optional(c, n, ds)["fields"], str(dt.date.today())
+            dsx = dict(ds, fields=st["fields"])
+            changed = pull_graphql(c, dict(dsx, fields=dsx["fields"] + " _updateStamp",
+                                           filter=f"{{_updateStamp: {{_gt: '{since}'}}}}"))
+            if not changed:
+                out.append(f"{n}: no change")
+                st.update(at=now.isoformat(timespec="seconds"), changed=0)
+                continue
+            try:
+                base = json.loads(base_f.read_text(encoding="utf-8-sig"))
+                base = base if isinstance(base, list) else base.get("rows", [])
+            except (OSError, ValueError):
+                out.append(f"{n}: {len(changed)} changed - the copy is being written by something else; next round")
+                continue
+            top = max(str(r.get("_updateStamp") or "") for r in changed)
+            for r in changed:
+                r.pop("_updateStamp", None)
+            if n in SYNC_PARENT:
+                key, forms = SYNC_PARENT[n]
+                parents = sorted({str(r.get(key) or "").strip() for r in changed} - {""})
+                if len(parents) > PARENTS_MAX:
+                    rows, how = pull_graphql(c, dsx), f"{len(parents)} parts changed - read in full"
+                else:
+                    fresh = []
+                    for p in parents:
+                        fresh += _by_parent(c, dsx, key, forms, p)
+                    rows = [r for r in base if str(r.get(key) or "").strip() not in set(parents)] + fresh
+                    how = f"{len(parents)} part(s) re-read whole"
+            else:
+                keys = SYNC_KEYS[n]
+                at = {_key(r, keys): i for i, r in enumerate(base)}
+                rows, new = list(base), 0
+                for r in changed:
+                    i = at.get(_key(r, keys))
+                    if i is None:
+                        at[_key(r, keys)] = len(rows)
+                        rows.append(r)
+                        new += 1
+                    else:
+                        rows[i] = r
+                how = f"{len(changed) - new} updated, {new} new"
+            day.mkdir(parents=True, exist_ok=True)
+            _swap_in(rows, day, n)
+            f = day / f"{n}.json"
+            st.update(wm=top if top and top > wm else wm, at=now.isoformat(timespec="seconds"), changed=len(changed),
+                      base=str(f), base_mtime=f.stat().st_mtime)
+            moved |= {n} & STOCK_MOVES
+            out.append(f"{n}: {len(changed)} changed since {since[11:16]} UTC - {how}")
+        except X3Unavailable as e:
+            out.append(f"{n}: Sage X3 isn't answering - stopped this round ({str(e)[:120]})")
+            break
+        except (SystemExit, Exception) as e:          # noqa: BLE001 - one data set failing never stops the rest
+            out.append(f"{n}: FAILED - {str(e)[:200]}")
+    if "stock" in names and _newest(root, "stock") and sets.get("stock"):
+        st = state.setdefault("stock", {})
+        last = st.get("full_at")
+        due = not last or (now - dt.datetime.fromisoformat(last)).total_seconds() > STOCK_EVERY * 60
+        if moved or due:
+            try:
+                if "fields" not in st or st.get("fields_day") != str(dt.date.today()):
+                    st["fields"], st["fields_day"] = with_optional(c, "stock", sets["stock"])["fields"], str(dt.date.today())
+                rows = pull_graphql(c, dict(sets["stock"], fields=st["fields"]))
+                day.mkdir(parents=True, exist_ok=True)
+                _swap_in(rows, day, "stock")
+                f = day / "stock.json"
+                st.update(full_at=now.isoformat(timespec="seconds"), rows=len(rows), base=str(f),
+                          base_mtime=f.stat().st_mtime)
+                out.append(f"stock: read in full ({len(rows)} rows) - "
+                           + (f"{', '.join(sorted(moved))} changed" if moved else f"{STOCK_EVERY}-minute check"))
+            except (SystemExit, Exception) as e:      # noqa: BLE001
+                out.append(f"stock: FAILED - {str(e)[:200]}")
+    state_f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = state_f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
+    os.replace(tmp, state_f)
+    line = f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {a.env} ({time.time() - t_all:.1f}s): " + "; ".join(out)
+    print(line)
+    try:
+        lf = root / "sync.log"
+        old = lf.read_text(encoding="utf-8").splitlines()[-3000:] if lf.exists() else []
+        lf.write_text("\n".join(old + [line]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    return 1 if any("FAILED" in o or "isn't answering" in o for o in out) else 0
 
 
 def live_check(a):
@@ -1045,6 +1249,11 @@ def main(argv=None):
     p.add_argument("--env", choices=sorted(ENVS), help="a portal environment: mig = SDI Mig (test), uat = We are SDI "
                                                      "(UAT); its own exports folder")
     p.set_defaults(fn=pull)
+    sy = sp.add_parser("sync", help="read-only: top up the newest pull with what changed in Sage X3 since the last "
+                                    "round (8 Dec; every few minutes from Task Scheduler, x3_sync.ps1)")
+    sy.add_argument("names", nargs="*", help="data sets (default: all the screens use)")
+    sy.add_argument("--env", choices=sorted(ENVS), default="uat")
+    sy.set_defaults(fn=sync)
     lc = sp.add_parser("live-check", help="read-only: can the screens stay current with Sage X3? (8 Dec)")
     lc.add_argument("--env", choices=sorted(ENVS), default="uat")
     lc.add_argument("--code", default="DAVE8", help="a part to time a one-part read with")

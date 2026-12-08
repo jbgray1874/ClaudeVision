@@ -93,12 +93,13 @@ PT_SECTION = ("<!-- prototype-orders -->\n<h2 id=\"prototype-orders\">How Protot
 XS = diagram("xs", "SDI Sage X3 Search, from the page to the answer, step by step",
     [("Anyone", "SDI Sage X3 Search (browser)"), ("SDI Intelligence portal", "server SDI-APP01"),
      ("Exports folder", "the newest X3 pull · server"), ("Sage X3", "SDI Mig or We are SDI")],
-    [("msg", 1, 3, "read", "Live Orders' Regenerate and the 05:30\nread pull products, BOMs, routes, stock,\norders"),
-     ("msg", 1, 2, "file", "Keep the newest pull of each\ndata set"),
+    [("msg", 1, 3, "read", "05:30 and Regenerate: the full read;\nevery 5 minutes: only what changed\n(the top-up)"),
+     ("msg", 1, 2, "file", "Keep the copy of each data set,\ncurrent to within 5 minutes"),
      ("msg", 0, 1, "user", "Open the screen; choose\nthe environment"),
      ("msg", 1, 2, "file", "Read the newest pull (kept in\nmemory until a newer one lands)"),
      ("msg", 1, 0, "user", "Parts list, PO lines and SO lines,\nfor searching column by column"),
      ("msg", 0, 1, "user", "Type in the column boxes,\nor click a part"),
+     ("msg", 1, 3, "read", "A part not in the copy yet (just\nloaded): read it live, with its\nnew sub-parts, and add it"),
      ("note", 1, "user", "Explode its BOM through every\nlevel, find where it's used, its\nroute and its open orders"),
      ("msg", 1, 0, "user", "BOM, where used, route,\nworks orders, SO and PO lines")])
 
@@ -106,7 +107,8 @@ XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search w
               '<p class="muted">Searching parts, exploring a BOM and route, looking up orders. Numbers follow the order '
               "things happen; read down the page.</p>\n" + KEY_READ + "\n" + XS + """
 <ol class="flow">
-<li><b>No pull of its own:</b> it reads the Sage X3 data Live Orders already pulls - products, BOMs, routes and stock overnight at 05:30 and at Regenerate; works orders, stock, purchase and sales order lines at every Regenerate.</li>
+<li><b>No pull of its own:</b> it reads the copy of Sage X3's data the portal keeps - read in full at 05:30 (products, BOMs, routes) and at Live Orders' Regenerate (works orders, stock, orders), and <b>topped up every 5 minutes with what changed</b> (see How the screens stay current). One Description column holds Sage X3's three description boxes.</li>
+<li><b>A part loaded since the last read</b> (an estimate just loaded): the explorer reads it from Sage X3 there and then, with any of its parts that are new too, and adds them to the copy - it says "Read from Sage X3 at …".</li>
 <li><b>Parts list:</b> one row per part - descriptions, category, drawing, made or bought, physical and free stock, due in on purchase orders, needed for sales and for works orders, due in on works orders, BOM and route - searchable column by column, as Access's part list.</li>
 <li><b>BOM and route explorer:</b> any part's BOM through every level (quantities per one of the part), where it's used, its route operations and times, and its open works orders, sales and purchase order lines. Click a component to explore it in turn.</li>
 <li><b>Purchase and sales orders:</b> every order line in the pull, open and closed, searchable column by column; click an order number to see all its lines.</li>
@@ -121,7 +123,7 @@ RR = diagram("rr", "Regional Revenue Generation, from the passcode to the board'
      ("note", 1, "user", "Check it against the stored hash\n(5 wrong tries: locked 1 minute)"),
      ("msg", 0, 1, "user", "↻ Read fresh from Sage X3"),
      ("msg", 1, 3, "read", "Read sales invoices and their lines,\nsuppliers, customers, PO lines\nand works order lines"),
-     ("msg", 1, 2, "file", "Keep the newest pull of each data set\n(products from the 05:30 read)"),
+     ("msg", 1, 2, "file", "Keep the newest pull of each data set\n(products kept current by the top-up)"),
      ("msg", 1, 2, "file", "Read the revenue source tags"),
      ("note", 1, "user", "Give every invoice line one source:\ntag, the order's own works order\nor project PO, made, the country\nof the supplier on the PO before\nthe invoice - else Unclassified"),
      ("msg", 1, 0, "user", "Every line in GBP, with its\nsource and the reason"),
@@ -134,13 +136,37 @@ RR_SECTION = ("<!-- regional-revenue -->\n<h2 id=\"regional-revenue\">How Region
               "the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + RR + """
 <ol class="flow">
 <li><b>Its own passcode:</b> the screen opens with the Regional Revenue passcode, not the Daily Sales one (6 Dec), so the board's passcode opens only this screen. Only a hash of it is kept on the server (REVENUE_PASS_HASH, made by <code>--revenue-passcode</code>); the page sends the passcode with each request and forgets it when the tab closes.</li>
-<li><b>↻ Read fresh from Sage X3</b> reads, read-only: <b>sales invoices</b> (number, type, credit or debit, invoice date, accounting date, currency, customer, totals excluding tax in the invoice's currency and in pounds), <b>sales invoice lines</b> (invoice, line, product and description, quantity, net price, amount excluding tax, sales order and line, project), <b>suppliers</b> (code, name, <b>country</b>), <b>customers</b> (code, name, country), <b>purchase order lines</b> (order, supplier, order date, product, project) and <b>works order lines</b> (works order, product, the sales order it was made for). Products (code, <b>category</b>, descriptions, made / bought flags) come from the overnight 05:30 read. One pull at a time, shared with Live Orders.</li>
+<li><b>↻ Read fresh from Sage X3</b> reads, read-only: <b>sales invoices</b> (number, type, credit or debit, invoice date, accounting date, currency, customer, totals excluding tax in the invoice's currency and in pounds), <b>sales invoice lines</b> (invoice, line, product and description, quantity, net price, amount excluding tax, sales order and line, project), <b>suppliers</b> (code, name, <b>country</b>), <b>customers</b> (code, name, country), <b>purchase order lines</b> (order, supplier, order date, product, project) and <b>works order lines</b> (works order, product, the sales order it was made for). Products (code, <b>category</b>, descriptions, made / bought flags) come from the portal's copy - read in full at 05:30 and topped up every 5 minutes with what changed. One pull at a time, shared with Live Orders.</li>
 <li><b>One source per invoice line</b>, the first rule that applies: the product's <b>tag</b>; the <b>order's own evidence</b> (6 Dec) - a works order for the product made for this sales order = in-house, or a purchase order for the product on this order's project = that supplier's country (a project billed to more than one customer is general and not used); <b>made</b> (category FGML or PHANT) = in-house; <b>bought</b> (FGSL, RAWML) = the country of the supplier on the latest purchase order for that product on or before the invoice date, leaving out other jobs' project purchases unless there's nothing else (else the first one after): China (and Hong Kong), Poland, UK = sub-con UK, any other country = other overseas; otherwise <b>Unclassified</b>, with the reason - never guessed.</li>
 <li><b>Money:</b> the line's amount excluding tax, in pounds at the invoice's own rate (its total in pounds ÷ its total in its currency); credit notes negative; the migrated opening balances (types MINV, MCRN, MREC, MJDT, MJCT) left out.</li>
 <li><b>Tags</b> are the only thing the screen saves: per product, in the environment's runs folder on the server, with who and when and a log of every change - until Sage X3 has a product field for them.</li>
 <li><b>Nothing is written to Sage X3, and Access isn't read.</b></li>
 </ol>
 <!-- /regional-revenue -->
+""")
+TU = diagram("tu", "How the screens stay current with Sage X3, one top-up round, step by step",
+    [("Task Scheduler", "server SDI-APP01 · every 5 minutes"), ("The top-up (x3_api.py sync)", "server SDI-APP01"),
+     ("Exports folder", "the copy the screens read · server"), ("Sage X3", "SDI Mig or We are SDI")],
+    [("msg", 0, 1, "user", "Every 5 minutes: one round\nfor each environment"),
+     ("msg", 1, 2, "file", "A full read writing just now?\nThen skip this round"),
+     ("msg", 1, 3, "read", "For each data set the screens use:\nwhat has changed since last time?"),
+     ("msg", 3, 1, "read", "Only the changed records - usually\nnone (about 0.2 s a question)"),
+     ("note", 1, "user", "Swap them in by key; a changed\nBOM or route re-read whole; stock\nre-read when anything moved it"),
+     ("msg", 1, 2, "file", "Write each copy whole (no screen\nreads half a file); note the time"),
+     ("msg", 1, 3, "read", "05:30 and Regenerate: the full read,\nwhich also drops records deleted\nin Sage X3")])
+
+TU_SECTION = ("<!-- x3-topup -->\n<h2 id=\"x3-topup\">How the screens stay current with Sage X3</h2>\n"
+              '<p class="muted">One top-up round, step by step (8 Dec). Numbers follow the order things happen; read '
+              "down the page.</p>\n" + KEY_READ + "\n" + TU + """
+<ol class="flow">
+<li><b>Why a copy at all:</b> a full read of We are SDI is 16,694 products, 30,395 BOM lines and 32,301 route operations - 10 to 20 minutes through Sage X3's API. So the screens open from a copy on the server, and the copy is kept up to date instead of read again in full.</li>
+<li><b>How it knows what changed:</b> Sage X3 stamps every record when it changes (<code>_updateStamp</code>), and its API answers "changed since" in about 0.2 seconds (checked on We are SDI, 8 Dec: <code>x3_api.py live-check</code>). Every 5 minutes, for each data set the screens use - products, BOMs, routes, works orders and their lines, stock, sales and purchase order lines, customers, suppliers, invoices - the top-up asks only for what changed since its last round.</li>
+<li><b>How it updates the copy:</b> changed records replace the old ones by their key (a product's code, an order's number and line, …); a changed BOM or route is read again whole for that part, so a line taken off goes too; stock is read again in full whenever an order, works order or stock record changed, and at least every 30 minutes, because Sage X3 deletes a stock record when it's used up.</li>
+<li><b>What it can't see:</b> a record deleted in Sage X3 has no change time. The full read at 05:30, and Live Orders' Regenerate for works orders, stock and orders, still catch those - as before.</li>
+<li><b>Safe:</b> read-only; never while a full read is writing; each copy is written whole and swapped in. Each round is a line in <code>sync.log</code> in the exports folder, and where each data set got to is in <code>sync_state.json</code>. Run by Task Scheduler (<code>x3_sync.ps1</code>); stopping the task simply returns the screens to the 05:30 copy.</li>
+<li><b>Single parts are read live:</b> a part the copy doesn't have yet is read from Sage X3 when it's explored (SDI Sage X3 Search), so a part loaded a minute ago shows straight away.</li>
+</ol>
+<!-- /x3-topup -->
 """)
 PART_RR = ("<tr><td>Regional Revenue Generation</td><td>Reads Sage X3's newest pull (read-only): sales invoices and lines, "
            "products, suppliers and their countries, purchase order lines; gives every invoice line one source (in-house, "
@@ -171,6 +197,10 @@ def main(argv=None):
     if a3 in s:
         s = s[:s.index(a3)] + s[s.index(b3) + len(b3):]
     s = s.replace(anchor, RR_SECTION + anchor, 1)
+    a4, b4 = "<!-- x3-topup -->", "<!-- /x3-topup -->\n"                 # 8 Dec: the top-up
+    if a4 in s:
+        s = s[:s.index(a4)] + s[s.index(b4) + len(b4):]
+    s = s.replace(anchor, TU_SECTION + anchor, 1)
     if "<td>Regional Revenue Generation</td>" not in s:
         s = s.replace("<tr><td>Access-number register</td>", PART_RR + "\n<tr><td>Access-number register</td>", 1)
     s = s.replace("Commercial Invoices and Daily Sales screens, user guides", "Commercial Invoices, Daily Sales and "
@@ -187,7 +217,7 @@ def main(argv=None):
                   "The Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate → X3, Commercial Invoices and Daily "
                   "Sales screens", 1)
     p.write_text(s, encoding="utf-8")
-    print(f"{p}: Prototype Orders, SDI Sage X3 Search and Regional Revenue Generation sections in place")
+    print(f"{p}: Prototype Orders, SDI Sage X3 Search, Regional Revenue Generation and top-up sections in place")
 
 
 if __name__ == "__main__":
