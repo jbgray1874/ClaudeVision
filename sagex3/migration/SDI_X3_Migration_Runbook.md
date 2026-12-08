@@ -52,7 +52,7 @@ an old file. Read section 1 before every run.
 > Any account an order or item names must be in Sage X3 or in the set's own customer / supplier file - the check
 > FAILs otherwise (it reads the set's YA004BPC / YA004BPS files as well as the target's lists).
 
-### 0a. Open items – don't forget (kept current; last checked 8 Dec 09:15)
+### 0a. Open items – don't forget (kept current; last checked 8 Dec 09:35)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -65,12 +65,17 @@ open item is listed here until it's done; tick it off in the running log when it
   (0a-0c), 640 products and costs, 1,143 BOM lines, 1,277 route operations. Hand-over workbook
   `0_Everything_accounted_for_7Dec2206.xlsx`: extract vs set counts, load order, 'Issues to fix' with owners.
 - ~~James runs `sql/fix_new_supplier_codes_2026-12-07.sql`~~ **done 8 Dec 09:19: CORRECTED 11, suppliers not on 5xx 0.**
-  **To do:** send the zip to Acuity (email drafted); Ethan
-  resets SDI Mig's transactions first, then loads in the workbook's order. The 7 Dec stock zip is superseded.
-- **For Finance (flagged, loaded):** intercompany customers SDI100 / SDI101; staff expense suppliers; 22 negative order
-  lines (credit notes); 3 customers / 58 suppliers traded in 24 months with nothing open still have no code (NEWC /
-  NEWS) - accounts or not, James's call. For Marc: works orders / BOMs / routes on bought-in products. For
-  Production: 39 fully-made works orders loaded at the ordered quantity.
+  ~~Send the zip to Acuity~~ **sent by James to Ethan, 8 Dec.** Ethan resets SDI Mig's transactions first, then loads
+  in the workbook's order, **by 9 Dec** (past dates are set to 09/12/2026; later = rebuild, no new extract). The 7 Dec
+  stock zip is superseded.
+- **Everything still to resolve, by owner, is in ONE register (Claude Doc, private, 8 Dec 09:30):
+  "SDI Mig reload – workarounds, assumptions and open issues"** https://claude.ai/artifact/WhiUtwFQi4qN7StZxhri1m -
+  James J1-J7 (NEWC / NEWS 3 / 58, 30 status-C lines, dormant products, merged codes, the load date), Marc M1-M7 (S
+  codes and parent BOMs naming the PHANT, 28 works orders on bought-in products, 11 with no BOM, 1 with no route,
+  FGML valuation, 69 zero-cost), Finance F1-F8 (22 SO + 1 PO negative lines, WIP GBP 242,263.59 on 38 works orders,
+  the TB, accounting date, intercompany, account checks, 150 twin lots, FIF in We are SDI), users U1-U7 (38 fully-made
+  works orders, 2,522 lots at A001, 942 zero-price SO lines, past dates), Acuity A1-A8. Keep it current with this
+  section; the counts come from the set's files (the earlier "39 fully made" / "22 negative" were 38 / 22 SO + 1 PO).
 
 **Where it stands, 7 Dec 16:00 (James: "what items are still outstanding and can we not work them out?")**
 - **We can work out ourselves (no one to wait for):**
@@ -9057,4 +9062,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Accounts:** new `build_accounts_load_first.py` - 29 customers (64 addresses) and 15 suppliers the files name that SDI Mig doesn't hold, from tonight's accounts extract with the 18 Nov rules; first in the set (0a-0c).
   - **Result:** `runs/2026-12-07_consolidated` PASSED (127 / 6 issues / 0 fail); zip `SDI_Mig_complete_set_7Dec2206.zip` made by the check. Master data built in full too (`runs/2026-12-07/out`: 19,502 products, 32,036 BOM lines, 33,203 route operations, 14,564 product-supplier pairs).
 - **09:20 – Supplier-code fix run (James, SSMS):** CORRECTED 11; the 11 now BRI502, CHA502, DAN502, DIL501, KAY500, LIA500, LIZ500, MAR501, OPT501, SPO500, TOM500 - as the set carries them; suppliers not on 5xx: 0. The cross-reference and the set agree. Next: the zip to Acuity.
+- **09:30 – Zip sent to Ethan (James); the open-issues register written** (James: "Do we want to state what the
+  workarounds are and assumptions and issues we've worked around etc. that still need resolving - through either the
+  users, or me or marc?").
+  - Claude Doc "SDI Mig reload – workarounds, assumptions and open issues" (private):
+    https://claude.ai/artifact/WhiUtwFQi4qN7StZxhri1m - summary, then one table per owner (James, Marc, Finance, users,
+    Acuity), then every workaround with its count. Every count read from the set's files, not from memory.
+  - Checked while writing: the 94 rows flagged "account not in the load" (SO 70, customer items 9, supplier items 15,
+    PO 1) all name accounts in 0a-0c, so they clear once those load. Selina's two deferred orders (10017141: 19 lines,
+    10017198: 2 lines) are in the set in full, one negative line each loaded at 0 for Finance - no standalone file
+    needed.
 
