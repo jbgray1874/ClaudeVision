@@ -9449,4 +9449,26 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   so the guide gets the real steps and the tab gets the fields' names. Assumption to confirm with her test: setting a
   product's group changes the product's last-changed stamp, so the top-up shows it within minutes (otherwise it shows
   after the 05:30 read).
+- **13:10 – Product groups tab built for Selina: what the report needs, her questions, the report's layout.** James: "we need
+  to build a screen for her in sagex3 search screen with a template that either needs underlying data or
+  clarifications, but it needs to be built first before an e-mail gets sent. we also need to change the user guide
+  and the architecture to include a section about this. the e-mail to her should have some technical merit around
+  what is done with the API".
+  - **`x3_search.py`:** `PG_SPEC` - the five fields' names (blank until SDI names them; proposed Range, Purpose, Stock
+    policy, Revenue source, spare) and eight questions for SDI (which groups and customers; field names; what usage
+    means and over which periods; stock detail; the Access report's layout; more than one range; who sets a new
+    product's groups; the Sage X3 menus and table numbers) - one edit when she answers. `groups()` returns "needs":
+    groups read / products tagged / stock and orders read / invoices read / field names / questions, each ok, data
+    (waiting for Sage X3 data) or ask (needs an answer); the group columns take the fields' names.
+  - **Page:** "What this report needs" panel (✓ Ready / ⏳ Waiting for data / ❓ Needs an answer), the questions with
+    📋 Copy the open questions, and - while no product has a group - the report's layout with one made-up EXAMPLE row
+    (grey italics; never in the CSV, which says "nothing to download yet"). Tested in a browser on made-up data, both
+    states (SDI Mig with groups, We are SDI without), no page errors.
+  - **Guide:** section 10 rewritten - what it's for, the needs panel, before any product has a group (new picture
+    s10a_groups_needs.png), setting groups up in Sage X3 (to be confirmed, Q8), using it, how it gets the data; 12
+    pages. **Architecture:** new "How Product groups works" (diagram + 7 steps: purpose, where Sage X3 keeps them and
+    the node error / product-list route, when, the report, what it needs, environments, read-only) and "Statistical
+    group" in the glossary - on main-2026 as `ae7df749` (James: "yes, add them to main-2026"; checks pass).
+  - **To do:** PC pull and robocopy (tab, guide); laptop deploy (main-2026 3e4ccfc2 + cfa3a3b9 + ae7df749); then the
+    email to Selina (chat).
 
