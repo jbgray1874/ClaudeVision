@@ -63,7 +63,7 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **The top-up (8 Dec): the screens kept within 5 minutes of Sage X3 - LIVE on the server since 11:33 (scheduled task "SDI Sage X3 top-up", every 5 minutes as SYSTEM; both environments exit 0, 2-6 s a round; `x3_sync_task.log` and each exports folder's `sync.log`). 11:51 fix (rows handed back by the 5-minute overlap counted as changes every round): PC pull and robocopy. Still to do: laptop deploy for the architecture page.**
 
-**The real-time cache (8 Dec 14:03, SCRUM-383 / LO-15): BUILT, tested on made-up data, NOT on the server yet (commit ebc1453f).** A worker for each environment inside the portal service runs the same top-up round every 30 seconds (`x3_live.py`, read-only, 14 small questions); each data set is held in memory once and shared by every screen; SDI Sage X3 Search shows "● Live · Sage X3 as at …" and refreshes its own lists (filters, sort and scroll kept). The 5-minute scheduled task stays as the fall-back and stands aside while the worker's heartbeat (`_live_worker.json`) is fresh; one round at a time per environment (`_sync.lock`). Off, no restart: a `_live_off` file in an exports folder; `X3_LIVE_OFF=1` in .env keeps both off. To do: PC pull and robocopy; laptop deploy of live_orders_routes.py + architecture (main-2026) and a restart; check the badge and the logs.
+**The real-time cache (8 Dec 14:03, SCRUM-383 / LO-15): BUILT, tested on made-up data; for the NEW server - SDI-APP01 stays as it is (James 14:09: "the server has little memory.. maybe we deploy onto the new server and keep as is for now"). OFF unless the portal's .env says `X3_LIVE=1`; off, nothing changes (no worker, nothing held in memory, the 5-minute task as now). Memory: ~100 MB per environment on top of today's Search (~150 MB once opened), up to ~265 MB per environment with every data set held, ~180 MB more for a few seconds while a round rewrites routes.** A worker for each environment inside the portal service runs the same top-up round every 30 seconds (`x3_live.py`, read-only, 14 small questions); each data set is held in memory once and shared by every screen; SDI Sage X3 Search shows "● Live · Sage X3 as at …" and refreshes its own lists (filters, sort and scroll kept). The 5-minute scheduled task stays as the fall-back and stands aside while the worker's heartbeat (`_live_worker.json`) is fresh; one round at a time per environment (`_sync.lock`). Off, no restart: a `_live_off` file in an exports folder; `X3_LIVE_OFF=1` in .env keeps both off. To do on the new server: deploy, `X3_LIVE=1` in its .env, restart; check the badge and the logs.
 
 **Product groups (8 Dec, SCRUM-382): BUILT 12:15 - the 🏷 Product groups tab in SDI Sage X3 Search reads ONLY Sage X3's product statistical groups (+ stock, orders, invoices), for the environment chosen - Selina tests on SDI Mig / We are SDI until go-live. Reports never take data from Access (James 12:05). Every screen and the top-up now refuse a day folder from the other environment. To do: PC pull and robocopy; `schema statistical` (server) to confirm Sage X3's node; laptop deploy for the route; Marc sets the groups up in a test environment; James + SDI decide the fields and list.**
 
@@ -9555,3 +9555,29 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **To do:** PC pull and robocopy (safe on its own: with the old route the page shows no Live badge); laptop deploy of
     live_orders_routes.py + the architecture page (main-2026, on James's OK) and `Restart-Service SDIIntelligence
     -Force`; then on the server check the badge, `sync.log` (the worker's rounds) and `x3_sync_task.log` ("skipped").
+- **14:11 – Real-time cache: off by default; it goes on the new server (James 14:09: "how much memory will that take ? the
+  server has little memory.. maybe we deploy onto the new server and keep as is for now").**
+  - **Measured** (rows shaped like Sage X3's, from api_datasets.json, at We are SDI's sizes - 16,694 products, 30,395 BOM
+    lines, 32,301 route operations, the rest estimated): a data set takes about 4.3x its JSON file size in memory -
+    ~62 MB of files, ~265 MB in memory per environment if every data set is held. SDI Sage X3 Search ALREADY holds
+    ~150 MB per environment once opened (products, routes, order lines); the cache adds ~100 MB per environment for the
+    rest of Search's data (stock, BOM lines, invoices and their lines, customers) - ~0.2 GB both environments, ~0.5 GB with
+    every data set held. A round that rewrites routes peaks at ~180 MB for a few seconds (the scheduled task does the same
+    today, in its own process, when routes change). SDI-APP01 also runs two SQL Server instances (2 Dec) - no headroom to
+    spare.
+  - **Correction to 14:06:** the PC pull and robocopy was NOT memory-neutral on its own - Search, Prototype Orders and
+    Regional Revenue read through `rows_of`, which would have kept every data set they read in memory even with the old
+    route. James hadn't run it.
+  - **Now opt-in:** `x3_live.enabled()` = `X3_LIVE=1` in the portal's .env (and not `X3_LIVE_OFF=1`). Off: `cached_rows`
+    reads the file every time and keeps nothing (as before 8 Dec), no worker starts, the page's badge says "Sage X3 as at
+    hh:mm · checked every 5 minutes" (new route) or nothing (old route), the service log says "real-time cache: off
+    (X3_LIVE=1 in .env turns it on)". The other 8 Dec fixes still apply either way: one round at a time (`_sync.lock`),
+    the explorer waiting for a round, the stock gap, the token per connection, a new day's folder stamped with its
+    environment. Tested: off holds nothing and starts nothing; on as at 14:06; X3_LIVE_OFF wins; the route off; the
+    top-up tests again.
+  - **Docs:** architecture "How the screens stay current" says 5 minutes, or 30 s where the cache is on, with an "On and
+    off" and a "Memory" item for sizing the new server; Search guide: 5 minutes, plus a paragraph for where the portal runs
+    the real-time cache (HTML + PDF).
+  - **SDI-APP01: nothing to deploy for this.** The code is safe there (off) whenever the next pull and robocopy happens for
+    something else. **New server:** size it with ~0.5 GB for the portal's Sage X3 data on top of what it runs today
+    (plus ~0.2 GB headroom for a round); deploy, set `X3_LIVE=1` in its .env, restart.

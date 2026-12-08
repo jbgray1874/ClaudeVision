@@ -867,12 +867,16 @@ def search_data(env: str = "uat", what: str = "parts", x_sdi_key: str | None = H
 
 # 8 Dec (James: "we need to build a real time cache"): the real-time workers (x3_live.py, one per environment) start
 # with the service and keep the Sage X3 copy within ~30 seconds of Sage X3; the 5-minute scheduled task stands aside
-# while they run. X3_LIVE_OFF=1 in .env keeps them off; a file _live_off in an exports folder pauses one, no restart.
+# while they run. OFF unless .env says X3_LIVE=1 (James: "the server has little memory.. maybe we deploy onto the new
+# server and keep as is for now") - off, the portal behaves exactly as before. A file _live_off in an exports folder
+# pauses one environment's worker, no restart.
 def _start_live():
     try:
         mod, _ = _search_mod()
         if hasattr(mod, "live_start"):
-            print("[Sage X3] real-time cache:", mod.live_start(), flush=True)
+            on = mod.live_start()
+            print("[Sage X3] real-time cache:", on if any(on.values()) else "off (X3_LIVE=1 in .env turns it on)",
+                  flush=True)
     except Exception as e:                                    # noqa: BLE001 - never stop the portal starting
         print(f"[Sage X3] real-time cache didn't start: {e}", flush=True)
 

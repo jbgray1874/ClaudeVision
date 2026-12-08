@@ -16,8 +16,16 @@ products, 30,000+ BOM lines ...). This module, loaded once inside the portal ser
     file time - what a screen polls to know its data changed, and to say "as at hh:mm:ss".
 
 Read-only to Sage X3, like everything that reads it. The environments never mix: each has its own worker, folder and
-copy (x3_api.wrong_env guards the folders). Off switch, no restart needed: a file named _live_off in the environment's
-exports folder (the worker idles and the scheduled task takes over), or X3_LIVE_OFF=1 in the service's settings.
+copy (x3_api.wrong_env guards the folders).
+
+OFF unless the service's settings say X3_LIVE=1 (8 Dec, James: "how much memory will that take? the server has little
+memory.. maybe we deploy onto the new server and keep as is for now"). Off, nothing changes: no worker, nothing kept in
+memory - each screen reads the files as before and the 5-minute scheduled task keeps the copy current. Measured on
+Sage X3-shaped rows at We are SDI's sizes: about 4-5x the JSON file size in memory; ~100 MB per environment on top of
+what SDI Sage X3 Search holds today (~150 MB once opened), up to ~265 MB per environment with every data set held, and
+briefly up to ~180 MB more while a round rewrites the biggest data set (routes; the scheduled task does the same today,
+in its own process). When on: a file named _live_off in an environment's
+exports folder pauses its worker with no restart (the scheduled task takes over); X3_LIVE_OFF=1 overrides X3_LIVE.
 """
 import datetime as dt
 import hashlib
@@ -40,13 +48,29 @@ _workers = {}                     # env -> thread
 _status = {}                      # env -> dict
 
 
+def enabled():
+    """The real-time cache runs only where the portal's settings say X3_LIVE=1 (and not X3_LIVE_OFF=1)."""
+    return os.environ.get("X3_LIVE") == "1" and os.environ.get("X3_LIVE_OFF") != "1"
+
+
+def _read(f):
+    try:
+        data = json.loads(Path(f).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, list) else data.get("rows", [])
+
+
 # ---------------------------------------------------------------- the shared copy of each data set
 def cached_rows(f):
     """The rows of one data-set file, read again only when the file changes (time and size), and shared by every
     screen. Callers only read them (checked 8 Dec: Search, Prototype Orders, Regional Revenue build their own rows).
-    A file being written just then keeps the last good copy."""
+    A file being written just then keeps the last good copy. With the cache off: read from the file every time and
+    nothing kept - exactly as before 8 Dec."""
     if not f:
         return []
+    if not enabled():
+        return _read(f) or []
     f = Path(f)
     try:
         st = f.stat()
@@ -56,11 +80,9 @@ def cached_rows(f):
     hit = _rows.get(key)
     if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
         return hit[2]
-    try:
-        data = json.loads(f.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
+    rows = _read(f)
+    if rows is None:
         return hit[2] if hit else []
-    rows = data if isinstance(data, list) else data.get("rows", [])
     with _lock:
         # an older day's copy of the same data set in the same exports folder is no longer the newest: let it go
         for k in [k for k in _rows if k != key and Path(k).name == f.name and Path(k).parent.parent == f.parent.parent]:
@@ -71,8 +93,8 @@ def cached_rows(f):
 
 # ---------------------------------------------------------------- the worker
 def start(env):
-    """Start the worker for one environment (once per service; a second call does nothing)."""
-    if env not in x3_api.ENVS or os.environ.get("X3_LIVE_OFF") == "1":
+    """Start the worker for one environment (once per service; a second call does nothing). Off unless X3_LIVE=1."""
+    if env not in x3_api.ENVS or not enabled():
         return False
     with _lock:
         t = _workers.get(env)
@@ -146,7 +168,7 @@ def status(env, names=None):
     root = Path(x3_api.exports_root(env))
     st = dict(_status.get(env) or {})
     t = _workers.get(env)
-    live = bool(t and t.is_alive()) and not (root / OFF_FILE).exists()
+    live = enabled() and bool(t and t.is_alive()) and not (root / OFF_FILE).exists()
     as_at = st.get("last")
     if not as_at:
         try:
