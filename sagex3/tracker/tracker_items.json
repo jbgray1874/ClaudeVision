@@ -1977,6 +1977,25 @@
    "sdi_only": false
   },
   {
+   "id": "SCRUM-382",
+   "ref": "LO-14",
+   "jira": "SCRUM-382",
+   "parent": "SCRUM-241",
+   "group": "Live Orders",
+   "area": "",
+   "title": "Product groups for customer reporting: Sage X3 product statistical groups, seeded from Access description 2; a Groups view in SDI Sage X3 Search",
+   "status": "To Do",
+   "priority": "",
+   "owner": "James",
+   "raised_by": "SDI / Marc",
+   "raised": "2026-12-08",
+   "answer": "8 Dec: Access groups products by description 2; Sage X3 has 5 free product statistical groups (Marc). Proposed: 1 Range, 2 Purpose (e.g. TICKETING), 3 Stock policy, 4 Revenue source, 5 spare. product_groups_sheet.py lists what Access holds for SDI to keep / merge / leave out (3,024 migrated products with a description 2, 1,948 values; 365 mention tickets). Then the values and each product's groups are loaded, and SDI Sage X3 Search gets a Groups view (stock, usage, WOs, POs). To decide: James with SDI, then Marc.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-08",
+   "sdi_only": false
+  },
+  {
    "id": "R5-BPC",
    "ref": "MIG-R5 BPC",
    "jira": "SCRUM-362",

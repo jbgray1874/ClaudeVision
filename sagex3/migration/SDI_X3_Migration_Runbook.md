@@ -63,6 +63,8 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **The top-up (8 Dec): the screens kept within 5 minutes of Sage X3 - LIVE on the server since 11:33 (scheduled task "SDI Sage X3 top-up", every 5 minutes as SYSTEM; both environments exit 0, 2-6 s a round; `x3_sync_task.log` and each exports folder's `sync.log`). 11:51 fix (rows handed back by the 5-minute overlap counted as changes every round): PC pull and robocopy. Still to do: laptop deploy for the architecture page.**
 
+**Product groups (8 Dec 12:02, SCRUM-382): Sage X3's 5 product statistical groups, seeded from Access description 2 (`scripts/product_groups_sheet.py`); a Groups view in SDI Sage X3 Search. Waiting on James + SDI to decide the fields and list, then Marc.**
+
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
 **SDI Sage X3 Search - one Description (Dave, 8 Dec 09:12): built 10:35. To do: PC pull and robocopy** (no restart -
@@ -9308,3 +9310,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     route (stock read); rounds 2-3 "no change", no stock read; round 4 picks up one line changed again (stock read).
   - **To do:** PC pull and robocopy (the task picks it up on its next round; nothing to restart). The first round after
     has no "seen" yet, so it reports those rows once more, then goes quiet.
+- **12:02 – Product groups for customer reporting (SCRUM-382, LO-14).** SDI: group products for certain customers
+  (standard / repeat lines, or a purpose such as ticketing), then report stock, usage, WOs and POs in progress for
+  them; Access does it with a shared description 2. Marc: 5 product statistical groups, free to use - decide with James.
+  - **What Access holds (7 Dec run, 19,502 migrated products):** 3,024 have a description 2 (1,948 values, spellings
+    merged), already loaded into Sage X3's description 2 as it is. Real groups (A Line 183, STANDARD LINE 145, HORTI 64,
+    A Line Renewal 35, a few smaller ranges) sit next to price notes, print notes (3 spellings) and checks. Ticketing
+    was never a group: 365 products mention tickets, 30 of them in description 2. The ranges are each bought by several
+    customer accounts, so the customer isn't a group field - it comes from the orders.
+  - **Proposed:** 1 Range, 2 Purpose, 3 Stock policy, 4 Revenue source (Regional Revenue's design tag), 5 spare; pick
+    lists in Sage X3, one value per field per product.
+  - **New `scripts/product_groups_sheet.py <run> <out.xlsx>`** (read-only): Description 2 values (products, stock, open
+    SO / WO / PO, customer accounts, looks like, proposed group, SDI's keep / merge / leave out), Products, Ticketing,
+    The five groups. Workbook in the scratchpad (data, not git).
+  - **Search tool:** a Groups view (pick a group: stock, needed, on WOs, due on POs, usage, customers; drill in), from
+    description 2 until the statistical groups are loaded. Not built - waits for the decision.
+  - **To do:** James with SDI (the fields, the list, who sets a new product's group, go-live or after), then Marc
+    (the lists in Sage X3; statistical group columns on ZSDIITM or a small update). Find the GraphQL field with
+    `x3_api.py fields x3MasterData.product` before building.
