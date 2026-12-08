@@ -1267,6 +1267,8 @@ There is no data dictionary for Access; everything below was found by querying t
 
 ## 11. Traps we hit – don't hit them again
 
+**A manual Sage X3 pull for the SCREENS must write where the portal reads (8 Dec).** `x3_api.py pull` without `X3_EXPORT_DIR` writes to `C:\Users\administrator.SDI\SDI_X3_exports[_UAT]\<date>` - right for the migration's lists (section 12), but the portal reads `C:\ProgramData\SDI\LiveOrders\X3_exports[_UAT]` (the server's `X3_EXPORT_DIR`). On 8 Dec a products / BOMs / routes pull for Search landed in the user folder and was copied across with robocopy. For the screens: set `$env:X3_EXPORT_DIR="C:\ProgramData\SDI\LiveOrders\X3_exports"` first (the pull adds `_UAT` for `--env uat`) - or don't pull at all: since 8 Dec the explorer reads a new part live.
+
 **Lessons from 7 Dec – the worst day of the migration so far (James: "this is very poor work"):**
 - **Zips went to Acuity without the rules applied.** The stock zip was sent with load-first files that had no
   spreadsheet (1c); the consolidated set was ready to send with 117 rows dropped (section 9's STOP) and works orders
@@ -9237,3 +9239,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     and in the browser on made-up data; first real use is Dave's next look at DAVE8.
   - **To do:** PC pull and robocopy (no restart). The Estimate page's help text changed too
     (`est_x3_page.html`): it goes with the next laptop deploy. Reply to Dave drafted in chat.
+- **11:20 – James's manual We are SDI pull (products 16,694, BOM lines 30,395, route operations 32,301) went to the user folder, not the portal's** - my command didn't set `X3_EXPORT_DIR`. Copied across with robocopy (products / boms / routes). Trap added to section 11. We are SDI holds 16,694 products against SDI Mig's 20,133 and the 7 Dec build's 19,502 - to check with its products.csv (DAVE8's missing materials).
