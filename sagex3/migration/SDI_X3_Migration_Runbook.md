@@ -9506,4 +9506,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   SDIIntelligence -Force` (live_orders_routes.py is Python), Ctrl+F5, open http://10.0.0.5:8071/#x3search/groups/wearesdi;
   then the email to Selina (final draft in chat, with the Access description-2 workbook as her optional starting list).
   Regional Revenue's own passcode (REVENUE_PASS_HASH) was already set on the server on 6 Dec, so nothing locks.
+- **13:47 – SDIIntelligence restarted (James): Running.** The groups list (what=groups) and the explorer's environment tag
+  are now live. Next: Ctrl+F5, open http://10.0.0.5:8071/#x3search/groups/wearesdi and check the Product groups tab
+  (needs panel, questions, the EXAMPLE row); then the email to Selina. Proposed next (awaiting James's go): a real-time
+  cache - the copy held in the portal's memory per environment, a worker applying Sage X3's changes every ~30 s, the
+  screens updating themselves, snapshots still written, and the lists' logic in modules the service re-reads (fewer
+  restarts).
 
