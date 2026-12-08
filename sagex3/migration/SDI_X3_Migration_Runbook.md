@@ -9240,3 +9240,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **To do:** PC pull and robocopy (no restart). The Estimate page's help text changed too
     (`est_x3_page.html`): it goes with the next laptop deploy. Reply to Dave drafted in chat.
 - **11:20 – James's manual We are SDI pull (products 16,694, BOM lines 30,395, route operations 32,301) went to the user folder, not the portal's** - my command didn't set `X3_EXPORT_DIR`. Copied across with robocopy (products / boms / routes). Trap added to section 11. We are SDI holds 16,694 products against SDI Mig's 20,133 and the 7 Dec build's 19,502 - to check with its products.csv (DAVE8's missing materials).
+- **11:20 – "SDI Intelligence need to read from Sage X3, not from files ... we have the Sage X3 API access" (James).**
+  - Where it stands: every screen already reads Sage X3 through the API (read-only connected application) - but the
+    big lists (We are SDI: 16,694 products, 30,395 BOM lines, 32,301 route operations; a full read takes 10-20 min)
+    are read at 05:30 and saved, and orders / stock at a Live Orders Regenerate; the screens open from that copy.
+  - The way to keep them current with Sage X3: (1) one part / one order read live when opened (the explorer does,
+    since today); (2) the lists topped up every few minutes with only what changed in Sage X3 since the last read -
+    which needs X3's last-changed field and a 'changed since' filter; (3) a live 'contains' search, only if X3's
+    filter takes one. None of these names is guessed: new read-only `x3_api.py live-check --env uat` finds them (time-like
+    fields per data set and whether `_gt` is accepted; `_regex` / `_like` / `_contains`; one part's read time) and
+    saves `x3_live_check_uat.txt`. James runs it on the server after a PC pull and robocopy; the design follows its answer.

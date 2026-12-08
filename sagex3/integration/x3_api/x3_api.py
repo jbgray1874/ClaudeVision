@@ -946,6 +946,80 @@ def query_cmd(a):
     print(json.dumps(gql(load_conf(), Path(a.file).read_text()), indent=1, default=str))
 
 
+def live_check(a):
+    """8 Dec (James: "Dave's / SDI Intelligence need to read from sagex3 not from files ... we have the Sagex3 API
+    access"). Read-only, a few small queries: what it takes for the screens to stay current with Sage X3 instead of a
+    05:30 copy - for each data set the screens use, the fields that look like a last-changed time and whether X3 takes
+    a 'changed since' filter on them; whether X3 can search a code / description by 'contains'; how long one part
+    takes to read. Field and filter names are found here, never guessed. Nothing is written to X3 or to the exports."""
+    c = for_env(load_conf(), a.env)
+    t0 = time.time()
+    s = gql(c, INTROSPECT)["__schema"]
+    types, root = {t["name"]: t for t in s["types"]}, s["queryType"]["name"]
+    tops = {f["name"]: _base(f["type"])["name"] for f in types[root]["fields"] or []}
+    out = [f"Sage X3 live check - {ENVS.get(a.env, {}).get('label', a.env)} ({c.get('endpoint')}), "
+           f"{dt.datetime.now():%d/%m/%Y %H:%M}", f"schema read in {time.time() - t0:.1f}s", ""]
+    since_d = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    stamp = re.compile(r"(?i)upd|update|modif|stamp|chang|creat")
+
+    def timed(path, fields, flt, n=5):
+        t = time.time()
+        try:
+            rows = pull_graphql(c, {"path": path, "fields": fields, "filter": flt}, limit=n)
+            return True, rows, time.time() - t, ""
+        except X3Unavailable:
+            raise
+        except (SystemExit, Exception) as e:          # noqa: BLE001 - X3 refused this form: say so, carry on
+            return False, [], time.time() - t, " ".join(str(e).split())[:140]
+
+    for name in [n for n in ("products", "boms", "routes", "so_lines", "po_lines", "stock", "wo_products",
+                             "works_orders") if n in NODES]:
+        top, node = NODES[name]
+        f = next((x for x in types.get(tops.get(top, ""), {}).get("fields") or [] if x["name"] == node), None)
+        node_t = _node_type(types, _base(f["type"])["name"]) if f else None
+        if not node_t:
+            out.append(f"{name}: {top}.{node} not in this X3's schema")
+            continue
+        flds = [(x["name"], _base(x["type"]).get("name")) for x in types[node_t].get("fields") or []
+                if _base(x["type"]).get("kind") in SCALAR]
+        cands = [(n, t) for n, t in flds if stamp.search(n)]
+        out.append(f"{name} ({top}.{node}): time-like fields " + (", ".join(f"{n} [{t}]" for n, t in cands) or "none"))
+        for fld, _t in [x for x in cands if not re.search(r"(?i)creat", x[0])][:3]:
+            for val in (since_d, f"{since_d}T00:00:00Z"):
+                ok, rows, secs, why = timed([top, node], fld, f"{{{fld}: {{_gt: '{val}'}}}}")
+                out.append(f"   {fld} > {val}: " + (f"ACCEPTED - {len(rows)} row(s) in {secs:.1f}s, e.g. "
+                                                    f"{[r.get(fld) for r in rows[:2]]}" if ok else f"refused ({why})"))
+                if ok:
+                    break
+        time.sleep(PAUSE)
+    out.append("")
+    probe = (a.code or "").strip()
+    if probe:
+        ok, rows, secs, why = timed(list(NODES["products"]), "code localizedDescription1", f"{{code: '{probe}'}}", 1)
+        out.append(f"one product, exact code {probe}: " + (f"{len(rows)} row(s) in {secs:.1f}s" if ok else f"refused ({why})"))
+        b = NODES["boms"]
+        ok, rows, secs, why = timed(list(b), "sequence componentProduct { code }",
+                                    f"{{parentProduct: {{code: '{probe}'}}}}", 500)
+        out.append(f"its BOM lines: " + (f"{len(rows)} in {secs:.1f}s" if ok else f"refused ({why})"))
+    word = (a.word or "MIRROR").upper()
+    for fld in ("code", "localizedDescription1"):
+        for flt in (f"{{{fld}: {{_regex: '{word}'}}}}", f"{{{fld}: {{_regex: '.*{word}.*'}}}}",
+                    f"{{{fld}: {{_like: '%{word}%'}}}}", f"{{{fld}: {{_contains: '{word}'}}}}"):
+            ok, rows, secs, why = timed(list(NODES["products"]), "code localizedDescription1", flt, 10)
+            out.append(f"products where {flt}: " + (f"ACCEPTED - {len(rows)} row(s) in {secs:.1f}s, e.g. "
+                                                    f"{[r.get('code') for r in rows[:3]]}" if ok else f"refused ({why})"))
+            if ok and rows:
+                break
+    text = "\n".join(out)
+    print(text)
+    f = EXPORTS.parent / f"x3_live_check_{a.env or 'mig'}.txt"
+    try:
+        f.write_text(text + "\n", encoding="utf-8")
+        print(f"\nSaved in {f}")
+    except OSError:
+        pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Read-only Sage X3 API client")
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -971,6 +1045,11 @@ def main(argv=None):
     p.add_argument("--env", choices=sorted(ENVS), help="a portal environment: mig = SDI Mig (test), uat = We are SDI "
                                                      "(UAT); its own exports folder")
     p.set_defaults(fn=pull)
+    lc = sp.add_parser("live-check", help="read-only: can the screens stay current with Sage X3? (8 Dec)")
+    lc.add_argument("--env", choices=sorted(ENVS), default="uat")
+    lc.add_argument("--code", default="DAVE8", help="a part to time a one-part read with")
+    lc.add_argument("--word", default="MIRROR", help="a word to try a 'contains' search with")
+    lc.set_defaults(fn=live_check)
     pg = sp.add_parser("ping")
     pg.add_argument("--env", choices=sorted(ENVS))
     pg.set_defaults(fn=ping)
