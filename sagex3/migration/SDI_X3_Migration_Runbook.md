@@ -9426,4 +9426,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **To do:** PC pull and robocopy; the read again on both environments - no "part of a record missing" note means
     the groups are read and simply empty; then Marc sets up values in a test environment. The node error is no longer
     blocking: worth reporting to Acuity with the Support IDs, as an FYI.
+- **12:54 – Product groups read on both environments: OK, empty.** After the 7112ccea pull (James): We are SDI - 16,000+
+  products read through their statisticalGroups list, `product_groups: 0 rows`, no "part of a record missing" note;
+  SDI Mig - 20,000+ products, 0 rows, no note. So the read works and no product has a statistical group yet. Each
+  environment's folder now has its product_groups.json (empty): the top-up re-reads a changed product's groups from
+  here on, and the 05:30 read reads them with the products. Next: laptop deploy (main-2026 cfa3a3b9) for the Groups
+  tab; Marc sets up values in a test environment (email drafted); Selina tags a few products and tests.
 
