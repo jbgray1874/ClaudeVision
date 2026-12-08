@@ -9360,7 +9360,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     node (refreshes the saved schema - read-only). Laptop deploy of `live_orders_routes.py` (lets the page ask for
     `groups`; the explorer's answer says its environment) and `system_architecture.html`. Then Marc sets up the group
     values in a test environment and Selina sets a few products to try it.
-- **12:30 – Product groups: Sage X3's node confirmed; portal files on main-2026; the morning read brings the groups.**
+- **12:23 – Product groups: Sage X3's node confirmed; portal files on main-2026; the morning read brings the groups.**
   - **`schema statistical` on the server (James):** `x3MasterData.productStatisticalGroups` is there - the node the code
     picks (the only product...statistical... that isn't a category's; the order / invoice / receipt line ones start
     with their document's name). The saved schema (C:\ProgramData\SDI\x3_schema.json) was refreshed by it.
