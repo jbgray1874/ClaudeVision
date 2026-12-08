@@ -9360,3 +9360,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     node (refreshes the saved schema - read-only). Laptop deploy of `live_orders_routes.py` (lets the page ask for
     `groups`; the explorer's answer says its environment) and `system_architecture.html`. Then Marc sets up the group
     values in a test environment and Selina sets a few products to try it.
+- **12:30 – Product groups: Sage X3's node confirmed; portal files on main-2026; the morning read brings the groups.**
+  - **`schema statistical` on the server (James):** `x3MasterData.productStatisticalGroups` is there - the node the code
+    picks (the only product...statistical... that isn't a category's; the order / invoice / receipt line ones start
+    with their document's name). The saved schema (C:\ProgramData\SDI\x3_schema.json) was refreshed by it.
+  - **main-2026 `cfa3a3b9`** (James: "yes, add them to main-2026"): `live_orders_routes.py` (what=groups; the explorer's
+    answer says its environment) and `system_architecture.html` - only today's lines differ; main-2026's own server
+    checks (test_git_holds_what_the_server_runs) pass. Goes with the pending laptop deploy (`3e4ccfc2` + `cfa3a3b9`).
+  - **`x3_api.py pull`:** a pull that reads products also reads `product_groups` - the 05:30 overnight read and Live
+    Orders' Regenerate name their data sets, so they'd have missed it; optional, so a refusal fails nothing (tested).
+  - **Guide / architecture:** the overview, "Which part is for you" and the parts table mention Product groups (James:
+    "we will need the user guide and architectural guide amended ... a new search item in the same screen").
+  - **To do:** PC pull and robocopy; first read of the groups now (server, X3_EXPORT_DIR set to the portal's folder);
+    laptop deploy; Marc sets up values in a test environment.
+

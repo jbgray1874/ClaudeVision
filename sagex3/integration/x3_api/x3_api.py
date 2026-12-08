@@ -944,6 +944,10 @@ def pull(a):
     if env:                                          # a portal environment (SDI Mig / We are SDI): its own exports
         c = for_env(c, env)
     names = a.names or [n for n, d in sets.items() if not n.startswith("_") and d.get("enabled")]
+    if "products" in names and "product_groups" in sets and "product_groups" not in names and not a.limit:
+        # 8 Dec (SCRUM-382): a product's statistical groups come with the products - so the 05:30 read and Live
+        # Orders' Regenerate, which name the data sets they want, bring them too (optional: a refusal fails nothing)
+        names = list(names) + ["product_groups"]
     # a trial (--limit) goes to SDI_X3_samples, never the exports folder run_x3.py reads
     day = (EXPORTS.parent / "SDI_X3_samples" if a.limit else exports_root(env)) / dt.date.today().isoformat()
     if a.endpoint or (env and a.limit):
