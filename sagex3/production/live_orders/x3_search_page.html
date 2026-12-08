@@ -160,11 +160,17 @@ let XSTACK=[],XCUR='';
 function tbl(head,rows){return `<div class="tbl" style="max-height:none"><table><thead><tr>${head.map(h=>`<th style="cursor:default" class="${h.startsWith('#')?'n':''}">${esc(h.replace(/^#/,''))}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${head.length}" class="muted">None.</td></tr>`}</tbody></table></div>`}
 const yn=v=>v?'<span class="pill y1">✓</span>':'<span class="pill n1">no</span>';
 const pl=c=>`<a class="pl" data-x="${esc(c)}">${esc(c)}</a>`;
+// 8 Dec (Dave: DAVE8, loaded that morning, wasn't in the explorer): a part this morning's data doesn't have is read from
+// Sage X3 there and then - this says when, or why it couldn't be
+function liveNote(d){const l=d.live;if(!l)return '';
+  if(l.error)return `<p class="muted" style="margin:0 0 8px">Couldn't ask Sage X3 directly (${esc(l.error)}) - it shows after the next morning's read.</p>`;
+  if(!d.found)return ` Sage X3 was asked directly at ${esc(l.at)}: not there either.`;
+  return `<p class="muted" style="margin:0 0 8px">✓ Read from Sage X3 at ${esc(l.at)} - loaded after this morning's data (05:30)${l.parts.length>1?`, with ${l.parts.length-1} of its parts that weren't in it either`:''}${l.more?'; more than 40 parts: the rest show after the next morning\'s read':''}. It's in the parts list now too.</p>`}
 function explore(code,push=true){code=String(code||'').trim();if(!code)return;$('#xcode').value=code;
   if(push&&XCUR&&XCUR!==code)XSTACK.push(XCUR);$('#xback').classList.toggle('hide',!XSTACK.length);
   $('#xout').innerHTML='<p class="muted">Reading…</p>';$('#explore').scrollIntoView({behavior:'smooth'});
   get('/api/live-orders/search/part?code='+encodeURIComponent(code)).then(d=>{XCUR=d.code;
-    if(!d.found){$('#xout').innerHTML=`<div class="warn"><b>${esc(code)}</b> isn't in the Sage X3 product list, BOMs or routes.${d.like.length?' Did you mean: '+d.like.map(pl).join(', ')+'?':''}</div>`;return}
+    if(!d.found){$('#xout').innerHTML=`<div class="warn"><b>${esc(code)}</b> isn't in the Sage X3 product list, BOMs or routes.${d.live&&!d.live.error?liveNote(d):''}${d.like.length?' Did you mean: '+d.like.map(pl).join(', ')+'?':''}</div>${d.live&&d.live.error?liveNote(d):''}`;return}
     const s=d.stock,lv=+$('#xlv').value;
     const bom=d.bom.filter(b=>b.level<=lv).map(b=>`<tr><td><span class="lv">${b.level}</span>${'&nbsp;&nbsp;'.repeat(b.level-1)}${pl(b.part)}${b.loop?' <span class="pill n1">loop</span>':''}</td><td>${esc(b.desc)}</td><td>${esc(b.cat)}</td><td>${esc(b.mb)}</td><td class="n">${fmt(b.link)}</td><td class="n">${fmt(b.per_top)}</td><td>${esc(b.unit)}</td><td>${b.has_bom?'✓':''}</td><td>${b.has_route?'✓':''}</td><td class="n">${fmt(b.free)}</td><td class="n">${fmt(b.on_po)}</td><td class="n">${fmt(b.on_wo)}</td></tr>`);
     const rt=d.route.map(o=>`<tr><td class="n">${esc(o.op)}</td><td>${esc(o.wc)}</td><td>${esc(o.wc_name)}</td><td>${esc(o.desc)}</td><td class="n">${fmt(o.setup)}</td><td class="n">${fmt(o.run)}</td><td>${esc(o.run_type)}</td><td class="n">${esc(o.base)}</td></tr>`);
@@ -172,7 +178,7 @@ function explore(code,push=true){code=String(code||'').trim();if(!code)return;$(
     const wos=d.wos.map(w=>`<tr><td><b>${esc(w.wo)}</b></td><td>${esc(w.status)}</td><td class="n">${fmt(w.qty)}</td><td class="n">${fmt(w.done)}</td><td class="n">${fmt(w.left)}</td><td>${ukd(w.start)}</td><td>${ukd(w.end)}</td><td>${esc(w.rev)}</td><td>${esc(w.so)}</td></tr>`);
     const so=d.so.filter(r=>r[18]==='Y').map(r=>`<tr><td><a class="pl" data-so="${esc(r[0])}">${esc(r[0])}</a></td><td>${esc(r[1])}</td><td>${esc(r[3]||r[2])}</td><td>${ukd(r[6])}</td><td>${ukd(r[7])}</td><td class="n">${fmt(r[13])}</td><td>${esc(r[20])}</td></tr>`);
     const po=d.po.filter(r=>r[13]==='Y').map(r=>`<tr><td><a class="pl" data-po="${esc(r[0])}">${esc(r[0])}</a></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${fmt(r[8])}</td><td>${ukd(r[10])}</td></tr>`);
-    $('#xout').innerHTML=`<div class="grid2"><div><div style="font-size:20px;font-weight:800">${esc(d.code)}</div><div class="kv" style="margin-top:6px">
+    $('#xout').innerHTML=liveNote(d)+`<div class="grid2"><div><div style="font-size:20px;font-weight:800">${esc(d.code)}</div><div class="kv" style="margin-top:6px">
         <b>Description</b><span>${esc(d.desc.filter(Boolean).join(' · '))||'-'}</span><b>Category</b><span>${esc(d.cat)||'-'}</span><b>Made / bought</b><span>${esc(d.mb)||'-'}</span>
         <b>Drawing</b><span>${esc(d.drawing)}${d.rev?' · rev '+esc(d.rev):''}</span><b>Unit</b><span>${esc(d.unit)||'-'}</span><b>BOM</b><span>${d.bom.length?d.levels+' level'+(d.levels>1?'s':'')+', '+d.bom.filter(b=>b.level===1).length+' component(s) at the top':'none'}</span>
         <b>Route</b><span>${d.route.length?d.route_totals.ops+' operations, set-up '+fmt(d.route_totals.setup)+', run '+fmt(d.route_totals.run)+' (X3 time units)':'none'}</span></div></div>

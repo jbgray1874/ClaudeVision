@@ -19,7 +19,9 @@ and suggested works orders left out). Material cost isn't in the Sage X3 data we
 """
 import argparse
 import collections
+import datetime as dt
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -42,6 +44,7 @@ class Data:
     """The newest pull of each data set for one environment, read once and indexed."""
 
     def __init__(self, root):
+        self.root = Path(root)
         self.files = {n: newest(root, n) for n in SETS}
         d = {n: rows_of(f) for n, f in self.files.items()}
         self.prod = {}
@@ -226,7 +229,7 @@ def _stock(D, c):
                 for_wo=q(D.for_wo[c]), on_wo=q(D.on_wo[c]))
 
 
-def explore(D, code, max_levels=12):
+def _explore(D, code, max_levels=12):
     """Everything about one part: its BOM through every level, where it's used, its route and its open orders."""
     code = str(code or "").strip().upper()
     hit = code if code in D.prod or code in D.bom or code in D.route or code in D.used_in else \
@@ -272,6 +275,115 @@ def explore(D, code, max_levels=12):
                 levels=max((t["level"] for t in tree), default=0), route=route,
                 route_totals=dict(setup=q(total_setup), run=q(total_run), ops=len(route)), used_in=used, wos=wos,
                 so_cols=SO_COLS, so=so_rows, po_cols=PO_COLS, po=po_rows)
+
+
+# ---------------------------------------------------------------- 8 Dec: a part loaded today, read live
+# Dave, 8 Dec: "the 'BOM & route explorer' not showing the DAVE8 BOM and route" - he'd loaded it at 09:00 and this
+# screen reads the products / BOMs / routes the portal pulls from Sage X3 at 05:30 (x3_api.py, LIVE_ORDERS_OVERNIGHT).
+# James: "YES definitely" - a part that isn't in that pull is read from Sage X3 there and then (read-only, the same
+# filters the estimate loader uses on We are SDI), with any of its components the pull doesn't have either (a new
+# sub-part, a new material), and added to today's files - so the parts list and Live Orders see it too, until the next
+# pull replaces them.
+LIVE_FORMS = {"products": ("code", ["{{code: '{c}'}}", "{{code: {{_eq: '{c}'}}}}"]),
+              "boms": ("parentProduct.code", ["{{parentProduct: {{code: '{c}'}}}}", "{{parentProduct: '{c}'}}",
+                                              "{{parentProduct: {{_id: '{c}'}}}}"]),
+              "routes": ("product.code", ["{{product: {{code: '{c}'}}}}", "{{product: '{c}'}}",
+                                          "{{product: {{_id: '{c}'}}}}"])}
+LIVE_MAX = 40                                   # parts read in one go (DAVE8: itself, 21 sub-parts, a few materials)
+
+
+def _env_of(root):
+    import x3_api
+    for e in x3_api.ENVS:
+        if Path(x3_api.exports_root(e)).resolve() == Path(root).resolve():
+            return e
+    return None
+
+
+def _live_rows(x3_api, c, ds, key, forms, part):
+    """One part's rows of one data set, read live: (rows, "") or (None, why)."""
+    lit, last = part.replace("\\", "\\\\").replace("'", "\\'"), ""
+    for form in forms:
+        try:
+            rows = x3_api.pull_graphql(c, dict(ds, filter=form.format(c=lit)), limit=500)
+        except x3_api.X3Unavailable as e:
+            return None, f"Sage X3 isn't answering: {str(e)[:160]}"
+        except (Exception, SystemExit) as e:          # noqa: BLE001 - that filter form isn't X3's: try the next
+            last = str(e)[:160] or e.__class__.__name__
+            continue
+        mine = [r for r in rows if str(g(r, key)).strip() == part]
+        if mine or not rows:                          # rows that aren't this part: the filter was ignored - next form
+            return mine, ""
+    return None, last or "no filter form accepted"
+
+
+def read_live(D, code):
+    """-> ({data set: rows}, info) for this part and the components of it the pull doesn't have; ({}, info) if not."""
+    info = dict(at=dt.datetime.now().strftime("%H:%M"), parts=[], error="", more=False)
+    try:
+        import x3_api
+        env = _env_of(D.root)
+        if not env:
+            raise SystemExit("couldn't tell which Sage X3 this data is from")
+        c = x3_api.for_env(x3_api.load_conf(), env)
+        if not c.get("site"):
+            raise SystemExit("the read-only Sage X3 settings weren't found (X3_API_CONFIG)")
+        sets = x3_api.load_datasets()
+        ds = {n: dict(sets[n], filter="") for n in LIVE_FORMS}
+        ds["products"] = x3_api.with_optional(c, "products", ds["products"])
+    except (Exception, SystemExit) as e:              # noqa: BLE001 - no settings / no answer: say so, change nothing
+        info["error"] = f"couldn't read Sage X3: {str(e)[:200]}"
+        return {}, info
+    got, todo = {n: [] for n in LIVE_FORMS}, [code]
+    while todo and len(info["parts"]) < LIVE_MAX:
+        part = todo.pop(0)
+        info["parts"].append(part)
+        mine = {}
+        for n, (key, forms) in LIVE_FORMS.items():
+            rows, why = _live_rows(x3_api, c, ds[n], key, forms, part)
+            if rows is None:
+                info["error"] = f"{n} for {part}: {why}"
+                return {}, info                       # half a read is worse than none: change nothing
+            mine[n] = rows
+        if part == code and not mine["products"]:
+            return {}, info                           # not in Sage X3 either
+        for n in LIVE_FORMS:
+            got[n] += mine[n]
+        for r in mine["boms"]:
+            cpn = str(g(r, "componentProduct.code")).strip()
+            if cpn and cpn not in D.prod and cpn not in info["parts"] and cpn not in todo:
+                todo.append(cpn)
+    info["more"] = bool(todo)
+    return got, info
+
+
+def merge_live(root, got, parts):
+    """Today's products / boms / routes = the newest pull, with these parts' rows replaced by what was just read.
+    Written beside the pull's own files and swapped in whole (os.replace), so nothing reads half a file."""
+    import x3_api
+    today = Path(root) / dt.date.today().isoformat()
+    today.mkdir(parents=True, exist_ok=True)
+    done = set(parts)
+    for n, (key, _) in LIVE_FORMS.items():
+        base = rows_of(newest(root, n))
+        rows = [r for r in base if str(g(r, key)).strip() not in done] + got[n]
+        tmp = today / f"_live_{n}"
+        x3_api.write_rows(rows, tmp)
+        for ext in (".json", ".csv"):
+            os.replace(tmp.with_suffix(ext), today / f"{n}{ext}")
+
+
+def explore(D, code, max_levels=12):
+    """_explore; a part the morning's pull doesn't have is read from Sage X3 first (8 Dec)."""
+    res = _explore(D, code, max_levels)
+    if res.get("found"):
+        return res
+    got, info = read_live(D, res["code"])
+    if got.get("products"):
+        merge_live(D.root, got, info["parts"])
+        res = _explore(Data(D.root), res["code"], max_levels)
+    res["live"] = info
+    return res
 
 
 def meta(D, env=""):
