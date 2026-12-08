@@ -5793,7 +5793,7 @@ James: "we can't really offer a manual solution… what else can we do to auto i
     - description "Import via a template (SDI)";
     - it wasn't in this folder's list before.
   - **Sign-in:** the existing "SDI Estimate loader" connected app works for SOAP: 200 with it, 401 without. No user password is needed.
-  - **AOWSIMPORT's own description:** GRP1 holds I_MODIMP (template), I_AOWSTA, I_EXEC (REALTIME), I_RECORDSEP, I_FILE (the file, ending END), and returns O_STATUS and O_MESSA.
+  - **AOWSIMPORT's own description:** GRP1 holds I_MODIMP (template), I_AOWSTA, I_EXEC (REAL13:03), I_RECORDSEP, I_FILE (the file, ending END), and returns O_STATUS and O_MESSA.
 - **`sagex3/integration/x3_api/x3_soap.py`:**
   - `check` is read-only.
   - `import <file> --template ZSDIITM|YA004BOMP|ZSDIROU2`:
@@ -8312,7 +8312,7 @@ Guide: `sagex3/user_guides/Live_Orders_Capacity_how_to.html` / `.pdf` (made-up d
 
 ### 6 Dec – 10.0.0.5:8071 not answering ("took too long to respond", every site)
 
-**What James saw:** `10.0.0.5:8071` timed out (`ERR_CONNECTION_TIMED_OUT`), and none of the 10.0.0.5 sites answered. `localhost:8071` on James's PC shows the old local copy (static build, data of 20 Nov), not the server.
+**What James saw:** `10.0.0.5:8071` timed out (`ERR_CONNECTION_13:03D_OUT`), and none of the 10.0.0.5 sites answered. `localhost:8071` on James's PC shows the old local copy (static build, data of 20 Nov), not the server.
 - A timeout, rather than a refusal, means nothing answers at all. Either the portal service isn't listening (Windows Firewall drops the connection) or the server or network is unreachable.
 
 **Ruled out from here:**
@@ -9439,4 +9439,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   product the same way. Tested on made-up data (list read; list refused -> node; one product). The node error goes
   to Acuity only as an FYI, if at all. What's left is Sage X3 SET-UP, not API: the group values must exist before
   anyone can tag a product (Marc: "free for you to populate") - SDI can do that in Sage X3 itself.
+- **13:03 – Product groups: Selina sets them up in We are SDI and tests; the screen is built and waiting.** James: "can we
+  get selina to set up what is needed in WEARESDI and to check what needs to be checked, and we build the solution
+  waiting for that data into the sage x3 search screen? we can change the solution as any new information comes to
+  sight." The 🏷 Product groups tab is built (needs the laptop deploy, main-2026 cfa3a3b9, to show on the portal);
+  the server has 3398a5e (robocopy 12:44) - 685eba9d (each product's list first) comes with the next pull and
+  robocopy. Email to Selina drafted (chat): pick a few test groups, set the values up in Sage X3 (We are SDI only),
+  tag 5-10 products, check the tab against Sage X3, and tell us the menus, table numbers and field names she used,
+  so the guide gets the real steps and the tab gets the fields' names. Assumption to confirm with her test: setting a
+  product's group changes the product's last-changed stamp, so the top-up shows it within minutes (otherwise it shows
+  after the 05:30 read).
 
