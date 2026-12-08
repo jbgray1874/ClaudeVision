@@ -148,7 +148,7 @@ details#guide>summary::-webkit-details-marker{display:none}details#guide>summary
     <h3>📂 Saved estimates - earlier files</h3>
     <p>The <b>📂 Saved estimates</b> button (top right) lists every folder in <b>K:\Operations\Reporting\SageEstimates</b>, newest first (or oldest, or by part), with a search. For each: <b>Open</b> shows it on this page again (with the X3 load), <b>Files</b> lists its files with <b>Preview</b> (look inside without Excel) and <b>Download</b>, and <b>Copy path</b>. After every READY run the page also checks the folder and confirms the files are there.</p>
     <h3>Common STOPs and what to do</h3>
-    <ul><li><b>"… not a product in X3"</b> - the component must exist in X3 before the BOM loads: use the right code, or have the product created first.</li>
+    <ul><li><b>A component that isn't in Sage X3</b> (8 Dec) - first it's asked of Sage X3 directly, then matched: the same letters and numbers (dots, dashes, spaces don't matter), the same apart from leading zeros, a code named in the line's description, or the same description. A near miss such as FIXNG542 stops with <b>"did you mean FIXING542?"</b>. Anything else is <b>created as a new material</b> (RAWML) from the line's description and cost, before the BOMs - Purchasing then adds its supplier.</li>
       <li><b>"work centre … is not an X3 work centre"</b> - the estimate's department has no X3 work centre (e.g. OVEN): it needs mapping before that operation can load.</li>
       <li><b>"no link quantity" / "no part code"</b> - a quantity or code is missing on that estimate line.</li>
       <li><b>Sheet steel "no X3 sheet"</b> - no X3 sheet of that size, gauge and material: check the size, gauge or the material option.</li>

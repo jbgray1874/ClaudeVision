@@ -244,10 +244,13 @@ def write(res, path):
     pf.freeze_panes = "A2"
     cf = wb.create_sheet("Cost file")
     _head(cf, 1, list(d.get("cost_head") or []) or ["Cost file"], [8, 6, 16, 9, 10, 14, 11, 11, 10, 14, 15, 18])
-    if cost_row:
-        _rows(cf, 2, [list(cost_row)], wrap=False)
-        cf.cell(4, 1, "New part: its standard cost in X3 - the estimate's unit cost, per unit, in the migration's YITC "
-                      "layout. Sent after the product, BOM and route.").font = Font(italic=True)
+    cost_rows = d.get("cost_rows") or ([cost_row] if cost_row else [])
+    if cost_rows:                                        # 8 Dec: new materials' costs too, then the parent's
+        _rows(cf, 2, [list(r) for r in cost_rows], wrap=False)
+        cf.cell(3 + len(cost_rows), 1, "Standard costs in X3, per unit, in the migration's YITC layout: "
+                + ("the new materials' (from their estimate lines) first, then " if d.get("new_materials") else "")
+                + ("the new part's (the estimate's unit cost). " if cost_row else "")
+                + "Sent after the products, BOMs and routes.").font = Font(italic=True)
     else:
         cf.cell(2, 1, "No cost file: " + ("the part is already in X3 - its cost stays as X3 has it." if d.get("existing")
                                          else "the estimate has no unit cost.")).font = Font(italic=True)

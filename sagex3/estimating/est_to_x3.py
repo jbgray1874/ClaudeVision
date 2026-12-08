@@ -42,6 +42,13 @@ sub-part - "WE WILL ALWAYS USE COLUMN A WHEN WE WANT TO CREATE THEM". Each sub-p
 hold every part - sub-parts first, then the parent - so one import of each creates the sub-parts before the parent's BOM
 names them. One part (every estimate before DAVE5) gives exactly the same files as before.
   --sheet-material  the material of sheet steel picked by gauge (default CR4; e.g. ZINTEC, Galvanised)
+
+8 Dec (Dave, DAVE8: "had to delete 3 parts as they didn't exist in SAGE"; James: "if a part doesn't exist, they will
+be added / created ... we need to try to pattern match"): a component not in Sage X3 is asked of X3 live (est_run.py),
+then matched (Matcher: same letters and numbers, leading zeros, a code named in the line's description, the same
+description); a near miss STOPs "did you mean"; anything else is CREATED as a new material (RAWML) from the line's
+description and cost - first in ZSDIITM and YITC, so it's in X3 before any BOM names it. Until today Marc's 30 Nov
+rule was a STOP (set it up in X3 by hand). A line whose description names a different X3 code is a WARN.
 """
 import argparse
 import collections
@@ -179,6 +186,96 @@ def x3_code(raw, prods):
     (spaces, &, / ...), which is how every migrated product was coded."""
     typed = code_text(raw).upper()
     return typed if typed and typed in prods else product_code(code_text(raw))
+
+
+NEW_MATERIAL = "RAWML"           # 8 Dec: the category a material the estimate creates gets (bought in, on BOMs)
+
+
+def _alnum(s):
+    return re.sub(r"[^A-Z0-9]", "", str(s or "").upper())
+
+
+def _nozero(s):
+    return re.sub(r"\d+", lambda m: str(int(m.group())), _alnum(s))
+
+
+def _split30(text):
+    """Text into Sage X3's two 30-character description boxes, at a space where it can (8 Dec: 'QUADRANT TRI' / 'M')."""
+    out, cur = ["", ""], 0
+    for w in str(text or "").split():
+        while cur < 2:
+            cand = (out[cur] + " " + w).strip()
+            if len(cand) <= 30:
+                out[cur] = cand
+                break
+            if not out[cur]:                                   # one word longer than the box: cut it
+                out[cur], w = w[:30], w[30:]
+                if not w:
+                    break
+            cur += 1
+    return out[0], out[1]
+
+
+NOTE_CODE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9.\-/]*\d[A-Za-z0-9]*)")
+
+
+class Matcher:
+    """8 Dec (Dave, DAVE8: "had to delete 3 parts as they didn't exist in SAGE"; James: "we need to try to pattern
+    match"). A component code that isn't in Sage X3 as typed, or by the migration's code rule (x3_code), is matched
+    against the product list in this order - the first that finds exactly ONE product wins:
+      1. the same letters and numbers, whatever the dots, dashes, spaces or slashes (BOP-METAL-0064 -> BOPMETAL0064)
+      2. the same, ignoring leading zeros in the numbers (FIXING068 -> FIXING68)
+      3. a code named at the start of the estimate's own description for the line ('FIXING1122 - 4.0 x 10mm ...')
+      4. the same description as one Sage X3 product (the estimate's text, without that code)
+    Failing those, a code whose digits are the same and letters nearly so (FIXNG542 for FIXING542) is a typo: STOP,
+    "did you mean". Anything else is a genuinely new material (est_to_x3.build creates it)."""
+
+    def __init__(self, prods):
+        self.prods = prods
+        self.by_alnum, self.by_nozero, self.by_desc = (collections.defaultdict(set) for _ in range(3))
+        for c, v in prods.items():
+            self.by_alnum[_alnum(c)].add(c)
+            self.by_nozero[_nozero(c)].add(c)
+            d = _alnum(v[1] if isinstance(v, (tuple, list)) and len(v) > 1 else "")
+            if len(d) >= 8:
+                self.by_desc[d].add(c)
+
+    def note_code(self, note):
+        """A code at the start of the estimate's description, if Sage X3 has it: (code, the rest of the text)."""
+        m = NOTE_CODE.match(str(note or ""))
+        if not m:
+            return None, str(note or "").strip()
+        rest = re.sub(r"^[\s\-–:]+", "", str(note)[m.end():]).strip()
+        tok = m.group(1)
+        hit = x3_code(tok, self.prods)
+        if hit not in self.prods:
+            one = self.by_alnum.get(_alnum(tok), set())
+            hit = next(iter(one)) if len(one) == 1 else None
+        return hit, rest
+
+    def find(self, raw, note=""):
+        """-> (code, level, why) for an existing product; (None, 'STOP', 'did you mean ...') for a typo; or None."""
+        one = lambda s: next(iter(s)) if len(s) == 1 else None
+        c = one(self.by_alnum.get(_alnum(raw), set()))
+        if c:
+            return c, "INFO", f"Sage X3's {c} - the same letters and numbers; only the dots, dashes or spaces differ"
+        c = one(self.by_nozero.get(_nozero(raw), set()))
+        if c:
+            return c, "WARN", f"Sage X3's {c} - the same apart from leading zeros: check it's the right part"
+        c, rest = self.note_code(note)
+        if c:
+            return c, "WARN", f"Sage X3's {c}, named in the estimate's description ('{str(note).strip()[:60]}'): check"
+        c = one(self.by_desc.get(_alnum(rest), set())) if len(_alnum(rest)) >= 8 else None
+        if c:
+            return c, "WARN", f"Sage X3's {c} has the same description ('{self.prods[c][1]}'): check it's the right part"
+        key, digits = _alnum(raw), re.sub(r"\D", "", str(raw))
+        if digits:
+            pool = [x for x in self.prods if re.sub(r"\D", "", x) == digits and x[:1] == str(raw).strip()[:1].upper()]
+            near = difflib.get_close_matches(key, [_alnum(x) for x in pool], n=3, cutoff=0.8)
+            back = {_alnum(x): x for x in pool}
+            if near:
+                return None, "STOP", "did you mean " + " or ".join(back[n] for n in near) + "?"
+        return None
 
 
 def open_estimate(path):
@@ -526,6 +623,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
     live = dict(live or {})
     prods.update(live)
     missing = []                                                         # codes not found: est_run.py asks X3 live
+    matcher, new_mats = Matcher(prods), {}                               # 8 Dec: pattern match; new materials
     if str(ws["H10"].value or "").strip().lower() == "part code":         # the estimating template as used today
         head, bom, ops, pre = read_template(ws, sheet_index(products_path), access_work_centres(), sheet_material)
         base = head["labour_parent"] or head["drawing"]
@@ -696,6 +794,21 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                 if b["block"] != "Sheet steel":                       # sheet steel already has its own STOP
                     check("STOP", b["cell"], f"{b['block']}: no part code", b.get("note", ""))
                 continue
+            if b["code"] not in prods and b["code"] not in parts:
+                # 8 Dec: asked of Sage X3 live first (est_run.py), so a material set up by hand today wins; then the
+                # pattern match (Matcher) - a typo STOPs, anything else is a new material, created below
+                missing += [b["code"]] + ([raw.upper()] if raw.upper() != b["code"] else [])
+                hit = matcher.find(raw, b.get("note", ""))
+                if hit and hit[0]:
+                    check(hit[1], b["cell"], f"{raw} -> {hit[0]}", f"{hit[2]} ({b['block']})")
+                    b["code"] = hit[0]
+                elif hit:
+                    b["typo"] = hit[2]
+            elif b["code"] in prods:                    # 8 Dec (DAVE8 H25: FIXING1112, described 'FIXING1122 - ...')
+                said, _ = matcher.note_code(b.get("note", ""))
+                if said and said != b["code"] and said not in parts:
+                    check("WARN", b["cell"], f"{b['code']}: the estimate's description names {said}",
+                          f"'{str(b.get('note', '')).strip()[:60]}' - both are in Sage X3: check which is right")
             qty = num(b["qty"])
             x = prods.get(b["code"])
             if qty <= 0:
@@ -708,13 +821,38 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
             if b["code"] in parts:                         # a sub-part made in this estimate: created before the BOMs
                 check("INFO", b["cell"], f"{b['code']}: a sub-part made in this estimate, on {p}'s BOM x {clean(qty)}",
                       "it's created as a product, with its own BOM and route, before the BOMs are loaded")
-            elif not x:
-                missing += [b["code"]] + ([raw.upper()] if raw.upper() != b["code"] else [])
-                check("STOP", b["cell"], f"{b['code']}: not a product in X3", f"{b['block']} - set it up in X3 by hand "
-                      "first, with its standard cost, then pre-check again (Acuity, 30 Nov: new base materials are made "
-                      "in X3)" + (f" - typed as '{raw}'" if raw != b["code"] else "")
-                      + (" - and no lines in this estimate have it in column A, so it isn't a sub-part made here either"
+            elif not x and b.get("typo"):
+                check("STOP", b["cell"], f"{b['code']}: not a product in Sage X3 - {b['typo']}",
+                      f"{b['block']} - correct the code in the estimate and pre-check again"
+                      + (f" (typed as '{raw}')" if raw != b["code"] else "")
+                      + (" - no lines in this estimate have it in column A, so it isn't a sub-part made here either"
                          if multi else ""))
+            elif not x:
+                # 8 Dec (James: "if a part doesn't exist, they will be added / created"; until today Marc's 30 Nov rule
+                # was a STOP - set it up in X3 by hand): a new bought-in material, from the estimate's own line
+                m = new_mats.get(b["code"])
+                if m is None:
+                    note = str(b.get("note") or "")
+                    tm = NOTE_CODE.match(note)
+                    _, rest = matcher.note_code(note)
+                    tok = tm.group(1) if tm else ""
+                    # a code at the start of the text that isn't this part's own is a supplier's reference: Desc 3
+                    ref = tok if tok and _alnum(tok) not in (_alnum(b["code"]), _alnum(raw)) else ""
+                    d1, d2 = _split30(x3_text((rest if tok else note) or b["code"]))
+                    q0 = num(b["qty"]) * (num(b.get("div")) or 1)          # per parent unit, before any division
+                    sc, cst = num(b.get("scrap")), num(b.get("cost"))
+                    unit = cst / (q0 * (1 + sc)) if cst > 0 and q0 > 0 else 0.0
+                    m = new_mats[b["code"]] = dict(raw=raw, d1=d1 or b["code"], d2=d2 or None,
+                                                   d3=x3_text(ref)[:30].rstrip() or None,
+                                                   unit=round(unit, 4), cells=[], on=[], block=b["block"])
+                m["cells"].append(b["cell"])
+                m["on"].append(p)
+                check("WARN", b["cell"], f"{b['code']}: not in Sage X3 - created as a new material ({NEW_MATERIAL})",
+                      f"'{m['d1']}'" + (f" / '{m['d2']}'" if m["d2"] else "") + ", unit EA, "
+                      + (f"standard cost {m['unit']} each (the estimate's line cost / quantity / scrap)" if m["unit"]
+                         else "no cost in the estimate - add it in Sage X3")
+                      + " - Purchasing to add its supplier"
+                      + (f" (typed as '{raw}')" if raw != b["code"] else ""))
             elif b["code"] in live:
                 check("INFO", b["cell"], f"{b['code']}: found in Sage X3 by a live check",
                       "made after the product list was read - it's on tomorrow's list")
@@ -821,6 +959,18 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         if mb and not no:
             check("WARN", cell, f"Sub-part {p}: no labour read - it will have no route",
                   "its materials are read, but no labour line has its code in column A - is that right?")
+    for c, m in new_mats.items():                       # 8 Dec: the new materials, on the Parts tab too
+        info.append(dict(code=c, role="new material", new=True, per=1, existing=None, description=m["d1"],
+                         description_from="the estimate's description for the line", bom=0, ops=0,
+                         used_on=[[a, clean(sum(num(r[10]) for r in bom_rows if r[0] == a and r[8] == c))]
+                                  for a in dict.fromkeys(m["on"])],
+                         rows=len(m["cells"]), first_row=None, raw=m["raw"]))
+    if new_mats:
+        check("INFO", "Materials", f"{len(new_mats)} new material{'s' if len(new_mats) != 1 else ''} created in Sage X3 "
+              f"as {NEW_MATERIAL}: {', '.join(list(new_mats)[:8])}{' ...' if len(new_mats) > 8 else ''}",
+              "not in Sage X3 - not on the product list, not found by a live check, and no near match. Each goes in "
+              "first, with its standard cost from the estimate; Purchasing adds the supplier (James, 8 Dec - until "
+              "today these were set up by hand first)")
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -842,8 +992,12 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                 d2 = f"Rev {head['rev']}" if head["rev"] else None
         itm_row = [category, code, desc, d2, desc,
                    "EA", "EA", 1, "EA", 1, "KG", 0, 0]
-        itm_rows = []
-        for i in info:                                        # sub-parts first, then the parent (7 Dec)
+        # 8 Dec: new materials first (bought in, used by the parts), then the sub-parts, then the parent (7 Dec)
+        itm_rows = [[NEW_MATERIAL, c, m["d1"], m["d2"], m["d3"] or x3_text(f"New from estimate {code}")[:30].rstrip(),
+                     "EA", "EA", 1, "EA", 1, "KG", 0, 0] for c, m in new_mats.items()]
+        for i in info:
+            if i["role"] == "new material":
+                continue
             if i["code"] == code:
                 itm_rows.append(itm_row)
             else:
@@ -880,24 +1034,29 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         wb.save(p)
         files.append((p, write_load(p, sheet, first)))
     cost_row = None
+    # 8 Dec: the new materials' standard costs (from their estimate lines) go in the same cost file, first
+    cost_rows = [yitc_row(c, m["unit"]) for c, m in new_mats.items() if m["unit"] > 0]
     if not exists:                       # a NEW product gets its standard cost from the estimate (30 Nov, Marc)
         if num(head.get("unit_cost")) > 0:
             cost_row = yitc_row(code, num(head["unit_cost"]))
-            wb = Workbook()
-            s = wb.active
-            s.title = "Data with Headings"
-            s.append(YITC_H2)
-            s.append(YITC_H3)
-            s.append(cost_row)
-            p = out / f"{stem}_YITC.xlsx"
-            wb.save(p)
-            files.append((p, write_load(p, "Data with Headings", 3)))
+            cost_rows.append(cost_row)
             check("INFO", "unit cost", f"Standard cost {round(num(head['unit_cost']), 2)} per unit (YITC)",
                   f"the estimate's unit cost; fiscal year {cost_row[5] // 10000} - for the new product only"
                   + (f" ({code}, the whole assembly)" if multi else ""))
         else:
             check("WARN", "unit cost", "No unit cost in the estimate - the new product goes into X3 without a cost",
                   "add it in X3 by hand, or fill the estimate's unit cost and run it again")
+    if cost_rows:
+        wb = Workbook()
+        s = wb.active
+        s.title = "Data with Headings"
+        s.append(YITC_H2)
+        s.append(YITC_H3)
+        for r in cost_rows:
+            s.append(r)
+        p = out / f"{stem}_YITC.xlsx"
+        wb.save(p)
+        files.append((p, write_load(p, "Data with Headings", 3)))
     new_subs = [i["code"] for i in info if i["role"] == "sub-part" and i["new"]]
     if new_subs:                         # 7 Dec: the estimate's unit cost is the parent's; sub-parts have none of their own
         check("INFO", "unit cost", f"No standard cost file for the {len(new_subs)} new sub-part"
@@ -912,7 +1071,8 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
     add_sheet(wb, "BOM read", ["Block", "Cell", "Component", "Link qty", "Scrap", "Est. cost", "X3 category",
                                "X3 description", "Note", "Part"],
               [[b["block"], b["cell"], b["code"], clean(b["qty"]), b.get("scrap"), round(num(b.get("cost")), 4),
-                (prods.get(b["code"]) or (("SUB-PART" if b["code"] in parts else "NOT IN X3"), ""))[0],
+                (prods.get(b["code"]) or (("SUB-PART" if b["code"] in parts else "NEW MATERIAL" if b["code"] in new_mats
+                                            else "NOT IN X3"), ""))[0],
                 (prods.get(b["code"]) or ("", ""))[1], b.get("note", ""), b["part"]]
                for b in bom], [20, 8, 18, 10, 7, 10, 11, 32, 40, 16])
     add_sheet(wb, "Route read", ["Cell", "Labour", "Dept", "X3 work centre", "Run (min / unit)", "Set-up (min)",
@@ -933,7 +1093,8 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                                 "Parts tab"]] if multi else []),
                ["BOM", f"{len(bom_rows)} lines from {len(bom)} read"], ["Route", f"{len(rou_rows)} operations from {len(ops)} read"],
                ["Result", "READY TO LOAD" if not stop else f"NOT READY - {stop} STOP check(s) on the Checks tab"],
-               ["Load order", "ZSDIITM -> YA00408BOM -> ZSDIROU2" + (" -> YITC (cost)" if cost_row else "")
+               *([["New materials", f"{len(new_mats)} created (not in Sage X3): {', '.join(new_mats)}"]] if new_mats else []),
+               ["Load order", "ZSDIITM -> YA00408BOM -> ZSDIROU2" + (" -> YITC (cost)" if cost_rows else "")
                               + ", in the TEST folder first"
                               + (" (ZSDIITM: X3 rejects the line - the part already exists; expected)" if exists else "")]]
     notes(wb, summary, index=0)
@@ -943,7 +1104,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                   itm_head=ITM_H3, bom_head=BOM_TITLES, rou_head=ROU_H3, existing=prods.get(code),
                   products=str(products_path), estimate=Path(est_path).name, category=category,
                   sheet_material=sheet_material, x3=prods, load_files=[f[1][0].name for f in files if f[1]],
-                  cost_row=cost_row, cost_head=YITC_H3,
+                  cost_row=cost_row, cost_rows=cost_rows, cost_head=YITC_H3, new_materials=list(new_mats),
                   sdi_drawing=dict(number=head["drawing"], revision=head["rev"], from_box=bool(box),
                                    part_from=("page" if parent else "box") if box else ("page" if parent else "")))
     return dict(code=code, new=not exists, bom=len(bom_rows), ops=len(rou_rows), stop=stop,

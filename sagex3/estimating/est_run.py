@@ -176,7 +176,8 @@ def main(argv=None):
                     # 7 Dec (Dave, DAVE5): an estimate that builds several parts - every product row (sub-parts first,
                     # the parent last) and what each part is. bom_rows / rou_rows hold every part's rows, as the files do
                     itm_rows=d.get("itm_rows") or [d["itm_row"]], parts=d.get("parts") or [], multi=bool(d.get("multi")),
-                    cost_row=d.get("cost_row"), cost_head=d.get("cost_head"),
+                    cost_row=d.get("cost_row"), cost_rows=d.get("cost_rows") or [], cost_head=d.get("cost_head"),
+                    new_materials=d.get("new_materials") or [],
                     sdi_drawing=d.get("sdi_drawing"),           # 6 Dec (Dave): the Part No. box / SDI drawing number
                     bom_read=[{k: v for k, v in b.items() if k != "sheet"} | ({"sheet": list(b["sheet"])} if b.get("sheet") else {})
                               for b in d["bom"]],
