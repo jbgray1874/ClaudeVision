@@ -1030,6 +1030,16 @@ def _by_parent(c, ds, key, forms, value):
     raise SystemExit(f"couldn't read {key} = {value}: {last or 'no filter form accepted'}")
 
 
+def _and_stamp(flt, since):
+    """The data set's own filter (if api_datasets.json gives it one) AND changed since - both in one object, so a top-up
+    never brings in rows the full read leaves out."""
+    stamp = f"_updateStamp: {{_gt: '{since}'}}"
+    flt = (flt or "").strip()
+    if flt.startswith("{") and flt.endswith("}") and flt[1:-1].strip():
+        return "{" + flt[1:-1].strip() + ", " + stamp + "}"
+    return "{" + stamp + "}"
+
+
 def sync(a):
     """One round of the top-up for one environment. Prints a line per data set; appends it to sync.log."""
     c = for_env(load_conf(), a.env)
@@ -1067,7 +1077,7 @@ def sync(a):
                 st["fields"], st["fields_day"] = with_optional(c, n, ds)["fields"], str(dt.date.today())
             dsx = dict(ds, fields=st["fields"])
             changed = pull_graphql(c, dict(dsx, fields=dsx["fields"] + " _updateStamp",
-                                           filter=f"{{_updateStamp: {{_gt: '{since}'}}}}"))
+                                           filter=_and_stamp(dsx.get("filter", ""), since)))
             if not changed:
                 out.append(f"{n}: no change")
                 st.update(at=now.isoformat(timespec="seconds"), changed=0)
@@ -1086,6 +1096,8 @@ def sync(a):
                 parents = sorted({str(r.get(key) or "").strip() for r in changed} - {""})
                 if len(parents) > PARENTS_MAX:
                     rows, how = pull_graphql(c, dsx), f"{len(parents)} parts changed - read in full"
+                    if not rows and base:
+                        raise SystemExit(f"Sage X3 returned no rows; the copy has {len(base)} - kept as it is")
                 else:
                     fresh = []
                     for p in parents:
@@ -1126,6 +1138,9 @@ def sync(a):
                 if "fields" not in st or st.get("fields_day") != str(dt.date.today()):
                     st["fields"], st["fields_day"] = with_optional(c, "stock", sets["stock"])["fields"], str(dt.date.today())
                 rows = pull_graphql(c, dict(sets["stock"], fields=st["fields"]))
+                had = st.get("rows") or len(json.loads(_newest(root, "stock").read_text(encoding="utf-8-sig")))
+                if not rows and had:
+                    raise SystemExit(f"Sage X3 returned no stock rows; the copy has {had} - kept as it is")
                 day.mkdir(parents=True, exist_ok=True)
                 _swap_in(rows, day, "stock")
                 f = day / "stock.json"
