@@ -1635,7 +1635,7 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": " 8 Dec: the overnight read now has a 5-minute top-up beside it (x3_api.py sync): only what changed in Sage X3 since the last round; the 05:30 full read stays for deletions.",
+   "answer": " 8 Dec: the overnight read now has a 5-minute top-up beside it (x3_api.py sync): only what changed in Sage X3 since the last round; the 05:30 full read stays for deletions. 8 Dec 11:51: LIVE on the server since 11:33 (scheduled task, every 5 minutes as SYSTEM; both environments exit 0, 2-6 s a round). Fix: rows handed back by the 5-minute overlap are no longer counted as changes or set off a stock read every round.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-08",

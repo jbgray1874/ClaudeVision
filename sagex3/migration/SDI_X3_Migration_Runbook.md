@@ -61,7 +61,7 @@ an old file. Read section 1 before every run.
 rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); one needed later comes across with
 `scripts/bring_across.py` (section 12a).
 
-**The top-up (8 Dec): the screens kept within 5 minutes of Sage X3 - built and tested (fake X3). To do: PC pull and robocopy; run `x3_sync.ps1` once by hand (server); then the scheduled task (commands in the 8 Dec log); laptop deploy for the architecture page.**
+**The top-up (8 Dec): the screens kept within 5 minutes of Sage X3 - LIVE on the server since 11:33 (scheduled task "SDI Sage X3 top-up", every 5 minutes as SYSTEM; both environments exit 0, 2-6 s a round; `x3_sync_task.log` and each exports folder's `sync.log`). 11:51 fix (rows handed back by the 5-minute overlap counted as changes every round): PC pull and robocopy. Still to do: laptop deploy for the architecture page.**
 
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
@@ -9292,3 +9292,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Laptop deploy:** `est_x3_page.html` (help: materials matched / created, sub-parts PHANT) and
     `system_architecture.html` (the top-up section) on `main-2026` as `3e4ccfc2` - two files only. Laptop: merge
     `main-2026`, then `push-to-server.ps1` preview and `-Apply`; no `--apply` of the installer.
+- **11:51 – The top-up confirmed running on the server; repeated rows fixed.**
+  - **Confirmed (James):** `schtasks /Query` - Last Run 11:38:01, Last Result 0, next 11:43, as SYSTEM.
+    `x3_sync_task.log` from 11:43 (the new script): `==== ... as SYSTEM`, uat exit 0 (5-6 s), mig exit 0 (1.6-2.2 s).
+    We are SDI's `sync.log` has rounds at 11:38, 11:43 and 11:48; at 11:48 one route changed in Sage X3 and was re-read
+    whole for its part.
+  - **Flaw seen in the log:** every round reported the same 1 supplier and 3 sales order lines "changed" (since 10:18 /
+    09:29 UTC), so stock was read in full every round. Cause: each ask goes back 5 minutes before the last change seen
+    (a record saved just then may land late), so rows stamped inside those 5 minutes came back every round until
+    something newer changed. The copy stayed right (the same rows were swapped in again), but the log misled and stock
+    was read every 5 minutes instead of every 30.
+  - **Fix (`x3_api.py` sync):** each changed row's signature (row + stamp) is kept in `sync_state.json` ("seen"); a row
+    handed back again unchanged is neither counted nor applied, and doesn't set off a stock read. A row changed again
+    has a new stamp, so it still comes through. Tested against a fake Sage X3: round 1 applies 3 new SO lines and a
+    route (stock read); rounds 2-3 "no change", no stock read; round 4 picks up one line changed again (stock read).
+  - **To do:** PC pull and robocopy (the task picks it up on its next round; nothing to restart). The first round after
+    has no "seen" yet, so it reports those rows once more, then goes quiet.

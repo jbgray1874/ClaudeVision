@@ -973,6 +973,8 @@ def query_cmd(a):
 #     again in full when anything that moves stock changed, and at least every STOCK_EVERY minutes.
 #   * a record DELETED in X3 has no stamp to find: the 05:30 full read (and Regenerate's) still catch those.
 #   * never while a full read is writing (PULL_MARKER); files swapped in whole (os.replace), so no screen reads half.
+#   * each ask goes back 5 minutes before the last change seen (a record saved just then may land late); rows handed back
+#     again unchanged (same row, same stamp - "seen" in sync_state.json) aren't counted or applied twice.
 SYNC_KEYS = {"products": ("code",), "work_centres": ("code",), "customers": ("_id",), "suppliers": ("_id",),
              "works_orders": ("number",), "wo_products": ("workOrder.number", "lineNumber"),
              "wo_materials": ("number.number", "lineNumber._id", "bomSequence", "product.code"),
@@ -1003,6 +1005,11 @@ def _stamp(t):
 
 def _key(r, keys):
     return tuple(str(r.get(k) if r.get(k) is not None else "").strip() for k in keys)
+
+
+def _sig(r):
+    """A changed row as Sage X3 gave it, stamp included: the same row and stamp next round = already in the copy."""
+    return hashlib.sha1(json.dumps(r, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
 
 
 def _swap_in(rows, day, name):
@@ -1090,9 +1097,16 @@ def sync(a):
             dsx = dict(ds, fields=st["fields"])
             changed = pull_graphql(c, dict(dsx, fields=dsx["fields"] + " _updateStamp",
                                            filter=_and_stamp(dsx.get("filter", ""), since)))
+            # the 5-minute overlap hands back rows already swapped in last round: drop those (same row, same stamp),
+            # so they aren't counted as changes, and don't set off a stock read, every round (8 Dec 11:38-11:48 log)
+            sigs = [_sig(r) for r in changed]
+            seen = set(st.get("seen") or [])
+            top = max((str(r.get("_updateStamp") or "") for r in changed), default="")
+            changed = [r for r, s in zip(changed, sigs) if s not in seen]
             if not changed:
                 out.append(f"{n}: no change")
-                st.update(at=now.isoformat(timespec="seconds"), changed=0)
+                st.update(wm=top if top and top > wm else wm, at=now.isoformat(timespec="seconds"), changed=0,
+                          seen=sigs)
                 continue
             try:
                 base = json.loads(base_f.read_text(encoding="utf-8-sig"))
@@ -1100,7 +1114,6 @@ def sync(a):
             except (OSError, ValueError):
                 out.append(f"{n}: {len(changed)} changed - the copy is being written by something else; next round")
                 continue
-            top = max(str(r.get("_updateStamp") or "") for r in changed)
             for r in changed:
                 r.pop("_updateStamp", None)
             if n in SYNC_PARENT:
@@ -1133,7 +1146,7 @@ def sync(a):
             _swap_in(rows, day, n)
             f = day / f"{n}.json"
             st.update(wm=top if top and top > wm else wm, at=now.isoformat(timespec="seconds"), changed=len(changed),
-                      base=str(f), base_mtime=f.stat().st_mtime)
+                      base=str(f), base_mtime=f.stat().st_mtime, seen=sigs)
             moved |= {n} & STOCK_MOVES
             out.append(f"{n}: {len(changed)} changed since {since[11:16]} UTC - {how}")
         except X3Unavailable as e:
