@@ -9497,4 +9497,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     in since 7 Dec.
   - **To do:** PC pull and robocopy; laptop deploy (main-2026 3e4ccfc2, cfa3a3b9, ae7df749, 687514ec, 4092668e); then
     the email to Selina (chat).
+- **13:42 – Laptop deploy of today's portal changes (James).** The laptop checkout (C:\ClaudeVision, branch
+  claude/app-portal-main-2026, clean - only untracked .bak / zip files) fetched https://github.com/jbgray1874/claudevision
+  main-2026 and merged it (`merge --no-edit FETCH_HEAD`): no conflicts, 4 files - est_x3_page.html, live_orders_routes.py
+  (what=groups; the explorer's answer says its environment), sdi-intelligence-portal.html (the #x3search/<tab>/<env>
+  link) and system_architecture.html (How Product groups works). The 7-8 Dec commits were already on the laptop.
+  `push-to-server.ps1` preview: 356 tracked files, those 4 differ; `-Apply` run. Still to do: `Restart-Service
+  SDIIntelligence -Force` (live_orders_routes.py is Python), Ctrl+F5, open http://10.0.0.5:8071/#x3search/groups/wearesdi;
+  then the email to Selina (final draft in chat, with the Access description-2 workbook as her optional starting list).
+  Regional Revenue's own passcode (REVENUE_PASS_HASH) was already set on the server on 6 Dec, so nothing locks.
 
