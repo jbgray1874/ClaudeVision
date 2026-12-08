@@ -55,7 +55,11 @@ an old file. Read section 1 before every run.
 > Any account an order or item names must be in Sage X3 or in the set's own customer / supplier file - the check
 > FAILs otherwise (it reads the set's YA004BPC / YA004BPS files as well as the target's lists).
 
-### 0a. Open items – don't forget (kept current; last checked 8 Dec 09:35)
+### 0a. Open items – don't forget (kept current; last checked 8 Dec 10:20)
+
+**Regenerating the load files is ONE command since 8 Dec 10:20 - section 12** (`scripts/regenerate.py`, proven to
+rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); one needed later comes across with
+`scripts/bring_across.py` (section 12a).
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
@@ -1460,6 +1464,50 @@ last 2 years; is graded GOOD or INCOMPLETE; or is a component, at any depth, of 
 product is on the products workbook's "Not migrated" sheet with its last activity - **dormant products stay out
 (James, 8 Dec)**; one needed later comes across with `scripts/bring_across.py` (section 12a). The build stops if a
 stocked or ordered product, or a BOM component, is left out.
+
+**On 7 Dec:** 19,502 products migrated; 23,323 not migrated (14,618 with no sale, purchase or works order since
+Access's history starts, spring 2023; 2,895 last used Apr–Dec 2023; 5,810 Dec 2023–Dec 2024). 1,166 of the 23,323 are
+already in SDI Mig from the October loads (graded differently then); the reload is transactions only, so they stay
+there.
+
+### 12a. Bringing a product across from Access, when it's needed (8 Dec)
+
+For a dormant product needed again - a repeat order, an estimate naming an old part. It uses the migration's own rules
+and brings every BOM component the target doesn't hold, at any depth, components first.
+
+1. **Build** (a Claude session, or anywhere with the repo and the latest run folder - which is only read):
+
+   ```
+   python sagex3/migration/scripts/bring_across.py runs/<latest run> <code> [<code> ...] --env uat
+   ```
+
+   Access's code or Sage X3's. `--env uat` = We are SDI, `mig` = SDI Mig. About a minute. It writes
+   `runs/bring_across/<yyyymmdd-hhmm>_<code>/`: `<code>_ZSDIITM`, `_YITC`, `_YA00408BOM`, `_ZSDIROU2` (each .xlsx with
+   its .txt, rule 1c), `<code>_bring_across.xlsx` (Notes: the extract it came from; Products: each one and why; Check)
+   and `run.json`. A code Access doesn't hold STOPs, named. **Tested 8 Dec** on the 7 Dec run: a dormant product with
+   28 components → 40 products (39 components SDI Mig lacks), 53 BOM lines, 239 route operations, components first.
+2. **Read its Check sheet:** zero cost, a made product with no BOM or route, PHANT parts.
+3. **Copy the folder to the server**, e.g. `C:\SDI_X3\bring_across\<folder>`.
+4. **Load - server window, test environments only** (the Estimate → Sage X3 loader and its guard; create-only; a
+   product X3 holds is never changed). First the dry run, which reads Sage X3 and says what it would create:
+
+   ```
+   & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\integration\x3_api\x3_load.py plan C:\SDI_X3\bring_across\<folder>
+   ```
+
+   then the load:
+
+   ```
+   & "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\integration\x3_api\x3_load.py load C:\SDI_X3\bring_across\<folder> --apply --confirm <code> --by <name>
+   ```
+
+   - We are SDI: products, costs, BOMs and routes through Sage X3's import templates (ZSDIITM, YITC, YA004BOMP,
+     ZSDIROU2) by the web service. SDI Mig has no web-service pool: products by the API, BOMs and routes imported by
+     hand from the files.
+   - **Live Sage X3 (after go-live): the loader refuses it** (live data is never changed without sign-off). Import the
+     files by hand (Usage → Imports, in that order) or send them to Acuity until a live route is agreed.
+- The product is as it was at that run's extract. If it has changed in Access since, re-run extracts 6 and 8
+  (products, routes) into the run folder first.
 
 ---
 
@@ -9123,4 +9171,27 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     PO 1) all name accounts in 0a-0c, so they clear once those load. Selina's two deferred orders (10017141: 19 lines,
     10017198: 2 lines) are in the set in full, one negative line each loaded at 0 for Finance - no standalone file
     needed.
+- **10:20 – Regenerating made one command; dormant products left out, with a way back** (James: "leave them out,
+  build the bring-across-from-Access step. is the .md up to date so when we have to re generate the files for loading
+  we can easily do?").
+  - **The .md was NOT up to date** (found and fixed): section 12 still described 27 Oct, and section 0's run-order table
+    was 3 Dec's - four scripts short and building with `--hold-phant` (breaks 1f). Section 12 is now the one procedure:
+    the 12 scripts with their save-as names, the server pull with its full command, where each file goes, ONE build
+    command, the hand-over and the go-live differences. Section 0's old table is marked superseded; READ FIRST points
+    to section 12.
+  - **New `scripts/regenerate.py`:** checks every input first (the extracts, ref files, the target's three lists, the
+    no-account counts, a load day not past), then runs `rebuild/run.py`, `run_transactions.py --load-all`,
+    `top_up.py --consolidated` and `rules_gate.py --zip`, stopping at the first failure; writes `REGENERATE.md`.
+    **Proven:** on a clean copy of the 7 Dec inputs it rebuilt the set sent to Ethan - 29 files, all 14 load files /
+    CSVs byte-identical, PASS 127 / ISSUE 6 / FAIL 0. It stops, naming them, on a past load day or missing files
+    (tested).
+  - **Dormant products (J3): left out (James).** New `scripts/bring_across.py` (section 12a) builds one on request -
+    product, cost, BOM, route and every component the target lacks, components first, by the migration's rules - into
+    a folder the Estimate → Sage X3 loader (`x3_load.py plan / load`, create-only, test environments only) takes as a
+    several-part estimate. Tested on the 7 Dec run: a dormant product with 28 components → 40 products, 53 BOM lines,
+    239 route operations; the loader reads it as 40 parts (checked offline: no Sage X3 call from here).
+    `products.build` / `run.py` gain `include` / `--include` (no change without it).
+  - Found: 1,166 of the 23,323 dormant products are already in SDI Mig from the October loads; the reload is
+    transactions only, so they stay there. Register J3 and M6 (FGML valuation: £587,786 at lot cost vs £643,981 at
+    standard for 1,683 made-stock lots, +£56,195 under STD) updated.
 
