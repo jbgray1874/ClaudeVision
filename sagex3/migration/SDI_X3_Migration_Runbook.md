@@ -67,7 +67,7 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **Product groups (8 Dec, SCRUM-382): BUILT 12:15 - the 🏷 Product groups tab in SDI Sage X3 Search reads ONLY Sage X3's product statistical groups (+ stock, orders, invoices), for the environment chosen - Selina tests on SDI Mig / We are SDI until go-live. Reports never take data from Access (James 12:05). Every screen and the top-up now refuse a day folder from the other environment. To do: PC pull and robocopy; `schema statistical` (server) to confirm Sage X3's node; laptop deploy for the route; Marc sets the groups up in a test environment; James + SDI decide the fields and list.**
 
-**Purchase invoice capture (8 Dec 14:19, SCRUM-384 / INT-X3-07): REQUIREMENT ON RECORD - a new SDI Intelligence screen will be needed (James).** Replaces Capture (reads supplier invoice PDFs, matches lines to PO receipts) + Access's Purchase Invoice Register (matched invoices on hold, released and posted by hand). Proposal: read the PDFs -> match each line to the Sage X3 PO line and receipt -> show matched / needs a look with the PDF -> later, post into Sage X3 (SDI Mig first; We are SDI only with Finance's sign-off). Read-only until then. Waiting on Farhana's full functional ask (asked 7 Dec; 12 questions below, 8 Dec 14:19). Training set: `K:\Finance\Purchase Ledger\PL Invoices` (read in place, never copied to git).
+**SDI Purchase Stock Invoice Match Sage X3 (8 Dec 14:51, SCRUM-384 / INT-X3-07): PROVISIONAL SCREEN BUILT, tested on made-up invoices; NOT on the server yet. Go / no-go Friday 11 Dec - testing ASAP (James).** Claude reads each invoice PDF (James 14:25: "details outside are ok.. we already have sagex3 outside"); matched to Sage X3 POs (Sage X3 numbers, or Access numbers via the legacy-number register) and receipts; read-only. To deploy: PC pull and robocopy; main-2026 (on James's OK) + laptop deploy + restart. (14:19: requirement on record.) Replaces Capture (reads supplier invoice PDFs, matches lines to PO receipts) + Access's Purchase Invoice Register (matched invoices on hold, released and posted by hand). Proposal: read the PDFs -> match each line to the Sage X3 PO line and receipt -> show matched / needs a look with the PDF -> later, post into Sage X3 (SDI Mig first; We are SDI only with Finance's sign-off). Read-only until then. Waiting on Farhana's full functional ask (asked 7 Dec; 12 questions below, 8 Dec 14:19). Training set: `K:\Finance\Purchase Ledger\PL Invoices` (read in place, never copied to git).
 
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
@@ -9641,3 +9641,51 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     (automatic sales invoicing) is the sales side.
   - **Next:** Farhana's updated notes; then a read-only look at how K:\...\PL Invoices is organised (a listing, no files
     copied) to size it; then the screen's first version - read and match only.
+- **14:51 – SDI Purchase Stock Invoice Match Sage X3: the provisional screen built (SCRUM-384, INT-X3-07; James 14:23:
+  "Sage x3 is replacing access. read the K:\Finance\Purchase Ledger\PL Invoices for the reading of the documents....we
+  need to build the provisional screen SDI PurchaseStockInvoiceMatchSageX3 . we need to start testing ASAP. go live no go
+  live decision this friday so today is pivitol"; 14:25 on sending invoices to Claude: "yes, details outside are ok.. we
+  already have sagex3 outside").** Branch commit 1096681d; portal side ready on main-2026 as a local commit (209c4252),
+  waiting on James's OK to push.
+  - **The K: folder can't be reached from this cloud session** (no computer folder shared), so the screen reads it on the
+    server: `\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices` (= K:\..., the same share as
+    LiveOrders; `PINV_FOLDER` overrides). If the service's account can't open it, the screen says so and uploads work.
+  - **`sagex3/production/live_orders/x3_invoice_match.py`:**
+    1. Invoices: the PL Invoices folder browsed one level at a time (read in place; paths kept inside it), or uploaded PDFs
+       (kept in `C:\ProgramData\SDI\LiveOrders\PurchaseInvoices\uploads`, by SHA-1).
+    2. **Read by Claude** (the portal's `ANTHROPIC_API_KEY`, model `claude-opus-5-5`, `PINV_MODEL` to change): the PDF sent
+       as a document; the answer as structured output (a fixed JSON schema: supplier, VAT no., company no., invoice no.,
+       date, due date, PO numbers, delivery notes, account ref, currency, net, VAT, gross, VAT rate, carriage, terms,
+       readable, notes, and every line: SDI part code, supplier code, description, quantity, unit, unit price, discount,
+       net, VAT rate, PO). Told to copy exactly and leave blank what isn't shown. Read once per PDF
+       (`PurchaseInvoices\reads\<sha>.json`, with the model, seconds and tokens); Read again on the screen.
+    3. **Matched every time it's shown** (follows Sage X3 as goods are received), per environment, never mixed: PO
+       numbers - Sage X3's (POH-...) or the Access number via `legacy_numbers.csv` (a per-environment
+       `legacy_numbers_uat.csv` / `_mig.csv` wins; an entry counts only if that PO is in the environment with the same
+       supplier); each valued line to its PO line (part code, unit price within `PINV_PRICE_TOL` = 0.01, description);
+       quantity against **received**; supplier (the PO's vs the invoice's VAT number / name); lines = net, net + VAT =
+       gross, VAT at the rate; the same supplier + invoice number read twice; zero-value lines ignored (as Capture);
+       carriage not on the PO flagged; credit notes listed for a look.
+    4. **Matched / Check (every reason) / No PO / Not read.** Not checked yet: "already invoiced" (Sage X3's invoiced
+       quantity on PO lines isn't in our pull - its field name to come from the schema, not guessed).
+    5. Command line on the server: `x3_invoice_match.py read <pdf> --env uat` and `match --env uat`.
+  - **Page** `x3_invoice_match_page.html`: Ready panel (Claude, the folder, Sage X3 PO lines, the register), the folder
+    browser (tick the newest 10 not read, read ticked), upload (drop or choose), two reads at a time with progress,
+    results with status tiles, search and Excel (CSV), and each invoice's PDF beside what was read, why it needs a look,
+    every check and its lines against the PO lines. Nothing is written to Sage X3.
+  - **Routes** (`live_orders_routes.py`): `/api/live-orders/pinv/page`, GET `/pinv/<what>` (info, folder, list, detail,
+    pdf, csv), POST `/pinv/<what>` (upload, read - in a worker thread, so a 10-60 s read never holds up the portal). The
+    module lists what it answers and is loaded again when its file changes: changes to it need only a pull and robocopy.
+  - **Portal** (main-2026): menu item "SDI Purchase Stock Invoice Match Sage X3" after Regional Revenue, its frame,
+    `#pinvmatch`. Architecture: "How SDI Purchase Stock Invoice Match works" (diagram).
+  - **Tested** (made-up supplier, invoices made as PDFs; the read stubbed - no key in this session): Access PO 5029998
+    found through the register -> Matched; price 12.50 vs 12.00, 10 invoiced vs 6 received, carriage not on the PO ->
+    Check with the three reasons; no PO -> No PO (supplier still found by VAT number); the same invoice in another PDF ->
+    Duplicate; a register entry with another supplier refused; SDI Mig shows nothing of We are SDI's; paths outside the
+    folder refused; not a PDF refused; the page in Chromium (folder, tick, read, upload, detail, tiles, search, CSV,
+    environment switch, phone width, no errors); the portal with the menu item and frame.
+  - **To test on the server (James / Farhana):** the Ready panel all ✓; read 10 recent invoices from the folder; compare
+    each reading with the PDF; see which match. Expected today: many "No PO" - invoices for Access POs find their Sage X3
+    PO only through the legacy-number register (built at the go-live load) and only where that PO was migrated (open POs);
+    We are SDI's own POs match directly. Judge reading accuracy on every invoice, matching on invoices whose PO is in
+    Sage X3.
