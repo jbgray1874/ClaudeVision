@@ -4488,6 +4488,14 @@
   function routeHash(h){
     if(!h||h==='undefined')return;
     if(h.indexOf('aisvc-')===0){const sid=h.slice(6);if(SERVICES.find(x=>x.id===sid)){openService(sid,true);return;}}
+    // 8 Dec (James: "she NEEDS A LINK"): a link into SDI Sage X3 Search at one of its tabs and environments -
+    // #x3search/groups/uat opens it at Product groups on We are SDI. The tab and environment go in the frame's
+    // address before # (so the frame reloads with them; the key stays after #); anything else is ignored.
+    const dl=h.split('/');
+    if(dl.length>1&&dl[0]==='x3search'){const f=document.getElementById('xs-frame'),t=/^[a-z]+$/.test(dl[1]||'')?dl[1]:'',
+        e=/^(mig|uat)$/.test(dl[2]||'')?dl[2]:'',qs=[t?"go="+t:"",e?"env="+e:""].filter(Boolean).join("&");
+      if(f)f.src="/api/live-orders/search/page"+(qs?"?"+qs:"")+"#key="+encodeURIComponent(API_KEY||"");
+      go('x3search',false);return;}
     if(document.getElementById(h))go(h,false);
   }
   window.addEventListener('hashchange',()=>routeHash(window.location.hash.replace('#','')));
