@@ -9711,3 +9711,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Product groups report, SCRUM-382) - by an Acuity product update or by hand; check the 70 names that may be cut; check
     We are SDI's count (this list is SDI Mig's); the regenerate rule to match (a Description 1 that's a group label takes
     Description 3), so the go-live load doesn't bring it back.
+- **18:20 – Purchase invoice screen pushed to main-2026 (James: "Yes, push the purchase invoice screen to main-2026").**
+  main-2026 `209c4252` on `4092668e` (unchanged since prepared): `live_orders_routes.py` (the /pinv routes; the real-time
+  cache code, off unless X3_LIVE=1), `sdi-intelligence-portal.html` (menu item "SDI Purchase Stock Invoice Match Sage
+  X3", `#pinvmatch`), `system_architecture.html` (How SDI Purchase Stock Invoice Match works; the real-time cache).
+  - **To deploy, in order:** PC pull and robocopy (the module and page must be on the server first, with today's Search
+    fix); laptop fetch + merge main-2026, `push-to-server.ps1` preview then `-Apply`; `Restart-Service SDIIntelligence
+    -Force`; open http://10.0.0.5:8071/#pinvmatch - the Ready panel.
+  - **The "STANDARD LINE" descriptions (CSQ-51) - James: "can we fix this with importing or can acuity / sage fix
+    this?"** It's data, not a Sage X3 fault - nothing in Sage X3 changes it by itself. Two parts:
+    1. Products already in Sage X3: an update import through X3's own product template (ZSDIITM) with Description 1 =
+       the name, category unchanged - X3's import already updates an existing product (Ethan, 5 Nov: it rejects only a
+       category change). Acuity to run it (they own the loads; our loader is create-only for products by design -
+       "a product X3 has is never changed"). The list with the proposed Description 1 is ready (sent to James).
+    2. The go-live load: the regenerate rule (`rebuild/products.py`) to take Description 3 when Access's Description 1
+       is a group label, so the product file and the migrated open orders' line descriptions come right - on James's go.
+    Order lines already entered keep the text they were given; Sage X3's description holds 30 characters.
