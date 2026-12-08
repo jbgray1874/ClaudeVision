@@ -9412,7 +9412,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Support IDs for Acuity:** a66bc2940d411dcb-MAN, a66bc66a8c852b11-MAN (We are SDI, products), a66bcc304edcb11c-MAN
     (SDI Mig, products), a66bcdb9cea3b3a5-MAN (We are SDI, customers). Email to Marc drafted (chat).
   - **To do:** PC pull and robocopy; `fields --lists x3MasterData.product` (server); the groups read again.
-- **12:44 – Product groups read through each product: works, 0 groups; a silent gap closed.**
+- **12:42 – Product groups read through each product: works, 0 groups; a silent gap closed.**
   - **`fields --lists x3MasterData.product` (James):** the product holds `statisticalGroups -> ProductStatisticalGroups`
     (with productSites, supplierProducts, customerProducts, alternativeBom2/3, packingUnits, routingCodes, taxLevels,
     dimensions, productAttributes).
