@@ -9252,7 +9252,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     filter takes one. None of these names is guessed: new read-only `x3_api.py live-check --env uat` finds them (time-like
     fields per data set and whether `_gt` is accepted; `_regex` / `_like` / `_contains`; one part's read time) and
     saves `x3_live_check_uat.txt`. James runs it on the server after a PC pull and robocopy; the design follows its answer.
-- **11:45 – The top-up: the screens kept within 5 minutes of Sage X3** (James: "The lists are topped up every few
+- **11:28 – The top-up: the screens kept within 5 minutes of Sage X3** (James: "The lists are topped up every few
   minutes with only what changed - how do we do this? update the user guide and system architecture also").
   - **live-check on We are SDI (11:21):** every data set has `_updateStamp` [Datetime]; X3 takes
     `{_updateStamp: {_gt: '2026-12-07T00:00:00Z'}}` (a date alone is refused: "The date cannot be parsed") in 0.2-0.5 s;
