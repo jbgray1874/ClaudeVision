@@ -46,41 +46,31 @@ an old file. Read section 1 before every run.
 > | ZSDIITMSUP product-suppliers | `product_suppliers_v4.sql` (`product_suppliers.txt`) + `ref/x3/suppliers.csv` | `rebuild/run.py` | **yes since 7 Dec** (it skipped silently before - not built from the 2 Dec extract) |
 > | YA004SMR stock | `extract_transactions.sql` + `bins_and_delivery.txt` + Jim's location list | `run_transactions.py --load-all` | yes |
 > | YA004POH, YA004SOHPJ, YA004MFG, YA004BICY, YA004BISY | `extract_transactions.sql` (`extract_transactions.txt`) | `run_transactions.py --load-all` | yes; the check FAILs if any of the six is missing |
-> | YA004BPC customers, YA004BPCDL delivery addresses | `extract_accounts.sql` (`extract_accounts.txt`), `branch_addresses.sql` (`branch_addresses.txt`) | Run 5's files + `apply_run5_customer_fixes.py`, `renumber_branch_addresses.py`; new accounts `build_new_customers.py` + `merge_new_accounts.py` | **not yet one step** - not rebuilt whole from the extract (open, 0a) |
-> | YA004BPS suppliers, YA004BPSC bank details | `extract_accounts.sql`; `supplier_bank_details.sql` (kept apart) | Run 5's file + `fix_suppliers.py`; `build_bpsc.py`; new accounts `build_new_suppliers.py` | **not yet one step** (open, 0a) |
+> | YA004BPC / BPCDL / BPS - the accounts the files name that the target doesn't hold | `extract_accounts.sql` (`extract_accounts.txt`) | `build_accounts_load_first.py`, called by `run_transactions.py` (8 Dec) | yes - the check FAILs on any account in neither the target nor the set |
+> | The full customer / supplier files (YA004BPC, BPCDL, BPS, BPSC) for a master-data reload | `extract_accounts.sql`, `branch_addresses.sql`, `supplier_bank_details.sql` | Run 5's files + `apply_run5_customer_fixes.py`, `renumber_branch_addresses.py`, `fix_suppliers.py`, `build_bpsc.py` | **not yet one step** (only needed if the accounts are reloaded whole) |
 >
 > Any account an order or item names must be in Sage X3 or in the set's own customer / supplier file - the check
 > FAILs otherwise (it reads the set's YA004BPC / YA004BPS files as well as the target's lists).
 
-### 0a. Open items – don't forget (kept current; last checked 7 Dec 21:30)
+### 0a. Open items – don't forget (kept current; last checked 8 Dec 09:15)
 
 James, 6 Dec: "we need to be keeping the .md up to date ... we shouldn't ever not remember anything like this". Every
 open item is listed here until it's done; tick it off in the running log when it is.
 
-**The Sage X3 files, 7 Dec 21:30 - regenerated, nothing held back (rule 1f); one step left: a NEW extract.**
-- Rebuilt from the 2 Dec extract with every rule built in (`runs/2026-12-02_v3`, then `runs/2026-12-02_consolidated_v3`,
-  scratchpad, private): **every extract row is in its file** - PO 917 / 917, SO 3,829 / 3,829, WO 686 / 686, stock
-  8,363, customer items 843, supplier items 2,066; load first: 584 products, 584 costs, 1,099 BOM lines, 1,193 route
-  operations. **109 rows are in the load with an issue, highlighted** (22 negative-value order lines at 0 for
-  Finance; 80 works orders: 28 on bought-in products, 39 fully made, 12 with no BOM, 1 with no route; BOM and route
-  lines), all on the hand-over workbook's 'Issues to fix' with who fixes them.
-- **Still FAILs (so no zip), both fixed only by a new extract:** 117 rows dropped for want of an account (the 2 Dec
-  extract ran after the DELETE that wiped the 18 Nov accounts - section 11), and the products extract has no 'as at'.
-- **The new extract (James, PC, SSMS; Access data is only read; only our own `migration.*` objects change):**
-  1. `sql/add_new_accounts_to_xref.sql` (insert-only), 1b `sql/add_new_accounts_2026-11-18.sql` (the 32 / 35 back),
-     1c **`sql/add_open_accounts_to_xref.sql` (NEW, 7 Dec)** - a code for every account with anything open, by the
-     18 Nov rule; its last grid lists what it added;
-  2. `sql/views_v2.sql` (**changed 7 Dec**: no view drops a row for want of an account);
-  3. all seven extracts (rule 1e: every file, every run - James, 7 Dec: "why only 4 files to run?"), each Results To
-     File, tab delimited: `rebuild/sql/extract_accounts.sql`; `rebuild/sql/extract_products.sql` (**changed 7 Dec**:
-     writes its 'as at'); `sql/product_suppliers_v4.sql` (**changed 7 Dec**: writes its 'as at');
-     `rebuild/sql/extract_routes.sql`; `rebuild/sql/extract_transactions.sql` (**changed 7 Dec**: no-account and
-     blank-part / account counts, all must be 0; DROPPED names any row); `sql/branch_addresses.sql`;
-     `sql/bins_and_delivery.sql`. (Works orders are in extract_transactions' WOR grid; bank details stay apart.)
-  Then Claude builds (`rebuild/run.py`, `run_transactions.py --load-all`, `top_up.py --consolidated`); the check
-  makes the zip only if it passes. Agree the moment with Finance (Claire) so their aged reports match.
-- **The stock zip sent 7 Dec 15:45:** loads as it is (its data passes); its two load-first files now have spreadsheets
-  (`runs/2026-12-02_stockall/addendum`, .txt byte-identical) - superseded by the new full set anyway.
+**The Sage X3 files, 8 Dec 09:15 - THE COMPLETE SET IS READY, and passed the rules check.**
+- `SDI_Mig_complete_set_7Dec2206.zip` (scratchpad `runs/`, private), from the 7 Dec 21:35-22:06 extract, made by
+  `rules_gate.py --zip` after a PASS (127 pass, 6 issues flagged, 0 fail). Every extract row is in its file: PO 863,
+  SO 3,891, WO 677, stock 8,478 lots, customer items 881, supplier items 2,212; nothing left out at the extract (all
+  no-account / blank-code counts 0). Load first: 29 customers (64 addresses) and 15 suppliers SDI Mig doesn't hold
+  (0a-0c), 640 products and costs, 1,143 BOM lines, 1,277 route operations. Hand-over workbook
+  `0_Everything_accounted_for_7Dec2206.xlsx`: extract vs set counts, load order, 'Issues to fix' with owners.
+- **To do:** James runs `sql/fix_new_supplier_codes_2026-12-07.sql` (our table only: 11 suppliers onto 5xx; the set
+  already carries the corrected codes) - before the next extract. Send the zip to Acuity (email drafted); Ethan
+  resets SDI Mig's transactions first, then loads in the workbook's order. The 7 Dec stock zip is superseded.
+- **For Finance (flagged, loaded):** intercompany customers SDI100 / SDI101; staff expense suppliers; 22 negative order
+  lines (credit notes); 3 customers / 58 suppliers traded in 24 months with nothing open still have no code (NEWC /
+  NEWS) - accounts or not, James's call. For Marc: works orders / BOMs / routes on bought-in products. For
+  Production: 39 fully-made works orders loaded at the ordered quantity.
 
 **Where it stands, 7 Dec 16:00 (James: "what items are still outstanding and can we not work them out?")**
 - **We can work out ourselves (no one to wait for):**
@@ -9058,4 +9048,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - 1c `add_open_accounts_to_xref.sql` (run with Ctrl+A, F5 - a highlighted file name had been run as a procedure): **ADDED 8 customers, 11 suppliers**; AFTER COMMIT 343 / 753. Customers: CWU01 COS101, EUL03 ECO100, KUL02 KAO100, PFT01 PER103, SDI02 SDI100, TIE20 TEC126, VIV01 SDI101, WUC01 WAT102. Suppliers: BRC01 BRI102, CBE01 CHA104, DJE01 DAN100, DWE02 DIL100, KTH01 KAY100, LIA01 LIA100, LTE01 LIZ101, MAL01 MAR103, OSL01 OPT100, SSL02 SPO100, TTE01 TOM100. **For Finance (rule 1f: loaded and flagged, not dropped):** SDI100 / SDI101 are SDI's own companies (intercompany, open sales orders); seven of the suppliers are staff expense accounts (open purchase ledger items).
   - 2 `views_v2.sql`: **all four no-account counts 0.** SOH 3,891 lines / 1,030 orders (942 priced at zero); POH 863 lines; stock 8,478 lots, £4,520,872.40 (2,522 lots with no bin); customer items 881, £9,233,309.51; supplier items 2,212, £6,839,285.69. (2 Dec: SOH 3,829, POH 917, lots 8,363, items 843 / 2,066 - five days of trading.)
   - Extracts 5-12 saved. Next: upload them with SDI Mig's three lists; Claude builds.
+
+
+- **8 Dec 09:15 – The complete set, built and checked** (James: "on the server... they are there!"; all eight extracts and SDI Mig's three lists uploaded).
+  - Extract checked on arrival: one session 21:35-22:06; every no-account / blank-code count 0; products and product-suppliers carry their 'as at' (the new SQL ran).
+  - **My mistake, fixed:** `add_open_accounts_to_xref.sql` numbered its 11 new suppliers from 100 (customer band); every SDI Mig supplier is 5xx and customers and suppliers share one code list in X3. Corrected codes (BRI502, CHA502, DAN502, DIL501, KAY500, LIA500, LIZ500, MAR501, OPT501, SPO500, TOM500) - checked against both cross-references and SDI Mig. `sql/fix_new_supplier_codes_2026-12-07.sql` corrects our table; `scripts/apply_code_corrections.py` applied the same to the extract (43 fields, all supplier columns, originals kept, logged); the script now numbers suppliers from 500.
+  - **Found and fixed while building:** `--fix-credit-notes` must not be used on this extract (would flip correct credit notes) - now refused after 4 Dec; a new PHANT's stock lot (not in SDI Mig) wasn't moved to its S code - the build now takes its own category for products the target doesn't hold; the check read ZSDIITMSUP as ZSDIITM; 20 BOM components the build holds but SDI Mig doesn't are now loaded first; the hand-over workbook had 2 Dec figures and dates typed in (title, 117 dropped, 552 / 56 works orders, file name) and worked out 'in the extract' from the built files - it now compares the extract's own counts with the set; the account builders' generated SQL no longer DELETEs.
+  - **Accounts:** new `build_accounts_load_first.py` - 29 customers (64 addresses) and 15 suppliers the files name that SDI Mig doesn't hold, from tonight's accounts extract with the 18 Nov rules; first in the set (0a-0c).
+  - **Result:** `runs/2026-12-07_consolidated` PASSED (127 / 6 issues / 0 fail); zip `SDI_Mig_complete_set_7Dec2206.zip` made by the check. Master data built in full too (`runs/2026-12-07/out`: 19,502 products, 32,036 BOM lines, 33,203 route operations, 14,564 product-supplier pairs).
 
