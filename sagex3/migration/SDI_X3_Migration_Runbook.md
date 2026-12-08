@@ -63,6 +63,8 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **The top-up (8 Dec): the screens kept within 5 minutes of Sage X3 - LIVE on the server since 11:33 (scheduled task "SDI Sage X3 top-up", every 5 minutes as SYSTEM; both environments exit 0, 2-6 s a round; `x3_sync_task.log` and each exports folder's `sync.log`). 11:51 fix (rows handed back by the 5-minute overlap counted as changes every round): PC pull and robocopy. Still to do: laptop deploy for the architecture page.**
 
+**The real-time cache (8 Dec 14:03, SCRUM-383 / LO-15): BUILT, tested on made-up data, NOT on the server yet (commit ebc1453f).** A worker for each environment inside the portal service runs the same top-up round every 30 seconds (`x3_live.py`, read-only, 14 small questions); each data set is held in memory once and shared by every screen; SDI Sage X3 Search shows "● Live · Sage X3 as at …" and refreshes its own lists (filters, sort and scroll kept). The 5-minute scheduled task stays as the fall-back and stands aside while the worker's heartbeat (`_live_worker.json`) is fresh; one round at a time per environment (`_sync.lock`). Off, no restart: a `_live_off` file in an exports folder; `X3_LIVE_OFF=1` in .env keeps both off. To do: PC pull and robocopy; laptop deploy of live_orders_routes.py + architecture (main-2026) and a restart; check the badge and the logs.
+
 **Product groups (8 Dec, SCRUM-382): BUILT 12:15 - the 🏷 Product groups tab in SDI Sage X3 Search reads ONLY Sage X3's product statistical groups (+ stock, orders, invoices), for the environment chosen - Selina tests on SDI Mig / We are SDI until go-live. Reports never take data from Access (James 12:05). Every screen and the top-up now refuse a day folder from the other environment. To do: PC pull and robocopy; `schema statistical` (server) to confirm Sage X3's node; laptop deploy for the route; Marc sets the groups up in a test environment; James + SDI decide the fields and list.**
 
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
@@ -9512,4 +9514,44 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   cache - the copy held in the portal's memory per environment, a worker applying Sage X3's changes every ~30 s, the
   screens updating themselves, snapshots still written, and the lists' logic in modules the service re-reads (fewer
   restarts).
-
+- **14:06 – The real-time cache built (SCRUM-383, LO-15; James: "yes, start building the real time cache ... is this a
+  lot of work and can it be enabled for all services requiring it?").** Commit ebc1453f on the branch; tested on made-up
+  data; not on the server yet.
+  - **What it does:** the portal service starts a worker for SDI Mig and one for We are SDI 20 seconds after it starts
+    (`sagex3/integration/x3_api/x3_live.py`). Every 30 seconds (`X3_LIVE_SECONDS`) each runs the top-up round
+    (`x3_api.py sync`): Sage X3 is asked only for what changed since the last round - 14 small read-only questions per
+    environment, about one a second between both, about 0.2 s each. Changes are swapped into the copy as before.
+  - **Memory:** each data set's file is read once and kept in memory until it changes (`cached_rows`), shared by SDI Sage
+    X3 Search, Prototype Orders and Regional Revenue (`prototype_orders.rows_of`). Before, any change made every screen
+    read the whole copy again.
+  - **The Search screen:** "● Live · Sage X3 as at hh:mm:ss" beside the title; every 20 seconds the page asks how current
+    it is (`what=live`, a few bytes); when its data changed, the lists refresh in place keeping the filter boxes, sort and
+    scroll - never a list being typed in, at most once a minute, not while the tab is hidden. "⚠ … not updating" when
+    Sage X3 isn't answering (hover: why); the lists keep the last copy.
+  - **Safety:** read-only. One round at a time per environment, whoever runs it - worker, scheduled task or the
+    explorer's live part read (`_sync.lock` in the exports folder; one older than 15 minutes is taken over). Stock read in
+    full when something moved it, no more than every 2 minutes (and at least every 30). The worker writes a quiet round
+    to `sync.log` at most every 5 minutes; every change, refusal and failure always. The token cache is now one per
+    connection and environment (both workers share the service's process). A failure inside a round never stops the
+    worker; Sage X3 not answering = it waits longer each time (up to 10 minutes) and stops the heartbeat, so the
+    scheduled task carries on.
+  - **The scheduled task "SDI Sage X3 top-up" stays** - the fall-back. While the worker's heartbeat
+    (`_live_worker.json`) is younger than 2 minutes its rounds print "the portal's real-time worker is keeping this
+    current - skipped this round" and change nothing.
+  - **Off switch, no restart:** create `_live_off` in an environment's exports folder (that worker idles; the task takes
+    over); delete it to resume. `X3_LIVE_OFF=1` in the portal's .env keeps both off (needs a restart).
+  - **Route** (`live_orders_routes.py`): the Search lists now come from `x3_search.py` (a new list needs no restart);
+    `what=live` answered fresh; `/api/live-orders/x3/live?env=&sets=` - the same answer for any screen.
+  - **Tested (made-up data):** worker rounds, heartbeat, status; the task standing aside; Sage X3 not answering and a
+    `sys.exit` inside a round (worker carries on); off switch; lock held and stale; stock held over then read; quiet
+    logging; the explorer waiting for a round; the route (live, parts, bad list, bad environment, key); the page in
+    Chromium - a change shows with no click, the filter, ▼ sort and scroll kept; a list being typed in waits; no errors.
+  - **Docs:** architecture "How the screens stay current with Sage X3" rewritten (new diagram); Search guide "Open it" and
+    "Good to know" (HTML + PDF, 13 pages).
+  - **"Can it be enabled for all services?"** Yes. Prototype Orders and Regional Revenue already read the shared copy, so
+    a reload is never more than ~30 s behind; their pages need the same self-refresh - a page change only, no restart.
+    Live Orders' board is a workbook built at Regenerate - more work. Daily Sales and Commercial Invoices are on demand and
+    can read the copy instead of pulling.
+  - **To do:** PC pull and robocopy (safe on its own: with the old route the page shows no Live badge); laptop deploy of
+    live_orders_routes.py + the architecture page (main-2026, on James's OK) and `Restart-Service SDIIntelligence
+    -Force`; then on the server check the badge, `sync.log` (the worker's rounds) and `x3_sync_task.log` ("skipped").
