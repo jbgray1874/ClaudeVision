@@ -9373,7 +9373,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     "we will need the user guide and architectural guide amended ... a new search item in the same screen").
   - **To do:** PC pull and robocopy; first read of the groups now (server, X3_EXPORT_DIR set to the portal's folder);
     laptop deploy; Marc sets up values in a test environment.
-- **12:33 – Product groups: first read refused by Sage X3; fixed.**
+- **12:28 – Product groups: first read refused by Sage X3; fixed.**
   - **James's first read (We are SDI):** `product_groups: FAILED - GraphQL 200: "An error occurred. Contact your
     administrator" ... path x3MasterData.productStatisticalGroups.query.edges, code system-error` (locations column 102 =
     the edges, column 310 = inside the field list). My mistake: the read asked for EVERY field the schema lists on the
