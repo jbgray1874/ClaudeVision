@@ -26,7 +26,8 @@ URL = "http://10.0.0.5:8071"
 body = f"""
 <section class="card"><h2>Where it stands</h2>
 <div class="state"><div class="ok"><span class="t">Ready to use now</span>The whole screen on <b>We are SDI</b>, the Sage X3
-test system: parts, BOMs and routes, purchase orders and sales orders.</div>
+test system: parts, BOMs and routes, purchase orders and sales orders. <b>New (8 Dec): Product groups</b> - ready
+as soon as products have statistical groups set in Sage X3.</div>
 <div class="next"><span class="t">Your feedback</span>Anything you search for in Access that you can't find here: tell James
 Gray, with an example.</div>
 <div class="later"><span class="t">From go-live (4 January)</span>The same screen on live Sage X3.</div></div>
@@ -40,6 +41,8 @@ Stock - Part List.</li>
 <li><b>BOM &amp; route explorer:</b> any part's bill of materials through every level, where it's used, its route and its
 open orders. Sage X3 shows one level at a time; this shows them all.</li>
 <li><b>Purchase orders</b> and <b>Sales orders:</b> every order line, searchable the same way.</li>
+<li><b>Product groups:</b> products grouped in Sage X3 (a customer's standard lines, ticketing …) with their stock,
+usage, works orders and POs in progress, and totals for the group.</li>
 <li>Type in the box under <b>any heading</b> to search that column, as many columns at once as you like.</li>
 <li><b>⬇ Excel (CSV)</b> downloads what you've filtered.</li></ul></section>
 
@@ -51,14 +54,16 @@ loaded it</td><td>Steps 6 to 8: the sales order list</td></tr>
 and its works orders</td><td>Steps 2 to 4: the parts list and the explorer</td></tr>
 <tr><td>Find a prototype part</td><td>Step 3: type PROT in the Part box</td></tr>
 <tr><td>Check what's on order from a supplier, or for a material</td><td>Step 5: the purchase order list</td></tr>
-<tr><td>Take a list into Excel</td><td>Step 9</td></tr></table></div></section>
+<tr><td>Take a list into Excel</td><td>Step 9</td></tr>
+<tr><td>Report on a group of products - a customer's standard lines, or ticketing: stock, usage, works orders and
+POs</td><td>Step 10: Product groups</td></tr></table></div></section>
 
 <section class="card"><h2><span class="n">1</span>Open it</h2><ol>
 <li>Open <b>SDI Sage X3 Search</b> from the menu.</li>
 <li>Choose <b>We are SDI (UAT)</b> at the top. SDI Mig is the migration test copy.</li>
 <li>The line under the title says which day's Sage X3 data it's showing, and how many parts, BOMs and routes it has.</li>
 <li>The bar under the title jumps to each part of the page: Parts list, BOM &amp; route explorer, Purchase orders, Sales
-orders.</li></ol>
+orders, Product groups.</li></ol>
 <p class="muted" style="margin:6px 0 0">There's no Regenerate on this screen: it reads the portal's copy of Sage X3's
 data, through its read-only connection. The copy is read in full every morning at 05:30 (and orders and stock at each
 ↻ Regenerate on Live Orders), and <b>topped up every 5 minutes</b> with whatever has changed in Sage X3 since - so it's
@@ -210,7 +215,7 @@ need it.</li>
 <li>Something not right, or something you can't find? Send James Gray a screenshot and a line about it.</li></ul></section>
 """
 OUT.write_text(page("SDI Sage X3 Search - how to use it", "SDI Sage X3 Search: how to use it",
-                    "Search parts, explore any part's BOM and route through every level, and look up purchase and sales "
-                    "orders, from Sage X3. A step-by-step guide.", body, "SDI Sage X3 Search · how to use it"),
+                    "Search parts, explore any part's BOM and route through every level, look up purchase and sales "
+                    "orders, and report on product groups, from Sage X3. A step-by-step guide.", body, "SDI Sage X3 Search · how to use it"),
                encoding="utf-8")
 print(OUT)

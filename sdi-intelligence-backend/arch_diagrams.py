@@ -175,8 +175,9 @@ PART_RR = ("<tr><td>Regional Revenue Generation</td><td>Reads Sage X3's newest p
            "China, Poland, sub-con UK, design work, other overseas) with the reason; keeps Finance's product tags"
            "</td><td>SDI-APP01</td></tr>")
 PART_XS = ("<tr><td>SDI Sage X3 Search</td><td>Reads Sage X3's newest pull (read-only): a parts list searchable column by "
-           "column, any part's BOM through every level, where used and route, and every purchase and sales order line"
-           "</td><td>SDI-APP01</td></tr>")
+           "column, any part's BOM through every level, where used and route, every purchase and sales order line, and "
+           "product groups (Sage X3's product statistical groups: stock, usage, works orders, POs) - per environment, "
+           "never mixed</td><td>SDI-APP01</td></tr>")
 PART = ("<tr><td>Prototype Orders builder</td><td>Reads Sage X3's newest pull (read-only): the open order lines that carry a "
         "project, with their stock, works orders and X3's shortages, purchase orders, and each project's invoices and "
         "deliveries; red / amber / green with the reasons; the workbook</td><td>SDI-APP01</td></tr>")
