@@ -9393,4 +9393,6 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Diagnostics asked (read-only):** the same read on SDI Mig; a 3-row trial of `customer_stat_groups` (to
     SDI_X3_samples, not the exports); `fields x3MasterData.productStatisticalGroups` (the saved schema, no call to X3);
     `fields x3MasterData.product` filtered for "statist". Then the email to Acuity with the Support IDs.
+  - **SDI Mig (James):** the same - `Sage X3 gives none; refuses code, denormalizedIndex`, system-error on the edges,
+    Support ID a66bcc304edcb11c-MAN. So it's the node in this Sage X3, not one environment.
 
