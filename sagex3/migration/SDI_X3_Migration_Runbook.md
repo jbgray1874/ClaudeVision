@@ -9383,4 +9383,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     refuses is now tried field by field: the log line says which field it won't give, and the rest are read (tested:
     a refused field left out, the read OK, the note in api_log.json). Not for other data sets - they fail as before.
   - **To do:** PC pull and robocopy, then the same two reads again (server window, X3_EXPORT_DIR still set).
+- **12:30 – Product groups: Sage X3 errors on the node itself (We are SDI).** With the fix, the read tried field by
+  field: `Sage X3 gives none; refuses code, denormalizedIndex` (the node's only core fields here - no `value`), then
+  `system-error` on x3MasterData.productStatisticalGroups.query.edges (Support IDs a66bc2940d411dcb-MAN and
+  a66bc66a8c852b11-MAN). So it isn't a field: Sage X3 fails on the node however it's asked (5 rows, one field).
+  The customers' node (`customerStatisticalGroups`) has never been read either, so there's no proof these group nodes
+  work in this X3. Nothing breaks meanwhile: the read is optional, the top-up skips it with no base, and the Groups tab
+  now says the groups "aren't in the data yet" (it said "once the server knows where Sage X3 keeps them").
+  - **Diagnostics asked (read-only):** the same read on SDI Mig; a 3-row trial of `customer_stat_groups` (to
+    SDI_X3_samples, not the exports); `fields x3MasterData.productStatisticalGroups` (the saved schema, no call to X3);
+    `fields x3MasterData.product` filtered for "statist". Then the email to Acuity with the Support IDs.
 

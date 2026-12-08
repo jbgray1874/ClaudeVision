@@ -225,7 +225,7 @@ function load(){showEnv();const gen=++GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&
 // ---------------------------------------------------------------- 8 Dec (SCRUM-382): product groups
 let GSEL=null;   // {col, code} of the group picked
 function groups(d){
-  if(!d.read){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=`<div class="warn">Sage X3's product statistical groups aren't being read for ${esc(ENVS[ENV])} yet. They come with the next Sage X3 read once the server knows where Sage X3 keeps them.</div>`;return}
+  if(!d.read){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=`<div class="warn">Sage X3's product statistical groups aren't in the data for ${esc(ENVS[ENV])} yet, so this tab has nothing to show. The other tabs are unaffected.</div>`;return}
   if(!d.rows.length){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=`<div class="warn">No product in ${esc(ENVS[ENV])} has a statistical group yet${d.group_rows?'':' ('+(d.columns||[]).length+' columns read)'}. Set one on a product in Sage X3 and it shows here within minutes.</div>`;return}
   $('#gsel').innerHTML='<option value="">All grouped products ('+d.rows.length.toLocaleString('en-GB')+')</option>'+d.values.map(v=>`<option value="${v.field}|${esc(v.code)}">Group ${v.field}: ${esc(v.code)}${v.desc?' - '+esc(v.desc):''} (${v.parts})</option>`).join('');
   GSEL=null;
