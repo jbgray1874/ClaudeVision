@@ -3219,15 +3219,15 @@
    "group": "Customer Services - questions",
    "area": "Data Migration",
    "title": "We use Description 3 field in Access stock codes - will this now be pulled through as the main description line in Access",
-   "status": "Open",
+   "status": "In progress",
    "priority": "",
    "owner": "",
    "raised_by": "Sue",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "8 Dec: In Sage X3 a product has three descriptions; Access's Description 1 became Sage X3's Description 1, which Sage X3 copies onto order lines. For one customer's standard lines that's \"STANDARD LINE\" (124 products in SDI Mig); the name is in Description 3. SDI Sage X3 Search's order lists now show both (\"STANDARD LINE · the name\"). To change what Sage X3 itself shows and prints, those products' Description 1 needs to become the name before go-live (James to decide; Acuity product update); the grouping moves to a product statistical group (Product groups report). 70 names are exactly 30 characters, Sage X3's limit, so may have been cut.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-08",
    "sdi_only": false
   },
   {

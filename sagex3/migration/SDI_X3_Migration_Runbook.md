@@ -9689,3 +9689,25 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     PO only through the legacy-number register (built at the go-live load) and only where that PO was migrated (open POs);
     We are SDI's own POs match directly. Judge reading accuracy on every invoice, matching on invoices whose PO is in
     Sage X3.
+- **18:07 – Sue (Customer Services): order lines show "STANDARD LINE", not the product's name (CSQ-51, SCRUM-364).**
+  Sue: "on [a customer's] Orders not showing Description 3 field which Is main description. Description with Standard Line
+  in this is the description we use in Access to group [their] Std lines? Let me know when this will be updated?" (with a
+  screenshot of the Search Sales orders list, and Access's part list: Description 3 = the name, Description 2 = "STANDARD
+  LINE").
+  - **Cause (checked on the 8 Dec SDI Mig product pull):** the product load maps Access Description 1 (STKNAME) to Sage
+    X3's Description 1, Description 2 to 2, Description 3 to 3 (`rebuild/products.py`; Description 1 replaced only when
+    it's blank or just the code). For one customer's standard lines Access's Description 1 is "STANDARD LINE", so in Sage
+    X3 **124 products** (73 FGSL, 30 FGML, 19 PHANT, 2 RAWML) have Description 1 = "STANDARD LINE" (or "BOM-0009 STANDARD
+    LINE"), Description 2 = "STANDARD LINE", Description 3 = the name. Sage X3 copies Description 1 onto every order line -
+    and onto what prints on orders, delivery notes and invoices. **70 of the 124 names are exactly 30 characters - Sage
+    X3's description length - so were probably cut short at the load.** The list (codes and descriptions - business
+    data, not in git): scratchpad `desc1/Products_main_description_STANDARD_LINE_SDI_Mig_2026-12-08.csv`, sent to James.
+  - **Screen fixed (`x3_search.line_description`):** the Sales orders and Purchase orders lists show the line's own text,
+    then the product's three descriptions, repeats left out - "STANDARD LINE · <the name>" - and the Description box
+    finds a word in any of them. Tested on the 8 Dec product pull. Guide (HTML + PDF): "On the order lists". To deploy: PC
+    pull and robocopy (no restart).
+  - **Sage X3 itself - a decision for James (before go-live):** set Description 1 of these products to the name
+    (Description 3), keep "STANDARD LINE" in Description 2, and hold the grouping as a product statistical group (the
+    Product groups report, SCRUM-382) - by an Acuity product update or by hand; check the 70 names that may be cut; check
+    We are SDI's count (this list is SDI Mig's); the regenerate rule to match (a Description 1 that's a group label takes
+    Description 3), so the go-live load doesn't bring it back.

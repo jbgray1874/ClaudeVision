@@ -99,6 +99,11 @@ quantities): more than, less than, at least, equal to, not equal to.</td></tr>
 they're shown as <b>one Description</b>, joined with <b>·</b>, so one search box finds a word in any of them. Text that
 only repeats another box (the same words, or already inside a longer one) shows once, so nothing is lost and nothing
 shows twice. The part explorer (step 4) shows it the same way.</p>
+<p style="margin:6px 0 0"><b>On the order lists</b> (8 Dec): a sales or purchase order line's description is what Sage X3
+copied from the part's first description box when the order was entered - for some standard lines that's only a group
+name such as "STANDARD LINE". So the Sales orders and Purchase orders lists show the line's own text and then the part's
+other descriptions, repeats left out ("STANDARD LINE · the part's name"), and the Description box finds a word in any of
+them.</p>
 {F("s1b_description.png", "Typing gloss in the Description box finds it in Description 3 of one part and Description 2 of another; the repeated WHITE GLOSS FINISH shows once.", "The parts list searched on one Description box")}
 <p class="muted" style="margin:6px 0 0">The columns: Part, Description (Sage X3's three description boxes in one), Category, Drawing, Rev (the revision on its open
 orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical,

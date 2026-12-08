@@ -218,13 +218,29 @@ def descriptions(p):
     Sage splits it into 3 boxes"): Sage X3's three description fields as ONE description - each in its own words, in
     order, leaving out any that only repeats text another already holds (same text, or contained in a longer one), so
     nothing is lost and nothing shows twice. One search box then finds a word from any of the three."""
-    ds = [" ".join(str(g(p, f"localizedDescription{i}") or "").split()) for i in (1, 2, 3)]
+    return _unique([str(g(p, f"localizedDescription{i}") or "") for i in (1, 2, 3)])
+
+
+def _unique(texts):
+    """Each text in its own words, in order, leaving out any that only repeats another (same, or inside a longer one)."""
+    ds = [" ".join(str(t or "").split()) for t in texts]
     keep = []
     for i, d in enumerate(ds):
         low = d.lower()
         if d and not any(o and j != i and low in o.lower() and (low != o.lower() or j < i) for j, o in enumerate(ds)):
             keep.append(d)
     return keep
+
+
+def line_description(D, r):
+    """8 Dec (Sue, Customer Services: orders "not showing Description 3 field which Is main description"): an order
+    line's description is what Sage X3 copied from the product's Description 1 - for a customer's standard-line products
+    (124 in SDI Mig's data) that's "STANDARD LINE", Access's Description 1 carried across as it was; the product's name is
+    in Description 3. So the order and PO lists show the line's own text, then the product's three descriptions, repeats
+    left out ("STANDARD LINE · <the product's name>") - and a search finds a word from any of them."""
+    prod = D.prod.get(str(g(r, "product.code")).strip(), {})
+    return " · ".join(_unique([g(r, "productDescriptionInUserLanguage")]
+                              + [g(prod, f"localizedDescription{i}") for i in (1, 2, 3)]))
 
 
 PART_COLS = [("Part", "t"), ("Description", "t"), ("Category", "t"),
@@ -256,7 +272,7 @@ def pos(D):
         op = not (yes(r.get("isClosed")) or closed(r.get("lineStatus")))
         rows.append([str(g(r, "purchaseOrder.id", "purchaseOrder")), g(r, "lineNumber"),
                      str(g(r, "orderFromSupplier._id", "orderFromSupplier")), day(r.get("orderDate")),
-                     str(g(r, "product.code")), g(r, "productDescriptionInUserLanguage"),
+                     str(g(r, "product.code")), line_description(D, r),
                      q(num(r.get("quantityInPurchaseUnitOrdered"))), q(num(r.get("quantityInPurchaseUnitReceived"))),
                      q(max(0.0, _po_left(r)) if op else 0), g(r, "purchaseUnit.code"), day(r.get("expectedReceiptDate")),
                      num(r.get("grossPrice")), g(r, "currency.code"), "Y" if op else "", g(r, "lineStatus"),
@@ -282,7 +298,7 @@ def sos(D):
         rows.append([str(g(r, "salesOrder.id", "salesOrder")), g(r, "lineNumber"), cust, D.cust.get(cust, ""),
                      g(r, "salesOrder.customerOrderReference"), day(r.get("orderDate")),
                      day(r.get("requestedDeliveryDate")), day(r.get("shipmentDate")), str(g(r, "product.code")),
-                     g(r, "productDescriptionInUserLanguage"), g(r, "majorProductVersion.code"),
+                     line_description(D, r), g(r, "majorProductVersion.code"),
                      q(num(r.get("quantityInSalesUnitOrdered"))), q(num(r.get("quantityInSalesUnitDelivered"))), q(out), inv,
                      g(r, "salesUnit.code"), num(r.get("grossPrice")), g(r, "salesOrder.currency.code", "currency.code"),
                      "Y" if op else "", g(r, "lineStatus"), g(r, "project.id"), g(r, "_createUser.code", "_createUser.name")])
