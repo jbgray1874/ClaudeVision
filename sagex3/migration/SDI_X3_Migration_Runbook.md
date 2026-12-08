@@ -20,17 +20,20 @@ an old file. Read section 1 before every run.
 
 > **READ FIRST – before ANY file goes to Acuity, every time** (James, 7 Dec: "update the .md so this NEVER happens
 > again. we've been working on this for months"). Each line is a rule that was broken on 7 Dec:
-> 1. **A fresh, complete extract**, in this order: account scripts 1, 1b and **1c (`add_open_accounts_to_xref.sql`,
->    7 Dec: a code for every account with anything open)**, `views_v2`, then ALL SEVEN extracts (rule 1e: every
->    file, every run) - accounts, products, product-suppliers, routes, transactions, branch addresses, bins. The
->    transactions extract's no-account and blank-code counts must read 0.
+> 1. **A fresh, complete extract - section 12, steps 2 and 3, all 12 scripts in order:** the four cross-reference
+>    scripts (incl. `add_open_accounts_to_xref.sql`, 7 Dec: a code for every account with anything open) and `views_v2`,
+>    then ALL EIGHT extracts (rule 1e: every file, every run) - accounts, products, product-suppliers, routes,
+>    transactions, branch addresses, bins, supplier bank details. The transactions extract's no-account and blank-code
+>    counts must read 0 (`regenerate.py` stops otherwise).
 >    **And the same day, SDI Mig's own lists** (server window, read-only): `x3_api.py pull products customers suppliers
 >    --env mig` - the build decides what to load first against them; the 2 Dec lists were still in use on 7 Dec. Never build a hand-over set from an extract known to be wrong -
 >    the 2 Dec extract ran after the DELETE that wiped the 18 Nov accounts (section 11) and was still used on 7 Dec.
 > 2. **Nothing is held back (rule 1f).** Every row Access gives goes into its load file. A row with a problem is
 >    still loaded, highlighted, and listed on "Issues to fix" with who fixes it. Never propose holding rows back.
-> 3. **Build only with the scripts, with `--load-all`:** `rebuild/run.py`, then `run_transactions.py --load-all`,
->    then `top_up.py --consolidated`. Never cut, edit or zip a file by hand.
+> 3. **Build with ONE command (8 Dec): `scripts/regenerate.py <run> --load-day <yyyymmdd> --stock-date <yyyymmdd>`**
+>    - it checks the inputs, then runs `rebuild/run.py`, `run_transactions.py --load-all`, `top_up.py --consolidated`
+>    and the rules check with the zip. **The whole procedure, step by step, is section 12.** Never cut, edit or zip a
+>    file by hand.
 > 4. **The rules check runs by itself at the end of every build** (`rules_gate.py`, section 9). FAIL = no zip,
 >    nothing sent. The zip is made only by `rules_gate.py <set> --zip`, and carries `RULES_CHECK.md`. ISSUE = in the
 >    load and flagged, never a stop.
@@ -250,29 +253,12 @@ open item is listed here until it's done; tick it off in the running log when it
 - **Aim:** debtors, creditors and stock reconcile to the penny, from Access to the files to Sage, with every difference named.
 - **We have the data under control:** every figure can be produced from Access at a given moment and walked to Sage.
 
-**Scripts, in run order** (SSMS on SDILive, Results To File):
-
-| # | Script | Changes | When |
-|---|---|---|---|
-| 1 | `sql/add_new_accounts_to_xref.sql` | `migration.*` only, **insert-only since 3 Dec** | before |
-| 1b | `sql/add_new_accounts_2026-11-18.sql` | `migration.*` only, insert-only (the 32 / 35 accounts of 18 Nov) | before |
-| 2 | `sql/views_v2.sql` | `migration.*` views. **Re-run after 3 Dec**: credit-note and stock fixes | before |
-| 3 | `rebuild/sql/extract_products.sql` | read-only | before |
-| 4 | `rebuild/sql/extract_routes.sql` | read-only | before |
-| 5 | `rebuild/sql/extract_transactions.sql` | read-only. Grids: CHECK, DROPPED, AGEDDR, AGEDCR, STOCKVAL, NLTABLES, TOTALS, SOH, POH, SMR, BICX, BISX, WOR | **the sign-off moment, after close of business** |
-| 6 | `sql/bins_and_delivery.sql` | read-only | straight after 5 |
-
-- **Checks on script 5's output:**
-  - "new accounts" reads 118 / 118;
-  - the dropped counts hold only the accounts left out on purpose (the DROPPED grid lists each);
-  - the SMR lot count equals STOCKVAL's.
+**Scripts and build: SUPERSEDED 8 Dec - use section 12 only** (12 scripts, the target's lists, then ONE command,
+`scripts/regenerate.py`). The 3 Dec list that stood here was four scripts short (no `add_open_accounts_to_xref.sql`,
+accounts, product-suppliers, branch addresses, bank details) and built with `--hold-phant`, which breaks rule 1f.
 - **Finance's three reports on their own:** `sql/access_aged_debtors.sql`, `access_aged_creditors.sql` and `access_stock_valuation.sql` (or all three in `access_finance_reports.sql`). All read-only.
 
-**Build and reconcile:**
-1. `rebuild/run.py <run>` builds products, BOMs and routes, for the code map only. These are not loaded.
-2. `scripts/run_transactions.py <run> --x3-lists <SDI Mig lists> --target "SDI Mig" --hold-phant` builds the six files.
-   - The stock file (YA004SMR) needs Marc's X3 location list in `<run>/ref`.
-   - Until the list is in, add `--without-stock` to build the other five (dry run on 2 Dec: all five built, nothing failed).
+**Reconcile, after the build** (section 12 builds the set; these compare it with Access and with Sage X3):
 3. `scripts/access_finance_reports.py <output(s)>` turns the outputs into Finance's three reports, in Access's layout, with a cover page.
    - The ageing matches Access: 0–29 / 30–59 / 60–89 / 90+ days.
    - Credit-type items are held positive in Access and shown as credits.
@@ -1357,62 +1343,123 @@ There is no data dictionary for Access; everything below was found by querying t
 
 ---
 
-## 12. How to rerun
+## 12. How to regenerate the load files – the ONE procedure (8 Dec; use only this)
 
-**Being replaced by the rebuild kit in `rebuild/` (from 31 Oct):** read-only extract SQL plus one
-run that rebuilds every complete file from current Access data and writes `WHAT_CHANGED.md`
-against the previous run. See `rebuild/README.md` for status. Until each part is in the kit, the
-steps below still apply.
+James, 8 Dec: "is the .md up to date so when we have to re generate the files for loading we can easily do?" It
+wasn't: this section still described 27 Oct, and section 0's run-order table was 3 Dec's (four scripts short, and
+`--hold-phant`, which breaks rule 1f). This is the whole procedure now. **Proven 8 Dec:** on a clean copy of the 7 Dec
+inputs, `regenerate.py` rebuilt the set sent to Acuity - the same 29 files, every load file and CSV byte-identical,
+the rules check PASS 127 / ISSUE 6 / FAIL 0.
 
-**Products are in the kit (31 Oct):**
-1. Run `rebuild/sql/extract_products.sql` on SDILive (read-only, temporary tables only). Save it
-   with Results To File, tab delimited, as `<run>/extract/extract_products.txt`.
-2. `python rebuild/run.py <run> --previous <last loaded set> --today <yyyymmdd>`.
-3. It writes the complete `ZSDIITM_products_MAPPED.xlsx` and `WHAT_CHANGED.md`.
+**Who does what:** James runs the SQL (PC, SSMS on SDILive) and the Sage X3 pull (server). The build is one command,
+run in a Claude session (or anywhere with Python 3, openpyxl and this repo). Same day for all of it.
 
-The product rule is rule 1a, written into `products.py`. A product goes in if it does any of these:
-- holds stock;
-- is on an open sales, purchase or works order;
-- was sold, bought or made in the last 2 years;
-- is graded GOOD or INCOMPLETE;
-- is a component, at any depth, of a BOM that goes in.
+### Step 1 – PC window: the latest scripts
 
-Every other product is on the "Not migrated" tab with its last activity. The run stops if a
-stocked or ordered product, or a BOM component, is left out. PHANT uses the usage test (`--phant
-access` keeps vw_ITM's category). Tested on the original vw_ITM data: it reproduces the loaded
-file, apart from the 137 V6 additions that weren't in the test data and 108 descriptions it
-keeps longer, within 30 characters.
+```
+git -C C:\SDI_X3\repo pull
+```
 
+### Step 2 – SSMS on SDILive, part A: the cross-reference (Results to Grid)
 
-1. **Fresh extract** (all on one day): views_v2.sql export grids; bins_and_delivery.sql grid
-   1; product_suppliers_v3.sql grid 2; works_orders_extract.sql grid 2; plus the cleansed
-   product, BOM, route and cost source files. For the product-suppliers, `product_suppliers_v4.sql`
-   (v3 with the new supplier codes inline, read-only). `product_suppliers_new_only.sql` gives just
-   the products bought from the new suppliers, and `scripts/build_itmsup_new_suppliers.py` merges
-   that into an existing ZSDIITMSUP file.
-2. **Cross-reference:** rebuild `xref_sage_codes.sql` with `scripts/make_xref_inserts.py`
-   (V4 suppliers, V7 customers) and run it. Then run `add_new_accounts_to_xref.sql` (the 86 + 83
-   new accounts, which xref_sage_codes.sql drops; only migration tables change), then `views_v2.sql`.
-   Check the first grid of `export_orders_and_invoices.sql`: 86 and 83 new accounts, and the
-   "still dropped" counts only for accounts left out on purpose (27 Oct: 56 SO lines, 1 BICX item).
-   Then export its four grids. On 27 Oct the xref update had not gone in, so the new accounts'
-   rows came from the read-only `export_new_accounts_orders_invoices.sql` instead (section 4.2).
-3. **Product side:** `standardise_v3.py` aligns routes, costs and BOMs to the product file
-   and splits BOMs into loadable and held back. Then `build_v7_fixes.py` applies the code
-   rule, supplier VAT, customer fixes, product-suppliers and delivery addresses.
-4. **Master data:** `build_v8_track2.py` applies the character rule, duplicates, tax rules,
-   bought-in BOM and route holds, and runs every check as an assertion.
-5. **Opening transactions:** `map_bins.py`, then `build_mapped_guides.py` and
-   `populate_guides.py` (the five guides, SOHPJ columns, dates, characters). **Set
-   `STOCK_DATE=<load day yyyymmdd>`** for the stock posted date; `OUT_DIR` builds to another folder. Then
-   `recode_ledgers_v7.py` for the clean-run product codes, `build_mfg.py` for works orders, and
-   `build_bicy_bisy.py` (with `COMPANY=S01A`) to turn BICX / BISX into the BICY / BISY layout.
-6. **Spreadsheets:** `build_sheets.py` and `build_bp_sheets.py`. Each fills the template and
-   reads every cell back against the load data.
-7. Run the checklist in section 9.
+Open each file from `C:\SDI_X3\repo\sagex3\migration\`, **Ctrl+A then F5** (F5 with text highlighted runs only that
+text - 7 Dec's "Could not find stored procedure"). These change **only our own `migration.*` objects**, never Access's
+tables; all are insert-only and safe to re-run.
 
-The scripts use a working folder path at the top (`BASE`). Set it to wherever the extracts
-are. They need Python 3 with openpyxl.
+| # | Script | Read before going on |
+|---|---|---|
+| 1 | `sql\add_new_accounts_to_xref.sql` | the AFTER COMMIT line |
+| 2 | `sql\add_new_accounts_2026-11-18.sql` | ADDED (0 / 0 on a re-run) |
+| 3 | `sql\add_open_accounts_to_xref.sql` | ADDED c / s, and the ADDED ACCOUNTS grid - send it back (new codes: customers 1xx, suppliers 5xx) |
+| 4 | `sql\views_v2.sql` | "Commands completed successfully" |
+
+### Step 3 – SSMS on SDILive, part B: the extracts (Results To File)
+
+Query → Results To → Results To File (tab-delimited), **Ctrl+A then F5**, save into `C:\SDI_X3\extract_<yyyy-mm-dd>\`
+under exactly these names. All read-only. One session, one after the other.
+
+| # | Script | Save as | Note |
+|---|---|---|---|
+| 5 | `rebuild\sql\extract_accounts.sql` | `extract_accounts.txt` | |
+| 6 | `rebuild\sql\extract_products.sql` | `extract_products.txt` | |
+| 7 | `sql\product_suppliers_v4.sql` | `product_suppliers.txt` | |
+| 8 | `rebuild\sql\extract_routes.sql` | `extract_routes.txt` | |
+| 9 | `rebuild\sql\extract_transactions.sql` | `extract_transactions.txt` | **the cut-off** - after close of business |
+| 10 | `sql\branch_addresses.sql` | `branch_addresses.txt` | |
+| 11 | `sql\bins_and_delivery.sql` | `bins_and_delivery.txt` | |
+| 12 | `sql\supplier_bank_details.sql` | `supplier_bank_details.txt` | bank details: never git, never email |
+
+### Step 4 – server window: the target's own lists (read-only, the SAME day)
+
+```
+$env:X3_API_CONFIG="C:\ProgramData\SDI\x3_api.json"
+```
+
+```
+& "C:\Program Files\Python310\python.exe" C:\SDI_X3\repo\sagex3\integration\x3_api\x3_api.py pull products customers suppliers --env mig
+```
+
+`--env mig` is SDI Mig; use the go-live folder's name for the go-live run. The server's Python, never the PC's
+(`C:\Python314`). It writes `products.csv`, `customers.csv`, `suppliers.csv` to
+`C:\Users\administrator.SDI\SDI_X3_exports\<yyyy-mm-dd>` on the server (`\\10.0.0.5\c$\Users\administrator.SDI\SDI_X3_exports\<yyyy-mm-dd>` from the PC).
+
+### Step 5 – hand the files over: where each one goes
+
+The run folder is `runs/<extract date>` (scratchpad in a Claude session - private, never git).
+
+| File | Goes in |
+|---|---|
+| 5, 6, 7, 8, 9 (the five extracts) | `<run>/extract/` |
+| 10, 11, 12 | `<run>/ref/` |
+| Jim's `Locations.xlsx` (Sage X3 location list) | `<run>/ref/` - the last one, unless Jim sends a new one |
+| `products.csv`, `customers.csv`, `suppliers.csv` (step 4) | `<run>/ref/x3/` |
+| `supplier_code_corrections.csv` | `<run>/ref/` - only if Sage codes were corrected after the extract (8 Dec) |
+
+### Step 6 – build: ONE command
+
+```
+python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyymmdd> --stock-date <yyyymmdd>
+```
+
+- `--load-day`: the day Acuity loads. Past required / expected dates become this (Sage X3 refuses past dates). Never
+  in the past. If the load slips, run the same command with the new day - no new extract.
+- `--stock-date`: the stock's posted date - SDI Mig reload `20261201`; go-live `20261231`.
+- `--target "We are SDI"` (or the go-live folder's name) when the set is not for SDI Mig. The cost year is 2027
+  automatically for stock dated 31 Dec 2026 (Acuity, 30 Nov: 2026 for test loads, 2027 for go-live).
+- **It checks the inputs first** and stops naming anything missing, a no-account / blank-code count above 0 (re-run
+  step 2's script 3, then 4, then re-extract), or a past load day. Then: products, costs, BOMs, routes and
+  product-suppliers (`rebuild/run.py`, code corrections first) → the six transaction files and the accounts to load
+  first (`run_transactions.py --load-all`) → the hand-over set (`top_up.py --consolidated`) → the rules check and the
+  zip (`rules_gate.py --zip`). Any step failing stops everything. **Fix the build, then run the whole command again -
+  never edit, cut or zip a file by hand.**
+- **Writes:** the set `runs/<run>_consolidated/`, the zip `runs/<Target>_complete_set_<cut-off>.zip` (made only on a
+  PASS, with `RULES_CHECK.md` in it), and `<run>/REGENERATE.md` (what ran, on what, the counts).
+- **What a good run ends with:** `PASSED` in `RULES_CHECK.md` (FAIL 0; ISSUE rows are in the load and flagged), and
+  every "Adds up?" = yes (each extract count equals its file's).
+
+### Step 7 – hand over, the same day
+
+1. The register of open issues (Claude Doc "SDI Mig reload – workarounds, assumptions and open issues") - refresh its
+   counts from the new `0_Everything_accounted_for_<cut-off>.xlsx` ('Issues to fix', 'Check before loading').
+2. The email to Ethan with the zip (drafted in chat; James sends): **reset the target's transactions first** (or
+   everything doubles), load in the 'Load order' sheet's order (0a–0c accounts, 1–4 products / costs / BOMs / routes,
+   5 stock, 6–8 orders, 9–10 open items), by the load day.
+3. Runbook 0a and the running log, Jira (SCRUM-167) and the tracker.
+
+### The go-live run (31 Dec) – what differs
+
+- Target: the go-live Sage X3 folder - its lists pulled with its own `--env`, `--target` set to its name.
+- `--stock-date 20261231`; costs dated 2027 (automatic); `--load-day` = the day Acuity loads in January.
+- Not in this set: a whole customer / supplier master-data reload (section 0 table: "not yet one step"). Accounts the
+  files name that the target doesn't hold ARE in it (0a–0c).
+
+### What decides a product is migrated (rule 1a, `rebuild/products.py`)
+
+A product goes in if it holds stock; is on an open sales, purchase or works order; was sold, bought or made in the
+last 2 years; is graded GOOD or INCOMPLETE; or is a component, at any depth, of a BOM that goes in. Every other
+product is on the products workbook's "Not migrated" sheet with its last activity - **dormant products stay out
+(James, 8 Dec)**; one needed later comes across with `scripts/bring_across.py` (section 12a). The build stops if a
+stocked or ordered product, or a BOM component, is left out.
 
 ---
 
