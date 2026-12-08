@@ -759,6 +759,7 @@ def pull_graphql(c, ds, page=PAGE, limit=0, notes=None):
         return data
 
     rows, after, skipped, why = [], None, 0, ""
+    partial = 0          # 8 Dec: pages X3 sent with part of a record missing (an error on a field or a list inside it)
 
     def take(conn):
         nonlocal skipped
@@ -774,6 +775,8 @@ def pull_graphql(c, ds, page=PAGE, limit=0, notes=None):
     def done():
         if skipped and notes is not None:
             notes.append(f"skipped {skipped} record(s) X3 couldn't return: {why[:200]}")
+        if partial and notes is not None:                     # 8 Dec: said, never silent - e.g. a list inside
+            notes.append(f"{partial} page(s) came back with part of a record missing - X3 said: {why[:200]}")
         return rows
 
     while True:
@@ -783,8 +786,9 @@ def pull_graphql(c, ds, page=PAGE, limit=0, notes=None):
             idx, msg = _bad_edge(e.errors)
             part = conn_of(e.data)
             if part and part.get("edges") is not None and part.get("pageInfo"):
-                why = why or msg                               # X3 sent the rest of the page: use it
-                conn = part
+                why = why or msg or str((e.errors or [{}])[0].get("message", ""))   # X3 sent the rest of the page:
+                conn = part                                                         # use it, and say so (done)
+                partial += 1
             elif idx is None or limit:
                 raise
             else:                                              # the whole page refused: step over record idx
