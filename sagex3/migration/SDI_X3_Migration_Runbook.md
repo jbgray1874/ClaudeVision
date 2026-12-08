@@ -9471,4 +9471,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     group" in the glossary - on main-2026 as `ae7df749` (James: "yes, add them to main-2026"; checks pass).
   - **To do:** PC pull and robocopy (tab, guide); laptop deploy (main-2026 3e4ccfc2 + cfa3a3b9 + ae7df749); then the
     email to Selina (chat).
+- **13:17 – A link straight to the Product groups tab: http://10.0.0.5:8071/#x3search/groups/uat.** James: "she NEEDS A
+  LINK". The portal's address router (main-2026 `sdi-intelligence-portal.html`, routeHash) takes `#x3search/<tab>/<env>`:
+  it opens SDI Sage X3 Search with `?go=<tab>&env=<env>` in the frame's address (before #, so the frame reloads; the
+  key stays after #). The Search page (`x3_search_page.html`) reads go / env there or after #, switches to that
+  environment (and remembers it), and scrolls to the tab once the lists are in. Tested in a browser: the page opened
+  by link (We are SDI, at Product groups), the portal link (frame reloads, We are SDI, at Product groups), and a plain
+  `#x3search` unchanged. On main-2026 as `687514ec` (with the architecture page's mention); main-2026's checks pass.
+  Guide section 10 and the architecture page give the link. Email to Selina redrafted with the link, step-by-step
+  instructions and the questions (chat). To do: PC pull and robocopy; laptop deploy (main-2026 3e4ccfc2 + cfa3a3b9
+  + ae7df749 + 687514ec); then the email.
 

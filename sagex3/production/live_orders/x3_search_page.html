@@ -125,8 +125,16 @@ details.qs .ans{color:var(--g);font-size:12.5px}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
-let sdiKey='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q}catch(e){}
+// 8 Dec: a link can say which tab and environment to open (the portal's #x3search/groups/uat -> &go=groups&env=uat)
+// (in the address before # - the portal puts them there so its frame reloads - or after it, with the key)
+let sdiKey='',GO='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search),
+    m=location.hash.match(/key=([^&]+)/),g0=hp.get('go')||qp.get('go')||'';
+  GO=/^[a-z]+$/.test(g0)?g0:'';HENV=hp.get('env')||qp.get('env')||'';
+  if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]))}
+  if(m||GO||HENV){qp.delete('go');qp.delete('env');history.replaceState(null,'',location.pathname+(qp.toString()?'?'+qp:''))}
+  sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q;
+  if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
@@ -226,14 +234,16 @@ let GEN=0;
 function load(){showEnv();const gen=++GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&(!d.meta||d.meta.env===env);
   $('#asat').textContent='Loading…';$('#msgs').innerHTML='';$('#gmsg').innerHTML='';$('#gtiles').innerHTML='';$('#gneeds').innerHTML='<p class="muted">Reading…</p>';$('#gqs').innerHTML='';$('#gsel').innerHTML='<option value="">All grouped products</option>';
   ['parts','pos','sos','groups'].forEach(id=>{delete G[id];$('#'+id+'-grid').innerHTML='<p class="muted" style="padding:10px">Reading…</p>';$('#'+id+'-cnt').textContent=''});
-  get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;const m=d.meta,days=Object.values(m.days||{}).sort();
+  const ps=[];
+  ps.push(get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;const m=d.meta,days=Object.values(m.days||{}).sort();
     $('#asat').textContent=days.length?`Sage X3 data of ${ukd(days.slice(-1)[0])} · ${m.parts.toLocaleString('en-GB')} parts, ${m.boms.toLocaleString('en-GB')} BOMs, ${m.routes.toLocaleString('en-GB')} routes`:'No Sage X3 data yet';
     if(m.missing.length)$('#msgs').innerHTML=`<div class="warn">Not in the Sage X3 data yet for ${esc(ENVS[ENV])}: ${esc(m.missing.join(', '))}. Press Regenerate on Live Orders to pull them.</div>`;
     if((m.wrong_env||[]).length)$('#msgs').innerHTML+=`<div class="err"><b>Left out:</b> the data in ${esc(m.wrong_env.join(', '))} came from the other Sage X3 environment, so it isn't shown under ${esc(ENVS[ENV])}. It's in the wrong folder on the server - tell James.</div>`;
-    grid('parts',d,{row:x=>explore(x[0])})}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load:</b> ${esc(e.message)}</div>`});
-  get('/api/live-orders/search/data?what=pos').then(d=>{if(mine(d))grid('pos',d,{pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}})}).catch(()=>{});
-  get('/api/live-orders/search/data?what=sos').then(d=>{if(mine(d))grid('sos',d,{pre:x=>!$('#so-open').checked||x[18]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})}).catch(()=>{});
-  get('/api/live-orders/search/data?what=groups').then(d=>{if(mine(d))groups(d)}).catch(e=>{if(gen===GEN){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=/what is parts/.test(e.message)?`<div class="warn">The groups need the portal's next update (the screen's server part) - until then this tab is empty. The other tabs are unaffected.</div>`:`<div class="err">Couldn't load the groups: ${esc(e.message)}</div>`}})}
+    grid('parts',d,{row:x=>explore(x[0])})}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load:</b> ${esc(e.message)}</div>`}));
+  ps.push(get('/api/live-orders/search/data?what=pos').then(d=>{if(mine(d))grid('pos',d,{pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}})}).catch(()=>{}));
+  ps.push(get('/api/live-orders/search/data?what=sos').then(d=>{if(mine(d))grid('sos',d,{pre:x=>!$('#so-open').checked||x[18]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})}).catch(()=>{}));
+  ps.push(get('/api/live-orders/search/data?what=groups').then(d=>{if(mine(d))groups(d)}).catch(e=>{if(gen===GEN){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=/what is parts/.test(e.message)?`<div class="warn">The groups need the portal's next update (the screen's server part) - until then this tab is empty. The other tabs are unaffected.</div>`:`<div class="err">Couldn't load the groups: ${esc(e.message)}</div>`}}));
+  if(GO){const t=GO;GO='';Promise.allSettled(ps).then(()=>{const el=document.getElementById(t);if(gen===GEN&&el&&el.classList.contains('card'))el.scrollIntoView()})}}
 
 // ---------------------------------------------------------------- 8 Dec (SCRUM-382): product groups
 // What the report needs (ready / waiting for Sage X3 data / needs an answer from SDI), SDI's open questions, and -
