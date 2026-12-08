@@ -1604,6 +1604,25 @@
    "sdi_only": false
   },
   {
+   "id": "SCRUM-384",
+   "ref": "INT-X3-07",
+   "jira": "SCRUM-384",
+   "parent": "SCRUM-40",
+   "group": "Integrations",
+   "area": "Finance",
+   "title": "Purchase invoices read and matched to Sage X3 purchase orders and receipts: a new SDI Intelligence screen, replacing Capture + Access's Purchase Invoice Register",
+   "status": "To Do",
+   "priority": "",
+   "owner": "James",
+   "raised_by": "Charlotte / Farhana",
+   "raised": "2026-10-07",
+   "answer": "8 Dec 14:19: requirement on record (Farhana's 14 Oct notes; James 7 Dec: full functional ask requested). Today Capture reads supplier invoice PDFs and matches lines to PO deliveries (quantity, unit price); matched invoices go to Access's Purchase Invoice Register on hold and are released and posted by hand. Proposal: a new screen - read the PDFs, match each line to the Sage X3 PO line and receipt, show matched / needs a look with the PDF; later post into Sage X3 (SDI Mig first, We are SDI only with Finance's sign-off). Waiting on Farhana: 12 questions (volumes, Capture's future, tolerances, non-PO invoices, credits, currency, VAT, due dates, approvals, duplicates, inbox and K: folder, after-checks). Training set K:\\Finance\\Purchase Ledger\\PL Invoices (read in place).",
+   "finance_only": true,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-08",
+   "sdi_only": false
+  },
+  {
    "id": "SCRUM-332",
    "ref": "LO-06",
    "jira": "SCRUM-332",

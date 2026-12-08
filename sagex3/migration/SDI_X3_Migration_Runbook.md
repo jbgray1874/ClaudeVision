@@ -67,6 +67,8 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **Product groups (8 Dec, SCRUM-382): BUILT 12:15 - the 🏷 Product groups tab in SDI Sage X3 Search reads ONLY Sage X3's product statistical groups (+ stock, orders, invoices), for the environment chosen - Selina tests on SDI Mig / We are SDI until go-live. Reports never take data from Access (James 12:05). Every screen and the top-up now refuse a day folder from the other environment. To do: PC pull and robocopy; `schema statistical` (server) to confirm Sage X3's node; laptop deploy for the route; Marc sets the groups up in a test environment; James + SDI decide the fields and list.**
 
+**Purchase invoice capture (8 Dec 14:19, SCRUM-384 / INT-X3-07): REQUIREMENT ON RECORD - a new SDI Intelligence screen will be needed (James).** Replaces Capture (reads supplier invoice PDFs, matches lines to PO receipts) + Access's Purchase Invoice Register (matched invoices on hold, released and posted by hand). Proposal: read the PDFs -> match each line to the Sage X3 PO line and receipt -> show matched / needs a look with the PDF -> later, post into Sage X3 (SDI Mig first; We are SDI only with Finance's sign-off). Read-only until then. Waiting on Farhana's full functional ask (asked 7 Dec; 12 questions below, 8 Dec 14:19). Training set: `K:\Finance\Purchase Ledger\PL Invoices` (read in place, never copied to git).
+
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
 **SDI Sage X3 Search - one Description (Dave, 8 Dec 09:12): built 10:35. To do: PC pull and robocopy** (no restart -
@@ -9581,3 +9583,61 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **SDI-APP01: nothing to deploy for this.** The code is safe there (off) whenever the next pull and robocopy happens for
     something else. **New server:** size it with ~0.5 GB for the portal's Sage X3 data on top of what it runs today
     (plus ~0.2 GB headroom for a round); deploy, set `X3_LIVE=1` in its .env, restart.
+- **14:19 – Purchase invoice capture: requirement on record; a new screen (SCRUM-384, INT-X3-07; James: "update the .md
+  file so we don't lose this... a new screen will be needed for this one").**
+  - **The thread:** 7 Oct James to Farhana (cc Charlotte, Debbie, AI Software and Systems): purchase invoices need
+    automating in Sage and there's no day-one readiness; some suppliers are on "Capture" - "assist with my understanding
+    so that we can replicate this outside of and integrate into Sage x3". 14 Oct Farhana's notes "Capture Process for AI
+    Team" (after the 13 Oct meeting). 7 Dec James: "re-visit this again as we are struggling a bit to get this over the
+    line ... up to date with FULL FUNCTIONAL ASK to write / build a technical automated solution ... away from Access
+    Supply Chain"; past invoices to learn from: `K:\Finance\Purchase Ledger\PL Invoices`. The notes (Word, with
+    screenshots of a supplier's invoice, PO and ledger) are kept by James and in this session's scratchpad - **not in git
+    or Jira** (supplier name, address and VAT number on them).
+  - **Today (Access Supply Chain + Capture), from the notes:**
+    1. Purchasing raises the PO and sends it to the supplier.
+    2. Goods-in books the goods in.
+    3. The supplier sends the invoice to the Accounts inbox or to Capture.
+    4. **Capture** reads the PDF: supplier name, supplier number, debit/credit, invoice number, invoice date, PO number,
+       currency, VAT rate, VAT value, net, gross. It matches each invoice line to the PO's deliveries - what's been booked
+       in, unit price and quantity: a match is processed automatically; no match waits for manual processing.
+    5. A matched invoice is exported to Access as an invoice on hold (status H) in the **Purchase Invoice Register**,
+       waiting to be released and posted to the purchase ledger by hand. Farhana: "The hope is to try and automate this
+       part of the process."
+    6. Posted: in the supplier ledger with the PDF attached (Capture saves it with the transaction), paid when due.
+  - **The example in the notes (codes only):** PO 5029998 (supplier CUT02, order type PS), line 10, part BOX06, 1 EA at
+    51.57, delivered and accepted 1. Invoice 39766 of 13/10/2026: net 51.57, VAT 20% 10.31, gross 61.88, delivery note
+    23709. Capture's line: order 5029998 / line 10 / BOX06 / qty 1 / unit price 51.57 / discount 0 - matched; the VAT
+    rate field flagged amber for a look; the invoice's extra zero-value lines (sizes, fittings) not matched to anything.
+    Access: our ref 6042302, status H, due 12/12/2026 (60 days), period C 10; posted in batch ASCPOST028.
+  - **After go-live Access is gone,** so Capture's export target goes too: Capture either exports to Sage X3 (to ask the
+    vendor / Farhana) or is replaced by our screen.
+  - **The new screen (proposal, to agree with Farhana and Charlotte):**
+    1. **In:** invoice PDFs from the Accounts inbox, Capture, or a drop folder; the history in K:\...\PL Invoices to learn
+       each supplier's layout and to test against what was actually posted.
+    2. **Read:** header fields and lines from the PDF's text (OCR for scans). An AI service to read layouts only with
+       James's OK - the invoices would leave SDI.
+    3. **Match:** each line to its Sage X3 PO line and what's been received and not yet invoiced - quantity and unit
+       price within Finance's tolerances; supplier, VAT and duplicates (same supplier + invoice number) checked. Our pull
+       already has PO lines with ordered and received quantities and price (`po_lines`); receipts and purchase invoices
+       are not read yet - their nodes come from Sage X3's saved schema, never guessed.
+    4. **Show:** each invoice matched or needing a look, with the reason (price, quantity not received, PO not found,
+       VAT), the PDF beside the fields read - like Capture's screen.
+    5. **Post (later, once agreed):** a matched invoice into Sage X3 as a purchase invoice against its receipts, PDF
+       attached; SDI Mig first; We are SDI only with Finance's sign-off; auto-post or leave for release is Finance's call.
+  - **Still needed from Farhana (the full functional ask, asked 7 Dec):**
+    1. Volumes: invoices a month; via Capture vs the Accounts inbox; how many match first time.
+    2. Capture: which suppliers (codes); does it continue after go-live (contract, renewal date); can it export to Sage X3?
+    3. Tolerances for an auto-match; carriage, discounts and zero-value lines.
+    4. Non-PO invoices (services, utilities): in or out of scope; how coded (nominal, cost centre, project).
+    5. Credit notes: matched to what (returns, price credits)?
+    6. Foreign-currency invoices: which exchange rate.
+    7. VAT: rates, reverse charge (EU), imports.
+    8. Due date: the supplier's terms or the invoice's?
+    9. Who releases and posts; value limits needing approval; hold reasons.
+    10. Duplicate checks today.
+    11. Which inbox the invoices arrive in; how K:\...\PL Invoices is organised.
+    12. The checks and reports run afterwards (purchase invoice register, GRNI).
+  - **Related:** Tungsten EDI (REP-20, built by Acuity, UAT only) - supplier e-invoicing; check for overlap. SCRUM-377
+    (automatic sales invoicing) is the sales side.
+  - **Next:** Farhana's updated notes; then a read-only look at how K:\...\PL Invoices is organised (a listing, no files
+    copied) to size it; then the screen's first version - read and match only.
