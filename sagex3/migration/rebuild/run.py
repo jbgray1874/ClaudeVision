@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--cost-year", type=int, default=2026,
                     help="the year the YITC costs are dated for: 2026 (fiscal year 3) for test loads, 2027 (fiscal "
                          "year 4) for the go-live run (Acuity, 30 Nov)")
+    ap.add_argument("--include", default="", help="8 Dec (scripts/bring_across.py): product codes, Access's or Sage "
+                                                  "X3's, comma-separated, brought in whatever their activity")
     a = ap.parse_args()
     # 8 Dec: Sage-code corrections made after the extract (ref/supplier_code_corrections.csv) are applied to the
     # extract first, so every file is built on the corrected codes (scripts/apply_code_corrections.py)
@@ -47,7 +49,8 @@ def main():
     run = Path(a.run_dir)
 
     loaded = a.loaded or (Path(a.previous) / "ZSDIITM_products_MAPPED.xlsx" if a.previous else None)
-    path, summary, rows, code = products.build(run, a.today, a.phant, a.recent_years, loaded)
+    include = [c for c in a.include.split(",") if c.strip()]
+    path, summary, rows, code = products.build(run, a.today, a.phant, a.recent_years, loaded, include=include)
     print(f"Products: {path.name}")
     for k, v in summary.items():
         print(f"  {k}: {v}")

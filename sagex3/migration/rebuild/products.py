@@ -113,7 +113,10 @@ def loaded_file(path):
     return {r[1]: (r[0] or "", r[2] or "") for r in ws.iter_rows(min_row=4, values_only=True) if r and r[1]}
 
 
-def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
+def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, include=()):
+    """include (8 Dec, scripts/bring_across.py): codes - Access's or Sage X3's - brought in on request whatever their
+    activity (dormant products stay out of the migration, James 8 Dec; one needed later comes across this way). Their
+    BOM components follow, at any depth, as for every product that goes in."""
     run_dir = Path(run_dir)
     in_x3 = loaded_file(loaded)
     loaded = {k: v[1] for k, v in in_x3.items()}
@@ -182,6 +185,16 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
             # (395 loaded in October had aged from GOOD to REVIEW / OLD by 4 Nov)
             why[x].append("already loaded in X3")
     loaded_lost = sorted(set(loaded) - set(act))
+    include_found, include_not_found = {}, []
+    by_upper = {x.upper(): x for x in act}
+    for c in include:
+        c = str(c).strip()
+        x = code.get(c) or (c if c in act else by_upper.get(c.upper())) or code.get(c.upper())
+        if x in act:
+            include_found[c] = x
+            why[x].append("brought across on request")
+        else:
+            include_not_found.append(c)
     todo = list(why)
     while todo:                              # every component of a BOM that goes in, at any depth
         p = todo.pop()
@@ -465,6 +478,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None):
     summary = dict(loaded_not_found=len(loaded_lost), live_shared_codes=len(live_shared), load_file=f"{txt.name} ({n:,} lines" + (f", {lost} characters not in cp850)" if lost else ")"),
                    products=len(data), categories=dict(cats), held=len(held), check=len(check),
                    not_migrated=len(not_migrated), phant=dict(groups), phant_s_copies=len(S_COPIES), category_kept_from_x3=len(kept_cat), rates=rate, shared=len(shared))
+    if include:
+        summary.update(include_found=include_found, include_not_found=include_not_found)
     return out, summary, rows, code
 
 
