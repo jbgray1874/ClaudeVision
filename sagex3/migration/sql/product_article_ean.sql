@@ -59,7 +59,9 @@ SELECT 'DESC' AS grid,
        MAX(c.last_order)                                                    AS last_order,
        MAX(ISNULL(u.last_customer, ''))                                     AS last_customer
 FROM   dbo.ASC_PMA_TBL p
-LEFT JOIN dbo.STK_STOCK s ON LTRIM(RTRIM(s.STKCODE)) = LTRIM(RTRIM(p.PMA_PART_ONLY))
+-- 9 Dec: STK_STOCK and the part master use different collations (BIN / CI_AS) - both sides to the database's
+LEFT JOIN dbo.STK_STOCK s ON LTRIM(RTRIM(s.STKCODE)) COLLATE DATABASE_DEFAULT
+                           = LTRIM(RTRIM(p.PMA_PART_ONLY)) COLLATE DATABASE_DEFAULT
 LEFT JOIN #cor  c ON c.code = LTRIM(RTRIM(p.PMA_PART_ONLY)) COLLATE DATABASE_DEFAULT
 LEFT JOIN #cust u ON u.code = LTRIM(RTRIM(p.PMA_PART_ONLY)) COLLATE DATABASE_DEFAULT
 WHERE  LTRIM(RTRIM(ISNULL(p.PMA_PART_ONLY, ''))) <> ''
