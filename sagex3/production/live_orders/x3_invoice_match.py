@@ -43,7 +43,8 @@ sys.path.insert(0, str(HERE))
 from prototype_orders import exports_root, g, newest, num, rows_of  # noqa: E402
 
 FOLDER = Path(os.environ.get("PINV_FOLDER") or r"\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices")
-FOLDER_USER = os.environ.get("PINV_FOLDER_USER") or r"K:\Finance\Purchase Ledger\PL Invoices"
+# 9 Dec (James: "needs to be the UNC path"): shown as the UNC path too - a mapped K: isn't there for every session
+FOLDER_USER = os.environ.get("PINV_FOLDER_USER") or str(FOLDER)
 MODEL = os.environ.get("PINV_MODEL") or "claude-opus-5-5"
 EFFORT = os.environ.get("PINV_EFFORT") or ""             # blank: the API's default
 PRICE_TOL = float(os.environ.get("PINV_PRICE_TOL") or 0.01)   # per unit, in the invoice's currency - Finance to set (Q3)

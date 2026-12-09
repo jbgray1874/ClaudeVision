@@ -67,7 +67,7 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **Product groups (8 Dec, SCRUM-382): BUILT 12:15 - the 🏷 Product groups tab in SDI Sage X3 Search reads ONLY Sage X3's product statistical groups (+ stock, orders, invoices), for the environment chosen - Selina tests on SDI Mig / We are SDI until go-live. Reports never take data from Access (James 12:05). Every screen and the top-up now refuse a day folder from the other environment. To do: PC pull and robocopy; `schema statistical` (server) to confirm Sage X3's node; laptop deploy for the route; Marc sets the groups up in a test environment; James + SDI decide the fields and list.**
 
-**SDI Purchase Stock Invoice Match Sage X3 (8 Dec 14:51, SCRUM-384 / INT-X3-07): PROVISIONAL SCREEN BUILT, tested on made-up invoices; NOT on the server yet. Go / no-go Friday 11 Dec - testing ASAP (James).** Claude reads each invoice PDF (James 14:25: "details outside are ok.. we already have sagex3 outside"); matched to Sage X3 POs (Sage X3 numbers, or Access numbers via the legacy-number register) and receipts; read-only. To deploy: PC pull and robocopy; main-2026 (on James's OK) + laptop deploy + restart. (14:19: requirement on record.) Replaces Capture (reads supplier invoice PDFs, matches lines to PO receipts) + Access's Purchase Invoice Register (matched invoices on hold, released and posted by hand). Proposal: read the PDFs -> match each line to the Sage X3 PO line and receipt -> show matched / needs a look with the PDF -> later, post into Sage X3 (SDI Mig first; We are SDI only with Finance's sign-off). Read-only until then. Waiting on Farhana's full functional ask (asked 7 Dec; 12 questions below, 8 Dec 14:19). Training set: `K:\Finance\Purchase Ledger\PL Invoices` (read in place, never copied to git).
+**SDI Purchase Stock Invoice Match Sage X3 (8 Dec 14:51, SCRUM-384 / INT-X3-07): PROVISIONAL SCREEN BUILT, tested on made-up invoices; NOT on the server yet. Go / no-go Friday 11 Dec - testing ASAP (James).** Claude reads each invoice PDF (James 14:25: "details outside are ok.. we already have sagex3 outside"); matched to Sage X3 POs (Sage X3 numbers, or Access numbers via the legacy-number register) and receipts; read-only. To deploy: PC pull and robocopy; main-2026 (on James's OK) + laptop deploy + restart. (14:19: requirement on record.) Replaces Capture (reads supplier invoice PDFs, matches lines to PO receipts) + Access's Purchase Invoice Register (matched invoices on hold, released and posted by hand). Proposal: read the PDFs -> match each line to the Sage X3 PO line and receipt -> show matched / needs a look with the PDF -> later, post into Sage X3 (SDI Mig first; We are SDI only with Finance's sign-off). Read-only until then. Waiting on Farhana's full functional ask (asked 7 Dec; 12 questions below, 8 Dec 14:19). Training set: `\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices` (always the UNC path - James 9 Dec; read in place, never copied to git).
 
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
@@ -5949,7 +5949,7 @@ James: "a system architecture behind a button on each of the estimating and live
   2. `daily_sales.py prove` and `config` on the real spreadsheet.
   3. `daily_sales.py access` – the first save-down.
   4. `x3_api.py schema invoice deliver customer` – pin the X3 invoice and delivery nodes.
-  5. `legacy_numbers.py build` against the Run 3 folder and a We are SDI pull – the first real register.
+  5. `legacy_numbers.py build` against the Run 3 folder and a We are SDI pull – the first real register. **(9 Dec: Run 3 was the newest load when this was written, 29 Nov. The register is built from whichever run was actually LOADED into an environment - now Run 6, the 7 Dec set, once Acuity has loaded it - with that environment's own pull.)**
 - **29 Nov, later – written up for Finance (James: "we need it documented and an e-mail… the s.sheet explained").**
   - **Document:** *Daily Sales & Invoice Report – how it works, and its Sage X3 rebuild* (a Claude Doc, private until James shares it). It covers:
     - the data tabs and a data-flow diagram;
@@ -9741,7 +9741,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Meanwhile, a copy on the server:** the screen now reads `C:\ProgramData\SDI\LiveOrders\PurchaseInvoices\PL
     Invoices copy` when the share refuses it (the share is tried first, at most once a minute; each reading records which
     it came from). The Ready panel shows "~ the copy on the server" with its count and newest file. Copy from James's PC:
-    `robocopy "K:\Finance\Purchase Ledger\PL Invoices" "\\10.0.0.5\c$\ProgramData\SDI\LiveOrders\PurchaseInvoices\PL
+    `robocopy "\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices" "\\10.0.0.5\c$\ProgramData\SDI\LiveOrders\PurchaseInvoices\PL
     Invoices copy" *.pdf /S /MAXAGE:90 /R:1 /W:1 /NP /NFL /NDL` (the last 90 days, keeping the folders).
   - **📖 User guide and 🏗 Architecture buttons** beside the screen, as on the other Sage X3 screens. The guide comes
     through the screen's own requests (`guide` in the module's GETS - no route change, no restart); the architecture page
@@ -9787,3 +9787,31 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   screen is, how to use it, what to test, the questions), Selina (product groups and seeding them from Access description
   2 at migration), Ethan / Marc (the description update and rule, statistical groups in the product template, prices,
   credits / deferred invoices / rebates).
+- **09:38 – Always the UNC path; the register for SDI Mig made buildable today (James: "needs to be the UNC path ...
+  YES. this is completely required"; "Run 3 is old.. we're on 6 now. what does this mean?").**
+  - **The copy from K: failed:** `robocopy "K:\Finance\..."` gave ERROR 3 (the system cannot find the path). A mapped
+    drive letter isn't there in every window (an Administrator window doesn't see the user's mapped drives), so every
+    path is now the UNC path `\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices` (Explorer: "Shared
+    (\\sdi-dc01\shareddata$) (K:)"):
+    - **the screen** (`x3_invoice_match.py`: `FOLDER_USER` now defaults to the UNC path, so the Ready panel, the
+      folder trail and the note show it);
+    - **the guide** (text and retaken screenshots; HTML + PDF rebuilt);
+    - **the architecture page** (the PL Invoices lane and step 2, with the copy on the server);
+    - **the runbook's commands** (the robocopy above) and the Tracker.
+    - The Commercial Invoices screen already writes through the UNC path (`CI_SHARE`); only its label says K:.
+  - **"Run 3" explained:** the register pairs each Access PO / SO / WO number with the number Sage X3 gave it when it
+    was loaded (Sage X3 numbers migrated orders afresh). So it is built from the run that was actually LOADED into an
+    environment, plus that environment's own pull. "Run 3" was the newest load when the plan was written (29 Nov) -
+    corrected in the plan above. Today: **SDI Mig** holds the 3 Dec load (the 2 Dec 18:51 extract: POH, SOHPJ, MFG,
+    BICY, BISY), so its register is built from that; **We are SDI** and the go-live load get theirs from whichever run
+    Acuity loads there (the newest set, once loaded).
+  - **`legacy_numbers.py build --env mig | uat` (new):** finds that environment's newest pull itself
+    (`C:\ProgramData\SDI\LiveOrders\X3_exports` / `X3_exports_UAT`; each data set from the newest day folder that has
+    it, never one that says it holds the other environment) and writes `legacy_numbers_<env>.csv` +
+    `legacy_numbers_not_paired_<env>.csv` - the file the invoice screen reads first. Tested on a made-up exports folder
+    (a We are SDI day folder skipped, data sets taken from different days, the right file names).
+  - **`Register_SDI_Mig_run_2026-12-02.zip`** (scratchpad, sent to James; business data, never git): the 2 Dec
+    extract and the MFG / BICY / BISY files exactly as loaded on 3 Dec (`out_sent_3Dec`). Test-built from the zip: 1,008
+    SOs, 262 POs, 634 WOs on the Access side; 843 + 2,066 open items as loaded. On the server it is unzipped to
+    `C:\ProgramData\SDI\legacy_numbers\run_2026-12-02` and built with Python310 (it has openpyxl: the installer's
+    Python).

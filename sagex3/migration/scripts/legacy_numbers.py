@@ -99,11 +99,36 @@ def read_rows(path: Path):
         return list(csv.DictReader(f))
 
 
-def x3_set(day: Path, name: str):
+ENV = {"mig": "", "uat": "_UAT"}       # 9 Dec: the exports folder of each environment (x3_api.exports_root)
+USED = {}                              # data set -> the file read (for the report)
+
+
+def exports_root(env: str) -> Path:
+    base = Path(os.environ.get("X3_EXPORT_DIR") or r"C:\ProgramData\SDI\LiveOrders\X3_exports")
+    return base.with_name(base.name + ENV[env])
+
+
+def x3_set(day: Path, name: str, env: str = ""):
+    """A pull day folder; or (9 Dec, --env) an exports folder, where each data set comes from the newest day folder
+    that has it (a day's pull can stop part-way), never from a day folder that says it holds the other environment."""
     for ext in (".json", ".csv"):
         p = day / f"{name}{ext}"
         if p.exists():
+            USED[name] = p
             return read_rows(p)
+    for sub in sorted((d for d in day.iterdir() if d.is_dir()), key=lambda d: d.name, reverse=True) if day.is_dir() else []:
+        meta = sub / "environment.json"
+        if env and meta.exists():
+            try:
+                if json.loads(meta.read_text(encoding="utf-8-sig")).get("env") not in (None, "", env):
+                    continue
+            except ValueError:
+                pass
+        for ext in (".json", ".csv"):
+            p = sub / f"{name}{ext}"
+            if p.exists():
+                USED[name] = p
+                return read_rows(p)
     return None
 
 
@@ -184,10 +209,10 @@ def access_open_items(run: Path, name: str):
     return f, out
 
 
-def x3_documents(day: Path):
-    so = x3_set(day, "so_lines") or []
-    po = x3_set(day, "po_lines") or []
-    wo = x3_set(day, "wo_products") or []
+def x3_documents(day: Path, env: str = ""):
+    so = x3_set(day, "so_lines", env) or []
+    po = x3_set(day, "po_lines", env) or []
+    wo = x3_set(day, "wo_products", env) or []
     g = lambda r, *ks: next((r[k] for k in ks if r.get(k) not in (None, "")), "")
     s = headers(so, lambda r: str(g(r, "salesOrder.id", "salesOrder._id")),
                 lambda r: code(g(r, "soldToCustomer._id", "soldToCustomer.code")), lambda r: ymd(r.get("orderDate")),
@@ -241,8 +266,11 @@ TIERS = {
 }
 
 
-def build(run: Path, day: Path, out: Path):
-    xdocs, xinfo = x3_documents(day)
+def build(run: Path, day: Path, out: Path, env: str = ""):
+    xdocs, xinfo = x3_documents(day, env)
+    if not xinfo["po"] and not xinfo["so"]:
+        sys.exit(f"No Sage X3 order lines under {day} - point --x3 at a pull day folder (or use --env mig / uat).")
+    tag = f"_{env}" if env else ""          # 9 Dec: one register per environment - the screens read <name>_<env>.csv first
     src, a_so, a_po = access_orders(run)
     wsrc, a_wo = access_works_orders(run)
     rows, unpaired, report = [], [], []
@@ -272,24 +300,26 @@ def build(run: Path, day: Path, out: Path):
                          "Note": it["note"]})
         report.append(f"{KINDS[kind]}: {len(items)} as loaded" + ("" if f else f" - no {name} guide in the run"))
     out.mkdir(parents=True, exist_ok=True)
-    with open(out / "legacy_numbers.csv", "w", newline="", encoding="utf-8-sig") as fh:
+    with open(out / f"legacy_numbers{tag}.csv", "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(fh, COLS)
         w.writeheader()
         w.writerows(rows)
-    with open(out / "legacy_numbers_not_paired.csv", "w", newline="", encoding="utf-8-sig") as fh:
+    with open(out / f"legacy_numbers_not_paired{tag}.csv", "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(fh, COLS)
         w.writeheader()
         w.writerows(unpaired)
     stamp = dt.datetime.now().isoformat(timespec="seconds")
     (out / "legacy_numbers_log.txt").open("a", encoding="utf-8").write(
-        f"{stamp}  run {run}  X3 pull {day}\n" + "".join(f"   {r}\n" for r in report))
+        f"{stamp}  {env or 'environment not given'}  run {run}  X3 pull {day}\n" + "".join(f"   {r}\n" for r in report))
     print(f"Access side: {src}" + (f" and {wsrc}" if wsrc else " (no MFG guide with an 'Access reference' tab)"))
     print(f"X3 side: {day} (sales order lines {xinfo['so']}, purchase order lines {xinfo['po']}, "
           f"works order products {xinfo['wo']})")
+    for n, f in USED.items():
+        print(f"  {n}: {f}")
     for r in report:
         print("  " + r)
-    print(f"Register: {out / 'legacy_numbers.csv'} ({len(rows)} rows); not paired: "
-          f"{out / 'legacy_numbers_not_paired.csv'} ({len(unpaired)} rows)")
+    print(f"Register: {out / f'legacy_numbers{tag}.csv'} ({len(rows)} rows); not paired: "
+          f"{out / f'legacy_numbers_not_paired{tag}.csv'} ({len(unpaired)} rows)")
     return 0
 
 
@@ -320,7 +350,9 @@ def main(argv=None):
     sp = ap.add_subparsers(dest="cmd", required=True)
     b = sp.add_parser("build")
     b.add_argument("--run", required=True, help="the migration run folder (with extract/extract_transactions.txt)")
-    b.add_argument("--x3", required=True, help="an X3 pull day folder with so_lines, po_lines, wo_products")
+    b.add_argument("--x3", help="an X3 pull day folder with so_lines, po_lines, wo_products (or an exports folder)")
+    b.add_argument("--env", choices=sorted(ENV), help="9 Dec: the environment the run was LOADED into - finds its "
+                   "newest pull itself (unless --x3) and writes legacy_numbers_<env>.csv, which the screens read first")
     b.add_argument("--out", default=str(REGISTER.parent))
     f = sp.add_parser("find")
     f.add_argument("number")
@@ -328,7 +360,9 @@ def main(argv=None):
     f.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "build":
-        return build(Path(a.run), Path(a.x3), Path(a.out))
+        if not (a.x3 or a.env):
+            ap.error("give --env mig / uat (or --x3 <pull folder>)")
+        return build(Path(a.run), Path(a.x3) if a.x3 else exports_root(a.env), Path(a.out), a.env or "")
     return find(a.number, Path(a.register), a.json)
 
 

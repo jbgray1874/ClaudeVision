@@ -32,7 +32,7 @@ environment shown - the two never mix.</li>
 
 <section class="card"><h2><span class="n">2</span>Ready? - four checks</h2><ul>
 <li><b>Claude reads the PDFs</b> - ✓ when the portal's Claude key is set up. If it's ✗, tell James.</li>
-<li><b>PL Invoices folder</b> - ✓ when the portal can open <b>K:\\Finance\\Purchase Ledger\\PL Invoices</b> itself.
+<li><b>PL Invoices folder</b> - ✓ when the portal can open <b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b> itself.
 <b>~ the copy on the server</b> means it can't (the server isn't allowed into Finance's folder yet) and it's showing a copy
 of the folder kept on the server instead - see <i>For IT and set-up</i> at the end. ✗ means neither: upload PDFs instead.</li>
 <li><b>Sage X3 purchase orders</b> - the PO lines and suppliers it matches against, and the date they were read.</li>
@@ -109,10 +109,10 @@ first time.</li>
 <section class="card"><h2>For IT and set-up</h2><ul>
 <li><b>Folder access:</b> the portal runs as the server's own account (SDI-APP01), which can read the LiveOrders share but
 not Finance's folder ("Access is denied"). The fix is <b>read-only</b> access for the computer account <b>SDI-APP01$</b> to
-<b>K:\\Finance\\Purchase Ledger\\PL Invoices</b>. Nothing is ever written there.</li>
+<b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b>. Nothing is ever written there.</li>
 <li><b>Until then, a copy on the server:</b> from a PC that can open the folder, copy the recent invoices to
-<b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices\\PL Invoices copy</b> on the server, keeping the folders (for example
-robocopy with <code>*.pdf /S /MAXAGE:90</code>). The screen uses the copy whenever it can't open the folder itself.</li>
+<b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices\\PL Invoices copy</b> on the server, keeping the folders - robocopy from
+<b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b> (the UNC path - a mapped drive letter isn't there in every window) with <code>*.pdf /S /MAXAGE:90</code>. The screen uses the copy whenever it can't open the folder itself.</li>
 <li><b>Uploads and readings</b> are kept in <b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices</b> on the server
 (<code>uploads</code>, <code>reads</code>) - never in git or email.</li>
 <li><b>The register:</b> <code>legacy_numbers.py build</code> pairs each Access PO with the Sage X3 PO the load made; the
