@@ -10437,3 +10437,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   update's internal error (Support ID a6766ac1dc66c722-MAN) is ours to solve: taken out of Ethan's Run 7 reply. Next, on
   our side: two one-product runs (`--fields ean`, then `--fields text`) show which field Sage X3 objects to, then fix or
   change route from that.
+- **19:37 – Dave and Ethan emails sent (James). Follow-up attachments for Ethan built** (scratchpad
+  `for_ethan/`, business data, not in git): `Run 7 follow-up - lists for Acuity.xlsx` - Read me; 6: the 7 works orders on SUB...
+  RAWML products (six zinc orders, nothing made; one chrome order made in full); 8: the 421 zero-value stock lots on 267
+  products (YA004SMR, unit price 0); B: the 7 French suppliers in SDI Mig on placeholder SIRET / VAT numbers (0000000...).
+  Plus `Trial balance Oct 2026 - Access to Sage X3 mapping (for Jim).xlsx` (point D). Source: the 7 Dec build loaded in Run 7
+  and SDI Mig's suppliers read 9 Dec. Correction to the sent email's point 6: the chrome order was made in full (only the
+  zinc ones had nothing made) - the sheet says so.
