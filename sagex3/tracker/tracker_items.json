@@ -134,10 +134,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": " 9 Dec 11:42 (James: 'add it to every screen's architecture section.. not a copy and paste of This one though.. every case will be different'): every screen's section on the System architecture page now ends with its own 'What it's built with' table, taken from that screen's code (imports, where and why each is used, checked line by line): Live Orders (openpyxl, xlrd, anthropic for Ask the guide only), Estimate -> X3 (openpyxl, xlrd, the SOAP import - the one screen that writes to Sage X3), Daily Sales (openpyxl, passcode hashing), Prototype Orders (openpyxl for the download only), SDI Sage X3 Search and Product groups (nothing installed - CSV), Regional Revenue (nothing installed - SVG charts and an Excel file built by the page; history via PowerShell + SqlClient from a PC), the screens staying current (nothing installed - the Sage X3 connection is the standard library; Windows Task Scheduler), and SDI Purchase Stock Invoice Match.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-10-19",
+   "jira_updated": "9 Dec 11:42",
    "sdi_only": false
   },
   {

@@ -277,9 +277,146 @@ PART = ("<tr><td>Prototype Orders builder</td><td>Reads Sage X3's newest pull (r
         "deliveries; red / amber / green with the reasons; the workbook</td><td>SDI-APP01</td></tr>")
 
 
+# ---------------------------------------------------------------- 9 Dec: "What it's built with", one per screen
+# James (9 Dec): "add it to every screen's architecture section.. not a copy and paste of This one though.. every case
+# will be different". Each table is taken from that screen's own code (its imports, and where and why each is used),
+# checked line by line on 9 Dec. Each sits at the end of its section between <!-- built:KEY --> markers, so running
+# this again replaces it. The purchase invoice section carries its own (inside PI_SECTION).
+def _built(intro, rows, notes=()):
+    head = "<tr><th>Library</th><th>What kind</th><th>What it's used for on this screen</th></tr>"
+    body = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in rows)
+    nl = ("<ul class=\"bw\">" + "".join(f"<li>{n}</li>" for n in notes) + "</ul>") if notes else ""
+    return ('<style>.bw code{white-space:normal;overflow-wrap:anywhere}</style>\n<h3>What it\'s built with</h3>\n'
+            f'<p>{intro}</p>\n<div class="tw bw"><table>{head}{body}</table></div>\n{nl}')
+
+
+STD = "Python standard library"
+OWN = "SDI's own code (this repository)"
+WEB = "the portal's web framework (already installed)"
+X3CONN = ("<code>urllib.request</code>, <code>hmac</code>, <code>hashlib</code>, <code>base64</code>", f"{STD}, inside <code>x3_api.py</code>")
+
+BUILT = [
+ ("How Live Orders works", "live-orders", _built(
+  "Live Orders has the most code behind it: <b>↻ Regenerate</b> starts a build as its own process, which pulls Sage X3, "
+  "reshapes the data into the layout of the Access extract, works out the board and writes the workbook. Three installed "
+  "libraries - <code>openpyxl</code> for the workbook, <code>xlrd</code> for looking inside old <code>.xls</code> files, and "
+  "<code>anthropic</code> for the Ask the guide box only. The rest is Python's standard library and SDI's code.",
+  [("<code>openpyxl</code>", "installed (the Live Orders Python)", "writes the workbook (<code>live_orders_xlsx.py</code>): its sheets, colours, conditional formats, data bars, bar charts and links between sheets; reads last week's sheet so Production's typed columns carry forward (<code>read_carry</code>); reads an <code>.xlsx</code> data file when one is given (<code>x3_source.py</code>)"),
+   ("<code>xlrd</code>", "installed", "only for 🔍 preview of an old <code>.xls</code> workbook (<code>xlsx_preview.py</code>, with openpyxl for <code>.xlsx</code>) - a look inside a saved sheet without Excel"),
+   ("<code>anthropic</code>", "installed (the portal's Python)", "the Ask the guide box only (<code>guide_ask.py</code>): Claude is given the user guide and the How it works rules - nothing from Sage X3 or the workbooks is sent. Without a key the box shows the best-matching guide sections instead"),
+   ("<code>subprocess</code>", STD, "Regenerate starts <code>run_x3.py</code> as its own process, so a long build never holds up the portal; the overnight products / BOMs / routes pull runs <code>x3_api.py</code> the same way"),
+   (X3CONN[0], X3CONN[1], "the read-only Sage X3 pull: GraphQL over HTTPS with a short-lived token signed with the connected application's secret (HMAC SHA-256)"),
+   ("<code>collections</code>, <code>datetime</code>, <code>re</code>, <code>csv</code>", STD, "the build (<code>build_live_orders.py</code>): each line covered in due-date order by stock, its works order and X3's shortages, then open POs"),
+   ("<code>statistics</code>", STD, "PO suggestions (<code>po_suggestions.py</code>): each supplier's median lead time"),
+   ("<code>uuid</code>", STD, "the capacity charts (<code>live_orders_capacity.py</code>): an id for each pencilled-in reservation"),
+   ("<code>html</code>", STD, "text made safe in the board's HTML (<code>build_live_orders.py</code>)"),
+   ("<code>importlib</code>", STD, "the routes load <code>live_orders_capacity.py</code> again when its file changes - no restart"),
+   ("<code>run_x3</code>, <code>x3_source</code>, <code>build_live_orders</code>, <code>live_orders_logic</code>, <code>live_orders_xlsx</code>, <code>live_orders_notes</code>, <code>po_suggestions</code>, <code>daily_lists</code>, <code>live_orders_capacity</code>", OWN, "<code>x3_source</code> turns Sage X3's data into the shape of the Access extract, so the same build that was reconciled to Access on 16 Nov runs on it; <code>live_orders_logic</code> is the LOGIC text in the workbook; <code>live_orders_notes</code> merges Production's notes in; <code>common.product_code</code> (the migration kit) writes a part code one way everywhere"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/live-orders/</code> routes: Regenerate and its progress, the workbook download, notes, capacity reservations, preview, Ask the guide"),
+   ("the page", "plain HTML and JavaScript", "capacity charts drawn as inline SVG by the page's own code; column widths and the environment remembered in the browser; drop a saved board's data file on the page to view it; no outside libraries (the scroll bar above wide tables is the portal's own <code>topscroll.js</code>)")],
+  ["<b>Not used by the portal:</b> a database driver. The older stand-alone <code>live_orders_app.py</code> read Access with <code>pyodbc</code>; the portal's Live Orders reads Sage X3 only."])),
+ ("How Estimate → X3 works", "estimate-x3", _built(
+  "Estimate → X3 reads Estimating's spreadsheets cell by cell, and it is <b>the one screen that writes to Sage X3</b> - products, "
+  "BOMs and routes, through Sage X3's own import web service. Installed: <code>openpyxl</code>, <code>xlrd</code>, and "
+  "<code>anthropic</code> for the Ask the guide box only.",
+  [("<code>openpyxl</code>", "installed", "reads the estimate workbook (<code>est_to_x3.py</code>) and writes the run's workbook - what was found and what will load (<code>est_workbook.py</code>, and the migration kit's load-file writer in <code>common.py</code>)"),
+   ("<code>xlrd</code>", "installed", "reads an old <code>.xls</code> estimate's saved values cell for cell (<code>est_to_x3.py</code>), and previews <code>.xls</code> files. If xlrd were missing, LibreOffice (<code>soffice</code>) would convert the file instead - not needed on the server"),
+   ("<code>anthropic</code>", "installed", "the Ask the guide box only: Claude is given the user guide; no estimate data is sent"),
+   ("<code>difflib</code>", STD, "\"did you mean ...?\" - the part codes nearest one that doesn't match (80% alike or more)"),
+   ("<code>asyncio</code>, <code>subprocess</code>", STD, "the build (<code>est_run.py</code>), the load (<code>x3_load.py</code>) and previews run as separate processes in a worker thread, so the portal carries on"),
+   ("<code>zipfile</code>", STD, "a run's files downloaded as one zip"),
+   (X3CONN[0], X3CONN[1], "read-only look-ups in Sage X3 before loading: is the product, BOM or route there already"),
+   ("<code>xml.sax.saxutils</code>", f"{STD}, inside <code>x3_soap.py</code>", "builds the SOAP request to Sage X3's import web service (<code>CAdxWebServiceXmlCC</code>) with the load file's text safely escaped - the write path, signed in with a Bearer token"),
+   ("<code>getpass</code>", f"{STD}, inside <code>x3_load.py</code>", "command-line set-up only: asks for the import's secret without showing it"),
+   ("<code>est_run</code>, <code>est_to_x3</code>, <code>est_workbook</code>, <code>x3_api</code>, <code>x3_load</code>, <code>x3_soap</code>", OWN, "the estimate to Sage X3's products, BOMs and routes; <code>common</code> from the migration kit gives the part-code and Sage X3 text rules and the load-file layout the migration itself uses"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/estimate-x3/</code> routes: upload, build, the zip, preview, Load into Sage X3, Ask the guide"),
+   ("the page", "plain HTML and JavaScript", "drag-and-drop estimates, downloads; no outside libraries")],
+  ["<b>Not used:</b> no OCR and no AI reading the estimate - every value comes from its cell."])),
+ ("How Daily Sales works", "daily-sales", _built(
+  "Daily Sales rebuilds Finance's daily sales and invoice report from Sage X3's invoices and deliveries, with the Access numbers "
+  "beside Sage X3's. Installed: <code>openpyxl</code>, and <code>anthropic</code> for the Ask the guide box only.",
+  [("<code>openpyxl</code>", "installed", "reads Finance's spreadsheets - the report's own saved figures to prove the rebuild against (<code>prove</code>), the report lines, forecast, rebates, budget and history (<code>config</code>), the account-manager mapping (<code>labels</code>) - and writes the report workbook with its pivot; the routes read rows back to show them and to download a slice"),
+   ("<code>anthropic</code>", "installed", "the Ask the guide box only"),
+   ("<code>hashlib</code>, <code>hmac</code>", STD, "the Daily Sales passcode: a PBKDF2-SHA256 hash (<code>DAILY_SALES_PASS_HASH</code> in the .env) compared in constant time, with a lock-out after wrong tries"),
+   ("<code>subprocess</code>, <code>asyncio</code>", STD, "the Build pulls invoices and deliveries (<code>x3_api.py pull</code>) and then builds (<code>daily_sales.py x3</code>), as separate processes in a worker thread"),
+   ("<code>importlib</code>", STD, "loads <code>x3_source.py</code> (Live Orders' reshaping of Sage X3's data) from its own folder"),
+   ("<code>csv</code>, <code>json</code>, <code>datetime</code>, <code>re</code>", STD, "the report's tabs, Finance's inputs (rebates, forecast, budget) and dates"),
+   ("<code>daily_sales</code>, <code>x3_api</code>, <code>x3_source</code>, <code>legacy_numbers</code>", OWN, "the report; the pull; <code>legacy_numbers.py</code> puts the Access number beside each Sage X3 number"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/daily-sales/</code> routes"),
+   ("the page", "plain HTML and JavaScript", "the passcode kept for that tab only; downloads; no outside libraries")],
+  ["<b>Not used:</b> a database driver - the report reads Sage X3's pulls."])),
+ ("How Prototype Orders works", "prototype-orders", _built(
+  "Prototype Orders reads the newest Sage X3 pull that Live Orders already makes. Only the Excel download needs an installed library.",
+  [("<code>openpyxl</code>", "installed", "the ⬇ Excel download only (<code>write_xlsx</code>): projects, lines, works orders, POs, invoices and deliveries"),
+   ("<code>collections</code>, <code>datetime</code>, <code>re</code>, <code>json</code>", STD, "open order lines grouped by project; red / amber / green and the reasons; dates"),
+   ("<code>subprocess</code>", f"{STD}, in the routes", "\"pull\" on the page runs <code>x3_api.py pull</code> (read-only) for the projects' invoice and delivery lines, as its own process"),
+   ("<code>prototype_orders</code>, <code>x3_api</code>, <code>x3_live</code>", OWN, "the board; which folder holds each environment's pull and the check that a day's folder holds the right environment; the in-memory copy (off unless switched on)"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/live-orders/prototypes</code> routes"),
+   ("the page", "plain HTML and JavaScript", "comments with who and when (a name asked once on each PC); the workbook downloaded from the server; no outside libraries")],
+  ["Opening it makes no call to Sage X3 - it reads the pull's files."])),
+ ("How SDI Sage X3 Search works", "x3-search", _built(
+  "SDI Sage X3 Search needs <b>nothing installed</b> beyond the portal itself: Python's standard library and SDI's code. Its downloads are CSV, so no spreadsheet library either.",
+  [("<code>collections</code>", STD, "a BOM through every level, where a part is used, its route"),
+   ("<code>json</code>, <code>datetime</code>, <code>time</code>, <code>re</code>", STD, "each data set read from the newest pull; dates; the searches"),
+   ("<code>x3_search</code>, <code>prototype_orders</code>", OWN, "the lists and the BOM / route explorer; the newest pull, and made or bought from the product's category"),
+   ("<code>x3_api</code>", OWN, "<code>read_live</code> / <code>merge_live</code>: what changed in Sage X3 since the last look, swapped into the copy"),
+   ("<code>x3_live</code>", OWN, "the in-memory copy and its worker - off unless switched on (<code>X3_LIVE=1</code>)"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/live-orders/search/...</code> routes"),
+   ("the page", "plain HTML and JavaScript", "CSV downloads built in the browser; with the real-time copy on, it refreshes itself about once a minute, keeping filters, sort and scroll; no outside libraries")])),
+ ("How Regional Revenue Generation works", "regional-revenue", _built(
+  "Regional Revenue Generation needs <b>nothing installed</b> for the board: its charts and even its Excel file are made by the page itself. Its 2025-26 history comes from Access through a script run on a PC, never by the portal.",
+  [("<code>hashlib</code>, <code>hmac</code>", STD, "its own passcode (PBKDF2-SHA256, <code>REVENUE_PASS_HASH</code>), separate from Daily Sales', with its own lock-out"),
+   ("<code>collections</code>, <code>csv</code>, <code>json</code>, <code>re</code>, <code>datetime</code>", STD, "every invoice line given one source (in-house, China, Poland, sub-con UK, design work, other overseas) with the reason; the UK / export split; Finance's product tags"),
+   ("<code>subprocess</code>", f"{STD}, in the routes", "\"pull\" on the page runs <code>x3_api.py pull</code> (read-only) as its own process"),
+   ("<code>regional_revenue</code>, <code>prototype_orders</code>, <code>common</code>", OWN, "the board; made or bought and the newest pull; <code>common.product_code</code> writes the Access history's part codes as Sage X3's; <code>regional_revenue_wo_check.py</code> is a check command"),
+   ("PowerShell + .NET <code>SqlClient</code>", "Windows (on a PC)", "<code>regional_revenue_history.ps1</code> runs <code>regional_revenue_history.sql</code> - SELECTs only - on ACCESS-DB01 with the user's own Windows login; <code>regional_revenue_history.py</code> turns the result into <code>access_history.json</code>, copied to the server"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/live-orders/revenue/...</code> routes, behind the passcode"),
+   ("the page", "plain HTML and JavaScript", "charts drawn as inline SVG by the page's own code; the Excel file written by the page itself (<code>xlsxFile</code>: the workbook's XML parts zipped with the browser's built-in <code>CompressionStream</code>); the passcode kept for that tab only; no outside libraries")])),
+ ("How the screens stay current with Sage X3", "x3-topup", _built(
+  "Keeping the copies current needs <b>nothing installed</b>: the Sage X3 connection is Python's standard library, and the 5-minute task is Windows' own scheduler.",
+  [("<code>urllib.request</code>", STD, "every call to Sage X3: GraphQL at <code>/xtrem/api</code> over HTTPS. The client refuses anything but GET / POST and any GraphQL mutation - read-only by construction"),
+   ("<code>hmac</code>, <code>hashlib</code>, <code>base64</code>", STD, "the short-lived token (a JWT) signed with the connected application's secret (HMAC SHA-256), sent as a Bearer token"),
+   ("<code>threading</code>", STD, "one token shared safely by the environments' workers (<code>_TOKEN_LOCK</code>); the real-time workers in <code>x3_live.py</code>, one per environment every 30 seconds, when switched on"),
+   ("<code>json</code>, <code>csv</code>, <code>datetime</code>, <code>time</code>", STD, "each data set kept as JSON (and CSV); <code>sync_state.json</code>, where each data set got to; the <code>_updateStamp</code> \"changed since\" filter"),
+   ("<code>hashlib</code>, <code>types</code>", f"{STD}, inside <code>x3_live.py</code>", "a version for each data set, so a screen knows when to refresh; the worker calls the same <code>sync</code> the scheduled task runs"),
+   ("<code>getpass</code>", STD, "command-line set-up only: the connected application's secret, typed without showing"),
+   ("Task Scheduler + PowerShell (<code>x3_sync.ps1</code>)", "Windows", "every 5 minutes, one round per environment; skips its rounds while the portal's own worker is running; everything it prints goes to <code>x3_sync_task.log</code>"),
+   ("<code>x3_api</code>, <code>x3_live</code>", OWN, "the pull and the top-up (<code>sync</code>); the in-memory copy, its worker and the switches (<code>X3_LIVE</code>, <code>X3_LIVE_OFF</code>, <code>_live_off</code>)")],
+  ["Files beside each exports folder: <code>_sync.lock</code> (one round at a time per environment), <code>sync_state.json</code>, <code>sync.log</code>, <code>_live_worker.json</code> (the worker's heartbeat)."])),
+ ("How Product groups works", "product-groups", _built(
+  "Product groups is a tab of SDI Sage X3 Search, so it needs <b>nothing installed</b> either; its downloads are CSV.",
+  [("the pull (<code>x3_api.py</code>, standard library)", OWN, "reads each product's statistical groups (<code>productStatisticalGroups</code>: the five group fields, each value with its description) with the products - read-only"),
+   ("<code>collections</code>", STD, "products grouped per value; per group: physical and free stock, open SO lines, open works orders, open PO lines, sold in the last 3 and 12 months, and the customers"),
+   ("<code>x3_search.groups</code>", OWN, "the report, the \"What this report needs\" checks, and the EXAMPLE row shown until a group is set (never in a download)"),
+   ("the page", "plain HTML and JavaScript", "the Groups tab; CSV downloads built in the browser; no outside libraries")],
+  ["The groups are set in Sage X3 itself; this screen only reads them."])),
+]
+
+
+def _put_built(s):
+    import re as _re
+    for title, key, html in BUILT:
+        a, b = f"<!-- built:{key} -->", f"<!-- /built:{key} -->\n"
+        while a in s:
+            s = s[:s.index(a)] + s[s.index(b) + len(b):]
+    heads = [(m.start(), _re.sub(r"<[^>]+>", "", m.group(0)).replace("&rarr;", "→").strip())
+             for m in _re.finditer(r"<h2[^>]*>.*?</h2>", s)]
+    for title, key, html in BUILT:
+        k = next(i for i, (_, t) in enumerate(heads) if t == title)
+        end = heads[k + 1][0]
+        s = s[:end] + f"<!-- built:{key} -->\n{html}\n<!-- /built:{key} -->\n" + s[end:]
+        heads = [(m.start(), _re.sub(r"<[^>]+>", "", m.group(0)).replace("&rarr;", "→").strip())
+                 for m in _re.finditer(r"<h2[^>]*>.*?</h2>", s)]
+    return s
+
+
 def main(argv=None):
     p = Path((argv or sys.argv[1:] or [str(Path(__file__).with_name("system_architecture.html"))])[0])
     s = p.read_text(encoding="utf-8")
+    for _t, key, _h in BUILT:                                            # 9 Dec: out first, back in at the end
+        ka, kb = f"<!-- built:{key} -->", f"<!-- /built:{key} -->\n"
+        while ka in s:
+            s = s[:s.index(ka)] + s[s.index(kb) + len(kb):]
     a, b = "<!-- prototype-orders -->", "<!-- /prototype-orders -->\n"
     if a in s:
         s = s[:s.index(a)] + s[s.index(b) + len(b):]
@@ -326,6 +463,7 @@ def main(argv=None):
     s = s.replace("The Live Orders, Prototype Orders, Estimate → X3, Commercial Invoices and Daily Sales screens",
                   "The Live Orders, Prototype Orders, SDI Sage X3 Search, Estimate → X3, Commercial Invoices and Daily "
                   "Sales screens", 1)
+    s = _put_built(s)
     p.write_text(s, encoding="utf-8")
     print(f"{p}: Prototype Orders, SDI Sage X3 Search, Regional Revenue Generation, top-up and Product groups sections in place")
 

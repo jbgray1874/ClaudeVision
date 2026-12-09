@@ -9887,3 +9887,24 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Guide:** six Ready checks (the Quantity check), a "Before go-live, switch TEST MODE on" box with a screenshot in "Testing it",
     the quantity rule in "What it checks", the settings in "For IT and set-up"; screenshots retaken.
   - Deploy: PC pull + robocopy (no restart); the architecture page through main-2026 (laptop deploy, no restart).
+- **11:42 – "What it's built with" on every screen's architecture section (James: "add it to every screen's architecture section..
+  not a copy and paste of This one though.. every case will be different").** Each table is taken from that screen's own code: an
+  import scan of every file the screen runs (module-level and inside functions, sorted into Python's standard library, SDI's code and
+  installed packages), then the line where each one is used read to say what it does there. Built by `arch_diagrams.py` (`BUILT`,
+  between `<!-- built:KEY -->` markers at the end of each section, so a re-run replaces rather than repeats; run twice to check).
+  - **Live Orders:** `openpyxl` (the workbook; last week's typed columns carried forward), `xlrd` (preview of old `.xls` only),
+    `anthropic` (Ask the guide only - the guide and rules, nothing from Sage X3), `subprocess` (Regenerate as its own process), the Sage X3
+    connection (`urllib`, HMAC-signed token), `statistics` (median lead time), `uuid` (capacity reservations), `importlib`; the old
+    stand-alone `live_orders_app.py` (pyodbc to Access) is not used by the portal.
+  - **Estimate → X3:** `openpyxl`, `xlrd` (LibreOffice only if xlrd is missing), `anthropic` (Ask the guide), `difflib` ("did you mean"),
+    `zipfile`, `xml.sax.saxutils` in `x3_soap.py` - the SOAP import web service, the one screen that writes to Sage X3.
+  - **Daily Sales:** `openpyxl` (Finance's spreadsheets and the report), `anthropic` (Ask the guide), the passcode (PBKDF2-SHA256 with
+    `hmac.compare_digest`, lock-out), `subprocess` (pull then build), `importlib` (loads `x3_source.py`), `legacy_numbers.py`.
+  - **Prototype Orders:** `openpyxl` for the Excel download only; the pull from the page as its own process.
+  - **SDI Sage X3 Search / Product groups:** nothing installed; CSV downloads built in the browser.
+  - **Regional Revenue:** nothing installed for the board - charts as inline SVG and the Excel file written by the page itself (its XML
+    zipped with the browser's CompressionStream); its own passcode; the Access history by PowerShell + .NET SqlClient (SELECTs only)
+    from a PC, never the portal.
+  - **The screens staying current:** nothing installed - `urllib` (read-only GraphQL client: GET / POST only, mutations refused),
+    `hmac` / `hashlib` / `base64` (the signed token), `threading` (token lock, workers); Windows Task Scheduler + `x3_sync.ps1`.
+  - Rendered and checked: one table per section after two runs, no sideways scroll on a phone, no page errors. main-2026: the page.
