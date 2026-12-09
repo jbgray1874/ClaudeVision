@@ -255,6 +255,23 @@ def line_description(D, r):
     return " · ".join(kept or texts)
 
 
+def shown(D, p):
+    """9 Dec (Sue, on the Parts list: "Still showing for me as below"): a product's descriptions as shown on every list,
+    without a grouping label (STANDARD LINE, A Line ...) - the same rule as the order lines; all of them if that would leave
+    nothing. The grouping is reported under Product groups."""
+    ds = descriptions(p)
+    labels = _group_labels(D) | ({_bare(g(p, "localizedDescription2"))}
+                                 if _bare(g(p, "localizedDescription1")) == _bare(g(p, "localizedDescription2")) else set())
+    labels.discard("")
+    return [t for t in ds if _bare(t) not in labels] or ds
+
+
+def _first(D, p):
+    """The first description that isn't a grouping label (BOM and where-used lines show one description)."""
+    ds = shown(D, p)
+    return ds[0] if ds else ""
+
+
 def _bare(t):
     """A description without a leading BOM reference ("BOM-0009 STANDARD LINE" -> "STANDARD LINE"), in capitals."""
     return re.sub(r"^BOM-?\d+\s*", "", " ".join(str(t or "").split()), flags=re.I).upper()
@@ -279,7 +296,7 @@ def parts(D):
     rows = []
     for c in sorted(codes):
         p = D.prod.get(c, {})
-        rows.append([c, " · ".join(descriptions(p)), g(p, "productCategory.code"), drawing_of(c), D.rev.get(c, ""), _mb(p), g(p, "stockUnit.code"),
+        rows.append([c, " · ".join(shown(D, p)), g(p, "productCategory.code"), drawing_of(c), D.rev.get(c, ""), _mb(p), g(p, "stockUnit.code"),
                      q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
                      "Y" if D.bom.get(c) else "", "Y" if D.route.get(c) else "",
                      g(p, "productStatus") if p else "not in the product list"])
@@ -421,7 +438,7 @@ def groups(D):
     for c in sorted(D.groups):
         p, gv = D.prod.get(c, {}), D.groups[c]
         who = sorted((D.cust_open.get(c, set()) | D.sold_to.get(c, set())) - {""})
-        rows.append([c, " · ".join(descriptions(p)), g(p, "productCategory.code")]
+        rows.append([c, " · ".join(shown(D, p)), g(p, "productCategory.code")]
                     + [(gv[n] + (f" - {D.group_desc[(n, gv[n])]}" if D.group_desc.get((n, gv[n])) else "")) if n in gv
                        else "" for n in fields]
                     + [q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
@@ -484,7 +501,7 @@ def _explore(D, code, max_levels=12):
             cp = D.prod.get(c, {})
             need = per_top * b["qty"]
             loop = c in path
-            tree.append(dict(level=level, part=c, desc=g(cp, "localizedDescription1"), cat=g(cp, "productCategory.code"),
+            tree.append(dict(level=level, part=c, desc=_first(D, cp), cat=g(cp, "productCategory.code"),
                              mb=_mb(cp), link=q(b["qty"]), per_top=q(need), unit=b["unit"], seq=b["seq"],
                              has_bom=bool(D.bom.get(c)), has_route=bool(D.route.get(c)), loop=loop, **_stock(D, c)))
             if not loop and level < max_levels:
@@ -494,7 +511,7 @@ def _explore(D, code, max_levels=12):
                   desc=g(r, "operationDescription"), setup=q(num(r.get("setupTime"))), run=q(num(r.get("runTime"))),
                   rate=g(r, "rate"), base=g(r, "baseQuantity"), run_type=g(r, "runTimeType"), unit=g(r, "managementUnit"),
                   alt=g(r, "alternateIndex"), routing=g(r, "routing._id")) for r in D.route.get(code, [])]
-    used = [dict(part=u, desc=g(D.prod.get(u, {}), "localizedDescription1"),
+    used = [dict(part=u, desc=_first(D, D.prod.get(u, {})),
                  qty=q(sum(b["qty"] for b in D.bom.get(u, []) if b["cpn"] == code)),
                  cat=g(D.prod.get(u, {}), "productCategory.code")) for u in sorted(D.used_in.get(code, []))]
     wos = [dict(wo=str(g(r, "workOrder.number", "workOrder")), status=g(r, "workOrderStatus"), line_status=g(r, "lineStatus"),
@@ -506,7 +523,7 @@ def _explore(D, code, max_levels=12):
     po_rows = [r for r in pos(D)["rows"] if r[4] == code]
     total_run = sum(num(r.get("runTime")) for r in D.route.get(code, []))
     total_setup = sum(num(r.get("setupTime")) for r in D.route.get(code, []))
-    return dict(found=True, code=code, desc=descriptions(p),
+    return dict(found=True, code=code, desc=shown(D, p),
                 cat=g(p, "productCategory.code"), mb=_mb(p), unit=g(p, "stockUnit.code"), status=g(p, "productStatus"),
                 drawing=drawing_of(code), rev=D.rev.get(code, ""), stock=_stock(D, code), bom=tree,
                 levels=max((t["level"] for t in tree), default=0), route=route,

@@ -10268,3 +10268,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Deploy:** PC pull + robocopy; the page is copied into the portal by the installer, so copy
     `live_orders_dashboard.html` to `C:\ClaudeVision\sdi-intelligence-backend\` (no restart); then Regenerate on
     Live Orders (We are SDI) for the sub-assembly levels.
+- **17:05 – Sue (16:52, "Still showing for me as below"): her screenshot was the Parts list, which still showed all three
+  boxes ("STANDARD LINE · Milwaukee ...") - by design at 16:23, now changed.** `x3_search.shown()` leaves the grouping
+  label out on the Parts list, Product groups and the explorer (its description, BOM and where-used lines) too - the same
+  rule as the order lines. A group's parts are listed under Product groups. Search browser tests rerun, no errors; guide
+  rebuilt. PC pull + robocopy, no restart.

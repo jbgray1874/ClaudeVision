@@ -109,7 +109,8 @@ what Sage X3 copied from the part's first description box when the order was ent
 only a grouping such as "STANDARD LINE". So the Sales orders, Purchase orders and Customer invoices lists show the
 line's own text and the part's other descriptions, repeats left out and <b>without the grouping label</b> (a description
 2 shared by many parts, such as STANDARD LINE or A Line - the grouping is in Product groups): just the part's name.
-The Parts list still shows all three boxes.</p>
+The Parts list and the BOM &amp; route explorer leave the grouping label out too (9 Dec) - to list a group's parts, use
+Product groups.</p>
 {F("s1b_description.png", "Typing gloss in the Description box finds it in Description 3 of one part and Description 2 of another; the repeated WHITE GLOSS FINISH shows once.", "The parts list searched on one Description box")}
 <p class="muted" style="margin:6px 0 0">The columns: Part, Description (Sage X3's three description boxes in one), Category, Drawing, Rev (the revision on its open
 orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical,
