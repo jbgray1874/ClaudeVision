@@ -10073,3 +10073,20 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   on Sage X3 in SDI Mig yet. `test_x3_invoice_match.py` on the server: 55 ALL PASS. The Ready panel now says "none booked in
   yet" (amber) instead of a green tick with 0, and why. Still to come from the server: `x3_load.py create-fields` for mig
   and uat (step 6).
+- **14:12 – Step 6 built: the portal creates the Sage X3 purchase invoice, not posted (SCRUM-384).** `x3_load.py
+  create-fields` on the server (James, 14:0x) showed, on BOTH SDI Mig and We are SDI: `x3Purchasing.purchaseInvoice.create`
+  (create only - no update offered), `x3Finance.supplierInvoice.create/update`, `x3Purchasing.purchaseReceipt.create`. The
+  purchase invoice line input has `purchaseReceipt`, `purchaseReceiptLine`, `purchaseOrder`, `purchaseOrderLine`, `product`,
+  `quantityInPurchaseUnitInvoiced`, `netPrice`; the header `invoiceType`, `site`, `billBySupplier`, `supplierSourceDocument`,
+  `sourceDocumentDate`, `currency`, totals, `status`. No field is marked required in the schema (Sage X3 checks on create).
+  - **Built** (`x3_invoice_match.py` `post_create`, page button): on a Matched invoice, Create in Sage X3 sends one create with
+    those fields only (no status: not posted); lines against the receipt line's `_id` (now read) and the PO line's `_id`.
+    Through `x3_load.send_create` (Estimate's write connection `x3_load.json`; test site + the two test endpoints only;
+    create only; no retry). Allowed for SDI Mig; We are SDI only with `PINV_CREATE_UAT=1` (James decides). Refused without a
+    name, the invoice number typed again, the invoice type (chosen on the screen from `purchase_invoice_types` -
+    x3PurchasingData.purchaseInvoiceType - who / when kept), a current Matched with every line on a real receipt (never test
+    mode), or if created before. `created.json` + `created_log.jsonl` (every attempt, what was sent, Sage X3's answer). Status
+    "Created in Sage X3" with its number.
+  - **Tests: 71 ALL PASS** (16 new for step 6, with a stand-in for Sage X3). Walked through on the screen with the stand-in.
+  - **Before the first real create in SDI Mig:** the X3 user behind `x3_load.json` needs the right to create purchase
+    invoices; the invoice type chosen (Farhana / Sage X3's list); a delivery booked in SDI Mig so an invoice can match.

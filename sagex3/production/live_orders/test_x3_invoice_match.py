@@ -245,7 +245,8 @@ json.dump([{"id": "PTH-R001", "receiptDate": "2026-11-25", "supplier._id": "S1",
 
 
 def rl(rid, ln, po, pol, part, rec, inv_, net):
-    return {"purchaseReceipt.id": rid, "lineNumber": ln, "purchaseOrder.id": po, "purchaseOrderLine._id": f"{po}~{pol}",
+    return {"_id": f"{rid}~{ln}", "purchaseReceipt.id": rid, "lineNumber": ln, "purchaseOrder.id": po,
+            "purchaseOrderLine._id": f"{po}~{pol}",
             "product.code": part, "quantityInPurchaseUnitReceived": rec, "quantityInPurchaseUnitInvoiced": inv_,
             "quantityInPurchaseUnitReturned": 0, "quantityInPurchaseUnitRejected": 0, "netPrice": net, "supplier._id": "S1",
             "receiptDate": ""}
@@ -297,6 +298,74 @@ ok(d["row"]["status"] == "matched" and d["row"]["test"], "test mode, no receipts
 d = look(read(inv("R11", lines=(("BOX06", 7, 5.00),))))
 ok(d["row"]["status"] == "check" and "awaiting invoice" in reasons(d), "test mode, receipts there: the real receipt check still applies")
 M.post_setting(json.dumps({"test_qty_ordered": False, "by": "Tester"}).encode(), env="mig")
+
+print("== step 6: the portal creates the Sage X3 purchase invoice (not posted) - a stand-in for Sage X3, nothing sent")
+json.dump([{"code": "PINV", "localizedDescription": "Purchase invoice", "purchaseInvoiceCategory": "invoice"},
+           {"code": "PCRN", "localizedDescription": "Credit note", "purchaseInvoiceCategory": "creditNote"}],
+          open(day / "purchase_invoice_types.json", "w"))
+SENT = []
+
+
+def fake_send(env, data):
+    SENT.append((env, data))
+    return (True, f"PIH-TEST{len(SENT):04d}") if data.get("supplierSourceDocument") != "R04" else \
+        (False, "X3 answered 400: invoice type not allowed")
+
+
+M._send = fake_send
+info = M.get_info("mig")
+ok([t["code"] for t in info["itypes"]] == ["PINV", "PCRN"] and info["create"]["allowed"] and not M.get_info("uat")["create"]["allowed"],
+   "Sage X3's invoice types are listed; creating is on for SDI Mig only")
+r01 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R01"][0]["id"]
+
+
+def refused(body, env="mig"):
+    try:
+        M.post_create(json.dumps(body).encode(), env=env)
+        return ""
+    except M.ReadError as e:
+        return str(e)
+
+
+ok("switched on" in refused({"id": r01, "by": "Tester", "confirm": "R01"}, env="uat"), "creating in We are SDI is refused")
+ok("who you are" in refused({"id": r01, "confirm": "R01"}), "creating without a name is refused")
+ok("invoice type" in refused({"id": r01, "by": "Tester", "confirm": "R01"}), "creating before the invoice type is chosen is refused")
+try:
+    M.post_setting(json.dumps({"invoice_type": "ZZZ", "by": "Tester"}).encode(), env="mig")
+    ok(False, "an invoice type that isn't Sage X3's is refused")
+except M.ReadError:
+    ok(True, "an invoice type that isn't Sage X3's is refused")
+M.post_setting(json.dumps({"invoice_type": "PINV", "by": "Tester"}).encode(), env="mig")
+ok(M.get_info("mig")["create"]["type"] == "PINV", "the invoice type is kept, with who set it")
+ok("Type the invoice number" in refused({"id": r01, "by": "Tester", "confirm": "R0X"}), "the wrong invoice number typed: refused")
+ok(not SENT, "  ... and nothing was sent to Sage X3 for any of those")
+out = M.post_create(json.dumps({"id": r01, "by": "Tester", "confirm": " r01 "}).encode(), env="mig")
+env_, data = SENT[-1]
+ln = data["purchaseInvoiceLines"][0]
+ok(out["x3_id"] == "PIH-TEST0001" and env_ == "mig" and data["invoiceType"] == "PINV" and data["site"] == "S01A"
+   and data["billBySupplier"] == "S1" and data["supplierSourceDocument"] == "R01" and data["sourceDocumentDate"] == "2026-12-01"
+   and data["currency"] == "GBP" and data["totalAmountExcludingTax"] == 30.0 and data["totalAmountIncludingTax"] == 36.0,
+   f"created: the header in Sage X3's field names ({out['x3_id']})")
+ok(ln == {"purchaseReceipt": "PTH-R001", "purchaseReceiptLine": "PTH-R001~1000", "purchaseOrder": "POH-T001",
+          "purchaseOrderLine": "POH-T001~1000", "product": "BOX06", "quantityInPurchaseUnitInvoiced": 6, "netPrice": 5.0},
+   "  ... each line against its receipt line and PO line, the quantity and the net price")
+ok("status" not in data, "  ... and no status sent: Sage X3 makes it not posted")
+row = [r for r in M.get_list("mig")["rows"] if r["id"] == r01][0]
+ok(row["status"] == "created" and row["x3_id"] == "PIH-TEST0001", "the invoice now shows Created in Sage X3, with its number")
+ok("Already created" in refused({"id": r01, "by": "Tester", "confirm": "R01"}), "creating it a second time is refused")
+r02 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R02"][0]["id"]
+ok("Only a Matched invoice" in refused({"id": r02, "by": "Tester", "confirm": "R02"}), "an invoice that needs a look (Check) can't be created")
+M.post_setting(json.dumps({"test_qty_ordered": True, "by": "Tester"}).encode(), env="mig")
+r10 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R10"][0]["id"]
+ok("test-mode match" in refused({"id": r10, "by": "Tester", "confirm": "R10"}), "a test-mode match (no receipts) can't be created")
+M.post_setting(json.dumps({"test_qty_ordered": False, "by": "Tester"}).encode(), env="mig")
+r04 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R04"][0]["id"]
+msg = refused({"id": r04, "by": "Tester", "confirm": "R04"})
+ok("didn't create it" in msg and "not allowed" in msg and f"mig:{r04}" not in M._created(),
+   "Sage X3 refuses: the reason is shown and nothing is recorded as created")
+log = [json.loads(x) for x in (TMP / "work" / "created_log.jsonl").read_text().splitlines()]
+ok(len(log) == 2 and log[0]["ok"] and not log[1]["ok"] and log[0]["by"] == "Tester" and log[0]["payload"]["invoiceType"] == "PINV",
+   "every attempt is logged: who, when, what was sent, Sage X3's answer")
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED'} - SDI Purchase Stock Invoice Match tests")

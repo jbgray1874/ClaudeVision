@@ -506,6 +506,8 @@ NODES = {
     "po_receipts":            ["x3Purchasing", "purchaseReceipt"],
     "purchase_invoices":      ["x3Purchasing", "purchaseInvoice"],
     "supplier_invoices":      ["x3Finance", "supplierInvoice"],
+    # 9 Dec (step 6 - the portal creates the purchase invoice): the invoice types set up in this Sage X3, to choose from
+    "purchase_invoice_types": ["x3PurchasingData", "purchaseInvoiceType"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "wo_operations", "stock", "so_lines", "po_lines", "products",
                "boms", "routes"}
@@ -581,7 +583,7 @@ LEAN = {
                               "openingDate startDate endDate dueDate",
     # 9 Dec (x3_fields_capture.txt): a receipt line - what Goods In booked in against a PO line, and how much of it is
     # already invoiced; the receipt's header holds the supplier's delivery note (supplierPackingSlip)
-    "po_receipt_lines":       "purchaseReceipt { id } lineNumber receiptDate purchaseOrder { id } purchaseOrderLine { _id } "
+    "po_receipt_lines":       "_id purchaseReceipt { id } lineNumber receiptDate purchaseOrder { id } purchaseOrderLine { _id } "
                               "purchaseOrderSequence supplier { _id } billBySupplier { _id } product { code } "
                               "productDescriptionInUserLanguage purchaseUnit { code } quantityInPurchaseUnitReceived "
                               "quantityInPurchaseUnitRejected quantityInPurchaseUnitReturned quantityInPurchaseUnitInvoiced "
@@ -595,12 +597,13 @@ LEAN = {
                               "totalAmountExcludingTax totalAmountIncludingTax accountingDate",
     "supplier_invoices":      "id invoiceType { code } category status debitOrCredit supplierSourceDocument sourceDocumentDate "
                               "invoiceNumber billBySupplier { _id } currency { code } totalAmountIncludingTax accountingDate",
+    "purchase_invoice_types": "code localizedDescription purchaseInvoiceCategory invoiceCategory",
 }
 # Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
 ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
               "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs",
               "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines", "projects", "suppliers",
-              "po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices"}
+              "po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices", "purchase_invoice_types"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order
@@ -1284,7 +1287,7 @@ SYNC_KEYS = {"products": ("code",), "work_centres": ("code",), "customers": ("_i
              # 9 Dec (SCRUM-384): receipts and purchase / supplier invoices, for the invoice match - topped up once
              # the invoice screen has read them in full the first time
              "po_receipt_lines": ("purchaseReceipt.id", "lineNumber"), "po_receipts": ("id",),
-             "purchase_invoices": ("id",), "supplier_invoices": ("id",)}
+             "purchase_invoices": ("id",), "supplier_invoices": ("id",), "purchase_invoice_types": ("code",)}
 SYNC_PARENT = {"boms": ("parentProduct.code", ["{{parentProduct: {{code: '{c}'}}}}", "{{parentProduct: '{c}'}}"]),
                "routes": ("product.code", ["{{product: {{code: '{c}'}}}}", "{{product: '{c}'}}"])}
 STOCK_MOVES = {"stock", "so_lines", "po_lines", "wo_materials", "wo_products", "works_orders"}

@@ -54,7 +54,7 @@ REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_num
 ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
 GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide")   # what the portal's route may ask for (no restart)
 GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
-POSTS = ("upload", "read", "mark", "setting")
+POSTS = ("upload", "read", "mark", "setting", "create")
 _lock = threading.Lock()
 # 9 Dec (James: "build both, keep the reader off until I say"): the background reader is a command (`auto`) that a
 # scheduled task runs every 15 minutes - a short-lived process that reads PDFs and nothing else, so nothing stays in the
@@ -77,7 +77,14 @@ TEST_UNTIL = os.environ.get("PINV_TEST_UNTIL") or "2027-01-04"
 # delivery as a purchase receipt (the supplier's delivery note on its header) and what's invoiced of each receipt line;
 # its purchase and supplier invoices say whether an invoice is in Sage X3 already. Read-only, in full once a day by
 # this screen (x3_api.py pull, in the background) and kept current by the 5-minute top-up (x3_api SYNC_KEYS).
-CAPTURE_SETS = ("po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices")
+CAPTURE_SETS = ("po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices", "purchase_invoice_types")
+# 9 Dec (James: "when we go live.. this will be through the portal.. we auto create"): step 6 - the portal creates the
+# Sage X3 purchase invoice, NOT posted, its lines against their receipt lines, for Finance to post. Through Sage X3's own
+# API (x3Purchasing.purchaseInvoice.create - `x3_load.py create-fields` listed it, and every field used, on SDI Mig and
+# We are SDI), with Estimate -> Sage X3's write route and safety (x3_load.send_create: test site and endpoints only,
+# create only, no retry). SDI Mig only until James says; We are SDI with PINV_CREATE_UAT=1 in the portal's .env.
+CREATE_ENVS = {"mig"} | ({"uat"} if os.environ.get("PINV_CREATE_UAT") == "1" else set())
+SITE = os.environ.get("PINV_SITE") or "S01A"          # the purchasing / receiving site of the PO load (POHFCY, PRHFCY)
 NO_PULL = bool(os.environ.get("PINV_NO_PULL"))                   # tests / screenshots: never start a Sage X3 read
 
 
@@ -422,6 +429,19 @@ def post_setting(body=b"", env="uat", **_):
     by = " ".join(str(d.get("by") or "").split())[:60]
     if not by:
         raise ReadError("Say who you are - your name is asked once on each PC.")
+    if "invoice_type" in d:                          # 9 Dec: the Sage X3 invoice type the portal creates invoices with
+        code = str(d.get("invoice_type") or "").strip().upper()[:20]
+        known = [t["code"].upper() for t in _x3(env).get("itypes") or []]
+        if code and known and code not in known:
+            raise ReadError(f"{code} isn't one of {ENVS[env]}'s purchase invoice types ({', '.join(known)}).")
+        at = dt.datetime.now().isoformat(timespec="seconds")
+        with _lock:
+            st = _settings()
+            st.setdefault("invoice_type", {})[env] = dict(code=code, by=by, at=at)
+            _jsave(work_dir() / "settings.json", st)
+            with open(work_dir() / "settings_log.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(dict(at=at, by=by, env=env, invoice_type=code)) + "\n")
+        return dict(ok=True, create=_create_info(env))
     on = bool(d.get("test_qty_ordered"))
     if on and dt.date.today().isoformat() >= TEST_UNTIL:
         raise ReadError(f"The test switch stopped working on {TEST_UNTIL} (go-live): quantities are checked against "
@@ -604,6 +624,7 @@ def _x3(env):
         rec_, ret, rej, inv_ = (num(r.get(k)) for k in ("quantityInPurchaseUnitReceived", "quantityInPurchaseUnitReturned",
                                                         "quantityInPurchaseUnitRejected", "quantityInPurchaseUnitInvoiced"))
         x = dict(receipt=rid, line=str(g(r, "lineNumber")).strip(), po=str(g(r, "purchaseOrder.id")).strip(),
+                 rid=str(g(r, "_id") or "").strip(),
                  pid=str(g(r, "purchaseOrderLine._id") or "").strip(), part=str(g(r, "product.code")).strip(),
                  date=str(g(r, "receiptDate") or "")[:10] or h.get("date", ""), slip=h.get("slip", ""),
                  received=rec_, returned=ret, rejected=rej, invoiced=inv_,
@@ -626,8 +647,11 @@ def _x3(env):
                 xinv.setdefault((sup_, doc), {})[str(g(r, "id")).strip()] = dict(
                     kind="purchase invoice" if n == "purchase_invoices" else "supplier invoice",
                     status=str(g(r, "status") or ""), date=str(g(r, "sourceDocumentDate") or "")[:10])
+    itypes = [dict(code=str(g(r, "code") or "").strip(), name=str(g(r, "localizedDescription") or ""),
+                   category=str(g(r, "purchaseInvoiceCategory") or g(r, "invoiceCategory") or ""))
+              for r in rows_of(files["purchase_invoice_types"]) if str(g(r, "code") or "").strip()]
     out = dict(key=key, env=env, po=po, by_norm=by_norm, sup=sup, by_vat=by_vat, by_name=by_name, prod=prod,
-               legacy=legacy, days={n: (f.parent.name if f else "") for n, f in files.items()},
+               legacy=legacy, itypes=itypes, days={n: (f.parent.name if f else "") for n, f in files.items()},
                register=bool(reg), register_file=str(reg or ""),
                receipts_read=bool(files["po_receipt_lines"]), receipt_lines=n_rc, receipts=len(hdr),
                rc_by_pid=rc_by_pid, rc_by_part=rc_by_part,
@@ -710,7 +734,7 @@ def _allocate(q, rl, notes):
             continue
         t = min(left, x["awaiting"])
         taken.append(dict(receipt=x["receipt"], line=x["line"], qty=round(t, 6), slip=x["slip"], date=x["date"],
-                          awaiting=x["awaiting"], price=x["price"]))
+                          awaiting=x["awaiting"], price=x["price"], rid=x.get("rid", "")))
         left -= t
     return left <= 1e-9, taken, round(sum(x["awaiting"] for x in pool), 6), pool, bool(named)
 
@@ -956,6 +980,10 @@ def match(rec, X, dups=None):
         chk(False, "Duplicate", f"the same invoice number is in {len(other)} other PDF(s) read")
     res["status"] = "check" if res["reasons"] else "matched"
     res["x3_invoice"] = _proposal(d, res) if res["status"] == "matched" else None
+    made = _created().get(f"{X.get('env')}:{rec.get('id')}")
+    if made:
+        res["created"] = made
+        res["status"] = "created"
     return res
 
 
@@ -972,8 +1000,11 @@ def _proposal(d, res):
     for L in res["lines"]:
         b = L.get("po")
         for t in L.get("receipts") or []:
-            lines.append(dict(receipt=t["receipt"], receipt_line=t["line"], po=b["po"], po_line=b["line"], part=b["part"],
-                              qty=t["qty"], price=_n(L["inv"].get("unit_price")), net=round(t["qty"] * (_n(L["inv"].get("unit_price")) or 0), 2)))
+            q, na = _n(L["inv"].get("quantity")), _n(L["inv"].get("net_amount"))
+            unit = round(na / q, 6) if q and na is not None else _n(L["inv"].get("unit_price"))   # net of any discount
+            lines.append(dict(receipt=t["receipt"], receipt_line=t["line"], receipt_line_id=t.get("rid", ""), po=b["po"],
+                              po_line=b["line"], po_line_id=b.get("pid", ""), part=b["part"], qty=t["qty"], price=unit,
+                              net=round(t["qty"] * (unit or 0), 2)))
         if b and not L.get("receipts"):
             lines.append(dict(receipt="", receipt_line="", po=b["po"], po_line=b["line"], part=b["part"],
                               qty=_n(L["inv"].get("quantity")), price=_n(L["inv"].get("unit_price")),
@@ -1011,7 +1042,8 @@ def _row(rec, m, env, marks=None):
                 po_numbers=d.get("po_numbers") or [], pos=m["pos"], currency=d.get("currency", ""),
                 net=d.get("net_total", ""), vat=d.get("vat_total", ""), gross=d.get("gross_total", ""),
                 kind=d.get("document_type", ""), lines=len(d.get("lines") or []),
-                work=_work(marks, rec.get("id")), test=bool(m.get("test")))
+                work=_work(marks, rec.get("id")), test=bool(m.get("test")),
+                x3_id=(m.get("created") or {}).get("id", ""))
 
 
 def get_list(env="uat", **_):
@@ -1023,7 +1055,7 @@ def get_list(env="uat", **_):
         except (OSError, ValueError):
             continue
         rows.append(_row(rec, match(rec, X, dups), env, marks))
-    n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "check", "no_po", "not_read")}
+    n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "created", "check", "no_po", "not_read")}
     w = {k: sum(1 for r in rows if r["work"]["state"] == k) for k in STATES}
     return dict(env=env, label=ENVS[env], rows=rows, counts=n, work=w, days=X["days"], register=X["register"],
                 test=X["basis"] == "ordered")
@@ -1070,6 +1102,126 @@ def get_csv(env="uat", **_):
                     "PO line quantity (TEST - receipts not checked)" if r["test"] else "quantity received",
                     r["rel"] or r["name"], r["read_at"]])
     return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
+
+
+# ---------------------------------------------------------------- 7. step 6: create the Sage X3 purchase invoice (not posted)
+def _created():
+    return _jload(work_dir() / "created.json", {})
+
+
+def invoice_type(env):
+    return ((_settings().get("invoice_type") or {}).get(env) or {}).get("code", "")
+
+
+def x3_payload(d, m, env):
+    """The create data, in Sage X3's own field names (x3_load.py create-fields, 9 Dec): the header from the invoice and
+    the PO's supplier; each line against its receipt line (and PO line), the quantity invoiced and its net price.
+    Nothing else is sent - Sage X3 fills the rest (status: not posted; prices, taxes and accounts from the receipt)."""
+    v = m.get("x3_invoice") or {}
+    lines = []
+    for x in v.get("lines") or []:
+        ln = {"purchaseReceipt": x["receipt"], "purchaseOrder": x["po"], "product": x["part"],
+              "quantityInPurchaseUnitInvoiced": x["qty"], "netPrice": x["price"]}
+        if x.get("receipt_line_id"):
+            ln["purchaseReceiptLine"] = x["receipt_line_id"]
+        if x.get("po_line_id"):
+            ln["purchaseOrderLine"] = x["po_line_id"]
+        lines.append(ln)
+    head = {"invoiceType": invoice_type(env), "site": SITE, "billBySupplier": v.get("supplier", ""),
+            "supplierSourceDocument": v.get("supplier_document", ""), "sourceDocumentDate": v.get("document_date", ""),
+            "currency": (v.get("currency") or "").upper(), "purchaseInvoiceLines": lines}
+    for k, f in (("totalAmountExcludingTax", "net"), ("totalAmountIncludingTax", "gross")):
+        if _n(v.get(f)) is not None:
+            head[k] = _n(v.get(f))
+    return {k: val for k, val in head.items() if val not in ("", None)}
+
+
+def _write_conf(env):
+    """The WRITE connection Estimate -> Sage X3 uses (x3_load.json), pointed at this environment, through its guard."""
+    sys.path.insert(0, str(HERE.parent.parent / "integration" / "x3_api"))
+    import x3_api as A
+    import x3_load as L
+    return L, L.guard(A.for_env(L.load_conf(), env))
+
+
+def _send(env, data):
+    """THE WRITE: one create mutation (x3_load.send_create - create only, test environments only, no retry)."""
+    L, c = _write_conf(env)
+    ok, out = L.send_create(c, ["x3Purchasing", "purchaseInvoice"], "data", "PurchaseInvoice_Input", ["id"], data)
+    if not ok:
+        return False, out
+    try:
+        return True, out["x3Purchasing"]["purchaseInvoice"]["create"]["id"]
+    except (KeyError, TypeError):
+        return True, json.dumps(out)[:200]
+
+
+def post_create(body=b"", env="mig", **_):
+    """Create the Sage X3 purchase invoice for one MATCHED invoice - not posted, for Finance to post. Refused unless the
+    environment allows it, the person is named, the invoice number is typed again, the invoice type is chosen, every line
+    is against a real receipt (never a test-mode match), it isn't in Sage X3 already and wasn't created here before."""
+    try:
+        d = json.loads(body or b"{}")
+    except ValueError:
+        raise ReadError("Say which invoice.")
+    env = _env(env)
+    sha = re.sub(r"[^0-9a-f]", "", str(d.get("id") or ""))
+    by = " ".join(str(d.get("by") or "").split())[:60]
+    if env not in CREATE_ENVS:
+        raise ReadError(f"Creating invoices in Sage X3 is switched on for {', '.join(ENVS[e] for e in sorted(CREATE_ENVS))} "
+                        f"only - not {ENVS[env]} (James decides when).")
+    if not by:
+        raise ReadError("Say who you are - your name is asked once on each PC.")
+    rec = _load_read(sha)
+    if not rec:
+        raise ReadError("That invoice hasn't been read.")
+    key = f"{env}:{sha}"
+    with _lock:
+        if _created().get(key):
+            raise ReadError(f"Already created in Sage X3: {_created()[key].get('id')} (by {_created()[key].get('by')}).")
+        X = _xb(env)
+        m = match(rec, X, _dups())
+        data = rec.get("data") or {}
+        if m["status"] != "matched" or not m.get("x3_invoice"):
+            raise ReadError("Only a Matched invoice can be created in Sage X3. " + "; ".join(m["reasons"][:4]))
+        if m.get("test") or any(not x.get("receipt") for x in m["x3_invoice"]["lines"]):
+            raise ReadError("A test-mode match has no receipts behind it - it can't be created in Sage X3. Book the "
+                            "deliveries in Sage X3 first.")
+        same = lambda s: re.sub(r"\s", "", str(s or "")).upper()
+        if not data.get("invoice_number") or same(d.get("confirm")) != same(data.get("invoice_number")):
+            raise ReadError(f"Type the invoice number ({data.get('invoice_number')}) to confirm.")
+        if not invoice_type(env):
+            raise ReadError(f"Choose the Sage X3 invoice type for {ENVS[env]} first (Ready panel).")
+        payload = x3_payload(data, m, env)
+        at = dt.datetime.now().isoformat(timespec="seconds")
+        try:
+            ok, out = _send(env, payload)
+        except SystemExit as e:                       # the write guard or settings refused - nothing was sent
+            ok, out = False, str(e)
+        entry = dict(at=at, by=by, env=env, id=sha, invoice_number=data.get("invoice_number"),
+                     supplier=payload.get("billBySupplier"), ok=ok, x3=out if ok else "", error="" if ok else str(out)[:800],
+                     payload=payload)
+        with open(work_dir() / "created_log.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry) + "\n")
+        if not ok:
+            raise ReadError(f"Sage X3 didn't create it: {str(out)[:500]}")
+        allc = _created()
+        allc[key] = dict(id=out, by=by, at=at, env=env, invoice_number=data.get("invoice_number"),
+                         supplier=payload.get("billBySupplier"))
+        _jsave(work_dir() / "created.json", allc)
+    return dict(ok=True, x3_id=out, row=_row(rec, match(rec, _xb(env), _dups()), env, _marks()))
+
+
+def _create_info(env):
+    sys.path.insert(0, str(HERE.parent.parent / "integration" / "x3_api"))
+    try:
+        import x3_load as L
+        write = L.CONF.exists()
+    except Exception:                                  # noqa: BLE001 - the writer isn't there: not set up
+        write = False
+    t = (_settings().get("invoice_type") or {}).get(env) or {}
+    return dict(allowed=env in CREATE_ENVS, envs=sorted(CREATE_ENVS), write=write, type=t.get("code", ""),
+                type_by=t.get("by", ""), type_at=t.get("at", ""), created=sum(1 for k in _created() if k.startswith(env + ":")))
 
 
 _PULL = {}                       # env -> the background read of receipts and invoices: running / last result
@@ -1148,7 +1300,8 @@ def get_info(env="uat", **_):
                 suppliers=len(X["sup"]), register=X["register"], legacy_pos=len(X["legacy"]),
                 price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info(), test=_test_info(_env(env)),
                 receipts_read=X["receipts_read"], receipts=X["receipts"], receipt_lines=X["receipt_lines"],
-                invoices_read=X["invoices_read"], x3_invoices=X["x3_invoices"], pull=pull)
+                invoices_read=X["invoices_read"], x3_invoices=X["x3_invoices"], pull=pull,
+                itypes=X.get("itypes") or [], create=_create_info(env))
 
 
 def get_guide(**_):

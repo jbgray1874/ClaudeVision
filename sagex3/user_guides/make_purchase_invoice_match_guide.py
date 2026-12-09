@@ -58,7 +58,7 @@ X3</b> (no connection to Access) and the supplier's PDF. Each step, today and on
 <tr><td>3. The invoice arrives</td><td>PDF to the Accounts inbox or Capture</td><td>The same</td><td>✓ From the PL Invoices folder, or uploaded</td></tr>
 <tr><td>4. Read the invoice</td><td>Capture reads the header and the lines</td><td>-</td><td>✓ Claude reads the same, and the delivery note number</td></tr>
 <tr><td>5. Match each line</td><td>To the delivery's quantity awaiting invoice, at the PO's price</td><td>Invoice line → PO line → receipt line(s) awaiting invoice</td><td>✓ <b>Done</b>: each line to its PO line and to the receipts awaiting invoice (oldest first, or the one whose delivery note is on the invoice); the price; not already in Sage X3</td></tr>
-<tr><td>6. Invoice on hold</td><td>Access makes it, status H, linked to the deliveries</td><td>A Sage X3 <b>purchase invoice</b>, its lines against the receipt lines, not posted, waiting for Finance</td><td><b>Shown now; the portal will create it.</b> Each matched invoice shows the Sage X3 invoice it would make. Next, the portal creates it in Sage X3 itself (as Estimate creates products) - in SDI Mig first, then in We are SDI from go-live with James's sign-off</td></tr>
+<tr><td>6. Invoice on hold</td><td>Access makes it, status H, linked to the deliveries</td><td>A Sage X3 <b>purchase invoice</b>, its lines against the receipt lines, not posted, waiting for Finance</td><td>✓ <b>Built</b>: on a Matched invoice, <b>Create in Sage X3</b> makes it - not posted, each line against its receipt line. SDI Mig only until James says; We are SDI from go-live with his sign-off</td></tr>
 <tr><td>7. Released and posted</td><td>Finance approves and posts (hope: automate)</td><td>Posted in Sage X3</td><td>Not yet</td></tr>
 <tr><td>8. In the ledger</td><td>Supplier ledger, nominal code, PDF attached</td><td>Sage X3 supplier account; the nominal from the product's purchase account</td><td>Not yet</td></tr>
 </table></div>
@@ -126,8 +126,8 @@ but doesn't stop the match (to agree with Finance).</li>
 <li><b>Already in Sage X3</b>: the same supplier and invoice number on a Sage X3 purchase or supplier invoice. <b>Read twice</b>:
 the same supplier and invoice number in two PDFs here.</li></ol>
 <h3>Not yet</h3><ul>
-<li><b>Creating the Sage X3 invoice</b> (step 6) and posting it (steps 7-8). Each matched invoice shows the invoice it would
-make - supplier, the supplier's number and date, and each line against its receipt - for Finance to check.</li>
+<li><b>Posting</b> (steps 7-8) stays in Sage X3 with Finance: the portal creates the invoice not posted (step 6); Finance
+checks it and posts it there.</li>
 <li><b>Credit notes</b> are listed for a look, not matched. <b>Invoices with no PO</b> (services, utilities) aren't matched.</li></ul></section>
 
 <section class="card"><h2><span class="n">1</span>Open it</h2><ol>
@@ -138,7 +138,7 @@ environment shown - the two never mix.</li>
 {fig(D, "p1_ready_pick.png", "The Ready? panel and the PL Invoices folder (a test copy with a made-up supplier).", "The screen's Ready panel and folder list")}
 </section>
 
-<section class="card"><h2><span class="n">2</span>Ready? - eight checks</h2><ul>
+<section class="card"><h2><span class="n">2</span>Ready? - nine checks</h2><ul>
 <li><b>Claude reads the PDFs</b> - ✓ when the portal's Claude key is set up. If it's ✗, tell James. Once invoices have been read it also says how many, the tokens each took and what they have cost so far.</li>
 <li><b>Auto-read</b> - whether the background reader (section 7) is <b>on</b>, <b>paused</b>, <b>stopped</b> or has hit the day's <b>cap</b>, and when it last ran. It starts as <b>not switched on</b>.</li>
 <li><b>PL Invoices folder</b> - ✓ when the portal can open <b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b> itself.
@@ -151,6 +151,9 @@ in a day - a minute or two, press <b>⟳ Refresh</b>), and they're kept current 
 once, a line is checked against the PO line's total received instead.</li>
 <li><b>Sage X3 invoices (already in Sage X3?)</b> - the purchase and supplier invoices it checks each invoice number
 against.</li>
+<li><b>Create in Sage X3 (step 6)</b> - whether the portal may create invoices in this environment (SDI Mig for now), and the
+<b>Sage X3 invoice type</b> it uses: pick it from Sage X3's own list and press Save (your name and the time are kept). Until a
+type is chosen, nothing can be created.</li>
 <li><b>Quantity check</b> - normally <b>against what's been received</b>. Before go-live it can be switched to <b>TEST MODE</b>
 (section 9).</li>
 <li><b>Access PO numbers → Sage X3</b> - Sage X3 gives every migrated PO a new number (POH-...). Suppliers will still quote
@@ -184,6 +187,8 @@ answer, with every reason listed.</div></section>
 <table><tr><th>Result</th><th>Means</th></tr>
 <tr><td><b>Matched</b></td><td>Every line found on the PO at the PO's price, against deliveries booked in and awaiting
 invoice, the supplier agrees, the totals add up and it isn't in Sage X3 already - what Capture would process.</td></tr>
+<tr><td><b>Created in Sage X3</b></td><td>Matched, and created in Sage X3 from this screen (step 6) - not posted; its Sage X3
+number is shown. Finance checks and posts it in Sage X3.</td></tr>
 <tr><td><b>Check</b></td><td>The PO was found, but something differs. Every reason is listed (price; not booked in yet;
 already invoiced; more than awaiting invoice; carriage not on the PO; totals; already in Sage X3; read twice; credit
 note...).</td></tr>
@@ -202,6 +207,20 @@ look</b>, every check, and each line beside the Sage X3 PO line and the <b>recei
 hold for Finance - the supplier, the supplier's invoice number and date, and each line against its receipt. It is
 <b>not created</b> in Sage X3 yet; it's there so Finance can check what would go in.</p>
 {fig(D, "p7_matched.png", "A matched invoice (the Access example on Sage X3): BOX06 against PO line POH-S01A000123 / 1000 and receipt PTH-S01A000077 with delivery note 23709 - and below, the Sage X3 invoice it would make. Test copy, made-up numbers.", "A matched invoice with its receipt and the proposed Sage X3 invoice")}
+<h3>Creating it in Sage X3 (step 6)</h3><ol>
+<li>In the Ready panel, choose the <b>Sage X3 invoice type</b> once and press Save.</li>
+<li>Open a <b>Matched</b> invoice. Check the step 6 table: the supplier, their invoice number and date, and each line against
+its receipt, quantity and price.</li>
+<li>Press <b>Create in Sage X3 - not posted</b> and type the invoice number to confirm.</li>
+<li>Sage X3 creates the purchase invoice, <b>not posted</b>, each line against its receipt line. The screen shows <b>Created in
+Sage X3</b> with Sage X3's number, who created it and when.</li>
+<li>In Sage X3, Finance checks it and posts it - the release and post step, as today.</li></ol>
+{fig(D, "p10_create_button.png", "A matched invoice ready to create: the button, the invoice type, and what will go into Sage X3. Test copy with a stand-in for Sage X3.", "The Create in Sage X3 button")}
+{fig(D, "p11_created.png", "After creating: Sage X3's number for the new purchase invoice, not posted, with who and when.", "The created banner")}
+<p style="margin:8px 0 0"><b>It won't create</b> an invoice that isn't Matched, a test-mode match (no receipts behind it), one
+already created here or already in Sage X3, without your name and the invoice number typed again, or before the invoice type
+is chosen. Each invoice is created <b>once</b>; every attempt is logged with what was sent and Sage X3's answer. If Sage X3
+refuses, its reason is shown and nothing is recorded as created.</p>
 </section>
 
 <section class="card"><h2><span class="n">6</span>Working through the list</h2>
@@ -286,8 +305,9 @@ The screen matches the price to the penny and never more than is awaiting invoic
 <li><b>The delivery note:</b> if the invoice's delivery note isn't the one Goods In booked, should that stop the match, or
 just be noted?</li>
 <li><b>Goods In:</b> will they type the supplier's delivery note number on every Sage X3 receipt?</li>
-<li><b>The invoice the portal will create (step 6):</b> when you enter a purchase invoice by hand in SDI Mig, which invoice
-type do you use and which fields do you fill in? (A screenshot helps.) That is what the portal will fill in.</li>
+<li><b>The invoice the portal creates (step 6):</b> which Sage X3 invoice type should it use (the screen lists Sage X3's
+types)? When you enter a purchase invoice by hand in SDI Mig, do you fill in anything beyond the supplier, their invoice number
+and date, the currency, the totals and the receipt lines? (A screenshot helps.)</li>
 <li><b>Releasing and posting:</b> who releases and posts, and are there value limits or approvals?</li>
 <li><b>Goods booked in on Access before go-live</b> but invoiced after (no receipt in Sage X3): how will you post them -
 against the received-not-invoiced accrual?</li>
@@ -314,6 +334,13 @@ purchaseInvoice and x3Finance supplierInvoice - field names as Sage X3 itself li
 background; its last result in <code>capture_pull.json</code>), and topped up every 5 minutes by the Sage X3 top-up. By hand:
 <code>x3_api.py pull po_receipt_lines po_receipts purchase_invoices supplier_invoices --env mig</code> (or <code>uat</code>).
 The PO lines also bring their own key, net price, invoiced quantity and matching tolerance.</li>
+<li><b>Step 6 - creating invoices:</b> through Sage X3's API (<code>x3Purchasing.purchaseInvoice.create</code>, listed with every
+field by <code>x3_load.py create-fields</code> on both environments), with Estimate &rarr; Sage X3's write connection
+(<code>x3_load.json</code>) and its guard: the training site and the SDI Mig / We are SDI endpoints only, a create only (Sage X3 offers
+no update for purchase invoices), no retry. Allowed for SDI Mig; We are SDI only with <code>PINV_CREATE_UAT=1</code> in the portal's
+.env (James decides). The site sent is <code>PINV_SITE</code> (S01A). The X3 user behind the write connection needs the right to
+create purchase invoices. Kept: <code>created.json</code> (one per invoice) and <code>created_log.jsonl</code> (every attempt, what
+was sent, Sage X3's answer). Sage X3's invoice types come from <code>purchase_invoice_types</code> (<code>x3PurchasingData.purchaseInvoiceType</code>).</li>
 <li><b>Uploads and readings</b> are kept in <b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices</b> on the server
 (<code>uploads</code>, <code>reads</code>) - never in git or email.</li>
 <li><b>The register:</b> <code>legacy_numbers.py build --run &lt;the run loaded&gt; --env mig|uat</code> pairs each Access PO with the
@@ -329,8 +356,9 @@ status in <code>marks.json</code> and <code>marks_log.jsonl</code>.</li>
 <li><b>Test mode</b> is kept in <code>settings.json</code> in the same folder, every change logged in
 <code>settings_log.jsonl</code>; it stops working on <code>PINV_TEST_UNTIL</code> (2027-01-04, go-live).</li>
 <li><b>Tests:</b> <code>python C:\\SDI_X3\\repo\\sagex3\\production\\live_orders\\test_x3_invoice_match.py</code> checks every
-matching rule (including each receipt, the delivery note, already invoiced and already in Sage X3), the register, the
-test switch, the work status and the background reader on made-up invoices - no Claude
+matching rule (including each receipt, the delivery note, already invoiced and already in Sage X3), step 6 (what is
+sent, every refusal, Sage X3 refusing, the log - with a stand-in for Sage X3), the register, the test switch, the work status
+and the background reader on made-up invoices - no Claude
 key, no network, nothing in Sage X3 touched. It ends "ALL PASS".</li>
 <li><b>Settings</b> (portal .env, all optional): <code>PINV_FOLDER</code>, <code>PINV_MODEL</code>,
 <code>PINV_PRICE_TOL</code>, <code>PINV_WORK</code>, <code>PINV_TEST_UNTIL</code>; for the reader <code>PINV_AUTO_DAYS</code> (14), <code>PINV_AUTO_MAX_RUN</code> (10),

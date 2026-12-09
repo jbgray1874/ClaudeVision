@@ -42,7 +42,7 @@ h2{margin:0 0 6px;font-size:18px}h3{font-size:14px;margin:12px 0 6px}.note{color
 .tile{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:var(--soft);cursor:pointer;min-width:120px}
 .tile b{display:block;font-size:22px;line-height:1.1}.tile.on{outline:3px solid var(--y)}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-weight:700;font-size:12px;white-space:nowrap}
-.p-matched{background:var(--gb);color:var(--g)}.p-check{background:var(--ab);color:var(--a)}.p-no_po{background:var(--rb);color:var(--r)}.p-not_read{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.p-matched{background:var(--gb);color:var(--g)}.p-created{background:var(--g);color:#fff}.p-check{background:var(--ab);color:var(--a)}.p-no_po{background:var(--rb);color:var(--r)}.p-not_read{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
 .tbl{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{position:sticky;top:0;background:var(--soft);z-index:1;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
@@ -118,7 +118,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'},ST={matched:'Matched',check:'Check',no_po:'No PO',not_read:'Not read'};
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'},ST={matched:'Matched',created:'Created in Sage X3',check:'Check',no_po:'No PO',not_read:'Not read'};
 let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search),m=location.hash.match(/key=([^&]+)/);
   HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;
   if(m)sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));if(m||HENV)history.replaceState(null,'',location.pathname);
@@ -138,7 +138,8 @@ function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.data
 function load(){showEnv();const gen=++GEN;$('#msgs').innerHTML='';
   get('info').then(i=>{if(gen!==GEN)return;status(i)}).catch(e=>{$('#status').innerHTML=`<div class="si bad"><b>✗ The screen's server part didn't answer</b>${esc(e.message)}</div>`});
   list();if(!FILES.length)folder(FPATH)}
-function status(i){
+let INFO={};
+function status(i){INFO=i;
   const d=i.days||{},it=(ok,t,x)=>`<div class="si"><b class="${ok?'ok':'bad'}">${ok?'✓':'✗'} ${t}</b><span class="muted">${x}</span></div>`;
   $('#asat').textContent=d.po_lines?`Sage X3 PO lines of ${ukd(d.po_lines)} · ${i.pos.toLocaleString('en-GB')} POs · ${i.read} invoice(s) read`:'No Sage X3 PO lines yet for this environment';
   const u=i.usage||{},tok=n=>n.toLocaleString('en-GB');
@@ -152,6 +153,7 @@ function status(i){
       :it(false,'PL Invoices folder',`The server can't open ${esc(i.folder)} (${esc(i.folder_why||'no access')}) and there's no copy on it yet. Upload PDFs below, or copy the folder to the server (see the user guide), or ask IT to give the server read access.`))
    +it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers${d.suppliers?'':' - suppliers not pulled yet'}`:'Not pulled yet - Regenerate on Live Orders.')
    +rtile(i)
+   +ctile(i)
    +qtile(i.test||{})
    +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs · price tolerance ${i.price_tol} per unit`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
 
@@ -171,6 +173,17 @@ function rtile(i){const d=i.days||{},p=i.pull||{};
   const iv=i.invoices_read?`<div class="si"><b class="ok">✓ Sage X3 invoices (already in Sage X3?)</b><span class="muted">${i.x3_invoices.toLocaleString('en-GB')} purchase and supplier invoices with the supplier's number (${ukd(d.purchase_invoices||d.supplier_invoices)}).</span></div>`
     :`<div class="si amber"><b class="wa">~ Sage X3 invoices: not read yet</b><span class="muted">"Already in Sage X3" isn't checked until they are.${run}</span></div>`;
   return rc+iv}
+// 9 Dec (James: "when we go live.. this will be through the portal.. we auto create"): step 6 - the portal creates the
+// Sage X3 purchase invoice, not posted, for Finance to post. SDI Mig only until James says; the invoice type is chosen here.
+function ctile(i){const c=i.create||{},ty=i.itypes||[];
+  if(!c.allowed)return `<div class="si"><b class="muted">— Create in Sage X3: not for ${esc(ENVS[ENV])} yet</b><span class="muted">Step 6 (the portal creates the purchase invoice, not posted) is switched on for ${c.envs&&c.envs.length?c.envs.map(e=>esc(ENVS[e])).join(', '):'no environment'} only - James decides when.</span></div>`;
+  const opts=ty.map(t=>`<option value="${esc(t.code)}" ${t.code===c.type?'selected':''}>${esc(t.code)} - ${esc(t.name)}${t.category?' ('+esc(t.category)+')':''}</option>`).join('');
+  const pick=ty.length?`<select id="itype" aria-label="Sage X3 invoice type"><option value="">- choose -</option>${opts}</select> <button class="btn" id="itypeset" style="padding:3px 10px">Save</button>`
+    :`<input id="itype" value="${esc(c.type)}" placeholder="type code" style="width:90px"> <button class="btn" id="itypeset" style="padding:3px 10px">Save</button> <span class="muted">(Sage X3's list not read yet)</span>`;
+  const ok=c.write&&c.type;
+  return `<div class="si ${ok?'':'amber'}"><b class="${ok?'ok':'wa'}">${ok?'✓':'~'} Create in Sage X3 (step 6) - ${esc(ENVS[ENV])}</b><span class="muted">${c.write?'':'The write connection (x3_load.json, as Estimate uses) isn\'t set up on the server. '}Invoice type: ${pick}${c.type_by?` <br>set by ${esc(c.type_by)} ${esc(String(c.type_at).replace('T',' '))}`:''}${c.created?` · ${c.created} created so far`:''}</span></div>`}
+function setType(){const by=who();if(!by)return;const v=($('#itype')||{}).value||'';
+  post('setting',JSON.stringify({invoice_type:v,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
 function qtile(t){TEST=t;testban();
   if(t.on)return `<div class="si amber"><b class="wa">~ Quantity check: TEST MODE</b><span class="muted">Invoiced quantities are compared with the PO line, NOT with what has been received. Switched on by ${esc(t.by)} ${esc(String(t.at).replace('T',' '))}; stops by itself on ${ukday(t.until)} (go-live).</span><div><button id="testoff" style="margin-top:6px">Switch test mode off</button></div></div>`;
   return `<div class="si"><b class="ok">✓ Quantity check: against what's been received</b><span class="muted">The real check.${t.expired?' The test switch stopped working at go-live.':` Before go-live, receipts are still booked in Access, so nothing can match yet - <a href="#" id="teston">switch test mode on</a> for ${esc(ENVS[ENV])} to compare with the PO line's quantity instead (until ${ukday(t.until)}).`}</span></div>`}
@@ -178,7 +191,7 @@ function testban(){$('#testban').innerHTML=TEST.on?`<div class="testban">⚠ TES
 function setTest(on){const by=who();if(!by)return;
   if(on&&!confirm(`Switch TEST MODE on for ${ENVS[ENV]}?\n\nInvoiced quantities will be compared with the PO line's quantity instead of what's been received, for everyone using this screen on ${ENVS[ENV]}, until you switch it off or go-live (${ukday(TEST.until)}).`))return;
   post('setting',JSON.stringify({test_qty_ordered:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
-$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false)});
+$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false);if(e.target.id==='itypeset')setType()});
 
 // ---------------------------------------------------------------- the PL Invoices folder
 function folder(path){FPATH=path||'';get('folder?path='+encodeURIComponent(FPATH)).then(f=>{
@@ -280,14 +293,20 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
      <td>${(L.receipts||[]).map(t=>`${esc(t.receipt)} / ${esc(t.line)}: <b>${t.qty}</b> of ${t.awaiting} awaiting<br><span class="muted">${t.slip?'delivery note '+esc(t.slip):'no delivery note'}${t.date?' · '+ukday(t.date):''}</span>`).join('<br>')||'<span class="muted">-</span>'}</td>
      <td>${(L.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('')}</td></tr>`}).join('')
    +`</tbody></table></div>`;
-  if(m.x3_invoice){const v=m.x3_invoice;h+=`<h3>Step 6 - the Sage X3 purchase invoice this would make, on hold (not created yet)</h3>
-    <p class="muted" style="margin:0 0 6px">Nothing is written to Sage X3 yet: this shows what would go in, for Finance to check. Next, the portal creates it in Sage X3 (not posted), in SDI Mig first.${v.test?' <b>TEST MODE: no receipts behind it.</b>':''}</p>
+  if(m.created){const c=m.created;h+=`<div class="msg info" style="margin-top:10px;background:var(--g);color:#fff"><b>✓ Created in Sage X3:</b> purchase invoice <b>${esc(c.id)}</b>, not posted - for Finance to check and post in Sage X3. By ${esc(c.by)}, ${esc(String(c.at).replace('T',' '))}.</div>`}
+  if(m.x3_invoice&&!m.created){const v=m.x3_invoice,c=INFO.create||{},can=c.allowed&&c.write&&c.type&&!v.test&&v.lines.every(x=>x.receipt);h+=`<h3>Step 6 - the Sage X3 purchase invoice, not posted</h3>
+    <p class="muted" style="margin:0 0 6px">${can?`<b>Create in Sage X3</b> makes this purchase invoice in ${esc(ENVS[ENV])}, not posted, each line against its receipt - for Finance to check and post there. Created once only, with your name.`:`What the portal would create in Sage X3 (not posted), for Finance to check. ${v.test?'<b>TEST MODE: no receipts behind it - it can\'t be created.</b>':!c.allowed?`Creating is switched on for ${(c.envs||[]).map(e=>esc(ENVS[e])).join(', ')||'no environment'} only.`:!c.write?'The write connection isn\'t set up on the server.':!c.type?'Choose the invoice type in the Ready panel first.':''}`}</p>
+    ${can?`<p><button class="btn" id="mkx3" style="background:var(--g);color:#fff;border-color:var(--g)">Create in Sage X3 (${esc(ENVS[ENV])}) - not posted</button> <span class="muted">invoice type ${esc(c.type)}</span></p>`:''}
     <div class="kv"><div>Supplier</div><div>${esc(v.supplier)}</div><div>Supplier's invoice no.</div><div>${esc(v.supplier_document)}</div><div>Invoice date</div><div>${ukd(v.document_date)}</div><div>Currency</div><div>${esc(v.currency)}</div><div>Net / VAT / gross</div><div>${money(v.net)} / ${money(v.vat)} / ${money(v.gross)}</div></div>
     <div class="tbl" style="max-height:none;margin-top:6px"><table><thead><tr><th>Receipt / line</th><th>PO / line</th><th>Part</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Net</th></tr></thead><tbody>`
     +v.lines.map(x=>`<tr><td>${x.receipt?esc(x.receipt)+' / '+esc(x.receipt_line):'<span class="muted">- (test mode)</span>'}</td><td>${esc(x.po)} / ${esc(x.po_line)}</td><td>${esc(x.part)}</td><td class="n">${x.qty??''}</td><td class="n">${x.price??''}</td><td class="n">${money(x.net)}</td></tr>`).join('')+`</tbody></table></div>`}
   if(d.notes)h+=`<p class="muted"><b>Read note:</b> ${esc(d.notes)}</p>`;
   $('#dright').innerHTML=h;workbox()}
 $('#dclose').onclick=()=>{CUR='';$('#detail').classList.add('hide');rows()};
+$('#dright').addEventListener('click',e=>{if(e.target.id!=='mkx3')return;const r=ROWS.find(x=>x.id===CUR);if(!r)return;const by=who();if(!by)return;
+  const typed=prompt(`Create purchase invoice ${r.invoice_number} from ${r.x3_supplier} in Sage X3 (${ENVS[ENV]}), NOT posted?\n\nType the invoice number to confirm:`);if(typed==null)return;
+  e.target.disabled=true;e.target.textContent='Creating in Sage X3…';
+  post('create',JSON.stringify({id:CUR,by,confirm:typed})).then(o=>{put(o.row);detail(CUR)}).catch(err=>{e.target.disabled=false;e.target.textContent='Create in Sage X3';$('#dright').insertAdjacentHTML('afterbegin',`<div class="msg err">${esc(err.message)}</div>`)})});
 $('#again').onclick=()=>{if(!CUR)return;const id=CUR;$('#again').disabled=true;$('#dright').innerHTML='<p class="muted">Claude is reading it again…</p>';
   post('read?force=1',JSON.stringify({id})).catch(()=>{const f=ROWS.find(x=>x.id===id);return f&&f.rel?post('read?force=1',JSON.stringify({rel:f.rel})):Promise.reject(new Error('Upload it again to read it again.'))})
     .then(r=>{put(r);detail(id)}).catch(e=>{$('#dright').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}).then(()=>{$('#again').disabled=false})};
