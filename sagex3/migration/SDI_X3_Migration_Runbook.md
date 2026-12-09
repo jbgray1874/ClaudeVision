@@ -10306,7 +10306,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   it on the order line and paperwork, asked of Marc: (1) the product's sales text, which Sage X3 copies onto each sales
   line as line text and prints - we fill it in the product file if the import takes it; (2) the order, delivery note and
   invoice layouts printing Descriptions 2 and 3; (3) customer product references for the customer's article number / EAN.
-- **18:10 – The full name onto the order line: product sales text + EAN, written through the API (James: "needs fixed
+- **18:02 – The full name onto the order line: product sales text + EAN, written through the API (James: "needs fixed
   then doesn't it").**
   - **Sage X3's own fields, from its schema (`x3_api.py fields`, `x3_load.py create-fields`, run by James):** the product
     has `productSalesText { value }` and `globalTradeItemNumber` (EAN), and `x3MasterData.product.update` takes both; a
