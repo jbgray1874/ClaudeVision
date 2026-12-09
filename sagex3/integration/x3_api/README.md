@@ -1,4 +1,4 @@
-# Sage X3 API: read-only (`x3_api.py`), plus the test-company estimate loader (`x3_load.py`, section 4)
+# Sage X3 API: read-only (`x3_api.py`), plus the test-company estimate loader (`x3_load.py`, section 4) and product texts (`x3_product_text.py`, section 5)
 
 This reads the Live Orders data sets straight from X3 through Sage's API, with no browser and no Sage ID check. It replaces the screen automation (`x3_ui.py`) once it works on our site. Written 20 Nov 2026.
 
@@ -114,6 +114,22 @@ python x3_load.py load <run folder> --apply --confirm <part code>     # creates 
 **Before the first real load:** read the plan's notes. X3 local-menu numbers in the files (use status 2, time unit 2, WO mode 4 …) are sent as X3's enum value at that position, and the plan shows each one ("USESTA 2 -> availableToUse") to confirm.
 
 **Tested (20 Nov) against a fake X3** (schema with create mutations; 27 checks): guard refuses the live site and other endpoints; nothing sent without the schema, a READY run and the typed part code; product → BOM → route in order; existing records skipped; a refusal stops the rest; existence that can't be checked = STOP; no create offered = STOP with the how-to; update / delete can't be built; no secret in any log. **Not yet run against the real X3**: the mutation names and input fields come from X3's schema at step 4.
+
+## 5. A product's full name onto Sage X3: `x3_product_text.py` (9 Dec 2026, CSQ-51)
+
+Sage X3 copies only a product's Description 1 (30 characters) onto a sales order line. For each long-named product,
+this writes the full name into the product's sales text (`productSalesText`), which Sage X3 copies onto every new order
+line as line text, and its EAN into the product's EAN field (`globalTradeItemNumber`). Both field names come from
+Sage X3's schema (`x3_load.py create-fields`). The list is the product build's `out/ZSDIITM_product_texts.csv`.
+
+```
+python x3_product_text.py plan  <ZSDIITM_product_texts.csv> --env mig [--only CODE]          # reads Sage X3, writes nothing
+python x3_product_text.py apply <ZSDIITM_product_texts.csv> --env mig --confirm <n> --by NAME   # writes the n products
+```
+
+Uses `x3_load.py`'s write settings and its test-only guard; We are SDI is refused from go-live day. Only those two
+fields can be sent. Text someone else has put in is never overwritten (listed as kept). It stops at the first refusal,
+and every call is logged to `product_text_log.jsonl` beside the csv.
 
 ## Private files (never in git or email)
 

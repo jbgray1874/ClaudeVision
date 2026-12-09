@@ -10335,3 +10335,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     text and EAN, a new order line's text, the printed acknowledgement.
   - **Emails:** to Marc (full name on the order line and paperwork: sales text, layouts, customer product references) -
     drafted for James; to Sue ("we'll fix this for go-live") - held until the one-product test shows the order line.
+- **18:08 – READMEs brought into line (James: "is the .md being updated constantly also?"):** `migration/rebuild/README.md` gains a Descriptions section (the 9 Dec rules, the run-on, the product texts file); `integration/x3_api/README.md` gains section 5, `x3_product_text.py`.

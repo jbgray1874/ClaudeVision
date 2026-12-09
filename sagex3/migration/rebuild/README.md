@@ -54,3 +54,18 @@ or ordered product, or a needed BOM component, would be left out, the run stops.
 
 The X3 code is decided once, over every code Access holds. A product coming into the file later
 can't change the code of one already loaded.
+
+## Descriptions (9 Dec 2026, CSQ-51)
+
+- Descriptions 1, 2 and 3 are 30 characters each in Sage X3, with Ethan's character rule applied.
+- Description 1 that is blank or only the product code takes description 3 (the name), then the part master's
+  description, then description 2 ("Descriptions filled" tab).
+- Description 1 that only repeats description 2, the group (STANDARD LINE, A Line ...), takes description 3, the name
+  ("Description 1 was a group").
+- **A name over 30 characters runs on** into Description 2, then 3, cut at word breaks ("EAN <number>" kept whole). What
+  Description 2 held moves to Description 3 when the name fits in two; a name over 60 fills all three ("Name over 30
+  runs on" tab). This needs `extract_products.sql` from 9 Dec, which carries description 3 in full (`desc3_full`); an
+  older extract builds exactly as before.
+- Sage X3 copies only Description 1 onto an order line, so each run-on product's full name and EAN also go to
+  `out/ZSDIITM_product_texts.csv`, written into the product's sales text and EAN field by
+  `integration/x3_api/x3_product_text.py`.
