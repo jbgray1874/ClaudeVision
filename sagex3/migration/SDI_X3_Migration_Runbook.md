@@ -10326,3 +10326,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Next:** one product in SDI Mig, then check in Sage X3 that a new order line carries the text and the acknowledgement
     prints it; then all of SDI Mig; then We are SDI before go-live from the go-live product build. Open order lines
     already loaded keep Description 1 (their line text can be set the same way if needed).
+- **18:03 – Where CSQ-51 stands (James: "make sure the .md and the tracker are constantly being updated").**
+  - **Deployed 17:40:** PC pull + robocopy (5 files); the server's `extract_products.sql` has `desc3_full` (James's
+    Select-String). SDI Sage X3 Search's group-label change is live. The run-on rule takes effect at the next regenerate,
+    from an extract run with the new SQL.
+  - **Not yet deployed:** `x3_product_text.py` and the `ZSDIITM_product_texts.csv` output (commit 79b61ad2) - PC pull +
+    robocopy, then the one-product test in SDI Mig (1298-MILW-RE): plan, apply --confirm 1, check the product's sales
+    text and EAN, a new order line's text, the printed acknowledgement.
+  - **Emails:** to Marc (full name on the order line and paperwork: sales text, layouts, customer product references) -
+    drafted for James; to Sue ("we'll fix this for go-live") - held until the one-product test shows the order line.
