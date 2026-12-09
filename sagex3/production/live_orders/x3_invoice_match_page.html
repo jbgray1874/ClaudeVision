@@ -58,30 +58,29 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
 .chk{display:flex;gap:8px;padding:3px 0}.chk i{font-style:normal;width:18px;flex:none}
 .prog{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0}.prog div{height:100%;background:var(--y);width:0}
 .help li{margin:3px 0}
+.si.amber b{color:var(--a)}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side iframe{flex:1;border:0;width:100%;background:var(--bg)}
 @media (max-width:640px){h1{font-size:22px}.kv{grid-template-columns:110px minmax(0,1fr)}}
 </style>
 </head>
 <body>
+<div id="scrim" class="hide" title="Close"></div>
+<div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
 <header><div class="w hd">
   <div><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Purchase Stock Invoice Match Sage X3</h1>
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb"></span><span class="prov" title="Provisional: reads and matches only - nothing is written to Sage X3">PROVISIONAL · read-only</span></div></div>
   <div class="bar">
     <span class="envsw" id="envsw" title="Which Sage X3 environment to match against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
-    <button id="helpbtn" class="ghost">📖 How it works</button>
+    <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
+    <button id="archbtn" class="ghost" title="How it's built: the portal, Claude, Sage X3 and how they connect">🏗 Architecture</button>
     <button id="reload" class="ghost" title="Read the latest Sage X3 data and results again">⟳ Refresh</button>
   </div>
 </div></header>
 <main class="w">
   <div id="msgs"></div>
-  <section class="card hide help" id="help"><h2>📖 How it works</h2>
-    <ol>
-      <li><b>Pick the invoices</b>: browse the PL Invoices folder (K:\Finance\Purchase Ledger\PL Invoices - read in place, never changed) and tick PDFs, or drop PDFs onto the upload box.</li>
-      <li><b>Read</b>: Claude reads each PDF - supplier, VAT number, invoice number and date, PO numbers, delivery notes, currency, net, VAT, gross and every line - whatever the supplier's layout, scans too. Each PDF is read once and kept on the server; <b>Read again</b> reads it afresh.</li>
-      <li><b>Match</b> against Sage X3 (the environment chosen at the top - SDI Mig or We are SDI, never mixed): the PO numbers on the invoice, Sage X3's own (POH-…) or the old Access number (5xxxxxx, through the legacy-number register); each line to its PO line by part code, unit price and description; the quantity against what's been <b>received</b>; the supplier (the PO's, against the invoice's VAT number or name); the totals; the same invoice read twice.</li>
-      <li><b>Results</b>: <span class="pill p-matched">Matched</span> every check passed (Capture would process it); <span class="pill p-check">Check</span> read and found the PO, but something differs - each reason is listed; <span class="pill p-no_po">No PO</span> no Sage X3 purchase order found; <span class="pill p-not_read">Not read</span> not an invoice, or couldn't be read. Click an invoice to see the PDF beside what was read and every check.</li>
-      <li><b>Not yet</b> (provisional): nothing is posted to Sage X3; credit notes and invoices without a PO are listed for a look; "already invoiced" isn't checked until Sage X3's invoiced quantity is read. Price tolerance: <span id="tol"></span> per unit (Finance to confirm).</li>
-    </ol></section>
-
   <section class="card"><h2>Ready?</h2><div class="st" id="status"><div class="si muted">Reading…</div></div></section>
 
   <section class="card" id="pick"><h2>1 · Pick invoices</h2>
@@ -131,18 +130,19 @@ function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.data
 function load(){showEnv();const gen=++GEN;$('#msgs').innerHTML='';
   get('info').then(i=>{if(gen!==GEN)return;status(i)}).catch(e=>{$('#status').innerHTML=`<div class="si bad"><b>✗ The screen's server part didn't answer</b>${esc(e.message)}</div>`});
   list();if(!FILES.length)folder(FPATH)}
-function status(i){$('#tol').textContent=i.price_tol;
+function status(i){
   const d=i.days||{},it=(ok,t,x)=>`<div class="si"><b class="${ok?'ok':'bad'}">${ok?'✓':'✗'} ${t}</b><span class="muted">${x}</span></div>`;
   $('#asat').textContent=d.po_lines?`Sage X3 PO lines of ${ukd(d.po_lines)} · ${i.pos.toLocaleString('en-GB')} POs · ${i.read} invoice(s) read`:'No Sage X3 PO lines yet for this environment';
   $('#status').innerHTML=it(i.claude,'Claude reads the PDFs',i.claude?esc(i.model):'Not switched on: '+esc(i.claude_why||'no ANTHROPIC_API_KEY in the portal\'s .env')+' - tell James.')
-   +it(i.folder_ok,'PL Invoices folder',i.folder_ok?esc(i.folder):`The server can't open ${esc(i.folder)} - upload PDFs instead, or ask IT for read access.`)
+   +(i.folder_ok?it(true,'PL Invoices folder',esc(i.folder)):i.copy_pdfs?`<div class="si amber"><b>~ PL Invoices: the copy on the server</b><span class="muted">${i.copy_pdfs.toLocaleString('en-GB')} PDFs, newest ${esc(i.copy_newest)}. The server can't open ${esc(i.folder)} itself (${esc(i.folder_why||'no access')}) - IT can give it read access.</span></div>`
+      :it(false,'PL Invoices folder',`The server can't open ${esc(i.folder)} (${esc(i.folder_why||'no access')}) and there's no copy on it yet. Upload PDFs below, or copy the folder to the server (see the user guide), or ask IT to give the server read access.`))
    +it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers${d.suppliers?'':' - suppliers not pulled yet'}`:'Not pulled yet - Regenerate on Live Orders.')
-   +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
+   +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs · price tolerance ${i.price_tol} per unit`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
 
 // ---------------------------------------------------------------- the PL Invoices folder
 function folder(path){FPATH=path||'';get('folder?path='+encodeURIComponent(FPATH)).then(f=>{
   const parts=f.path?f.path.split('/'):[];$('#crumb').innerHTML=`<a data-p="">${esc(f.base)}</a>`+parts.map((p,i)=>` \\ <a data-p="${esc(parts.slice(0,i+1).join('/'))}">${esc(p)}</a>`).join('');
-  $('#fmsg').innerHTML=f.ok?'':`<div class="msg warn">${esc(f.why)}</div>`;
+  $('#fmsg').innerHTML=f.ok?(f.note?`<div class="msg info">${esc(f.note)}</div>`:''):`<div class="msg warn">${esc(f.why)}</div>`;
   $('#dirs').innerHTML=(f.dirs||[]).map(d=>`<button data-d="${esc((f.path?f.path+'/':'')+d.name)}">📁 ${esc(d.name)}</button>`).join('');
   FILES=f.files||[];files()}).catch(e=>{$('#fmsg').innerHTML=`<div class="msg err">${esc(e.message)}</div>`})}
 function files(){const t=FILES.map((x,k)=>`<tr><td><input type="checkbox" data-k="${k}" ${x.tick?'checked':''} aria-label="Tick ${esc(x.name)}"></td><td>${esc(x.name)}</td><td>${esc(x.when)}</td><td class="n">${(x.size/1024).toFixed(0)} KB</td><td>${x.id?`<a href="#" data-open="${x.id}">✓ read - open</a>`:'<span class="muted">not read</span>'}</td></tr>`).join('');
@@ -155,7 +155,7 @@ $('#files').onclick=e=>{const a=e.target.closest('[data-open]');if(a){e.preventD
 $('#newest').onclick=()=>{let n=0;FILES.forEach(x=>{if(!x.id&&n<10){x.tick=true;n++}});files()};
 $('#unread').onclick=()=>{FILES.forEach(x=>{if(!x.id)x.tick=true});files()};
 $('#none').onclick=()=>{FILES.forEach(x=>x.tick=false);files()};
-$('#readsel').onclick=()=>run(FILES.filter(x=>x.tick).map(x=>({label:x.name,src:{rel:x.rel},f:x})));
+$('#readsel').onclick=()=>run(FILES.filter(x=>x.tick).map(x=>({label:x.name,src:{rel:x.rel,base:x.base},f:x})));
 
 // ---------------------------------------------------------------- uploads
 const drop=$('#drop');['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
@@ -225,7 +225,17 @@ $('#again').onclick=()=>{if(!CUR)return;const id=CUR;$('#again').disabled=true;$
     .then(r=>{put(r);detail(id)}).catch(e=>{$('#dright').innerHTML=`<div class="msg err">${esc(e.message)}</div>`}).then(()=>{$('#again').disabled=false})};
 
 $$('#envsw button').forEach(b=>b.onclick=()=>{if(b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(e){};CUR='';$('#detail').classList.add('hide');load()});
-$('#reload').onclick=load;$('#helpbtn').onclick=()=>$('#help').classList.toggle('hide');
+$('#reload').onclick=load;
+// 9 Dec (James: "We also need the user guide button and architecture button as usual"): beside the screen, as on the
+// other Sage X3 screens. The guide comes through the screen's own requests (no data in it); the architecture page is the portal's.
+let GUIDEURL='';
+function side(url,title,html){const f=$('#sideframe');if(html!=null){f.removeAttribute('src');f.srcdoc=html}else{f.removeAttribute('srcdoc');f.src=url}
+  $('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide')}
+function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide')}
+$('#ugbtn').onclick=()=>get('guide').then(g=>{if(GUIDEURL)URL.revokeObjectURL(GUIDEURL);GUIDEURL=URL.createObjectURL(new Blob([g.html],{type:'text/html'}));side(GUIDEURL,'📖 SDI Purchase Stock Invoice Match Sage X3 - user guide',g.html)})
+  .catch(e=>side('about:blank','📖 User guide',`<p style="font:14px Segoe UI,Arial;padding:16px">${esc(e.message)}</p>`));
+$('#archbtn').onclick=()=>side('/api/live-orders/architecture#purchase-invoices','🏗 System architecture - SDI Purchase Stock Invoice Match');
+$('#sx').onclick=sideClose;$('#scrim').onclick=sideClose;document.addEventListener('keydown',e=>{if(e.key==='Escape')sideClose()});
 load();
 </script>
 </body>

@@ -51,7 +51,8 @@ TOTAL_TOL = 0.02
 MAX_MB = 25
 REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
 ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
-GETS = ("info", "folder", "list", "detail", "pdf", "csv")       # what the portal's route may ask for (no restart for more)
+GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide")   # what the portal's route may ask for (no restart)
+GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
 POSTS = ("upload", "read")
 _lock = threading.Lock()
 
@@ -68,13 +69,45 @@ class ReadError(Exception):
 
 
 # ---------------------------------------------------------------- 1. the invoices: the PL Invoices folder and uploads
-def _safe(rel):
-    """A path inside the PL Invoices folder (never outside it)."""
+# 9 Dec (the first test on the server: "The portal couldn't list the folder: Access is denied"): the portal service runs
+# as SYSTEM, so on the network it is the server's computer account, which has no read access to Finance's folder. Until
+# IT grants it (read-only), the screen reads a COPY on the server - <work folder>\PL Invoices copy, made from James's PC
+# with robocopy - laid out the same way. The share is tried first; the copy is used when the share is refused.
+def copy_dir():
+    return work_dir() / "PL Invoices copy"
+
+
+_SHARE = {}
+
+
+def _share_ok():
+    """Can the portal list the PL Invoices folder itself? (Asked at most once a minute - a refused share is slow.)"""
+    if _SHARE.get("t", 0) > time.time() - 60:
+        return _SHARE["ok"], _SHARE["why"]
+    try:
+        with os.scandir(FOLDER) as it:
+            next(it, None)
+        ok, why = True, ""
+    except OSError as e:
+        ok, why = False, (e.strerror or str(e))
+    _SHARE.update(t=time.time(), ok=ok, why=why)
+    return ok, why
+
+
+def _base(kind=None):
+    """('share' | 'copy', its folder, how it's shown) - the share if it can be read, else the copy on the server."""
+    if kind == "copy" or (kind is None and not _share_ok()[0] and copy_dir().is_dir()):
+        return "copy", copy_dir(), "the copy on the server"
+    return "share", FOLDER, FOLDER_USER
+
+
+def _safe(rel, kind=None):
+    """A path inside the PL Invoices folder, or its copy (never outside it)."""
     rel = str(rel or "").replace("\\", "/").strip("/")
     if rel and (":" in rel or any(p in ("..", "", ".") for p in rel.split("/"))):
         raise ReadError("not a path inside the PL Invoices folder")
-    p = (FOLDER / rel) if rel else FOLDER
-    return p, rel
+    kind, root, _shown = _base(kind)
+    return ((root / rel) if rel else root), rel, kind
 
 
 def _index():
@@ -88,7 +121,7 @@ def _index():
 def _index_put(rel, size, mtime, sha):
     with _lock:
         idx = _index()
-        idx[rel] = dict(size=size, mtime=mtime, sha=sha)
+        idx[rel] = dict(size=size, mtime=mtime, sha=sha)          # keyed '<share|copy>:<path>' 
         f = work_dir() / "folder_index.json"
         tmp = f.with_suffix(".tmp")
         tmp.write_text(json.dumps(idx), encoding="utf-8")
@@ -98,12 +131,16 @@ def _index_put(rel, size, mtime, sha):
 def get_folder(path="", **_):
     """The PL Invoices folder, one level at a time: its sub-folders and PDFs (newest first), and which are read."""
     try:
-        base, rel = _safe(path)
+        base, rel, kind = _safe(path)
+        share_ok, share_why = _share_ok()
+        label = FOLDER_USER if kind == "share" else f"{FOLDER_USER} - the copy on the server"
+        note = "" if kind == "share" else (f"The portal can't open {FOLDER_USER} itself ({share_why or 'no access'}), so this "
+                                           "is the copy on the server. IT can give the server read access to the folder.")
         if not base.is_dir():
-            shown = FOLDER_USER + ("\\" + rel.replace("/", "\\") if rel else "")
-            return dict(ok=False, base=FOLDER_USER, path=rel, dirs=[], files=[],
-                        why=f"The portal can't open {shown} (not there, or the server's account has no access to "
-                            "it). Upload the PDFs instead, or ask IT to give the server read access to the folder.")
+            why = (f"The portal can't open {FOLDER_USER} ({share_why or 'not there'}) and there's no copy on the server "
+                   "yet. Upload the PDFs instead, or copy the folder to the server, or ask IT for read access."
+                   if not share_ok else f"{rel} isn't a folder in {FOLDER_USER}.")
+            return dict(ok=False, base=label, kind=kind, path=rel, dirs=[], files=[], why=why)
         idx, reads = _index(), _read_ids()
         dirs, files = [], []
         for e in os.scandir(base):
@@ -113,16 +150,17 @@ def get_folder(path="", **_):
                 elif e.name.lower().endswith(".pdf"):
                     st = e.stat()
                     r = f"{rel}/{e.name}" if rel else e.name
-                    hit = idx.get(r)
+                    hit = idx.get(f"{kind}:{r}")
                     sha = hit["sha"] if hit and hit["size"] == st.st_size and abs(hit["mtime"] - st.st_mtime) < 2 else ""
-                    files.append(dict(name=e.name, rel=r, size=st.st_size, mtime=st.st_mtime,
+                    files.append(dict(name=e.name, rel=r, base=kind, size=st.st_size, mtime=st.st_mtime,
                                       when=dt.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
                                       id=sha if sha in reads else ""))
             except OSError:
                 continue
         dirs.sort(key=lambda d: d["name"].lower(), reverse=True)
         files.sort(key=lambda f: f["mtime"], reverse=True)
-        return dict(ok=True, base=FOLDER_USER, path=rel, dirs=dirs[:500], files=files[:1000], more=len(files) > 1000)
+        return dict(ok=True, base=label, kind=kind, note=note, path=rel, dirs=dirs[:500], files=files[:1000],
+                    more=len(files) > 1000)
     except ReadError as e:
         return dict(ok=False, base=FOLDER_USER, path="", dirs=[], files=[], why=str(e))
     except OSError as e:
@@ -148,13 +186,13 @@ def post_upload(body=b"", name="", **_):
 def _pdf_of(src):
     """(bytes, display name, source, rel) of an invoice: {'rel': path in PL Invoices} or {'id': uploaded sha}."""
     if src.get("rel"):
-        p, rel = _safe(src["rel"])
+        p, rel, kind = _safe(src["rel"], src.get("base") if src.get("base") in ("share", "copy") else None)
         if p.suffix.lower() != ".pdf" or not p.is_file():
             raise ReadError(f"{rel} isn't a PDF in the PL Invoices folder.")
         b = p.read_bytes()
         st = p.stat()
-        _index_put(rel, st.st_size, st.st_mtime, hashlib.sha1(b).hexdigest())
-        return b, p.name, "folder", rel
+        _index_put(f"{kind}:{rel}", st.st_size, st.st_mtime, hashlib.sha1(b).hexdigest())
+        return b, p.name, ("folder" if kind == "share" else "folder copy"), rel
     sha = re.sub(r"[^0-9a-f]", "", str(src.get("id") or ""))
     f = work_dir() / "uploads" / f"{sha}.pdf"
     if not sha or not f.exists():
@@ -658,7 +696,7 @@ def get_pdf(id="", **_):
         return ("pdf", f.read_bytes())
     rec = _load_read(sha) or {}
     if rec.get("rel"):
-        p, _r = _safe(rec["rel"])
+        p, _r, _k = _safe(rec["rel"], "copy" if rec.get("source") == "folder copy" else "share")
         if p.is_file():
             b = p.read_bytes()
             if hashlib.sha1(b).hexdigest() == sha:
@@ -682,21 +720,40 @@ def get_csv(env="uat", **_):
 
 def get_info(env="uat", **_):
     X = _x3(_env(env))
-    try:
-        folder_ok = FOLDER.is_dir()
-    except OSError:
-        folder_ok = False
+    folder_ok, folder_why = _share_ok()
+    copy_n, copy_at = 0, 0.0
+    if copy_dir().is_dir():
+        for root, _d, fs in os.walk(copy_dir()):
+            for f in fs:
+                if f.lower().endswith(".pdf"):
+                    copy_n += 1
+                    try:
+                        copy_at = max(copy_at, os.path.getmtime(os.path.join(root, f)))
+                    except OSError:
+                        pass
+            if copy_n > 20000:
+                break
     try:
         import anthropic  # noqa: F401
         pkg = True
     except ImportError:
         pkg = False
-    return dict(env=env, label=ENVS[env], folder=FOLDER_USER, folder_ok=folder_ok,
+    return dict(env=env, label=ENVS[env], folder=FOLDER_USER, folder_ok=folder_ok, folder_why=folder_why,
+                copy=str(copy_dir()), copy_pdfs=copy_n,
+                copy_newest=dt.datetime.fromtimestamp(copy_at).strftime("%d/%m/%y %H:%M") if copy_at else "",
                 claude=bool(os.getenv("ANTHROPIC_API_KEY", "").strip()) and pkg, model=MODEL,
                 claude_why="" if pkg else "the anthropic package isn't installed",
                 days=X["days"], po_lines=sum(len(v) for v in X["po"].values()), pos=len(X["po"]),
                 suppliers=len(X["sup"]), register=X["register"], legacy_pos=len(X["legacy"]),
                 price_tol=PRICE_TOL, read=len(_read_ids()))
+
+
+def get_guide(**_):
+    """The screen's user guide (HTML, no data in it): the page shows it beside the screen."""
+    try:
+        return dict(html=GUIDE.read_text(encoding="utf-8"))
+    except OSError:
+        raise ReadError("The user guide isn't on the server yet - pull and robocopy.")
 
 
 # ---------------------------------------------------------------- command line (testing on the server)
