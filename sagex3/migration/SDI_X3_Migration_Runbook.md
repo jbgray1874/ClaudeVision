@@ -9928,3 +9928,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **12:49 – On the server (James):** the PL Invoices copy is complete - robocopy at 12:45 found 5,951 PDFs (779 MB, 27 folders), all
   either copied already or older than 90 days. The register build hasn't run yet: the zip wasn't in Downloads, and the build command
   was pasted twice on one line.
+- **12:56 – The SDI Mig legacy-number register is built (James, on the server):** `legacy_numbers_mig.csv`, 3,819 rows (not paired:
+  `legacy_numbers_not_paired_mig.csv`, 994 rows), from the 2 Dec extract and the files loaded on 3 Dec, against SDI Mig's pull
+  (`so_lines` and `po_lines` of 8 Dec, `wo_products` of 9 Dec).
+  - **Purchase orders: 262 in the 3 Dec load, 177 paired (68%), 85 not.** Sales orders 1,008 / 542 paired; works orders 634 / 191
+    paired. Open invoices as loaded: 843 customer, 2,066 supplier.
+  - SDI Mig holds far more than that load (about 2,800 sales orders, 459 POs, 648 works orders), so it has had other loads or orders made
+    in it. Where one Access order matches more than one Sage X3 order, the register doesn't guess between them and leaves it unpaired; POs
+    held back at the 3 Dec load aren't in Sage X3 to pair. For go-live the register is built on We are SDI straight after its one clean
+    load, where the rate should be far higher - to be checked then.
+  - For the invoice screen: an invoice quoting one of the 177 paired Access PO numbers now finds its SDI Mig PO.
