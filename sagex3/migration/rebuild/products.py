@@ -211,7 +211,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         return ("PHANT" if comps.get(x) and parents.get(x) else "FGML" if comps.get(x)
                 else "RAWML" if parents.get(x) else "FGSL")
 
-    rows, held, codes_only = {}, [], []
+    rows, held, codes_only, grouped, desc_check = {}, [], [], [], []
     for x in sorted(why):
         cands = [(c, r) for c in raws[x] for r in item.get(c, [])]
         if cands:
@@ -258,6 +258,19 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             else:
                 d1 = d1 or d3 or d2 or x[:30]
                 codes_only.append([x, d1, "", "no description anywhere in Access - SDI to supply"])
+        # 9 Dec (Sue, CSQ-51; James: "change the rule"): a Description 1 that only repeats Description 2 - the group a
+        # product belongs to ("STANDARD LINE", a customer's range, "PRICE EACH"...), perhaps after a BOM reference
+        # ("BOM-0009 STANDARD LINE") - is no name, and Sage X3 copies Description 1 onto every order line, delivery
+        # note and invoice. Description 3 holds the name, so it becomes Description 1; Description 2 keeps the group.
+        # A Description 1 with more in it than the group (a supplier's part number, a stock name) is listed, unchanged,
+        # for SDI to decide ("Description 1 to check").
+        n1, n2, n3 = (" ".join((v or "").upper().split()) for v in (d1, d2, d3))
+        if n2 and n3 and n3 != n1 and not code_only(d3, x):
+            if re.sub(r"^BOM-\d+\s+", "", n1) == n2:
+                grouped.append([x, d1, d3, d2])
+                d1 = d3
+            elif n2 in n1 and n3 not in n1 and n1 not in n3:
+                desc_check.append([x, d1, d2, d3])
         rows[x] = [cat, x, d1, d2, d3] + units
 
     # ---- PHANT: the usage test --------------------------------------------------------------
@@ -421,6 +434,11 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     add_sheet(wb, "Merged codes", ["Category", "Product", "Access code", "Description", "Why"], held, [9, 20, 20, 32, 90])
     add_sheet(wb, "Descriptions filled", ["Product", "Description 1 in Access", "Description 1 now", "Taken from"],
               codes_only, [20, 32, 32, 60])
+    add_sheet(wb, "Description 1 was a group", ["Product", "Description 1 in Access (the group)", "Description 1 now (the "
+                                                "name, from description 3)", "Description 2 (the group, kept)"],
+              grouped, [20, 32, 32, 32])
+    add_sheet(wb, "Description 1 to check", ["Product", "Description 1 (unchanged)", "Description 2 (the group)",
+                                             "Description 3 (the name)"], desc_check, [20, 32, 32, 32])
     add_sheet(wb, "Not migrated", ["Product", "Access code(s)", "Description", "Grade", "Last sale", "Last purchase",
                                    "Last works order", "Why not"], not_migrated, [20, 20, 32, 12, 10, 10, 10, 90])
 
@@ -450,7 +468,11 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                          f"(sub-assemblies and parts), it takes description 3, then the part master description, then "
                          f"description 2: {sum(1 for r in codes_only if r[2]):,} filled, "
                          f"{sum(1 for r in codes_only if not r[2]):,} with no text anywhere in Access - the "
-                         "'Descriptions filled' tab lists each"],
+                         "'Descriptions filled' tab lists each. "
+                         f"Where description 1 only repeats description 2 - the product's group, e.g. STANDARD LINE "
+                         f"(9 Dec, CSQ-51) - it takes description 3, the name: {len(grouped):,} products ('Description 1 "
+                         f"was a group'); {len(desc_check):,} more hold the group and something else in description 1 "
+                         "and are left as they are for SDI to decide ('Description 1 to check')"],
         ["Units", "EA, conversion 1, as the template's guide records SDI's decision"],
         ["Merged codes", f"{len(held):,} Access products whose code becomes the same X3 code as another: one X3 product, "
                          "and both codes' stock, orders and BOM lines load on it ('Merged codes')"],

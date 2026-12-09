@@ -87,10 +87,13 @@ if EXTRA:
 
 # --- what the rows have to agree with --------------------------------------
 items = {}
+groups = {}             # 9 Dec (CSQ-51): product -> its group (description 2), where description 1 is now the name
 for r in read_semi(f"{BASE}/uploads_final/ZSDIITM_Cleansing.txt"):
     code = r[1].strip().upper()
     d = next((x.strip() for x in (r[2], r[4], r[3]) if x.strip()), "")
     items.setdefault(code, d[:30])
+    if len(r) > 3 and r[3].strip() and " ".join(r[3].upper().split()) != " ".join(r[2].upper().split()):
+        groups.setdefault(code, " ".join(r[3].upper().split()))
 customers = {r[1].strip() for r in read_semi(CUSTOMER_FILE)}
 suppliers = {r[1].strip() for r in read_semi(SUPPLIER_FILE)}
 
@@ -219,6 +222,14 @@ for tmpl, rows in DATA.items():
         if s["desc"] is not None and not r[s["desc"]].strip():
             r[s["desc"]] = items.get(r[s["item"]].strip().upper(), "")
             fixes["descriptions filled from the item file"] += 1
+        elif s["desc"] is not None:
+            # 9 Dec (Sue, CSQ-51): an order line whose description is only the product's group ("STANDARD LINE",
+            # "BOM-0009 STANDARD LINE") takes the product's name - the product file's description 1 since the same day
+            code = r[s["item"]].strip().upper()
+            line = re.sub(r"^BOM-\d+\s+", "", " ".join(r[s["desc"]].upper().split()))
+            if code in groups and line == groups[code] and items.get(code):
+                r[s["desc"]] = items[code]
+                fixes["line description that was only the product's group: the product's name"] += 1
         for u in s["unit"]:
             if r[u].strip() != "EA":
                 fixes[f"unit '{r[u].strip()}' set to EA"] += 1
