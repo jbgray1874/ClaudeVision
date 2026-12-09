@@ -10095,3 +10095,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   connection Estimate saves into Sage X3 with. Whether its Sage X3 user may create purchase invoices shows on the first real
   create in SDI Mig - a refusal is shown with Sage X3's reason, nothing is created, and it is logged. Question 15 for
   Farhana dropped; question 4 reworded (choose the invoice type from the screen's drop-down of Sage X3's own types).
+- **14:18 – The invoice type is worked out from Sage X3, not asked (James: "why can't we work this out").** `default_type`:
+  of Sage X3's purchase invoice types (`purchase_invoice_types`) that aren't a credit note, the one its own invoices use most
+  (purchase invoices and the supplier invoices - SDI Mig's 2,212 go-live open items carry `invoiceType`), else the only one.
+  The Ready panel says which and why ("worked out from Sage X3: the type its own invoices use (N of them)"); the drop-down can
+  still change it (who / when kept). The other fields: Sage X3 fills them from the supplier and the receipt; the first real
+  create in SDI Mig proves it, and a refusal shows Sage X3's reason. **Question 4 for Farhana dropped** - her list is now
+  business rules only. Tests 72 ALL PASS.

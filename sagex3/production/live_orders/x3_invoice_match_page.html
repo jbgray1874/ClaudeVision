@@ -181,7 +181,7 @@ function ctile(i){const c=i.create||{},ty=i.itypes||[];
   const pick=ty.length?`<select id="itype" aria-label="Sage X3 invoice type"><option value="">- choose -</option>${opts}</select> <button class="btn" id="itypeset" style="padding:3px 10px">Save</button>`
     :`<input id="itype" value="${esc(c.type)}" placeholder="type code" style="width:90px"> <button class="btn" id="itypeset" style="padding:3px 10px">Save</button> <span class="muted">(Sage X3's list not read yet)</span>`;
   const ok=c.write&&c.type;
-  return `<div class="si ${ok?'':'amber'}"><b class="${ok?'ok':'wa'}">${ok?'✓':'~'} Create in Sage X3 (step 6) - ${esc(ENVS[ENV])}</b><span class="muted">${c.write?'':'The write connection (x3_load.json, as Estimate uses) isn\'t set up on the server. '}Invoice type: ${pick}${c.type_by?` <br>set by ${esc(c.type_by)} ${esc(String(c.type_at).replace('T',' '))}`:''}${c.created?` · ${c.created} created so far`:''}</span></div>`}
+  return `<div class="si ${ok?'':'amber'}"><b class="${ok?'ok':'wa'}">${ok?'✓':'~'} Create in Sage X3 (step 6) - ${esc(ENVS[ENV])}</b><span class="muted">${c.write?'':'The write connection (the one Estimate uses) isn\'t set up on the server. '}Invoice type: ${pick}${c.type_how?` <br>${esc(c.type_how)}`:' <br>Sage X3 doesn\'t make it clear - choose one'}${c.created?` · ${c.created} created so far`:''}</span></div>`}
 function setType(){const by=who();if(!by)return;const v=($('#itype')||{}).value||'';
   post('setting',JSON.stringify({invoice_type:v,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
 function qtile(t){TEST=t;testban();

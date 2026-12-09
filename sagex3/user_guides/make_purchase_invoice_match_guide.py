@@ -152,8 +152,9 @@ once, a line is checked against the PO line's total received instead.</li>
 <li><b>Sage X3 invoices (already in Sage X3?)</b> - the purchase and supplier invoices it checks each invoice number
 against.</li>
 <li><b>Create in Sage X3 (step 6)</b> - whether the portal may create invoices in this environment (SDI Mig for now), and the
-<b>Sage X3 invoice type</b> it uses: pick it from Sage X3's own list and press Save (your name and the time are kept). Until a
-type is chosen, nothing can be created.</li>
+<b>Sage X3 invoice type</b> it uses. The screen works the type out from Sage X3 itself: of Sage X3's purchase invoice types
+(not the credit note ones), the one its own invoices already use - and says so. The drop-down lists Sage X3's types if it
+ever needs changing (Save keeps your name and the time).</li>
 <li><b>Quantity check</b> - normally <b>against what's been received</b>. Before go-live it can be switched to <b>TEST MODE</b>
 (section 9).</li>
 <li><b>Access PO numbers → Sage X3</b> - Sage X3 gives every migrated PO a new number (POH-...). Suppliers will still quote
@@ -208,7 +209,6 @@ hold for Finance - the supplier, the supplier's invoice number and date, and eac
 <b>not created</b> in Sage X3 yet; it's there so Finance can check what would go in.</p>
 {fig(D, "p7_matched.png", "A matched invoice (the Access example on Sage X3): BOX06 against PO line POH-S01A000123 / 1000 and receipt PTH-S01A000077 with delivery note 23709 - and below, the Sage X3 invoice it would make. Test copy, made-up numbers.", "A matched invoice with its receipt and the proposed Sage X3 invoice")}
 <h3>Creating it in Sage X3 (step 6)</h3><ol>
-<li>In the Ready panel, choose the <b>Sage X3 invoice type</b> once and press Save.</li>
 <li>Open a <b>Matched</b> invoice. Check the step 6 table: the supplier, their invoice number and date, and each line against
 its receipt, quantity and price.</li>
 <li>Press <b>Create in Sage X3 - not posted</b> and type the invoice number to confirm.</li>
@@ -305,10 +305,6 @@ The screen matches the price to the penny and never more than is awaiting invoic
 <li><b>The delivery note:</b> if the invoice's delivery note isn't the one Goods In booked, should that stop the match, or
 just be noted?</li>
 <li><b>Goods In:</b> will they type the supplier's delivery note number on every Sage X3 receipt?</li>
-<li><b>The invoice type:</b> the screen has a drop-down of the purchase invoice types set up in Sage X3. Which one should
-the portal use for the invoices it creates? Choose it in the Ready panel (Create in Sage X3) and press Save. And when you enter
-a purchase invoice by hand in SDI Mig, do you fill in anything beyond the supplier, their invoice number and date, the
-currency, the totals and the receipt lines? (A screenshot helps.)</li>
 <li><b>Releasing and posting:</b> who releases and posts, and are there value limits or approvals?</li>
 <li><b>Goods booked in on Access before go-live</b> but invoiced after (no receipt in Sage X3): how will you post them -
 against the received-not-invoiced accrual?</li>

@@ -639,9 +639,12 @@ def _x3(env):
         rc_by_part.setdefault((x["po"], x["part"].upper()), []).append(x)
     # the supplier's invoice number as Sage X3 holds it (supplierSourceDocument) - purchase invoices and the ledger's
     # supplier invoices - for "already in Sage X3"
-    xinv = {}
+    xinv, itype_use = {}, {}
     for n in ("purchase_invoices", "supplier_invoices"):
         for r in rows_of(files[n]):
+            tc = str(g(r, "invoiceType.code") or "").strip()
+            if tc:                                   # 9 Dec: which invoice type Sage X3's own invoices use
+                itype_use[tc] = itype_use.get(tc, 0) + 1
             sup_, doc = str(g(r, "billBySupplier._id") or "").strip(), _norm(g(r, "supplierSourceDocument"))
             if sup_ and doc:
                 xinv.setdefault((sup_, doc), {})[str(g(r, "id")).strip()] = dict(
@@ -651,7 +654,7 @@ def _x3(env):
                    category=str(g(r, "purchaseInvoiceCategory") or g(r, "invoiceCategory") or ""))
               for r in rows_of(files["purchase_invoice_types"]) if str(g(r, "code") or "").strip()]
     out = dict(key=key, env=env, po=po, by_norm=by_norm, sup=sup, by_vat=by_vat, by_name=by_name, prod=prod,
-               legacy=legacy, itypes=itypes, days={n: (f.parent.name if f else "") for n, f in files.items()},
+               legacy=legacy, itypes=itypes, itype_use=itype_use, days={n: (f.parent.name if f else "") for n, f in files.items()},
                register=bool(reg), register_file=str(reg or ""),
                receipts_read=bool(files["po_receipt_lines"]), receipt_lines=n_rc, receipts=len(hdr),
                rc_by_pid=rc_by_pid, rc_by_part=rc_by_part,
@@ -1109,11 +1112,28 @@ def _created():
     return _jload(work_dir() / "created.json", {})
 
 
-def invoice_type(env):
-    return ((_settings().get("invoice_type") or {}).get(env) or {}).get("code", "")
+def default_type(X):
+    """9 Dec (James: "why can't we work this out"): the invoice type, worked out from Sage X3 itself - of its purchase
+    invoice types that aren't a credit note, the one its own invoices (purchase and supplier, the go-live open items too)
+    use most; else the only one there is. (code, why) - or ("", "") when Sage X3 doesn't make it clear."""
+    ts = [t for t in X.get("itypes") or [] if "credit" not in (t.get("category") or "").lower()]
+    use = X.get("itype_use") or {}
+    ts.sort(key=lambda t: -use.get(t["code"], 0))
+    if ts and use.get(ts[0]["code"]):
+        n = use[ts[0]["code"]]
+        return ts[0]["code"], f"the type Sage X3's own invoices use ({n:,} of them)"
+    if len(ts) == 1:
+        return ts[0]["code"], "the only purchase invoice type in Sage X3"
+    return "", ""
 
 
-def x3_payload(d, m, env):
+def invoice_type(env, X=None):
+    """The type the portal creates invoices with: the one saved on the screen, else the one worked out from Sage X3."""
+    saved = ((_settings().get("invoice_type") or {}).get(env) or {}).get("code", "")
+    return saved or default_type(X if X is not None else _x3(env))[0]
+
+
+def x3_payload(d, m, env, X=None):
     """The create data, in Sage X3's own field names (x3_load.py create-fields, 9 Dec): the header from the invoice and
     the PO's supplier; each line against its receipt line (and PO line), the quantity invoiced and its net price.
     Nothing else is sent - Sage X3 fills the rest (status: not posted; prices, taxes and accounts from the receipt)."""
@@ -1127,7 +1147,7 @@ def x3_payload(d, m, env):
         if x.get("po_line_id"):
             ln["purchaseOrderLine"] = x["po_line_id"]
         lines.append(ln)
-    head = {"invoiceType": invoice_type(env), "site": SITE, "billBySupplier": v.get("supplier", ""),
+    head = {"invoiceType": invoice_type(env, X), "site": SITE, "billBySupplier": v.get("supplier", ""),
             "supplierSourceDocument": v.get("supplier_document", ""), "sourceDocumentDate": v.get("document_date", ""),
             "currency": (v.get("currency") or "").upper(), "purchaseInvoiceLines": lines}
     for k, f in (("totalAmountExcludingTax", "net"), ("totalAmountIncludingTax", "gross")):
@@ -1190,9 +1210,10 @@ def post_create(body=b"", env="mig", **_):
         same = lambda s: re.sub(r"\s", "", str(s or "")).upper()
         if not data.get("invoice_number") or same(d.get("confirm")) != same(data.get("invoice_number")):
             raise ReadError(f"Type the invoice number ({data.get('invoice_number')}) to confirm.")
-        if not invoice_type(env):
-            raise ReadError(f"Choose the Sage X3 invoice type for {ENVS[env]} first (Ready panel).")
-        payload = x3_payload(data, m, env)
+        if not invoice_type(env, X):
+            raise ReadError(f"Sage X3 doesn't make clear which invoice type to use for {ENVS[env]} - choose it in the "
+                            "Ready panel.")
+        payload = x3_payload(data, m, env, X)
         at = dt.datetime.now().isoformat(timespec="seconds")
         try:
             ok, out = _send(env, payload)
@@ -1220,8 +1241,11 @@ def _create_info(env):
     except Exception:                                  # noqa: BLE001 - the writer isn't there: not set up
         write = False
     t = (_settings().get("invoice_type") or {}).get(env) or {}
-    return dict(allowed=env in CREATE_ENVS, envs=sorted(CREATE_ENVS), write=write, type=t.get("code", ""),
-                type_by=t.get("by", ""), type_at=t.get("at", ""), created=sum(1 for k in _created() if k.startswith(env + ":")))
+    auto, why = default_type(_x3(env))
+    return dict(allowed=env in CREATE_ENVS, envs=sorted(CREATE_ENVS), write=write, type=t.get("code") or auto,
+                type_how=f"saved by {t.get('by')} {str(t.get('at', '')).replace('T', ' ')}" if t.get("code") else
+                (f"worked out from Sage X3: {why}" if auto else ""), auto=auto,
+                created=sum(1 for k in _created() if k.startswith(env + ":")))
 
 
 _PULL = {}                       # env -> the background read of receipts and invoices: running / last result

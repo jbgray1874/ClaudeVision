@@ -257,11 +257,12 @@ json.dump([rl("PTH-R001", 1000, "POH-T001", 1000, "BOX06", 6, 0, 5.0),     # del
            rl("PTH-R003", 1000, "POH-T001", 2000, "PNL02", 2, 0, 12.5),    # no delivery note entered by Goods In
            rl("PTH-R004", 1000, "POH-T004", 1000, "SHLF9", 10, 0, 9.0)],
           open(day / "po_receipt_lines.json", "w"))
-json.dump([{"id": "PI-0001", "billBySupplier._id": "S1", "supplierSourceDocument": "OLD-77", "status": "Posted"}],
-          open(day / "purchase_invoices.json", "w"))
-json.dump([], open(day / "supplier_invoices.json", "w"))
+json.dump([{"id": "PI-0001", "billBySupplier._id": "S1", "supplierSourceDocument": "OLD-77", "status": "Posted",
+            "invoiceType.code": "PINV"}], open(day / "purchase_invoices.json", "w"))
+json.dump([{"id": f"SI-{i}", "billBySupplier._id": "S2", "supplierSourceDocument": f"OPEN-{i}", "invoiceType.code": "PINV"}
+           for i in range(3)], open(day / "supplier_invoices.json", "w"))
 info = M.get_info("mig")
-ok(info["receipts_read"] and info["receipt_lines"] == 4 and info["x3_invoices"] == 1 and info["pull"]["state"] == "off",
+ok(info["receipts_read"] and info["receipt_lines"] == 4 and info["x3_invoices"] == 4 and info["pull"]["state"] == "off",
    "the Ready panel counts Sage X3's receipts and invoices (and starts no read in a test)")
 d = look(read(inv("R01", lines=(("BOX06", 6, 5.00),), dn=["DN-23709"])))
 al = d["match"]["lines"][0]["receipts"]
@@ -300,6 +301,12 @@ ok(d["row"]["status"] == "check" and "awaiting invoice" in reasons(d), "test mod
 M.post_setting(json.dumps({"test_qty_ordered": False, "by": "Tester"}).encode(), env="mig")
 
 print("== step 6: the portal creates the Sage X3 purchase invoice (not posted) - a stand-in for Sage X3, nothing sent")
+_r01 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R01"][0]["id"]
+try:
+    M.post_create(json.dumps({"id": _r01, "by": "Tester", "confirm": "R01"}).encode(), env="mig")
+    ok(False, "with no invoice types read from Sage X3 yet, nothing can be created")
+except M.ReadError as e:
+    ok("invoice type" in str(e), "with no invoice types read from Sage X3 yet, nothing can be created")
 json.dump([{"code": "PINV", "localizedDescription": "Purchase invoice", "purchaseInvoiceCategory": "invoice"},
            {"code": "PCRN", "localizedDescription": "Credit note", "purchaseInvoiceCategory": "creditNote"}],
           open(day / "purchase_invoice_types.json", "w"))
@@ -329,7 +336,9 @@ def refused(body, env="mig"):
 
 ok("switched on" in refused({"id": r01, "by": "Tester", "confirm": "R01"}, env="uat"), "creating in We are SDI is refused")
 ok("who you are" in refused({"id": r01, "confirm": "R01"}), "creating without a name is refused")
-ok("invoice type" in refused({"id": r01, "by": "Tester", "confirm": "R01"}), "creating before the invoice type is chosen is refused")
+c = M.get_info("mig")["create"]
+ok(c["type"] == "PINV" and "Sage X3's own invoices use (4 of them)" in c["type_how"],
+   f"the invoice type is worked out from Sage X3: the one its own invoices use, not the credit note type ({c['type_how']})")
 try:
     M.post_setting(json.dumps({"invoice_type": "ZZZ", "by": "Tester"}).encode(), env="mig")
     ok(False, "an invoice type that isn't Sage X3's is refused")
