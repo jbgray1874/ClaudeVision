@@ -10239,3 +10239,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - `article_ean_sheet.py` now takes `--load <ZSDIITM_products_MAPPED.txt>` (Sage X3 code, in the load Y/N), shows
     Access's EAN / barcode fields beside the parsed EAN (flagging a difference), and reads "-4939808914" as the article
     number. Workbook `Product_names_article_EAN.xlsx` - business data, sent to James, not in git.
+- **Decided (James): Sue isn't asked to check the list.** We do what she asked - article number and EAN in their own
+  fields, names over 30 over descriptions 1 and 2, no STANDARD LINE - nothing more: no wider description clean-up, and
+  the UPC numbers stay in the description, where they already print. The workbook is our working list for the go-live
+  product rule (built once Acuity confirms the EAN field and the customer reference import).
