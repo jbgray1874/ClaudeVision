@@ -58,6 +58,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
 .chk{display:flex;gap:8px;padding:3px 0}.chk i{font-style:normal;width:18px;flex:none}
 .prog{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0}.prog div{height:100%;background:var(--y);width:0}
 .help li{margin:3px 0}
+.testban{background:var(--ab);color:var(--a);border:2px solid var(--a);border-radius:10px;padding:9px 12px;margin:0 0 10px;font-weight:600}
 .p-w-query{background:var(--ab);color:var(--a)}.p-w-done{background:var(--gb);color:var(--g)}
 .wbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px;background:var(--soft)}
 .wtiles{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.wtiles .tile{min-width:96px;padding:5px 12px}.wtiles .tile b{font-size:17px}
@@ -100,6 +101,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
   </section>
 
   <section class="card" id="results"><h2>2 · Matched against Sage X3 · <span id="envl"></span></h2>
+    <div id="testban"></div>
     <div class="tiles" id="tiles"></div>
     <div class="wtiles" id="wtiles"></div>
     <div class="tools"><input id="q" placeholder="Search supplier, invoice, PO, reason, note…" style="min-width:280px" aria-label="Search"><button id="csv">⬇ Excel (CSV)</button>
@@ -149,7 +151,22 @@ function status(i){
    +(i.folder_ok?it(true,'PL Invoices folder',esc(i.folder)):i.copy_pdfs?`<div class="si amber"><b>~ PL Invoices: the copy on the server</b><span class="muted">${i.copy_pdfs.toLocaleString('en-GB')} PDFs, newest ${esc(i.copy_newest)}. The server can't open ${esc(i.folder)} itself (${esc(i.folder_why||'no access')}) - IT can give it read access.</span></div>`
       :it(false,'PL Invoices folder',`The server can't open ${esc(i.folder)} (${esc(i.folder_why||'no access')}) and there's no copy on it yet. Upload PDFs below, or copy the folder to the server (see the user guide), or ask IT to give the server read access.`))
    +it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers${d.suppliers?'':' - suppliers not pulled yet'}`:'Not pulled yet - Regenerate on Live Orders.')
+   +qtile(i.test||{})
    +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs · price tolerance ${i.price_tol} per unit`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
+
+// 9 Dec (James: "yes, build the test switch"): before go-live goods are booked in on Access and the migrated PO lines show
+// 0 received in Sage X3, so nothing could go green. The test switch compares with the PO line's quantity instead - per
+// environment, shown loudly, logged with who and when, and it stops working by itself at go-live.
+let TEST={};
+const ukday=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
+function qtile(t){TEST=t;testban();
+  if(t.on)return `<div class="si amber"><b class="wa">~ Quantity check: TEST MODE</b><span class="muted">Invoiced quantities are compared with the PO line, NOT with what has been received. Switched on by ${esc(t.by)} ${esc(String(t.at).replace('T',' '))}; stops by itself on ${ukday(t.until)} (go-live).</span><div><button id="testoff" style="margin-top:6px">Switch test mode off</button></div></div>`;
+  return `<div class="si"><b class="ok">✓ Quantity check: against what's been received</b><span class="muted">The real check.${t.expired?' The test switch stopped working at go-live.':` Before go-live, receipts are still booked in Access, so nothing can match yet - <a href="#" id="teston">switch test mode on</a> for ${esc(ENVS[ENV])} to compare with the PO line's quantity instead (until ${ukday(t.until)}).`}</span></div>`}
+function testban(){$('#testban').innerHTML=TEST.on?`<div class="testban">⚠ TEST MODE for ${esc(ENVS[ENV])}: "Matched" here means the PO line's quantity covers the invoice - goods received are NOT checked. For testing before go-live only; it stops by itself on ${ukday(TEST.until)}.</div>`:''}
+function setTest(on){const by=who();if(!by)return;
+  if(on&&!confirm(`Switch TEST MODE on for ${ENVS[ENV]}?\n\nInvoiced quantities will be compared with the PO line's quantity instead of what's been received, for everyone using this screen on ${ENVS[ENV]}, until you switch it off or go-live (${ukday(TEST.until)}).`))return;
+  post('setting',JSON.stringify({test_qty_ordered:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
+$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false)});
 
 // ---------------------------------------------------------------- the PL Invoices folder
 function folder(path){FPATH=path||'';get('folder?path='+encodeURIComponent(FPATH)).then(f=>{
@@ -196,7 +213,7 @@ function rows(){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c
   const q=$('#q').value.trim().toLowerCase(),v=ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(WF==='*'||wk(r)===WF)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
   SHOWN=v;[...SEL].forEach(id=>{if(!ROWS.some(r=>r.id===id))SEL.delete(id)});
   $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked`:'';$$('#bulk button').forEach(b=>b.disabled=!SEL.size);
-  $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><input type="checkbox" data-sel="${r.id}" ${SEL.has(r.id)?'checked':''} aria-label="Tick this invoice"></td><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
+  $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><input type="checkbox" data-sel="${r.id}" ${SEL.has(r.id)?'checked':''} aria-label="Tick this invoice"></td><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}${r.test&&r.status==='matched'?' · TEST':''}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
     <td>${esc(r.invoice_number)}</td><td>${ukd(r.invoice_date)}</td><td>${esc(r.supplier_name)}</td><td>${esc(r.x3_supplier)}</td><td>${esc((r.po_numbers||[]).join(', '))}</td><td>${esc((r.pos||[]).join(', '))}</td>
     <td class="n">${money(r.net)}</td><td class="n">${money(r.vat)}</td><td class="n">${money(r.gross)}</td><td>${esc(r.currency)}</td>
     <td>${r.reasons.length?esc(r.reasons[0])+(r.reasons.length>1?` <span class="muted">+${r.reasons.length-1} more</span>`:''):'<span class="ok">✓ all checks passed</span>'}</td>
@@ -231,7 +248,7 @@ function detail(id){CUR=id;rows();const gen=GEN,env=ENV;$('#detail').classList.r
     .catch(e=>{$('#pdf').srcdoc=`<p style="font:14px Segoe UI,Arial;padding:16px">${esc(e.message)}</p>`});
   $('#detail').scrollIntoView({behavior:'smooth'})}
 function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
-  $('#dtitle').innerHTML=`<span class="pill p-${r.status}">${ST[r.status]}</span> ${esc(d.supplier_name||r.name)} · ${esc(d.invoice_number||'')}`;
+  $('#dtitle').innerHTML=`<span class="pill p-${r.status}">${ST[r.status]}${r.test&&r.status==='matched'?' · TEST':''}</span> ${esc(d.supplier_name||r.name)} · ${esc(d.invoice_number||'')}`;
   $('#dmeta').textContent=`${r.rel||r.name} · read ${String(r.read_at||'').replace('T',' ')}${c.model?` by ${c.model} in ${c.seconds}s`:''}`;
   const ic=ok=>ok===true?'<i class="ok">✓</i>':ok===false?'<i class="bad">✗</i>':'<i class="muted">•</i>';
   const kv=[['Supplier (printed)',d.supplier_name],['VAT number',d.supplier_vat_number],['Sage X3 supplier',m.supplier?`${m.supplier.code} ${m.supplier.name} (from ${m.supplier.how})`:''],['Document',(d.document_type||'').replace('_',' ')],
@@ -241,7 +258,8 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
   h+=`<div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${String(v??'').startsWith('<')?v:esc(v)}</div>`).join('')}</div>`;
   if(m.notes&&m.notes.length)h+=`<div class="msg info" style="margin-top:10px">${m.notes.map(esc).join('<br>')}</div>`;
   if((m.reasons||[]).length)h+=`<div class="msg ${m.status==='check'?'warn':'err'}" style="margin-top:10px"><b>Why it needs a look:</b><br>${m.reasons.map(esc).join('<br>')}</div>`;
-  else if(m.status==='matched')h+=`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched:</b> every line found on the PO at the PO's price, no more than received, and the totals add up.</div>`;
+  else if(m.status==='matched')h+=m.test?`<div class="testban" style="margin-top:10px">✓ Matched in TEST MODE: every line found on the PO at the PO's price, no more than the PO line's quantity, and the totals add up. Goods received were NOT checked.</div>`
+    :`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched:</b> every line found on the PO at the PO's price, no more than received, and the totals add up.</div>`;
   h+=`<h3>Checks</h3>`+(m.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('');
   h+=`<h3>Lines - the invoice against Sage X3</h3><div class="tbl" style="max-height:none"><table><thead><tr><th>Invoice line</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Net</th><th>Sage X3 PO line</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">PO price</th><th>Checks</th></tr></thead><tbody>`
    +(m.lines||[]).map(L=>{const a=L.inv||{},b=L.po;return `<tr><td>${esc([a.our_part_code,a.supplier_code].filter(Boolean).join(' / '))}${a.our_part_code||a.supplier_code?'<br>':''}<span class="muted">${esc(a.description)}</span></td>

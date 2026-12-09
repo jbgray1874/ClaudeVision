@@ -54,7 +54,7 @@ REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_num
 ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
 GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide")   # what the portal's route may ask for (no restart)
 GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
-POSTS = ("upload", "read", "mark")
+POSTS = ("upload", "read", "mark", "setting")
 _lock = threading.Lock()
 # 9 Dec (James: "build both, keep the reader off until I say"): the background reader is a command (`auto`) that a
 # scheduled task runs every 15 minutes - a short-lived process that reads PDFs and nothing else, so nothing stays in the
@@ -66,6 +66,12 @@ AUTO_TRIES = 2                                                  # a PDF Claude c
 ENV_FILE = Path(os.environ.get("PINV_ENV_FILE") or r"C:\ClaudeVision\sdi-intelligence-backend\.env")
 PRICES = {"claude-opus-5-5": (4.0, 20.0)}                       # list price per million tokens, in / out (for the cost line)
 STATES = {"": "To do", "query": "Query", "done": "Done"}        # Farhana's work status on each invoice
+# 9 Dec (James: "yes, build the test switch"): before go-live, goods are still booked in on Access, and the migrated PO
+# lines carry only what was left to receive, with 0 received in Sage X3 - so a PO the screen finds can never pass the
+# "invoiced <= received" check and nothing goes green. The TEST SWITCH (per environment, set on the screen, logged with who
+# and when) compares the invoiced quantity with the PO line's quantity instead. It stops working by itself on TEST_UNTIL
+# (go-live), whatever was left switched on, so a test result can never be taken for a real match afterwards.
+TEST_UNTIL = os.environ.get("PINV_TEST_UNTIL") or "2027-01-04"
 
 
 def work_dir():
@@ -379,7 +385,48 @@ def post_read(body=b"", env="uat", force="", **_):
         raise ReadError("Say which PDF to read.")
     pdf, name, source, rel = _pdf_of(src)
     rec, _now = _read_rec(pdf, name, source, rel, str(force) == "1")
-    return _row(rec, match(rec, _x3(_env(env)), _dups()), env, _marks())
+    return _row(rec, match(rec, _xb(env), _dups()), env, _marks())
+
+
+# ---------------------------------------------------------------- 2a. the pre-go-live test switch
+def _settings():
+    return _jload(work_dir() / "settings.json", {})
+
+
+def qty_basis(env):
+    """'received' - the real check - or 'ordered' while the test switch is on for env and before TEST_UNTIL."""
+    on = (_settings().get("test_qty_ordered") or {}).get(env) or {}
+    return "ordered" if on.get("on") and dt.date.today().isoformat() < TEST_UNTIL else "received"
+
+
+def _test_info(env):
+    on = (_settings().get("test_qty_ordered") or {}).get(env) or {}
+    return dict(on=qty_basis(env) == "ordered", set=bool(on.get("on")), by=on.get("by", ""), at=on.get("at", ""),
+                until=TEST_UNTIL, expired=dt.date.today().isoformat() >= TEST_UNTIL)
+
+
+def post_setting(body=b"", env="uat", **_):
+    """Switch the test mode on or off for one environment (who and when kept, and logged)."""
+    try:
+        d = json.loads(body or b"{}")
+    except ValueError:
+        raise ReadError("Say what to change.")
+    env = _env(env)
+    by = " ".join(str(d.get("by") or "").split())[:60]
+    if not by:
+        raise ReadError("Say who you are - your name is asked once on each PC.")
+    on = bool(d.get("test_qty_ordered"))
+    if on and dt.date.today().isoformat() >= TEST_UNTIL:
+        raise ReadError(f"The test switch stopped working on {TEST_UNTIL} (go-live): quantities are checked against "
+                        "what Sage X3 says has been received.")
+    at = dt.datetime.now().isoformat(timespec="seconds")
+    with _lock:
+        st = _settings()
+        st.setdefault("test_qty_ordered", {})[env] = dict(on=on, by=by, at=at)
+        _jsave(work_dir() / "settings.json", st)
+        with open(work_dir() / "settings_log.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(dict(at=at, by=by, env=env, test_qty_ordered=on)) + "\n")
+    return dict(ok=True, test=_test_info(env))
 
 
 # ---------------------------------------------------------------- 2b. the work status: what Finance has done with each invoice
@@ -455,6 +502,13 @@ NAME_DROP = {"LTD", "LIMITED", "PLC", "LLP", "INC", "CO", "COMPANY", "UK", "GROU
 
 def _name(s):
     return " ".join(w for w in re.findall(r"[A-Z0-9]+", str(s or "").upper().replace("&", " AND ")) if w not in NAME_DROP)
+
+
+def _xb(env):
+    """The environment's Sage X3 data with the quantity basis (the test switch) for this look - a shallow copy, so the
+    cached index is shared and the switch takes effect at once."""
+    env = _env(env)
+    return dict(_x3(env), basis=qty_basis(env))
 
 
 def _x3(env):
@@ -579,6 +633,8 @@ def match(rec, X, dups=None):
     """Matched / check / no_po / not_read, with every check and its reason."""
     d = rec.get("data") or {}
     res = dict(status="", reasons=[], checks=[], lines=[], pos=[], supplier=None, notes=[])
+    basis = X.get("basis", "received")
+    res["test"] = basis == "ordered"
     if rec.get("error") or not d:
         res.update(status="not_read", reasons=[rec.get("error") or "Not read."])
         return res
@@ -657,7 +713,7 @@ def match(rec, X, dups=None):
             bw = _words(b["desc"]) | _words(X["prod"].get(b["part"].upper(), ""))
             if aw and bw:
                 s += 2 * len(aw & bw) / max(1, min(len(aw), len(bw)))
-            if a["q"] is not None and a["q"] <= b["received"] + 1e-9:
+            if a["q"] is not None and a["q"] <= b[basis] + 1e-9:
                 s += 1
             if str(a["ln"].get("line_ref") or "").strip() and str(a["ln"].get("line_ref")).strip() == b["line"]:
                 s += 1
@@ -703,6 +759,13 @@ def match(rec, X, dups=None):
         if a["q"] is None:
             out.append(dict(ok=False, what="Quantity", detail="no quantity on the invoice"))
             res["reasons"].append(f"{tag}: no quantity on the invoice")
+        elif basis == "ordered":            # the pre-go-live test switch: the PO line's quantity, not receipts
+            if a["q"] <= b["ordered"] + 1e-9:
+                out.append(dict(ok=True, what="Ordered (TEST)", detail=f"{a['q']:g} invoiced, {b['ordered']:g} on the PO "
+                                                                      f"line - receipts not checked ({b['received']:g} received)"))
+            else:
+                out.append(dict(ok=False, what="Ordered (TEST)", detail=f"{a['q']:g} invoiced, only {b['ordered']:g} on the PO line"))
+                res["reasons"].append(f"{tag}: {a['q']:g} invoiced, only {b['ordered']:g} on the PO line (test mode)")
         elif a["q"] <= b["received"] + 1e-9:
             out.append(dict(ok=True, what="Received", detail=f"{a['q']:g} invoiced, {b['received']:g} received"))
         else:
@@ -766,11 +829,11 @@ def _row(rec, m, env, marks=None):
                 po_numbers=d.get("po_numbers") or [], pos=m["pos"], currency=d.get("currency", ""),
                 net=d.get("net_total", ""), vat=d.get("vat_total", ""), gross=d.get("gross_total", ""),
                 kind=d.get("document_type", ""), lines=len(d.get("lines") or []),
-                work=_work(marks, rec.get("id")))
+                work=_work(marks, rec.get("id")), test=bool(m.get("test")))
 
 
 def get_list(env="uat", **_):
-    X = _x3(_env(env))
+    X = _xb(env)
     dups, rows, marks = _dups(), [], _marks()
     for f in sorted((work_dir() / "reads").glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True):
         try:
@@ -780,7 +843,8 @@ def get_list(env="uat", **_):
         rows.append(_row(rec, match(rec, X, dups), env, marks))
     n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "check", "no_po", "not_read")}
     w = {k: sum(1 for r in rows if r["work"]["state"] == k) for k in STATES}
-    return dict(env=env, label=ENVS[env], rows=rows, counts=n, work=w, days=X["days"], register=X["register"])
+    return dict(env=env, label=ENVS[env], rows=rows, counts=n, work=w, days=X["days"], register=X["register"],
+                test=X["basis"] == "ordered")
 
 
 def get_detail(id="", env="uat", **_):
@@ -788,7 +852,7 @@ def get_detail(id="", env="uat", **_):
     rec = _load_read(sha)
     if not rec:
         raise ReadError("Not read yet.")
-    m = match(rec, _x3(_env(env)), _dups())
+    m = match(rec, _xb(env), _dups())
     return dict(env=env, row=_row(rec, m, env, _marks()), data=rec.get("data"), match=m, claude=rec.get("claude"),
                 error=rec.get("error", ""))
 
@@ -815,12 +879,14 @@ def get_csv(env="uat", **_):
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["Status", "Supplier (invoice)", "Sage X3 supplier", "Invoice", "Date", "PO numbers (invoice)",
-                "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "Work status", "Note", "By", "When", "File", "Read"])
+                "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "Work status", "Note", "By", "When", "Quantity checked against", "File", "Read"])
     for r in rows:
         w.writerow([r["status"], r["supplier_name"], r["x3_supplier"], r["invoice_number"], r["invoice_date"],
                     " ".join(r["po_numbers"]), " ".join(r["pos"]), r["currency"], r["net"], r["vat"], r["gross"],
                     " | ".join(r["reasons"]), STATES.get(r["work"]["state"], ""), r["work"]["note"], r["work"]["by"],
-                    str(r["work"]["at"]).replace("T", " "), r["rel"] or r["name"], r["read_at"]])
+                    str(r["work"]["at"]).replace("T", " "),
+                    "PO line quantity (TEST - receipts not checked)" if r["test"] else "quantity received",
+                    r["rel"] or r["name"], r["read_at"]])
     return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
 
 
@@ -851,7 +917,7 @@ def get_info(env="uat", **_):
                 claude_why="" if pkg else "the anthropic package isn't installed",
                 days=X["days"], po_lines=sum(len(v) for v in X["po"].values()), pos=len(X["po"]),
                 suppliers=len(X["sup"]), register=X["register"], legacy_pos=len(X["legacy"]),
-                price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info())
+                price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info(), test=_test_info(_env(env)))
 
 
 def get_guide(**_):

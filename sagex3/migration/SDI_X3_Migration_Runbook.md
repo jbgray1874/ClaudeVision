@@ -9861,4 +9861,29 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **What the load brings:** every open PO line at the cut-off, at **ordered − received − rejected** (2 Dec extract: 917 lines, 849 loaded). A line already fully received isn't loaded; a part-received line loads only what is left, so Sage X3 shows **received = 0** on it. The screen's quantity check is "invoiced ≤ received" (`x3_invoice_match.py`, the Received check).
   - **After go-live, it should match a lot:** goods booked in on Sage X3 against an open PO (migrated or new) have their receipt, so an invoice for them finds its PO, price and received quantity. The register turns an Access PO number into the Sage X3 one.
   - **Limit 1 - received before go-live, invoiced after (GRNI, case 3 under "Part-delivered / part-invoiced"):** there is no PO line or receipt in Sage X3 (nothing for a fully received line; only the remainder for a part-received one), so these invoices show **No PO** or "only 0 received". The plan is to post them against Finance's accrual. They may be most of the first weeks' invoices; the size isn't known - `sql/access_part_invoiced_check.sql` (read-only, case 3) hasn't been run.
-  - **Limit 2 - testing now:** SDI Mig and We are SDI hold the migrated open POs with received = 0, and goods are still booked in Access, so a PO that is FOUND still fails the quantity check ("only 0 received") and shows **Check**, never **Matched**. The PO, supplier, price and line checks still work and show. Proposed: a clearly labelled pre-go-live test switch that compares with the quantity ordered instead (James to say yes).
+  - **Limit 2 - testing now:** SDI Mig and We are SDI hold the migrated open POs with received = 0, and goods are still booked in Access, so a PO that is FOUND still fails the quantity check ("only 0 received") and shows **Check**, never **Matched**. The PO, supplier, price and line checks still work and show. Proposed: a clearly labelled pre-go-live test switch that compares with the quantity ordered instead (James to say yes). **Built 11:35 (below).**
+- **11:35 – The test switch, and the libraries in the architecture document (James: "yes, build the test switch..those details above .
+  That table and the explanation is the level of detail that needs to also be in the architecture document").**
+  - **Test switch:** per environment, switched on and off in the Ready panel's new **Quantity check** tile (a name asked once on each PC;
+    a confirm box when switching on). While on, the invoiced quantity is compared with the PO line's quantity (`ordered`) instead of
+    what's been received; the check is labelled "Ordered (TEST)" with the quantity received beside it; an amber banner sits over the
+    results; a match shows as **Matched · TEST** (list and invoice); the Excel download has a "Quantity checked against" column. Kept in
+    `settings.json` in the work folder, every change in `settings_log.jsonl`. **It stops working by itself on `PINV_TEST_UNTIL`
+    (2027-01-04, go-live)** even if left on, and switching it on after that is refused - so a test result can't be taken for a real
+    match. The other environment is unaffected.
+  - **Tests (made-up data, fake reader):** 14 checks pass - the migrated line (0 received) fails the received check normally; no name
+    refused; on for We are SDI: 39766 Matched · TEST against the PO line; 39801 still Check for price and carriage only; the list and
+    CSV flagged; SDI Mig unaffected; off restores the received check; on go-live day it's ignored though left on; switching on after
+    go-live refused; three changes logged. The earlier 30 reader / work-status checks still pass. In a browser: name prompt and
+    confirm, banner, Matched · TEST, switched off again, no console errors.
+  - **Architecture page:** a new "What it's built with" part in the SDI Purchase Stock Invoice Match section - a table of every library
+    and what it's used for (`anthropic`, the only one to install, used in `claude_read`; `base64`, `hashlib`, `json` / `csv` / `io`,
+    `re`, `os` / `pathlib` / `datetime` / `time` / `threading`, `argparse` from Python's standard library; SDI's `prototype_orders`,
+    `x3_api`, `x3_live`; FastAPI and Starlette; the page in plain HTML and JavaScript), what is **not** used (no OCR, no PDF-reading
+    library, no machine learning, no templates - the server never looks inside a PDF), the test-only tools (Playwright, `pdftotext`) and
+    the note that `openpyxl` in `prototype_orders` is never called by this screen. The test switch is a step of its own, and the files
+    kept list `settings.json` / `settings_log.jsonl`. Long paths in the section now wrap, which fixes a 20-pixel sideways scroll on a
+    phone that came in with the UNC change at 09:38.
+  - **Guide:** six Ready checks (the Quantity check), a "Before go-live, switch TEST MODE on" box with a screenshot in "Testing it",
+    the quantity rule in "What it checks", the settings in "For IT and set-up"; screenshots retaken.
+  - Deploy: PC pull + robocopy (no restart); the architecture page through main-2026 (laptop deploy, no restart).

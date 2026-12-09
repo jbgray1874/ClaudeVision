@@ -4,7 +4,7 @@ Register. Screenshots built in, taken on a test copy with a made-up supplier and
 
 James, 9 Dec: "We also need the user guide button and architecture button as usual."
 
-    python make_purchase_invoice_match_guide.py <folder with p1_ready_pick.png, p2_results.png, p3_detail.png, p4_work.png, p5_ready_auto.png> <out.html>
+    python make_purchase_invoice_match_guide.py <folder with p1_ready_pick.png, p2_results.png, p3_detail.png, p4_work.png, p5_ready_auto.png, p6_test.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -30,13 +30,15 @@ environment shown - the two never mix.</li>
 {fig(D, "p1_ready_pick.png", "The Ready? panel and the PL Invoices folder (a test copy with a made-up supplier).", "The screen's Ready panel and folder list")}
 </section>
 
-<section class="card"><h2><span class="n">2</span>Ready? - five checks</h2><ul>
+<section class="card"><h2><span class="n">2</span>Ready? - six checks</h2><ul>
 <li><b>Claude reads the PDFs</b> - ✓ when the portal's Claude key is set up. If it's ✗, tell James. Once invoices have been read it also says how many, the tokens each took and what they have cost so far.</li>
 <li><b>Auto-read</b> - whether the background reader (section 7) is <b>on</b>, <b>paused</b>, <b>stopped</b> or has hit the day's <b>cap</b>, and when it last ran. It starts as <b>not switched on</b>.</li>
 <li><b>PL Invoices folder</b> - ✓ when the portal can open <b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b> itself.
 <b>~ the copy on the server</b> means it can't (the server isn't allowed into Finance's folder yet) and it's showing a copy
 of the folder kept on the server instead - see <i>For IT and set-up</i> at the end. ✗ means neither: upload PDFs instead.</li>
 <li><b>Sage X3 purchase orders</b> - the PO lines and suppliers it matches against, and the date they were read.</li>
+<li><b>Quantity check</b> - normally <b>against what's been received</b>. Before go-live it can be switched to <b>TEST MODE</b>
+(section 9).</li>
 <li><b>Access PO numbers → Sage X3</b> - Sage X3 gives every migrated PO a new number (POH-...). Suppliers will still quote
 the old Access number (5xxxxxx) for a while, so the screen looks it up in the <b>legacy-number register</b>. Until the
 register is on the server, an invoice quoting an Access PO number shows <b>No PO</b>.</li></ul></section>
@@ -120,10 +122,21 @@ PO's (to the penny for now - Finance to set the tolerance); the quantity must no
 is flagged.</li>
 <li><b>The supplier:</b> the PO's, against the invoice's VAT number (or name). <b>Totals:</b> the lines add up to the net,
 net + VAT = gross, VAT at the rate. <b>Duplicates:</b> the same supplier and invoice number read twice.</li>
+<li><b>Quantity:</b> no more than Sage X3 says has been <b>received</b> - or, in test mode before go-live, no more than
+the PO line's quantity.</li>
 <li><b>Not yet:</b> whether a line has already been invoiced; credit notes are listed for a look, not matched; invoices
 with no PO (services, utilities) aren't matched; nothing is posted to Sage X3.</li></ul></section>
 
-<section class="card"><h2><span class="n">9</span>Testing it</h2><ol>
+<section class="card"><h2><span class="n">9</span>Testing it</h2>
+<div class="where"><b>Before go-live, switch TEST MODE on.</b> Until 4 January, goods are still booked in on Access, and the
+purchase orders moved into Sage X3 carry only what was left to receive, with <b>0 received</b>. So even when the screen finds the
+PO and every price is right, the quantity check fails ("only 0 received") and nothing can show <b>Matched</b>. In the Ready
+panel, <b>switch test mode on</b> for the environment you're testing: the invoiced quantity is then compared with the
+<b>PO line's quantity</b> instead. While it's on there's an amber banner, a match shows as <b>Matched · TEST</b>, and the Excel
+download says which quantity was checked. It applies to everyone using that environment, records who switched it on, and
+<b>stops by itself on 4 January</b> (go-live) even if it's left on. <b>Switch test mode off</b> puts it back.</div>
+{fig(D, "p6_test.png", "Test mode on: the banner, and a match shown as Matched · TEST (a test copy with a made-up supplier).", "The results in test mode")}
+<ol>
 <li>Read 10-20 recent invoices from a mix of suppliers (big and small, UK and overseas, a scan or two).</li>
 <li>For each, open it and compare what was read with the PDF: supplier, invoice number, date, PO, totals and the lines.
 Note anything read wrongly.</li>
@@ -165,8 +178,10 @@ the task is created - James says when. It takes the key from the portal's <code>
 <b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices</b>; delete the file to carry on. Its status, day count and log are in
 the same folder (<code>auto_status.json</code>, <code>auto_state.json</code>, <code>auto.log</code>); the tokens used so far in <code>usage.json</code>; the work
 status in <code>marks.json</code> and <code>marks_log.jsonl</code>.</li>
+<li><b>Test mode</b> is kept in <code>settings.json</code> in the same folder, every change logged in
+<code>settings_log.jsonl</code>; it stops working on <code>PINV_TEST_UNTIL</code> (2027-01-04, go-live).</li>
 <li><b>Settings</b> (portal .env, all optional): <code>PINV_FOLDER</code>, <code>PINV_MODEL</code>,
-<code>PINV_PRICE_TOL</code>, <code>PINV_WORK</code>; for the reader <code>PINV_AUTO_DAYS</code> (14), <code>PINV_AUTO_MAX_RUN</code> (10),
+<code>PINV_PRICE_TOL</code>, <code>PINV_WORK</code>, <code>PINV_TEST_UNTIL</code>; for the reader <code>PINV_AUTO_DAYS</code> (14), <code>PINV_AUTO_MAX_RUN</code> (10),
 <code>PINV_AUTO_MAX_DAY</code> (150). The 🏗 Architecture button shows how it's built.</li></ul></section>
 """
 
