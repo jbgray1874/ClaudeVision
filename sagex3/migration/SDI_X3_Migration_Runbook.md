@@ -9908,3 +9908,23 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **The screens staying current:** nothing installed - `urllib` (read-only GraphQL client: GET / POST only, mutations refused),
     `hmac` / `hashlib` / `base64` (the signed token), `threading` (token lock, workers); Windows Task Scheduler + `x3_sync.ps1`.
   - Rendered and checked: one table per section after two runs, no sideways scroll on a phone, no page errors. main-2026: the page.
+- **12:49 – Architecture sections for Commercial Invoices and the Tracker (James: "yes, add sections for Commercial Invoices and
+  Tracker. need all done"),** from their code (`commercial_invoice_routes.py`, `commercial_invoice.py`, `ci_store.py`,
+  `tracker_routes.py`, `tracker_export.py`, `build_tracker.py`), each with a diagram, the steps and its own built-with table:
+  - **Commercial Invoices:** pick notes one by one or as ranges; Sage X3's pick tickets and lines, deliveries and delivery addresses
+    pulled fresh (read-only, We are SDI) at every Find, products / customers / SO lines / routes from the newest pull; country of origin
+    not in Sage X3 (SCRUM-374); per-customer EORI / shipped by / Incoterms in the private settings file; kept on the server and on
+    `\\sdi-dc01\shareddata$\Shared\Logistics\Commercial Invoices` (Test\ until go-live); the PDF by Microsoft Edge headless from
+    the page's own layout (throwaway profile). Built with: `openpyxl` (Excel and the running list), Edge, `subprocess`, `tempfile` /
+    `shutil`, `html`, `importlib`, `threading`; no PDF library, no Access.
+  - **Tracker:** `build_tracker.py` turns a Jira export into `tracker_items.json` (customer names out by a private list; the build stops
+    without it); edits kept with who and when (`edits.json`, `changes.jsonl`); Excel and web exports (Acuity's without finance-only
+    items); Import in memory with a one-off token (`secrets`); no connection to Jira, Access or Sage X3. Built with: `openpyxl`, `secrets`,
+    `io`, `threading`, `html`.
+  - The diagrams were drawn, looked at and corrected: the Tracker has three columns (no Sage X3 column, so nothing in Sage X3's green),
+    and labels shortened so none touches its step number. The parts table gained Commercial Invoices, Tracker and SDI Purchase Stock
+    Invoice Match rows; the portal pages row names all the screens. Checked: one copy of each section after two runs, no sideways
+    scroll on a phone, no page errors.
+- **12:49 – On the server (James):** the PL Invoices copy is complete - robocopy at 12:45 found 5,951 PDFs (779 MB, 27 folders), all
+  either copied already or older than 90 days. The register build hasn't run yet: the zip wasn't in Downloads, and the build command
+  was pasted twice on one line.

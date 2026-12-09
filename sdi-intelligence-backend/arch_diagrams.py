@@ -277,6 +277,71 @@ PART = ("<tr><td>Prototype Orders builder</td><td>Reads Sage X3's newest pull (r
         "deliveries; red / amber / green with the reasons; the workbook</td><td>SDI-APP01</td></tr>")
 
 
+# ---------------------------------------------------------------- 9 Dec: Commercial Invoices and the Tracker (James: "yes, add
+# sections for Commercial Invoices and Tracker. need all done") - from commercial_invoice_routes.py, commercial_invoice.py,
+# ci_store.py, tracker_routes.py, tracker_export.py and build_tracker.py, read on 9 Dec.
+CI = diagram("ci", "Commercial Invoices, from pick notes to the PDF on K:, step by step",
+    [("Logistics", "the screen (browser)"), ("SDI Intelligence portal", "server SDI-APP01"),
+     ("Files", "server copy · K:\\Logistics share"), ("Sage X3", "We are SDI, read-only")],
+    [("msg", 0, 1, "user", "Pick notes, one by one\nor as ranges (40015360-65)"),
+     ("msg", 1, 3, "read", "Pull the pick tickets and their lines,\ndeliveries and delivery addresses\n(fresh at every Find)"),
+     ("msg", 1, 2, "file", "Read products, customers, SO lines\nand routes from the newest pull;\nthis customer's last EORI, shipped\nby, Incoterms (private settings)"),
+     ("note", 1, "user", "Lay the invoice out as Access does:\nparts, commodity code, weights +\npallets, values, materials (M / J / A)"),
+     ("msg", 1, 0, "user", "The invoice to check and fill in\n(the same layout as the PDF)"),
+     ("msg", 0, 1, "user", "Make it"),
+     ("msg", 1, 2, "file", "Keep it twice: the server's copy (data,\nExcel, page, PDF) and K: (PDF, Excel,\ndata, the running list)"),
+     ("msg", 1, 0, "user", "PDF and Excel; past invoices\nsearched from the server's copy")])
+
+CI_SECTION = ("<!-- commercial-invoices -->\n<h2 id=\"commercial-invoices\">How Commercial Invoices works</h2>\n"
+              '<p class="muted">One commercial invoice for several sales orders or pick notes on one shipment (30 Nov - 2 Dec, REP-27 / SCRUM-366). '
+              "Numbers follow the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + CI + """
+<ol class="flow bw">
+<li><b>Why:</b> Access SupplyChain's commercial invoice takes one pick note at a time. Marc (30 Nov): "one commercial invoice for multiple shipments rather than one commercial invoice / one shipment". This screen takes any number - typed one by one or as ranges - and lays out the same invoice on Sage X3's data.</li>
+<li><b>The lines:</b> Sage X3's pick tickets and their lines (product, quantity, and the sales order line each was picked for), pulled fresh, read-only, at every Find from We are SDI (<code>CI_X3_ENV</code>). Price, currency and the customer's PO come from the sales order lines; the commodity code and weight from the product; the materials (Metal / Joinery / Acrylic) from the route's work centres; the name, EORI and VAT number from the customer; the delivery and invoice addresses and Incoterms from the deliveries and the customer's addresses. Field names were taken from Sage X3's own data, none guessed. <b>Country of origin isn't on the product in Sage X3</b> (SCRUM-374): it shows as missing for Logistics to type.</li>
+<li><b>The invoice:</b> the same rules as Access's (studied once, read-only; the queries are kept in <code>access_reference/</code> as the record): header (invoice number, collection date, customer, pallets, raised by and the signature, gross weight, shipped by, addresses, Incoterms, reason for sale, EORI), lines (customer PO, part and description, SO, commodity and CPC codes, country of origin, quantity, weights, values) and the customs statement. Gross weight = the lines' weight + pallets x the pallet weight.</li>
+<li><b>Remembered per customer:</b> the last EORI, shipped by, Incoterms, reason for sale and statement used, in a private settings file on the server (<code>C:\\ProgramData\\SDI\\commercial_invoice.json</code>, not in git), so the next invoice for that customer starts with them.</li>
+<li><b>Kept twice:</b> the server's copy (the data, Excel, the printable page and the PDF) - the past-invoices search reads this, so it works even if K: is down - and the team's copy on <code>\\\\sdi-dc01\\shareddata$\\Shared\\Logistics\\Commercial Invoices</code> (K:; always reached by the network path, as a service doesn't see mapped drives): PDF, Excel, data and a running list of every invoice. Everything made before go-live goes in <code>Test\\</code>; real invoices by year. If K: can't be reached the invoice is still made, the page says so, and the next one copies across anything missing.</li>
+<li><b>The PDF:</b> made on the server by Microsoft Edge in headless mode from the very layout the page previews (one layout for screen, PDF and print), with its own throwaway profile; only that Edge process is ever stopped. If Edge isn't there, the printable page goes to K: instead and the browser's Print still works.</li>
+<li><b>Never:</b> nothing is written to Sage X3, and Access SupplyChain is neither read nor written.</li>
+</ol>
+<!-- /commercial-invoices -->
+""")
+
+TR = diagram("tr", "The Tracker, from Jira to the page and back, step by step",
+    [("People", "SDI · Acuity · James"), ("SDI Intelligence portal", "server SDI-APP01"),
+     ("Files", "items · edits · changes")],
+    [("note", 2, "file", "build_tracker.py (James): a Jira\nexport -> tracker_items.json,\ncustomer names out; it reaches\nthe server with the repo copy"),
+     ("msg", 0, 1, "user", "Open the Tracker"),
+     ("msg", 1, 2, "file", "Read the items, with what people\nhave typed on top (edits.json)"),
+     ("msg", 0, 1, "user", "Change a status, priority, owner,\nnext action, answer or note; or add\nan item that isn't in Jira yet"),
+     ("msg", 1, 2, "file", "Keep it with who and when; every\nchange also on changes.jsonl"),
+     ("msg", 1, 0, "user", "Export: Excel or a web\npage (Acuity's copy leaves\nout finance-only items)"),
+     ("msg", 0, 1, "user", "Import Acuity's edited\ncopy: each change shown;\ntake in the ones chosen"),
+     ("msg", 1, 0, "user", "Download changes - James brings\nthem back into Jira")])
+
+TR_SECTION = ("<!-- tracker -->\n<h2 id=\"tracker\">How the Tracker works</h2>\n"
+              '<p class="muted">The programme tracker (30 Nov, PM-01 / SCRUM-363): every Jira and reporting item in one list that SDI and Acuity can '
+              "update and export. Numbers follow the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + TR + """
+<ol class="flow bw">
+<li><b>Why:</b> James (30 Nov): "track all these jira / reporting items which are also easily exportable for Marc to track and update and send back to us any changes".</li>
+<li><b>The items:</b> <code>build_tracker.py</code> turns a Jira export (and the Sage questions sheet) into <code>sagex3/tracker/tracker_items.json</code>. Customer names are taken out of titles by a private list of replacements - without that list the build stops, so a title is never written unscrubbed. The file reaches the server with the repo copy; the page never calls Jira.</li>
+<li><b>What people type</b> (status, priority, owner, next action, answer, notes, and new items) is kept on the server in <code>edits.json</code> - the newest per item and field, with who and when (a name asked once on each PC) - and every change is added to <code>changes.jsonl</code>. The list is shown with the edits on top.</li>
+<li><b>Exports:</b> a presentable Excel workbook (Summary, Tracker, Reports, Read me; colours by status, drop-down lists for Status and Priority; its yellow columns are the ones to edit) and a self-contained web page that prints on A4 landscape. Acuity's copy leaves out the finance-only items.</li>
+<li><b>Coming back:</b> Import reads an edited copy (in memory, never saved as a file), lists every change it holds against what the page has, and takes in only the ones ticked - with a one-off token, so only the copy that was reviewed can be taken in. Download changes gives James the list to bring back into Jira.</li>
+<li><b>Never:</b> the Tracker doesn't touch Jira, Access or Sage X3.</li>
+</ol>
+<!-- /tracker -->
+""")
+PART_CI = ("<tr><td>Commercial Invoices</td><td>Reads Sage X3's pick tickets (read-only, fresh at every Find) with the newest pull's "
+           "products, customers, sales order lines and routes; lays out one commercial invoice for several pick notes; keeps it on "
+           "the server and on K:\\Logistics (PDF by Microsoft Edge, Excel, data, running list)</td><td>SDI-APP01</td></tr>")
+PART_TR = ("<tr><td>Tracker</td><td>The programme's Jira and reporting items (built from a Jira export, customer names taken "
+           "out), with what SDI and Acuity type on top; Excel and web exports; an edited copy imported back</td><td>SDI-APP01</td></tr>")
+PART_PI = ("<tr><td>SDI Purchase Stock Invoice Match</td><td>Supplier invoice PDFs read by Claude (Anthropic, through the API) "
+           "and matched by SDI's code to Sage X3's purchase orders and receipts (read-only); Finance's work status; a background "
+           "reader, off until switched on</td><td>SDI-APP01 · Anthropic</td></tr>")
+
+
 # ---------------------------------------------------------------- 9 Dec: "What it's built with", one per screen
 # James (9 Dec): "add it to every screen's architecture section.. not a copy and paste of This one though.. every case
 # will be different". Each table is taken from that screen's own code (its imports, and where and why each is used),
@@ -393,6 +458,36 @@ BUILT = [
 ]
 
 
+BUILT += [
+ ("How Commercial Invoices works", "commercial-invoices", _built(
+  "Commercial Invoices has one installed library, <code>openpyxl</code>, for its Excel files. Its PDFs come from <b>Microsoft Edge</b>, already on the server, so no PDF library is needed.",
+  [("<code>openpyxl</code>", "installed", "the invoice's Excel copy (<code>commercial_invoice.write_xlsx</code>: header, lines, totals, borders) and the running list of every invoice on K: (<code>ci_store.write_list</code>)"),
+   ("Microsoft Edge (<code>msedge.exe</code>)", "Windows, already on the server", "the PDF: Edge in headless mode prints the same HTML layout the page previews; if it isn't there, the printable page goes to K: instead"),
+   ("<code>subprocess</code>", STD, "runs Edge for the PDF, and <code>x3_api.py pull</code> for the pick tickets at every Find, each as its own process"),
+   ("<code>tempfile</code>, <code>shutil</code>", STD, "Edge's throwaway profile (removed afterwards); the invoice's files copied to K:"),
+   ("<code>html</code>", STD, "text made safe in the one layout used for screen, PDF and print (<code>doc_html</code>)"),
+   ("<code>importlib</code>", STD, "the routes load <code>commercial_invoice.py</code> from its folder (<code>CI_HOME</code>), which loads <code>ci_store.py</code> and the Sage X3 pull"),
+   ("<code>threading</code>", f"{STD}, in the routes", "a lock, so two invoices made at once can't clash"),
+   ("<code>json</code>, <code>re</code>, <code>datetime</code>", STD, "pick-note ranges (\"40015360-40015365\"), each invoice's data, the private settings file"),
+   ("<code>commercial_invoice</code>, <code>ci_store</code>, <code>x3_api</code>", OWN, "the invoice; where it's kept and the past-invoices search; the read-only pull (pick tickets and their lines, deliveries and their addresses)"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/commercial-invoice/</code> routes"),
+   ("the page", "plain HTML and JavaScript", "the invoice previewed in the page's own layout; the raised-by name remembered on the PC; the browser's Print as well as the PDF; no outside libraries")],
+  ["<b>Not used:</b> no PDF library and no Access - its queries in <code>access_reference/</code> are the record of how today's invoice is built, not something the screen runs."])),
+ ("How the Tracker works", "tracker", _built(
+  "The Tracker needs one installed library, <code>openpyxl</code>, for its Excel export and import. It makes no outside calls at all - not even to Jira.",
+  [("<code>openpyxl</code>", "installed", "the Excel export (<code>tracker_export.report_xlsx</code>: Summary, Tracker, Reports, Read me; colours by status, drop-down lists (data validation), data bars); an edited copy read back on Import; the changes list as Excel"),
+   ("<code>secrets</code>", STD, "a one-off token, so \"take these changes in\" applies only to the copy just reviewed"),
+   ("<code>io</code>", STD, "the uploaded copy read in memory - never saved as a file"),
+   ("<code>threading</code>", STD, "a lock, so two people's saves can't clash"),
+   ("<code>html</code>, <code>collections</code>, <code>datetime</code>", STD, "the self-contained web page export (prints on A4 landscape); counts by area and status; dates"),
+   ("<code>json</code>, <code>re</code>", STD, "<code>edits.json</code> (newest per item and field) and <code>changes.jsonl</code> (every change)"),
+   ("<code>build_tracker.py</code>", f"{OWN}, run off the server", "the item list from a Jira export and the Sage questions sheet, customer names taken out; Python's standard library only"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/tracker/</code> routes"),
+   ("the page", "plain HTML and JavaScript", "search and filters; your name remembered on the PC; no outside libraries")],
+  ["<b>Not used:</b> no connection to Jira, Access or Sage X3."])),
+]
+
+
 def _put_built(s):
     import re as _re
     for title, key, html in BUILT:
@@ -443,6 +538,18 @@ def main(argv=None):
     if a6 in s:
         s = s[:s.index(a6)] + s[s.index(b6) + len(b6):]
     s = s.replace(anchor, PI_SECTION + anchor, 1)
+    for ma, mb, sec in (("<!-- commercial-invoices -->", "<!-- /commercial-invoices -->\n", CI_SECTION),   # 9 Dec
+                        ("<!-- tracker -->", "<!-- /tracker -->\n", TR_SECTION)):
+        if ma in s:
+            s = s[:s.index(ma)] + s[s.index(mb) + len(mb):]
+        s = s.replace(anchor, sec + anchor, 1)
+    for td, row in (("<td>Commercial Invoices</td>", PART_CI), ("<td>Tracker</td>", PART_TR),
+                    ("<td>SDI Purchase Stock Invoice Match</td>", PART_PI)):
+        if td not in s:
+            s = s.replace("<tr><td>Access-number register</td>", row + "\n<tr><td>Access-number register</td>", 1)
+    s = s.replace("Commercial Invoices, Daily Sales and Regional Revenue Generation screens, user guides, this page",
+                  "Commercial Invoices, Daily Sales, Regional Revenue Generation, SDI Purchase Stock Invoice Match and Tracker "
+                  "screens, user guides, this page", 1)
     if 'id="g-statgroup"' not in s and "</dl>" in s:                     # 8 Dec: glossary
         s = s.replace("</dl>", '<dt id="g-statgroup">Statistical group</dt>\n<dd>Five fields on every Sage X3 product '
                       "for grouping products however SDI likes - a customer's standard lines, a purpose such as ticketing. "
