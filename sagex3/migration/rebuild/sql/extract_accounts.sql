@@ -16,6 +16,9 @@
 --   CUSVAT   every VAT number per customer: account and addresses (fill_customer_vat.py)
 --   NEWC     live customers with NO Sage code: open items, open SO lines, or trade in 24 months
 --   NEWS     the same for suppliers
+--   ACTC / ACTS  9 Dec (Claire: "is the 2 year transaction limit still on your radar?"): every coded customer /
+--            supplier's last ledger entry, last order, open items and open order lines - for the two-year cut-off
+--            (scripts/accounts_two_year_cutoff.py)
 -- NEWC / NEWS should be empty apart from the accounts left out on purpose. Any other row is an
 -- account opened since 27 Oct that needs a Sage code before its orders and items can load.
 --
@@ -150,4 +153,42 @@ WHERE k.code IS NULL AND LTRIM(RTRIM(ISNULL(a.SUCODE, ''))) <> ''
   AND (ISNULL(l.open_items, 0) > 0 OR ISNULL(o.open_lines, 0) > 0 OR a.SU_DATE_INV >= DATEADD(month, -24, GETDATE())
        OR l.last_entry >= DATEADD(month, -24, GETDATE()) OR o.last_order >= DATEADD(month, -24, GETDATE()))
 ORDER BY ISNULL(l.open_items, 0) + ISNULL(o.open_lines, 0) DESC, access;   -- an alias can't be used inside an ORDER BY expression
+
+-- 9 Dec: activity of every account WITH a Sage code - the two-year cut-off for go-live (accounts_two_year_cutoff.py)
+WITH led AS (
+    SELECT LTRIM(RTRIM(ST_COPYCUST)) COLLATE DATABASE_DEFAULT AS code, MAX(ST_DATE) AS last_entry,
+           SUM(CASE WHEN ST_UNALLOCATED <> 0 THEN 1 ELSE 0 END) AS open_items
+    FROM dbo.SL_TRANSACTIONS GROUP BY LTRIM(RTRIM(ST_COPYCUST))
+), ord AS (
+    SELECT LTRIM(RTRIM(COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT AS code, MAX(COR_ORDER_DATE) AS last_order,
+           SUM(CASE WHEN ISNULL(COR_QTY_ORDERED, 0) - ISNULL(COR_QTY_DELIVERED, 0) >= 0.001 THEN 1 ELSE 0 END) AS open_lines
+    FROM dbo.ASC_COR_TBL GROUP BY LTRIM(RTRIM(COR_CUSTOMER_CODE))
+)
+SELECT 'ACTC' AS grid, k.code AS access, CONVERT(varchar(10), l.last_entry, 23) AS last_ledger_entry,
+       CONVERT(varchar(10), o.last_order, 23) AS last_order, ISNULL(l.open_items, 0) AS open_items,
+       ISNULL(o.open_lines, 0) AS open_order_lines, '' AS last_invoice
+FROM #c k
+LEFT JOIN led l ON l.code = k.code
+LEFT JOIN ord o ON o.code = k.code
+ORDER BY k.code;
+
+WITH led AS (
+    SELECT LTRIM(RTRIM(PT_COPYSUPP)) COLLATE DATABASE_DEFAULT AS code, MAX(PT_DATE) AS last_entry,
+           SUM(CASE WHEN PT_UNALLOCATED <> 0 THEN 1 ELSE 0 END) AS open_items
+    FROM dbo.PL_TRANSACTIONS GROUP BY LTRIM(RTRIM(PT_COPYSUPP))
+), ord AS (
+    SELECT LTRIM(RTRIM(POR_SUP_CODE)) COLLATE DATABASE_DEFAULT AS code, MAX(POR_ORDER_DATE) AS last_order,
+           SUM(CASE WHEN ISNULL(POR_QTY_ORDERED, 0) - ISNULL(POR_QTY_DELIVERED, 0) - ISNULL(POR_QTY_REJECTED, 0) >= 0.001
+                    THEN 1 ELSE 0 END) AS open_lines
+    FROM dbo.ASC_POR_TBL GROUP BY LTRIM(RTRIM(POR_SUP_CODE))
+)
+SELECT 'ACTS' AS grid, k.code AS access, CONVERT(varchar(10), l.last_entry, 23) AS last_ledger_entry,
+       CONVERT(varchar(10), o.last_order, 23) AS last_order, ISNULL(l.open_items, 0) AS open_items,
+       ISNULL(o.open_lines, 0) AS open_order_lines, CONVERT(varchar(10), MAX(a.SU_DATE_INV), 23) AS last_invoice
+FROM #s k
+LEFT JOIN led l ON l.code = k.code
+LEFT JOIN ord o ON o.code = k.code
+LEFT JOIN dbo.PL_ACCOUNTS a ON LTRIM(RTRIM(a.SUCODE)) COLLATE DATABASE_DEFAULT = k.code
+GROUP BY k.code, l.last_entry, o.last_order, l.open_items, o.open_lines
+ORDER BY k.code;
 GO

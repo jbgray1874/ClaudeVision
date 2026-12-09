@@ -10371,3 +10371,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     SDI Mig. French suppliers: Finance has VAT numbers only, no SIRETs - asked Acuity to make the company number optional
     for France and Spain (7 carry placeholders today). BAL500: tax rule DOM (Claire) - for the go-live supplier file.
 - **18:36 – Claire's bank check sheet (her 6 Dec ask, "add the old Access account code"):** `Supplier_bank_details_with_Access_codes_7Dec.xlsx` from the 7 Dec extract's supplier bank details: 753 suppliers, Sage code beside the Access code, bank, sort code, account number, the BIDNUM as loaded, and any problem. Confidential - scratchpad only, sent to James. Replies drafted for Ethan (Run 7) and Claire. Still to build for go-live: the account files' two-year cut-off on existing accounts (only open or traded in 24 months), and BAL500 on tax rule DOM.
+- **18:49 – Claire's remaining asks: the two-year cut-off, BAL500, her customer / supplier lists, the TB (James: "yes, do
+  the two-year cut-off and BAL500 now").**
+  - **Two-year cut-off - BUILT:** `extract_accounts.sql` adds ACTC / ACTS (every coded account's last ledger entry, last
+    order, open items, open order lines, suppliers' last invoice). New `scripts/accounts_two_year_cutoff.py` writes the
+    go-live BPC / BPCDL / BPS / BPSC keeping an account only if something is open or it was active in the 24 months before
+    the extract; the rest are listed on `Accounts_two_year_cutoff.xlsx` (an account with no activity row is kept and listed,
+    never dropped on a guess). Tested on made-up accounts.
+  - **BAL500 - BUILT:** the same script applies Finance's corrections by account: BAL500 tax rule DOM (Claire, 6 Dec).
+  - **Her Customer List / Supplier List (yellow columns) - FILLED** by new `scripts/fill_finance_lists.py` from the 7 Dec
+    extract_accounts.txt and supplier bank details: customers 338 Sage codes, 338 tax rules, 312 statement emails (the
+    statement address in Access), 43 notes, 19 query emails found in notes; suppliers 587 Sage codes and tax rules, 551
+    remittance emails, 527 bank details. 176 customers and 413 suppliers on her lists aren't migrated (marked). Access's own
+    VAT code and the account-level notes need `sql/finance_list_extras.sql` (read-only) - then refill. Output confidential
+    (bank details), scratchpad only, sent to James.
+  - **TB:** mapping Access nominals to Sage X3 needs Sage X3's chart of accounts, which the API client doesn't pull yet -
+    find its node with `x3_api.py find-fields`, then pull it.
