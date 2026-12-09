@@ -1114,16 +1114,20 @@ def _created():
 
 def default_type(X):
     """9 Dec (James: "why can't we work this out"): the invoice type, worked out from Sage X3 itself - of its purchase
-    invoice types that aren't a credit note, the one its own invoices (purchase and supplier, the go-live open items too)
-    use most; else the only one there is. (code, why) - or ("", "") when Sage X3 doesn't make it clear."""
-    ts = [t for t in X.get("itypes") or [] if "credit" not in (t.get("category") or "").lower()]
+    invoice types, the standard invoice ones: category exactly "invoice" (not a credit note, return or complementary
+    invoice) and not one of the go-live load's "Migrated AP ..." types (SDI Mig, 9 Dec: INV Invoice beside MINV Migrated AP
+    Open Invoice - which the 2,187 loaded open items use, so "most used" alone picked the wrong one). Of those, the one
+    Sage X3's own invoices use most, else the only one. (code, why) - or ("", "") when Sage X3 doesn't make it clear."""
+    ts = [t for t in X.get("itypes") or [] if (t.get("category") or "").lower() == "invoice"
+          and "migrat" not in (t.get("name") or "").lower()]
     use = X.get("itype_use") or {}
     ts.sort(key=lambda t: -use.get(t["code"], 0))
     if ts and use.get(ts[0]["code"]):
         n = use[ts[0]["code"]]
-        return ts[0]["code"], f"the type Sage X3's own invoices use ({n:,} of them)"
+        return ts[0]["code"], f"the standard invoice type Sage X3's own invoices use ({n:,} of them)"
     if len(ts) == 1:
-        return ts[0]["code"], "the only purchase invoice type in Sage X3"
+        return ts[0]["code"], (f"Sage X3's standard invoice type ({ts[0].get('name') or ts[0]['code']}) - the "
+                               "'Migrated' types are for the go-live load only")
     return "", ""
 
 

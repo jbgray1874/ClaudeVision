@@ -106,7 +106,7 @@ B.append(ul([
     "<b>Creating the invoice - Sage X3's own API</b>, through the same connection the Estimate screen uses to save estimates into "
     "Sage X3. Only on a Matched invoice, only when you press the button and type the invoice number, once only, and never posted. "
     "Sage X3 fills in the rest from the supplier and the receipt (payment terms, due date, tax, accounts). The invoice type is "
-    "worked out from Sage X3 itself (the type its own invoices use).",
+    "worked out from Sage X3 itself: its standard invoice type, INV - Invoice (never the go-live load's \"Migrated\" types).",
     "<b>Safety:</b> it creates nothing on its own; it can't change or delete anything in Sage X3; posting stays with Finance in "
     "Sage X3; every attempt is logged with who, when, what was sent "
     "and Sage X3's answer.",

@@ -10119,3 +10119,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   We are SDI with no setting and no restart (`CREATE_ENVS = {"mig", "uat"}`; `PINV_CREATE_UAT` gone). Each environment still
   needs its own match (an SDI Mig match never counts for We are SDI). Guide, email, architecture and tests (72 ALL PASS)
   updated. The background reader isn't needed for testing (Read ticked).
+- **14:50 – Invoice type fixed: INV, not MINV.** James's check on the server (X3_EXPORT_DIR set) listed SDI Mig's 9 purchase
+  invoice types - CNV Credit Note, CRV Credit Note / Return, ICV Complementary Invoice, INV Invoice, MCRN / MINV / MJCT / MJDT
+  / MPAY Migrated AP ... - and the loaded open items' use: MINV 2,187, MPAY 22, MCRN 3. "Most used" picked MINV (Migrated AP
+  Open Invoice) - wrong for new invoices. `default_type` now takes only category exactly "invoice" and never a "Migrated"
+  type -> **INV - Invoice** on SDI Mig's real list. Test added (a Migrated type used most is never chosen). 72 ALL PASS.

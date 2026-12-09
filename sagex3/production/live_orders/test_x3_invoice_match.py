@@ -259,7 +259,7 @@ json.dump([rl("PTH-R001", 1000, "POH-T001", 1000, "BOX06", 6, 0, 5.0),     # del
           open(day / "po_receipt_lines.json", "w"))
 json.dump([{"id": "PI-0001", "billBySupplier._id": "S1", "supplierSourceDocument": "OLD-77", "status": "Posted",
             "invoiceType.code": "PINV"}], open(day / "purchase_invoices.json", "w"))
-json.dump([{"id": f"SI-{i}", "billBySupplier._id": "S2", "supplierSourceDocument": f"OPEN-{i}", "invoiceType.code": "PINV"}
+json.dump([{"id": f"SI-{i}", "billBySupplier._id": "S2", "supplierSourceDocument": f"OPEN-{i}", "invoiceType.code": "MINV"}
            for i in range(3)], open(day / "supplier_invoices.json", "w"))
 info = M.get_info("mig")
 ok(info["receipts_read"] and info["receipt_lines"] == 4 and info["x3_invoices"] == 4 and info["pull"]["state"] == "off",
@@ -308,7 +308,9 @@ try:
 except M.ReadError as e:
     ok("invoice type" in str(e), "with no invoice types read from Sage X3 yet, nothing can be created")
 json.dump([{"code": "PINV", "localizedDescription": "Purchase invoice", "purchaseInvoiceCategory": "invoice"},
-           {"code": "PCRN", "localizedDescription": "Credit note", "purchaseInvoiceCategory": "creditNote"}],
+           {"code": "PCRN", "localizedDescription": "Credit note", "purchaseInvoiceCategory": "creditMemo"},
+           {"code": "MINV", "localizedDescription": "Migrated AP Open Invoice", "purchaseInvoiceCategory": "invoice"},
+           {"code": "ICV", "localizedDescription": "Complementary Invoice", "purchaseInvoiceCategory": "additionalInvoice"}],
           open(day / "purchase_invoice_types.json", "w"))
 SENT = []
 
@@ -321,7 +323,7 @@ def fake_send(env, data):
 
 M._send = fake_send
 info = M.get_info("mig")
-ok([t["code"] for t in info["itypes"]] == ["PINV", "PCRN"] and info["create"]["allowed"] and M.get_info("uat")["create"]["allowed"],
+ok([t["code"] for t in info["itypes"]] == ["PINV", "PCRN", "MINV", "ICV"] and info["create"]["allowed"] and M.get_info("uat")["create"]["allowed"],
    "Sage X3's invoice types are listed; creating is on in SDI Mig and We are SDI")
 r01 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R01"][0]["id"]
 
@@ -338,8 +340,9 @@ ok("Only a Matched invoice" in refused({"id": r01, "by": "Tester", "confirm": "R
    "in We are SDI it needs a match in We are SDI's own Sage X3 data - SDI Mig's never counts")
 ok("who you are" in refused({"id": r01, "confirm": "R01"}), "creating without a name is refused")
 c = M.get_info("mig")["create"]
-ok(c["type"] == "PINV" and "Sage X3's own invoices use (4 of them)" in c["type_how"],
-   f"the invoice type is worked out from Sage X3: the one its own invoices use, not the credit note type ({c['type_how']})")
+ok(c["type"] == "PINV" and "(1 of them)" in c["type_how"],
+   f"the invoice type is Sage X3's standard invoice type - never the go-live load's 'Migrated' one its 3 open items use, "
+   f"nor a credit note or complementary type ({c['type_how']})")
 try:
     M.post_setting(json.dumps({"invoice_type": "ZZZ", "by": "Tester"}).encode(), env="mig")
     ok(False, "an invoice type that isn't Sage X3's is refused")
