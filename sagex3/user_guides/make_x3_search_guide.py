@@ -155,8 +155,12 @@ required date, Sage X3's ship date, the part and its revision.</li></ol>
 <ul><li>Scroll right, with the bar above or below the list, for the rest: <b>Unit</b>, <b>Price</b>, <b>Currency</b>,
 <b>Open</b>, <b>Line status</b>, <b>Project</b> and <b>Loaded by</b>, who entered the order in Sage X3.</li>
 <li><b>Invoiced</b> comes from the invoices Daily Sales reads. It's blank until they've been read, and a credit note counts
-back.</li></ul>
-{F("s7_sos_right.png", "The same lines scrolled right: invoiced, price, open, line status, project and who loaded each order.", "The rest of the sales order columns")}</section>
+back.</li>
+<li><b>Delivered, not invoiced</b> (the tick box above the list, Selina's question CSQ-36): only the lines where more has been
+delivered than invoiced - what still needs invoicing, part-invoiced lines and lines whose invoice was credited included.
+It shows every such line, open or delivered in full; tick <b>open lines only</b> to go back.</li></ul>
+{F("s7_sos_right.png", "The same lines scrolled right: invoiced, price, open, line status, project and who loaded each order.", "The rest of the sales order columns")}
+{F("s8b_dni.png", "Delivered, not invoiced ticked: three lines - 8 delivered and 6 invoiced, 3 delivered and none invoiced, and 2 delivered whose invoice was credited (made-up test data).", "Delivered, not invoiced")}</section>
 
 <section class="card"><h2><span class="n">7</span>Customer Services: find an order from the customer's reference</h2><ol>
 <li>Type the customer's PO number, or part of it, in <b>Customer ref</b>. Or type our order number in <b>SO</b>.</li>
@@ -167,8 +171,8 @@ back.</li></ul>
 <section class="card"><h2><span class="n">8</span>Useful searches</h2><div class="tw"><table>
 <tr><th style="width:42%">To find…</th><th>Type</th></tr>
 <tr><td>Orders due this month</td><td><code>12/26</code> under <b>Required</b> (or Ship date)</td></tr>
-<tr><td>Delivered but not yet invoiced</td><td><code>&gt;0</code> under <b>Delivered</b> and <code>=0</code> under
-<b>Invoiced</b></td></tr>
+<tr><td>Delivered but not yet invoiced</td><td>Tick <b>delivered, not invoiced</b> above the sales order list (it finds
+part-invoiced lines too)</td></tr>
 <tr><td>A part on every order</td><td>The part code under <b>Part</b>, with open lines only unticked</td></tr>
 <tr><td>Orders for a project</td><td>The project number under <b>Project</b></td></tr>
 <tr><td>Everything one person loaded</td><td>Their Sage X3 user code under <b>Loaded by</b></td></tr>

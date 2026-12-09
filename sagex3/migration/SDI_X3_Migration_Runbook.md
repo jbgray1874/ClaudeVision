@@ -10145,3 +10145,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   `x3_api.py` and Live Orders' Regenerate doesn't read them, so the invoice's supplier was found only through its PO (no
   VAT-number / name recognition, no VAT check). `capture_pull` now reads `PULL_SETS` = the five receipt/invoice sets +
   suppliers, once a day per environment; the Ready tile goes amber while suppliers are missing. 74 tests ALL PASS.
+- **15:25 – Sue's and Selina's open questions worked through (James: "now let's move to Sue and Selina's questions").**
+  The Tracker's 52 Customer Services questions (SCRUM-364): what the portal answers, what was built, what goes to Acuity.
+  - **Built - "delivered, not invoiced" (Selina, CSQ-36):** a tick box above SDI Sage X3 Search's Sales orders list - only
+    lines where more has been delivered than invoiced (credit notes count back), so part-invoiced and credited lines show
+    too; open or delivered in full. Ticking it unticks "open lines only" and the other way round. With no sales invoices
+    read for the environment it says so ("run Daily Sales' Build once"). Tested on a made-up copy (4 delivered lines: one
+    invoiced in full, one in part, one not at all, one invoiced then credited -> 3 shown); no script errors. Guide section 6
+    (new screenshot) and the "Useful searches" row (it replaced ">0 Delivered and =0 Invoiced", which missed part-invoiced
+    lines). Page and guide only - PC pull and robocopy, no restart.
+  - **Answered from the portal:** CSQ-15 (where the reports are - the portal's Sage X3 screens, each with a guide),
+    CSQ-24 (who loaded an order - Search's Loaded by column), CSQ-36 (above); CSQ-18 and CSQ-34 closed on Acuity's
+    existing answers. Partly: CSQ-16 (held orders: not on Daily Sales until invoiced; on Live Orders / Search with no hold
+    marker yet; MRP is a Sage X3 setting), CSQ-45 (stock quantities on Search; locations / ready to pick in Sage X3),
+    CSQ-28 (the migrated open order lines carry one general project, P00003 - whether each open Access project becomes its
+    own is open with Acuity).
+  - **To Acuity (Marc), one how-to list (drafted in chat):** CSQ-05, 06, 16, 17, 20, 22, 23, 25, 26, 28, 30, 31, 32, 33,
+    35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46b, 47b, 48, 49 - Sage X3 process questions. **SDI decisions:** CSQ-27 and
+    CSQ-29 (James R and Charlotte). Tracker updated (34 items); email to Selina and Sue drafted in chat.

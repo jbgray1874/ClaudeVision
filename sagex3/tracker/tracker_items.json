@@ -2293,7 +2293,7 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "Marc ran through credits to remind us how to do these 9 Dec: a Sage X3 process question - asked for a short how-to in the 9 Dec note to Ethan / Marc.",
+   "answer": "Marc ran through credits to remind us how to do these 9 Dec: a Sage X3 process question - asked for a short how-to in the 9 Dec note to Ethan / Marc. 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
    "jira_updated": "2026-12-09",
@@ -2312,7 +2312,7 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "Raise a standalone invoice - process unclear 9 Dec: a Sage X3 process question - asked for a short how-to in the 9 Dec note to Ethan / Marc.",
+   "answer": "Raise a standalone invoice - process unclear 9 Dec: a Sage X3 process question - asked for a short how-to in the 9 Dec note to Ethan / Marc. 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
    "jira_updated": "2026-12-09",
@@ -2478,15 +2478,15 @@
    "group": "Customer Services - questions",
    "area": "Reporting",
    "title": "Where can we find reports and do they give us the info we need",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "07.10.26",
-   "answer": "",
+   "answer": "9 Dec: the reports are the SDI Intelligence portal's Sage X3 screens, each reading SDI Mig or We are SDI with the switch at the top and each with a User guide button: Live Orders, Prototype Orders, SDI Sage X3 Search (parts, purchase orders, sales orders, product groups), Daily Sales, Commercial Invoices, Regional Revenue, SDI Purchase Stock Invoice Match, Tracker - plus Sage X3's own enquiries. Anything they don't give you: add it to the Tracker and it gets built.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2497,15 +2497,15 @@
    "group": "Customer Services - questions",
    "area": "Sales orders",
    "title": "Hold orders - if we put orders on hold, will they show up on MRP or Daily Sales",
-   "status": "Open",
+   "status": "In progress",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "",
-   "answer": "",
+   "answer": "9 Dec: Daily Sales lists invoices, so an order on hold isn't on it until it's invoiced. Live Orders and SDI Sage X3 Search list every open order line, held or not (no hold marker yet - one can be added once Acuity confirms which Sage X3 field marks a hold). Whether Sage X3's MRP / works order suggestions leave held orders out is a Sage X3 setting - in the how-to list for Acuity.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2521,10 +2521,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "07.10.26",
-   "answer": "Update payment terms on orders - but how do we know if an invoice has been paid and the order can be released",
+   "answer": "Update payment terms on orders - but how do we know if an invoice has been paid and the order can be released 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2535,15 +2535,15 @@
    "group": "Customer Services - questions",
    "area": "Invoicing / Credits",
    "title": "Credits - can we credit an invoice from a previous month",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "07.10.26",
-   "answer": "Yes",
+   "answer": "Yes 9 Dec: Acuity's answer stands - yes, an invoice from a previous month can be credited.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2578,10 +2578,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2616,10 +2616,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2635,10 +2635,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "14.10.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2649,15 +2649,15 @@
    "group": "Customer Services - questions",
    "area": "Sales orders",
    "title": "How can we tell who has loaded the order?",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "14.10.26",
-   "answer": "",
+   "answer": "9 Dec: SDI Sage X3 Search (portal, either environment) - Sales orders, the Loaded by column: the Sage X3 user who entered each order. Type a user code under Loaded by to see everything one person loaded (guide section 6).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2673,10 +2673,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "14.10.26",
-   "answer": "Call on 19.11.26. We can do this a number of ways - ideally want to leave the sales order line on the order and invoice a non-managed product but need to see how that would affect finance",
+   "answer": "Call on 19.11.26. We can do this a number of ways - ideally want to leave the sales order line on the order and invoice a non-managed product but need to see how that would affect finance 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2692,10 +2692,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "14.10.26",
-   "answer": "Change payment terms",
+   "answer": "Change payment terms 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2711,10 +2711,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "James R and Charlotte to decide business process 3 Dec: Jim suggested a project code on every product, inherited by the SO line; the thread prefers a default project code checked at order entry. For the projects session (SCRUM-376).",
+   "answer": "James R and Charlotte to decide business process 3 Dec: Jim suggested a project code on every product, inherited by the SO line; the thread prefers a default project code checked at order entry. For the projects session (SCRUM-376). 9 Dec: an SDI decision (James R and Charlotte) - with CSQ-28 and CSQ-29.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "2026-12-03",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2725,15 +2725,15 @@
    "group": "Customer Services - questions",
    "area": "Project Codes",
    "title": "Will open projects be migrated across? If so, is the set up the same?",
-   "status": "Open",
+   "status": "In progress",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: the migration's open sales order file (YA004SOHPJ, Ethan's template) gives every migrated open order line one general project, P00003. Whether each open Access project becomes its own Sage X3 project at go-live, and how it's set up, is open with Acuity (and ties to CSQ-27, which SDI decides).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2749,10 +2749,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: an SDI decision (James R and Charlotte), with CSQ-27 - who closes a project once it's finished.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2768,10 +2768,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2787,10 +2787,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2806,10 +2806,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "There are fields for product dims, just need a new field for pallet count - Marc to action",
+   "answer": "There are fields for product dims, just need a new field for pallet count - Marc to action 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2839,15 +2839,15 @@
    "group": "Customer Services - questions",
    "area": "Invoicing / Credits",
    "title": "key account Early Settlement Discounts - how do we manage these through?",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "This will be a finance process - nothing required of CS",
+   "answer": "This will be a finance process - nothing required of CS 9 Dec: Acuity's answer stands - early settlement discounts are a Finance process; nothing for Customer Services.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2863,10 +2863,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "Jim was unsure and was going to test",
+   "answer": "Jim was unsure and was going to test 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2877,15 +2877,15 @@
    "group": "Customer Services - questions",
    "area": "Invoicing / Credits",
    "title": "How do we check what orders have been delivered but not invoiced?",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: SDI Sage X3 Search (portal, either environment) - Sales orders, tick 'delivered, not invoiced': only the lines where more has been delivered than invoiced, part-invoiced and credited lines included (credit notes count back). Needs the sales invoices read (Daily Sales' Build, then kept current). Guide section 6.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2901,10 +2901,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2920,10 +2920,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2939,10 +2939,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2958,10 +2958,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2977,10 +2977,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2996,10 +2996,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3015,10 +3015,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3034,10 +3034,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3048,15 +3048,15 @@
    "group": "Customer Services - questions",
    "area": "Picking & Shipping",
    "title": "How can we tell whats been put into stock - ready for picking?",
-   "status": "Open",
+   "status": "In progress",
    "priority": "",
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: quantities - SDI Sage X3 Search (portal, either environment), Parts: Physical and Free stock per part. Where it is and whether it's ready to pick (stock by location, status) is Sage X3's own stock enquiry - in the how-to list for Acuity.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3110,10 +3110,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3129,10 +3129,10 @@
    "owner": "",
    "raised_by": "Jenny",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3148,10 +3148,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3186,10 +3186,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "19.11.26",
-   "answer": "Marc to pick up so we can record the drarwing number at parent product level",
+   "answer": "Marc to pick up so we can record the drarwing number at parent product level 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {

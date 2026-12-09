@@ -110,7 +110,7 @@ details.qs .ans{color:var(--g);font-size:12.5px}
 
   <section class="card" id="sos"><h2>🧾 Sales orders</h2>
     <p class="note">Every sales order line in the Sage X3 data: type an SO number, customer, part, project or date in the boxes. Click an SO number to see all its lines.</p>
-    <div class="tools"><label><input type="checkbox" id="so-open" checked> open lines only</label><button data-clear="sos">Clear filters</button><button data-csv="sos">⬇ Excel (CSV)</button><span class="cnt" id="sos-cnt"></span></div>
+    <div class="tools"><label><input type="checkbox" id="so-open" checked> open lines only</label><label title="Lines where more has been delivered than invoiced (credit notes counted back) - what still needs invoicing. Needs the sales invoices read (Daily Sales' Build reads them; then they're topped up every 5 minutes)."><input type="checkbox" id="so-dni"> delivered, not invoiced</label><button data-clear="sos">Clear filters</button><button data-csv="sos">⬇ Excel (CSV)</button><span class="cnt" id="sos-cnt"></span></div>
     <div class="tbl" id="sos-grid"></div></section>
 
   <section class="card" id="groups"><h2>🏷 Product groups</h2>
@@ -237,7 +237,8 @@ $('#xlv').onchange=()=>{if(XCUR)explore(XCUR,false)};
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
 const OPT={parts:()=>({row:x=>explore(x[0])}),
   pos:()=>({pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}}),
-  sos:()=>({pre:x=>!$('#so-open').checked||x[18]==='Y',link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})};
+  // 9 Dec (Selina, CSQ-36: "How do we check what orders have been delivered but not invoiced?"): delivered > invoiced
+  sos:()=>({pre:x=>$('#so-dni').checked?(x[14]!==''&&+x[12]-(+x[14])>1e-9):(!$('#so-open').checked||x[18]==='Y'),after:r=>{if($('#so-dni').checked&&G.sos.rows.length&&G.sos.rows.every(x=>x[14]===''))$('#sos-cnt').textContent='The sales invoices haven\'t been read for this environment yet - run Daily Sales\' Build once, then they\'re kept up to date'},link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})};
 function asat(m){const days=Object.values(m.days||{}).sort();
   $('#asat').textContent=days.length?`Sage X3 data of ${ukd(days.slice(-1)[0])} · ${m.parts.toLocaleString('en-GB')} parts, ${m.boms.toLocaleString('en-GB')} BOMs, ${m.routes.toLocaleString('en-GB')} routes`:'No Sage X3 data yet'}
 // 8 Dec (James: "when we switch environments - mig and wearesdi - that we don't mix them up"): each load is numbered;
@@ -314,7 +315,7 @@ function template(d){delete G.groups;$('#groups-cnt').textContent='';$('#gtiles'
 $('#gsel').onchange=()=>{const v=$('#gsel').value,G0=G.groups;if(!G0||!GD)return;
   if(!v){GSEL=null}else{const [f,code]=v.split('|'),fl=(GD.fields||[]).find(x=>String(x.n)===f);GSEL={col:G0.cols.findIndex(c=>c[0]===(fl?fl.label:'Group '+f)),code}}
   body('groups')};
-$('#po-open').onchange=()=>G.pos&&body('pos');$('#so-open').onchange=()=>G.sos&&body('sos');
+$('#po-open').onchange=()=>G.pos&&body('pos');$('#so-open').onchange=()=>{if($('#so-open').checked)$('#so-dni').checked=false;G.sos&&body('sos')};$('#so-dni').onchange=()=>{if($('#so-dni').checked)$('#so-open').checked=false;G.sos&&body('sos')};
 $('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}XSTACK=[];XCUR='';$('#xout').innerHTML='<p class="muted">Type a part code, or click a part in the list above.</p>';load()});
 $('#reload').onclick=load;
 function side(url,title){$('#sideframe').src=url;$('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide')}
