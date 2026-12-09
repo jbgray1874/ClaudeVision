@@ -10186,3 +10186,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Selina (grouping products for a customer):** answered - Sage X3's product statistical groups; the Product groups
     tab and Customer invoices report them; seeded at go-live from Access's Description 2 (the
     `Product_groups_from_Access_2026-12-07.xlsx` workbook, business data - sent to James, not in git). Reply drafted.
+  - **16:05 – Selina's follow-up checked against what she already has (James: "Is there anything to add to Selina after I
+    sent this one previously ... does the e-mail we produced offer changes / improvements?").** She has the 8 Dec 13:46
+    email (proposal, steps in We are SDI, Q1-Q8), the same workbook (byte-identical) and the guide PDF of 8 Dec 13:09.
+    So the 15:56 draft is replaced by a short follow-up: only what's new since (Customer invoices, delivered not
+    invoiced, the description fix, her CS questions answered / with Acuity) and the three answers needed before Friday.
+    **Corrected:** the draft said Acuity would load the groups - the 8 Dec email (and the plan) says nothing is needed
+    from Acuity: SDI sets the groups up in We are SDI. Tracker SCRUM-382 corrected. The guide's "Where it stands" and
+    "At a glance" now list the 9 Dec additions (PDF rebuilt, 14 pages) for the follow-up.
