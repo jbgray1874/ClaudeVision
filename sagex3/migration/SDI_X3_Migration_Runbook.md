@@ -10433,3 +10433,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   updated ... An error occurred. Contact your administrator. Support ID: a6766ac1dc66c722-MAN" - nothing changed. Only
   Acuity can read the cause from the Support ID (in Ethan's Run 7 reply). `x3_product_text.py --fields text|ean` writes one
   field at a time, so two one-product runs show which field Sage X3 objects to. Tested against the stand-in.
+- **19:40 – Rule (James): no Sage X3 API questions to Acuity (Marc / Ethan) - "they can't or won't help".** The product
+  update's internal error (Support ID a6766ac1dc66c722-MAN) is ours to solve: taken out of Ethan's Run 7 reply. Next, on
+  our side: two one-product runs (`--fields ean`, then `--fields text`) show which field Sage X3 objects to, then fix or
+  change route from that.
