@@ -3,7 +3,8 @@
 Claire (Finance, 7 Dec): "The attached is the TB out of Access that has created the financial accounts for the YTD to end
 of October. Can you please insert a column and enter the corresponding code in Sage?"
 
-    python map_trial_balance.py <TB .tsv or .xlsx> <gl_accounts.json> <out.xlsx>
+    python map_trial_balance.py <TB .tsv or .xlsx> <gl_accounts.json> <out.xlsx>            a workbook of its own
+    python map_trial_balance.py <her TB .xlsx> <gl_accounts.json> <out.xlsx> --into           her file, columns inserted
 
 The TB: one line per Access nominal - code, heading (1-12), description, debit, credit (a .tsv as copied from Access's
 report, or her .xlsx with those columns in that order). gl_accounts.json: x3_api.py pull gl_accounts (Sage X3's chart
@@ -233,5 +234,56 @@ def main(tb_path, chart_path, out):
     print(f"{len(tb)} lines: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 
 
+def into_her_file(tb_xlsx, chart_path, out):
+    """9 Dec (Claire: "insert a column and enter the corresponding code in Sage"): her own workbook, her layout kept -
+    four columns inserted after Credit (E): Sage X3 account, Sage X3 description, How sure, Note; the department and
+    currency stay readable from her nominal. The summary sheets of the full workbook are added after hers."""
+    chart = json.loads(Path(chart_path).read_text(encoding="utf-8"))
+    chart = chart.get("rows", chart) if isinstance(chart, dict) else chart
+    sage = {str(r["code"]): r for r in chart}
+    tmp = Path(out).with_suffix(".full.xlsx")
+    main(tb_xlsx, chart_path, tmp)
+    full = load_workbook(tmp)
+    wb = load_workbook(tb_xlsx)
+    ws = wb.worksheets[0]
+    ws.insert_cols(6, 4)
+    fills = {"match": PatternFill("solid", fgColor="E2EFDA"), "check": PatternFill("solid", fgColor="FFF2CC"),
+             "none": PatternFill("solid", fgColor="F8CBAD")}
+    first = next((r for r in range(1, ws.max_row + 1) if split(str(ws.cell(r, 1).value or ""))[1].isdigit()), 1)
+    head = first - 1 if first > 1 else None
+    titles = ["Sage X3 account", "Sage X3 description", "How sure", "Note"]
+    if head:
+        for i, t in enumerate(titles):
+            ws.cell(head, 6 + i, t).font = Font(bold=True)
+    else:
+        ws.insert_rows(1)
+        for i, t in enumerate(titles):
+            ws.cell(1, 6 + i, t).font = Font(bold=True)
+    for r in range(1, ws.max_row + 1):
+        code = str(ws.cell(r, 1).value or "").strip()
+        dept, base, cur = split(code)
+        if not base.isdigit():
+            continue
+        acc, sure, note = MAP.get(base, ("", "none", "not in the mapping - to add"))
+        ws.cell(r, 6, acc)
+        ws.cell(r, 7, sage.get(acc, {}).get("localizedDescription", ""))
+        ws.cell(r, 8, sure).fill = fills.get(sure, fills["none"])
+        ws.cell(r, 9, ("department " + dept + "; " if dept else "") + (cur + "; " if cur else "") + note)
+    for col, w in zip("FGHI", (14, 32, 9, 70)):
+        ws.column_dimensions[col].width = w
+    for name in ("Read me", "By Sage account", "Sage X3 chart"):
+        src, dst = full[name], wb.create_sheet(name)
+        for row in src.iter_rows(values_only=True):
+            dst.append(list(row))
+        for col, dim in src.column_dimensions.items():
+            dst.column_dimensions[col].width = dim.width
+        dst["A1"].font = Font(bold=True)
+    wb.save(out)
+    tmp.unlink()
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    if len(sys.argv) > 4 and sys.argv[4] == "--into":
+        into_her_file(*sys.argv[1:4])
+    else:
+        main(*sys.argv[1:4])

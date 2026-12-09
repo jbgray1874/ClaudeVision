@@ -10401,3 +10401,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Her lists:** "VAT code Sage" now from Sage X3 itself (`--x3`); a "VAT codes compared" sheet sets each Access VAT code
     against the Sage tax rule with counts (customers: SV-DOM 275, FZ-ROWC 51, 8-DOM 9, FZ-EU 2, FX-ROWC 1; suppliers: SV-DOM 469,
     SZ-DOM 52, FZ-ROWS 15, FV-ROWS 15, blank-XVRS 15, SX-DOM 8, 8-DOM 4, SV-XVRS 3 ...).
+- **19:11 – Claire's attachments finalised (James had earlier versions):** `map_trial_balance.py ... --into` puts the Sage X3 account, description, how sure and a note into HER own TB workbook (columns F-I, her totals and footer kept), plus Read me / By Sage account / Sage X3 chart sheets. The four files for her email, named '- for Claire' / '- with Sage X3 codes', in scratchpad `for_claire/`, sent to James; one combined email drafted (lists, TB, bank details, her questions, three asks).
