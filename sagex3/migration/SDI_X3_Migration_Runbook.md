@@ -10115,3 +10115,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Server check of the invoice type:** run in a window without `X3_EXPORT_DIR`, so it looked in the user profile's default
     folder and found nothing; the portal itself has the variable (`C:\ProgramData\SDI\LiveOrders\X3_exports`) - the check is
     to be re-run with it set.
+- **14:46 – No switch for We are SDI (James: "CAN WE STOP WITH ALL THESE CAVEATS").** Creating invoices works in SDI Mig and
+  We are SDI with no setting and no restart (`CREATE_ENVS = {"mig", "uat"}`; `PINV_CREATE_UAT` gone). Each environment still
+  needs its own match (an SDI Mig match never counts for We are SDI). Guide, email, architecture and tests (72 ALL PASS)
+  updated. The background reader isn't needed for testing (Read ticked).

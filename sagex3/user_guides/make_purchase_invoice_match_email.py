@@ -108,7 +108,7 @@ B.append(ul([
     "Sage X3 fills in the rest from the supplier and the receipt (payment terms, due date, tax, accounts). The invoice type is "
     "worked out from Sage X3 itself (the type its own invoices use).",
     "<b>Safety:</b> it creates nothing on its own; it can't change or delete anything in Sage X3; posting stays with Finance in "
-    "Sage X3; SDI Mig only until James switches on We are SDI at go-live; every attempt is logged with who, when, what was sent "
+    "Sage X3; every attempt is logged with who, when, what was sent "
     "and Sage X3's answer.",
     "<b>Before go-live</b> the screen also understands old Access PO numbers (5xxxxxx) that suppliers keep quoting, through the "
     "legacy-number register built at each load.",

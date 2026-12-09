@@ -174,7 +174,7 @@ function rtile(i){const d=i.days||{},p=i.pull||{};
     :`<div class="si amber"><b class="wa">~ Sage X3 invoices: not read yet</b><span class="muted">"Already in Sage X3" isn't checked until they are.${run}</span></div>`;
   return rc+iv}
 // 9 Dec (James: "when we go live.. this will be through the portal.. we auto create"): step 6 - the portal creates the
-// Sage X3 purchase invoice, not posted, for Finance to post. SDI Mig only until James says; the invoice type is chosen here.
+// Sage X3 purchase invoice, not posted, for Finance to post - SDI Mig and We are SDI; the invoice type is worked out from Sage X3.
 function ctile(i){const c=i.create||{},ty=i.itypes||[];
   if(!c.allowed)return `<div class="si"><b class="muted">— Create in Sage X3: not for ${esc(ENVS[ENV])} yet</b><span class="muted">Step 6 (the portal creates the purchase invoice, not posted) is switched on for ${c.envs&&c.envs.length?c.envs.map(e=>esc(ENVS[e])).join(', '):'no environment'} only - James decides when.</span></div>`;
   const opts=ty.map(t=>`<option value="${esc(t.code)}" ${t.code===c.type?'selected':''}>${esc(t.code)} - ${esc(t.name)}${t.category?' ('+esc(t.category)+')':''}</option>`).join('');

@@ -321,8 +321,8 @@ def fake_send(env, data):
 
 M._send = fake_send
 info = M.get_info("mig")
-ok([t["code"] for t in info["itypes"]] == ["PINV", "PCRN"] and info["create"]["allowed"] and not M.get_info("uat")["create"]["allowed"],
-   "Sage X3's invoice types are listed; creating is on for SDI Mig only")
+ok([t["code"] for t in info["itypes"]] == ["PINV", "PCRN"] and info["create"]["allowed"] and M.get_info("uat")["create"]["allowed"],
+   "Sage X3's invoice types are listed; creating is on in SDI Mig and We are SDI")
 r01 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R01"][0]["id"]
 
 
@@ -334,7 +334,8 @@ def refused(body, env="mig"):
         return str(e)
 
 
-ok("switched on" in refused({"id": r01, "by": "Tester", "confirm": "R01"}, env="uat"), "creating in We are SDI is refused")
+ok("Only a Matched invoice" in refused({"id": r01, "by": "Tester", "confirm": "R01"}, env="uat"),
+   "in We are SDI it needs a match in We are SDI's own Sage X3 data - SDI Mig's never counts")
 ok("who you are" in refused({"id": r01, "confirm": "R01"}), "creating without a name is refused")
 c = M.get_info("mig")["create"]
 ok(c["type"] == "PINV" and "Sage X3's own invoices use (4 of them)" in c["type_how"],

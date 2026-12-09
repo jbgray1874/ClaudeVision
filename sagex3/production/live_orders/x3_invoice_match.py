@@ -82,8 +82,8 @@ CAPTURE_SETS = ("po_receipt_lines", "po_receipts", "purchase_invoices", "supplie
 # Sage X3 purchase invoice, NOT posted, its lines against their receipt lines, for Finance to post. Through Sage X3's own
 # API (x3Purchasing.purchaseInvoice.create - `x3_load.py create-fields` listed it, and every field used, on SDI Mig and
 # We are SDI), with Estimate -> Sage X3's write route and safety (x3_load.send_create: test site and endpoints only,
-# create only, no retry). SDI Mig only until James says; We are SDI with PINV_CREATE_UAT=1 in the portal's .env.
-CREATE_ENVS = {"mig"} | ({"uat"} if os.environ.get("PINV_CREATE_UAT") == "1" else set())
+# create only, no retry). 9 Dec (James: "CAN WE STOP WITH ALL THESE CAVEATS"): on in both environments, no setting.
+CREATE_ENVS = {"mig", "uat"}
 SITE = os.environ.get("PINV_SITE") or "S01A"          # the purchasing / receiving site of the PO load (POHFCY, PRHFCY)
 NO_PULL = bool(os.environ.get("PINV_NO_PULL"))                   # tests / screenshots: never start a Sage X3 read
 
@@ -1188,8 +1188,7 @@ def post_create(body=b"", env="mig", **_):
     sha = re.sub(r"[^0-9a-f]", "", str(d.get("id") or ""))
     by = " ".join(str(d.get("by") or "").split())[:60]
     if env not in CREATE_ENVS:
-        raise ReadError(f"Creating invoices in Sage X3 is switched on for {', '.join(ENVS[e] for e in sorted(CREATE_ENVS))} "
-                        f"only - not {ENVS[env]} (James decides when).")
+        raise ReadError(f"Creating invoices in Sage X3 isn't available for {ENVS[env]}.")
     if not by:
         raise ReadError("Say who you are - your name is asked once on each PC.")
     rec = _load_read(sha)

@@ -58,7 +58,7 @@ X3</b> (no connection to Access) and the supplier's PDF. Each step, today and on
 <tr><td>3. The invoice arrives</td><td>PDF to the Accounts inbox or Capture</td><td>The same</td><td>✓ From the PL Invoices folder, or uploaded</td></tr>
 <tr><td>4. Read the invoice</td><td>Capture reads the header and the lines</td><td>-</td><td>✓ Claude reads the same, and the delivery note number</td></tr>
 <tr><td>5. Match each line</td><td>To the delivery's quantity awaiting invoice, at the PO's price</td><td>Invoice line → PO line → receipt line(s) awaiting invoice</td><td>✓ <b>Done</b>: each line to its PO line and to the receipts awaiting invoice (oldest first, or the one whose delivery note is on the invoice); the price; not already in Sage X3</td></tr>
-<tr><td>6. Invoice on hold</td><td>Access makes it, status H, linked to the deliveries</td><td>A Sage X3 <b>purchase invoice</b>, its lines against the receipt lines, not posted, waiting for Finance</td><td>✓ <b>Built</b>: on a Matched invoice, <b>Create in Sage X3</b> makes it - not posted, each line against its receipt line. SDI Mig only until James says; We are SDI from go-live with his sign-off</td></tr>
+<tr><td>6. Invoice on hold</td><td>Access makes it, status H, linked to the deliveries</td><td>A Sage X3 <b>purchase invoice</b>, its lines against the receipt lines, not posted, waiting for Finance</td><td>✓ <b>Built</b>: on a Matched invoice, <b>Create in Sage X3</b> makes it - not posted, each line against its receipt line - in SDI Mig or We are SDI</td></tr>
 <tr><td>7. Released and posted</td><td>Finance approves and posts (hope: automate)</td><td>Posted in Sage X3</td><td>Not yet</td></tr>
 <tr><td>8. In the ledger</td><td>Supplier ledger, nominal code, PDF attached</td><td>Sage X3 supplier account; the nominal from the product's purchase account</td><td>Not yet</td></tr>
 </table></div>
@@ -343,8 +343,7 @@ The PO lines also bring their own key, net price, invoiced quantity and matching
 <li><b>Step 6 - creating invoices:</b> through Sage X3's API (<code>x3Purchasing.purchaseInvoice.create</code>, listed with every
 field by <code>x3_load.py create-fields</code> on both environments), with Estimate &rarr; Sage X3's write connection
 (<code>x3_load.json</code>) and its guard: the training site and the SDI Mig / We are SDI endpoints only, a create only (Sage X3 offers
-no update for purchase invoices), no retry. Allowed for SDI Mig; We are SDI only with <code>PINV_CREATE_UAT=1</code> in the portal's
-.env (James decides). The site sent is <code>PINV_SITE</code> (S01A). It uses the <b>same write connection as Estimate</b> (the one that saves estimates into Sage X3) - no new user or
+no update for purchase invoices), no retry. In SDI Mig and We are SDI. The site sent is <code>PINV_SITE</code> (S01A). It uses the <b>same write connection as Estimate</b> (the one that saves estimates into Sage X3) - no new user or
 set-up. If that connection's Sage X3 user isn't allowed to create purchase invoices, Sage X3 refuses the first create: the
 screen shows Sage X3's reason, nothing is created, and the attempt is logged. Kept: <code>created.json</code> (one per invoice) and <code>created_log.jsonl</code> (every attempt, what
 was sent, Sage X3's answer). Sage X3's invoice types come from <code>purchase_invoice_types</code> (<code>x3PurchasingData.purchaseInvoiceType</code>).</li>
