@@ -10423,7 +10423,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   is logged; after writing it reads Sage X3 back and says how many now hold the full name and EAN. Tested against a stand-in
   (key in data; the `_id` fallback; another refusal stops after one call). Next: James pulls, re-runs apply for that one product,
   checks the product (sales text, EAN) and a new order line's text in SDI Mig.
-- **19:33 – Second one-product apply ran the OLD tool:** the robocopy was run in the server window (0 copied, 0:00:00 -
+- **19:29 – Second one-product apply ran the OLD tool:** the robocopy was run in the server window (0 copied, 0:00:00 -
   the server copied onto itself), so the server still had the 19:25 code; the refusal text has no "(by code)", which the
   new code prints. Re-run: robocopy in the PC window, then apply (the server command checks for the new code first).
   Dave's DAVE8 reply finalised (Available to Use automatic; phantom labour on the parent's route; only H25 FIXING1112 /
