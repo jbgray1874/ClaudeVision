@@ -3438,6 +3438,44 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-09",
    "sdi_only": false
+  },
+  {
+   "id": "SCRUM-330",
+   "ref": "",
+   "jira": "SCRUM-330",
+   "parent": "",
+   "group": "Sage X3 set-up",
+   "area": "Products",
+   "title": "Product fields (drawing, rev, commodity, nominals) and cost / sales by manufacturing route – asked of Acuity",
+   "status": "To Do",
+   "priority": "",
+   "owner": "",
+   "raised_by": "",
+   "raised": "2026-11-17",
+   "answer": "Asked of Acuity 17 Nov (reply was due 25 Nov). 9 Dec: part 1 (drawing number / revision, commodity code, stock / COS / sales nominals on the product) - still no answer from Acuity; the drawing number is also in the how-to list sent to Marc 9 Dec (CSQ-49). Part 2 (cost / sales by manufacturing route) - covered on the SDI side by Regional Revenue Generation Sage X3 (SCRUM-378), no category rename needed.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-09",
+   "sdi_only": false
+  },
+  {
+   "id": "SCRUM-338",
+   "ref": "",
+   "jira": "SCRUM-338",
+   "parent": "",
+   "group": "Live Orders",
+   "area": "SDI Intelligence",
+   "title": "Portal: live orders and estimating pages update (26 Nov 2026)",
+   "status": "Done",
+   "priority": "",
+   "owner": "",
+   "raised_by": "",
+   "raised": "2026-11-26",
+   "answer": "Applied 26 Nov (add_live_orders_to_portal.py --apply, service restarted). 9 Dec: closed - Live Orders in daily use on Sage X3 data, the Estimate -> Sage X3 page used by Dave, 'ask the guide' answers; the files have been replaced by later releases since.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-09",
+   "sdi_only": false
   }
  ]
 }

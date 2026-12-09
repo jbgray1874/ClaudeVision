@@ -10461,3 +10461,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     `--fields`), then Sue's email (CSQ-51). Go-live runs: extract_products / extract_accounts / branch_addresses SQL,
     the two-year cut-off, renumber_branch_addresses.
   - Jira: SCRUM-362, -210, -166 (now In Progress), -364 commented; SCRUM-385 created (In Progress). Tracker matches.
+- **19:45 – Tracker and Jira checked against each other in full (James: "Jira and the tracker ... in sync").**
+  All 110 Jira items on the Tracker have the same status as in Jira (one JQL check, no mismatches); no child of a Sage X3
+  epic is missing. Two Sage X3 items with no epic and no X3 reference were missing and are now on the Tracker:
+  SCRUM-330 (product fields asked of Acuity, To Do - part 2 covered by Regional Revenue) and SCRUM-338 (the 26 Nov portal
+  release, closed as Done in Jira). `build_tracker.py` brings both in by key (INCLUDE), so a rebuild keeps them.
+  Tracker: 112 Jira items. Rule from here: every Jira change is made on the Tracker in the same step, and the reverse.

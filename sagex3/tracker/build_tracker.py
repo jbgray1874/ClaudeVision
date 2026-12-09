@@ -30,6 +30,8 @@ JIRA_URL = "https://wearesdi.atlassian.net/browse/"
 X3_PARENTS = {"SCRUM-40", "SCRUM-208", "SCRUM-210", "SCRUM-212", "SCRUM-213", "SCRUM-241", "SCRUM-250"}
 X3_REF = re.compile(r"^(REP|EST|LO|INT-X3|UAT|CS|MIG|SHT|OPP|PM)[-\s]", re.I)
 LEFT_OUT = {"SCRUM-341"}                       # estimating performance on one pack - not Sage X3
+# Sage X3 items with no parent epic and no X3 reference in the title - brought in by key (9 Dec sync with Jira)
+INCLUDE = {"SCRUM-330": "Sage X3 set-up", "SCRUM-338": "Live Orders"}
 GROUP_BY_PARENT = {"SCRUM-212": "Reports", "SCRUM-241": "Live Orders", "SCRUM-210": "Estimating",
                    "SCRUM-250": "Customer Services", "SCRUM-208": "Opportunities (SDI Live)",
                    "SCRUM-213": "Spreadsheets"}
@@ -74,6 +76,8 @@ def split_ref(summary):
 
 
 def group_of(key, parent, ref):
+    if key in INCLUDE:
+        return INCLUDE[key]
     if parent in GROUP_BY_PARENT:
         return GROUP_BY_PARENT[parent]
     for p, g in GROUP_BY_REF:
@@ -88,7 +92,7 @@ def from_jira(rows):
         key, parent, summary = r["key"], r.get("parent"), r.get("summary") or ""
         if key in LEFT_OUT:
             continue
-        if not (key in X3_PARENTS or parent in X3_PARENTS or (not parent and X3_REF.match(summary))):
+        if not (key in X3_PARENTS or key in INCLUDE or parent in X3_PARENTS or (not parent and X3_REF.match(summary))):
             continue
         fin = key in FINANCE_ONLY
         ref, title = split_ref(FINANCE_ONLY.get(key, summary))
