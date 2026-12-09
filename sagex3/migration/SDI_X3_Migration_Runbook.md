@@ -10013,3 +10013,37 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     already-invoiced matching can be built on real field names. Then step 6 (the invoice on hold in Sage X3): SDI Mig first, needs
     Finance's rules and Acuity's route into Sage X3 (an import template or the web service).
   - Guide and Architecture page now open with the eight steps: today, on Sage X3, and this screen now.
+- **13:44 – The invoice screen now does Capture's match on Sage X3: each invoice line to the DELIVERY awaiting invoice
+  (SCRUM-384).** James: "we match orders booked in Sage and sent to the supplier with the invoice received from the
+  supplier... 100 percent replacing the Capture system process... this is a SAGE solution. no connection to access".
+  `find-fields` on the server (x3_fields_capture.txt) gave the real names, so:
+  - **Four new read-only data sets** in `x3_api.py`: `po_receipt_lines` (x3Purchasing.purchaseReceiptLine),
+    `po_receipts` (purchaseReceipt - `supplierPackingSlip` is the supplier's delivery note), `purchase_invoices`
+    (purchaseInvoice) and `supplier_invoices` (x3Finance.supplierInvoice - where go-live's open items are); in `SYNC_KEYS`
+    so the 5-minute top-up keeps them current. `po_lines` optional fields: `_id`, `netPrice`,
+    `quantityInPurchaseUnitInvoiced`, `numberOfReceipts`, `numberOfInvoices`, `matchingTolerance`. `with_optional` now
+    counts a plain name (`_id`) only at the top level (`orderFromSupplier { _id }` had hidden it); other sets unchanged.
+  - **The screen reads them itself**: in full once a day per environment, and whenever one has never been read
+    (`x3_api.py pull ... --env`, background thread, as Daily Sales' Build; `capture_pull.json`). The Ready panel has two new
+    tiles (receipts, invoices).
+  - **Matching** (`x3_invoice_match.py`): the price against the PO line's NET price (gross less discount on the invoice
+    passes when its value is the net); the quantity against the receipts' **awaiting invoice** (received − returned −
+    rejected − invoiced), oldest first - or only the delivery whose note is on the invoice, so a second invoice for an
+    invoiced delivery says "already invoiced"; receipt lines joined by `purchaseOrderLine._id`, else PO + part; the
+    delivery note shown (not blocking); **already in Sage X3** = supplier + `supplierSourceDocument`. Receipts not read yet:
+    the PO line's total received less invoiced. Test switch: only for a PO line with no receipt.
+  - **Step 6 shown, not created**: a matched invoice shows the Sage X3 purchase invoice it would make (supplier, their
+    number and date, each line against its receipt line). Nothing is written to Sage X3.
+  - **Tests: 55, ALL PASS** (14 new: receipts, delivery note, already invoiced, no receipt, net price / discount,
+    already in Sage X3, step 6, test switch beside receipts).
+  - **Guide** rewritten: "What it replaces - the Capture process today, in Access" with Farhana's four screenshots
+    (supplier name, address, VAT, phone, buyer and a customer's brand blanked before they went in), the same process on
+    Sage X3, "Access → Sage X3: what each thing becomes", "Reconciling Access and Sage X3 at go-live", the matched invoice
+    with its receipt and step 6. Architecture section updated to match.
+  - **Data mapping - no change for the match**: supplier and part codes are kept, PO lines carry their price. Three points:
+    (1) deliveries booked in on Access before go-live but not invoiced have no Sage X3 receipt - Finance's accrual (loading
+    them as receipts would double the stock the stock load already has) - to confirm with Finance / Acuity; (2) the PO load
+    should carry Access's line discount where there is one (the match compares the net price) - Acuity; (3) supplier VAT
+    numbers on the Sage X3 supplier records let the screen recognise the supplier (else by name).
+  - **Testing the whole process before go-live**: Goods In books a few real deliveries in SDI Mig as Sage X3 receipts
+    with the supplier's delivery note, then those invoices are read with test mode off.

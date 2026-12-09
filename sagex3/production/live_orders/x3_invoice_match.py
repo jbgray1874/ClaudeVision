@@ -72,6 +72,13 @@ STATES = {"": "To do", "query": "Query", "done": "Done"}        # Farhana's work
 # and when) compares the invoiced quantity with the PO line's quantity instead. It stops working by itself on TEST_UNTIL
 # (go-live), whatever was left switched on, so a test result can never be taken for a real match afterwards.
 TEST_UNTIL = os.environ.get("PINV_TEST_UNTIL") or "2027-01-04"
+# 9 Dec (James, with Farhana's Capture document: "this is what we are trying to solve"): Capture matches each invoice
+# line to the DELIVERY booked in for it - its quantity awaiting invoice - not to the PO line's total. Sage X3 holds each
+# delivery as a purchase receipt (the supplier's delivery note on its header) and what's invoiced of each receipt line;
+# its purchase and supplier invoices say whether an invoice is in Sage X3 already. Read-only, in full once a day by
+# this screen (x3_api.py pull, in the background) and kept current by the 5-minute top-up (x3_api SYNC_KEYS).
+CAPTURE_SETS = ("po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices")
+NO_PULL = bool(os.environ.get("PINV_NO_PULL"))                   # tests / screenshots: never start a Sage X3 read
 
 
 def work_dir():
@@ -515,7 +522,7 @@ def _x3(env):
     """Sage X3's purchase order lines, suppliers and products for one environment, indexed - and the legacy-number
     register (Access PO number -> Sage X3 PO). Rebuilt when any of the files changes; only what matching needs."""
     root = exports_root(env)
-    files = {n: newest(root, n) for n in ("po_lines", "suppliers", "products")}
+    files = {n: newest(root, n) for n in ("po_lines", "suppliers", "products") + CAPTURE_SETS}
     regs = [REGISTER.with_name(f"{REGISTER.stem}_{env}{REGISTER.suffix}"), REGISTER]
     key = tuple((n, str(f), f.stat().st_mtime if f else 0) for n, f in files.items()) + tuple(
         r.stat().st_mtime if r.exists() else 0 for r in regs)
@@ -532,7 +539,12 @@ def _x3(env):
             part=str(g(r, "product.code")).strip(), desc=str(g(r, "productDescriptionInUserLanguage") or ""),
             unit=str(g(r, "purchaseUnit.code") or ""), ordered=num(r.get("quantityInPurchaseUnitOrdered")),
             received=num(r.get("quantityInPurchaseUnitReceived")),
-            to_receive=num(r.get("remainingQuantityToReceiveInPurchaseUnit")), price=num(r.get("grossPrice")),
+            to_receive=num(r.get("remainingQuantityToReceiveInPurchaseUnit")),
+            # 9 Dec: the price compared is the NET price (after the PO line's discounts) where Sage X3 gives it -
+            # what Sage X3 invoices at; the gross price is kept to recognise an invoice printing gross less discount
+            price=num(r.get("netPrice")) or num(r.get("grossPrice")), gross=num(r.get("grossPrice")),
+            invoiced=num(r.get("quantityInPurchaseUnitInvoiced")), pid=str(g(r, "_id") or "").strip(),
+            tolerance=str(g(r, "matchingTolerance.code") or ""),
             currency=str(g(r, "currency.code") or ""), date=str(g(r, "orderDate") or "")[:10],
             closed=str(g(r, "isClosed")).lower() in ("true", "1", "yes"), status=str(g(r, "lineStatus") or "")))
     by_norm = {_norm(p): p for p in po}
@@ -573,9 +585,54 @@ def _x3(env):
                 legacy.setdefault(_norm(r.get("Access number")), {})[x3n] = ok
     except OSError:
         reg = None
+    # 9 Dec: each receipt (a delivery Goods In booked in, with the supplier's delivery note) and its lines, indexed by
+    # the PO line they were booked against - Sage X3's own link (purchaseOrderLine._id) where both sides have it,
+    # else the PO and the part
+    hdr = {}
+    for r in rows_of(files["po_receipts"]):
+        rid = str(g(r, "id")).strip()
+        if rid:
+            hdr[rid] = dict(slip=str(g(r, "supplierPackingSlip") or "").strip(), date=str(g(r, "receiptDate") or "")[:10],
+                            slip_date=str(g(r, "supplierPackingSlipDate") or "")[:10])
+    rc_by_pid, rc_by_part, n_rc = {}, {}, 0
+    for r in rows_of(files["po_receipt_lines"]):
+        rid = str(g(r, "purchaseReceipt.id")).strip()
+        if not rid:
+            continue
+        n_rc += 1
+        h = hdr.get(rid, {})
+        rec_, ret, rej, inv_ = (num(r.get(k)) for k in ("quantityInPurchaseUnitReceived", "quantityInPurchaseUnitReturned",
+                                                        "quantityInPurchaseUnitRejected", "quantityInPurchaseUnitInvoiced"))
+        x = dict(receipt=rid, line=str(g(r, "lineNumber")).strip(), po=str(g(r, "purchaseOrder.id")).strip(),
+                 pid=str(g(r, "purchaseOrderLine._id") or "").strip(), part=str(g(r, "product.code")).strip(),
+                 date=str(g(r, "receiptDate") or "")[:10] or h.get("date", ""), slip=h.get("slip", ""),
+                 received=rec_, returned=ret, rejected=rej, invoiced=inv_,
+                 # awaiting invoice: booked in, less returned, rejected and already invoiced - rejected is taken off
+                 # too (the cautious side: if Sage X3's received already leaves it out, the line shows Check, never a
+                 # wrong Matched)
+                 awaiting=round(max(0.0, rec_ - ret - rej - inv_), 6),
+                 price=num(r.get("netPrice")) or num(r.get("grossPrice")),
+                 supplier=str(g(r, "supplier._id") or g(r, "billBySupplier._id") or "").strip())
+        if x["pid"]:
+            rc_by_pid.setdefault(x["pid"], []).append(x)
+        rc_by_part.setdefault((x["po"], x["part"].upper()), []).append(x)
+    # the supplier's invoice number as Sage X3 holds it (supplierSourceDocument) - purchase invoices and the ledger's
+    # supplier invoices - for "already in Sage X3"
+    xinv = {}
+    for n in ("purchase_invoices", "supplier_invoices"):
+        for r in rows_of(files[n]):
+            sup_, doc = str(g(r, "billBySupplier._id") or "").strip(), _norm(g(r, "supplierSourceDocument"))
+            if sup_ and doc:
+                xinv.setdefault((sup_, doc), {})[str(g(r, "id")).strip()] = dict(
+                    kind="purchase invoice" if n == "purchase_invoices" else "supplier invoice",
+                    status=str(g(r, "status") or ""), date=str(g(r, "sourceDocumentDate") or "")[:10])
     out = dict(key=key, env=env, po=po, by_norm=by_norm, sup=sup, by_vat=by_vat, by_name=by_name, prod=prod,
                legacy=legacy, days={n: (f.parent.name if f else "") for n, f in files.items()},
-               register=bool(reg), register_file=str(reg or ""))
+               register=bool(reg), register_file=str(reg or ""),
+               receipts_read=bool(files["po_receipt_lines"]), receipt_lines=n_rc, receipts=len(hdr),
+               rc_by_pid=rc_by_pid, rc_by_part=rc_by_part,
+               invoices_read=bool(files["purchase_invoices"] or files["supplier_invoices"]), xinv=xinv,
+               x3_invoices=sum(len(v) for v in xinv.values()))
     _X3[env] = out
     return out
 
@@ -629,6 +686,41 @@ def _find_pos(d, X):
     return found, notes
 
 
+def _receipt_lines(X, b):
+    """The receipt lines booked against one PO line: by Sage X3's own link where both sides have it, else PO + part."""
+    if b.get("pid") and b["pid"] in X.get("rc_by_pid", {}):
+        return X["rc_by_pid"][b["pid"]]
+    return [x for x in X.get("rc_by_part", {}).get((b["po"], b["part"].upper()), [])
+            if not (b.get("pid") and x["pid"] and x["pid"] != b["pid"])]
+
+
+def _allocate(q, rl, notes):
+    """Capture's 'Select Delivery By Order': the invoice quantity taken from the receipts' quantity awaiting invoice,
+    oldest first. When the invoice names a delivery note that Goods In booked for this PO line, ONLY those deliveries
+    count - so an invoice for a delivery that's invoiced already shows 'already invoiced', never quietly takes another
+    delivery's quantity. Returns (covered, taken, awaiting, the receipts used, whether by delivery note)."""
+    named = [x for x in rl if x["slip"] and _norm(x["slip"]) in notes]
+    pool = named or rl
+    order = sorted(pool, key=lambda x: (x["date"] or "9", x["receipt"], x["line"]))
+    left, taken = q, []
+    for x in order:
+        if left <= 1e-9:
+            break
+        if x["awaiting"] <= 1e-9:
+            continue
+        t = min(left, x["awaiting"])
+        taken.append(dict(receipt=x["receipt"], line=x["line"], qty=round(t, 6), slip=x["slip"], date=x["date"],
+                          awaiting=x["awaiting"], price=x["price"]))
+        left -= t
+    return left <= 1e-9, taken, round(sum(x["awaiting"] for x in pool), 6), pool, bool(named)
+
+
+def _x3_dup(d, X, sup):
+    """Sage X3 invoices from this supplier with this invoice number (the supplier's number, supplierSourceDocument)."""
+    n = _norm(d.get("invoice_number"))
+    return X.get("xinv", {}).get((sup, n), {}) if sup and n else {}
+
+
 def match(rec, X, dups=None):
     """Matched / check / no_po / not_read, with every check and its reason."""
     d = rec.get("data") or {}
@@ -664,6 +756,7 @@ def match(rec, X, dups=None):
     res["notes"] += notes
     res["pos"] = pos
     po_lines = [ln for p in pos for ln in X["po"][p]]
+    notes_dn = {_norm(x) for x in (d.get("delivery_note_numbers") or []) if _norm(x)}
     po_sup = sorted({ln["supplier"] for ln in po_lines if ln["supplier"]})
     if po_sup:
         res["supplier"] = dict(code=po_sup[0], name=X["sup"].get(po_sup[0], {}).get("name", ""), how="the PO")
@@ -675,6 +768,16 @@ def match(rec, X, dups=None):
     elif inv_sup:
         c = sorted(inv_sup)[0]
         res["supplier"] = dict(code=c, name=X["sup"].get(c, {}).get("name", ""), how=f"the invoice's {how}")
+    sup_c = (res.get("supplier") or {}).get("code", "")
+    if X.get("invoices_read"):
+        hit = _x3_dup(d, X, sup_c)
+        if hit:
+            chk(False, "Already in Sage X3", f"{sup_c}'s invoice {d.get('invoice_number')} is already in Sage X3: "
+                + "; ".join(f"{v['kind']} {k}" + (f" ({v['status']})" if v["status"] else "") for k, v in sorted(hit.items())))
+        elif sup_c and d.get("invoice_number"):
+            chk(True, "Already in Sage X3", f"no Sage X3 invoice from {sup_c} has the number {d.get('invoice_number')}")
+    else:
+        chk(None, "Already in Sage X3", "not checked yet - Sage X3's purchase and supplier invoices aren't read yet")
     if not pos:
         res["status"] = "no_po"
         res["reasons"].insert(0, "No Sage X3 PO found" + (f": {'; '.join(notes)}" if notes else
@@ -760,13 +863,53 @@ def match(rec, X, dups=None):
             res["reasons"].append(f"{tag}: no unit price on the invoice")
         elif abs(a["p"] - b["price"]) <= PRICE_TOL:
             out.append(dict(ok=True, what="Price", detail=f"{a['p']:.4g} = PO"))
+        elif (b.get("gross") and abs(a["p"] - b["gross"]) <= PRICE_TOL and a["q"] and a["net"] is not None
+              and abs(a["net"] - a["q"] * b["price"]) <= max(TOTAL_TOL, abs(a["net"]) * 0.001)):
+            out.append(dict(ok=True, what="Price", detail=f"{a['p']:.4g} less discount = PO net {b['price']:.4g}"))
         else:
             out.append(dict(ok=False, what="Price", detail=f"invoice {a['p']:.4g}, PO {b['price']:.4g} "
                                                            f"({a['p'] - b['price']:+.4g})"))
             res["reasons"].append(f"{tag}: price {a['p']:.4g} on the invoice, {b['price']:.4g} on the PO")
+        rl = _receipt_lines(X, b) if X.get("receipts_read") else []
+        alloc = []
         if a["q"] is None:
             out.append(dict(ok=False, what="Quantity", detail="no quantity on the invoice"))
             res["reasons"].append(f"{tag}: no quantity on the invoice")
+        elif X.get("receipts_read") and (rl or basis != "ordered"):
+            # 9 Dec: Capture's match - the invoice line against the DELIVERIES booked in for it, their quantity
+            # awaiting invoice (booked in, less returned / rejected / already invoiced), in Sage X3's purchase receipts
+            ok, alloc, waiting, pool, by_dn = _allocate(a["q"], rl, notes_dn)
+            on = f" for delivery note {', '.join(sorted({x['slip'] for x in pool}))}" if by_dn else ""
+            if ok:
+                out.append(dict(ok=True, what="Delivery", detail="; ".join(
+                    f"{t['qty']:g} of {t['awaiting']:g} awaiting invoice on {t['receipt']}" for t in alloc)))
+            elif not rl:
+                why = "no receipt in Sage X3 for this PO line - the goods aren't booked in yet"
+                out.append(dict(ok=False, what="Delivery", detail=why))
+                res["reasons"].append(f"{tag}: {why}")
+            elif waiting <= 1e-9:
+                inv_ = sum(x["invoiced"] for x in pool)
+                why = (f"already invoiced - every receipt{on or ' for this PO line'} is invoiced in Sage X3 "
+                       f"({sum(x['received'] for x in pool):g} booked in, {inv_:g} invoiced)")
+                out.append(dict(ok=False, what="Delivery", detail=why))
+                res["reasons"].append(f"{tag}: {why}")
+            else:
+                why = (f"{a['q']:g} invoiced, only {waiting:g} awaiting invoice on {len(pool)} receipt(s){on} "
+                       f"({sum(x['received'] for x in pool):g} booked in, {sum(x['invoiced'] for x in pool):g} already invoiced)")
+                out.append(dict(ok=False, what="Delivery", detail=why))
+                res["reasons"].append(f"{tag}: {why}")
+            if alloc and notes_dn:
+                slips = {_norm(t["slip"]) for t in alloc if t["slip"]}
+                if slips & notes_dn:
+                    out.append(dict(ok=True, what="Delivery note", detail=", ".join(sorted({t['slip'] for t in alloc if t['slip']}))))
+                elif not slips:
+                    out.append(dict(ok=None, what="Delivery note", detail="the invoice gives "
+                                    + ", ".join(d.get("delivery_note_numbers") or []) + "; the receipt has none (Goods In "
+                                    "didn't enter the supplier's delivery note)"))
+                else:
+                    out.append(dict(ok=None, what="Delivery note", detail="the invoice gives "
+                                    + ", ".join(d.get("delivery_note_numbers") or []) + "; the receipt has "
+                                    + ", ".join(sorted({t['slip'] for t in alloc if t['slip']}))))
         elif basis == "ordered":            # the pre-go-live test switch: the PO line's quantity, not receipts
             if a["q"] <= b["ordered"] + 1e-9:
                 out.append(dict(ok=True, what="Ordered (TEST)", detail=f"{a['q']:g} invoiced, {b['ordered']:g} on the PO "
@@ -774,18 +917,25 @@ def match(rec, X, dups=None):
             else:
                 out.append(dict(ok=False, what="Ordered (TEST)", detail=f"{a['q']:g} invoiced, only {b['ordered']:g} on the PO line"))
                 res["reasons"].append(f"{tag}: {a['q']:g} invoiced, only {b['ordered']:g} on the PO line (test mode)")
-        elif a["q"] <= b["received"] + 1e-9:
-            out.append(dict(ok=True, what="Received", detail=f"{a['q']:g} invoiced, {b['received']:g} received"))
+        elif a["q"] <= b["received"] - b.get("invoiced", 0) + 1e-9:      # receipts not read yet: the PO line's totals
+            out.append(dict(ok=True, what="Received", detail=f"{a['q']:g} invoiced, {b['received']:g} received"
+                            + (f", {b['invoiced']:g} already invoiced" if b.get("invoiced") else "")
+                            + " - each receipt not read yet"))
+        elif b.get("invoiced"):
+            out.append(dict(ok=False, what="Received", detail=f"{a['q']:g} invoiced, {b['received']:g} received of which "
+                                                              f"{b['invoiced']:g} already invoiced"))
+            res["reasons"].append(f"{tag}: {a['q']:g} invoiced, {b['received']:g} received, {b['invoiced']:g} already invoiced")
         else:
             out.append(dict(ok=False, what="Received", detail=f"{a['q']:g} invoiced, only {b['received']:g} received"))
             res["reasons"].append(f"{tag}: {a['q']:g} invoiced, only {b['received']:g} received")
-        if a["q"] is not None and a["p"] is not None and a["net"] is not None and abs(a["q"] * a["p"] - a["net"]) > max(
-                TOTAL_TOL, abs(a["net"]) * 0.001):
+        disc = any(x["what"] == "Price" and x["ok"] and "less discount" in x["detail"] for x in out)
+        if not disc and a["q"] is not None and a["p"] is not None and a["net"] is not None and abs(
+                a["q"] * a["p"] - a["net"]) > max(TOTAL_TOL, abs(a["net"]) * 0.001):
             out.append(dict(ok=False, what="Line sum", detail=f"{a['q']:g} x {a['p']:g} isn't {a['net']:.2f}"))
             res["reasons"].append(f"{tag}: quantity x price isn't the line's value")
         if b["closed"]:
             out.append(dict(ok=None, what="PO line", detail="closed in Sage X3"))
-        res["lines"].append(dict(inv=ln, po=b, checks=out))
+        res["lines"].append(dict(inv=ln, po=b, checks=out, receipts=alloc))
     # totals
     net, vat, gross, rate = (_n(d.get(k)) for k in ("net_total", "vat_total", "gross_total", "vat_rate"))
     if net is not None and abs(lines_net - net) > max(TOTAL_TOL, abs(net) * 0.001):
@@ -804,9 +954,32 @@ def match(rec, X, dups=None):
     other = [x for x in (dups or {}).get(k, []) if x != rec.get("id")]
     if k[1] and other:
         chk(False, "Duplicate", f"the same invoice number is in {len(other)} other PDF(s) read")
-    chk(None, "Already invoiced", "not checked yet - Sage X3's invoiced quantity on PO lines isn't read yet")
     res["status"] = "check" if res["reasons"] else "matched"
+    res["x3_invoice"] = _proposal(d, res) if res["status"] == "matched" else None
     return res
+
+
+def _ukd(s):
+    s = str(s or "")
+    return f"{s[8:10]}/{s[5:7]}/{s[2:4]}" if re.match(r"\d{4}-\d\d-\d\d", s) else s
+
+
+def _proposal(d, res):
+    """Step 6 of Farhana's process - the Sage X3 purchase invoice this match would make, ON HOLD for Finance: each line
+    against its receipt. Shown only; nothing is created in Sage X3 (that needs Finance's rules and Acuity's route in)."""
+    lines = []
+    for L in res["lines"]:
+        b = L.get("po")
+        for t in L.get("receipts") or []:
+            lines.append(dict(receipt=t["receipt"], receipt_line=t["line"], po=b["po"], po_line=b["line"], part=b["part"],
+                              qty=t["qty"], price=_n(L["inv"].get("unit_price")), net=round(t["qty"] * (_n(L["inv"].get("unit_price")) or 0), 2)))
+        if b and not L.get("receipts"):
+            lines.append(dict(receipt="", receipt_line="", po=b["po"], po_line=b["line"], part=b["part"],
+                              qty=_n(L["inv"].get("quantity")), price=_n(L["inv"].get("unit_price")),
+                              net=_n(L["inv"].get("net_amount"))))
+    return dict(supplier=(res.get("supplier") or {}).get("code", ""), supplier_document=d.get("invoice_number", ""),
+                document_date=d.get("invoice_date", ""), currency=d.get("currency", ""), net=d.get("net_total", ""),
+                vat=d.get("vat_total", ""), gross=d.get("gross_total", ""), lines=lines, test=bool(res.get("test")))
 
 
 def _dups():
@@ -898,8 +1071,55 @@ def get_csv(env="uat", **_):
     return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
 
 
+_PULL = {}                       # env -> the background read of receipts and invoices: running / last result
+
+
+def _pull_state_file():
+    return work_dir() / "capture_pull.json"
+
+
+def capture_pull(env, force=False):
+    """Read Sage X3's purchase receipts and purchase / supplier invoices in full for one environment, in the background
+    (x3_api.py pull - read-only, as Daily Sales' Build does): when any of them has never been read, then once a day
+    (a record deleted in Sage X3 drops out). Between reads the 5-minute top-up keeps them current. Never in tests."""
+    if NO_PULL:
+        return dict(state="off")
+    st = _jload(_pull_state_file(), {})
+    me = st.get(env, {})
+    root = exports_root(env)
+    missing = [n for n in CAPTURE_SETS if not newest(root, n)]
+    due = force or missing or me.get("day") != dt.date.today().isoformat()
+    if _PULL.get(env, {}).get("running") or not due:
+        return dict(me, running=bool(_PULL.get(env, {}).get("running")), missing=missing)
+    if me.get("at") and not force and (time.time() - me.get("t", 0)) < 30 * 60 and not me.get("ok"):
+        return dict(me, running=False, missing=missing)          # failed less than 30 minutes ago: not again yet
+    _PULL[env] = dict(running=True, started=dt.datetime.now().isoformat(timespec="seconds"))
+
+    def go():
+        import subprocess
+        api = HERE.parent.parent / "integration" / "x3_api" / "x3_api.py"
+        try:
+            r = subprocess.run([sys.executable, str(api), "pull", *CAPTURE_SETS, "--env", env], capture_output=True,
+                               text=True, timeout=1200, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            got = [ln.strip() for ln in r.stdout.splitlines() if any(ln.startswith(n + ":") for n in CAPTURE_SETS)]
+            ok = bool(got) and not any("FAILED" in x for x in got if "optional" not in x)
+            res = dict(ok=ok, lines=got[-8:] or [(r.stderr or r.stdout).strip()[-300:]])
+        except Exception as e:                       # noqa: BLE001 - a failed read never stops the screen
+            res = dict(ok=False, lines=[str(e)[:300]])
+        res.update(day=dt.date.today().isoformat(), at=dt.datetime.now().strftime("%d/%m/%y %H:%M"), t=time.time())
+        with _lock:
+            allst = _jload(_pull_state_file(), {})
+            allst[env] = res
+            _jsave(_pull_state_file(), allst)
+        _PULL[env] = dict(running=False)
+
+    threading.Thread(target=go, name=f"pinv-capture-pull-{env}", daemon=True).start()
+    return dict(me, running=True, missing=missing)
+
+
 def get_info(env="uat", **_):
     X = _x3(_env(env))
+    pull = capture_pull(env)
     folder_ok, folder_why = _share_ok()
     copy_n, copy_at = 0, 0.0
     if copy_dir().is_dir():
@@ -925,7 +1145,9 @@ def get_info(env="uat", **_):
                 claude_why="" if pkg else "the anthropic package isn't installed",
                 days=X["days"], po_lines=sum(len(v) for v in X["po"].values()), pos=len(X["po"]),
                 suppliers=len(X["sup"]), register=X["register"], legacy_pos=len(X["legacy"]),
-                price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info(), test=_test_info(_env(env)))
+                price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info(), test=_test_info(_env(env)),
+                receipts_read=X["receipts_read"], receipts=X["receipts"], receipt_lines=X["receipt_lines"],
+                invoices_read=X["invoices_read"], x3_invoices=X["x3_invoices"], pull=pull)
 
 
 def get_guide(**_):

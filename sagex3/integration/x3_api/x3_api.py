@@ -499,6 +499,13 @@ NODES = {
     "projects":               ["x3ProjectManagement", "project"],
     # 2 Dec (fields x3MasterData.supplier on SDI Mig): the suppliers a target holds, for the transaction reload's check
     "suppliers":              ["x3MasterData", "supplier"],
+    # 9 Dec (SCRUM-384, Farhana's Capture process on Sage X3: each invoice line to the DELIVERY booked in for it - its
+    # quantity awaiting invoice - and the invoice not already in Sage X3). Nodes and fields as `find-fields` listed
+    # them on the server (x3_fields_capture.txt, 9 Dec) - none guessed. Read-only.
+    "po_receipt_lines":       ["x3Purchasing", "purchaseReceiptLine"],
+    "po_receipts":            ["x3Purchasing", "purchaseReceipt"],
+    "purchase_invoices":      ["x3Purchasing", "purchaseInvoice"],
+    "supplier_invoices":      ["x3Finance", "supplierInvoice"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "wo_operations", "stock", "so_lines", "po_lines", "products",
                "boms", "routes"}
@@ -572,11 +579,28 @@ LEAN = {
     "projects":               "id localizedDescription localizedShortDescription category { code description } "
                               "customer { _id } salesRepresentative { name } projectStatus type isClosed isActive "
                               "openingDate startDate endDate dueDate",
+    # 9 Dec (x3_fields_capture.txt): a receipt line - what Goods In booked in against a PO line, and how much of it is
+    # already invoiced; the receipt's header holds the supplier's delivery note (supplierPackingSlip)
+    "po_receipt_lines":       "purchaseReceipt { id } lineNumber receiptDate purchaseOrder { id } purchaseOrderLine { _id } "
+                              "purchaseOrderSequence supplier { _id } billBySupplier { _id } product { code } "
+                              "productDescriptionInUserLanguage purchaseUnit { code } quantityInPurchaseUnitReceived "
+                              "quantityInPurchaseUnitRejected quantityInPurchaseUnitReturned quantityInPurchaseUnitInvoiced "
+                              "isInvoiced grossPrice netPrice currency { code } lineAmountExcludingTax",
+    "po_receipts":            "id receiptDate supplier { _id } supplierPackingSlip supplierPackingSlipDate invoicedStatus "
+                              "numberOfLines numberOfLinesFullyInvoiced currency { code } totalAmountExcludingTax",
+    # the supplier's invoice number as Sage X3 holds it, for "already in Sage X3": purchase invoices (matched to POs /
+    # receipts) and the supplier invoices of the ledger (the open items loaded at go-live are there too)
+    "purchase_invoices":      "id invoiceType { code } category status matchStatus debitOrCredit supplierSourceDocument "
+                              "sourceDocumentDate invoiceNumber billBySupplier { _id } currency { code } "
+                              "totalAmountExcludingTax totalAmountIncludingTax accountingDate",
+    "supplier_invoices":      "id invoiceType { code } category status debitOrCredit supplierSourceDocument sourceDocumentDate "
+                              "invoiceNumber billBySupplier { _id } currency { code } totalAmountIncludingTax accountingDate",
 }
 # Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
 ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
               "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs",
-              "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines", "projects", "suppliers"}
+              "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines", "projects", "suppliers",
+              "po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order
@@ -597,7 +621,11 @@ OPTIONAL = {
     "po_lines": ["project { id localizedDescription }",
                  # 7 Dec (Regional Revenue, James Ryan's UK sub-con jobs): what the line was raised for - confirmed by
                  # `fields x3Purchasing.purchaseOrderLine` on We are SDI (x3_fields_subcon.txt), none guessed
-                 "workInProgressOrderNumber", "workOrderInProgressType", "salesOrder { id }"],
+                 "workInProgressOrderNumber", "workOrderInProgressType", "salesOrder { id }",
+                 # 9 Dec (SCRUM-384, x3_fields_capture.txt): the PO line's own key (receipt lines point at it), its net
+                 # price after discounts, what's invoiced so far, and its matching tolerance - for the invoice match
+                 "_id", "netPrice", "quantityInPurchaseUnitInvoiced", "numberOfReceipts", "numberOfInvoices",
+                 "matchingTolerance { code }"],
     # 6 Dec (LO-13): confirmed by `fields x3Manufacturing.workOrderOperationLine` on We are SDI; also tried here so a
     # server whose api_datasets.json was drafted before 6 Dec still gets them
     "wo_operations": ["operationDescription", "timeUnit", "baseQuantity", "completedSetupTime",
@@ -612,10 +640,23 @@ OPTIONAL = {
 #  workOrderProductLine has no project - only projectTaskNumber - so works orders link through their sales order)
 
 
+def _has_field(fields, f):
+    """Whether the selection already asks for f. A plain name (9 Dec: the PO line's own _id) counts only at the top
+    level - "orderFromSupplier { _id }" doesn't ask for the line's _id; a selection with braces as before."""
+    if "{" in f:
+        return f in fields
+    top = fields
+    while True:
+        new = re.sub(r"\{[^{}]*\}", " ", top)
+        if new == top:
+            return f in top.split()
+        top = new
+
+
 def with_optional(c, name, ds):
     """ds with whichever of OPTIONAL[name] this X3 accepts (one tiny read each). X3 not answering stops the pull as
     before; any other refusal just leaves that field out, said on the log line."""
-    extra = [f for f in OPTIONAL.get(name, []) if f not in ds.get("fields", "")]
+    extra = [f for f in OPTIONAL.get(name, []) if not _has_field(ds.get("fields", ""), f)]
     if not extra or ds.get("class"):
         return ds
     keep, drop = [], []
@@ -1239,7 +1280,11 @@ SYNC_KEYS = {"products": ("code",), "work_centres": ("code",), "customers": ("_i
              "wo_materials": ("number.number", "lineNumber._id", "bomSequence", "product.code"),
              "wo_operations": ("workOrder.number", "operationNumber"),
              "so_lines": ("salesOrder.id", "lineNumber"), "po_lines": ("purchaseOrder.id", "lineNumber"),
-             "sales_invoices": ("id",), "sales_invoice_lines": ("salesInvoice.id", "lineNumber")}
+             "sales_invoices": ("id",), "sales_invoice_lines": ("salesInvoice.id", "lineNumber"),
+             # 9 Dec (SCRUM-384): receipts and purchase / supplier invoices, for the invoice match - topped up once
+             # the invoice screen has read them in full the first time
+             "po_receipt_lines": ("purchaseReceipt.id", "lineNumber"), "po_receipts": ("id",),
+             "purchase_invoices": ("id",), "supplier_invoices": ("id",)}
 SYNC_PARENT = {"boms": ("parentProduct.code", ["{{parentProduct: {{code: '{c}'}}}}", "{{parentProduct: '{c}'}}"]),
                "routes": ("product.code", ["{{product: {{code: '{c}'}}}}", "{{product: '{c}'}}"])}
 STOCK_MOVES = {"stock", "so_lines", "po_lines", "wo_materials", "wo_products", "works_orders"}

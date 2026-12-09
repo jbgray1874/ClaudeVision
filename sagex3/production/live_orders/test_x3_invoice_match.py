@@ -19,7 +19,8 @@ HERE = Path(__file__).resolve().parent
 TMP = Path(tempfile.mkdtemp(prefix="pinv_test_"))
 EXP = TMP / "X3_exports"
 os.environ.update(PINV_WORK=str(TMP / "work"), X3_EXPORT_DIR=str(EXP), LEGACY_NUMBERS=str(TMP / "legacy" / "legacy_numbers.csv"),
-                  PINV_FOLDER=str(TMP / "no-share"), PINV_ENV_FILE=str(TMP / "portal.env"), PINV_PRICE_TOL="0.01")
+                  PINV_FOLDER=str(TMP / "no-share"), PINV_ENV_FILE=str(TMP / "portal.env"), PINV_PRICE_TOL="0.01",
+                  PINV_NO_PULL="1")      # never start a Sage X3 read
 os.environ.pop("ANTHROPIC_API_KEY", None)
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "integration" / "x3_api")]
 
@@ -61,18 +62,21 @@ READS = {}
 
 
 def inv(key, po="POH-T001", lines=(("BOX06", 10, 5.00),), net=None, vat=None, gross=None, kind="invoice",
-        vat_no="GB 123 4567 89", supplier="TEST PACKAGING LTD", number=None, currency="GBP", readable="yes", rate="20"):
+        vat_no="GB 123 4567 89", supplier="TEST PACKAGING LTD", number=None, currency="GBP", readable="yes", rate="20",
+        dn=(), net_amounts=None):
     ls = [dict(line_ref="", our_part_code=c, supplier_code="", description=(c or "Carriage"), quantity=str(q),
                unit="EA", unit_price=f"{p:.4f}", discount="", net_amount=f"{q * p:.2f}", vat_rate=rate, po_number="")
           for c, q, p in lines]
-    n = round(sum(q * p for _c, q, p in lines), 2) if net is None else net
+    for ln, na in zip(ls, net_amounts or []):           # a line printed gross, less a discount
+        ln["net_amount"] = f"{na:.2f}"
+    n = (round(sum(net_amounts), 2) if net_amounts else round(sum(q * p for _c, q, p in lines), 2)) if net is None else net
     v = round(n * 0.2, 2) if vat is None else vat
     READS[key] = dict(document_type=kind, supplier_name=supplier, supplier_vat_number=vat_no, supplier_company_number="",
                       invoice_number=number or key, invoice_date="2026-12-01", due_date="2027-01-31", account_ref="",
                       currency=currency, net_total=f"{n:.2f}", vat_total=f"{v:.2f}",
                       gross_total=f"{(n + v if gross is None else gross):.2f}", vat_rate=rate, carriage_total="",
                       payment_terms="60 days", readable=readable, notes="", po_numbers=[po] if po else [],
-                      delivery_note_numbers=[], lines=ls)
+                      delivery_note_numbers=list(dn), lines=ls)
     return key
 
 
@@ -223,6 +227,76 @@ r = M.auto_run(say=lambda *_: None)
 ok(r["read"] == 1 and r["already"] == 2, "the next run reads only what's new")
 u = M.get_info("mig")["usage"]
 ok(u["reads"] > 0 and u["avg_in"] == 3000 and u.get("cost") is not None, "the token tally and cost show on the screen")
+
+print("== Farhana's Capture process: each line to the DELIVERY awaiting invoice (Sage X3 receipts)")
+day = EXP / DAY
+PO_LINES.append(("POH-T004", 1000, "S1", "SHLF9", 10, 10, 10.00, "GBP"))     # gross 10.00, net 9.00 (10% discount)
+_write(EXP, PO_LINES)
+pl = json.load(open(day / "po_lines.json"))
+for r in pl:
+    r["_id"] = f"{r['purchaseOrder.id']}~{r['lineNumber']}"
+    r["netPrice"] = 9.0 if r["purchaseOrder.id"] == "POH-T004" else r["grossPrice"]
+json.dump(pl, open(day / "po_lines.json", "w"))
+json.dump([{"id": "PTH-R001", "receiptDate": "2026-11-25", "supplier._id": "S1", "supplierPackingSlip": "DN-23709"},
+           {"id": "PTH-R002", "receiptDate": "2026-11-28", "supplier._id": "S1", "supplierPackingSlip": "DN-23800"},
+           {"id": "PTH-R003", "receiptDate": "2026-11-29", "supplier._id": "S1", "supplierPackingSlip": ""},
+           {"id": "PTH-R004", "receiptDate": "2026-11-30", "supplier._id": "S1", "supplierPackingSlip": "DN-24000"}],
+          open(day / "po_receipts.json", "w"))
+
+
+def rl(rid, ln, po, pol, part, rec, inv_, net):
+    return {"purchaseReceipt.id": rid, "lineNumber": ln, "purchaseOrder.id": po, "purchaseOrderLine._id": f"{po}~{pol}",
+            "product.code": part, "quantityInPurchaseUnitReceived": rec, "quantityInPurchaseUnitInvoiced": inv_,
+            "quantityInPurchaseUnitReturned": 0, "quantityInPurchaseUnitRejected": 0, "netPrice": net, "supplier._id": "S1",
+            "receiptDate": ""}
+
+
+json.dump([rl("PTH-R001", 1000, "POH-T001", 1000, "BOX06", 6, 0, 5.0),     # delivery 1: 6, none invoiced
+           rl("PTH-R002", 1000, "POH-T001", 1000, "BOX06", 4, 4, 5.0),     # delivery 2: 4, invoiced already
+           rl("PTH-R003", 1000, "POH-T001", 2000, "PNL02", 2, 0, 12.5),    # no delivery note entered by Goods In
+           rl("PTH-R004", 1000, "POH-T004", 1000, "SHLF9", 10, 0, 9.0)],
+          open(day / "po_receipt_lines.json", "w"))
+json.dump([{"id": "PI-0001", "billBySupplier._id": "S1", "supplierSourceDocument": "OLD-77", "status": "Posted"}],
+          open(day / "purchase_invoices.json", "w"))
+json.dump([], open(day / "supplier_invoices.json", "w"))
+info = M.get_info("mig")
+ok(info["receipts_read"] and info["receipt_lines"] == 4 and info["x3_invoices"] == 1 and info["pull"]["state"] == "off",
+   "the Ready panel counts Sage X3's receipts and invoices (and starts no read in a test)")
+d = look(read(inv("R01", lines=(("BOX06", 6, 5.00),), dn=["DN-23709"])))
+al = d["match"]["lines"][0]["receipts"]
+ok(d["row"]["status"] == "matched" and len(al) == 1 and al[0]["receipt"] == "PTH-R001" and al[0]["qty"] == 6,
+   f"6 invoiced, 6 awaiting on the delivery DN-23709: Matched to receipt PTH-R001 ({reasons(d)})")
+ok(any(c["what"] == "Delivery note" and c["ok"] for c in d["match"]["lines"][0]["checks"]), "  ... and the delivery note agrees")
+v = d["match"]["x3_invoice"]
+ok(v and v["supplier"] == "S1" and v["supplier_document"] == "R01" and v["lines"][0]["receipt"] == "PTH-R001",
+   "  ... and the Sage X3 invoice it would make (step 6) is shown: supplier, their invoice number, each receipt line")
+d = look(read(inv("R02", lines=(("BOX06", 7, 5.00),))))
+ok(d["row"]["status"] == "check" and "only 6 awaiting invoice" in reasons(d),
+   f"7 invoiced, 10 booked in but 4 already invoiced: Check ({reasons(d)[:110]})")
+d = look(read(inv("R03", lines=(("BOX06", 4, 5.00),), dn=["DN-23800"])))
+ok(d["row"]["status"] == "check" and "already invoiced" in reasons(d) and "DN-23800" in reasons(d),
+   "an invoice for a delivery that's invoiced already (its delivery note): Check 'already invoiced', not another delivery")
+d = look(read(inv("R04", lines=(("PNL02", 2, 12.50),), dn=["DN-55555"])))
+dn_chk = [c for c in d["match"]["lines"][0]["checks"] if c["what"] == "Delivery note"]
+ok(d["row"]["status"] == "matched" and dn_chk and dn_chk[0]["ok"] is None,
+   "Goods In didn't enter the delivery note: Matched, with the delivery note shown as a note to look at")
+d = look(read(inv("R05", po="POH-T002", lines=(("BOX06", 5, 5.00),))))
+ok(d["row"]["status"] == "check" and "aren't booked in yet" in reasons(d), "no receipt in Sage X3 yet: Check 'goods aren't booked in yet'")
+d = look(read(inv("R06", po="POH-T004", lines=(("SHLF9", 10, 9.00),))))
+ok(d["row"]["status"] == "matched", "the PO line's NET price (after its discount) is the price matched")
+d = look(read(inv("R07", po="POH-T004", lines=(("SHLF9", 10, 10.00),), net_amounts=[90.00])))
+ok(d["row"]["status"] == "matched", "an invoice printing the gross price less the discount (line value at net): Matched")
+d = look(read(inv("R08", po="POH-T004", lines=(("SHLF9", 10, 10.00),))))
+ok(d["row"]["status"] == "check" and "price" in reasons(d), "the gross price with no discount taken: Check")
+d = look(read(inv("R09", number="OLD-77")))
+ok(d["row"]["status"] == "check" and "Already in Sage X3" in reasons(d) and "PI-0001" in reasons(d),
+   "the supplier's invoice number is in Sage X3 already: Check, naming the Sage X3 invoice")
+M.post_setting(json.dumps({"test_qty_ordered": True, "by": "Tester"}).encode(), env="mig")
+d = look(read(inv("R10", po="POH-T002", lines=(("BOX06", 5, 5.00),))))
+ok(d["row"]["status"] == "matched" and d["row"]["test"], "test mode, no receipts for the line: against the PO line, marked TEST")
+d = look(read(inv("R11", lines=(("BOX06", 7, 5.00),))))
+ok(d["row"]["status"] == "check" and "awaiting invoice" in reasons(d), "test mode, receipts there: the real receipt check still applies")
+M.post_setting(json.dumps({"test_qty_ordered": False, "by": "Tester"}).encode(), env="mig")
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED'} - SDI Purchase Stock Invoice Match tests")

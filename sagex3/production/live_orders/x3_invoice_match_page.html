@@ -151,6 +151,7 @@ function status(i){
    +(i.folder_ok?it(true,'PL Invoices folder',esc(i.folder)):i.copy_pdfs?`<div class="si amber"><b>~ PL Invoices: the copy on the server</b><span class="muted">${i.copy_pdfs.toLocaleString('en-GB')} PDFs, newest ${esc(i.copy_newest)}. The server can't open ${esc(i.folder)} itself (${esc(i.folder_why||'no access')}) - IT can give it read access.</span></div>`
       :it(false,'PL Invoices folder',`The server can't open ${esc(i.folder)} (${esc(i.folder_why||'no access')}) and there's no copy on it yet. Upload PDFs below, or copy the folder to the server (see the user guide), or ask IT to give the server read access.`))
    +it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers${d.suppliers?'':' - suppliers not pulled yet'}`:'Not pulled yet - Regenerate on Live Orders.')
+   +rtile(i)
    +qtile(i.test||{})
    +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs · price tolerance ${i.price_tol} per unit`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
 
@@ -159,6 +160,16 @@ function status(i){
 // environment, shown loudly, logged with who and when, and it stops working by itself at go-live.
 let TEST={};
 const ukday=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
+// 9 Dec (Farhana's Capture process): each invoice line is matched to the DELIVERY booked in for it - Sage X3's purchase
+// receipts, the quantity awaiting invoice - and the invoice is checked against Sage X3's purchase / supplier invoices
+function rtile(i){const d=i.days||{},p=i.pull||{};
+  const run=p.running?' Reading them from Sage X3 now (a minute or two) - press ⟳ Refresh shortly.':'';
+  const last=p.at?` Last full read ${esc(p.at)}${p.ok===false?' - FAILED: '+esc((p.lines||[]).join(' ')):''}.`:'';
+  const rc=i.receipts_read?`<div class="si"><b class="ok">✓ Sage X3 receipts (deliveries booked in)</b><span class="muted">${i.receipts.toLocaleString('en-GB')} receipts, ${i.receipt_lines.toLocaleString('en-GB')} lines (${ukd(d.po_receipt_lines)}), with the supplier's delivery note and what's invoiced of each.${last}${run}</span></div>`
+    :`<div class="si amber"><b class="wa">~ Sage X3 receipts: not read yet</b><span class="muted">Until they are, each line is checked against the PO line's total received.${run||last}</span></div>`;
+  const iv=i.invoices_read?`<div class="si"><b class="ok">✓ Sage X3 invoices (already in Sage X3?)</b><span class="muted">${i.x3_invoices.toLocaleString('en-GB')} purchase and supplier invoices with the supplier's number (${ukd(d.purchase_invoices||d.supplier_invoices)}).</span></div>`
+    :`<div class="si amber"><b class="wa">~ Sage X3 invoices: not read yet</b><span class="muted">"Already in Sage X3" isn't checked until they are.${run}</span></div>`;
+  return rc+iv}
 function qtile(t){TEST=t;testban();
   if(t.on)return `<div class="si amber"><b class="wa">~ Quantity check: TEST MODE</b><span class="muted">Invoiced quantities are compared with the PO line, NOT with what has been received. Switched on by ${esc(t.by)} ${esc(String(t.at).replace('T',' '))}; stops by itself on ${ukday(t.until)} (go-live).</span><div><button id="testoff" style="margin-top:6px">Switch test mode off</button></div></div>`;
   return `<div class="si"><b class="ok">✓ Quantity check: against what's been received</b><span class="muted">The real check.${t.expired?' The test switch stopped working at go-live.':` Before go-live, receipts are still booked in Access, so nothing can match yet - <a href="#" id="teston">switch test mode on</a> for ${esc(ENVS[ENV])} to compare with the PO line's quantity instead (until ${ukday(t.until)}).`}</span></div>`}
@@ -259,15 +270,20 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
   if(m.notes&&m.notes.length)h+=`<div class="msg info" style="margin-top:10px">${m.notes.map(esc).join('<br>')}</div>`;
   if((m.reasons||[]).length)h+=`<div class="msg ${m.status==='check'?'warn':'err'}" style="margin-top:10px"><b>Why it needs a look:</b><br>${m.reasons.map(esc).join('<br>')}</div>`;
   else if(m.status==='matched')h+=m.test?`<div class="testban" style="margin-top:10px">✓ Matched in TEST MODE: every line found on the PO at the PO's price, no more than the PO line's quantity, and the totals add up. Goods received were NOT checked.</div>`
-    :`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched:</b> every line found on the PO at the PO's price, no more than received, and the totals add up.</div>`;
+    :`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched:</b> every line found on the PO at the PO's price, against deliveries booked in and awaiting invoice in Sage X3, the totals add up and it isn't in Sage X3 already.</div>`;
   h+=`<h3>Checks</h3>`+(m.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('');
-  h+=`<h3>Lines - the invoice against Sage X3</h3><div class="tbl" style="max-height:none"><table><thead><tr><th>Invoice line</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Net</th><th>Sage X3 PO line</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">PO price</th><th>Checks</th></tr></thead><tbody>`
+  h+=`<h3>Lines - the invoice against Sage X3</h3><div class="tbl" style="max-height:none"><table><thead><tr><th>Invoice line</th><th class="n">Qty × price = net</th><th>Sage X3 PO line</th><th>Receipt (delivery) in Sage X3</th><th style="min-width:220px">Checks</th></tr></thead><tbody>`
    +(m.lines||[]).map(L=>{const a=L.inv||{},b=L.po;return `<tr><td>${esc([a.our_part_code,a.supplier_code].filter(Boolean).join(' / '))}${a.our_part_code||a.supplier_code?'<br>':''}<span class="muted">${esc(a.description)}</span></td>
-     <td class="n">${esc(a.quantity)}</td><td class="n">${esc(a.unit_price)}</td><td class="n">${money(a.net_amount)}</td>
-     <td>${b?`${esc(b.po)} / ${esc(b.line)}<br><b>${esc(b.part)}</b> <span class="muted">${esc(b.desc)}</span>`:'<span class="muted">-</span>'}</td>
-     <td class="n">${b?b.ordered:''}</td><td class="n">${b?b.received:''}</td><td class="n">${b?b.price:''}</td>
+     <td class="n" style="white-space:nowrap">${esc(a.quantity)} × ${esc(a.unit_price)}<br>= ${money(a.net_amount)}</td>
+     <td>${b?`<b>${esc(b.part)}</b> · ${esc(b.po)} / ${esc(b.line)}<br><span class="muted">ordered ${b.ordered} · received ${b.received}${b.invoiced?` · invoiced ${b.invoiced}`:''} · price ${b.price}</span>`:'<span class="muted">-</span>'}</td>
+     <td>${(L.receipts||[]).map(t=>`${esc(t.receipt)} / ${esc(t.line)}: <b>${t.qty}</b> of ${t.awaiting} awaiting<br><span class="muted">${t.slip?'delivery note '+esc(t.slip):'no delivery note'}${t.date?' · '+ukday(t.date):''}</span>`).join('<br>')||'<span class="muted">-</span>'}</td>
      <td>${(L.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('')}</td></tr>`}).join('')
    +`</tbody></table></div>`;
+  if(m.x3_invoice){const v=m.x3_invoice;h+=`<h3>Step 6 - the Sage X3 purchase invoice this would make, on hold (not created yet)</h3>
+    <p class="muted" style="margin:0 0 6px">Nothing is written to Sage X3 yet: this shows what would go in, for Finance to check. Creating it waits for Finance's rules and Acuity's route into Sage X3.${v.test?' <b>TEST MODE: no receipts behind it.</b>':''}</p>
+    <div class="kv"><div>Supplier</div><div>${esc(v.supplier)}</div><div>Supplier's invoice no.</div><div>${esc(v.supplier_document)}</div><div>Invoice date</div><div>${ukd(v.document_date)}</div><div>Currency</div><div>${esc(v.currency)}</div><div>Net / VAT / gross</div><div>${money(v.net)} / ${money(v.vat)} / ${money(v.gross)}</div></div>
+    <div class="tbl" style="max-height:none;margin-top:6px"><table><thead><tr><th>Receipt / line</th><th>PO / line</th><th>Part</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Net</th></tr></thead><tbody>`
+    +v.lines.map(x=>`<tr><td>${x.receipt?esc(x.receipt)+' / '+esc(x.receipt_line):'<span class="muted">- (test mode)</span>'}</td><td>${esc(x.po)} / ${esc(x.po_line)}</td><td>${esc(x.part)}</td><td class="n">${x.qty??''}</td><td class="n">${x.price??''}</td><td class="n">${money(x.net)}</td></tr>`).join('')+`</tbody></table></div>`}
   if(d.notes)h+=`<p class="muted"><b>Read note:</b> ${esc(d.notes)}</p>`;
   $('#dright').innerHTML=h;workbox()}
 $('#dclose').onclick=()=>{CUR='';$('#detail').classList.add('hide');rows()};
