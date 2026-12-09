@@ -400,6 +400,59 @@ def _ret_fields(types, tname):
     return pick[:2] or ["__typename"]
 
 
+def create_fields(schema, words):
+    """9 Dec (SCRUM-384, step 6 of Farhana's process - the portal creates the Sage X3 purchase invoice, not posted, its
+    lines against their receipt lines): for every create / update mutation whose node name holds one of the words, the
+    input fields X3 wants - name, type, required - and those of each input type inside it (the lines), two levels down.
+    A pure function of the schema: field names come from X3 itself, never guessed."""
+    s = schema["__schema"]
+    types = {t["name"]: t for t in s["types"]}
+    root = (s.get("mutationType") or {}).get("name")
+    words = [w.lower() for w in words]
+    out = []
+
+    def fields_of(tname, depth, seen):
+        rows = []
+        for f in types.get(tname, {}).get("inputFields") or []:
+            b = _base(f["type"])
+            rows.append(("  " * depth) + f"{f['name']}: {_sig(f['type'])}" + ("  REQUIRED" if f["type"]["kind"] == "NON_NULL" else "")
+                        + (" (enum: " + ", ".join(v["name"] for v in (types.get(b.get("name"), {}).get("enumValues") or [])[:12]) + ")"
+                           if b.get("kind") == "ENUM" else ""))
+            if b.get("kind") == "INPUT_OBJECT" and depth < 3 and b["name"] not in seen:
+                rows += fields_of(b["name"], depth + 1, seen | {b["name"]})
+        return rows
+
+    for top in (types.get(root, {}).get("fields") or []) if root else []:
+        for node in types.get(_base(top["type"]).get("name"), {}).get("fields") or []:
+            if not any(w in node["name"].lower() for w in words):
+                continue
+            for op in types.get(_base(node["type"]).get("name"), {}).get("fields") or []:
+                if op["name"] not in ("create", "update"):
+                    continue
+                out.append(f"{top['name']}.{node['name']}.{op['name']}  -> returns {_base(op['type']).get('name')}")
+                for arg in op.get("args") or []:
+                    b = _base(arg["type"])
+                    out.append(f"  arg {arg['name']}: {_sig(arg['type'])}")
+                    if b.get("kind") == "INPUT_OBJECT":
+                        out += ["  " + r for r in fields_of(b["name"], 1, {b["name"]})]
+    return out
+
+
+def create_fields_cmd(a):
+    """Read-only: introspect X3 (a query) and list what it lets us create for the given words, saved to a text file."""
+    c = load_conf() if CONF.exists() else x3_api.load_conf()
+    c = x3_api.for_env(c, a.env)
+    sch = x3_api.gql(c, INTROSPECT)                     # a query - the read-only client sends it
+    rows = create_fields(sch, a.words)
+    out = Path(a.out or (x3_api.CONF.parent / f"x3_create_fields_{a.env}.txt"))
+    text = (f"X3 endpoint: {c.get('endpoint')} ({x3_api.ENVS[a.env]['label']}) - create / update mutations for "
+            f"{', '.join(a.words)}:\n" + ("\n".join(rows) if rows else "NONE - X3's GraphQL offers no create or update for these"))
+    out.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    print(f"\nSaved in {out}")
+    return 0
+
+
 def mutations(a):
     """Read-only: introspect X3, save the schema, print what can be created and how our fields map."""
     c = load_conf() if CONF.exists() else x3_api.load_conf()
@@ -933,6 +986,11 @@ def main(argv=None):
     m = sub.add_parser("mutations")
     m.add_argument("--json", action="store_true")
     m.add_argument("--env", choices=sorted(x3_api.ENVS), default="mig", help="mig = SDI Mig, uat = We are SDI")
+    cf = sub.add_parser("create-fields", help="9 Dec: read-only - what X3 lets us create for these words (purchase "
+                                              "invoice, receipt), with every input field; saved to a text file")
+    cf.add_argument("words", nargs="*", default=["purchaseinvoice", "supplierinvoice", "purchasereceipt"])
+    cf.add_argument("--env", choices=sorted(x3_api.ENVS), default="mig")
+    cf.add_argument("--out")
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")
     s.add_argument("--env", choices=sorted(x3_api.ENVS), default="mig")
@@ -952,6 +1010,8 @@ def main(argv=None):
         return setup(a)
     if a.cmd == "mutations":
         return mutations(a)
+    if a.cmd == "create-fields":
+        return create_fields_cmd(a)
     if a.cmd == "status":
         st = status(a.env)
         print(json.dumps(st, indent=1) if a.json else "\n".join(f"{k}: {v}" for k, v in st.items()))

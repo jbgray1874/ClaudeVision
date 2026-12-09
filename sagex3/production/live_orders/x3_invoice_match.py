@@ -966,7 +966,8 @@ def _ukd(s):
 
 def _proposal(d, res):
     """Step 6 of Farhana's process - the Sage X3 purchase invoice this match would make, ON HOLD for Finance: each line
-    against its receipt. Shown only; nothing is created in Sage X3 (that needs Finance's rules and Acuity's route in)."""
+    against its receipt. Shown only for now; next, the portal creates it in Sage X3 (James 9 Dec: "when we go live..
+    this will be through the portal.. we auto create") - SDI Mig first, We are SDI from go-live with his sign-off."""
     lines = []
     for L in res["lines"]:
         b = L.get("po")

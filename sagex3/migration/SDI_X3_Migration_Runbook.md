@@ -10047,3 +10047,23 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     numbers on the Sage X3 supplier records let the screen recognise the supplier (else by name).
   - **Testing the whole process before go-live**: Goods In books a few real deliveries in SDI Mig as Sage X3 receipts
     with the supplier's delivery note, then those invoices are read with test mode off.
+- **13:56 – Step 6 is ours, not Acuity's; the open points answered from our own load files; questions go to Farhana
+  (SCRUM-384).** James: "I assume that when we go live.. this will be through the portal.. we auto create. this is NOT a
+  question for Ethan... we match based on current rules... we have the templates.. we should be able to answer this... put
+  any questions we still don't know to farhana... she can ask ethan if she doesn't know." The Ethan email is dropped.
+  - **Step 6, the portal creates the Sage X3 purchase invoice** (not posted, for Finance to post), with the same write route
+    and safety as Estimate → Sage X3: test environments until James signs off live, create only, logged. First,
+    read-only: `x3_load.py create-fields` (new) lists every create / update Sage X3's GraphQL offers for purchase invoices,
+    supplier invoices and receipts, with each input field (required, enums, the lines two levels down), from Sage X3's own
+    schema - saved to `x3_create_fields_<env>.txt`. Tested on a made-up schema.
+  - **Answered from the load files:** discounts - `vw_POH_V2` / `build_mapped_guides.py`: Access PO lines carry
+    `POR_UOP_PRICE / POR_UOP_PRICE_PER` (or the foreign price) and no line discount, and YA004POH has no discount column, so
+    gross = net on migrated PO lines; receipts - the PO load is ordered − delivered − rejected, fully delivered lines aren't
+    loaded, no receipt file is in the load set, and the stock load (YA004SMR) already counts the goods, so pre-go-live
+    deliveries can't be loaded as receipts without doubling stock; supplier VAT numbers - 6.5 above: real ones for only 78
+    of 1,259 suppliers, about 427 made-up GB numbers for Finance to replace, so the supplier mostly comes from the PO.
+  - **Matching = Capture's current rules** (Farhana's notes): price to the penny, never more than awaiting invoice.
+  - **Questions for Farhana** (guide section 10): Capture's tolerance today; a delivery note that differs; Goods In typing
+    the delivery note on every receipt; which invoice type and fields she fills in when entering a purchase invoice by hand
+    in SDI Mig (what the portal will fill in); who releases / posts and limits; pre-go-live deliveries (accrual); carriage;
+    no-PO invoices; credit notes; currency rate; VAT; due date; volumes; when the made-up supplier VAT numbers are replaced.

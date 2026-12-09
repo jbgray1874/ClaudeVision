@@ -76,7 +76,7 @@ X3</b> (no connection to Access) and the supplier's PDF. Each step, today and on
 <tr><td>3. The invoice arrives</td><td>PDF to the Accounts inbox or Capture</td><td>The same</td><td>✓ From the PL Invoices folder, or uploaded</td></tr>
 <tr><td>4. Read the invoice</td><td>Capture reads the header and the lines</td><td>-</td><td>✓ Claude reads the same, and the delivery note number</td></tr>
 <tr><td>5. Match each line</td><td>To the delivery's quantity awaiting invoice, at the PO's price</td><td>Invoice line → PO line → receipt line(s) awaiting invoice</td><td>✓ <b>Done</b>: each line to its PO line and to the receipts awaiting invoice (oldest first, or the one whose delivery note is on the invoice); the price; not already in Sage X3</td></tr>
-<tr><td>6. Invoice on hold</td><td>Access makes it, status H, linked to the deliveries</td><td>A Sage X3 <b>purchase invoice</b>, its lines against the receipt lines, waiting for Finance</td><td><b>Shown, not created yet</b>: each matched invoice shows the Sage X3 invoice it would make. Creating it needs Finance's rules and Acuity's route into Sage X3 - SDI Mig first</td></tr>
+<tr><td>6. Invoice on hold</td><td>Access makes it, status H, linked to the deliveries</td><td>A Sage X3 <b>purchase invoice</b>, its lines against the receipt lines, not posted, waiting for Finance</td><td><b>Shown now; the portal will create it.</b> Each matched invoice shows the Sage X3 invoice it would make. Next, the portal creates it in Sage X3 itself (as Estimate creates products) - in SDI Mig first, then in We are SDI from go-live with James's sign-off</td></tr>
 <tr><td>7. Released and posted</td><td>Finance approves and posts (hope: automate)</td><td>Posted in Sage X3</td><td>Not yet</td></tr>
 <tr><td>8. In the ledger</td><td>Supplier ledger, nominal code, PDF attached</td><td>Sage X3 supplier account; the nominal from the product's purchase account</td><td>Not yet</td></tr>
 </table></div>
@@ -106,13 +106,17 @@ Access. What Sage X3 holds for them depends on what the go-live load moved acros
 <tr><td>Goods booked in on Access <b>before</b> go-live, invoiced after</td><td>No receipt: the load moved across only what was <b>still to receive</b> on each open PO line; a PO line fully received in Access isn't there at all</td><td>Check: "goods aren't booked in yet" - or No PO</td><td>Enter it by hand against the <b>received-not-invoiced accrual</b> taken at go-live</td></tr>
 <tr><td>An invoice already entered in Access (an open item moved to the Sage X3 supplier ledger)</td><td>The supplier invoice, with the supplier's number</td><td>Check: "<b>already in Sage X3</b>"</td><td>Nothing - it's a copy</td></tr></table></div>
 <p style="margin:10px 0 0"><b>Does it change the data mapping?</b> Not for the match itself: suppliers keep their codes (CUT02),
-parts keep their codes (BOX06), and each PO line moved across carries its price. Three points for Acuity and Finance:</p><ul>
-<li><b>Deliveries received before go-live but not invoiced</b> have no receipt in Sage X3. Loading them as receipts would add
-their stock a second time (the stock load already counts it), so the plan is Finance's accrual - to confirm.</li>
-<li><b>Discounts:</b> the screen compares the invoice with the PO line's <b>net</b> price (after any discount). The PO load
-should carry Access's line discount where there is one - to confirm with Acuity.</li>
-<li><b>Supplier VAT numbers</b> on the Sage X3 supplier records let the screen recognise the supplier from the invoice. Where
-a supplier has none, it falls back to the name.</li></ul></section>
+parts keep their codes (BOX06), and each PO line moved across carries its price. What the load files show:</p><ul>
+<li><b>Deliveries received before go-live but not invoiced</b> have no receipt in Sage X3: the PO load carries only
+ordered less delivered less rejected, a fully delivered line isn't loaded, and no receipts are loaded. Loading them as receipts
+would add their stock a second time (the stock load already counts it). So their invoices are entered by hand against the
+received-not-invoiced accrual - Finance's process, a question for Farhana.</li>
+<li><b>Discounts:</b> Access's PO lines hold a unit price and no line discount, and the PO load carries that price
+(gross price = net price in Sage X3). So an invoice should match the PO price as it does today; the screen still compares with
+the net price in case a discount is added to a PO in Sage X3.</li>
+<li><b>Supplier VAT numbers:</b> Access holds real VAT numbers for only 78 of its 1,259 suppliers, and about 427 of the GB
+numbers in it are made up (Finance is to replace them). So the screen mostly knows the supplier from the <b>PO</b>, and checks
+the name and VAT number printed on the invoice where it can.</li></ul></section>
 
 <section class="card"><h2>Exactly what is matched - and where each piece comes from</h2>
 <div style="overflow-x:auto"><table style="min-width:680px"><tr><th>What</th><th>Paper or system</th><th>Where it lives</th><th>How the screen gets it</th><th>What the screen uses</th></tr>
@@ -292,20 +296,27 @@ have posted?</li>
 <li>Mark each one you've looked at <b>Done</b> or <b>Query</b>, with a note, as you go (section 6).</li>
 <li>Send James the file name, what's wrong and a screenshot - or add it to the Tracker.</li></ol></section>
 
-<section class="card"><h2><span class="n">10</span>Questions for Finance (the rules it needs)</h2><ol>
-<li>Volumes: invoices a month; how many come through Capture and how many through the Accounts inbox; how many match
-first time.</li>
-<li>Capture: which suppliers use it, and does it carry on after go-live?</li>
-<li>Tolerances for a match (price, quantity); how carriage, discounts and zero-value lines are treated.</li>
-<li>Invoices with no PO (services, utilities): in or out, and how they're coded.</li>
-<li>Credit notes: what they're matched to.</li>
-<li>Foreign-currency invoices: which exchange rate.</li>
-<li>VAT: rates, reverse charge (EU), imports.</li>
-<li>The due date: the supplier's terms or the invoice's?</li>
-<li>Who releases and posts; value limits needing approval; hold reasons.</li>
-<li>Duplicate checks today.</li>
-<li>Which inbox the invoices arrive in, and how the PL Invoices folder is organised.</li>
-<li>The checks and reports run afterwards (purchase invoice register, GRNI).</li></ol></section>
+<section class="card"><h2><span class="n">10</span>Questions for Farhana (the rules it needs)</h2>
+<p style="margin:0 0 6px">The screen applies Capture's rules as Farhana's notes describe them. What we still need from Finance -
+Farhana has been testing in Sage X3, and can ask Ethan at Acuity anything she isn't sure of:</p><ol>
+<li><b>Capture's rules today:</b> must the price and quantity match exactly, or does Capture allow a difference (how much)?
+The screen matches the price to the penny and never more than is awaiting invoice.</li>
+<li><b>The delivery note:</b> if the invoice's delivery note isn't the one Goods In booked, should that stop the match, or
+just be noted?</li>
+<li><b>Goods In:</b> will they type the supplier's delivery note number on every Sage X3 receipt?</li>
+<li><b>The invoice the portal will create (step 6):</b> when you enter a purchase invoice by hand in SDI Mig, which invoice
+type do you use and which fields do you fill in? (A screenshot helps.) That is what the portal will fill in.</li>
+<li><b>Releasing and posting:</b> who releases and posts, and are there value limits or approvals?</li>
+<li><b>Goods booked in on Access before go-live</b> but invoiced after (no receipt in Sage X3): how will you post them -
+against the received-not-invoiced accrual?</li>
+<li><b>Carriage:</b> only when it's on the PO, or accepted on the invoice up to a limit?</li>
+<li><b>Invoices with no PO</b> (services, utilities): in or out, and how they're coded.</li>
+<li><b>Credit notes:</b> what they're matched to.</li>
+<li><b>Foreign currency:</b> which exchange rate.</li>
+<li><b>VAT:</b> reverse charge (EU), imports.</li>
+<li><b>The due date:</b> the supplier's terms or the invoice's?</li>
+<li><b>Volumes:</b> invoices a month, and how many match first time today.</li>
+<li><b>Supplier VAT numbers:</b> about 427 in Sage X3 are made up from Access - when will Finance replace them?</li></ol></section>
 
 <section class="card"><h2>For IT and set-up</h2><ul>
 <li><b>Folder access:</b> the portal runs as the server's own account (SDI-APP01), which can read the LiveOrders share but
