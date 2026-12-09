@@ -68,7 +68,16 @@ def split_description(text):
 
 def read_grids(path):
     grids = {}
-    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+    raw = Path(path).read_bytes()
+    # SSMS writes Results To File as Unicode (UTF-16) or as the PC's code page, depending on its settings
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("cp1252", errors="replace")
+    for line in text.splitlines():
         cells = line.split("\t")
         if cells and cells[0] in ("COLUMNS", "DESC"):
             grids.setdefault(cells[0], []).append([c.strip() for c in cells])
