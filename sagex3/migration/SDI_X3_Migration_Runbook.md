@@ -10444,3 +10444,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   Plus `Trial balance Oct 2026 - Access to Sage X3 mapping (for Jim).xlsx` (point D). Source: the 7 Dec build loaded in Run 7
   and SDI Mig's suppliers read 9 Dec. Correction to the sent email's point 6: the chrome order was made in full (only the
   zinc ones had nothing made) - the sheet says so.
+- **19:40 – Ethan's sent reply missed three of his points (my error):** the 18:36 draft's answers to Marc's
+  drop-in - store address recoding (BPC / BPCDL), product descriptions, invoicing method - fell out of the final version, and
+  its works-order point was over-simplified. All go in the follow-up with the attachments. Follow-up workbook gains '6 No BOM
+  works orders' from the build's Issues to fix: 11 with no BOM 10 (6 zinc plating orders, 2 prototype PROTOS, 3 for
+  Production to check) and 1 with no route 10 (SUBMETAL198).
