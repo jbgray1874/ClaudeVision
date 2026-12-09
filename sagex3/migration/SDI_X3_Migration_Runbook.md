@@ -9938,3 +9938,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     held back at the 3 Dec load aren't in Sage X3 to pair. For go-live the register is built on We are SDI straight after its one clean
     load, where the rate should be far higher - to be checked then.
   - For the invoice screen: an invoice quoting one of the 177 paired Access PO numbers now finds its SDI Mig PO.
+- **13:04 – Why so many didn't pair, and the register fixed (James: "so what are we pairing with? ... why did we fail to match on
+  so many? is this because sage doesn't have [them] as opposed to another issue? are we extracting from access?").**
+  - **What it pairs:** order numbers only - each Access PO / SO / works order with the Sage X3 order the load made from it (supplier or
+    customer, date, lines, quantity). Not stock. Nothing is read from Access: the Access side is the 2 Dec extract file already taken.
+  - **Found:** the register counted every open order in the extract, including lines the 3 Dec load held back. POs: of 262, 231 were
+    loaded whole, 11 in part (68 lines held back), **20 held back whole - never in Sage X3**. SOs: of 1,008, 917 whole, 68 in part,
+    23 not at all (164 of 180 held-back lines placed). An order loaded in part had more lines in Access than in Sage X3, so couldn't pair.
+  - **Fix (`legacy_numbers.py`):** held-back lines (from the POH / SOHPJ guides' Held back tabs, matched on account, product and
+    quantity) are taken out before pairing; orders held back whole are listed as "held back by the load - never in Sage X3: <why>";
+    orders loaded in part pair on their loaded lines, with a note; the summary splits held back / in part / loaded.
+  - **Tested on a clean simulated load** (the 849 PO lines loaded on 3 Dec, as Sage X3 POs - each new order at line 1000): old code
+    228 of 262; new code **231 of the 242 loaded (95%)**, 20 held back named, 11 not paired (split across more than one Sage X3 PO by
+    the load). On SDI Mig the old code paired 177: the rest of the gap is SDI Mig itself - it holds 459 POs against 247 from the 3 Dec
+    load (other loads, or orders made in it), so some matches are ambiguous and left unpaired rather than guessed.
+  - New package `Register_SDI_Mig_run_2026-12-02_v2.zip` (adds the POH and SOHPJ guides); James to expand it and rebuild.
+  - Works orders are counted differently (the MFG guide's Access reference tab) and stay as they were - to look at separately.

@@ -147,6 +147,64 @@ def headers(lines, number, account, date, qty, ref_=None, extra=None):
     return list(docs.values())
 
 
+# 9 Dec (James: "why did we fail to match on so many? is this because sage doesn't have [them] as opposed to another
+# issue?"): the extract holds EVERY open order, but the load held some lines back (a product not in Sage X3, a PHANT, a
+# credit on an order...). Those were never in Sage X3. Counting them made an order loaded in part carry more lines than
+# its Sage X3 copy - so it couldn't pair - and an order held back whole looked merely "not found". They are now taken out
+# before pairing, using the guides' Held back tabs (matched on account, product and quantity), and reported as such.
+HELD = {"PO": ("*POH*.xlsx", ["BPSNUM", "ITMREF", "QTYUOM"], lambda r: (r[POH["account"]], r[7], r[POH["qty"]])),
+        "SO": ("*SOH*.xlsx", ["BPCORD", "CUSORDREF", "ITMREF", "QTY"],
+               lambda r: (r[SOH["account"]], r[SOH["ref"]], r[14], r[SOH["qty"]]))}
+
+
+def _num(v):
+    try:
+        return round(float(str(v).replace(",", "")), 4)
+    except ValueError:
+        return str(v if v is not None else "").strip()
+
+
+def held_back(run: Path, kind: str):
+    """{(account, product, qty...): [why, ...]} from the load guide's Held back tab, or None if the run hasn't it."""
+    from openpyxl import load_workbook
+    pat, cols, _ = HELD[kind]
+    for f in sorted(run.glob(f"**/{pat}")):
+        wb = load_workbook(f, read_only=True, data_only=True)
+        if "Held back" not in wb.sheetnames:
+            continue
+        it = wb["Held back"].iter_rows(values_only=True)
+        head = [str(h or "").strip() for h in next(it, [])]
+        if not all(c in head for c in cols):
+            continue
+        ix = [head.index(c) for c in cols]
+        start = head.index("Why it is held back") if "Why it is held back" in head else len(cols)
+        out = {}
+        for r in it:
+            if not r or not any(v not in (None, "") for v in r):
+                continue
+            why = next((str(v).strip() for v in r[start:] if v not in (None, "")), "held back")
+            out.setdefault(tuple(_num(r[i]) for i in ix), []).append(why)
+        return f, out
+    return None, None
+
+
+def _drop_held(run, kind, lines, number, account, date):
+    """The lines that were loaded, and {access number: what was held back} for the rest."""
+    f, hb = held_back(run, kind)
+    if not hb:
+        return lines, {}, f
+    keyf, kept, held = HELD[kind][2], [], {}
+    for r in lines:
+        k = tuple(_num(v) for v in keyf(r))
+        if hb.get(k):
+            h = held.setdefault(number(r), dict(lines=0, why=set(), account=account(r), date=date(r)))
+            h["lines"] += 1
+            h["why"].add(hb[k].pop())
+        else:
+            kept.append(r)
+    return kept, held, f
+
+
 def access_orders(run: Path):
     from common import read_grids
     f = next(iter(sorted(run.glob("**/extract/extract_transactions.txt"))), None) or \
@@ -156,11 +214,15 @@ def access_orders(run: Path):
     g, _ = read_grids(f)
     so = [r for r in g.get("SOH", []) if len(r) > SOH["access"] and r[SOH["line"]].strip().isdigit()]
     po = [r for r in g.get("POH", []) if len(r) > POH["access"] and r[POH["line"]].strip().isdigit()]
+    so, so_held, so_f = _drop_held(run, "SO", so, lambda r: r[SOH["access"]].strip(), lambda r: code(r[SOH["account"]]),
+                                   lambda r: ymd(r[SOH["date"]]))
+    po, po_held, po_f = _drop_held(run, "PO", po, lambda r: r[POH["access"]].strip(), lambda r: code(r[POH["account"]]),
+                                   lambda r: ymd(r[POH["date"]]))
     s = headers(so, lambda r: r[SOH["access"]].strip(), lambda r: code(r[SOH["account"]]),
                 lambda r: ymd(r[SOH["date"]]), lambda r: q(r[SOH["qty"]]), lambda r: ref(r[SOH["ref"]]))
     p = headers(po, lambda r: r[POH["access"]].strip(), lambda r: code(r[POH["account"]]),
                 lambda r: ymd(r[POH["date"]]), lambda r: q(r[POH["qty"]]))
-    return f, s, p
+    return f, s, p, dict(SO=so_held, PO=po_held), dict(SO=so_f, PO=po_f)
 
 
 def access_works_orders(run: Path):
@@ -271,7 +333,7 @@ def build(run: Path, day: Path, out: Path, env: str = ""):
     if not xinfo["po"] and not xinfo["so"]:
         sys.exit(f"No Sage X3 order lines under {day} - point --x3 at a pull day folder (or use --env mig / uat).")
     tag = f"_{env}" if env else ""          # 9 Dec: one register per environment - the screens read <name>_<env>.csv first
-    src, a_so, a_po = access_orders(run)
+    src, a_so, a_po, held, held_src = access_orders(run)
     wsrc, a_wo = access_works_orders(run)
     rows, unpaired, report = [], [], []
     tiers = dict(TIERS)
@@ -280,17 +342,34 @@ def build(run: Path, day: Path, out: Path, env: str = ""):
         report.append("X3's sales order lines came without the customer order ref - sales orders paired without it")
     for kind, acc in (("SO", a_so), ("PO", a_po), ("WO", a_wo)):
         got, a_left, x_left = pair(acc, xdocs[kind], tiers[kind])
+        hk = held.get(kind, {})
+        part = lambda n: (f"{hk[n]['lines']} line(s) held back by the load ({'; '.join(sorted(hk[n]['why']))[:160]}) - "
+                          "paired on the lines that were loaded") if n in hk else ""
         for a, x, how in got:
             rows.append({"Kind": kind, "Access number": a["number"], "X3 number": x["number"],
                          "Account": a["account"], "Date": a["date"], "Lines": a["lines"], "Quantity": a["qty"],
-                         "Access link": a.get("extra", ""), "How matched": how, "Note": ""})
+                         "Access link": a.get("extra", ""), "How matched": how, "Note": part(a["number"])})
         for a in a_left:
             unpaired.append({"Kind": kind, "Access number": a["number"], "X3 number": "", "Account": a["account"],
                              "Date": a["date"], "Lines": a["lines"], "Quantity": a["qty"],
                              "Access link": a.get("extra", ""), "How matched": "",
-                             "Note": "not found in X3 - held back by the load, changed since, or not in this pull"})
-        report.append(f"{KINDS[kind]}s: {len(acc)} in the Access load, {len(got)} paired, {len(a_left)} not paired; "
-                      f"{len(x_left)} X3 documents with no Access partner (created in X3, or not loaded from Access)")
+                             "Note": "loaded, but no Sage X3 order matches it alone - changed since, loaded more than "
+                                     "once, or not in this pull" + (f"; {part(a['number'])}" if a["number"] in hk else "")})
+        loaded = {a["number"] for a in acc}
+        whole = sorted((n for n in hk if n not in loaded), key=natural)
+        for n in whole:
+            h = hk[n]
+            unpaired.append({"Kind": kind, "Access number": n, "X3 number": "", "Account": h["account"], "Date": h["date"],
+                             "Lines": h["lines"], "Quantity": "", "Access link": "", "How matched": "",
+                             "Note": "held back by the load - never in Sage X3: " + "; ".join(sorted(h["why"]))[:200]})
+        report.append(f"{KINDS[kind]}s: {len(acc) + len(whole)} in the Access extract - {len(whole)} held back whole by the "
+                      f"load (never in Sage X3), {sum(1 for n in hk if n in loaded)} loaded in part, {len(acc)} loaded; "
+                      f"{len(got)} of the {len(acc)} loaded paired, {len(a_left)} not; {len(x_left)} X3 documents with "
+                      "no Access partner (created in X3, loaded more than once, or not loaded from Access)")
+    for kind in ("SO", "PO"):
+        if held_src.get(kind) is None:
+            report.append(f"{KINDS[kind]}s: no load guide with a Held back tab in the run - held-back lines were counted as "
+                          "loaded (put the POH / SOHPJ guides in the run folder)")
     for name, kind in (("YA004BICY", "INV"), ("YA004BISY", "PINV")):
         f, items = access_open_items(run, name)
         for it in items:
