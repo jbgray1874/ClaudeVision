@@ -10300,3 +10300,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     shown in full.
   - **For go-live:** James re-runs `extract_products.sql` in SSMS (Results To File) before the go-live regenerate - the
     product file then carries the full names. PC pull + robocopy for Search, no restart.
+- **17:48 – The order line still shows only Description 1 (James: "order isn't fixed then is it? As only the first part
+  will be visible").** Right: Sage X3 copies the product's Description 1 (30 characters) onto each order line, and that
+  can't be lengthened by an import. The full name is on the product (Descriptions 1-3) and in SDI Sage X3 Search. To get
+  it on the order line and paperwork, asked of Marc: (1) the product's sales text, which Sage X3 copies onto each sales
+  line as line text and prints - we fill it in the product file if the import takes it; (2) the order, delivery note and
+  invoice layouts printing Descriptions 2 and 3; (3) customer product references for the customer's article number / EAN.
