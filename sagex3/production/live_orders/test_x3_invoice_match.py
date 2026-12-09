@@ -237,7 +237,8 @@ for r in pl:
     r["_id"] = f"{r['purchaseOrder.id']}~{r['lineNumber']}"
     r["netPrice"] = 9.0 if r["purchaseOrder.id"] == "POH-T004" else r["grossPrice"]
 json.dump(pl, open(day / "po_lines.json", "w"))
-json.dump([{"id": "PTH-R001", "receiptDate": "2026-11-25", "supplier._id": "S1", "supplierPackingSlip": "DN-23709"},
+json.dump([{"id": "PTH-R001", "receiptDate": "2026-11-25", "supplier._id": "S1", "supplierPackingSlip": "DN-23709",
+            "recordUrl": "https://x3.test/PTH-R001"},
            {"id": "PTH-R002", "receiptDate": "2026-11-28", "supplier._id": "S1", "supplierPackingSlip": "DN-23800"},
            {"id": "PTH-R003", "receiptDate": "2026-11-29", "supplier._id": "S1", "supplierPackingSlip": ""},
            {"id": "PTH-R004", "receiptDate": "2026-11-30", "supplier._id": "S1", "supplierPackingSlip": "DN-24000"}],
@@ -269,6 +270,7 @@ al = d["match"]["lines"][0]["receipts"]
 ok(d["row"]["status"] == "matched" and len(al) == 1 and al[0]["receipt"] == "PTH-R001" and al[0]["qty"] == 6,
    f"6 invoiced, 6 awaiting on the delivery DN-23709: Matched to receipt PTH-R001 ({reasons(d)})")
 ok(any(c["what"] == "Delivery note" and c["ok"] for c in d["match"]["lines"][0]["checks"]), "  ... and the delivery note agrees")
+ok(al[0]["url"] == "https://x3.test/PTH-R001", "  ... with the receipt's own link into Sage X3 (open in Sage X3)")
 v = d["match"]["x3_invoice"]
 ok(v and v["supplier"] == "S1" and v["supplier_document"] == "R01" and v["lines"][0]["receipt"] == "PTH-R001",
    "  ... and the Sage X3 invoice it would make (step 6) is shown: supplier, their invoice number, each receipt line")
@@ -365,6 +367,12 @@ ok(ln == {"purchaseReceipt": "PTH-R001", "purchaseReceiptLine": "PTH-R001~1000",
 ok("status" not in data, "  ... and no status sent: Sage X3 makes it not posted")
 row = [r for r in M.get_list("mig")["rows"] if r["id"] == r01][0]
 ok(row["status"] == "created" and row["x3_id"] == "PIH-TEST0001", "the invoice now shows Created in Sage X3, with its number")
+json.dump([{"id": "PI-0001", "billBySupplier._id": "S1", "supplierSourceDocument": "OLD-77", "status": "Posted",
+            "invoiceType.code": "PINV"},
+           {"id": "PIH-TEST0001", "billBySupplier._id": "S1", "supplierSourceDocument": "R01", "invoiceType.code": "PINV",
+            "recordUrl": "https://x3.test/PIH-TEST0001"}], open(day / "purchase_invoices.json", "w"))
+ok(M.get_detail(r01, "mig")["match"]["created"]["url"] == "https://x3.test/PIH-TEST0001",
+   "once Sage X3's copy has it, the created invoice links straight to it in Sage X3")
 ok("Already created" in refused({"id": r01, "by": "Tester", "confirm": "R01"}), "creating it a second time is refused")
 r02 = [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "R02"][0]["id"]
 ok("Only a Matched invoice" in refused({"id": r02, "by": "Tester", "confirm": "R02"}), "an invoice that needs a look (Check) can't be created")

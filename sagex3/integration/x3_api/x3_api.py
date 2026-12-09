@@ -638,6 +638,10 @@ OPTIONAL = {
     # 7 Dec (Marc Davies: the product accounting code - FG_MANUF / FG_OUTSRC / RAWMAT - sets the sales account):
     # confirmed by `fields x3MasterData.product` on We are SDI; for Regional Revenue's made / bought and ledger check
     "products": ["accountingCode { _id localizedDescription }"],
+    # 9 Dec (SCRUM-384): each receipt's and purchase invoice's own link into Sage X3's screens (recordUrl, listed by
+    # find-fields) - so the invoice screen can open the record in Sage X3. Optional: a refusal fails nothing.
+    "po_receipts": ["recordUrl"],
+    "purchase_invoices": ["recordUrl"],
 }
 # (2 Dec, fields on We are SDI: salesOrderLine and purchaseOrderLine have project { id _id localizedDescription };
 #  workOrderProductLine has no project - only projectTaskNumber - so works orders link through their sales order)

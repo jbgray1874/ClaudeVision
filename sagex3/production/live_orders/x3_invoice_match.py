@@ -613,7 +613,7 @@ def _x3(env):
         rid = str(g(r, "id")).strip()
         if rid:
             hdr[rid] = dict(slip=str(g(r, "supplierPackingSlip") or "").strip(), date=str(g(r, "receiptDate") or "")[:10],
-                            slip_date=str(g(r, "supplierPackingSlipDate") or "")[:10])
+                            slip_date=str(g(r, "supplierPackingSlipDate") or "")[:10], url=str(g(r, "recordUrl") or ""))
     rc_by_pid, rc_by_part, n_rc = {}, {}, 0
     for r in rows_of(files["po_receipt_lines"]):
         rid = str(g(r, "purchaseReceipt.id")).strip()
@@ -626,7 +626,7 @@ def _x3(env):
         x = dict(receipt=rid, line=str(g(r, "lineNumber")).strip(), po=str(g(r, "purchaseOrder.id")).strip(),
                  rid=str(g(r, "_id") or "").strip(),
                  pid=str(g(r, "purchaseOrderLine._id") or "").strip(), part=str(g(r, "product.code")).strip(),
-                 date=str(g(r, "receiptDate") or "")[:10] or h.get("date", ""), slip=h.get("slip", ""),
+                 date=str(g(r, "receiptDate") or "")[:10] or h.get("date", ""), slip=h.get("slip", ""), url=h.get("url", ""),
                  received=rec_, returned=ret, rejected=rej, invoiced=inv_,
                  # awaiting invoice: booked in, less returned, rejected and already invoiced - rejected is taken off
                  # too (the cautious side: if Sage X3's received already leaves it out, the line shows Check, never a
@@ -639,9 +639,11 @@ def _x3(env):
         rc_by_part.setdefault((x["po"], x["part"].upper()), []).append(x)
     # the supplier's invoice number as Sage X3 holds it (supplierSourceDocument) - purchase invoices and the ledger's
     # supplier invoices - for "already in Sage X3"
-    xinv, itype_use = {}, {}
+    xinv, itype_use, pinv_url = {}, {}, {}
     for n in ("purchase_invoices", "supplier_invoices"):
         for r in rows_of(files[n]):
+            if n == "purchase_invoices" and g(r, "recordUrl"):
+                pinv_url[str(g(r, "id")).strip()] = str(g(r, "recordUrl"))
             tc = str(g(r, "invoiceType.code") or "").strip()
             if tc:                                   # 9 Dec: which invoice type Sage X3's own invoices use
                 itype_use[tc] = itype_use.get(tc, 0) + 1
@@ -654,7 +656,7 @@ def _x3(env):
                    category=str(g(r, "purchaseInvoiceCategory") or g(r, "invoiceCategory") or ""))
               for r in rows_of(files["purchase_invoice_types"]) if str(g(r, "code") or "").strip()]
     out = dict(key=key, env=env, po=po, by_norm=by_norm, sup=sup, by_vat=by_vat, by_name=by_name, prod=prod,
-               legacy=legacy, itypes=itypes, itype_use=itype_use, days={n: (f.parent.name if f else "") for n, f in files.items()},
+               legacy=legacy, itypes=itypes, itype_use=itype_use, pinv_url=pinv_url, days={n: (f.parent.name if f else "") for n, f in files.items()},
                register=bool(reg), register_file=str(reg or ""),
                receipts_read=bool(files["po_receipt_lines"]), receipt_lines=n_rc, receipts=len(hdr),
                rc_by_pid=rc_by_pid, rc_by_part=rc_by_part,
@@ -737,7 +739,7 @@ def _allocate(q, rl, notes):
             continue
         t = min(left, x["awaiting"])
         taken.append(dict(receipt=x["receipt"], line=x["line"], qty=round(t, 6), slip=x["slip"], date=x["date"],
-                          awaiting=x["awaiting"], price=x["price"], rid=x.get("rid", "")))
+                          awaiting=x["awaiting"], price=x["price"], rid=x.get("rid", ""), url=x.get("url", "")))
         left -= t
     return left <= 1e-9, taken, round(sum(x["awaiting"] for x in pool), 6), pool, bool(named)
 
@@ -985,7 +987,7 @@ def match(rec, X, dups=None):
     res["x3_invoice"] = _proposal(d, res) if res["status"] == "matched" else None
     made = _created().get(f"{X.get('env')}:{rec.get('id')}")
     if made:
-        res["created"] = made
+        res["created"] = dict(made, url=made.get("url") or X.get("pinv_url", {}).get(str(made.get("id")), ""))
         res["status"] = "created"
     return res
 

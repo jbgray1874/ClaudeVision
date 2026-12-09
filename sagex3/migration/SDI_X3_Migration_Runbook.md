@@ -10124,3 +10124,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   / MPAY Migrated AP ... - and the loaded open items' use: MINV 2,187, MPAY 22, MCRN 3. "Most used" picked MINV (Migrated AP
   Open Invoice) - wrong for new invoices. `default_type` now takes only category exactly "invoice" and never a "Migrated"
   type -> **INV - Invoice** on SDI Mig's real list. Test added (a Migrated type used most is never chosen). 72 ALL PASS.
+- **15:02 – Email: where invoices are saved and read, Sage X3's API, real Sage X3 screens; "open in Sage X3" links.** James:
+  "still no Sage X3 screens... the e-mail misses what location the invoices need to be saved to and where the page reads
+  them from... let's boast a bit of the API... otherwise they think it's a nasty sql hack."
+  - Email now 9 sections: + **3 Where the invoices are saved and read** (the PL Invoices folder as today; the screen reads it
+    read-only; drag-and-drop; IT: read access for SDI-APP01$; read once by fingerprint) and **4 Built on Sage X3's own API**
+    (Sage X3 Services GraphQL API, connected application with short-lived signed tokens, read-only and write connections,
+    field names from Sage X3's own schema, the nodes read, `purchaseInvoice.create` through Sage X3's own business rules - no
+    update or delete offered, no SQL / import files / custom code; Claude API with structured output; 74 tests).
+  - **Sage X3 screens** from the training site already in the repo (`x3_screens/shots/05_GESPTH...`, `21_purchasing...`),
+    marked: Purchasing > Receipts (Packing Slip = supplier's delivery note; lines against PO lines; Invoiced status /
+    quantity; Match results) and the Purchasing menu (Receipts, Invoices, Enquiries > Invoices / Receipts). In the email (7)
+    and the guide ("In Sage X3 itself").
+  - **"open in Sage X3"**: `recordUrl` (Sage X3's own link, listed by find-fields) read as an optional field on receipts and
+    purchase invoices; the screen links each receipt and each created invoice to its record in Sage X3. 74 tests ALL PASS.

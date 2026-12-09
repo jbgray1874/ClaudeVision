@@ -87,8 +87,25 @@ B.append(table(["Step", "Today (Access + Capture)", "From 4 January (Sage X3 + t
 ]))
 B.append(img("e2_results", "The new screen: every invoice read, with its result - Matched, Created in Sage X3, Check, No PO, Not read - and the reason. (Test copy, made-up supplier.)"))
 
-# ---- 3. technical
-B.append(f'<h2 {H2}>3. How it works (the technical solution)</h2>')
+# ---- 3. where the invoices are saved and read from
+FOLDER = r"\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices"
+B.append(f'<h2 {H2}>3. Where the invoices are saved - and where the screen reads them</h2>')
+B.append(ul([
+    f"<b>Save every supplier invoice PDF where you do today:</b> <b>{FOLDER}</b>, in the same folders as now. That includes "
+    "the ones that arrive in the Accounts inbox. Invoices that go to Capture today need to come to the Accounts inbox from go-live "
+    "(point those suppliers, or Capture's mailbox, at it) and be saved in the same folder.",
+    "<b>The screen reads them from that folder</b> - it shows its year / month folders, you tick the PDFs (or <b>Tick the newest "
+    "10 not read</b>) and press <b>Read ticked</b>. It only reads: it never moves, renames or deletes a file there.",
+    "<b>Or drag the PDFs onto the screen</b> (or <b>choose files</b>) - read straight away and kept on the server "
+    "(C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices). This works today, for testing too.",
+    "<b>The one thing IT does:</b> give the server's account <b>SDI-APP01$</b> read-only access to that folder. Until then the "
+    "screen shows a copy of the folder kept on the server, refreshed by James.",
+    "Each PDF is read <b>once</b> and kept by its fingerprint - opening the screen again, or re-saving the same PDF, never reads "
+    "it twice. What was read is kept on the server; the PDFs are never emailed or put anywhere else.",
+]))
+
+# ---- 4. technical
+B.append(f'<h2 {H2}>4. How it works - built on Sage X3\'s own API</h2>')
 B.append(img("e0_arch", "The whole process, step by step: reading, matching, and creating the invoice in Sage X3 on Finance's click."))
 B.append(ul([
     "<b>Reading the PDF - Claude</b>, an AI model run by Anthropic. It reads the page as a person would (scans too) and returns the "
@@ -113,11 +130,41 @@ B.append(ul([
     "<b>Before go-live</b> the screen also understands old Access PO numbers (5xxxxxx) that suppliers keep quoting, through the "
     "legacy-number register built at each load.",
 ]))
+B.append(f'<h3 {H3}>Sage X3\'s own API - no database access, no import files, no screen-scraping</h3>')
+B.append(ul([
+    "Everything the screen reads from Sage X3, and the one thing it writes, goes through <b>Sage X3's official web API</b> - the "
+    "GraphQL API of <b>Sage X3 Services</b> (the API layer Sage ships with Sage X3 v12, the same one Sage's own newer web pages "
+    "and integrations use), on SDI's Sage X3 site: endpoint <b>X3ERPV12_SDIMIG</b> for SDI Mig, <b>X3ERPV12_ACUX3</b> for We are "
+    "SDI.",
+    "It signs in as a Sage X3 <b>connected application</b> (Sage X3 Administration &gt; Authentication &gt; Connected "
+    "applications): a client ID and secret issued by Sage X3, and every request carries a short-lived signed token (a JWT, valid "
+    "for under 5 minutes). Sage X3's own user rights apply on top: the reading connection's Sage X3 user has enquiry rights only.",
+    "<b>Two separate connections:</b> a <b>read-only</b> one (its code refuses anything but queries) for everything the screen "
+    "shows, and a <b>write</b> one - the same one the Estimate screen saves estimates into Sage X3 with - used only for "
+    "<b>Create in Sage X3</b>.",
+    "<b>Field names come from Sage X3 itself:</b> the API publishes its own schema, and the screen's fields were taken from it on "
+    "SDI's Sage X3 (purchase orders, purchase receipts and their lines, purchase invoices, supplier invoices, suppliers, invoice "
+    "types) - nothing is guessed.",
+    "<b>Reads:</b> <i>x3Purchasing.purchaseOrderLine</i>, <i>purchaseReceipt</i> and <i>purchaseReceiptLine</i>, "
+    "<i>purchaseInvoice</i>, <i>x3Finance.supplierInvoice</i>, <i>x3MasterData.supplier</i>, <i>x3PurchasingData."
+    "purchaseInvoiceType</i> - in full once a day, then only what has changed, every 5 minutes (Sage X3's own change stamp).",
+    "<b>The write:</b> <i>x3Purchasing.purchaseInvoice.create</i>. Sage X3 runs its own business rules on it exactly as if the "
+    "invoice were entered on its screen - its checks, its defaults from the supplier and the receipt, its numbering - and links "
+    "each line to its receipt line, as when you invoice a receipt by hand. Sage X3's API offers no update or delete of a purchase "
+    "invoice, so the screen can only ever add one, never change or remove anything.",
+    "<b>Nothing touches Sage X3's database directly</b> - no SQL, no import files, no custom code inside Sage X3. Sage X3 stays in "
+    "charge of its own data and rules.",
+    "<b>Reading the PDF:</b> Anthropic's Claude API (model <i>claude-opus-5-5</i>), given the PDF as a document and a fixed list "
+    "of fields to return (structured output), so the answer always comes back in the same shape.",
+    "<b>Where it runs:</b> the SDI Intelligence portal on SDI's server SDI-APP01; 74 automated tests check every rule; every "
+    "create is logged with who, when, what was sent and Sage X3's answer.",
+]))
 B.append(img("e1_ready", "The Ready? panel: everything the screen depends on, with a tick or the reason - including the receipts and invoices read from Sage X3, and the invoice type it creates with."))
 
 # ---- 4. exact steps
-B.append(f'<h2 {H2}>4. Exactly what to do each day</h2>')
+B.append(f'<h2 {H2}>5. Exactly what to do each day</h2>')
 B.append(ol([
+    f"Save each supplier invoice PDF in <b>{FOLDER}</b>, as today (section 3).",
     f'Open <a href="{URL}">{URL}</a> (or <b>SDI Purchase Stock Invoice Match Sage X3</b> in the portal menu). Choose '
     '<b>We are SDI</b> at the top (SDI Mig for testing).',
     "Glance at the <b>Ready?</b> panel - every tile should be green. Anything amber or red says what's wrong (tell James).",
@@ -127,12 +174,13 @@ B.append(ol([
     "In <i>2 · Matched against Sage X3</i>, click the <b>Matched</b> tile. For each one: open it, check the PDF against what was "
     "read and the step 6 table, press <b>Create in Sage X3 - not posted</b> and type the invoice number. It shows <b>Created in "
     "Sage X3</b> with Sage X3's number.",
-    "In <b>Sage X3</b>, open the purchase invoice the screen created (not posted), check it and <b>post it</b> - as you release and "
-    "post in Access today. Then mark it <b>Done</b> on the screen.",
-    "Click the <b>Check</b> tile and work through each one using the table in section 5 - mark it <b>Query</b> (with a note: who "
+    "In <b>Sage X3</b>, open the purchase invoice the screen created - <b>Open it in Sage X3</b> on the screen goes straight to it, "
+    "or <b>Purchasing &gt; Invoices</b> - check it and <b>post it</b>, as you release and post in Access today. Then mark it "
+    "<b>Done</b> on the screen.",
+    "Click the <b>Check</b> tile and work through each one using the table in section 6 - mark it <b>Query</b> (with a note: who "
     "you asked) or <b>Done</b>. A Check that was waiting for Goods In turns <b>Matched</b> by itself once the delivery is booked: "
     "the screen re-checks against Sage X3 every time you look.",
-    "Then the <b>No PO</b> and <b>Not read</b> tiles, the same way (section 5).",
+    "Then the <b>No PO</b> and <b>Not read</b> tiles, the same way (section 6).",
     "At the end of the day, the <b>Work</b> tiles show what's still To do or on Query; <b>Excel (CSV)</b> downloads the list with "
     "every reason, status and note if you want a record.",
 ]))
@@ -141,7 +189,7 @@ B.append(img("p10_create_button", "Create in Sage X3 - not posted: the invoice t
 B.append(img("p11_created", "After creating: Sage X3's number for the new purchase invoice, not posted, with who and when."))
 
 # ---- 5. non-matches and errors
-B.append(f'<h2 {H2}>5. Anything that doesn\'t match, and errors - what you see and what to do</h2>')
+B.append(f'<h2 {H2}>6. Anything that doesn\'t match, and errors - what you see and what to do</h2>')
 B.append(f'<p {P}>Nothing is ever dropped or hidden. Every invoice read stays on the list with its result; the <b>Why</b> column '
          'and the invoice\'s <b>Why it needs a look</b> box give every reason in plain words; the PDF is beside it; and the '
          '<b>work status</b> (To do / Query / Done, with a note, who and when) is shared by everyone who opens the screen.</p>')
@@ -169,21 +217,26 @@ B.append(img("e4_notread", "Not read: a statement, not an invoice."))
 B.append(img("e5_refused", "Sage X3 refused to create it: Sage X3's own reason is shown on the invoice, and nothing was created (test copy)."))
 B.append(img("p4_work", "Working through the list: To do / Query / Done with a note, shared by everyone, with who and when - and the Work tiles to filter."))
 
-# ---- 6. In Sage X3
-B.append(f'<h2 {H2}>6. What you see in Sage X3</h2>')
+# ---- 7. In Sage X3
+B.append(f'<h2 {H2}>7. What you see in Sage X3</h2>')
 B.append(ul([
-    "The screen creates a normal Sage X3 <b>purchase invoice</b>, not posted: the supplier, their invoice number and date, the "
-    "currency and totals, and each line against its <b>receipt</b> (so Sage X3 knows exactly which delivery is being paid for) "
-    "and PO line.",
-    "It is in Sage X3's list of purchase invoices waiting to be posted. Check it and post it there, as you release and post "
-    "in Access today. Once posted it is on the supplier's account in Sage X3, ready to pay when due.",
-    "Sage X3 also does its own checks when you post - its messages appear in Sage X3 as usual.",
-    "<b>A screenshot of the Sage X3 invoice will be added after the first real create in SDI Mig</b> (below) - there isn't one "
-    "to show until a delivery is booked there.",
+    "<b>Goods In</b> books each delivery in <b>Purchasing &gt; Receipts</b>, against the PO, typing the supplier's delivery note "
+    "in <b>Packing Slip</b>. Each receipt line then shows how much of it is invoiced - that's what the screen reads as \"awaiting "
+    "invoice\".",
+    "The screen creates a normal Sage X3 <b>purchase invoice</b>, not posted, in <b>Purchasing &gt; Invoices</b>: the supplier, "
+    "their invoice number and date, the currency and totals, each line against its receipt and PO line. You check it there and "
+    "post it, as you release and post in Access today; once posted it is on the supplier's account, ready to pay when due.",
+    "<b>Invoices the screen can't create</b> (a Check you've resolved, No PO, credit notes) are entered by hand in the same "
+    "<b>Purchasing &gt; Invoices</b>, invoicing the receipt(s) as usual - the screen still gives you everything read off the PDF "
+    "and the reasons beside it.",
+    "<b>Purchasing &gt; Enquiries &gt; Invoices</b> and <b>&gt; Receipts</b> list them; on the screen, each receipt and each "
+    "created invoice has an <b>open in Sage X3</b> link straight to the record.",
 ]))
+B.append(img("x1_receipt", "Sage X3 (SDI Mig): Purchasing > Receipts - where Goods In books a delivery. 1: the supplier's delivery note; 2: each line against its PO line; 3: how much of it is invoiced - what the screen reads; 4: Sage X3's own match."))
+B.append(img("x2_menu", "Sage X3: the Purchasing menu - Receipts (Goods In), Invoices (purchase invoices, entered by hand or created by the screen, checked and posted) and Enquiries > Invoices / Receipts."))
 
 # ---- 7. testing
-B.append(f'<h2 {H2}>7. Testing it now, in SDI Mig</h2>')
+B.append(f'<h2 {H2}>8. Testing it now, in SDI Mig</h2>')
 B.append(ol([
     "Ask Goods In to book 3-5 real recent deliveries in <b>SDI Mig</b> as Sage X3 receipts, against POs that are in SDI Mig, "
     "typing the supplier's delivery note number.",
@@ -198,7 +251,7 @@ B.append(ol([
 ]))
 
 # ---- 8. questions
-B.append(f'<h2 {H2}>8. The rules we need from Finance</h2>')
+B.append(f'<h2 {H2}>9. The rules we need from Finance</h2>')
 B.append(f'<p {P}>The screen applies Capture\'s rules as your notes describe them. To finish them (if you\'re not sure of one, '
          'Ethan at Acuity can help):</p>')
 B.append(ol([

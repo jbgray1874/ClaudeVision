@@ -79,6 +79,16 @@ invoice that says "not booked in yet" today goes green once Goods In books the d
 <tr><td>Supplier ledger, analysis code 135000, PDF</td><td>Supplier account; the nominal from the product's accounting code; the PDF attached</td><td>Not read</td><td>Sage X3 on posting</td></tr>
 </table></div></section>
 
+<section class="card"><h2>In Sage X3 itself</h2><ul>
+<li><b>Purchasing &gt; Receipts</b>: Goods In books each delivery against the PO, typing the supplier's delivery note in
+<b>Packing Slip</b>. Each receipt line shows how much of it is invoiced - what the screen reads as "awaiting invoice".</li>
+<li><b>Purchasing &gt; Invoices</b>: the purchase invoices - the ones the screen creates (not posted), and the ones entered by
+hand (a Check you've resolved, No PO, credit notes). Finance checks and posts them here.</li>
+<li><b>Purchasing &gt; Enquiries &gt; Invoices / Receipts</b> list them. On the screen, each receipt and each created invoice has
+an <b>open in Sage X3</b> link straight to the record (Sage X3's own link for it, read through its API).</li></ul>
+{fig(D, "x1_receipt.png", "Sage X3 (SDI Mig): Purchasing > Receipts. 1: the supplier's delivery note; 2: each line against its PO line; 3: how much of it is invoiced - what the screen reads; 4: Sage X3's own match.", "Sage X3 purchase receipt screen")}
+{fig(D, "x2_menu.png", "Sage X3: the Purchasing menu - Receipts, Invoices, and Enquiries > Invoices / Receipts.", "Sage X3 Purchasing menu")}</section>
+
 <section class="card"><h2>Reconciling Access and Sage X3 at go-live</h2>
 <p style="margin:0 0 8px">For a few weeks after 4 January, invoices will arrive for orders and deliveries that started in
 Access. What Sage X3 holds for them depends on what the go-live load moved across:</p>
@@ -223,8 +233,8 @@ hold for Finance - the supplier, the supplier's invoice number and date, and eac
 its receipt, quantity and price.</li>
 <li>Press <b>Create in Sage X3 - not posted</b> and type the invoice number to confirm.</li>
 <li>Sage X3 creates the purchase invoice, <b>not posted</b>, each line against its receipt line. The screen shows <b>Created in
-Sage X3</b> with Sage X3's number, who created it and when.</li>
-<li>In Sage X3, Finance checks it and posts it - the release and post step, as today.</li></ol>
+Sage X3</b> with Sage X3's number, who created it and when, and an <b>Open it in Sage X3</b> link.</li>
+<li>In Sage X3 (<b>Purchasing &gt; Invoices</b>), Finance checks it and posts it - the release and post step, as today.</li></ol>
 {fig(D, "p10_create_button.png", "A matched invoice ready to create: the button, the invoice type, and what will go into Sage X3. Test copy with a stand-in for Sage X3.", "The Create in Sage X3 button")}
 {fig(D, "p11_created.png", "After creating: Sage X3's number for the new purchase invoice, not posted, with who and when.", "The created banner")}
 <p style="margin:8px 0 0"><b>It won't create</b> an invoice that isn't Matched, a test-mode match (no receipts behind it), one
