@@ -10204,17 +10204,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   from that. Nobody else edits the Tracker.
 - **16:23 – Sue (16:08, 16:11): no STANDARD LINE for the customer; article number and EAN in fields of their own (CSQ-51).**
   Sue: "we don't need Standard line on the information for the customer - just actual description and article and ean
-  number" (with a screenshot of the Sales orders list showing "STANDARD LINE · Milw..."); "where we have names over 30
-  characters will you split these across 2 fields ... customer article number needs to be on the paperwork like the M&S
-  UPC ... Preferably one for Article Number and for Barcode EAN number."
+  number" (with a screenshot of the Sales orders list showing "STANDARD LINE · <name>"); "where we have names over 30
+  characters will you split these across 2 fields ... customer article number needs to be on the paperwork like the
+  [a customer's] UPC ... Preferably one for Article Number and for Barcode EAN number."
   - **Screen (`x3_search.line_description`):** a grouping label is left out of the Sales orders, Purchase orders and
     Customer invoices lines - a Description 2 shared by 10+ products, or one the product's Description 1 only repeats,
     with or without a leading "BOM-nnnn" ("STANDARD LINE", "BOM-0009 STANDARD LINE", "A Line"); the line then shows the
     product's name. If nothing else is left, the line's own text stays. The Parts list still shows all three boxes.
     Tested (unit cases + the browser tests on the made-up copy, no script errors). Guide updated.
-  - **Where the numbers are:** Access keeps them inside description 3 (the part master's PMA_DESC_3), e.g. "Milwaukee
-    Snow Thrower Plinth DE 4939794314 EAN 405854657868"; the migration view takes 30 characters (`views_v2.sql`,
-    `migration.vw_ITM`), so they were cut off. M&S's UPC is in the description too ("A5 PORTRAIT HOLDER UPC-0304110"),
+  - **Where the numbers are:** Access keeps them inside description 3 (the part master's PMA_DESC_3), e.g. "<name>
+    4939794314 EAN 405854657868"; the migration view takes 30 characters (`views_v2.sql`,
+    `migration.vw_ITM`), so they were cut off. one customer's UPC is in the description too ("<name> UPC-0304110"),
     and fits in 30.
   - **New, read-only:** `sql/product_article_ean.sql` (grid DESC: every product whose description holds EAN / UPC or is
     over 30 characters, in full, with open SO lines, last order and its customer; grid COLUMNS: any Access column that
@@ -10226,3 +10226,16 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     whether delivery notes and invoices print them and Description 2. The go-live product rule (name over 30 -> Description
     1 + 2) waits for Sue's check and Acuity's answer: Description 2 can carry the rest once the grouping is a statistical
     group.
+- **16:36 – Sue's article number / EAN list built (James ran `product_article_ean.sql` in SSMS; workbook made here).**
+  25,421 products from the part master; Access's own barcode columns found by the COLUMNS grid: **ASC_PMA_TBL.PMA_EAN_CODE
+  (15), PMA_BAR_CODE (50), STK_STOCK.STK_BARCODE (20)** (plus API / EDI location ones). They weren't in this run's DESC
+  grid - the SQL now adds them (and lists any product with one filled in), so the next run shows whether Access already
+  holds the EANs in a field of their own (preferred over parsing the text).
+  - **In the go-live product file (19,502):** 365 products carry numbers in the description - 283 article number + EAN,
+    73 UPC, 9 EAN only; 110 of them on open sales orders. 675 more are in Access but not in the load (listed last).
+  - **Descriptions over 30 characters:** 11,427 products in the load have a description 3 over 30 characters, cut at 30
+    today (8,518 even over 60); the 647 on open sales orders are listed for Sue. A general point for the product rule,
+    not only her lines.
+  - `article_ean_sheet.py` now takes `--load <ZSDIITM_products_MAPPED.txt>` (Sage X3 code, in the load Y/N), shows
+    Access's EAN / barcode fields beside the parsed EAN (flagging a difference), and reads "-4939808914" as the article
+    number. Workbook `Product_names_article_EAN.xlsx` - business data, sent to James, not in git.

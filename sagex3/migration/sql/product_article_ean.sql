@@ -1,7 +1,7 @@
 -- product_article_ean.sql  -  READ ONLY, changes nothing. Temporary tables in tempdb only.
 --
 -- 9 Dec (Sue, Customer Services): "where we have names over 30 characters will you split these across 2 fields so they
--- both show as customer article number needs to be on the paperwork like the M&S UPC ... Preferably one for Article
+-- both show as customer article number needs to be on the paperwork like the [a customer's] UPC ... Preferably one for Article
 -- Number and for Barcode EAN number" and "we don't need Standard line on the information for the customer - just
 -- actual description and article and ean number".
 --
@@ -57,7 +57,11 @@ SELECT 'DESC' AS grid,
        MAX(CAST(ISNULL(p.PMA_DO_NOT_USE, 0) AS int))                        AS do_not_use,
        MAX(ISNULL(c.open_lines, 0))                                         AS open_so_lines,
        MAX(c.last_order)                                                    AS last_order,
-       MAX(ISNULL(u.last_customer, ''))                                     AS last_customer
+       MAX(ISNULL(u.last_customer, ''))                                     AS last_customer,
+       -- 9 Dec: Access's own barcode fields (found by the COLUMNS grid on the first run)
+       MAX(LTRIM(RTRIM(ISNULL(p.PMA_EAN_CODE, ''))))                        AS pma_ean_code,
+       MAX(LTRIM(RTRIM(ISNULL(p.PMA_BAR_CODE, ''))))                        AS pma_bar_code,
+       MAX(LTRIM(RTRIM(ISNULL(s.STK_BARCODE, ''))))                         AS stk_barcode
 FROM   dbo.ASC_PMA_TBL p
 -- 9 Dec: STK_STOCK and the part master use different collations (BIN / CI_AS) - both sides to the database's
 LEFT JOIN dbo.STK_STOCK s ON LTRIM(RTRIM(s.STKCODE)) COLLATE DATABASE_DEFAULT
@@ -66,6 +70,8 @@ LEFT JOIN #cor  c ON c.code = LTRIM(RTRIM(p.PMA_PART_ONLY)) COLLATE DATABASE_DEF
 LEFT JOIN #cust u ON u.code = LTRIM(RTRIM(p.PMA_PART_ONLY)) COLLATE DATABASE_DEFAULT
 WHERE  LTRIM(RTRIM(ISNULL(p.PMA_PART_ONLY, ''))) <> ''
   AND (p.PMA_DESC_3 LIKE '%EAN%' OR p.PMA_DESC_3 LIKE '%UPC%' OR LEN(LTRIM(RTRIM(ISNULL(p.PMA_DESC_3, '')))) > 30
-       OR s.STKNAME LIKE '%EAN%' OR p.PMA_DESC_1 LIKE '%EAN%')
+       OR s.STKNAME LIKE '%EAN%' OR p.PMA_DESC_1 LIKE '%EAN%'
+       OR LTRIM(RTRIM(ISNULL(p.PMA_EAN_CODE, ''))) <> '' OR LTRIM(RTRIM(ISNULL(p.PMA_BAR_CODE, ''))) <> ''
+       OR LTRIM(RTRIM(ISNULL(s.STK_BARCODE, ''))) <> '')
 GROUP BY LTRIM(RTRIM(p.PMA_PART_ONLY))
 ORDER BY code;
