@@ -305,9 +305,10 @@ The screen matches the price to the penny and never more than is awaiting invoic
 <li><b>The delivery note:</b> if the invoice's delivery note isn't the one Goods In booked, should that stop the match, or
 just be noted?</li>
 <li><b>Goods In:</b> will they type the supplier's delivery note number on every Sage X3 receipt?</li>
-<li><b>The invoice the portal creates (step 6):</b> which Sage X3 invoice type should it use (the screen lists Sage X3's
-types)? When you enter a purchase invoice by hand in SDI Mig, do you fill in anything beyond the supplier, their invoice number
-and date, the currency, the totals and the receipt lines? (A screenshot helps.)</li>
+<li><b>The invoice type:</b> the screen has a drop-down of the purchase invoice types set up in Sage X3. Which one should
+the portal use for the invoices it creates? Choose it in the Ready panel (Create in Sage X3) and press Save. And when you enter
+a purchase invoice by hand in SDI Mig, do you fill in anything beyond the supplier, their invoice number and date, the
+currency, the totals and the receipt lines? (A screenshot helps.)</li>
 <li><b>Releasing and posting:</b> who releases and posts, and are there value limits or approvals?</li>
 <li><b>Goods booked in on Access before go-live</b> but invoiced after (no receipt in Sage X3): how will you post them -
 against the received-not-invoiced accrual?</li>
