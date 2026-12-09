@@ -898,7 +898,8 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                       "the labour type is used instead")
             n += 5
             o["opno"] = n
-            mine.append([p, 10, "S01A", 1, 2, 4, n, o["wc"], x3_text(o["text"] or o["labour"])[:30].rstrip(),
+            # use status 2, available to use (9 Dec, Ethan Run 7: 1 is "In development" - no works order can use it)
+            mine.append([p, 10, "S01A", 2, 2, 4, n, o["wc"], x3_text(o["text"] or o["labour"])[:30].rstrip(),
                          clean(o["setup"], 4), clean(o["run"], 4)])
         if len(mine) > 150:
             # 8 Dec (Dave, a 173-operation unit: "I would need to take some labour and allocate to a FGML sub part and put

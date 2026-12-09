@@ -1812,10 +1812,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list. 3 Dec: Claire's points re-checked. Gaps: the 32 new customers from 18 Nov (7 with open items ~£98k, incl. the late-October invoices) aren't in SDI Mig - ask Ethan to load them first; the 18 expense accounts with open claims go in as suppliers (not 'stay out'). 3 Dec: 2 Dec extract run but script 1 had removed the 18 Nov accounts (fixed: insert-only; add script 1b). It's the dry run; re-extract with Finance's reports at the same moment. 3 Dec: five transaction files SENT to Ethan (cut-off 2 Dec 18:51; BISY 2,066, BICY 843, POH 849, SOHPJ 3,649, MFG 214; every exclusion explained). Stock (SMR) on standby for Ethan's answers on locations, date, cost, PHANT, FGSL. 3 Dec: asked Ethan for the load day - POH / SOHPJ regenerated that morning (overdue dates to the load day); December to be open in SDI Mig. 3 Dec: the five files LOADED into SDI Mig by Ethan; stock (SMR) not loaded. 4 Dec: expected totals from the loaded files (expected_totals.py; figures in the runbook). 4 Dec: emails SENT to Ethan (cc Marc, Jim) and Claire (cc Charlotte): what Sage should show, the known differences and what closes each, the asks (import logs, aged reports at 2 Dec, TB lines, order counts; Finance's codes and confirmations). 4 Dec: check_sdi_mig_load.py - SDI reads SDI Mig itself through the portal's read-only X3 link and checks every order line and works order against the files sent; the open items once their X3 node is found. 4 Dec (CFO): different account codes are handled through the cross-reference (every file translated; no Sage code = held back and listed; the Access numbers paired to Sage's in the legacy register). Part-invoiced orders: new read-only access_part_invoiced_check.sql lists delivered-not-invoiced, invoiced-ahead, received-not-invoiced and supplier-invoiced-ahead lines with values, for clearing before the cut-off. 4 Dec: SENT - Charlotte v2 pack (explainer + what-did-not-move workbook), Ethan (works order to sales order link), Jim (WIP, invoiced-ahead, DNI, GRNI, supplier invoiced ahead, TB).",
+   "answer": "2 Dec: transactions chain made self-contained (reference files from the run folder). Waiting on James's 8 SSMS extracts and the Run 5 files + Marc's location list. 3 Dec: Claire's points re-checked. Gaps: the 32 new customers from 18 Nov (7 with open items ~£98k, incl. the late-October invoices) aren't in SDI Mig - ask Ethan to load them first; the 18 expense accounts with open claims go in as suppliers (not 'stay out'). 3 Dec: 2 Dec extract run but script 1 had removed the 18 Nov accounts (fixed: insert-only; add script 1b). It's the dry run; re-extract with Finance's reports at the same moment. 3 Dec: five transaction files SENT to Ethan (cut-off 2 Dec 18:51; BISY 2,066, BICY 843, POH 849, SOHPJ 3,649, MFG 214; every exclusion explained). Stock (SMR) on standby for Ethan's answers on locations, date, cost, PHANT, FGSL. 3 Dec: asked Ethan for the load day - POH / SOHPJ regenerated that morning (overdue dates to the load day); December to be open in SDI Mig. 3 Dec: the five files LOADED into SDI Mig by Ethan; stock (SMR) not loaded. 4 Dec: expected totals from the loaded files (expected_totals.py; figures in the runbook). 4 Dec: emails SENT to Ethan (cc Marc, Jim) and Claire (cc Charlotte): what Sage should show, the known differences and what closes each, the asks (import logs, aged reports at 2 Dec, TB lines, order counts; Finance's codes and confirmations). 4 Dec: check_sdi_mig_load.py - SDI reads SDI Mig itself through the portal's read-only X3 link and checks every order line and works order against the files sent; the open items once their X3 node is found. 4 Dec (CFO): different account codes are handled through the cross-reference (every file translated; no Sage code = held back and listed; the Access numbers paired to Sage's in the legacy register). Part-invoiced orders: new read-only access_part_invoiced_check.sql lists delivered-not-invoiced, invoiced-ahead, received-not-invoiced and supplier-invoiced-ahead lines with values, for clearing before the cut-off. 4 Dec: SENT - Charlotte v2 pack (explainer + what-did-not-move workbook), Ethan (works order to sales order link), Jim (WIP, invoiced-ahead, DNI, GRNI, supplier invoiced ahead, TB). 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-04",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -1951,10 +1951,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": " 9 Dec: Ethan (Run 7) asks for it in the BPC file. Rule tightened - a branch is a leading number repeated at the end or 4-5 digits (3,631 of 3,751 addresses on the 7 Dec list); 59 branch numbers sit on two Access addresses and stop the run if both load. Runs on the go-live customer file.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-11-30",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2046,10 +2046,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "Coded 30 Nov (apply_run5_customer_fixes.py); PT county to confirm with Ethan.",
+   "answer": "Coded 30 Nov (apply_run5_customer_fixes.py); PT county to confirm with Ethan. 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2065,10 +2065,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "Coded 30 Nov with BPC.",
+   "answer": "Coded 30 Nov with BPC. 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2084,10 +2084,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "",
+   "answer": " 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2103,10 +2103,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "",
+   "answer": " 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2122,10 +2122,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "Coded 30 Nov (rebuild/products.py: S copies, FGML); runs in this week's regeneration.",
+   "answer": "Coded 30 Nov (rebuild/products.py: S copies, FGML); runs in this week's regeneration. 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2141,10 +2141,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "Coded 30 Nov (PHANT suppliers onto the S copy); the other Run 5 rows are checked one by one in the regeneration.",
+   "answer": "Coded 30 Nov (PHANT suppliers onto the S copy); the other Run 5 rows are checked one by one in the regeneration. 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2160,10 +2160,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "",
+   "answer": " 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2179,10 +2179,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "Coded 30 Nov (S copy costs as its PHANT; --cost-year).",
+   "answer": "Coded 30 Nov (S copy costs as its PHANT; --cost-year). 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2198,10 +2198,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "2 Dec: Acuity's SDI Mig reload is transactions only (SL, PL, POs, SOs, WOs, opening stock); customer / supplier / product / BOM changes go to a separate December exercise. Debtors' Document is now the Access invoice number (Claire, 1 Dec), the sales order in Source Document. Waiting on James's extracts and Ethan's answers.",
+   "answer": "2 Dec: Acuity's SDI Mig reload is transactions only (SL, PL, POs, SOs, WOs, opening stock); customer / supplier / product / BOM changes go to a separate December exercise. Debtors' Document is now the Access invoice number (Claire, 1 Dec), the sales order in Source Document. Waiting on James's extracts and Ethan's answers. 9 Dec Run 7: routes use status 2 (was 1, In development - works orders refused); open line needs 0.001 left (a 0.00001 PO remainder); stock supplier lot left blank (lots off); CRC100, PLS500, zero-value lots, sub-con works orders to Finance / Production.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "2026-12-02",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {

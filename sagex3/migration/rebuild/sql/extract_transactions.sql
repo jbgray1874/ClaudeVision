@@ -1,3 +1,5 @@
+-- 9 Dec (Ethan, Run 7: a PO line open for 0.00001 EA): an order line is open when at least 0.001 is left to
+-- deliver / receive. Less is a rounding remainder Access left on a line delivered or received in full.
 -- extract_transactions.sql  -  READ ONLY, changes nothing.
 --
 -- The live opening transactions for the six YA004 files, in one run, each grid labelled:
@@ -44,14 +46,14 @@ UNION ALL
 SELECT 'CHECK', 'SOH lines with no Sage account (in the extract on the Access code)', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_COR_TBL c
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
-WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) <> '' AND xc.SAGE_CODE IS NULL
 UNION ALL
 SELECT 'CHECK', 'POH lines with no Sage account (in the extract on the Access code)', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_POR_TBL p
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
-WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) >= 0.001
   AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> '' AND xs.SAGE_CODE IS NULL
 UNION ALL
 SELECT 'CHECK', 'BICX items with no Sage account (in the extract on the Access code)', CAST(COUNT(*) AS varchar(19))
@@ -67,24 +69,24 @@ WHERE t.PT_UNALLOCATED <> 0 AND LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) <> '' AN
 UNION ALL
 SELECT 'CHECK', 'SOH lines with no part code - not in the extract', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_COR_TBL c
-WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND LTRIM(RTRIM(ISNULL(c.COR_PART_ONLY, ''))) = ''
 UNION ALL
 SELECT 'CHECK', 'SOH lines with no customer code - not in the extract', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_COR_TBL c
-WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) = ''
 UNION ALL
 SELECT 'CHECK', 'POH lines with no part code - not in the extract', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_POR_TBL p
-WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) >= 0.001
   AND LTRIM(RTRIM(ISNULL(p.POR_PART_ONLY, ''))) = ''
 UNION ALL
 SELECT 'CHECK', 'POH lines with no supplier code - not in the extract', CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_POR_TBL p
-WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) >= 0.001
   AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) = ''
 UNION ALL
 SELECT 'CHECK', 'BICX items with no customer code - not in the extract', CAST(COUNT(*) AS varchar(19))
@@ -99,7 +101,7 @@ UNION ALL
 SELECT 'CHECK', 'SOH lines completed in Access (status C) with quantity outstanding - closed, for information',
        CAST(COUNT(*) AS varchar(19))
 FROM dbo.ASC_COR_TBL c
-WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0 AND ISNULL(c.COR_ORDER_STATUS, '') = 'C';
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001 AND ISNULL(c.COR_ORDER_STATUS, '') = 'C';
 
 -- DROPPED (3 Dec): every row counted above, one by one, so the reconciliation walk from Access's aged reports to
 -- what's loaded names each account and amount. 7 Dec (rule 1f): it should be EMPTY - every account with anything
@@ -129,7 +131,7 @@ SELECT 'DROPPED', 'SO line (qty outstanding)', LTRIM(RTRIM(c.COR_CUSTOMER_CODE))
        CAST(c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) AS decimal(18, 2)), ''
 FROM dbo.ASC_COR_TBL c
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
-WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) <> '' AND xc.SAGE_CODE IS NULL
 UNION ALL
@@ -138,7 +140,7 @@ SELECT 'DROPPED', 'PO line (qty outstanding)', LTRIM(RTRIM(p.POR_SUP_CODE)) COLL
        CAST(p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) AS decimal(18, 2)), ''
 FROM dbo.ASC_POR_TBL p
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
-WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) >= 0.001
   AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> '' AND xs.SAGE_CODE IS NULL
 UNION ALL
 SELECT 'DROPPED', 'SO line with no part / customer code', LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) COLLATE DATABASE_DEFAULT,
@@ -146,7 +148,7 @@ SELECT 'DROPPED', 'SO line with no part / customer code', LTRIM(RTRIM(ISNULL(c.C
        CAST(LTRIM(RTRIM(c.COR_OUR_NUMBER)) AS varchar(20)) COLLATE DATABASE_DEFAULT + '/' + CAST(c.COR_LINE_NUM AS varchar(10)), '',
        CAST(c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) AS decimal(18, 2)), ''
 FROM dbo.ASC_COR_TBL c
-WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND (LTRIM(RTRIM(ISNULL(c.COR_PART_ONLY, ''))) = '' OR LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) = '')
 UNION ALL
@@ -154,7 +156,7 @@ SELECT 'DROPPED', 'PO line with no part / supplier code', LTRIM(RTRIM(ISNULL(p.P
        LTRIM(RTRIM(CAST(p.POR_NUMBER AS varchar(20)))) + '/' + CAST(p.POR_LINE_NO AS varchar(10)), '',
        CAST(p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) AS decimal(18, 2)), ''
 FROM dbo.ASC_POR_TBL p
-WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) >= 0.001
   AND (LTRIM(RTRIM(ISNULL(p.POR_PART_ONLY, ''))) = '' OR LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) = '')
 ORDER BY what, access_account;
 

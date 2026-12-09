@@ -65,12 +65,20 @@ def title(s):
 
 
 def branch_of(contact):
-    """'2526 STORE NAME - 2526' -> ('2526', 'Store Name - 2526'); no leading number -> (None, None)."""
+    """'2526 STORE NAME - 2526' -> ('2526', 'Store Name - 2526'); no leading number -> (None, None).
+    9 Dec (the 7 Dec extract: 3,751 addresses): a leading number is a branch only when it is repeated at the end
+    ("2526 ... - 2526", 3,424 of them) or has 4 or 5 digits ("6730 <STORE NAME>"); a short one is something else
+    ("7 <a business>", "16 <a person>") and that address keeps its code."""
     m = re.match(r"^\s*(\d{1,8})\b\s*[-:]?\s*(.*)$", contact or "")
     if not m:
         return None, None
+    end = re.search(r"-\s*(\d{1,8})\s*$", m.group(2))
+    if not ((end and end.group(1) == m.group(1)) or len(m.group(1)) in (4, 5)):
+        return None, None
     rest = m.group(2).strip()
     desc = title(rest) if rest else m.group(1)
+    if rest and not end:
+        desc = f"{desc} - {m.group(1)}"                    # "<Store Name> - 6730", as the others read
     return m.group(1), desc[:30].rstrip()
 
 

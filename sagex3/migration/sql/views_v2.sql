@@ -1,3 +1,5 @@
+-- 9 Dec (Ethan, Run 7: a PO line open for 0.00001 EA): an order line is open when at least 0.001 is left to
+-- deliver / receive. Less is a rounding remainder Access left on a line delivered or received in full.
 -- views_v2.sql
 --
 -- The five transactional views rewritten against the templates Marc and Ethan issued.
@@ -117,7 +119,7 @@ WITH src AS (
            ROW_NUMBER() OVER (PARTITION BY LTRIM(RTRIM(c.COR_OUR_NUMBER))
                               ORDER BY c.COR_LINE_NUM, c.COR_PART_ONLY) AS line_seq
     FROM dbo.ASC_COR_TBL c
-    WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+    WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
       AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')   -- C is completed: 25,975 lines, 31 outstanding
       AND LTRIM(RTRIM(ISNULL(c.COR_PART_ONLY, ''))) <> ''
       AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) <> ''
@@ -187,7 +189,7 @@ WITH src AS (
            ROW_NUMBER() OVER (PARTITION BY LTRIM(RTRIM(p.POR_NUMBER))
                               ORDER BY p.POR_LINE_NO, p.POR_PART_ONLY) AS line_seq
     FROM dbo.ASC_POR_TBL p
-    WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+    WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) >= 0.001
       AND LTRIM(RTRIM(ISNULL(p.POR_PART_ONLY, ''))) <> ''
       AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> ''
 )
@@ -475,14 +477,14 @@ UNION ALL SELECT 'BISX archived', SUM(REF_ARCHIVED) FROM migration.vw_BISX_V2;
 SELECT 'SOH lines dropped - customer has no Sage account' AS [check], COUNT(*) AS value
 FROM dbo.ASC_COR_TBL c
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
-WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) > 0
+WHERE c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
   AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
   AND LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) <> '' AND xc.SAGE_CODE IS NULL
 UNION ALL
 SELECT 'POH lines dropped - supplier has no Sage account', COUNT(*)
 FROM dbo.ASC_POR_TBL p
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
-WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > 0
+WHERE p.POR_QTY_ORDERED - ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) >= 0.001
   AND LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, ''))) <> '' AND xs.SAGE_CODE IS NULL
 UNION ALL
 SELECT 'BICX items dropped - customer has no Sage account', COUNT(*)

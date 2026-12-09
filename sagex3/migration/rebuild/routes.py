@@ -3,7 +3,8 @@
 ROU is migration.vw_ROU, a live view over Access's route table ASC_PLN_TBL. The file loaded so
 far came from migration.LOAD_ROU, a one-off copy of that view (31,326 of 65,158 operations); the
 rules below reproduce that file exactly from LOAD_ROU (checked 5 Nov on all 31,253 lines):
-  * one route per product: BOM code 10, site S01A, use status 1, time unit 2 (minutes), work
+  * one route per product: BOM code 10, site S01A, use status 2 (available to use - Ethan, Run 7, 9 Dec: status 1
+    is 'In development', so every works order on it was refused), time unit 2 (minutes), work
     order mode 4. Access's few extra route numbers on a product are merged into it, in order.
   * operations numbered 5, 10, 15 ... in Access's order (route, operation, sub-operation)
   * work centre: Access's -> X3's, from work_centres.csv (the mapping the loaded file used)
@@ -26,6 +27,8 @@ from common import extract_line, add_sheet, ensure_dir, issues_sheet, notes, rea
 
 HERE = Path(__file__).resolve().parent
 H1 = ["ROUTING"] * 6 + ["ROUOPE"] * 5
+# 9 Dec (Ethan, Run 7): use status 2 = available to use; 1 = 'In development', which X3 won't put on a works order
+USESTA = 2
 H2 = ["ITMREF", "ROUALT", "FCY", "USESTA", "TIMUOMCOD", "WORTYP", "OPENUM", "WST", "ROODES", "SETTIM", "OPETIM"]
 H3 = ["Routing", "Routing Code", "Site", "Use Status", "Time Unit", "Work Order Management Mode", "Operation",
       "Main Work Centre", "Operation Description", "Setup Time", "Run Time"]
@@ -76,7 +79,7 @@ def build(run_dir, rows, code):
             w = wc.get(r[6].strip())
             desc = x3_text(r[5]).strip()[:30].rstrip() or (w and w["description_when_blank"]) or x3_text(r[14]).strip()[:30]
             per = num(r[10]) or 1
-            line = [p, 10, "S01A", 1, 2, 4, None, w["x3_work_centre"] if w else r[6].strip(), desc,
+            line = [p, 10, "S01A", USESTA, 2, 4, None, w["x3_work_centre"] if w else r[6].strip(), desc,
                     clean_num(num(r[8])), clean_num(round(num(r[9]) / per, 4))]
             reason = None
             if rows[p][0] not in MADE:
@@ -109,7 +112,7 @@ def build(run_dir, rows, code):
     notes(wb, [["ZSDIROU2 - routes"], [], extract_line(Path(run_dir) / "extract" / "extract_routes.txt"),
                ["Source", "migration.vw_ROU (live, over ASC_PLN_TBL), this run's extract_routes.sql"],
                ["Rows", f"{len(data):,} operations on {len({r[0] for r in data}):,} products"],
-               ["Rules", "Route 10, site S01A, use status 1, minutes, mode 4; operations 5, 10, 15 in Access order; "
+               ["Rules", "Route 10, site S01A, use status 2 (available to use), minutes, mode 4; operations 5, 10, 15 in Access order; "
                          "run time per unit = run time / per quantity; Access work centres mapped as the 27 Oct file"],
                ["Held back", "none - every operation of a migrated product is in the load (runbook 1f)"],
                ["With an issue", f"{len(issues):,}, in the load and highlighted ('Issues to fix'): "

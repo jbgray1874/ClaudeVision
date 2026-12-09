@@ -10337,3 +10337,36 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     drafted for James; to Sue ("we'll fix this for go-live") - held until the one-product test shows the order line.
 - **18:08 – READMEs brought into line (James: "is the .md being updated constantly also?"):** `migration/rebuild/README.md` gains a Descriptions section (the 9 Dec rules, the run-on, the product texts file); `integration/x3_api/README.md` gains section 5, `x3_product_text.py`.
 - **18:10 – Dave's and Rachael's requests closed (James: "we did this already"):** built and deployed at 17:01 (commit 9129dc00 - sub-assembly works orders under their parent, SO qty on WO Suggestions, pencilled-in jobs on the list, OS outsource shop, guillotine / rolling in ManM, the estimate's 150-operation stop); replies done. Open from them: Dave - the Robomac work centre (Wire); Kerry - the OS work centre set up in Sage X3 (Acuity). Next: Claire's finance emails.
+- **18:33 – Ethan's Import Run 7 (9 Dec 17:05) and Claire's finance emails (6 Dec): what each needs, and the fixes made.**
+  - **Clean in Run 7:** ZSDIITM, YITC, YA004BOM, ZSDIROU2 (held-back rows), BICY, BISY.
+  - **Routes - FIXED:** use status (column D) was 1, "In development", so X3 refused every works order on those routes.
+    `rebuild/routes.py` (USESTA = 2) and the Estimate tool (`estimating/est_to_x3.py`) now send 2, available to use.
+    Estimate tests pass. Routes already in X3 at status 1 need the next ZSDIROU2 load (or an update) to change.
+  - **PO line on EA with 0.00001 - FIXED:** ATN500 / PACK23, a rounding remainder Access left on a line received in full.
+    An order line is now open only when at least 0.001 is left (`sql/views_v2.sql`, `rebuild/sql/extract_transactions.sql`,
+    sales and purchase lines alike). Re-run views_v2.sql before the next extract.
+  - **Stock - supplier lot:** 5,193 of 8,478 lots carried Access's lot reference in Supplier Lot; lot management is off in
+    X3, so the stock file now leaves it blank (`populate_guides.py`; KEEP_SUPPLIER_LOT=1 puts it back). For James to confirm.
+  - **Stock - zero value:** 421 lots on 267 products have no cost in Access. Finance to say: load at zero (Acuity changes
+    the parameter for the load), or at the standard cost.
+  - **Works orders:** 'BOM does not exist' is 11 orders (6 sub-con zinc plating orders from Sept 2025, 2 prototype, 3 others);
+    the 7 SUB... ones on RAWML products are sub-con plating orders from Sept 2025 with nothing made. Production to close
+    them in Access unless they're live; not made PHANT / S copies.
+  - **CRC100 (customer):** Access has a Belgian address (Zele), country SE and a Swedish VAT number (valid check digit).
+    Finance to confirm the country and VAT number; fixed in Access, it clears BPC, BPCDL and the SOHPJ line.
+  - **PLS500 (supplier, Spain):** needs its VAT number and CIF; in Spain the VAT number is ES + the CIF, so one number from
+    an invoice fills both. Finance.
+  - **Store branch numbers (MIG-BR, SCRUM-369):** built 30 Nov, not yet run on a real customer file. Checked on the 7 Dec
+    store list: 3,751 addresses; a leading number is now a branch only when repeated at the end ("NNNN ... - NNNN") or 4-5
+    digits - 3,631 renumbered, 120 keep their code; 59 branch numbers are on two Access addresses, which stops the run if
+    both are in the load. Runs on the go-live customer file.
+  - **Access sales order number in a spare field:** Marc / Ethan to add to the template; we fill it from the order's
+    Access number when it's there.
+  - **Claire:** the account-code convention she asked for is the one built (three letters, a leading THE dropped, 100 / 500,
+    the next number on a clash). Two-year rule: new accounts are created only if open or trading in the last 24 months;
+    for go-live the account files keep only accounts with something open or a transaction in the last two years.
+    Supplier invoice number: since 12 Nov the supplier's own invoice reference is the Source Document (what goes on
+    remittances), the Access number the Document, the PO in Comments. CAP500: no longer outstanding. BRW500 1209156 was
+    dated after the cut-off; items after it now move to the extract date. The six address-failed customers are all in
+    SDI Mig. French suppliers: Finance has VAT numbers only, no SIRETs - asked Acuity to make the company number optional
+    for France and Spain (7 carry placeholders today). BAL500: tax rule DOM (Claire) - for the go-live supplier file.

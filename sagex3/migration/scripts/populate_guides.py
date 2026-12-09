@@ -267,6 +267,11 @@ for tmpl, rows in DATA.items():
         if tmpl == "YA004SMR":                 # Description = the product key (column E)
             r[4] = r[s["item"]]
             r[3] = STOCK_DATE                  # Posted Date (column D) = the load day
+            # 9 Dec (Ethan, Run 7): lot management is off in Sage X3, so Access's lot reference doesn't go in the
+            # Supplier Lot column (P). KEEP_SUPPLIER_LOT=1 puts it back if lots are switched on
+            if len(r) > 15 and r[15].strip() and os.environ.get("KEEP_SUPPLIER_LOT") != "1":
+                r[15] = ""
+                fixes["supplier lot left blank - lot management is off in Sage X3 (Access's lot reference stays in Access)"] += 1
         good.append(r)
         good_oid.append(this_oid)
         if issue:
