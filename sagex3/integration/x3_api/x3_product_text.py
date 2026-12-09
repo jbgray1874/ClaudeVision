@@ -18,13 +18,17 @@ whose name runs on past Description 1 (rebuild/products.py, 9 Dec).
 Safety, in the code (not settings):
   * Test environments only: x3_load.guard (the -trn site; SDI Mig or We are SDI). We are SDI is refused from go-live
     day (GO_LIVE) - production live data is never changed from here (James: "under any circumstances").
-  * One mutation shape only: x3MasterData { product { update(_id, data) } }, and data may hold only productSalesText and
-    globalTradeItemNumber - checked before anything is sent.
+  * One mutation only: x3MasterData { product { update } }. data holds the product's key, code (ITMREF -> code in
+    Sage X3's schema), and only productSalesText and globalTradeItemNumber - checked before anything is sent.
+    First test, 9 Dec 19:30: with the _id argument alone Sage X3 answered "Product: Record not found: {}" (nothing
+    changed) - it finds the product by the key in data. So the key goes in data, sent without _id first; only if
+    Sage X3 again answers "Record not found" (nothing changed) is the same data sent once more with _id as well.
   * Sage X3 is read first (plan): a product already right is skipped; a sales text or EAN that someone has put in and
     that differs is never overwritten - it is listed instead. A product Sage X3 hasn't got is listed, never created.
   * An EAN goes only with a correct check digit (worked out in the product build).
-  * apply needs --confirm with the number of products it will write; it stops at the first refusal (nothing retried)
-    and logs every call - who, when, what was sent, Sage X3's answer - to product_text_log.jsonl beside the csv.
+  * apply needs --confirm with the number of products it will write; it stops at the first refusal (nothing retried,
+    apart from the one "Record not found" key shape above) and logs every call - who, when, what was sent, Sage X3's
+    answer - to product_text_log.jsonl beside the csv. Afterwards it reads Sage X3 again and says how many now match.
 """
 import argparse
 import csv
@@ -41,8 +45,9 @@ import x3_load  # noqa: E402
 
 GO_LIVE = dt.date(2027, 1, 4)
 FIELDS = ("productSalesText", "globalTradeItemNumber")
-UPDATE = ("mutation($id: ID, $data: Product_Input) { x3MasterData { product { update(_id: $id, data: $data) "
-          "{ code } } } }")
+UPDATES = (("by code", "mutation($data: Product_Input) { x3MasterData { product { update(data: $data) { code } } } }"),
+           ("by code and _id", "mutation($id: ID, $data: Product_Input) { x3MasterData { product { "
+                               "update(_id: $id, data: $data) { code } } } }"))
 PAGE = 500
 
 
@@ -105,16 +110,12 @@ def plan(c, rows):
     return out
 
 
-def send(c, rec):
-    data = rec["data"]
-    if not data or set(data) - set(FIELDS):
-        raise SystemExit(f"Refused: only {', '.join(FIELDS)} can be written ({sorted(data)})")
+def _post(c, query, variables):
     x3_load.guard(c)
     url = c["site"] + c.get("graphql_path", x3_api.GRAPHQL_PATHS[0])
     h = x3_api.headers(c, endpoint_header=c.get("endpoint_header", True))
     h["User-Agent"] = "sdi-x3-product-text/1"
-    code, text = x3_api.http("POST", url, h, {"query": UPDATE, "variables": {"id": rec["_id"], "data": data}},
-                             timeout=120)                                                     # no retry
+    code, text = x3_api.http("POST", url, h, {"query": query, "variables": variables}, timeout=120)   # no retry
     try:
         out = json.loads(text)
     except ValueError:
@@ -122,6 +123,23 @@ def send(c, rec):
     if code != 200 or out.get("errors"):
         return False, f"Sage X3 answered {code}: {json.dumps(out.get('errors') or out)[:800]}"
     return True, out.get("data")
+
+
+def send(c, rec):
+    """[(shape, ok, answer)] - the key (code) in data; a second shape only after "Record not found" (nothing changed)."""
+    data = rec["data"]
+    if not data or set(data) - set(FIELDS):
+        raise SystemExit(f"Refused: only {', '.join(FIELDS)} can be written ({sorted(data)})")
+    data = {"code": rec["product"], **data}
+    tries = []
+    for shape, query in UPDATES:
+        if shape == "by code and _id" and not rec.get("_id"):
+            break
+        ok, ans = _post(c, query, {"data": data} if shape == "by code" else {"id": rec["_id"], "data": data})
+        tries.append((shape, ok, ans))
+        if ok or "Record not found" not in str(ans):
+            break
+    return tries
 
 
 def show(p, env):
@@ -154,19 +172,28 @@ def main():
     if a.confirm != len(p["write"]):
         raise SystemExit(f"Not written: add --confirm {len(p['write'])} (the number to write) to go ahead")
     log = Path(a.texts).with_name("product_text_log.jsonl")
-    done = 0
+    done, shape = 0, ""
     for rec in p["write"]:
-        ok, ans = send(c, rec)
+        tries = send(c, rec)
         with open(log, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"when": dt.datetime.now().isoformat(timespec="seconds"), "by": a.by, "env": a.env,
-                                "product": rec["product"], "sent": rec["data"], "ok": ok, "answer": ans},
-                               default=str) + "\n")
+            for how, ok, ans in tries:
+                f.write(json.dumps({"when": dt.datetime.now().isoformat(timespec="seconds"), "by": a.by, "env": a.env,
+                                    "product": rec["product"], "how": how, "sent": rec["data"], "ok": ok,
+                                    "answer": ans}, default=str) + "\n")
+        how, ok, ans = tries[-1]
         if not ok:
-            raise SystemExit(f"Stopped at {rec['product']} after {done} written: {ans}")
+            raise SystemExit(f"Stopped at {rec['product']} after {done} written ({how}): {ans}")
+        if not shape:
+            shape = how
+            print(f"   Sage X3 took the update {how}")
         done += 1
         if done % 100 == 0:
             print(f"   {done} written")
     print(f"Written: {done} products in {x3_api.ENVS[a.env]['label']}. Log: {log}")
+    if done:
+        back = plan(c, [r for r in rows if r["product"] in {w["product"] for w in p["write"]}])
+        print(f"Read back from Sage X3: {len(back['right'])} of {done} now hold the full name and EAN"
+              + (f"; still different: {', '.join(w['product'] for w in back['write'][:10])}" if back["write"] else ""))
 
 
 if __name__ == "__main__":

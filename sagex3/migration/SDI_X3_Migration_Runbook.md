@@ -10412,3 +10412,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   operations; use status 2) - all pass. Page help (`est_x3_page.html`) says the same. Still open with Dave: H25 FIXING1112 /
   FIXING1122, MMAC005 = the Robomac (Wire), and his routes already in We are SDI at use status 1 (change to 2, or reload with
   Update ticked).
+- **19:25 – Full name / EAN onto products: first one-product write to SDI Mig refused, tool fixed.** James copied
+  `ZSDIITM_product_texts.csv` (9,360 rows) to `C:\ProgramData\SDI\product_texts\` on the server (the write settings are
+  `C:\ProgramData\SDI\x3_load.json`: set `$env:X3_LOAD_CONFIG` in the server window, else it looks in the admin profile).
+  `plan --only <one long-named product>`: 1 to write (its full name as sales text, and its EAN). `apply --confirm 1`:
+  Sage X3 answered "The record was not updated ... Product: Record not found: {}" - nothing changed. The `update(_id, data)`
+  call carried no key in data, and Sage X3 finds the product by its key there. **`x3_product_text.py`:** data now carries the
+  key `code` (ITMREF -> code, from Sage X3's schema) with the two fields; it is sent without `_id` first, and only if Sage X3
+  again answers "Record not found" (nothing changed) is it sent once more with `_id` too; any other refusal stops. Each try
+  is logged; after writing it reads Sage X3 back and says how many now hold the full name and EAN. Tested against a stand-in
+  (key in data; the `_id` fallback; another refusal stops after one call). Next: James pulls, re-runs apply for that one product,
+  checks the product (sales text, EAN) and a new order line's text in SDI Mig.
