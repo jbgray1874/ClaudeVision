@@ -9954,3 +9954,22 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     load (other loads, or orders made in it), so some matches are ambiguous and left unpaired rather than guessed.
   - New package `Register_SDI_Mig_run_2026-12-02_v2.zip` (adds the POH and SOHPJ guides); James to expand it and rebuild.
   - Works orders are counted differently (the MFG guide's Access reference tab) and stay as they were - to look at separately.
+- **13:12 – SDI Purchase Stock Invoice Match: fully tested, ready to deploy, guide / architecture / email (James: "let's get this
+  stock and purchase orders matching with invoices... fully tested and deployed and a user guide and architecture write up and an
+  e-mail detailing how it works deployable to Farhana and Charlotte").**
+  - **`test_x3_invoice_match.py` (new, beside the module):** 41 checks on made-up invoices, a stand-in for Claude (no key, no network,
+    nothing in Sage X3): Matched; Access PO number via the register (and a register entry for another supplier refused); price over
+    and within the tolerance; more than received; 0 received; carriage; zero-value lines; lines not adding up; net + VAT; VAT rate;
+    credit note; no PO; statement; another supplier's VAT number; currency; lines in another order; PO number with spaces; partly
+    read; a part on no PO line; duplicates; environments never mixing; the test switch (refused without a name, per environment,
+    stops at go-live); work status; the background reader (dry run, pause, cap, only new). ALL PASS.
+  - **It found a real gap, now fixed:** a line could pair with a PO line on price alone, so a different product at the same price
+    could show Matched. When the invoice gives SDI's part code and it isn't the PO line's, the line is now flagged ("the invoice's
+    part X isn't the PO line's Y").
+  - **"Received"** = Sage X3's quantity received on the PO line - the goods booked in to stock against it. **"Already invoiced"** is
+    still not checked: the PO line pull has no invoiced quantity and its Sage X3 field name isn't known yet - one read-only
+    `x3_api.py fields x3Purchasing.purchaseOrderLine` on the server gives it (never guessed).
+  - Guide: the register in plain words, "received" explained, the part check, the tests for IT. Architecture page: the register (what it
+    pairs, held-back lines, 95% on a clean simulated load), the part check, the tests.
+  - On the server (12:59-13:0x): PC and server repo at e73beb7; robocopy's 26 extra files are Python caches and old copies of
+    reference SQL (harmless). The register build ran on the new code but without the v2 files (the newest zip found was v1): to redo.

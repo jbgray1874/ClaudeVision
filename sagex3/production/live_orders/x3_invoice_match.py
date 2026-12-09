@@ -747,6 +747,14 @@ def match(rec, X, dups=None):
             continue
         b = po_lines[pairs[a["i"]]]
         tag = f"{b['part'] or b['po']} (PO {b['po']} line {b['line']})"
+        # 9 Dec (found by test_x3_invoice_match.py): a line can pair on its price alone - so when the invoice gives SDI's
+        # part code and it isn't the PO line's, say so (Check), rather than match a different product at the same price
+        ic, pc = _norm(ln.get("our_part_code")), _norm(b["part"])
+        if ic and pc and ic != pc and pc not in _norm(ln.get("description")):
+            out.append(dict(ok=False, what="Part", detail=f"invoice {ln.get('our_part_code')}, PO line {b['part']}"))
+            res["reasons"].append(f"{tag}: the invoice's part {ln.get('our_part_code')} isn't the PO line's {b['part']}")
+        elif ic and ic == pc:
+            out.append(dict(ok=True, what="Part", detail=b["part"]))
         if a["p"] is None:
             out.append(dict(ok=False, what="Price", detail="no unit price on the invoice"))
             res["reasons"].append(f"{tag}: no unit price on the invoice")

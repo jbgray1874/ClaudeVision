@@ -1,0 +1,229 @@
+"""Tests for SDI Purchase Stock Invoice Match Sage X3 (x3_invoice_match.py) - every matching rule, the register, the
+test switch, the work status and the background reader. 9 Dec 2026 (James: "let's get this stock and purchase orders
+matching with invoices... fully tested and deployed").
+
+Made-up suppliers, POs and invoices in a temporary folder; Claude is replaced by a stand-in that returns fixed readings,
+so it needs no key, no network and no Sage X3, and costs nothing. Safe to run on the server:
+
+    python test_x3_invoice_match.py          prints PASS / FAIL for each check, and exits 1 if any fails
+"""
+import datetime as dt
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TMP = Path(tempfile.mkdtemp(prefix="pinv_test_"))
+EXP = TMP / "X3_exports"
+os.environ.update(PINV_WORK=str(TMP / "work"), X3_EXPORT_DIR=str(EXP), LEGACY_NUMBERS=str(TMP / "legacy" / "legacy_numbers.csv"),
+                  PINV_FOLDER=str(TMP / "no-share"), PINV_ENV_FILE=str(TMP / "portal.env"), PINV_PRICE_TOL="0.01")
+os.environ.pop("ANTHROPIC_API_KEY", None)
+sys.path[:0] = [str(HERE), str(HERE.parents[1] / "integration" / "x3_api")]
+
+# ---------------------------------------------------------------- the made-up Sage X3 data (SDI Mig; We are SDI empty)
+DAY = "2026-12-09"
+PO_LINES = [  # PO, line, supplier, product, ordered, received, price, currency
+    ("POH-T001", 1000, "S1", "BOX06", 10, 10, 5.00, "GBP"),
+    ("POH-T001", 2000, "S1", "PNL02", 4, 2, 12.50, "GBP"),
+    ("POH-T002", 1000, "S1", "BOX06", 5, 0, 5.00, "GBP"),      # a migrated line: 0 received in Sage X3
+    ("POH-T003", 1000, "S2", "RAIL1", 2, 2, 100.00, "EUR"),
+]
+
+
+def _write(root, po_lines):
+    d = root / DAY
+    d.mkdir(parents=True, exist_ok=True)
+    json.dump([{"purchaseOrder.id": p, "lineNumber": ln, "orderFromSupplier._id": s, "product.code": c,
+                "productDescriptionInUserLanguage": c, "purchaseUnit.code": "EA", "quantityInPurchaseUnitOrdered": o,
+                "quantityInPurchaseUnitReceived": r, "remainingQuantityToReceiveInPurchaseUnit": o - r, "grossPrice": pr,
+                "currency.code": cu, "isClosed": False, "orderDate": "2026-11-20"} for p, ln, s, c, o, r, pr, cu in po_lines],
+              open(d / "po_lines.json", "w"))
+    json.dump([{"_id": "S1", "companyName1": "Test Packaging Ltd", "vatNumber": "GB123456789"},
+               {"_id": "S2", "companyName1": "Other Supplies GmbH", "vatNumber": "DE999999999"}], open(d / "suppliers.json", "w"))
+    json.dump([{"code": c, "localizedDescription1": c} for c in ("BOX06", "PNL02", "RAIL1")], open(d / "products.json", "w"))
+
+
+_write(EXP, PO_LINES)
+_write(Path(str(EXP) + "_UAT"), [])
+(TMP / "legacy").mkdir()
+with open(TMP / "legacy" / "legacy_numbers_mig.csv", "w", encoding="utf-8-sig") as fh:
+    fh.write("Kind,Access number,X3 number,Account,Date,Lines,Quantity,Access link,How matched,Note\n"
+             "PO,5029998,POH-T001,S1,20261120,2,14,,\"supplier, order date, lines and quantity\",\n"
+             "PO,5030000,POH-T003,S1,20261120,1,2,,\"supplier, order date, lines and quantity\",\n")   # the wrong supplier
+
+import x3_invoice_match as M  # noqa: E402
+
+# ---------------------------------------------------------------- the stand-in for Claude: a fixed reading per PDF
+READS = {}
+
+
+def inv(key, po="POH-T001", lines=(("BOX06", 10, 5.00),), net=None, vat=None, gross=None, kind="invoice",
+        vat_no="GB 123 4567 89", supplier="TEST PACKAGING LTD", number=None, currency="GBP", readable="yes", rate="20"):
+    ls = [dict(line_ref="", our_part_code=c, supplier_code="", description=(c or "Carriage"), quantity=str(q),
+               unit="EA", unit_price=f"{p:.4f}", discount="", net_amount=f"{q * p:.2f}", vat_rate=rate, po_number="")
+          for c, q, p in lines]
+    n = round(sum(q * p for _c, q, p in lines), 2) if net is None else net
+    v = round(n * 0.2, 2) if vat is None else vat
+    READS[key] = dict(document_type=kind, supplier_name=supplier, supplier_vat_number=vat_no, supplier_company_number="",
+                      invoice_number=number or key, invoice_date="2026-12-01", due_date="2027-01-31", account_ref="",
+                      currency=currency, net_total=f"{n:.2f}", vat_total=f"{v:.2f}",
+                      gross_total=f"{(n + v if gross is None else gross):.2f}", vat_rate=rate, carriage_total="",
+                      payment_terms="60 days", readable=readable, notes="", po_numbers=[po] if po else [],
+                      delivery_note_numbers=[], lines=ls)
+    return key
+
+
+def fake_read(pdf):
+    key = pdf.decode("latin-1").split("INVTEST:")[1].split("\n")[0]
+    return json.loads(json.dumps(READS[key])), dict(model="stand-in (test)", seconds=0.1, input_tokens=3000,
+                                                    output_tokens=600)
+
+
+M.claude_read = fake_read
+os.environ["ANTHROPIC_API_KEY"] = "test-only"
+FAILS = []
+
+
+def ok(cond, what):
+    print(("PASS  " if cond else "FAIL  ") + what)
+    if not cond:
+        FAILS.append(what)
+
+
+def read(key, env="mig"):
+    up = M.post_upload(f"%PDF-1.4\nINVTEST:{key}\n%%EOF".encode(), f"{key}.pdf")
+    M.post_read(json.dumps({"id": up["id"]}).encode(), env=env)
+    return up["id"]
+
+
+def look(id_, env="mig"):
+    return M.get_detail(id_, env)
+
+
+def reasons(d):
+    return " | ".join(d["match"]["reasons"])
+
+
+# ---------------------------------------------------------------- 1. the matching rules
+print("== the matching rules (SDI Mig)")
+d = look(read(inv("I01")))
+ok(d["row"]["status"] == "matched", f"Sage X3 PO number, price and quantity right: Matched ({reasons(d)})")
+d = look(read(inv("I02", po="5029998")))
+ok(d["row"]["status"] == "matched" and "POH-T001" in d["match"]["pos"], "an Access PO number finds its Sage X3 PO through the register")
+ok(any("legacy-number register" in n for n in d["match"]["notes"]), "  ... and says it came through the register")
+d = look(read(inv("I03", lines=(("BOX06", 10, 5.20),))))
+ok(d["row"]["status"] == "check" and "price 5.2" in reasons(d), "a price over the tolerance: Check, with both prices")
+d = look(read(inv("I04", lines=(("BOX06", 10, 5.005),))))
+ok(d["row"]["status"] == "matched", "a price within the tolerance (0.01 a unit): Matched")
+d = look(read(inv("I05", lines=(("PNL02", 3, 12.50),))))
+ok(d["row"]["status"] == "check" and "only 2 received" in reasons(d), "more invoiced than received: Check ('3 invoiced, only 2 received')")
+d = look(read(inv("I06", po="POH-T002", lines=(("BOX06", 5, 5.00),))))
+ok(d["row"]["status"] == "check" and "only 0 received" in reasons(d), "a migrated line with 0 received: Check (the real rule)")
+d = look(read(inv("I07", lines=(("BOX06", 10, 5.00), ("", 1, 15.00), ("FIT1", 1, 0.0)))))
+ok(d["row"]["status"] == "check" and "Carriage 15.00" in reasons(d), "carriage that isn't on the PO: Check")
+ok(not any("FIT1" in r for r in d["match"]["reasons"]), "  ... and a zero-value line is left alone, as Capture does")
+d = look(read(inv("I08", net=55.00)))
+ok(d["row"]["status"] == "check" and "Lines add up" in reasons(d), "lines that don't add up to the net: Check")
+d = look(read(inv("I09", gross=70.00)))
+ok(d["row"]["status"] == "check" and "Net + VAT = gross" in reasons(d), "net + VAT that isn't the gross: Check")
+d = look(read(inv("I10", vat=5.00, gross=55.00)))
+ok(d["row"]["status"] == "check" and "VAT" in reasons(d), "VAT that isn't the rate: Check")
+d = look(read(inv("I11", kind="credit_note")))
+ok(d["row"]["status"] == "check" and "Credit note" in reasons(d), "a credit note: Check (by hand for now)")
+d = look(read(inv("I12", po="")))
+ok(d["row"]["status"] == "no_po", "no PO number on the invoice: No PO")
+d = look(read(inv("I13", po="5030000", lines=(("RAIL1", 2, 100.0),))))
+ok(d["row"]["status"] == "no_po" and any("isn't in" in n for n in d["match"]["notes"]),
+   "a register entry whose PO has another supplier is NOT used: No PO, with the reason")
+d = look(read(inv("I14", kind="statement")))
+ok(d["row"]["status"] == "not_read", "a statement: Not read (not an invoice)")
+d = look(read(inv("I15", vat_no="DE999999999", supplier="OTHER SUPPLIES GMBH")))
+ok(d["row"]["status"] == "check" and "Supplier" in reasons(d), "the invoice's VAT number is another supplier's: Check")
+d = look(read(inv("I16", po="POH-T003", lines=(("RAIL1", 2, 100.0),), vat_no="DE999999999", supplier="OTHER SUPPLIES GMBH")))
+ok(d["row"]["status"] == "check" and "Currency" in reasons(d), "invoice in GBP, PO in EUR: Check")
+d = look(read(inv("I17", lines=(("PNL02", 2, 12.50), ("BOX06", 10, 5.00)))))
+ok(d["row"]["status"] == "matched" and len([x for x in d["match"]["lines"] if x["po"]]) == 2,
+   "two lines in another order than the PO: each to its own PO line, Matched")
+d = look(read(inv("I18", po="POH T-001")))
+ok(d["row"]["status"] == "matched", "a PO number printed with spaces and dashes is still found")
+d = look(read(inv("I19", readable="partly")))
+ok(d["row"]["status"] == "check" and "Readable" in reasons(d), "a document Claude could only partly read: Check")
+d = look(read(inv("I20", lines=(("ZZZ99", 1, 5.00),), net=5.0)))
+print("      (I20:", d["row"]["status"], "-", reasons(d)[:150], ")")
+ok(d["row"]["status"] == "check" and ("matches no PO line" in reasons(d) or "isn't the PO line's" in reasons(d)),
+   "a part that's on no PO line - even at a PO line's price: Check, never Matched")
+d = look(read(inv("I26", lines=(("ZZZ99", 1, 7.77),), net=7.77)))
+ok(d["row"]["status"] == "check" and "matches no PO line" in reasons(d), "a line like nothing on the PO: Check ('matches no PO line')")
+# duplicates last - they change the first invoice's result too
+first = read(inv("I21", number="DUP-1"))
+second = read(inv("I22", number="DUP-1"))
+ok("Duplicate" in reasons(look(second)) and "Duplicate" in reasons(look(first)),
+   "the same supplier and invoice number read twice: both flagged Duplicate")
+
+print("== the two environments never mix")
+d = look(read(inv("I23", po="5029998")), env="uat")
+ok(d["row"]["status"] == "no_po", "SDI Mig's register and POs aren't used for We are SDI")
+
+print("== the pre-go-live test switch")
+d = look(read(inv("I24", po="POH-T002", lines=(("BOX06", 5, 5.00),))))
+ok(d["row"]["status"] == "check" and not d["row"]["test"], "before: 0 received, Check")
+try:
+    M.post_setting(json.dumps({"test_qty_ordered": True}).encode(), env="mig")
+    ok(False, "switching on without a name is refused")
+except M.ReadError:
+    ok(True, "switching on without a name is refused")
+M.post_setting(json.dumps({"test_qty_ordered": True, "by": "Tester"}).encode(), env="mig")
+d = look(read(inv("I24", po="POH-T002", lines=(("BOX06", 5, 5.00),))))
+ok(d["row"]["status"] == "matched" and d["row"]["test"], "test mode: against the PO line's quantity - Matched, marked TEST")
+d = look(read(inv("I25", po="POH-T002", lines=(("BOX06", 6, 5.00),))))
+ok(d["row"]["status"] == "check" and "on the PO line (test mode)" in reasons(d), "test mode: more than the PO line still Check")
+ok(not M.get_info("uat")["test"]["on"], "test mode is per environment (We are SDI unaffected)")
+until = M.TEST_UNTIL
+M.TEST_UNTIL = dt.date.today().isoformat()
+ok(M.qty_basis("mig") == "received", "on go-live day the switch stops working, though left on")
+try:
+    M.post_setting(json.dumps({"test_qty_ordered": True, "by": "Tester"}).encode(), env="mig")
+    ok(False, "switching on after go-live is refused")
+except M.ReadError:
+    ok(True, "switching on after go-live is refused")
+M.TEST_UNTIL = until
+M.post_setting(json.dumps({"test_qty_ordered": False, "by": "Tester"}).encode(), env="mig")
+
+print("== the work status")
+L = M.get_list("mig")
+ids = [r["id"] for r in L["rows"]][:2]
+try:
+    M.post_mark(json.dumps({"ids": ids, "state": "done"}).encode())
+    ok(False, "marking without a name is refused")
+except M.ReadError:
+    ok(True, "marking without a name is refused")
+M.post_mark(json.dumps({"ids": ids, "state": "query", "note": "asked the buyer", "by": "Tester"}).encode())
+L = M.get_list("mig")
+ok(L["work"]["query"] == 2 and all(r["work"]["by"] == "Tester" for r in L["rows"] if r["id"] in ids),
+   "two invoices marked Query, with who and when")
+ok("Work status" in M.get_csv("mig")[1].splitlines()[0], "the Excel download carries the work status")
+
+print("== the background reader (off until switched on)")
+src = TMP / "work" / "PL Invoices copy" / "2026" / "12 December"
+src.mkdir(parents=True)
+for k in ("A1", "A2", "A3"):
+    inv(k)
+    (src / f"{k}.pdf").write_bytes(f"%PDF-1.4\nINVTEST:{k}\n%%EOF".encode())
+r = M.auto_run(dry=True, say=lambda *_: None)
+ok(r["would_read"] == 3 and r["read"] == 0, "dry run: would read 3, reads none")
+(TMP / "work" / "_auto_off").write_text("")
+ok(M.auto_run(say=lambda *_: None)["state"] == "paused", "_auto_off pauses it")
+(TMP / "work" / "_auto_off").unlink()
+r = M.auto_run(max_run=2, say=lambda *_: None)
+ok(r["read"] == 2, "a run reads no more than its cap (2)")
+r = M.auto_run(say=lambda *_: None)
+ok(r["read"] == 1 and r["already"] == 2, "the next run reads only what's new")
+u = M.get_info("mig")["usage"]
+ok(u["reads"] > 0 and u["avg_in"] == 3000 and u.get("cost") is not None, "the token tally and cost show on the screen")
+
+shutil.rmtree(TMP, ignore_errors=True)
+print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED'} - SDI Purchase Stock Invoice Match tests")
+sys.exit(1 if FAILS else 0)

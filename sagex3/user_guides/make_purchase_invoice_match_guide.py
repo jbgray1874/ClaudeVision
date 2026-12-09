@@ -40,8 +40,11 @@ of the folder kept on the server instead - see <i>For IT and set-up</i> at the e
 <li><b>Quantity check</b> - normally <b>against what's been received</b>. Before go-live it can be switched to <b>TEST MODE</b>
 (section 9).</li>
 <li><b>Access PO numbers → Sage X3</b> - Sage X3 gives every migrated PO a new number (POH-...). Suppliers will still quote
-the old Access number (5xxxxxx) for a while, so the screen looks it up in the <b>legacy-number register</b>. Until the
-register is on the server, an invoice quoting an Access PO number shows <b>No PO</b>.</li></ul></section>
+the old Access number (5xxxxxx) for a while, so the screen looks it up in the <b>legacy-number register</b> - a list pairing
+each Access order number with the number Sage X3 gave the same order when it was loaded. It's built straight after each load
+into an environment: SDI Mig's is built (9 Dec); We are SDI's comes straight after the go-live load. An Access PO number that
+isn't in it - because the load held that order back, or it can't be told apart from another - shows <b>No PO</b> with the
+reason.</li></ul></section>
 
 <section class="card"><h2><span class="n">3</span>Pick invoices and read them</h2><ol>
 <li><b>From the folder:</b> click into the year / month folders, tick the PDFs (or <b>Tick the newest 10 not read</b>), then
@@ -117,7 +120,8 @@ Anthropic, not on the server.</li>
 this environment with the same supplier.</li>
 <li><b>Each line</b> with a value: matched to a PO line by part code, unit price and description; the price must equal the
 PO's (to the penny for now - Finance to set the tolerance); the quantity must not be more than Sage X3 says has been
-<b>received</b>.</li>
+<b>received</b> - the goods booked in to stock against that PO line. If the invoice shows SDI's part code and it isn't the
+PO line's, the line is flagged, even at the same price - a different product is never matched.</li>
 <li><b>Lines with no value</b> (sizes, fittings, notes) are ignored, as Capture does. <b>Carriage</b> that isn't on the PO
 is flagged.</li>
 <li><b>The supplier:</b> the PO's, against the invoice's VAT number (or name). <b>Totals:</b> the lines add up to the net,
@@ -169,8 +173,9 @@ not Finance's folder ("Access is denied"). The fix is <b>read-only</b> access fo
 <b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b> (the UNC path - a mapped drive letter isn't there in every window) with <code>*.pdf /S /MAXAGE:90</code>. The screen uses the copy whenever it can't open the folder itself.</li>
 <li><b>Uploads and readings</b> are kept in <b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices</b> on the server
 (<code>uploads</code>, <code>reads</code>) - never in git or email.</li>
-<li><b>The register:</b> <code>legacy_numbers.py build</code> pairs each Access PO with the Sage X3 PO the load made; the
-screen reads <code>C:\\ProgramData\\SDI\\legacy_numbers\\legacy_numbers.csv</code> (or <code>legacy_numbers_uat.csv</code> /
+<li><b>The register:</b> <code>legacy_numbers.py build --run &lt;the run loaded&gt; --env mig|uat</code> pairs each Access PO with the
+Sage X3 PO the load made (supplier, order date, lines, quantity), leaving out the lines the load held back; orders held back
+whole are listed as never in Sage X3. Built straight after each load into an environment. The screen reads <code>C:\\ProgramData\\SDI\\legacy_numbers\\legacy_numbers.csv</code> (or <code>legacy_numbers_uat.csv</code> /
 <code>_mig.csv</code> for one environment).</li>
 <li><b>The background reader (off):</b> <code>x3_invoice_match.py auto</code>, run by a scheduled task every 15 minutes. It does nothing until
 the task is created - James says when. It takes the key from the portal's <code>.env</code>, as the service does. Check first, calling Claude for nothing:
@@ -180,6 +185,9 @@ the same folder (<code>auto_status.json</code>, <code>auto_state.json</code>, <c
 status in <code>marks.json</code> and <code>marks_log.jsonl</code>.</li>
 <li><b>Test mode</b> is kept in <code>settings.json</code> in the same folder, every change logged in
 <code>settings_log.jsonl</code>; it stops working on <code>PINV_TEST_UNTIL</code> (2027-01-04, go-live).</li>
+<li><b>Tests:</b> <code>python C:\\SDI_X3\\repo\\sagex3\\production\\live_orders\\test_x3_invoice_match.py</code> checks every
+matching rule, the register, the test switch, the work status and the background reader on made-up invoices - no Claude
+key, no network, nothing in Sage X3 touched. It ends "ALL PASS".</li>
 <li><b>Settings</b> (portal .env, all optional): <code>PINV_FOLDER</code>, <code>PINV_MODEL</code>,
 <code>PINV_PRICE_TOL</code>, <code>PINV_WORK</code>, <code>PINV_TEST_UNTIL</code>; for the reader <code>PINV_AUTO_DAYS</code> (14), <code>PINV_AUTO_MAX_RUN</code> (10),
 <code>PINV_AUTO_MAX_DAY</code> (150). The 🏗 Architecture button shows how it's built.</li></ul></section>
