@@ -10199,3 +10199,6 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   each marked "sent to Marc - waiting for his answer" in the Tracker. These are Sage X3 process / training questions;
   none of the portal screens waits on them (SDI Sage X3 Search and the Product groups report need only Selina's Q1 / Q2).
   Two would add to a screen if wanted: CSQ-16 (which field marks a hold -> an On hold marker) and CSQ-38 (paid status).
+- **Agreed (James):** Marc and Selina cover off the Customer Services how-to questions between them. SDI tracks them in
+  the Tracker. When James sits with Selina, she says what's done and what isn't, and the Tracker and Jira are updated
+  from that. Nobody else edits the Tracker.
