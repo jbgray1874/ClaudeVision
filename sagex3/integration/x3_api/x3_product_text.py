@@ -14,6 +14,7 @@ whose name runs on past Description 1 (rebuild/products.py, 9 Dec).
 
     python x3_product_text.py plan  <texts.csv> --env mig [--only CODE,CODE] [--limit N]
     python x3_product_text.py apply <texts.csv> --env mig --confirm <number to write> [--only ...] [--limit N] [--by NAME]
+    [--fields text|ean|both]   one field at a time, to find which one Sage X3 objects to (default both)
 
 Safety, in the code (not settings):
   * Test environments only: x3_load.guard (the -trn site; SDI Mig or We are SDI). We are SDI is refused from go-live
@@ -87,7 +88,7 @@ def read_x3(c, codes):
         after = d["pageInfo"]["endCursor"]
 
 
-def plan(c, rows):
+def plan(c, rows, fields=FIELDS):
     x3 = read_x3(c, [r["product"] for r in rows])
     out = {"write": [], "right": [], "kept": [], "missing": []}
     for r in rows:
@@ -96,10 +97,10 @@ def plan(c, rows):
             out["missing"].append(r["product"])
             continue
         data, kept = {}, []
-        if r["sales_text"] and p["text"] != r["sales_text"]:
+        if "productSalesText" in fields and r["sales_text"] and p["text"] != r["sales_text"]:
             (kept.append(f"sales text in Sage X3: {p['text'][:60]}") if p["text"] else
              data.__setitem__("productSalesText", {"value": r["sales_text"]}))
-        if r["ean"] and p["ean"] != r["ean"]:
+        if "globalTradeItemNumber" in fields and r["ean"] and p["ean"] != r["ean"]:
             (kept.append(f"EAN in Sage X3: {p['ean']}") if p["ean"] else data.__setitem__("globalTradeItemNumber", r["ean"]))
         if kept:
             out["kept"].append({"product": r["product"], "why": "; ".join(kept)})
@@ -162,10 +163,12 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--confirm", type=int, help="apply: the number of products the plan says it will write")
     ap.add_argument("--by", default="")
+    ap.add_argument("--fields", choices=("both", "text", "ean"), default="both")
     a = ap.parse_args()
+    fields = {"both": FIELDS, "text": ("productSalesText",), "ean": ("globalTradeItemNumber",)}[a.fields]
     c = connect(a.env)
     rows = read_list(a.texts, {x.strip() for x in a.only.split(",") if x.strip()}, a.limit)
-    p = plan(c, rows)
+    p = plan(c, rows, fields)
     show(p, a.env)
     if a.action == "plan":
         return
@@ -191,8 +194,9 @@ def main():
             print(f"   {done} written")
     print(f"Written: {done} products in {x3_api.ENVS[a.env]['label']}. Log: {log}")
     if done:
-        back = plan(c, [r for r in rows if r["product"] in {w["product"] for w in p["write"]}])
-        print(f"Read back from Sage X3: {len(back['right'])} of {done} now hold the full name and EAN"
+        back = plan(c, [r for r in rows if r["product"] in {w["product"] for w in p["write"]}], fields)
+        print(f"Read back from Sage X3: {len(back['right'])} of {done} now hold "
+              + {"both": "the full name and EAN", "text": "the full name", "ean": "the EAN"}[a.fields]
               + (f"; still different: {', '.join(w['product'] for w in back['write'][:10])}" if back["write"] else ""))
 
 
