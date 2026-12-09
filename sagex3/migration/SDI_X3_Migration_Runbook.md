@@ -10449,3 +10449,15 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   its works-order point was over-simplified. All go in the follow-up with the attachments. Follow-up workbook gains '6 No BOM
   works orders' from the build's Issues to fix: 11 with no BOM 10 (6 zinc plating orders, 2 prototype PROTOS, 3 for
   Production to check) and 1 with no route 10 (SUBMETAL198).
+- **19:43 – Where everything stands, end of 9 Dec (Tracker and Jira brought in line):**
+  - **Sent today:** Dave (DAVE8 - Available to Use, phantom routes); Ethan (Run 7 reply); Claire (lists, TB mapping, bank
+    sheet, answers); Marc (Customer Services how-to list).
+  - **To send (James):** Ethan's Run 7 follow-up with `Run 7 follow-up - lists for Acuity.xlsx` and the TB mapping for Jim
+    (it also carries the three drop-in answers the first reply missed).
+  - **Waiting on others:** Dave - H25 FIXING1112 / 1122. Acuity - routes to status 2 or resend ZSDIROU2; company number
+    optional FR/ES; SOHPJ column for the Access SO number; Marc's how-to answers (CSQ items). Jim - 14 accounts, 68 to
+    confirm (SCRUM-385, new). Finance - CRC100, PLS500, zero-value lots. Production - close the plating works orders.
+  - **Ours, next:** the product full-name / EAN write in SDI Mig (Sage X3 internal error; one field at a time with
+    `--fields`), then Sue's email (CSQ-51). Go-live runs: extract_products / extract_accounts / branch_addresses SQL,
+    the two-year cut-off, renumber_branch_addresses.
+  - Jira: SCRUM-362, -210, -166 (now In Progress), -364 commented; SCRUM-385 created (In Progress). Tracker matches.
