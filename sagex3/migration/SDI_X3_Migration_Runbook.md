@@ -10163,3 +10163,26 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **To Acuity (Marc), one how-to list (drafted in chat):** CSQ-05, 06, 16, 17, 20, 22, 23, 25, 26, 28, 30, 31, 32, 33,
     35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46b, 47b, 48, 49 - Sage X3 process questions. **SDI decisions:** CSQ-27 and
     CSQ-29 (James R and Charlotte). Tracker updated (34 items); email to Selina and Sue drafted in chat.
+- **15:56 – Tracker kept in step with Jira; Customer invoices list in SDI Sage X3 Search; Sue's and Selina's emails answered.**
+  James: "is this being kept up to date and in line with the jira items.. the users will never update this page. SDI
+  Search is Sue's and Selina's . purchase and sales orders and product groups that should cover customers and their
+  invoices ... we need to answer all the questions".
+  - **Tracker vs Jira (all 109 SCRUM items compared):** 7 differed, all where the Tracker was ahead - SCRUM-362, 366,
+    370, 376, 378, 379 moved to In Progress in Jira; SCRUM-380 was Done in the Tracker but its two guides aren't linked
+    from the screens' 📖 buttons yet, so both say In Progress. From now on every change is made in both (the users don't
+    edit the Tracker; their emails are answered and recorded there by us). No Jira items were created since 8 Dec
+    that the Tracker lacks.
+  - **💷 Customer invoices (`x3_search.invs`, WHATS - no route change, no restart):** every sales invoice and credit note
+    line - invoice, line, date, type, customer and name, the order's customer ref, SO and line, part, description,
+    product group(s), quantity, net price, line value (credit notes negative), currency, project, sales rep - newest
+    first; the filtered total per currency beside the count; an SO number opens the order in Sales orders, a part the
+    explorer. From the invoices Daily Sales' Build reads, topped up like the rest; says so when none are read. Tested on
+    a made-up copy (3 invoice lines + 1 credit note: total GBP 110.00; credit notes only -20.00; SO click; phone width;
+    no script errors). Guide section 11 + two "Useful searches" rows; architecture (parts table, How Search works).
+  - **Sue (8 Dec 18:00, "TTI Orders not showing Description 3 ... the description we use in Access to group TTI Std
+    lines"):** answered - the screen shows "STANDARD LINE · the name" since 8 Dec evening; Sage X3's Description 1
+    becomes the name at the go-live load (rule changed 9 Dec) and for products already loaded via Acuity's update import;
+    the grouping becomes a product statistical group. Reply drafted in chat.
+  - **Selina (grouping products for a customer):** answered - Sage X3's product statistical groups; the Product groups
+    tab and Customer invoices report them; seeded at go-live from Access's Description 2 (the
+    `Product_groups_from_Access_2026-12-07.xlsx` workbook, business data - sent to James, not in git). Reply drafted.

@@ -38,7 +38,7 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
 
 # 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
 # route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
-WHATS = ("parts", "pos", "sos", "groups", "live")
+WHATS = ("parts", "pos", "sos", "invs", "groups", "live")
 NOCACHE = ("live",)
 
 
@@ -115,6 +115,10 @@ class Data:
         credit = {str(g(r, "id")) for r in d["sales_invoices"]
                   if str(r.get("debitOrCredit")).strip() in ("-1", "credit") or "credit" in str(r.get("category")).lower()}
         self.invoiced = collections.Counter() if d["sales_invoice_lines"] else None
+        # 9 Dec (James: "SDI Search is Sue's and Selina's ... should cover customers and their invoices"): the invoice
+        # headers and lines kept for the Customer invoices list
+        self.inv_head = {str(g(r, "id")): r for r in d["sales_invoices"]}
+        self.credit, self.inv_lines = credit, d["sales_invoice_lines"]
         # 8 Dec (SCRUM-382, the Groups tab): quantity sold per part in the last 3 and 12 months, and who it was sold to
         self.sold3, self.sold12 = collections.Counter(), collections.Counter()
         self.sold_to = collections.defaultdict(set)
@@ -305,6 +309,43 @@ def sos(D):
     rows.sort(key=lambda x: (x[0], num(x[1])))
     return dict(cols=SO_COLS, rows=rows)
 
+
+
+INV_COLS = [("Invoice", "t"), ("Line", "t"), ("Date", "d"), ("Type", "t"), ("Customer", "t"), ("Customer name", "t"),
+            ("Customer ref", "t"), ("SO", "t"), ("SO line", "t"), ("Part", "t"), ("Description", "t"),
+            ("Product group", "t"), ("Quantity", "n"), ("Net price", "n"), ("Line value", "n"), ("Currency", "t"),
+            ("Project", "t"), ("Sales rep", "t")]
+
+
+def invs(D):
+    """9 Dec (James: "SDI Search is Sue's and Selina's. purchase and sales orders and product groups that should cover
+    customers and their invoices"): every sales invoice and credit note line in the Sage X3 data, with its customer, the
+    sales order and line it came from (and that order's customer ref), the part, its product group(s) and the value.
+    A credit note's quantity and value are negative, so a filtered list adds up. Read from the invoices Daily Sales'
+    Build pulls (x3Sales.salesInvoice / salesInvoiceLine), topped up like the rest; nothing here changes Sage X3."""
+    ref = {}
+    for r in D.so:
+        so = str(g(r, "salesOrder.id", "salesOrder")).strip()
+        if so and g(r, "salesOrder.customerOrderReference"):
+            ref.setdefault(so, g(r, "salesOrder.customerOrderReference"))
+    rows = []
+    for r in D.inv_lines:
+        iid = str(g(r, "salesInvoice.id", "salesInvoice")).strip()
+        h = D.inv_head.get(iid, {})
+        cr = iid in D.credit
+        sign = -1 if cr else 1
+        cust = str(g(r, "billToCustomer._id", "billToCustomer") or g(h, "billToCustomer._id", "soldToCustomer._id")).strip()
+        so = str(g(r, "salesOrder.id", "salesOrder")).strip()
+        part = str(g(r, "product.code")).strip()
+        gv = D.groups.get(part, {})
+        rows.append([iid, g(r, "lineNumber"), day(r.get("invoiceDate") or h.get("invoiceDate")),
+                     "Credit note" if cr else "Invoice", cust, D.cust.get(cust, ""), ref.get(so, ""), so,
+                     g(r, "salesOrderLineNumber"), part, line_description(D, r),
+                     " · ".join(gv[n] for n in sorted(gv)), q(sign * num(r.get("quantityInSalesUnitInvoiced"))),
+                     num(r.get("netPrice")), round(sign * num(r.get("lineAmountExcludingTax")), 2) + 0.0,
+                     g(h, "currency.code"), g(r, "project.id"), g(r, "salesRep1.name")])
+    rows.sort(key=lambda x: (x[2], x[0], num(x[1])), reverse=True)
+    return dict(cols=INV_COLS, rows=rows, read=D.files.get("sales_invoice_lines") is not None)
 
 # 8 Dec (James: "build a screen for her ... with a template that either needs underlying data or clarifications ... we
 # can change the solution as any new information comes to sight"). What the Product groups report is waiting for, held

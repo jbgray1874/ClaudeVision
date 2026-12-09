@@ -89,7 +89,7 @@ details.qs .ans{color:var(--g);font-size:12.5px}
     <button id="reload" class="ghost" title="Read the latest Sage X3 data again (Live Orders' Regenerate pulls fresh data)">⟳ Refresh</button>
   </div>
 </div></header>
-<nav class="tabs"><div class="w"><a href="#parts">🔎 Parts list</a><a href="#explore">🧩 BOM &amp; route explorer</a><a href="#pos">🛒 Purchase orders</a><a href="#sos">🧾 Sales orders</a><a href="#groups">🏷 Product groups</a></div></nav>
+<nav class="tabs"><div class="w"><a href="#parts">🔎 Parts list</a><a href="#explore">🧩 BOM &amp; route explorer</a><a href="#pos">🛒 Purchase orders</a><a href="#sos">🧾 Sales orders</a><a href="#invs">💷 Customer invoices</a><a href="#groups">🏷 Product groups</a></div></nav>
 <main class="w">
   <div id="msgs"></div>
   <section class="card" id="parts"><h2>🔎 Parts list</h2>
@@ -112,6 +112,11 @@ details.qs .ans{color:var(--g);font-size:12.5px}
     <p class="note">Every sales order line in the Sage X3 data: type an SO number, customer, part, project or date in the boxes. Click an SO number to see all its lines.</p>
     <div class="tools"><label><input type="checkbox" id="so-open" checked> open lines only</label><label title="Lines where more has been delivered than invoiced (credit notes counted back) - what still needs invoicing. Needs the sales invoices read (Daily Sales' Build reads them; then they're topped up every 5 minutes)."><input type="checkbox" id="so-dni"> delivered, not invoiced</label><button data-clear="sos">Clear filters</button><button data-csv="sos">⬇ Excel (CSV)</button><span class="cnt" id="sos-cnt"></span></div>
     <div class="tbl" id="sos-grid"></div></section>
+
+  <section class="card" id="invs"><h2>💷 Customer invoices</h2>
+    <p class="note">Every sales invoice and credit note line in the Sage X3 data, with the customer, the sales order it came from, the part and its product group. Type a customer, invoice, SO, part, group or date in the boxes - a credit note's quantity and value are negative, so what you filter adds up (the total is shown on the right). Click an SO number to see the order, a part to see its BOM and stock.</p>
+    <div class="tools"><button data-clear="invs">Clear filters</button><button data-csv="invs">⬇ Excel (CSV)</button><span class="cnt" id="invs-cnt"></span></div>
+    <div class="tbl" id="invs-grid"></div></section>
 
   <section class="card" id="groups"><h2>🏷 Product groups</h2>
     <p class="note">Products grouped by Sage X3's product statistical groups (up to five group fields on each product), with their stock, what's needed, works orders and POs in progress, and what was sold and issued to works orders. Pick a group to see its products and totals; the boxes under the headings filter as on the other lists. Everything here is read from Sage X3 - set or change a product's groups in Sage X3 and it shows here within minutes.</p>
@@ -236,6 +241,8 @@ $('#xlv').onchange=()=>{if(XCUR)explore(XCUR,false)};
 // ---------------------------------------------------------------- loading
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
 const OPT={parts:()=>({row:x=>explore(x[0])}),
+  // 9 Dec (James: Search "should cover customers and their invoices"): every invoice / credit note line; the filtered total per currency
+  invs:()=>({link:{7:1,9:1},go:(v,c)=>{if(+c===9){explore(v)}else{$('#so-open').checked=false;$('#so-dni').checked=false;setFilter('sos',0,'='+v);$('#sos').scrollIntoView({behavior:'smooth'})}},after:r=>{const t={};r.forEach(x=>{const c=x[15]||'';t[c]=(t[c]||0)+(+x[14]||0)});const s=Object.entries(t).map(([c,v])=>`${c} ${v.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}`).join(' · ');if(G.invs&&!G.invs.rows.length)$('#invs-cnt').textContent='No sales invoices read for this environment yet - Daily Sales\' Build reads them once, then they\'re kept up to date';else if(s)$('#invs-cnt').textContent+=' · value '+s}}),
   pos:()=>({pre:x=>!$('#po-open').checked||x[13]==='Y',link:{0:1,4:1},go:(v,c)=>{if(+c===4){explore(v)}else{setFilter('pos',0,'='+v)}}}),
   // 9 Dec (Selina, CSQ-36: "How do we check what orders have been delivered but not invoiced?"): delivered > invoiced
   sos:()=>({pre:x=>$('#so-dni').checked?(x[14]!==''&&+x[12]-(+x[14])>1e-9):(!$('#so-open').checked||x[18]==='Y'),after:r=>{if($('#so-dni').checked&&G.sos.rows.length&&G.sos.rows.every(x=>x[14]===''))$('#sos-cnt').textContent='The sales invoices haven\'t been read for this environment yet - run Daily Sales\' Build once, then they\'re kept up to date'},link:{0:1,8:1},go:(v,c)=>{if(+c===8){explore(v)}else{setFilter('sos',0,'='+v)}}})};
@@ -246,7 +253,7 @@ function asat(m){const days=Object.values(m.days||{}).sort();
 let GEN=0;
 function load(){showEnv();const gen=++GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&(!d.meta||d.meta.env===env);
   $('#asat').textContent='Loading…';$('#msgs').innerHTML='';$('#gmsg').innerHTML='';$('#gtiles').innerHTML='';$('#gneeds').innerHTML='<p class="muted">Reading…</p>';$('#gqs').innerHTML='';$('#gsel').innerHTML='<option value="">All grouped products</option>';
-  ['parts','pos','sos','groups'].forEach(id=>{delete G[id];$('#'+id+'-grid').innerHTML='<p class="muted" style="padding:10px">Reading…</p>';$('#'+id+'-cnt').textContent=''});
+  ['parts','pos','sos','invs','groups'].forEach(id=>{delete G[id];$('#'+id+'-grid').innerHTML='<p class="muted" style="padding:10px">Reading…</p>';$('#'+id+'-cnt').textContent=''});
   const ps=[];
   LIVEV='';showLive(null);
   ps.push(get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;const m=d.meta;asat(m);
@@ -255,6 +262,7 @@ function load(){showEnv();const gen=++GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&
     grid('parts',d,OPT.parts())}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err"><b>Couldn't load:</b> ${esc(e.message)}</div>`}));
   ps.push(get('/api/live-orders/search/data?what=pos').then(d=>{if(mine(d))grid('pos',d,OPT.pos())}).catch(()=>{}));
   ps.push(get('/api/live-orders/search/data?what=sos').then(d=>{if(mine(d))grid('sos',d,OPT.sos())}).catch(()=>{}));
+  ps.push(get('/api/live-orders/search/data?what=invs').then(d=>{if(mine(d))grid('invs',d,OPT.invs())}).catch(e=>{if(gen===GEN)$('#invs-grid').innerHTML=`<p class="muted" style="padding:10px">${/what is/.test(e.message)?'The invoice list needs the portal\'s next update (the screen\'s server part).':'Couldn\'t read the invoices: '+esc(e.message)}</p>`}));
   ps.push(get('/api/live-orders/search/data?what=groups').then(d=>{if(mine(d))groups(d)}).catch(e=>{if(gen===GEN){$('#groups-grid').innerHTML='';$('#gmsg').innerHTML=/what is parts/.test(e.message)?`<div class="warn">The groups need the portal's next update (the screen's server part) - until then this tab is empty. The other tabs are unaffected.</div>`:`<div class="err">Couldn't load the groups: ${esc(e.message)}</div>`}}));
   if(GO){const t=GO;GO='';Promise.allSettled(ps).then(()=>{const el=document.getElementById(t);if(gen===GEN&&el&&el.classList.contains('card'))el.scrollIntoView()})}
   Promise.allSettled(ps).then(()=>{if(gen===GEN)livePoll()})}
@@ -278,9 +286,9 @@ function livePoll(){const gen=GEN,env=ENV;
   .catch(()=>{if(gen===GEN)showLive(null)})}
 function refresh(){const gen=GEN,env=ENV,mine=d=>gen===GEN&&env===ENV&&(!d.meta||d.meta.env===env),typing=id=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#'+id+'-grid');
   if(!typing('parts'))get('/api/live-orders/search/data?what=parts').then(d=>{if(!mine(d))return;asat(d.meta);grid('parts',d,Object.assign(OPT.parts(),{keep:1}))}).catch(()=>{});
-  ['pos','sos'].forEach(id=>{if(!typing(id))get('/api/live-orders/search/data?what='+id).then(d=>{if(mine(d))grid(id,d,Object.assign(OPT[id](),{keep:1}))}).catch(()=>{})});
+  ['pos','sos','invs'].forEach(id=>{if(!typing(id))get('/api/live-orders/search/data?what='+id).then(d=>{if(mine(d))grid(id,d,Object.assign(OPT[id](),{keep:1}))}).catch(()=>{})});
   if(!typing('groups'))get('/api/live-orders/search/data?what=groups').then(d=>{if(mine(d))groups(d,true)}).catch(()=>{});
-  return !['parts','pos','sos','groups'].some(typing)}
+  return !['parts','pos','sos','invs','groups'].some(typing)}
 setInterval(livePoll,20000);
 
 // ---------------------------------------------------------------- 8 Dec (SCRUM-382): product groups

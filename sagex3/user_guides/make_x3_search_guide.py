@@ -178,7 +178,9 @@ part-invoiced lines too)</td></tr>
 <tr><td>Everything one person loaded</td><td>Their Sage X3 user code under <b>Loaded by</b></td></tr>
 <tr><td>Parts we're short of for sales</td><td><code>&gt;0</code> under <b>Needed for sales</b> and <code>=0</code> under
 <b>Free</b> (parts list)</td></tr>
-<tr><td>Bought-out parts</td><td><code>bought</code> under <b>Made / bought</b> (parts list)</td></tr></table></div></section>
+<tr><td>Bought-out parts</td><td><code>bought</code> under <b>Made / bought</b> (parts list)</td></tr>
+<tr><td>A customer's invoices and credit notes</td><td>Their name under <b>Customer name</b> (Customer invoices)</td></tr>
+<tr><td>Who a product group was invoiced to</td><td>The group under <b>Product group</b> (Customer invoices)</td></tr></table></div></section>
 
 <section class="card"><h2><span class="n">9</span>Take it to Excel</h2>
 <p style="margin:0"><b>⬇ Excel (CSV)</b> on each list downloads the rows that match your filters (all of them, not just the
@@ -249,6 +251,21 @@ lines</td></tr>
 <p class="muted" style="margin:8px 0 0">Read-only: nothing here changes Sage X3, and Access isn't used. The 🏗 Architecture
 button shows how it fits together.</p></section>
 
+<section class="card"><h2><span class="n">11</span>Customers and their invoices</h2>
+<p style="margin:0 0 8px"><b>💷 Customer invoices</b> lists every sales invoice and credit note line in Sage X3, newest first:
+the invoice, date, customer and name, the customer's ref and the sales order and line it came from, the part, its
+<b>product group</b>, quantity, net price, line value, currency, project and sales rep.</p><ol>
+<li>Type the customer's name in <b>Customer name</b> (or the account in <b>Customer</b>) to see everything invoiced to
+them - add a month (<code>11/26</code>) under <b>Date</b> to narrow it.</li>
+<li>Type a group under <b>Product group</b> to see who a range was invoiced to and how much - with the
+<b>🏷 Product groups</b> tab, that's a group's stock, orders and invoices by customer.</li>
+<li>Type <code>credit</code> under <b>Type</b> for credit notes only. A credit note's quantity and value are negative, so
+the <b>value</b> shown on the right is the net total of whatever you've filtered, per currency.</li>
+<li>Click an SO number to open the order in the Sales orders list, or a part for its BOM, stock and orders.</li></ol>
+{F("s8c_invs.png", "Customer invoices: three invoice lines and a credit note for one customer, the filtered total on the right (made-up test data).", "Customer invoices")}
+<p class="muted" style="margin:8px 0 0">Read from the invoices Daily Sales' Build reads from Sage X3, then kept up to date
+like the rest. Until they've been read for an environment, the list says so.</p></section>
+
 <section class="card"><h2>Good to know</h2><ul>
 <li><b>SDI Mig or We are SDI:</b> everything on the screen is from the environment shown beside the title. Switching
 reads the other one afresh and drops anything still loading from the first, so the two never mix.</li>
@@ -262,6 +279,6 @@ need it.</li>
 """
 OUT.write_text(page("SDI Sage X3 Search - how to use it", "SDI Sage X3 Search: how to use it",
                     "Search parts, explore any part's BOM and route through every level, look up purchase and sales "
-                    "orders, and report on product groups, from Sage X3. A step-by-step guide.", body, "SDI Sage X3 Search · how to use it"),
+                    "orders and customers' invoices, and report on product groups, from Sage X3. A step-by-step guide.", body, "SDI Sage X3 Search · how to use it"),
                encoding="utf-8")
 print(OUT)

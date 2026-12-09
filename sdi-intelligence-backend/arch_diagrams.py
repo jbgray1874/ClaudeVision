@@ -109,6 +109,7 @@ XS_SECTION = ("<!-- x3-search -->\n<h2 id=\"x3-search\">How SDI Sage X3 Search w
 <ol class="flow">
 <li><b>No pull of its own:</b> it reads the copy of Sage X3's data the portal keeps - read in full at 05:30 (products, BOMs, routes) and at Live Orders' Regenerate (works orders, stock, orders), and <b>topped up with what changed</b> - every 5 minutes, or every 30 seconds where the real-time cache is on, when the screen shows ● Live and the time and refreshes its lists itself (see How the screens stay current). One Description column holds Sage X3's three description boxes.</li>
 <li><b>A part loaded since the last read</b> (an estimate just loaded): the explorer reads it from Sage X3 there and then, with any of its parts that are new too, and adds them to the copy - it says "Read from Sage X3 at …".</li>
+<li><b>Customer invoices</b> (9 Dec, for Sue and Selina): every sales invoice and credit note line - customer, the sales order and line it came from, part, product group, quantity, value (a credit note negative, so a filtered list adds up) - from the invoices Daily Sales' Build reads, topped up like the rest. The Sales orders list's <b>delivered, not invoiced</b> tick box uses the same invoices.</li>
 <li><b>Parts list:</b> one row per part - descriptions, category, drawing, made or bought, physical and free stock, due in on purchase orders, needed for sales and for works orders, due in on works orders, BOM and route - searchable column by column, as Access's part list.</li>
 <li><b>BOM and route explorer:</b> any part's BOM through every level (quantities per one of the part), where it's used, its route operations and times, and its open works orders, sales and purchase order lines. Click a component to explore it in turn.</li>
 <li><b>Purchase and sales orders:</b> every order line in the pull, open and closed, searchable column by column; click an order number to see all its lines.</li>
@@ -305,7 +306,8 @@ PART_RR = ("<tr><td>Regional Revenue Generation</td><td>Reads Sage X3's newest p
            "China, Poland, sub-con UK, design work, other overseas) with the reason; keeps Finance's product tags"
            "</td><td>SDI-APP01</td></tr>")
 PART_XS = ("<tr><td>SDI Sage X3 Search</td><td>Reads Sage X3's newest pull (read-only): a parts list searchable column by "
-           "column, any part's BOM through every level, where used and route, every purchase and sales order line, and "
+           "column, any part's BOM through every level, where used and route, every purchase and sales order line, every "
+           "customer invoice and credit note line (customer, order, part, product group), and "
            "product groups (Sage X3's product statistical groups: stock, usage, works orders, POs) - per environment, "
            "never mixed</td><td>SDI-APP01</td></tr>")
 PART = ("<tr><td>Prototype Orders builder</td><td>Reads Sage X3's newest pull (read-only): the open order lines that carry a "
