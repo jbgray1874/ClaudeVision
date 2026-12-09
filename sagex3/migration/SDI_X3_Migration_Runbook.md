@@ -9727,3 +9727,63 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     2. The go-live load: the regenerate rule (`rebuild/products.py`) to take Description 3 when Access's Description 1
        is a group label, so the product file and the migrated open orders' line descriptions come right - on James's go.
     Order lines already entered keep the text they were given; Sage X3's description holds 30 characters.
+
+### 9 Dec – Purchase invoice screen on the server; descriptions fixed at the source; Tracker brought up to date
+
+- **09:00 – The invoice screen on the server (James's screenshot, http://10.0.0.5:8071/#pinvmatch):** Claude ✓
+  (claude-opus-5-5); Sage X3 POs ✓ (1,097 PO lines, 319 POs, 695 suppliers, We are SDI, 08/12/26); **PL Invoices ✗
+  "Access is denied"**; register ✗ (not on the server yet). James: "The K:// issue . pls check. We also need the user
+  guide button and architecture button as usual."
+  - **Why:** the portal service runs as SYSTEM, so on the network it is the server's computer account (SDI-APP01$). That
+    can read the LiveOrders share but not `\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices`.
+    **The fix (IT): read-only access for SDI-APP01$ on that folder** (share and folder permissions). Nothing is ever
+    written there.
+  - **Meanwhile, a copy on the server:** the screen now reads `C:\ProgramData\SDI\LiveOrders\PurchaseInvoices\PL
+    Invoices copy` when the share refuses it (the share is tried first, at most once a minute; each reading records which
+    it came from). The Ready panel shows "~ the copy on the server" with its count and newest file. Copy from James's PC:
+    `robocopy "K:\Finance\Purchase Ledger\PL Invoices" "\\10.0.0.5\c$\ProgramData\SDI\LiveOrders\PurchaseInvoices\PL
+    Invoices copy" *.pdf /S /MAXAGE:90 /R:1 /W:1 /NP /NFL /NDL` (the last 90 days, keeping the folders).
+  - **📖 User guide and 🏗 Architecture buttons** beside the screen, as on the other Sage X3 screens. The guide comes
+    through the screen's own requests (`guide` in the module's GETS - no route change, no restart); the architecture page
+    opens at "How SDI Purchase Stock Invoice Match works". **User guide** `sagex3/user_guides/
+    SDI_Purchase_Stock_Invoice_Match_how_to.html` / `.pdf` (`make_purchase_invoice_match_guide.py`, 4 pages, screenshots on
+    a test copy with a made-up supplier): open it, the Ready checks, picking and reading, the results, one invoice, what it
+    checks and doesn't yet, testing, the 12 questions for Finance, IT and set-up. Tested: share refused -> the copy listed
+    and read; the guide in the side panel; Esc closes; phone width; no script errors. Commit 0e4ea6ce.
+  - **The register:** not built yet - it needs the run folder loaded into each environment and that environment's current
+    PO / SO / works-order lines from the server. Until then an invoice quoting an Access PO number (5xxxxxx) shows No PO.
+  - **To deploy:** PC pull and robocopy - no restart, no laptop deploy (module, page, guide and Tracker are read fresh).
+- **09:15 – Descriptions fixed at the source (James: "yes, draft the Ethan email and change the rule"; CSQ-51).**
+  - **Every product scanned** (the 7 Dec product file, 19,502): **896 have a Description 1 that only repeats their group
+    (Description 2)** - A LINE 180, STANDARD LINE 133, HORTI 50, A LINE RENEWAL 35, LIMESTONE 24, CONCEPT 11 21, PRICE EACH,
+    ... - with the name in Description 3. 597 more have the group plus something else in Description 1 (a supplier's part
+    number, a stock name: "663.16.910 Pric each", "CARTON1600 H325740") - not changed by rule, listed for SDI to decide. 41
+    have an old internal code as Description 1 ("FIXING2789") - noted, not changed.
+  - **The rule** (`rebuild/products.py`): Description 1 equal to Description 2 (after a leading "BOM-nnnn" reference) ->
+    Description 3, the name; Description 2 keeps the group. Workbook tabs "Description 1 was a group" and "Description 1
+    to check". **Order lines** (`scripts/populate_guides.py`): an open SO / PO line whose description is only the product's
+    group takes the product's name.
+  - **Tested - the 7 Dec set rebuilt with `regenerate.py` (same settings as 8 Dec's proof):** 896 products change Description
+    1 only (33 of them in the load-first file of new products); 353 open SO lines take the product's name; customers,
+    suppliers, costs, BOMs, routes, stock, POs, works orders and open items byte-identical; rules check PASS. Commit ff8ae682.
+  - **For products already in Sage X3:** `ZSDIITM_description_update_SDI_Mig_2026-12-09.txt` - the 861 SDI Mig already
+    has, in the ZSDIITM layout, only Description 1 changed (859 show the group in SDI Mig today) - for Acuity to import as
+    an update (the template updates an existing product; it refuses only a category change). The import CREATES a code the
+    environment hasn't got, so it's only the 861; We are SDI needs its own list (from a We are SDI product pull). And
+    `Product_descriptions_group_to_name_2026-12-09.xlsx` ("Changed" 896, "To decide" 597). Scratchpad `descfix_out/`,
+    sent to James - business data, not in git.
+  - **Not changed by any import:** order lines already entered; names longer than 30 characters (Sage X3's limit).
+- **09:20 – CSQ-02 checked (James: "this should be data already in Sage X3 ... Can we check?"):** Access has 224 products
+  marked STANDARD LINE; **all 130 live ones are in Sage X3** (SDI Mig) and in the go-live file; 92 have had no stock,
+  order, sale, purchase or works order in two years (dormant - bring across on request); 2 others not listed. **Base
+  price: 67 of the 130 have one, 63 none.** Customer prices as a Sage X3 price list or the base price - for Acuity.
+- **09:25 – The Tracker brought up to date (James: "can we keep updating this as we go"):** CSQ-14 Answered (no test
+  dashboard - every screen reads either environment); CSQ-08 Answered (project codes migrated; then whoever has the
+  rights); CSQ-12 Answered (accounts migrated with details and VAT; only the code changes); CSQ-50 Answered (Required =
+  customer's requested delivery date; Ship date = SDI's planned ship date = Live Orders' live order date); CSQ-02, CSQ-51
+  In progress (above); CSQ-33, CSQ-05, CSQ-06 Open - to Acuity; CSQ-03 / 13, SCRUM-375, SCRUM-382, SCRUM-384 with the
+  8-9 Dec work.
+- **Emails drafted (chat):** Sue (the fixes so far, what to test, her questions answered), Farhana (where the invoice
+  screen is, how to use it, what to test, the questions), Selina (product groups and seeding them from Access description
+  2 at migration), Ethan / Marc (the description update and rule, statistical groups in the product template, prices,
+  credits / deferred invoices / rebates).

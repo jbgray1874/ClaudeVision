@@ -1,5 +1,5 @@
 {
- "built": "2026-11-30T17:54:51",
+ "built": "2026-12-09T09:16:14",
  "jira_url": "https://wearesdi.atlassian.net/browse/",
  "sources": [
   "Jira SCRUM (Sage X3 scope)",
@@ -1616,10 +1616,10 @@
    "owner": "James",
    "raised_by": "Charlotte / Farhana",
    "raised": "2026-10-07",
-   "answer": "8 Dec 14:19: requirement on record (Farhana's 14 Oct notes; James 7 Dec: full functional ask requested). Today Capture reads supplier invoice PDFs and matches lines to PO deliveries (quantity, unit price); matched invoices go to Access's Purchase Invoice Register on hold and are released and posted by hand. Proposal: a new screen - read the PDFs, match each line to the Sage X3 PO line and receipt, show matched / needs a look with the PDF; later post into Sage X3 (SDI Mig first, We are SDI only with Finance's sign-off). Waiting on Farhana: 12 questions (volumes, Capture's future, tolerances, non-PO invoices, credits, currency, VAT, due dates, approvals, duplicates, inbox and K: folder, after-checks). Training set K:\\Finance\\Purchase Ledger\\PL Invoices (read in place). 14:51: PROVISIONAL SCREEN BUILT - SDI Purchase Stock Invoice Match Sage X3: Claude reads each PDF (from the PL Invoices folder on the server, or uploaded); matched per environment to Sage X3 PO lines (Sage X3 or Access PO numbers via the legacy-number register) on part, price, received quantity, supplier, totals, duplicates; Matched / Check / No PO / Not read with reasons; read-only. Tested on made-up invoices. To deploy: pull + robocopy; main-2026 + laptop deploy + restart. Go / no-go Friday 11 Dec. 18:12: pushed to main-2026 (209c4252) - deploy: pull + robocopy, laptop deploy, restart.",
+   "answer": "8 Dec 14:19: requirement on record (Farhana's 14 Oct notes; James 7 Dec: full functional ask requested). Today Capture reads supplier invoice PDFs and matches lines to PO deliveries (quantity, unit price); matched invoices go to Access's Purchase Invoice Register on hold and are released and posted by hand. Proposal: a new screen - read the PDFs, match each line to the Sage X3 PO line and receipt, show matched / needs a look with the PDF; later post into Sage X3 (SDI Mig first, We are SDI only with Finance's sign-off). Waiting on Farhana: 12 questions (volumes, Capture's future, tolerances, non-PO invoices, credits, currency, VAT, due dates, approvals, duplicates, inbox and K: folder, after-checks). Training set K:\\Finance\\Purchase Ledger\\PL Invoices (read in place). 14:51: PROVISIONAL SCREEN BUILT - SDI Purchase Stock Invoice Match Sage X3: Claude reads each PDF (from the PL Invoices folder on the server, or uploaded); matched per environment to Sage X3 PO lines (Sage X3 or Access PO numbers via the legacy-number register) on part, price, received quantity, supplier, totals, duplicates; Matched / Check / No PO / Not read with reasons; read-only. Tested on made-up invoices. To deploy: pull + robocopy; main-2026 + laptop deploy + restart. Go / no-go Friday 11 Dec. 18:12: pushed to main-2026 (209c4252) - deploy: pull + robocopy, laptop deploy, restart. 9 Dec: on the server (Claude ✓, 1,097 PO lines, 695 suppliers in We are SDI). The PL Invoices folder refused the server ('Access is denied' - the portal runs as the server's own account): IT to give the computer account SDI-APP01$ read-only access; meanwhile the screen reads a copy of the folder on the server. User guide and Architecture buttons added; user guide written (HTML + PDF). The legacy-number register isn't on the server yet: until then invoices quoting an Access PO number show No PO.",
    "finance_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-08",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -1989,10 +1989,10 @@
    "owner": "",
    "raised_by": "Dave",
    "raised": "2026-12-02",
-   "answer": "2 Dec: built (menu: SDI Sage X3 Search). Parts list like Access's Stock - Part List, a filter under every heading; any part's BOM through every level, where used, route, open orders; every PO and SO line, searchable the same way; CSV; User guide and Architecture. Material cost not shown (X3 standard costs aren't in the data read). To deploy, then Dave to try it. 3 Dec: email to Sue (Customer Services) drafted, with use cases and the user guide. 4 Dec: Made / bought from the product category (X3 flags FGSL as manufactured too - Sue); SO list has an Invoiced column (CSQ-13). Write-up for Marc (Acuity) drafted. 7 Dec: user guide rewritten on today's screen - 8 new pictures (Invoiced and Loaded by, made / bought, PROT parts, a customer's orders, an order from the customer's PO), 'which part is for you', useful searches; emailed to Selina, Sue and Dave. Answers CSQ-46. 8 Dec (Dave: 'Could we combine these boxes into one search box? To me Description is one thing'): the parts list shows ONE Description - Sage X3's three description boxes joined with ' · ', any that only repeats another left out (nothing lost, nothing twice) - with one search box that finds a word in any of them; the part explorer shows it the same way. Guide updated with a new picture (made-up data). Live after the PC pull + robocopy (no restart). 8 Dec (Dave: the explorer didn't show DAVE8, loaded at 09:00): a part the 05:30 read doesn't have is read live from Sage X3 when explored (read-only), with its parts the read lacks, and added to today's data so the parts list and Live Orders see it too. Live after the PC pull + robocopy. 8 Dec 11:28: the top-up (x3_api.py sync, every 5 minutes via x3_sync.ps1 / Task Scheduler) keeps the screens' copy within 5 minutes of Sage X3: only records changed since the last round (X3's _updateStamp, checked on We are SDI), merged by key; deletions still caught by the 05:30 / Regenerate full reads. Architecture page and Search guide updated.",
+   "answer": "2 Dec: built (menu: SDI Sage X3 Search). Parts list like Access's Stock - Part List, a filter under every heading; any part's BOM through every level, where used, route, open orders; every PO and SO line, searchable the same way; CSV; User guide and Architecture. Material cost not shown (X3 standard costs aren't in the data read). To deploy, then Dave to try it. 3 Dec: email to Sue (Customer Services) drafted, with use cases and the user guide. 4 Dec: Made / bought from the product category (X3 flags FGSL as manufactured too - Sue); SO list has an Invoiced column (CSQ-13). Write-up for Marc (Acuity) drafted. 7 Dec: user guide rewritten on today's screen - 8 new pictures (Invoiced and Loaded by, made / bought, PROT parts, a customer's orders, an order from the customer's PO), 'which part is for you', useful searches; emailed to Selina, Sue and Dave. Answers CSQ-46. 8 Dec (Dave: 'Could we combine these boxes into one search box? To me Description is one thing'): the parts list shows ONE Description - Sage X3's three description boxes joined with ' · ', any that only repeats another left out (nothing lost, nothing twice) - with one search box that finds a word in any of them; the part explorer shows it the same way. Guide updated with a new picture (made-up data). Live after the PC pull + robocopy (no restart). 8 Dec (Dave: the explorer didn't show DAVE8, loaded at 09:00): a part the 05:30 read doesn't have is read live from Sage X3 when explored (read-only), with its parts the read lacks, and added to today's data so the parts list and Live Orders see it too. Live after the PC pull + robocopy. 8 Dec 11:28: the top-up (x3_api.py sync, every 5 minutes via x3_sync.ps1 / Task Scheduler) keeps the screens' copy within 5 minutes of Sage X3: only records changed since the last round (X3's _updateStamp, checked on We are SDI), merged by key; deletions still caught by the 05:30 / Regenerate full reads. Architecture page and Search guide updated. 8 Dec: one Description column (Dave); the order lists show the line's text then the product's descriptions - 'STANDARD LINE · the name' (Sue, CSQ-51); a real-time cache built (off on SDI-APP01 - little memory; for the new server).",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-08",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2008,10 +2008,10 @@
    "owner": "James",
    "raised_by": "SDI / Marc",
    "raised": "2026-12-08",
-   "answer": "8 Dec 12:15: BUILT - the 🏷 Product groups tab in SDI Sage X3 Search reads only Sage X3: the products' statistical groups (where Sage X3 keeps them found in its own schema), stock, orders, invoices; switch SDI Mig / We are SDI for Selina to test until go-live. No report takes data from Access (James). SDI Mig and We are SDI can't mix: each day folder says which Sage X3 it came from; screens and the top-up skip one from the other environment; the page drops an answer that lands after a switch. To do: PC pull and robocopy; server 'schema statistical'; laptop deploy for the route; Marc sets up the groups in a test environment; James + SDI decide the fields and list. 12:54: Sage X3 errors on the statistical-groups nodes themselves (Support IDs to Acuity, FYI); the groups are read through each product's own list instead - verified on both environments (no errors, 0 groups: none set yet). Next: laptop deploy, Marc sets up values, Selina tests. 13:10: the tab shows what the report needs (ready / waiting for data / needs an answer), 8 questions for SDI, and the report's layout until a product has a group; guide section 10 and an architecture section 'How Product groups works' added (main-2026 ae7df749). Email to Selina after the laptop deploy.",
+   "answer": "8 Dec 12:15: BUILT - the 🏷 Product groups tab in SDI Sage X3 Search reads only Sage X3: the products' statistical groups (where Sage X3 keeps them found in its own schema), stock, orders, invoices; switch SDI Mig / We are SDI for Selina to test until go-live. No report takes data from Access (James). SDI Mig and We are SDI can't mix: each day folder says which Sage X3 it came from; screens and the top-up skip one from the other environment; the page drops an answer that lands after a switch. To do: PC pull and robocopy; server 'schema statistical'; laptop deploy for the route; Marc sets up the groups in a test environment; James + SDI decide the fields and list. 12:54: Sage X3 errors on the statistical-groups nodes themselves (Support IDs to Acuity, FYI); the groups are read through each product's own list instead - verified on both environments (no errors, 0 groups: none set yet). Next: laptop deploy, Marc sets up values, Selina tests. 13:10: the tab shows what the report needs (ready / waiting for data / needs an answer), 8 questions for SDI, and the report's layout until a product has a group; guide section 10 and an architecture section 'How Product groups works' added (main-2026 ae7df749). Email to Selina after the laptop deploy. 9 Dec: Selina's original ask - use Access's description 2 to seed the groups. At migration (not in any report), the product file could carry the five statistical group fields, filled from Access's description 2 where it's a real group (A LINE, STANDARD LINE, HORTI...) - a template change for Acuity (in the 9 Dec note) once SDI has decided the fields and values.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-08",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2231,15 +2231,15 @@
    "group": "Customer Services - questions",
    "area": "Stock",
    "title": "Can someone add a price list for TTI STD LINE parts with me if I give them all prices?",
-   "status": "Open",
+   "status": "In progress",
    "priority": "",
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "",
+   "answer": "9 Dec: checked - the products are in Sage X3: all 130 live products marked STANDARD LINE in Access are in Sage X3 (SDI Mig) and in the go-live product file; 92 more have had no stock, open order, sale, purchase or works order in two years and stay in Access (the dormant rule) - any that's needed can be brought across. Prices: 67 of the 130 carry a base price from Access, 63 have none. To decide with Acuity: the customer's prices as a Sage X3 price list, or as the base price - then Sue's prices fill the gaps.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2255,10 +2255,10 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "4 Dec: answered - SDI Sage X3 Search, Sales orders: every line shows Ordered, Delivered and Outstanding; search by customer, customer ref, order or part; 'open lines only' shows what hasn't gone out. Sue (4 Dec): 'Yes, this is good'. 4 Dec: live; Customer Services deck and guide (SDI_X3_Search_Customer_Services_deck / _guide) sent with the answer.",
+   "answer": "4 Dec: answered - SDI Sage X3 Search, Sales orders: every line shows Ordered, Delivered and Outstanding; search by customer, customer ref, order or part; 'open lines only' shows what hasn't gone out. Sue (4 Dec): 'Yes, this is good'. 4 Dec: live; Customer Services deck and guide (SDI_X3_Search_Customer_Services_deck / _guide) sent with the answer. 8 Dec: the order lists show the product's name after a group label (CSQ-51).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "2026-12-04",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2293,10 +2293,10 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "Marc ran through credits to remind us how to do these",
+   "answer": "Marc ran through credits to remind us how to do these 9 Dec: a Sage X3 process question - asked for a short how-to in the 9 Dec note to Ethan / Marc.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2312,10 +2312,10 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "Raise a standalone invoice - process unclear",
+   "answer": "Raise a standalone invoice - process unclear 9 Dec: a Sage X3 process question - asked for a short how-to in the 9 Dec note to Ethan / Marc.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2345,15 +2345,15 @@
    "group": "Customer Services - questions",
    "area": "Project Codes",
    "title": "Who is creating project codes and where to create?",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "Update has come out from the business that multiple depts will create project codes. Training to be provided by Acuity",
+   "answer": "Update has come out from the business that multiple depts will create project codes. Training to be provided by Acuity 9 Dec (James): project codes come across from Access in the migration (where not already there); after that, whoever has the access rights in Sage X3 sets new ones up (several departments - Acuity's training).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2421,15 +2421,15 @@
    "group": "Customer Services - questions",
    "area": "Invoicing / Credits",
    "title": "If we change accounts will this override the correct account details and add correct vat",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "Have you tested this - if so what happens currently?",
+   "answer": "Have you tested this - if so what happens currently? 9 Dec (James): customer accounts are migrated from Access with their details and VAT; the only thing that changes is the account code - the new naming convention (Customer Services has the old-to-new list).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2445,10 +2445,10 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "4 Dec: answered - SDI Sage X3 Search, Sales orders: Ordered, Delivered, Outstanding and (new, 4 Dec) Invoiced on one line. Invoiced comes from the invoices Daily Sales' Build pulls (blank until pulled; a credit note counts back). Sue (4 Dec): 'Yes, this is good'. 4 Dec: live, with the Invoiced column; Customer Services deck and guide sent with the answer.",
+   "answer": "4 Dec: answered - SDI Sage X3 Search, Sales orders: Ordered, Delivered, Outstanding and (new, 4 Dec) Invoiced on one line. Invoiced comes from the invoices Daily Sales' Build pulls (blank until pulled; a credit note counts back). Sue (4 Dec): 'Yes, this is good'. 4 Dec: live, with the Invoiced column; Customer Services deck and guide sent with the answer. 8 Dec: the order lists show the product's name after a group label (CSQ-51).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "2026-12-04",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2459,15 +2459,15 @@
    "group": "Customer Services - questions",
    "area": "General System",
    "title": "Will we see a test dashboard and how up to date will it be to advise actions?",
-   "status": "In progress",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Sue",
    "raised": "08.10.26",
-   "answer": "These will be widgets based on reports James G is currently working on",
+   "answer": "These will be widgets based on reports James G is currently working on 9 Dec (James): no separate test dashboard. The SDI Intelligence screens read either Sage X3 environment - SDI Mig or We are SDI - with the switch at the top of each screen; that is how to test until go-live, and We are SDI becomes the live one on 4 Jan. Each screen says how current its Sage X3 data is (topped up every 5 minutes).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -2825,10 +2825,10 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "13.11.26",
-   "answer": "Can either set up a product or create a standalone credit",
+   "answer": "Can either set up a product or create a standalone credit 9 Dec: Sue's question (CS-11 Q33, the Customer Services workbook). Acuity's answer so far: set up a product, or raise a standalone credit. Still to agree which SDI uses - Finance with Acuity (in the 9 Dec note to Ethan / Marc).",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3200,15 +3200,15 @@
    "group": "Customer Services - questions",
    "area": "Sales orders",
    "title": "Date fields - Required amd Requested - are they the customer delivery date? Ship date is this live order date?",
-   "status": "Open",
+   "status": "Answered",
    "priority": "",
    "owner": "",
    "raised_by": "Sue",
    "raised": "13.11.26",
-   "answer": "",
+   "answer": "9 Dec: on SDI Sage X3 Search's Sales orders, Required = the date the customer asked for delivery (the line's requested delivery date in Sage X3); Ship date = the date SDI plans to ship. Live Orders' 'Live order date' is the ship date (since 2 Dec, Rachael); a line with no ship date falls back to the required date less 14 days, marked as estimated.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -3224,10 +3224,10 @@
    "owner": "",
    "raised_by": "Sue",
    "raised": "13.11.26",
-   "answer": "8 Dec: In Sage X3 a product has three descriptions; Access's Description 1 became Sage X3's Description 1, which Sage X3 copies onto order lines. For one customer's standard lines that's \"STANDARD LINE\" (124 products in SDI Mig); the name is in Description 3. SDI Sage X3 Search's order lists now show both (\"STANDARD LINE · the name\"). To change what Sage X3 itself shows and prints, those products' Description 1 needs to become the name before go-live (James to decide; Acuity product update); the grouping moves to a product statistical group (Product groups report). 70 names are exactly 30 characters, Sage X3's limit, so may have been cut.",
+   "answer": "8 Dec: In Sage X3 a product has three descriptions; Access's Description 1 became Sage X3's Description 1, which Sage X3 copies onto order lines. For one customer's standard lines that's \"STANDARD LINE\" (124 products in SDI Mig); the name is in Description 3. SDI Sage X3 Search's order lists now show both (\"STANDARD LINE · the name\"). To change what Sage X3 itself shows and prints, those products' Description 1 needs to become the name before go-live (James to decide; Acuity product update); the grouping moves to a product statistical group (Product groups report). 70 names are exactly 30 characters, Sage X3's limit, so may have been cut. 9 Dec: every product checked - 896 have a Description 1 that only repeats their group (Description 2): A LINE 180, STANDARD LINE 133, HORTI 50, A LINE RENEWAL 35, LIMESTONE 24, CONCEPT 11 21 and more. The migration rule now gives them Description 3, the name, as Description 1, and open order lines that carried only the group take the name (the 7 Dec set rebuilt: 896 products, 353 open SO lines, nothing else changed, rules check PASS). Products already in Sage X3 (861 in SDI Mig): an update file for Acuity to import. 597 more have the group plus something else in Description 1 - listed for SDI to decide. On the screens, the three descriptions are shown joined, as for Dave. James 9 Dec: 'Could it be like dave's solution where the description fields are joined?' - on the screens yes; in Sage X3 itself each description holds 30 characters, so Description 1 has to be the name.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "2026-12-08",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
