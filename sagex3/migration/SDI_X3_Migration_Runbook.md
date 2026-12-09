@@ -9973,3 +9973,23 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     pairs, held-back lines, 95% on a clean simulated load), the part check, the tests.
   - On the server (12:59-13:0x): PC and server repo at e73beb7; robocopy's 26 extra files are Python caches and old copies of
     reference SQL (harmless). The register build ran on the new code but without the v2 files (the newest zip found was v1): to redo.
+- **13:16 – Exactly what the invoice screen matches, paper and system, and where each lives (James: "can we actually detail what
+  is actually matching.., delivery notes to stock and purchase invoices is it ? Paper and system matching ? the details behind this
+  are VERY important.... and where each lives / is retrieved from").**
+  - **Capture today** (Farhana's notes, re-read): PO raised in Access → Goods In books the goods in → the supplier emails the invoice
+    PDF to the Accounts inbox or Capture → Capture reads 11 header fields and matches each line "to the purchase order deliveries by
+    looking at what has been booked in, the unit price and quantity" → matched invoices to Access's Purchase Invoice Register on hold
+    → released and posted by hand. A three-way match: PO, goods booked in, invoice.
+  - **This screen:** the invoice PDF (paper or emailed; the PL Invoices folder by its UNC path, or uploaded; read once by Claude)
+    against Sage X3 data pulled read-only into the exports folder and kept current every 5 minutes: the PO line
+    (`x3Purchasing.purchaseOrderLine`: PO, line, supplier, product, ordered, price, currency, closed) and **the total booked in on that
+    line** (`quantityInPurchaseUnitReceived`), the supplier (`x3MasterData.supplier`: VAT numbers, names), the product (descriptions),
+    and the register for Access PO numbers. The supplier's paper delivery note goes to Goods In and isn't seen by the screen; its number
+    is read off the invoice and shown, not matched.
+  - **Gaps against a full three-way match, now written down:** (1) each receipt on its own (Capture matches to the deliveries; the screen
+    uses the line's total); (2) quantity already invoiced on the PO line - a second invoice for the same goods under another number
+    isn't caught; (3) the delivery note number against the receipt; (4) the PO's gross price is compared - net where POs carry line
+    discounts (Finance to confirm). (1)-(3) need Sage X3's purchase receipts and purchase invoices; their node and field names come
+    from the server's schema (`x3_api.py schema receipt purchaseinvoice`, `x3_api.py fields ...`) - never guessed.
+  - Written into the guide (a new "Exactly what is matched - and where each piece comes from" section with the table, what is compared,
+    the gaps, before / after go-live) and the Architecture page (the same with Sage X3 node and field names and file paths).

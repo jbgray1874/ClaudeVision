@@ -16,11 +16,45 @@ D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 BODY = f"""
 <style>b,code{{overflow-wrap:anywhere}}code{{white-space:normal}}</style>
 <section class="card"><h2>What it's for</h2>
-<p style="margin:0">Today, <b>Capture</b> reads supplier invoice PDFs and matches each line to what's been booked in on the
-purchase order; a match goes into Access's <b>Purchase Invoice Register</b> on hold, and Finance releases and posts it.
-Sage X3 replaces Access on 4 January, so this screen does the reading and matching against <b>Sage X3's</b> purchase orders
-and receipts. <b>It's provisional and read-only:</b> it reads and matches, and shows you the result. Nothing is written to
-Sage X3 - posting matched invoices comes once Finance has agreed the rules.</p></section>
+<p style="margin:0 0 8px"><b>Today (Access and Capture</b> - Farhana's notes, 14 Oct): Purchasing raises the purchase order in Access and sends
+it to the supplier. The goods arrive and Goods In <b>books them in</b> against the PO in Access. The supplier emails the invoice (a PDF) to
+the Accounts inbox or to Capture. Capture reads the PDF - supplier name and number, debit / credit, invoice number and date, PO
+number, currency, VAT rate and value, net and gross - and <b>matches each invoice line to the PO's deliveries: what has been booked
+in, at the PO's unit price and quantity</b>. A match goes into Access's Purchase Invoice Register on hold; Finance releases it and
+posts it to the Purchase Ledger. One that doesn't match waits to be done by hand. That is a <b>three-way match</b>: the purchase order,
+the goods booked in, and the supplier's invoice.</p>
+<p style="margin:0">Sage X3 replaces Access on 4 January, so this screen does the same match against <b>Sage X3's</b> purchase orders and
+the goods booked in against them. It's provisional and read-only: it reads and matches, and shows you the result. Nothing is written
+to Sage X3 or Access - posting matched invoices comes once Finance has agreed the rules.</p></section>
+
+<section class="card"><h2>Exactly what is matched - and where each piece comes from</h2>
+<div style="overflow-x:auto"><table style="min-width:680px"><tr><th>What</th><th>Paper or system</th><th>Where it lives</th><th>How the screen gets it</th><th>What the screen uses</th></tr>
+<tr><td><b>The supplier's invoice</b></td><td>A PDF the supplier emails (sometimes a scan of a paper invoice)</td><td>The PL Invoices folder, <b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b>; or uploaded on the screen</td><td>Claude reads each PDF once; the reading is kept on the server</td><td>Supplier name, VAT number, invoice number and date, PO number(s), delivery note number(s), currency, net, VAT, gross, and every line: SDI part code, supplier's code, description, quantity, unit price, line value</td></tr>
+<tr><td><b>The purchase order</b></td><td>System</td><td>Sage X3 - the environment chosen (SDI Mig or We are SDI)</td><td>Read-only from Sage X3, in the same copy Live Orders uses, kept current every 5 minutes (the date is in the Ready panel)</td><td>PO number, line, supplier, part, description, unit, quantity ordered, price, currency, closed or not</td></tr>
+<tr><td><b>The goods booked in</b> (the receipt)</td><td>System</td><td>Sage X3: each receipt Goods In books adds to the PO line's <b>quantity received</b></td><td>The same copy of the PO lines</td><td>The <b>total</b> booked in on each PO line - not each delivery on its own (see "Not yet" below)</td></tr>
+<tr><td><b>The supplier</b></td><td>System</td><td>Sage X3's supplier record</td><td>Read-only, kept current every 5 minutes</td><td>Supplier code, name and VAT numbers</td></tr>
+<tr><td><b>The product</b></td><td>System</td><td>Sage X3's product record</td><td>Read-only</td><td>Its descriptions - to pair an invoice line with a PO line by its words</td></tr>
+<tr><td><b>Old Access PO number → Sage X3 PO</b></td><td>A list on the server</td><td>The legacy-number register (built after each load)</td><td>Read when the screen looks</td><td>The Sage X3 PO for a PO number the supplier still quotes from Access</td></tr>
+<tr><td><b>The supplier's delivery note</b></td><td>Paper, with the goods</td><td>Goods In</td><td>Not seen by the screen</td><td>Its number is shown if the invoice prints it, but not matched to anything yet</td></tr>
+</table></div>
+<h3>What is compared</h3><ul>
+<li>The <b>PO number</b> on the invoice → the Sage X3 PO (its own number, or the Access number through the register).</li>
+<li>The <b>supplier</b> on the invoice (VAT number, else name) → the PO's supplier.</li>
+<li>Each <b>invoice line</b> → one PO line, by SDI part code, description and unit price. A line whose SDI part code isn't the PO line's is flagged, even at the same price.</li>
+<li>The <b>unit price</b> → the PO line's price, to the penny (Finance to set the tolerance).</li>
+<li>The <b>quantity invoiced</b> → the total <b>booked in</b> on that PO line: it mustn't be more.</li>
+<li>The <b>currency</b> → the PO's. The <b>sums</b>: the lines add up to the net, net + VAT = gross, VAT at the rate.</li>
+<li>The same supplier and invoice number read before → <b>duplicate</b>.</li></ul>
+<h3>Not yet - the gaps against a full three-way match</h3><ul>
+<li><b>Each delivery on its own.</b> Capture matches to the PO's deliveries; this screen compares with the total booked in on the PO line. It catches an invoice for more than has been booked in, but can't yet say which delivery an invoice is for.</li>
+<li><b>Already invoiced.</b> It doesn't yet know how much of a PO line has been invoiced before, so a second invoice for the same goods with a different invoice number would pass if the quantity is within what's booked in.</li>
+<li><b>The delivery note number</b> on the invoice isn't checked against the receipt.</li>
+<li><b>Discounts:</b> the PO's price compared is its gross price; if POs carry line discounts, the net price should be compared - Finance to confirm.</li>
+<li>These need Sage X3's purchase receipts and purchase invoices read too - their field names come from Sage X3 itself on the server, never guessed.</li></ul>
+<h3>Before and after go-live</h3><ul>
+<li><b>Before 4 January:</b> POs and booking in still happen in Access. SDI Mig and We are SDI hold the open POs moved across, with <b>0 booked in</b> - so testing uses <b>test mode</b> (section 9), which compares with the quantity ordered.</li>
+<li><b>From 4 January:</b> Goods In books receipts in Sage X3, and the real check applies.</li>
+<li><b>Goods booked in on Access before go-live but invoiced after:</b> Sage X3 has no receipt for them (only what was still to come was moved across), so they show No PO or "only 0 booked in" - Finance's accrual process covers these.</li></ul></section>
 
 <section class="card"><h2><span class="n">1</span>Open it</h2><ol>
 <li>Open <b>SDI Purchase Stock Invoice Match Sage X3</b> from the menu, or go to <b>http://10.0.0.5:8071/#pinvmatch</b>.</li>
