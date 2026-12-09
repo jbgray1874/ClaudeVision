@@ -29,8 +29,8 @@ body = f"""
 <div class="state"><div class="ok"><span class="t">Ready to use now</span>The whole screen on <b>We are SDI</b>, the Sage X3
 test system: parts, BOMs and routes, purchase orders and sales orders. <b>New (8 Dec): Product groups</b> - ready
 as soon as products have statistical groups set in Sage X3. <b>New (9 Dec): Customer invoices</b> (section 11), the
-<b>delivered, not invoiced</b> tick box on Sales orders, and order lines showing the product's name after a group label
-such as STANDARD LINE.</div>
+<b>delivered, not invoiced</b> tick box on Sales orders, and order and invoice lines showing the product's name,
+without a grouping label such as STANDARD LINE.</div>
 <div class="next"><span class="t">Your feedback</span>Anything you search for in Access that you can't find here: tell James
 Gray, with an example.</div>
 <div class="later"><span class="t">From go-live (4 January)</span>The same screen on live Sage X3.</div></div>
@@ -104,11 +104,12 @@ quantities): more than, less than, at least, equal to, not equal to.</td></tr>
 they're shown as <b>one Description</b>, joined with <b>·</b>, so one search box finds a word in any of them. Text that
 only repeats another box (the same words, or already inside a longer one) shows once, so nothing is lost and nothing
 shows twice. The part explorer (step 4) shows it the same way.</p>
-<p style="margin:6px 0 0"><b>On the order lists</b> (8 Dec): a sales or purchase order line's description is what Sage X3
-copied from the part's first description box when the order was entered - for some standard lines that's only a group
-name such as "STANDARD LINE". So the Sales orders and Purchase orders lists show the line's own text and then the part's
-other descriptions, repeats left out ("STANDARD LINE · the part's name"), and the Description box finds a word in any of
-them.</p>
+<p style="margin:6px 0 0"><b>On the order and invoice lists</b> (8-9 Dec): a sales or purchase order line's description is
+what Sage X3 copied from the part's first description box when the order was entered - for some standard lines that's
+only a grouping such as "STANDARD LINE". So the Sales orders, Purchase orders and Customer invoices lists show the
+line's own text and the part's other descriptions, repeats left out and <b>without the grouping label</b> (a description
+2 shared by many parts, such as STANDARD LINE or A Line - the grouping is in Product groups): just the part's name.
+The Parts list still shows all three boxes.</p>
 {F("s1b_description.png", "Typing gloss in the Description box finds it in Description 3 of one part and Description 2 of another; the repeated WHITE GLOSS FINISH shows once.", "The parts list searched on one Description box")}
 <p class="muted" style="margin:6px 0 0">The columns: Part, Description (Sage X3's three description boxes in one), Category, Drawing, Rev (the revision on its open
 orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical,

@@ -10202,3 +10202,27 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **Agreed (James):** Marc and Selina cover off the Customer Services how-to questions between them. SDI tracks them in
   the Tracker. When James sits with Selina, she says what's done and what isn't, and the Tracker and Jira are updated
   from that. Nobody else edits the Tracker.
+- **16:23 – Sue (16:08, 16:11): no STANDARD LINE for the customer; article number and EAN in fields of their own (CSQ-51).**
+  Sue: "we don't need Standard line on the information for the customer - just actual description and article and ean
+  number" (with a screenshot of the Sales orders list showing "STANDARD LINE · Milw..."); "where we have names over 30
+  characters will you split these across 2 fields ... customer article number needs to be on the paperwork like the M&S
+  UPC ... Preferably one for Article Number and for Barcode EAN number."
+  - **Screen (`x3_search.line_description`):** a grouping label is left out of the Sales orders, Purchase orders and
+    Customer invoices lines - a Description 2 shared by 10+ products, or one the product's Description 1 only repeats,
+    with or without a leading "BOM-nnnn" ("STANDARD LINE", "BOM-0009 STANDARD LINE", "A Line"); the line then shows the
+    product's name. If nothing else is left, the line's own text stays. The Parts list still shows all three boxes.
+    Tested (unit cases + the browser tests on the made-up copy, no script errors). Guide updated.
+  - **Where the numbers are:** Access keeps them inside description 3 (the part master's PMA_DESC_3), e.g. "Milwaukee
+    Snow Thrower Plinth DE 4939794314 EAN 405854657868"; the migration view takes 30 characters (`views_v2.sql`,
+    `migration.vw_ITM`), so they were cut off. M&S's UPC is in the description too ("A5 PORTRAIT HOLDER UPC-0304110"),
+    and fits in 30.
+  - **New, read-only:** `sql/product_article_ean.sql` (grid DESC: every product whose description holds EAN / UPC or is
+    over 30 characters, in full, with open SO lines, last order and its customer; grid COLUMNS: any Access column that
+    looks like a barcode / UPC / article / customer part number) and `scripts/article_ean_sheet.py` (splits each into the
+    name, proposed description 1 and 2 of 30, article number, EAN; flags what doesn't split). Tested on real-shaped
+    descriptions. The workbook is business data - not in git.
+  - **Sage X3 side - for Acuity (email drafted):** the product's EAN code on the product load (ZSDIITM has 13 columns,
+    none for it); the article number as the customer's own product reference (the customer-product record), its import;
+    whether delivery notes and invoices print them and Description 2. The go-live product rule (name over 30 -> Description
+    1 + 2) waits for Sue's check and Acuity's answer: Description 2 can carry the rest once the grouping is a statistical
+    group.

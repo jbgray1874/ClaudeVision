@@ -242,9 +242,30 @@ def line_description(D, r):
     (124 in SDI Mig's data) that's "STANDARD LINE", Access's Description 1 carried across as it was; the product's name is
     in Description 3. So the order and PO lists show the line's own text, then the product's three descriptions, repeats
     left out ("STANDARD LINE · <the product's name>") - and a search finds a word from any of them."""
+    # 9 Dec (Sue: "we don't need Standard line on the information for the customer - just actual description ...
+    # Standard line is just a grouping we use"): a grouping label (a Description 2 shared by many products, or one the
+    # product's Description 1 merely repeats - "STANDARD LINE", "BOM-0009 STANDARD LINE", "A Line") is left out, so the
+    # line shows the product's name; if nothing else is left, the line's own text stays
     prod = D.prod.get(str(g(r, "product.code")).strip(), {})
-    return " · ".join(_unique([g(r, "productDescriptionInUserLanguage")]
-                              + [g(prod, f"localizedDescription{i}") for i in (1, 2, 3)]))
+    texts = _unique([g(r, "productDescriptionInUserLanguage")] + [g(prod, f"localizedDescription{i}") for i in (1, 2, 3)])
+    labels = _group_labels(D) | ({_bare(g(prod, "localizedDescription2"))}
+                                 if _bare(g(prod, "localizedDescription1")) == _bare(g(prod, "localizedDescription2")) else set())
+    labels.discard("")
+    kept = [t for t in texts if _bare(t) not in labels]
+    return " · ".join(kept or texts)
+
+
+def _bare(t):
+    """A description without a leading BOM reference ("BOM-0009 STANDARD LINE" -> "STANDARD LINE"), in capitals."""
+    return re.sub(r"^BOM-?\d+\s*", "", " ".join(str(t or "").split()), flags=re.I).upper()
+
+
+def _group_labels(D):
+    """Descriptions used as a grouping in Access (Description 2 shared by 10 or more products), worked out once."""
+    if getattr(D, "_labels", None) is None:
+        n = collections.Counter(_bare(g(p, "localizedDescription2")) for p in D.prod.values())
+        D._labels = {t for t, k in n.items() if t and k >= 10}
+    return set(D._labels)
 
 
 PART_COLS = [("Part", "t"), ("Description", "t"), ("Category", "t"),
