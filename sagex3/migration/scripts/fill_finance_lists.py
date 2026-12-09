@@ -150,6 +150,22 @@ def fill(path, kind, src, out, want):
                 n[k] += 1
         ws.cell(r, c_flag, "yes" if d.get("sage") else "no - not migrated (nothing open, no recent activity)")
         n["in Sage X3" if d.get("sage") else "not migrated"] += 1
+    # the VAT codes side by side: each Access code against the Sage tax rule, with how many accounts - so an odd pair
+    # (a UK VAT code on an EU tax rule ...) stands out for Finance to check
+    pairs = defaultdict(list)
+    ca, cs = targets.get("tax_access"), targets.get("tax_sage")
+    if ca and cs:
+        for r in range(3, ws.max_row + 1):
+            if ws.cell(r, c_flag).value == "yes":
+                pairs[(str(ws.cell(r, ca).value or ""), str(ws.cell(r, cs).value or ""))].append(
+                    str(ws.cell(r, c_code).value or ""))
+        vs = wb.create_sheet("VAT codes compared")
+        vs.append(["VAT code Access", "VAT code Sage", "Accounts", "Which (first 15)"])
+        for (va, vg), codes in sorted(pairs.items(), key=lambda kv: -len(kv[1])):
+            vs.append([va, vg, len(codes), ", ".join(codes[:15])])
+        for c in vs[1]:
+            c.font = Font(bold=True)
+        vs.column_dimensions["D"].width = 90
     # 9 Dec (James: "We should put them in a nice s/sheet for her"): a Read me sheet first - what was filled, from where
     rm = wb.create_sheet("Read me", 0)
     lines = [["What was filled, and where it came from"], [],
@@ -157,7 +173,8 @@ def fill(path, kind, src, out, want):
               + " (data as at the 7 Dec extract). Nothing you had typed was changed."],
              ["New Sage code", "the account's code in Sage X3 (the migration's Access-to-Sage code list)"],
              ["VAT code Access", "Access, Settings tab, VAT Code (SV, FZ, SZ ...)"],
-             ["VAT code Sage", "the tax rule the account carries into Sage X3 (DOM, EU, ROWC / ROWS, XVRS)"],
+             ["VAT code Sage", "the tax rule Sage X3 holds on the account (SDI Mig, read 9 Dec) - DOM, EU, ROWC / ROWS, "
+                               "XVRS; the 'VAT codes compared' sheet sets each against the Access code"],
              ["Email", "Access, Address/Contact tab, Email (Statements)" + ("; else the statement address's email"
                                                                           if kind == "C" else "")],
              ["Notes", "Access, Notes tab" + (" (and notes on the account's addresses)" if kind == "C" else "")]]

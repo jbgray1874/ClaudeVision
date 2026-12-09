@@ -10388,3 +10388,16 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **TB:** mapping Access nominals to Sage X3 needs Sage X3's chart of accounts, which the API client doesn't pull yet -
     find its node with `x3_api.py find-fields`, then pull it.
 - **18:57 – James ran views_v2.sql (SOH 3,792 lines, POH 812, SMR 8,512 lots, BICX 919, BISX 1,965; 0 dropped for want of an account) and finance_list_extras.sql.** Access's columns: CU_ / SU_TAX_CODE ("VAT Code": SV, FZ, SZ ...), CU_ / SU_EMAIL ("Email (Statements)"), CU_ / SU_NOTES. `fill_finance_lists.py` reads them, puts the account's own statement email first, adds a Read me sheet, and takes the tax rule from Sage X3 itself with `--x3` (the customers / suppliers pulls now carry `taxRule { code }`). Claire's lists refilled: customers 514 VAT codes, 450 emails, 131 notes; suppliers 946 VAT codes, 883 emails, 121 notes, 527 bank details. The raw .output files are not for Claire. **Chart of accounts:** `x3FinanceData.account` (find-fields, 9 Dec) added to the pulls as `gl_accounts` (code, description, chart, classification, active, control account) for the TB mapping.
+- **19:05 – Claire's TB mapped to Sage X3, and her lists' VAT code Sage read from Sage X3 (James's pull: SDI Mig
+  customers 331, suppliers 750, gl_accounts 203).**
+  - **Sage X3 chart (SDI Mig):** chart 18L, 202 accounts (plus one on POR) - fixed assets 11x/12x, bank 201xxx, ledgers 220xxx /
+    320xxx, VAT 39xxxx, capital 40xxxx, sales 600xxx / 620xxx, cost of sales 700xxx-772xxx, overheads 800xxx-807xxx.
+  - **New `scripts/map_trial_balance.py`:** her October TB (314 nominals, debits = credits = 62,204,460.63) with the Sage account
+    beside each: 232 match, 68 check (the nearest account, to confirm), 14 none - the Sage chart has no account yet for
+    intercompany current accounts, other debtors / creditors, deferred income, payroll and tax creditors, deferred tax and the
+    customer volume discount accrual. Department letters (A, C, D, E, P, V, W) are not part of the Sage account - a dimension on
+    the posting, in its own column. "By Sage account" adds the lines up (nets to 0). Every Sage code in the mapping is checked
+    against the chart pulled. Output (business data) in the scratchpad, sent to James.
+  - **Her lists:** "VAT code Sage" now from Sage X3 itself (`--x3`); a "VAT codes compared" sheet sets each Access VAT code
+    against the Sage tax rule with counts (customers: SV-DOM 275, FZ-ROWC 51, 8-DOM 9, FZ-EU 2, FX-ROWC 1; suppliers: SV-DOM 469,
+    SZ-DOM 52, FZ-ROWS 15, FV-ROWS 15, blank-XVRS 15, SX-DOM 8, 8-DOM 4, SV-XVRS 3 ...).
