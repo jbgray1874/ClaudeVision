@@ -10273,3 +10273,30 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   label out on the Parts list, Product groups and the explorer (its description, BOM and where-used lines) too - the same
   rule as the order lines. A group's parts are listed under Product groups. Search browser tests rerun, no errors; guide
   rebuilt. PC pull + robocopy, no restart.
+- **17:36 – A name over 30 characters runs on into Descriptions 2 and 3 (Sue 17:17: "if description over 30 characters
+  what happens to the rest ... gone into second description area so can see full description?"; James: "yes, build it";
+  CSQ-51).**
+  - **Where the cut was - our side, not Access and not the import:** `migration.vw_ITM` cuts each description at 30, and
+    the extract read only that. Access's description 3 (PMA_DESC_3) is longer: 25,348 over 30, 8,082 over 60, 1,124 over 90.
+  - **`rebuild/sql/extract_products.sql`:** `#pma.desc3` is read in full (nvarchar(400)); the ITEM grid gains a last
+    column `desc3_full` (the part master's description 3, tabs and line breaks removed); the MASTER grid's part_desc3 is
+    full too.
+  - **`rebuild/products.py`:** where Description 1 is the name from description 3 (the group rule and the code-only rule),
+    the name runs on into Description 2, then 3, each up to 30 characters, cut at word breaks ("EAN <number>" and
+    "UPC <number>" kept whole). What Description 2 held (the group, e.g. STANDARD LINE) moves to Description 3 when the
+    name fits in two; a name over 60 fills all three and the group goes to the product group (SCRUM-382). New tab "Name
+    over 30 runs on"; the Notes line says how many. An older extract (no desc3_full) builds exactly as before.
+  - **Tested on the 7 Dec extract** (19,502 products): as it is, byte-identical rows to the old code; with description 3
+    in full added (from James's 9 Dec query output), 9,295 products' names run on (706 of the 871 whose Description 1 was
+    a group, 8,589 of those whose Description 1 was only the code) plus their 65 PHANT S copies; every box 30 or less;
+    category, code and every other column unchanged. 713 names are over 90 and lose their end. 223 lose a Description 2
+    text because the name needs all three boxes (STANDARD LINE 77, A Line 21, references and notes) - each on the tab.
+    Example: STD line name + article number + EAN: D1 the name, D2 "<article> EAN <number>", D3 STANDARD LINE.
+  - **SDI Sage X3 Search (`x3_search.py`):** a grouping label is now a Description 2 or 3 shared by 10 or more products,
+    at least 2 of them not following a full box (so the tail of a long name - "BZP", "BLACK" - is never hidden as a group);
+    a Description 3 label is at most 20 characters and never a Description 1. On today's We are SDI products: the same
+    labels (STANDARD LINE, A Line ...) except four shared notes now shown (Black text on White, White text on Black,
+    Installation, an FSC check note) on 131 products. On the go-live file: STANDARD LINE hidden wherever it sits, names
+    shown in full.
+  - **For go-live:** James re-runs `extract_products.sql` in SSMS (Results To File) before the go-live regenerate - the
+    product file then carries the full names. PC pull + robocopy for Search, no restart.

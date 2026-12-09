@@ -77,6 +77,34 @@ def code_only(d, x):
     return not a or (" " not in d and (b in a or a in b))
 
 
+def run_on(text, width=30, boxes=3):
+    """9 Dec (Sue, CSQ-51): a name over 30 characters runs on into the next description instead of being cut.
+    -> (pieces, cut): up to `boxes` pieces of `width`, each cut at a word break ("EAN 4058..." and "UPC 0123..." kept
+    whole); `cut` is True when the name was longer than all the boxes together."""
+    words = []
+    for w in (text or "").split():
+        if words and words[-1].upper() in ("EAN", "UPC") and w[:1].isdigit():
+            words[-1] += " " + w
+        else:
+            words.append(w)
+    pieces, line = [], ""
+    for w in words:
+        while len(w) > width:                        # one word longer than a box: cut it
+            if line:
+                pieces.append(line); line = ""
+            pieces.append(w[:width]); w = w[width:]
+        if line and len(line) + 1 + len(w) > width:
+            pieces.append(line); line = w
+        else:
+            line = f"{line} {w}" if line else w
+    if line:
+        pieces.append(line)
+    return pieces[:boxes], len(pieces) > boxes
+
+
+FULL_DESC3 = False                                   # set by load(): the extract carries description 3 in full
+
+
 def load(extract):
     grids, plain = read_grids(extract)
     for need in ("ITEM", "MASTER", "USE", "BOM"):
@@ -84,9 +112,13 @@ def load(extract):
             raise SystemExit(f"{extract}: no {need} grid - was the whole of extract_products.sql run "
                              f"and saved with Results To File? ({len(plain)} unlabelled grids found)")
     item = defaultdict(list)
+    # 9 Dec: the extract carries description 3 in full (a 15th ITEM column) - only then can a long name run on; an older
+    # extract's description 3 is vw_ITM's, cut at 30, and the MASTER grid's cut at 60
+    global FULL_DESC3
+    FULL_DESC3 = any(len(r) > 14 for r in grids["ITEM"])
     for r in grids["ITEM"]:
-        r = [val(x) for x in r] + [""] * 14
-        item[r[0]].append(r[:14])
+        r = [val(x) for x in r] + [""] * 15
+        item[r[0]].append(r[:15])                     # [14]: description 3 in full (9 Dec; blank in older extracts)
     master = {val(r[0]): ([val(x) for x in r] + [""] * 11)[:11] for r in grids["MASTER"]}
     use = {val(r[0]): ([val(x) for x in r] + [""] * 21)[:21] for r in grids["USE"]}
     # a BOM line counts when it has a quantity - the rule vw_BOMP applies, without its
@@ -211,7 +243,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         return ("PHANT" if comps.get(x) and parents.get(x) else "FGML" if comps.get(x)
                 else "RAWML" if parents.get(x) else "FGSL")
 
-    rows, held, codes_only, grouped, desc_check = {}, [], [], [], []
+    rows, held, codes_only, grouped, desc_check, run_ons = {}, [], [], [], [], []
     for x in sorted(why):
         cands = [(c, r) for c in raws[x] for r in item.get(c, [])]
         if cands:
@@ -227,6 +259,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             c, r = cands[0]
             cat = r[1] or bom_category(x)
             d1, d2, d3 = (clip(x3_text(v), 30) for v in r[2:5])
+            full3 = x3_text(r[14]) if FULL_DESC3 and r[14] else d3
             units = [r[5] or "EA", r[6] or "EA", r[7] or "1", r[8] or "EA", r[9] or "1", r[10] or "KG",
                      r[11] or "0", r[12] or "0"]
             for c2, r2 in cands[1:]:
@@ -238,12 +271,14 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             m = master[c]
             cat = bom_category(x)
             d1, d2, d3 = (clip(x3_text(v), 30) for v in (m[3], m[4], m[5]))
+            full3 = x3_text(m[5]) if FULL_DESC3 else d3
             units = ["EA", "EA", "1", "EA", "1", m[9] or "KG", m[8] or "0", m[10] or "0"]
             for c2 in raws[x][1:]:
                 held.append(["", x, c2, "", f"Access code {c2} becomes {x}, the same code as {c} - X3 keeps one product per code"])
         # Description 1 that is only the code (STKNAME on sub-assemblies and parts: "10074-02-SA01",
         # "TPS02-9758-00-GA") takes the first real text Access has: description 3 (PMA_DESC_3), the
         # part master's own description (PMA_DESC, which vw_ITM never read), then description 2
+        name3 = False                                     # Description 1 is the name from description 3
         if code_only(d1, x):
             pma_desc = clip(x3_text(use.get(c, [""] * 21)[20]), 30)
             found = next(((v, f) for v, f in ((d3, "description 3 (PMA_DESC_3)"), (pma_desc, "part master description (PMA_DESC)"),
@@ -251,6 +286,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             if found:
                 codes_only.append([x, d1, found[0], found[1]])
                 d1 = found[0]
+                name3 = found[1].startswith("description 3")
             elif loaded.get(x) and loaded[x] != d1:
                 # Access offers only the code; X3 already holds better text - keep it, never worse
                 codes_only.append([x, d1, loaded[x], "the description already loaded in X3"])
@@ -268,9 +304,23 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         if n2 and n3 and n3 != n1 and not code_only(d3, x):
             if re.sub(r"^BOM-\d+\s+", "", n1) == n2:
                 grouped.append([x, d1, d3, d2])
-                d1 = d3
+                d1, name3 = d3, True
             elif n2 in n1 and n3 not in n1 and n1 not in n3:
                 desc_check.append([x, d1, d2, d3])
+        # 9 Dec (Sue, CSQ-51: "if description over 30 characters what happens to the rest ... gone into second description
+        # area so can see full description?"; James: "yes, build it"): where Description 1 is the name from description 3,
+        # the name is no longer cut at 30 - it runs on into Description 2, then 3, cut at word breaks. What Description 2
+        # held (the group, e.g. STANDARD LINE) moves to Description 3 when the name fits in two; a name over 60 fills all
+        # three and the group is left to the product group (Selina, SCRUM-382). The extract must carry description 3 in
+        # full (desc3_full, 9 Dec); an older extract's 30-character text changes nothing
+        f3, n_d3 = " ".join(full3.upper().split()), " ".join(d3.upper().split())
+        if name3 and len(full3) > 30 and n_d3 and f3.startswith(n_d3[:15]):
+            parts, cut = run_on(full3)
+            moved = d2 if len(parts) < 3 else ""
+            dropped = d2 if len(parts) == 3 and d2 else ""
+            run_ons.append([x, *(parts + ["", ""])[:3], len(full3), moved or (f"left out: {dropped}" if dropped else ""),
+                            "yes - the end is cut" if cut else ""])
+            d1, d2, d3 = parts[0], parts[1], parts[2] if len(parts) > 2 else moved
         rows[x] = [cat, x, d1, d2, d3] + units
 
     # ---- PHANT: the usage test --------------------------------------------------------------
@@ -439,6 +489,9 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
               grouped, [20, 32, 32, 32])
     add_sheet(wb, "Description 1 to check", ["Product", "Description 1 (unchanged)", "Description 2 (the group)",
                                              "Description 3 (the name)"], desc_check, [20, 32, 32, 32])
+    add_sheet(wb, "Name over 30 runs on", ["Product", "Description 1", "Description 2", "Description 3",
+                                           "Name length (description 3 in Access)", "Description 2 before (moved to 3)",
+                                           "Over 90 characters"], run_ons, [20, 32, 32, 32, 12, 40, 18])
     add_sheet(wb, "Not migrated", ["Product", "Access code(s)", "Description", "Grade", "Last sale", "Last purchase",
                                    "Last works order", "Why not"], not_migrated, [20, 20, 32, 12, 10, 10, 10, 90])
 
@@ -472,7 +525,12 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                          f"Where description 1 only repeats description 2 - the product's group, e.g. STANDARD LINE "
                          f"(9 Dec, CSQ-51) - it takes description 3, the name: {len(grouped):,} products ('Description 1 "
                          f"was a group'); {len(desc_check):,} more hold the group and something else in description 1 "
-                         "and are left as they are for SDI to decide ('Description 1 to check')"],
+                         "and are left as they are for SDI to decide ('Description 1 to check'). "
+                         f"A name over 30 characters runs on into Description 2, then 3, at word breaks (9 Dec, CSQ-51): "
+                         f"{len(run_ons):,} products ('Name over 30 runs on'); what Description 2 held moves to "
+                         f"Description 3 when the name fits in two"
+                         + ("" if run_ons else " - none in this extract: run the 9 Dec extract_products.sql, which carries "
+                                                "description 3 in full")],
         ["Units", "EA, conversion 1, as the template's guide records SDI's decision"],
         ["Merged codes", f"{len(held):,} Access products whose code becomes the same X3 code as another: one X3 product, "
                          "and both codes' stock, orders and BOM lines load on it ('Merged codes')"],

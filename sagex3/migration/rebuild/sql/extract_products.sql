@@ -70,7 +70,8 @@ SELECT CAST(LTRIM(RTRIM(PMA_PART_ONLY)) AS nvarchar(60)) COLLATE DATABASE_DEFAUL
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_WEIGHT_UOM, ''))) AS nvarchar(10))) AS weight_uom,
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DESC, ''))) AS nvarchar(60)))   AS pma_desc,
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DESC_1, ''))) AS nvarchar(60))) AS desc1,
-       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DESC_3, ''))) AS nvarchar(60))) AS desc3,
+       -- 9 Dec (Sue, CSQ-51): description 3 in full, not cut at 60 - a name over 30 runs on into Descriptions 2 and 3
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DESC_3, ''))) AS nvarchar(400))) AS desc3,
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_UOM, ''))) AS nvarchar(10)))    AS uom
 INTO   #pma
 FROM   dbo.ASC_PMA_TBL
@@ -167,9 +168,13 @@ SELECT 'ITEM' AS grid, i.code, i.TCLCOD,
        REPLACE(REPLACE(REPLACE(i.ITMDES2, CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS ITMDES2,
        REPLACE(REPLACE(REPLACE(i.ITMDES3, CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS ITMDES3,
        i.STU, i.PUU, i.PUUSTUCOE, i.SAU, i.SAUSTUCOE, i.WEU, i.ITMWEI, i.BASPRI,
-       ISNULL(d.DQ_STATUS, '(not graded)') AS DQ_STATUS
+       ISNULL(d.DQ_STATUS, '(not graded)') AS DQ_STATUS,
+       -- 9 Dec (Sue, CSQ-51): vw_ITM cuts ITMDES3 at 30; this is the part master's description 3 in full, so a name
+       -- over 30 runs on into Descriptions 2 and 3 instead of being cut. Last column: older builds ignore it
+       REPLACE(REPLACE(REPLACE(ISNULL(p.desc3, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS desc3_full
 FROM   #itm i
 LEFT JOIN #dq d ON d.code = i.code
+LEFT JOIN #pma p ON p.code = i.code
 ORDER BY i.code;
 
 -- ===== MASTER: codes in the part or stock master that vw_ITM does not hold =============

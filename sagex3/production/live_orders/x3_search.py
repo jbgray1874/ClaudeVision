@@ -222,7 +222,18 @@ def descriptions(p):
     Sage splits it into 3 boxes"): Sage X3's three description fields as ONE description - each in its own words, in
     order, leaving out any that only repeats text another already holds (same text, or contained in a longer one), so
     nothing is lost and nothing shows twice. One search box then finds a word from any of the three."""
-    return _unique([str(g(p, f"localizedDescription{i}") or "") for i in (1, 2, 3)])
+    return _unique(_boxes(p))
+
+
+def _boxes(p):
+    return [" ".join(str(g(p, f"localizedDescription{i}") or "").split()) for i in (1, 2, 3)]
+
+
+def _cont(prev, t):
+    """9 Dec (Sue, CSQ-51): the migration runs a name over 30 characters on into the next description box, cut at a word
+    break - so a box whose first word wouldn't have fitted on the box before may be continuing it (or the box before was
+    simply cut at 30, as vw_ITM did)."""
+    return bool(prev) and bool(t) and len(prev) + 1 + len(t.split()[0]) > 30
 
 
 def _unique(texts):
@@ -247,10 +258,10 @@ def line_description(D, r):
     # product's Description 1 merely repeats - "STANDARD LINE", "BOM-0009 STANDARD LINE", "A Line") is left out, so the
     # line shows the product's name; if nothing else is left, the line's own text stays
     prod = D.prod.get(str(g(r, "product.code")).strip(), {})
-    texts = _unique([g(r, "productDescriptionInUserLanguage")] + [g(prod, f"localizedDescription{i}") for i in (1, 2, 3)])
     labels = _group_labels(D) | ({_bare(g(prod, "localizedDescription2"))}
                                  if _bare(g(prod, "localizedDescription1")) == _bare(g(prod, "localizedDescription2")) else set())
     labels.discard("")
+    texts = _unique([g(r, "productDescriptionInUserLanguage")] + _boxes(prod))
     kept = [t for t in texts if _bare(t) not in labels]
     return " · ".join(kept or texts)
 
@@ -259,10 +270,10 @@ def shown(D, p):
     """9 Dec (Sue, on the Parts list: "Still showing for me as below"): a product's descriptions as shown on every list,
     without a grouping label (STANDARD LINE, A Line ...) - the same rule as the order lines; all of them if that would leave
     nothing. The grouping is reported under Product groups."""
-    ds = descriptions(p)
     labels = _group_labels(D) | ({_bare(g(p, "localizedDescription2"))}
                                  if _bare(g(p, "localizedDescription1")) == _bare(g(p, "localizedDescription2")) else set())
     labels.discard("")
+    ds = descriptions(p)
     return [t for t in ds if _bare(t) not in labels] or ds
 
 
@@ -278,10 +289,22 @@ def _bare(t):
 
 
 def _group_labels(D):
-    """Descriptions used as a grouping in Access (Description 2 shared by 10 or more products), worked out once."""
+    """Descriptions used as a grouping in Access (Description 2 shared by 10 or more products), worked out once.
+    9 Dec (CSQ-51): a long name now runs on into Description 2 (and 3), and the group moves to Description 3 - so a
+    Description 2 or 3 shared by 10 or more products counts, as long as at least 2 of them don't follow a full box (see
+    _cont): the tail of a long name ("BZP", "BLACK") is never a group. A Description 3 group is short (20 characters at
+    most - STANDARD LINE, A LINE, HORTI) and never some product's Description 1 (a name)."""
     if getattr(D, "_labels", None) is None:
-        n = collections.Counter(_bare(g(p, "localizedDescription2")) for p in D.prod.values())
-        D._labels = {t for t, k in n.items() if t and k >= 10}
+        n, free, d1s = collections.Counter(), collections.Counter(), set()
+        for p in D.prod.values():
+            b = _boxes(p)
+            d1s.add(_bare(b[0]))
+            for i in (1, 2):
+                t = _bare(b[i])
+                n[i, t] += 1
+                free[i, t] += not _cont(b[i - 1], b[i])
+        D._labels = {t for (i, t), k in n.items()
+                     if t and k >= 10 and free[i, t] >= 2 and (i == 1 or (t not in d1s and len(t) <= 20))}
     return set(D._labels)
 
 
