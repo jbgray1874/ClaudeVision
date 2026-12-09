@@ -694,6 +694,29 @@ def fields_cmd(a):
         print(f"Saved in {a.out}")
 
 
+def find_fields(a):
+    """9 Dec (SCRUM-384 - Farhana's Capture process: each invoice line to a DELIVERY's quantity awaiting invoice, then a
+    purchase invoice on hold): every Sage X3 node whose name holds one of the words, with all its fields and the lists
+    inside it, in one go. Reads the schema only (refreshed first - a read-only introspection; no data) and saves the
+    answer in a text file to send back. Field names are taken from this, never guessed."""
+    import argparse as _ap
+    c = load_conf()
+    root, types = load_schema(c, refresh=not a.saved)
+    words = [w.lower() for w in a.words]
+    nodes = []
+    for top in types[root]["fields"] or []:
+        holder = types.get(_base(top["type"])["name"], {})
+        for f in holder.get("fields") or []:
+            if any(w in f["name"].lower() for w in words):
+                nodes.append(f"{top['name']}.{f['name']}")
+    out = a.out or str(CONF.parent / "x3_fields_capture.txt")
+    print(f"{len(nodes)} Sage X3 nodes whose name holds {', '.join(words)}:")
+    for n in nodes:
+        print("  " + n)
+    print()
+    fields_cmd(_ap.Namespace(nodes=nodes or ["-"], lists=True, out=out))
+
+
 def _node_type(types, conn_t):
     """X3 node -> query(...) -> edges -> node: return the node's type name."""
     t = types.get(conn_t, {})
@@ -1644,6 +1667,12 @@ def main(argv=None):
     fl.add_argument("--out", help="also save the list in this text file")
     fl.add_argument("--lists", action="store_true", help="also the lists held inside each record (8 Dec)")
     fl.set_defaults(fn=fields_cmd)
+    ff = sp.add_parser("find-fields", help="9 Dec: every node whose name holds a word, with its fields and lists, in one go "
+                                           "(read-only schema; saves a text file)")
+    ff.add_argument("words", nargs="*", default=["receipt", "purchaseinvoice", "purchaseorderline", "supplierinvoice"])
+    ff.add_argument("--saved", action="store_true", help="use the schema already saved (no call to Sage X3)")
+    ff.add_argument("--out", help="the text file (default: x3_fields_capture.txt beside the settings)")
+    ff.set_defaults(fn=find_fields)
     d = sp.add_parser("draft")
     d.add_argument("--force", action="store_true")
     d.add_argument("--all", action="store_true", help="every field (exploring only, with pull --limit)")

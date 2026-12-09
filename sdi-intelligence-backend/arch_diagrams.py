@@ -228,6 +228,16 @@ PI2 = diagram("pi2", "The background reader (switched off until its scheduled ta
 PI_SECTION = ("<!-- purchase-invoices -->\n<style>.pi-w code{white-space:normal;overflow-wrap:anywhere}</style>\n<h2 id=\"purchase-invoices\">How SDI Purchase Stock Invoice Match works</h2>\n"
               '<p class="muted">The provisional screen (8-9 Dec, SCRUM-384 / INT-X3-07) that replaces Capture and Access\'s '
               "Purchase Invoice Register. Numbers follow the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + PI + """
+<h3>What it replaces - Farhana's Capture process, step by step</h3>
+<div class="tw pi-w"><table><tr><th>Step</th><th>Today (Access and Capture)</th><th>On Sage X3</th><th>This screen now</th></tr>
+<tr><td>1. Purchase order</td><td>Access PO; each line ordered, delivered, accepted, invoiced, rejected, outstanding</td><td>Purchase order (<code>purchaseOrderLine</code>)</td><td>Read: ordered, received, price, currency, supplier</td></tr>
+<tr><td>2. Goods booked in</td><td>Each delivery its own receipt (voucher), with the supplier's delivery note</td><td>Purchase receipt</td><td>Only the line's total received - not each receipt</td></tr>
+<tr><td>3. Invoice arrives</td><td>PDF to the Accounts inbox or Capture</td><td>The same</td><td>PL Invoices folder or upload</td></tr>
+<tr><td>4. Read</td><td>Capture: 11 header fields; each line's order, order line, part, quantity, price, discount</td><td>-</td><td>Claude: the same, and the delivery note</td></tr>
+<tr><td>5. Match</td><td>Each line to its delivery's quantity awaiting invoice, at the PO price</td><td>Invoice line &rarr; PO line &rarr; receipt line, less what's invoiced</td><td>PO line price and total received; each receipt and already-invoiced not yet</td></tr>
+<tr><td>6. Invoice on hold</td><td>Purchase invoice, status H, lines linked to the delivery voucher and delivery note</td><td>Purchase invoice on hold, matched to receipts</td><td>Not yet - nothing written to Sage X3</td></tr>
+<tr><td>7-8. Post; ledger</td><td>Finance approves and posts; supplier ledger with the PDF</td><td>Posted; supplier account with the PDF</td><td>Not yet</td></tr>
+</table></div>
 <ol class="flow pi-w">
 <li><b>Why:</b> today (Farhana's notes, 14 Oct) Purchasing raises the PO in Access; Goods In books the goods in against it; the supplier emails the invoice PDF to the Accounts inbox or to Capture; Capture reads it and matches each line to the PO's deliveries - what has been booked in, at the PO's unit price and quantity - a <b>three-way match</b> (PO, goods booked in, invoice). A match goes into Access's Purchase Invoice Register on hold, to be released and posted by hand; the rest wait to be done by hand. Sage X3 replaces Access on 4 January, so the match moves onto Sage X3's purchase orders and what is booked in against them.</li>
 <li><b>The invoices:</b> the PL Invoices folder (<code>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</code> - always the UNC path, as a mapped drive letter isn't there for the service; read in place, never changed; until the server's account has read access, a copy on the server: <code>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices\\PL Invoices copy</code>), or PDFs uploaded on the screen (kept in the portal's work folder on the server).</li>

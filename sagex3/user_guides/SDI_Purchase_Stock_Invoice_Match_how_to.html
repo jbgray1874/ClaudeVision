@@ -33,17 +33,22 @@ footer{color:var(--muted);font-size:13px;padding:0 16px 30px}
   header,th,.n,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body><header><div class="w"><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Purchase Stock Invoice Match Sage X3</h1><p class="sub">How to use the provisional screen that reads supplier invoices and matches them to Sage X3 - updated 9 December 2026.</p></div></header><main class="w">
 <style>b,code{overflow-wrap:anywhere}code{white-space:normal}</style>
-<section class="card"><h2>What it's for</h2>
-<p style="margin:0 0 8px"><b>Today (Access and Capture</b> - Farhana's notes, 14 Oct): Purchasing raises the purchase order in Access and sends
-it to the supplier. The goods arrive and Goods In <b>books them in</b> against the PO in Access. The supplier emails the invoice (a PDF) to
-the Accounts inbox or to Capture. Capture reads the PDF - supplier name and number, debit / credit, invoice number and date, PO
-number, currency, VAT rate and value, net and gross - and <b>matches each invoice line to the PO's deliveries: what has been booked
-in, at the PO's unit price and quantity</b>. A match goes into Access's Purchase Invoice Register on hold; Finance releases it and
-posts it to the Purchase Ledger. One that doesn't match waits to be done by hand. That is a <b>three-way match</b>: the purchase order,
-the goods booked in, and the supplier's invoice.</p>
-<p style="margin:0">Sage X3 replaces Access on 4 January, so this screen does the same match against <b>Sage X3's</b> purchase orders and
-the goods booked in against them. It's provisional and read-only: it reads and matches, and shows you the result. Nothing is written
-to Sage X3 or Access - posting matched invoices comes once Finance has agreed the rules.</p></section>
+<section class="card"><h2>What it's for - Farhana's Capture process, step by step</h2>
+<p style="margin:0 0 8px">The aim is to replace Capture and Access's Purchase Invoice Register with the same process on Sage X3
+(Farhana's notes, "Capture Process for AI Team"). Each step, today and on Sage X3, and where this screen is:</p>
+<div style="overflow-x:auto"><table style="min-width:680px"><tr><th>Step</th><th>Today (Access and Capture)</th><th>On Sage X3</th><th>This screen now</th></tr>
+<tr><td>1. Purchase order</td><td>Raised in Access and sent to the supplier. Each line shows ordered, delivered, accepted, <b>invoiced</b>, rejected, outstanding</td><td>Sage X3 purchase order</td><td>✓ Reads the PO lines: ordered, received, price, currency, supplier</td></tr>
+<tr><td>2. Goods booked in</td><td>Goods In books each delivery against the PO: each its own receipt (a voucher), with the supplier's delivery note number</td><td>Sage X3 purchase receipt</td><td>Part: only the <b>total</b> booked in on the PO line - not each receipt, not the delivery note</td></tr>
+<tr><td>3. The invoice arrives</td><td>The supplier emails a PDF to the Accounts inbox or to Capture</td><td>The same</td><td>✓ From the PL Invoices folder, or uploaded (the inbox isn't connected)</td></tr>
+<tr><td>4. Read the invoice</td><td>Capture: supplier and supplier number, invoice or credit, invoice number and date, PO number, currency, VAT rate and value, net, gross; each line: order, order line, part, quantity, unit price, discount</td><td>-</td><td>✓ Claude reads the same, and the delivery note number</td></tr>
+<tr><td>5. Match each line</td><td>Capture: each invoice line to the delivery booked in for it - its quantity <b>awaiting invoice</b>, at the PO's unit price. Matched: on automatically; not: waits to be done by hand</td><td>Invoice line → PO line → receipt line, with what's already invoiced</td><td>Part: the PO line's price ✓ and quantity against the total received ✓; each receipt and what's already invoiced - <b>not yet</b></td></tr>
+<tr><td>6. Invoice on hold</td><td>Access makes the purchase invoice, status H (hold), each line linked to its delivery (voucher) and the supplier's delivery note</td><td>A Sage X3 purchase invoice on hold, matched to its receipts</td><td><b>Not yet</b> - nothing is written to Sage X3; needs Finance's rules and Acuity's route into Sage X3</td></tr>
+<tr><td>7. Released and posted</td><td>Finance approves and posts it to the Purchase Ledger (the hope is to automate this)</td><td>Posted in Sage X3</td><td><b>Not yet</b></td></tr>
+<tr><td>8. In the ledger</td><td>In the supplier ledger with its nominal code, the PDF attached</td><td>Sage X3 supplier account, the PDF attached</td><td><b>Not yet</b></td></tr>
+</table></div>
+<p class="muted" style="margin:8px 0 0">So today the screen reads every invoice and does the first half of the match. Next: each receipt and what's
+already invoiced (step 5, from Sage X3's purchase receipts and invoices), then the invoice on hold in Sage X3 (step 6) - in SDI Mig
+first, in We are SDI only with Finance's sign-off. It is provisional and read-only until then.</p></section>
 
 <section class="card"><h2>Exactly what is matched - and where each piece comes from</h2>
 <div style="overflow-x:auto"><table style="min-width:680px"><tr><th>What</th><th>Paper or system</th><th>Where it lives</th><th>How the screen gets it</th><th>What the screen uses</th></tr>

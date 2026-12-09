@@ -9993,3 +9993,23 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     from the server's schema (`x3_api.py schema receipt purchaseinvoice`, `x3_api.py fields ...`) - never guessed.
   - Written into the guide (a new "Exactly what is matched - and where each piece comes from" section with the table, what is compared,
     the gaps, before / after go-live) and the Architecture page (the same with Sage X3 node and field names and file paths).
+- **13:21 – Back to what we are solving: Farhana's Capture process on Sage X3 (James, sending the Capture document again: "THIS IS
+  NOT WHAt we are tryuing to achive here... this is what we are trying tro solve").** The register is a side detail (suppliers
+  quoting old Access PO numbers during the changeover). The document's screenshots (looked at, not copied - they show a real supplier)
+  make the target exact:
+  1. Access PO line: ordered, delivered, accepted, **invoiced**, rejected, outstanding.
+  2. Goods In books **each delivery** - its own receipt (a voucher number) with the supplier's delivery note number.
+  3. Invoice PDF to the Accounts inbox or Capture.
+  4. Capture reads: supplier name and number, debit / credit, invoice number and date, order number, currency, VAT rate and value,
+     net, gross; line items: order number, order line, product code, quantity, unit price, discount (zero-value lines left out).
+  5. Each line matched to the delivery's quantity **awaiting invoice**, at the PO price; matched - on automatically, else by hand.
+  6. Access makes the purchase invoice **on hold (status H)**, each line linked to its delivery voucher and the supplier's delivery
+     note; control value, due date from terms, period.
+  7. Finance approves and posts (the hope is to automate). 8. Supplier ledger: invoice, nominal code, delivery reference, the PDF.
+  - **Built:** 1 (read), 3 (folder / upload), 4 (Claude), half of 5 (PO line price; quantity against the line's TOTAL received).
+    **Not yet:** 5 per delivery and already invoiced; 6-8 (writing to Sage X3).
+  - **Next:** `x3_api.py find-fields` (new, read-only) lists every Sage X3 node whose name holds receipt / purchaseinvoice /
+    purchaseorderline / supplierinvoice, with all fields and lists, in one go, saved to `x3_fields_capture.txt` - so per-receipt and
+    already-invoiced matching can be built on real field names. Then step 6 (the invoice on hold in Sage X3): SDI Mig first, needs
+    Finance's rules and Acuity's route into Sage X3 (an import template or the web service).
+  - Guide and Architecture page now open with the eight steps: today, on Sage X3, and this screen now.
