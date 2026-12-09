@@ -9773,11 +9773,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     `Product_descriptions_group_to_name_2026-12-09.xlsx` ("Changed" 896, "To decide" 597). Scratchpad `descfix_out/`,
     sent to James - business data, not in git.
   - **Not changed by any import:** order lines already entered; names longer than 30 characters (Sage X3's limit).
-- **09:20 – CSQ-02 checked (James: "this should be data already in Sage X3 ... Can we check?"):** Access has 224 products
+- **09:16 – CSQ-02 checked (James: "this should be data already in Sage X3 ... Can we check?"):** Access has 224 products
   marked STANDARD LINE; **all 130 live ones are in Sage X3** (SDI Mig) and in the go-live file; 92 have had no stock,
   order, sale, purchase or works order in two years (dormant - bring across on request); 2 others not listed. **Base
   price: 67 of the 130 have one, 63 none.** Customer prices as a Sage X3 price list or the base price - for Acuity.
-- **09:25 – The Tracker brought up to date (James: "can we keep updating this as we go"):** CSQ-14 Answered (no test
+- **09:17 – The Tracker brought up to date (James: "can we keep updating this as we go"):** CSQ-14 Answered (no test
   dashboard - every screen reads either environment); CSQ-08 Answered (project codes migrated; then whoever has the
   rights); CSQ-12 Answered (accounts migrated with details and VAT; only the code changes); CSQ-50 Answered (Required =
   customer's requested delivery date; Ship date = SDI's planned ship date = Live Orders' live order date); CSQ-02, CSQ-51
