@@ -10306,3 +10306,23 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   it on the order line and paperwork, asked of Marc: (1) the product's sales text, which Sage X3 copies onto each sales
   line as line text and prints - we fill it in the product file if the import takes it; (2) the order, delivery note and
   invoice layouts printing Descriptions 2 and 3; (3) customer product references for the customer's article number / EAN.
+- **18:10 – The full name onto the order line: product sales text + EAN, written through the API (James: "needs fixed
+  then doesn't it").**
+  - **Sage X3's own fields, from its schema (`x3_api.py fields`, `x3_load.py create-fields`, run by James):** the product
+    has `productSalesText { value }` and `globalTradeItemNumber` (EAN), and `x3MasterData.product.update` takes both; a
+    sales order line has `orderLineText { value }` and `customerProduct`; the product's `customerProducts` hold a
+    customer's own reference, description and sales text.
+  - **The fix:** each long-named product's full name goes into its sales text, which Sage X3 copies onto every new order
+    line as line text (and the paperwork prints), and its EAN into the EAN field (Sue: "one for Article Number and for
+    Barcode EAN number").
+  - **`rebuild/products.py`** writes `out/ZSDIITM_product_texts.csv` (product, sales_text, ean) for every run-on product
+    and its PHANT S copy; an EAN only with a correct check digit. 7 Dec test: 9,360 rows, 265 with an EAN.
+  - **New `integration/x3_api/x3_product_text.py`:** `plan` reads Sage X3 first (paged) and lists what it would write,
+    what's already right, text someone else put in (kept, never overwritten) and codes Sage X3 hasn't got; `apply
+    --confirm <n>` writes. Test environments only (x3_load.guard), We are SDI refused from go-live day, one mutation
+    shape (product update) with only those two fields, stops at the first refusal, every call logged to
+    `product_text_log.jsonl`. Tested against a stand-in for Sage X3 (write / right / kept / missing; another field
+    refused; We are SDI on 4 Jan refused; the live site refused).
+  - **Next:** one product in SDI Mig, then check in Sage X3 that a new order line carries the text and the acknowledgement
+    prints it; then all of SDI Mig; then We are SDI before go-live from the go-live product build. Open order lines
+    already loaded keep Description 1 (their line text can be set the same way if needed).

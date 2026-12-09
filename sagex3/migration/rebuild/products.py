@@ -30,6 +30,7 @@ Reads <run folder>/extract/extract_products.txt. Writes <run folder>/out/ZSDIITM
 and, from it, the load file ZSDIITM_products_MAPPED.txt (; separated, as X3 imports it).
 """
 import argparse
+import csv
 import datetime as dt
 import re
 BOM_ALL_RAW = set()
@@ -100,6 +101,17 @@ def run_on(text, width=30, boxes=3):
     if line:
         pieces.append(line)
     return pieces[:boxes], len(pieces) > boxes
+
+
+def ean_of(text):
+    """The EAN printed in a name ("... EAN 4002395555178"), only when its check digit is right (8, 12, 13 or 14 digits)."""
+    m = re.search(r"\bEAN\s*(\d{8,14})\b", text or "", re.I)
+    d = m.group(1) if m else ""
+    if len(d) not in (8, 12, 13, 14):
+        return ""
+    body, check = d[:-1], int(d[-1])
+    total = sum(int(c) * (3 if i % 2 == 0 else 1) for i, c in enumerate(reversed(body)))
+    return d if (10 - total % 10) % 10 == check else ""
 
 
 FULL_DESC3 = False                                   # set by load(): the extract carries description 3 in full
@@ -243,7 +255,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         return ("PHANT" if comps.get(x) and parents.get(x) else "FGML" if comps.get(x)
                 else "RAWML" if parents.get(x) else "FGSL")
 
-    rows, held, codes_only, grouped, desc_check, run_ons = {}, [], [], [], [], []
+    rows, held, codes_only, grouped, desc_check, run_ons, full_names = {}, [], [], [], [], [], {}
     for x in sorted(why):
         cands = [(c, r) for c in raws[x] for r in item.get(c, [])]
         if cands:
@@ -320,6 +332,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             dropped = d2 if len(parts) == 3 and d2 else ""
             run_ons.append([x, *(parts + ["", ""])[:3], len(full3), moved or (f"left out: {dropped}" if dropped else ""),
                             "yes - the end is cut" if cut else ""])
+            full_names[x] = full3
             d1, d2, d3 = parts[0], parts[1], parts[2] if len(parts) > 2 else moved
         rows[x] = [cat, x, d1, d2, d3] + units
 
@@ -541,6 +554,18 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                            "suppliers and costs use the S code; phant_s_codes.csv maps them for stock and orders"],
     ], index=0)
     wb.save(out)
+    # 9 Dec (James: "order isn't fixed ... needs fixed"): Sage X3 copies only Description 1 (30 characters) onto an order
+    # line, so each run-on product's full name also goes into its sales text, which Sage X3 copies onto every new order
+    # line as line text, and its EAN into the product's EAN field - written by integration/x3_api/x3_product_text.py
+    texts = out.with_name("ZSDIITM_product_texts.csv")
+    with open(texts, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["product", "sales_text", "ean"])
+        for x in sorted(full_names):
+            w.writerow([x, full_names[x], ean_of(full_names[x])])
+        for s_ in sorted(S_COPIES):                          # a PHANT's S copy carries the same name
+            if s_ in full_names:
+                w.writerow([S_COPIES[s_], full_names[s_], ean_of(full_names[s_])])
 
     # read back: what was saved is what was built
     got = [r for r in load_workbook(out, read_only=True)["Data with Headings"].iter_rows(min_row=4, values_only=True)
