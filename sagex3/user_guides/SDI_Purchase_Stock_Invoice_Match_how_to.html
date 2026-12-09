@@ -31,7 +31,7 @@ footer{color:var(--muted);font-size:13px;padding:0 16px 30px}
 @page{size:A4;margin:12mm}
 @media print{body{background:#fff;font-size:12.5px}.card{break-inside:avoid;border:0;padding:0 0 10px}figure{break-inside:avoid}
   header,th,.n,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style></head><body><header><div class="w"><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Purchase Stock Invoice Match Sage X3</h1><p class="sub">How to use the provisional screen that reads supplier invoices and matches them to Sage X3 - updated 9 December 2026.</p></div></header><main class="w">
+</style></head><body><header><div class="w"><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Purchase Stock Invoice Match Sage X3</h1><p class="sub">How to use the screen that reads supplier invoices, matches them to Sage X3 and creates the purchase invoices in Sage X3 - replacing Capture 9 December 2026.</p></div></header><main class="w">
 <style>b,code{overflow-wrap:anywhere}code{white-space:normal}</style>
 <section class="card"><h2>What it replaces - the Capture process today, in Access</h2>
 <p style="margin:0 0 8px">This screen replaces <b>Capture</b> and Access's <b>Purchase Invoice Register</b> with the same process
@@ -365,7 +365,7 @@ not Finance's folder ("Access is denied"). The fix is <b>read-only</b> access fo
 <li><b>Sage X3 receipts and invoices:</b> the data sets <code>po_receipt_lines</code>, <code>po_receipts</code>,
 <code>purchase_invoices</code>, <code>supplier_invoices</code> (Sage X3's purchaseReceiptLine, purchaseReceipt,
 purchaseInvoice and x3Finance supplierInvoice - field names as Sage X3 itself listed them with <code>x3_api.py find-fields</code>,
-9 Dec). Read in full by the screen once a day per environment (<code>x3_api.py pull ... --env</code>, read-only, in the
+9 Dec) - and the suppliers. Read in full by the screen once a day per environment (<code>x3_api.py pull ... --env</code>, read-only, in the
 background; its last result in <code>capture_pull.json</code>), and topped up every 5 minutes by the Sage X3 top-up. By hand:
 <code>x3_api.py pull po_receipt_lines po_receipts purchase_invoices supplier_invoices --env mig</code> (or <code>uat</code>).
 The PO lines also bring their own key, net price, invoiced quantity and matching tolerance.</li>
@@ -398,4 +398,4 @@ key, no network, nothing in Sage X3 touched. It ends "ALL PASS".</li>
 <li><b>Settings</b> (portal .env, all optional): <code>PINV_FOLDER</code>, <code>PINV_MODEL</code>,
 <code>PINV_PRICE_TOL</code>, <code>PINV_WORK</code>, <code>PINV_TEST_UNTIL</code>; for the reader <code>PINV_AUTO_DAYS</code> (14), <code>PINV_AUTO_MAX_RUN</code> (10),
 <code>PINV_AUTO_MAX_DAY</code> (150). The 🏗 Architecture button shows how it's built.</li></ul></section>
-</main><footer class="w">SDI Intelligence · SDI Purchase Stock Invoice Match Sage X3 (provisional) · 9 December 2026</footer></body></html>
+</main><footer class="w">SDI Intelligence · SDI Purchase Stock Invoice Match Sage X3 · 9 December 2026</footer></body></html>

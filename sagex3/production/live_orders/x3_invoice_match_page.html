@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SDI Purchase Stock Invoice Match Sage X3</title>
 <!--
-  SDI Purchase Stock Invoice Match Sage X3 (8 Dec 2026, SCRUM-384 / INT-X3-07) - provisional. Replaces Capture + Access's
+  SDI Purchase Stock Invoice Match Sage X3 (8 Dec 2026, SCRUM-384 / INT-X3-07). Replaces Capture + Access's
   Purchase Invoice Register: supplier invoices (\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices, or uploaded) read by Claude and
   matched to Sage X3's purchase orders and receipts. Reads /api/live-orders/pinv/* (x3_invoice_match.py). Nothing is
   written to Sage X3. The portal key comes after # in the address and is never sent to the server in the address.
@@ -75,7 +75,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
 <div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
 <header><div class="w hd">
   <div><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Purchase Stock Invoice Match Sage X3</h1>
-    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb"></span><span class="prov" title="Provisional: reads and matches only - nothing is written to Sage X3">PROVISIONAL · read-only</span></div></div>
+    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb"></span><span class="prov" title="Reads supplier invoices, matches them to Sage X3, and creates the matched ones in Sage X3 (not posted) when you press Create">Reads · matches · creates in Sage X3</span></div></div>
   <div class="bar">
     <span class="envsw" id="envsw" title="Which Sage X3 environment to match against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
     <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
@@ -151,7 +151,7 @@ function status(i){INFO=i;
   $('#status').innerHTML=it(i.claude,'Claude reads the PDFs',i.claude?esc(i.model)+esc(use):'Not switched on: '+esc(i.claude_why||'no ANTHROPIC_API_KEY in the portal\'s .env')+' - tell James.')+auto
    +(i.folder_ok?it(true,'PL Invoices folder',esc(i.folder)):i.copy_pdfs?`<div class="si amber"><b>~ PL Invoices: the copy on the server</b><span class="muted">${i.copy_pdfs.toLocaleString('en-GB')} PDFs, newest ${esc(i.copy_newest)}. The server can't open ${esc(i.folder)} itself (${esc(i.folder_why||'no access')}) - IT can give it read access.</span></div>`
       :it(false,'PL Invoices folder',`The server can't open ${esc(i.folder)} (${esc(i.folder_why||'no access')}) and there's no copy on it yet. Upload PDFs below, or copy the folder to the server (see the user guide), or ask IT to give the server read access.`))
-   +it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers${d.suppliers?'':' - suppliers not pulled yet'}`:'Not pulled yet - Regenerate on Live Orders.')
+   +(d.po_lines&&!i.suppliers?`<div class="si amber"><b class="wa">~ Sage X3 purchase orders: no suppliers yet</b><span class="muted">${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}). Suppliers are being read from Sage X3 with the receipts (a few minutes) - until then the supplier is found only through the PO, with no VAT check.</span></div>`:it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers (${ukd(d.suppliers)})`:'Not pulled yet - Regenerate on Live Orders.'))
    +rtile(i)
    +ctile(i)
    +qtile(i.test||{})

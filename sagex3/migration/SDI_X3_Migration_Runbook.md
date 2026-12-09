@@ -10138,3 +10138,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     and the guide ("In Sage X3 itself").
   - **"open in Sage X3"**: `recordUrl` (Sage X3's own link, listed by find-fields) read as an optional field on receipts and
     purchase invoices; the screen links each receipt and each created invoice to its record in Sage X3. 74 tests ALL PASS.
+- **15:16 – "PROVISIONAL · read-only" removed; suppliers in the screen's daily read (SCRUM-384).** James: "why does it say
+  provisional read only". It was out of date since step 6: the badge now reads "Reads · matches · creates in Sage X3"; the
+  guide's title and the architecture page drop "provisional"; Estimate is now "one of the two screens that write to Sage X3".
+  His screenshot also showed SDI Mig with **0 suppliers** ("suppliers not pulled yet"): suppliers are on-request in
+  `x3_api.py` and Live Orders' Regenerate doesn't read them, so the invoice's supplier was found only through its PO (no
+  VAT-number / name recognition, no VAT check). `capture_pull` now reads `PULL_SETS` = the five receipt/invoice sets +
+  suppliers, once a day per environment; the Ready tile goes amber while suppliers are missing. 74 tests ALL PASS.

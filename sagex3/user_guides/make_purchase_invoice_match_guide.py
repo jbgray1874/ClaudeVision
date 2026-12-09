@@ -1,5 +1,5 @@
 """Makes SDI_Purchase_Stock_Invoice_Match_how_to.html: the user guide to SDI Purchase Stock Invoice Match Sage X3
-(9 Dec 2026, SCRUM-384 / INT-X3-07) - the provisional screen that replaces Capture and Access's Purchase Invoice
+(9 Dec 2026, SCRUM-384 / INT-X3-07) - the screen that replaces Capture and Access's Purchase Invoice
 Register. Screenshots built in, taken on a test copy with a made-up supplier and made-up invoices.
 
 James, 9 Dec: "We also need the user guide button and architecture button as usual."
@@ -347,7 +347,7 @@ not Finance's folder ("Access is denied"). The fix is <b>read-only</b> access fo
 <li><b>Sage X3 receipts and invoices:</b> the data sets <code>po_receipt_lines</code>, <code>po_receipts</code>,
 <code>purchase_invoices</code>, <code>supplier_invoices</code> (Sage X3's purchaseReceiptLine, purchaseReceipt,
 purchaseInvoice and x3Finance supplierInvoice - field names as Sage X3 itself listed them with <code>x3_api.py find-fields</code>,
-9 Dec). Read in full by the screen once a day per environment (<code>x3_api.py pull ... --env</code>, read-only, in the
+9 Dec) - and the suppliers. Read in full by the screen once a day per environment (<code>x3_api.py pull ... --env</code>, read-only, in the
 background; its last result in <code>capture_pull.json</code>), and topped up every 5 minutes by the Sage X3 top-up. By hand:
 <code>x3_api.py pull po_receipt_lines po_receipts purchase_invoices supplier_invoices --env mig</code> (or <code>uat</code>).
 The PO lines also bring their own key, net price, invoiced quantity and matching tolerance.</li>
@@ -383,6 +383,6 @@ key, no network, nothing in Sage X3 touched. It ends "ALL PASS".</li>
 """
 
 OUT.write_text(page("SDI Purchase Stock Invoice Match Sage X3 - how to", "SDI Purchase Stock Invoice Match Sage X3",
-                    "How to use the provisional screen that reads supplier invoices and matches them to Sage X3 - updated",
-                    BODY, "SDI Intelligence · SDI Purchase Stock Invoice Match Sage X3 (provisional)"), encoding="utf-8")
+                    "How to use the screen that reads supplier invoices, matches them to Sage X3 and creates the purchase invoices in Sage X3 - replacing Capture",
+                    BODY, "SDI Intelligence · SDI Purchase Stock Invoice Match Sage X3"), encoding="utf-8")
 print(OUT)

@@ -78,6 +78,10 @@ TEST_UNTIL = os.environ.get("PINV_TEST_UNTIL") or "2027-01-04"
 # its purchase and supplier invoices say whether an invoice is in Sage X3 already. Read-only, in full once a day by
 # this screen (x3_api.py pull, in the background) and kept current by the 5-minute top-up (x3_api SYNC_KEYS).
 CAPTURE_SETS = ("po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices", "purchase_invoice_types")
+# 9 Dec (James's screen: "0 suppliers - suppliers not pulled yet" on SDI Mig): Live Orders' Regenerate doesn't read
+# suppliers, so the screen's own daily read takes them too - without them the invoice's supplier is found only through
+# its PO (no name or VAT number to recognise it by, and no VAT check)
+PULL_SETS = CAPTURE_SETS + ("suppliers",)
 # 9 Dec (James: "when we go live.. this will be through the portal.. we auto create"): step 6 - the portal creates the
 # Sage X3 purchase invoice, NOT posted, its lines against their receipt lines, for Finance to post. Through Sage X3's own
 # API (x3Purchasing.purchaseInvoice.create - `x3_load.py create-fields` listed it, and every field used, on SDI Mig and
@@ -772,7 +776,7 @@ def match(rec, X, dups=None):
     if (d.get("readable") or "").lower() in ("partly", "no"):
         chk(False, "Readable", f"only partly - {d.get('notes') or 'see the PDF'}")
     if kind == "credit_note":
-        chk(False, "Credit note", "the provisional screen matches invoices; check a credit note by hand")
+        chk(False, "Credit note", "credit notes aren't matched yet - enter it by hand in Sage X3")
     chk(bool(d.get("invoice_number")), "Invoice number", d.get("invoice_number") or "not found on the document")
     chk(bool(d.get("invoice_date")), "Invoice date", d.get("invoice_date") or "not found on the document")
     # the supplier, from the invoice itself (VAT number first, then name)
@@ -1261,7 +1265,7 @@ def _pull_state_file():
 
 
 def capture_pull(env, force=False):
-    """Read Sage X3's purchase receipts and purchase / supplier invoices in full for one environment, in the background
+    """Read Sage X3's purchase receipts, purchase / supplier invoices and suppliers in full for one environment, in the background
     (x3_api.py pull - read-only, as Daily Sales' Build does): when any of them has never been read, then once a day
     (a record deleted in Sage X3 drops out). Between reads the 5-minute top-up keeps them current. Never in tests."""
     if NO_PULL:
@@ -1269,7 +1273,7 @@ def capture_pull(env, force=False):
     st = _jload(_pull_state_file(), {})
     me = st.get(env, {})
     root = exports_root(env)
-    missing = [n for n in CAPTURE_SETS if not newest(root, n)]
+    missing = [n for n in PULL_SETS if not newest(root, n)]
     due = force or missing or me.get("day") != dt.date.today().isoformat()
     if _PULL.get(env, {}).get("running") or not due:
         return dict(me, running=bool(_PULL.get(env, {}).get("running")), missing=missing)
@@ -1281,9 +1285,9 @@ def capture_pull(env, force=False):
         import subprocess
         api = HERE.parent.parent / "integration" / "x3_api" / "x3_api.py"
         try:
-            r = subprocess.run([sys.executable, str(api), "pull", *CAPTURE_SETS, "--env", env], capture_output=True,
+            r = subprocess.run([sys.executable, str(api), "pull", *PULL_SETS, "--env", env], capture_output=True,
                                text=True, timeout=1200, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
-            got = [ln.strip() for ln in r.stdout.splitlines() if any(ln.startswith(n + ":") for n in CAPTURE_SETS)]
+            got = [ln.strip() for ln in r.stdout.splitlines() if any(ln.startswith(n + ":") for n in PULL_SETS)]
             ok = bool(got) and not any("FAILED" in x for x in got if "optional" not in x)
             res = dict(ok=ok, lines=got[-8:] or [(r.stderr or r.stdout).strip()[-300:]])
         except Exception as e:                       # noqa: BLE001 - a failed read never stops the screen

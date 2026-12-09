@@ -229,7 +229,7 @@ PI2 = diagram("pi2", "The background reader (switched off until its scheduled ta
      ("note", 0, "user", "Stop at once if Claude's key is\nrefused, or three reads in a row fail")])
 
 PI_SECTION = ("<!-- purchase-invoices -->\n<style>.pi-w code{white-space:normal;overflow-wrap:anywhere}</style>\n<h2 id=\"purchase-invoices\">How SDI Purchase Stock Invoice Match works</h2>\n"
-              '<p class="muted">The provisional screen (8-9 Dec, SCRUM-384 / INT-X3-07) that replaces Capture and Access\'s '
+              '<p class="muted">The screen (8-9 Dec, SCRUM-384 / INT-X3-07) that replaces Capture and Access\'s '
               "Purchase Invoice Register. Numbers follow the order things happen; read down the page.</p>\n" + KEY_READ.replace(
                   "</div>", '<span><i style="border-color:var(--a)"></i>creates in Sage X3 (on Finance\'s click)</span></div>')
               + "\n" + PI + """
@@ -373,9 +373,10 @@ PART_CI = ("<tr><td>Commercial Invoices</td><td>Reads Sage X3's pick tickets (re
            "the server and on K:\\Logistics (PDF by Microsoft Edge, Excel, data, running list)</td><td>SDI-APP01</td></tr>")
 PART_TR = ("<tr><td>Tracker</td><td>The programme's Jira and reporting items (built from a Jira export, customer names taken "
            "out), with what SDI and Acuity type on top; Excel and web exports; an edited copy imported back</td><td>SDI-APP01</td></tr>")
-PART_PI = ("<tr><td>SDI Purchase Stock Invoice Match</td><td>Supplier invoice PDFs read by Claude (Anthropic, through the API) "
-           "and matched by SDI's code to Sage X3's purchase orders and receipts (read-only); Finance's work status; a background "
-           "reader, off until switched on</td><td>SDI-APP01 · Anthropic</td></tr>")
+PART_PI = ("<tr><td>SDI Purchase Stock Invoice Match</td><td>Supplier invoice PDFs read by Claude (Anthropic, through the API), "
+           "matched by SDI's code to Sage X3's purchase orders and receipts, and the matched ones created in Sage X3 as purchase "
+           "invoices, not posted, through Sage X3's own API (on Finance's click); Finance's work status; a background reader, off "
+           "until switched on</td><td>SDI-APP01 · Anthropic · Sage X3</td></tr>")
 
 
 # ---------------------------------------------------------------- 9 Dec: "What it's built with", one per screen
@@ -417,7 +418,7 @@ BUILT = [
    ("the page", "plain HTML and JavaScript", "capacity charts drawn as inline SVG by the page's own code; column widths and the environment remembered in the browser; drop a saved board's data file on the page to view it; no outside libraries (the scroll bar above wide tables is the portal's own <code>topscroll.js</code>)")],
   ["<b>Not used by the portal:</b> a database driver. The older stand-alone <code>live_orders_app.py</code> read Access with <code>pyodbc</code>; the portal's Live Orders reads Sage X3 only."])),
  ("How Estimate → X3 works", "estimate-x3", _built(
-  "Estimate → X3 reads Estimating's spreadsheets cell by cell, and it is <b>the one screen that writes to Sage X3</b> - products, "
+  "Estimate → X3 reads Estimating's spreadsheets cell by cell, and it is <b>one of the two screens that write to Sage X3</b> (the other: SDI Purchase Stock Invoice Match, which creates purchase invoices) - products, "
   "BOMs and routes, through Sage X3's own import web service. Installed: <code>openpyxl</code>, <code>xlrd</code>, and "
   "<code>anthropic</code> for the Ask the guide box only.",
   [("<code>openpyxl</code>", "installed", "reads the estimate workbook (<code>est_to_x3.py</code>) and writes the run's workbook - what was found and what will load (<code>est_workbook.py</code>, and the migration kit's load-file writer in <code>common.py</code>)"),
