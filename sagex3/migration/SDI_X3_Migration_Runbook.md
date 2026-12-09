@@ -10402,3 +10402,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     against the Sage tax rule with counts (customers: SV-DOM 275, FZ-ROWC 51, 8-DOM 9, FZ-EU 2, FX-ROWC 1; suppliers: SV-DOM 469,
     SZ-DOM 52, FZ-ROWS 15, FV-ROWS 15, blank-XVRS 15, SX-DOM 8, 8-DOM 4, SV-XVRS 3 ...).
 - **19:11 – Claire's attachments finalised (James had earlier versions):** `map_trial_balance.py ... --into` puts the Sage X3 account, description, how sure and a note into HER own TB workbook (columns F-I, her totals and footer kept), plus Read me / By Sage account / Sage X3 chart sheets. The four files for her email, named '- for Claire' / '- with Sage X3 codes', in scratchpad `for_claire/`, sent to James; one combined email drafted (lists, TB, bank details, her questions, three asks).
+- **19:15 – Dave: phantom sub-parts get no route; their labour goes on the parent's route (James: "did we send all back to
+  Dave that he needed?").** Marc (8 Dec): "Routes currently only exist at the top level part. There are no routes on
+  phantoms"; Dave: "PHANTOM sub assemblies - BOM - NO ROUTE ... will just set-up estimates for PHANTOM import for now". The
+  Estimate tool still built a route per sub-part, so that labour would have been on no works order. **`est_to_x3.py`:** a PHANT
+  sub-part (new, or held as PHANT in Sage X3) has no route; its operations go first on the parent's route, each description led
+  by the sub-part's code, run times back to per parent unit; a sub-part Sage X3 holds as stocked (FGML) keeps its own route.
+  The 150-operation stop now counts the combined route. `test_several_parts.py` updated (one route, the parent's, 4
+  operations; use status 2) - all pass. Page help (`est_x3_page.html`) says the same. Still open with Dave: H25 FIXING1112 /
+  FIXING1122, MMAC005 = the Robomac (Wire), and his routes already in We are SDI at use status 1 (change to 2, or reload with
+  Update ticked).

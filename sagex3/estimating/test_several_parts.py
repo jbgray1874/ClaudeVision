@@ -77,10 +77,16 @@ def test_build_several_parts():
         # 7 Dec (Dave): a sub-part's lines are per parent unit; TESTP uses 2 TESTPSUB1, so they're halved
         assert bom["TESTPSUB1"] == [("TRIVET1", 3), ("SHEETMETALT1", 0.05)], bom["TESTPSUB1"]
         assert bom["TESTPSUB2"] == [("SHEETMETALT1", 0.1)], bom["TESTPSUB2"]
+        # 9 Dec (Marc / Dave, 8 Dec: no routes on phantoms): the PHANT sub-parts have no route; their labour is on the
+        # parent's route, first, each description led by the sub-part's code, run times per PARENT unit
         ops = {p: [(x[6], x[7]) for x in d["rou_rows"] if x[0] == p] for p in r["parts"]}
-        assert [o[0] for o in ops["TESTPSUB1"]] == [5, 10] and len(ops["TESTP"]) == 1, ops   # numbered per part
-        runs = {p: [(x[9], x[10]) for x in d["rou_rows"] if x[0] == p] for p in r["parts"]}
-        assert runs["TESTPSUB1"] == [(5, 1), (5, 1)] and runs["TESTPSUB2"] == [(5, 2)], runs   # set-up kept, run halved
+        assert ops["TESTPSUB1"] == [] and ops["TESTPSUB2"] == [], ops
+        assert [o[0] for o in ops["TESTP"]] == [5, 10, 15, 20], ops
+        texts = [x[8] for x in d["rou_rows"] if x[0] == "TESTP"]
+        assert texts[0].startswith("TESTPSUB1") and texts[2].startswith("TESTPSUB2") and not texts[3].startswith("TESTPSUB"), texts
+        runs = [(x[9], x[10]) for x in d["rou_rows"] if x[0] == "TESTP"]
+        assert runs[:3] == [(5, 2), (5, 2), (5, 2)], runs        # set-up kept; TESTPSUB1's halved run back x2
+        assert all(x[3] == 2 for x in d["rou_rows"]), "use status 2 (available to use)"
         assert [x[1] for x in d["itm_rows"]] == r["parts"]
         assert [x[2] for x in d["itm_rows"]] == ["SIDE PANEL", "DOOR ASSY", "TEST UNIT"], d["itm_rows"]
         assert d["itm_rows"][0][3] == "Sub-part of TESTP" and d["itm_rows"][2][3] == "Drg 999 Rev A"
@@ -149,12 +155,13 @@ def test_load_several_parts_fake_x3():
         x3_api.for_env = lambda conf, env: {"endpoint": x3_api.ENVS["uat"]["endpoint"], "site": "https://t-trn.x.sagex3.com"}
         x3_load.time.sleep = lambda s: None
         p = x3_load.plan(t / "run")
-        assert p["ok"] and p["creates"] == 3 + 3 + 3 + 1, p
+        assert p["ok"] and p["creates"] == 3 + 3 + 1 + 1, p    # products, BOMs, ONE route (the parent's), cost
         log = x3_load.load(t / "run", "testp")
         assert log["ok"], log.get("error")
         assert [i[0] for i in imports] == ["ZSDIITM", "YA004BOMP", "ZSDIROU2", "YITC"]
         assert list(dict.fromkeys(imports[0][1])) == ["TESTPSUB1", "TESTPSUB2", "TESTP"]
-        assert set(X3["bom"]) == set(X3["route"]) == {"TESTPSUB1", "TESTPSUB2", "TESTP"}
+        assert set(X3["bom"]) == {"TESTPSUB1", "TESTPSUB2", "TESTP"} and set(X3["route"]) == {"TESTP"}
+        assert len(X3["route"]["TESTP"]) == 4                  # the sub-parts' labour is on the parent's route
 
 
 if __name__ == "__main__":

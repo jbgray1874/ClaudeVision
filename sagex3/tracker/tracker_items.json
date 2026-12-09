@@ -457,10 +457,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "2 Dec: live product check fixed (it sent a broken query); clearer messages for no part code, empty sheet rows and numbers in the department column. Dave's 11941 BOM & ROUTE and 'Blank Estimate Sheet 2027' files needed to see their layout. MISCMATL0014: pre-check again after the deploy. 8 Dec (Dave, DAVE8 loaded: 'had to delete 3 parts as they didn't exist in SAGE'; James: 'if a part doesn't exist, they will be added / created ... we need to try to pattern match'): a component not in Sage X3 is asked of X3 live, then pattern-matched (same letters and numbers, leading zeros, a code named in the line's description, the same description); a near miss STOPs 'did you mean'; anything else is CREATED as a new RAWML material from the line's description and cost, first in the product and cost files. Reverses Marc's 30 Nov rule (set up by hand) - to tell Marc. A line whose description names a different X3 code is a WARN (DAVE8 H25: FIXING1112 described as FIXING1122).",
+   "answer": "2 Dec: live product check fixed (it sent a broken query); clearer messages for no part code, empty sheet rows and numbers in the department column. Dave's 11941 BOM & ROUTE and 'Blank Estimate Sheet 2027' files needed to see their layout. MISCMATL0014: pre-check again after the deploy. 8 Dec (Dave, DAVE8 loaded: 'had to delete 3 parts as they didn't exist in SAGE'; James: 'if a part doesn't exist, they will be added / created ... we need to try to pattern match'): a component not in Sage X3 is asked of X3 live, then pattern-matched (same letters and numbers, leading zeros, a code named in the line's description, the same description); a near miss STOPs 'did you mean'; anything else is CREATED as a new RAWML material from the line's description and cost, first in the product and cost files. Reverses Marc's 30 Nov rule (set up by hand) - to tell Marc. A line whose description names a different X3 code is a WARN (DAVE8 H25: FIXING1112 described as FIXING1122). 9 Dec 19:15: phantom sub-parts have no route (Marc / Dave, 8 Dec) - their labour goes on the parent's route, first, led by the sub-part's code, run times per parent unit; routes now use status 2 (available to use - Ethan, Run 7). Tests updated and pass.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-08",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {

@@ -753,9 +753,10 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         check("INFO", f"A{others[0][2]}", f"This estimate builds {len(parts)} parts: the parent {code} and "
               f"{len(others)} sub-part{'s' if len(others) != 1 else ''} named in column A "
               f"({', '.join(o[0] for o in others[:4])}{' ...' if len(others) > 4 else ''})",
-              "each sub-part is its own product with its own BOM (its materials, sheet and boards) and route (its "
-              "labour); the parent's BOM lists the sub-parts with the quantities typed against them, as Dave agreed "
-              "(7 Dec). Lines with the parent's code in column A, or none, are the parent's")
+              "each sub-part is its own product with its own BOM (its materials, sheet and boards); the parent's BOM "
+              "lists the sub-parts with the quantities typed against them, as Dave agreed (7 Dec). A sub-part is PHANT, "
+              "so it has no route: its labour goes on the parent's route, led by its code (Marc / Dave, 8 Dec). Lines "
+              "with the parent's code in column A, or none, are the parent's")
         if not ((box and box[2]) or parent):
             check("STOP", "A4 / A5", f"This estimate builds {len(parts)} parts but has no parent part code",
                   "type the parent part's code in the PARENT PART box (A5, under its label in A4), or in the Part code "
@@ -876,10 +877,25 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
             mine.append([p, 10, 2, None, None, 1, 1, seq, b["code"], 1, clean(qty)])
         bom_rows += mine
 
+    # 9 Dec (Marc, 8 Dec: "Routes currently only exist at the top level part. There are no routes on phantoms"; Dave:
+    # "PHANTOM sub assemblies - BOM - NO ROUTE ... will just set-up estimates for PHANTOM import for now"): a PHANT
+    # sub-part gets no route of its own - its labour goes on the parent's route, so it reaches the parent's works order.
+    # Its operations come first (made before the parent is assembled), each description led by the sub-part's code, and
+    # its run times back to per PARENT unit (undoing the per-sub-part division above). A sub-part Sage X3 already holds
+    # as stocked (FGML: its own works order) keeps its own route.
+    def _cat(p):
+        if exists_of.get(p):
+            return str((prods.get(p) or ("",))[0] or "")
+        return category if p == code else SUB_CATEGORY
+    route_of = {p: code if (multi and p != code and _cat(p) == "PHANT") else p for p in parts}
+    on_parent = [p for p in parts if route_of[p] != p]
     rou_rows = []
     for p in parts:
+        if route_of[p] != p:
+            continue                                     # a PHANT sub-part: its labour is on the parent's route
         n, mine = 0, []
-        for o in [o for o in ops if o["part"] == p]:
+        for o in [o for q in (on_parent if p == code else []) for o in ops if o["part"] == q] + \
+                 [o for o in ops if o["part"] == p]:
             if o["wc"] not in wcs:
                 dept = code_text(o["dept"]) if isinstance(o["dept"], (int, float)) else str(o["dept"] or "")
                 if head["layout"] != "IMPORT" and re.fullmatch(r"\d+(\.\d+)?", dept.replace(".0", "") or "x"):
@@ -898,9 +914,13 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                       "the labour type is used instead")
             n += 5
             o["opno"] = n
+            sub = o["part"] != p                         # a PHANT sub-part's operation on the parent's route
+            text = x3_text((f"{o['part']} " if sub else "") + (o["text"] or o["labour"]))[:30].rstrip()
+            run = o["run"] * (per.get(o["part"], 0) or 1) if sub else o["run"]
+            if sub:
+                o["on_route"] = p
             # use status 2, available to use (9 Dec, Ethan Run 7: 1 is "In development" - no works order can use it)
-            mine.append([p, 10, "S01A", 2, 2, 4, n, o["wc"], x3_text(o["text"] or o["labour"])[:30].rstrip(),
-                         clean(o["setup"], 4), clean(o["run"], 4)])
+            mine.append([p, 10, "S01A", 2, 2, 4, n, o["wc"], text, clean(o["setup"], 4), clean(run, 4)])
         if len(mine) > 150:
             # 8 Dec (Dave, a 173-operation unit: "I would need to take some labour and allocate to a FGML sub part and put
             # on the BOM"): say how far over, and how few operations the same labour makes by work centre
