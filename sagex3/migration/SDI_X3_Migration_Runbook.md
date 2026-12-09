@@ -10067,3 +10067,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     the delivery note on every receipt; which invoice type and fields she fills in when entering a purchase invoice by hand
     in SDI Mig (what the portal will fill in); who releases / posts and limits; pre-go-live deliveries (accrual); carriage;
     no-PO invoices; credit notes; currency rate; VAT; due date; volumes; when the made-up supplier VAT numbers are replaced.
+- **14:03 – First read of receipts and invoices from SDI Mig (James, server):** `x3_api.py pull po_receipt_lines po_receipts
+  purchase_invoices supplier_invoices --env mig` → receipt lines 0, receipts 0, purchase invoices 0, supplier invoices 2,212
+  (the supplier-ledger open items loaded; they drive "already in Sage X3"). As expected: nothing is booked in or invoiced
+  on Sage X3 in SDI Mig yet. `test_x3_invoice_match.py` on the server: 55 ALL PASS. The Ready panel now says "none booked in
+  yet" (amber) instead of a green tick with 0, and why. Still to come from the server: `x3_load.py create-fields` for mig
+  and uat (step 6).
