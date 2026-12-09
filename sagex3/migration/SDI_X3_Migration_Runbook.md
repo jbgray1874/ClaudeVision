@@ -67,7 +67,7 @@ rebuild the sent set byte for byte). Dormant products stay out (James, 8 Dec); o
 
 **Product groups (8 Dec, SCRUM-382): BUILT 12:15 - the 🏷 Product groups tab in SDI Sage X3 Search reads ONLY Sage X3's product statistical groups (+ stock, orders, invoices), for the environment chosen - Selina tests on SDI Mig / We are SDI until go-live. Reports never take data from Access (James 12:05). Every screen and the top-up now refuse a day folder from the other environment. To do: PC pull and robocopy; `schema statistical` (server) to confirm Sage X3's node; laptop deploy for the route; Marc sets the groups up in a test environment; James + SDI decide the fields and list.**
 
-**SDI Purchase Stock Invoice Match Sage X3 (8 Dec 14:51, SCRUM-384 / INT-X3-07): PROVISIONAL SCREEN BUILT, tested on made-up invoices; NOT on the server yet. Go / no-go Friday 11 Dec - testing ASAP (James).** Claude reads each invoice PDF (James 14:25: "details outside are ok.. we already have sagex3 outside"); matched to Sage X3 POs (Sage X3 numbers, or Access numbers via the legacy-number register) and receipts; read-only. To deploy: PC pull and robocopy; main-2026 (on James's OK) + laptop deploy + restart. (14:19: requirement on record.) Replaces Capture (reads supplier invoice PDFs, matches lines to PO receipts) + Access's Purchase Invoice Register (matched invoices on hold, released and posted by hand). Proposal: read the PDFs -> match each line to the Sage X3 PO line and receipt -> show matched / needs a look with the PDF -> later, post into Sage X3 (SDI Mig first; We are SDI only with Finance's sign-off). Read-only until then. Waiting on Farhana's full functional ask (asked 7 Dec; 12 questions below, 8 Dec 14:19). Training set: `\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices` (always the UNC path - James 9 Dec; read in place, never copied to git).
+**SDI Purchase Stock Invoice Match Sage X3 (8 Dec 14:51, SCRUM-384 / INT-X3-07): PROVISIONAL SCREEN BUILT, tested on made-up invoices; NOT on the server yet. Go / no-go Friday 11 Dec - testing ASAP (James).** Claude reads each invoice PDF (James 14:25: "details outside are ok.. we already have sagex3 outside"); matched to Sage X3 POs (Sage X3 numbers, or Access numbers via the legacy-number register) and receipts; read-only. To deploy: PC pull and robocopy; main-2026 (on James's OK) + laptop deploy + restart. (14:19: requirement on record.) Replaces Capture (reads supplier invoice PDFs, matches lines to PO receipts) + Access's Purchase Invoice Register (matched invoices on hold, released and posted by hand). Proposal: read the PDFs -> match each line to the Sage X3 PO line and receipt -> show matched / needs a look with the PDF -> later, post into Sage X3 (SDI Mig first; We are SDI only with Finance's sign-off). Read-only until then. Waiting on Farhana's full functional ask (asked 7 Dec; 12 questions below, 8 Dec 14:19). Training set: `\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices` (always the UNC path - James 9 Dec; read in place, never copied to git). **9 Dec 10:52: work status (To do / Query / Done + note, who and when) and a background reader (switched OFF until James says) built; the architecture page and guide say what does the analysis (Claude, not OCR or rules).**
 
 **DAVE8 follow-ups (8 Dec 10:57): estimate materials pattern-matched or CREATED (reverses Marc's 30 Nov rule - tell Marc); the explorer reads a part loaded since 05:30 live from Sage X3. To do: PC pull and robocopy; reply to Dave (chat).**
 
@@ -9815,3 +9815,45 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     SOs, 262 POs, 634 WOs on the Access side; 843 + 2,066 open items as loaded. On the server it is unzipped to
     `C:\ProgramData\SDI\legacy_numbers\run_2026-12-02` and built with Python310 (it has openpyxl: the installer's
     Python).
+- **10:52 – SDI Purchase Stock Invoice Match: work status, a background reader (off), and what does the analysis (James: "build both,
+  keep the reader off until I say"; "Can't be a lot of memory to do that"; "is it pattern matching / reg ex? Do we use OCR?";
+  "There must be something doing the analysis of the documents to read them and scan them and pattern match for the correct data").**
+  - **What does the analysis: Claude.** Not OCR software, regular expressions or templates that we run. The portal hands the PDF to
+    Claude (`claude-opus-5-5`, run by Anthropic, through the API) as a document, with instructions and a fixed list of fields; Claude
+    looks at each page as an image and fills the list. It recognises the text (a scan should work too - to be confirmed on real
+    scans), understands the layout and works out which number is the invoice number, the PO, the VAT number - by understanding the
+    document, not by fixed rules, so nothing is set up per supplier. **Our code then does the matching: exact comparisons, no AI**
+    (the PO, part codes, price within tolerance, quantity against received, supplier, totals, duplicates); the same invoice and the same
+    Sage X3 data always give the same result. The only regular expressions are small tidy-ups (dropping spaces and punctuation from PO
+    and VAT numbers, splitting names into words, a carriage / delivery / freight word list). Claude can misread: the PDF is shown
+    beside what was read, and accuracy is to be measured on real invoices.
+  - **Work status (new, POST `mark`; no route change, no restart):** To do / Query / Done and a note on each invoice, set one at a
+    time (the Work status box on the invoice) or on every ticked invoice (Mark ticked as ...). Kept in `marks.json` in the work folder,
+    shared, with who and when (a name asked once on each PC, `sdiName`, as on Live Orders), every change logged in `marks_log.jsonl`.
+    The list has Work tiles to filter, the search covers notes, the Excel download carries the status, note, who and when. It never
+    changes the match or Sage X3.
+  - **The background reader (new, OFF):** `x3_invoice_match.py auto` (a command, so no thread in the portal and nothing resident). Reads
+    the newest unread PDFs saved in the last 14 days (`PINV_AUTO_DAYS`), 10 a run (`PINV_AUTO_MAX_RUN`), 150 a day
+    (`PINV_AUTO_MAX_DAY`), one at a time; skips anything already read (from the folder index, without opening the PDF); a PDF Claude
+    failed on is tried twice, then left; stops if the key is refused or three reads in a row fail; one run at a time (a lock, stale
+    after 30 minutes); `_auto_off` in the work folder pauses it; `--dry-run` counts what it would read and calls Claude for nothing;
+    the key is taken from the portal's `.env` (read by the program, never shown). It only reads and keeps - the match is worked out when
+    the screen looks, so it never loads Sage X3 data. The Ready panel has an **Auto-read** tile (not switched on / on and when it last
+    ran / paused / stopped / capped). **Nothing runs until a scheduled task is created, and James says when.**
+  - **Memory, measured on test data (Linux, here):** the reader about **91 MB** while it runs (8.8 MB Python, +6.5 MB the module, +68.6 MB
+    the Anthropic package and client, +7 MB for a 1.5 MB PDF encoded) and nothing between runs; the analysis itself happens at
+    Anthropic. In the portal the match index keeps about **25 MB** per environment for a real 20,130-product file (the 8 Dec pull) with
+    8,000 PO lines and 2,000 suppliers (46 MB peak while it is built), only while that environment's screen is in use. To check on the
+    server: the portal's memory before and after opening the screen.
+  - **Cost known, not guessed:** each reading records its tokens; `usage.json` keeps a running total; the Claude tile shows the tokens
+    per invoice and the cost so far at list price (Opus 5.5: $4 in / $20 out per million tokens), once real readings exist.
+  - **Tests (made-up invoices, fake reader, no Claude calls):** 30 checks pass - no key stops the run; the key from a `.env` file; dry
+    run (the 40-day-old PDF left out, no status written); a one-read cap; next run skips the read one; nothing new is idle; the work
+    status refused without a name or with an unknown status; bulk marking ignoring an unread id; a note surviving a status change;
+    reset removing the entry; the log (5 lines); the CSV columns; `_auto_off`; the daily cap; three failures stop the run; two tries
+    then left alone; a refused key stops at the first; the info carrying the reader's state and the usage; no `.busy` claim left behind.
+    In a browser: marking from the invoice and in bulk, the Work tiles, the status surviving a reload, the CSV, no console errors.
+  - **Guide** (`SDI_Purchase_Stock_Invoice_Match_how_to`, HTML + PDF, 10 sections, screenshots retaken with the real UNC path): new
+    "What does the analysis?" box, "Working through the list", "Reading automatically - switched off for now", the Auto-read check,
+    the IT notes. **Architecture page:** reading (Claude), matching (our code), work status, the reader (with a second diagram), memory
+    and the files kept. Deploy: PC pull + robocopy, **no restart** (the module reloads when its file changes; the page is read afresh).

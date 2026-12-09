@@ -4,7 +4,7 @@ Register. Screenshots built in, taken on a test copy with a made-up supplier and
 
 James, 9 Dec: "We also need the user guide button and architecture button as usual."
 
-    python make_purchase_invoice_match_guide.py <folder with p1_ready_pick.png, p2_results.png, p3_detail.png> <out.html>
+    python make_purchase_invoice_match_guide.py <folder with p1_ready_pick.png, p2_results.png, p3_detail.png, p4_work.png, p5_ready_auto.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -30,8 +30,9 @@ environment shown - the two never mix.</li>
 {fig(D, "p1_ready_pick.png", "The Ready? panel and the PL Invoices folder (a test copy with a made-up supplier).", "The screen's Ready panel and folder list")}
 </section>
 
-<section class="card"><h2><span class="n">2</span>Ready? - four checks</h2><ul>
-<li><b>Claude reads the PDFs</b> - ✓ when the portal's Claude key is set up. If it's ✗, tell James.</li>
+<section class="card"><h2><span class="n">2</span>Ready? - five checks</h2><ul>
+<li><b>Claude reads the PDFs</b> - ✓ when the portal's Claude key is set up. If it's ✗, tell James. Once invoices have been read it also says how many, the tokens each took and what they have cost so far.</li>
+<li><b>Auto-read</b> - whether the background reader (section 7) is <b>on</b>, <b>paused</b>, <b>stopped</b> or has hit the day's <b>cap</b>, and when it last ran. It starts as <b>not switched on</b>.</li>
 <li><b>PL Invoices folder</b> - ✓ when the portal can open <b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b> itself.
 <b>~ the copy on the server</b> means it can't (the server isn't allowed into Finance's folder yet) and it's showing a copy
 of the folder kept on the server instead - see <i>For IT and set-up</i> at the end. ✗ means neither: upload PDFs instead.</li>
@@ -44,11 +45,20 @@ register is on the server, an invoice quoting an Access PO number shows <b>No PO
 <li><b>From the folder:</b> click into the year / month folders, tick the PDFs (or <b>Tick the newest 10 not read</b>), then
 <b>Read ticked</b>.</li>
 <li><b>Or upload:</b> drop PDFs onto the upload box, or <b>choose files</b> - they're read straight away.</li>
-<li>Claude reads each PDF - supplier, VAT number, invoice number and date, PO numbers, delivery notes, currency, net, VAT,
-gross and every line - whatever the supplier's layout, scans too. That takes about 10-60 seconds an invoice; two are read
-at a time, and the bar shows how far it's got.</li>
+<li><b>Claude</b> reads each PDF - supplier, VAT number, invoice number and date, PO numbers, delivery notes, currency, net,
+VAT, gross and every line - whatever the supplier's layout. That takes about 10-60 seconds an invoice; two are read at a
+time, and the bar shows how far it's got.</li>
 <li>Each PDF is read <b>once</b> and the reading is kept on the server. The <b>match</b> to Sage X3 is worked out again every
-time you look, so it follows Sage X3 as goods are received.</li></ol></section>
+time you look, so it follows Sage X3 as goods are received.</li></ol>
+<div class="where"><b>What does the analysis?</b> <b>Claude</b>, an AI model run by Anthropic - not OCR software, and not rules or
+templates that we run. It looks at each page of the PDF as an image and does the three things a person does: recognises the
+text on the page (a scan should work too - to be confirmed on real scans), understands the layout (the header, the table of
+lines, the totals) and works out which number is the invoice number, which is the PO and which is the VAT number. It reads by
+understanding the document, so <b>nothing is set up per supplier</b>, and it is told to copy exactly and leave a field blank
+rather than guess. The PDF is sent to Anthropic's service for this step. <b>Claude can misread</b> - that's why the PDF sits
+beside what was read.<br><b>The matching that follows is ordinary program code, not AI:</b> exact comparisons of the PO, part
+codes, prices, quantities received, supplier and totals - so the same invoice and the same Sage X3 data always give the same
+answer, with every reason listed.</div></section>
 
 <section class="card"><h2><span class="n">4</span>The results</h2>
 {fig(D, "p2_results.png", "Each invoice with its result. Click a tile to show only those; the search box finds a supplier, invoice, PO or reason.", "The results table with status tiles")}
@@ -70,7 +80,37 @@ look</b>, every check, and each line beside the Sage X3 PO line it was matched t
 {fig(D, "p3_detail.png", "One invoice: the PDF shows on the left in Edge or Chrome; the reasons, checks and lines on the right.", "One invoice's detail")}
 </section>
 
-<section class="card"><h2><span class="n">6</span>What it checks - and what it doesn't yet</h2><ul>
+<section class="card"><h2><span class="n">6</span>Working through the list</h2>
+{fig(D, "p4_work.png", "The Work tiles filter the list; the Work column shows each invoice's status and note.", "The results with work status")}
+<p style="margin:8px 0 6px">Each invoice has a <b>work status</b> so the list shows what's been done: <b>To do</b> (every invoice starts
+here), <b>Query</b> (waiting on the supplier or a buyer) and <b>Done</b>, with a note.</p><ul>
+<li><b>One invoice:</b> open it, click a status in the <b>Work status</b> box and type a note (<b>Save note</b> keeps it).</li>
+<li><b>Several:</b> tick them in the table (the top box ticks everything shown), then <b>Mark ticked as</b> To do / Query / Done.</li>
+<li><b>Who and when:</b> the first time, it asks for your name (once on each PC). Everyone who opens the screen sees the same
+statuses, with who set them and when; hover over a status to see it. Every change is also logged.</li>
+<li><b>Find them:</b> the <b>Work</b> tiles show only To do / Query / Done; the search box also searches the notes; the Excel
+download has the status, note, who and when.</li>
+<li>A status is only a marker for Finance: it doesn't change how an invoice matches, and nothing goes to Sage X3. It stays when
+Sage X3's data changes.</li></ul></section>
+
+<section class="card"><h2><span class="n">7</span>Reading automatically - switched off for now</h2>
+<p style="margin:0 0 6px">Today an invoice is read when someone ticks it and presses <b>Read ticked</b>, or uploads it. A
+<b>background reader</b> can do it for the invoices that arrive, so the list is ready when Finance opens it. <b>It is off, and
+stays off until James says.</b> When it's on:</p><ul>
+<li>Every 15 minutes the server looks at the PL Invoices folder (or its copy) and reads the <b>newest PDFs nobody has read</b>,
+from the <b>last 14 days</b>: up to <b>10 a run and 150 a day</b>, one at a time. Anything already read is skipped.</li>
+<li>It stops if Claude's key is refused or three reads in a row fail, and leaves a PDF Claude couldn't read after two tries
+(open it and press <b>↻ Read again</b>).</li>
+<li>It only <b>reads and keeps</b> the reading. The match to Sage X3 is still worked out when you open the screen.</li>
+<li>The <b>Auto-read</b> tile in the Ready panel says whether it's on, when it last ran and how many it has read today.</li>
+<li><b>Cost:</b> every reading is a paid call to Claude. The Claude tile shows the tokens and the cost so far, so the cost of a
+day's invoices is known after the first few.</li>
+<li><b>Memory:</b> it's a short-lived program (about 90 MB while it runs, nothing in between), and the heavy work happens at
+Anthropic, not on the server.</li>
+<li>Until IT gives the server read access to Finance's folder, it can only read what has been copied to the server.</li></ul>
+{fig(D, "p5_ready_auto.png", "The Ready panel once the reader is on (a test copy): it says when it last ran and how many it has read today. Before then, the tile says &ldquo;not switched on&rdquo;.", "The Ready panel with Auto-read on")}</section>
+
+<section class="card"><h2><span class="n">8</span>What it checks - and what it doesn't yet</h2><ul>
 <li><b>The PO:</b> Sage X3's own number (POH-...), or the Access number through the register - only where that PO is in
 this environment with the same supplier.</li>
 <li><b>Each line</b> with a value: matched to a PO line by part code, unit price and description; the price must equal the
@@ -83,15 +123,16 @@ net + VAT = gross, VAT at the rate. <b>Duplicates:</b> the same supplier and inv
 <li><b>Not yet:</b> whether a line has already been invoiced; credit notes are listed for a look, not matched; invoices
 with no PO (services, utilities) aren't matched; nothing is posted to Sage X3.</li></ul></section>
 
-<section class="card"><h2><span class="n">7</span>Testing it</h2><ol>
+<section class="card"><h2><span class="n">9</span>Testing it</h2><ol>
 <li>Read 10-20 recent invoices from a mix of suppliers (big and small, UK and overseas, a scan or two).</li>
 <li>For each, open it and compare what was read with the PDF: supplier, invoice number, date, PO, totals and the lines.
 Note anything read wrongly.</li>
 <li>For those that found their PO: is the result what you'd expect? If it says Check, is the reason right?</li>
 <li>For No PO: is the PO really not in Sage X3 (We are SDI) - or is it an Access PO waiting for the register?</li>
+<li>Mark each one you've looked at <b>Done</b> or <b>Query</b>, with a note, as you go (section 6).</li>
 <li>Send James the file name, what's wrong and a screenshot - or add it to the Tracker.</li></ol></section>
 
-<section class="card"><h2><span class="n">8</span>Questions for Finance (the rules it needs)</h2><ol>
+<section class="card"><h2><span class="n">10</span>Questions for Finance (the rules it needs)</h2><ol>
 <li>Volumes: invoices a month; how many come through Capture and how many through the Accounts inbox; how many match
 first time.</li>
 <li>Capture: which suppliers use it, and does it carry on after go-live?</li>
@@ -118,8 +159,15 @@ not Finance's folder ("Access is denied"). The fix is <b>read-only</b> access fo
 <li><b>The register:</b> <code>legacy_numbers.py build</code> pairs each Access PO with the Sage X3 PO the load made; the
 screen reads <code>C:\\ProgramData\\SDI\\legacy_numbers\\legacy_numbers.csv</code> (or <code>legacy_numbers_uat.csv</code> /
 <code>_mig.csv</code> for one environment).</li>
+<li><b>The background reader (off):</b> <code>x3_invoice_match.py auto</code>, run by a scheduled task every 15 minutes. It does nothing until
+the task is created - James says when. It takes the key from the portal's <code>.env</code>, as the service does. Check first, calling Claude for nothing:
+<code>--dry-run</code> says what it would read. <b>Pause</b> it any time with an empty file called <code>_auto_off</code> in
+<b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices</b>; delete the file to carry on. Its status, day count and log are in
+the same folder (<code>auto_status.json</code>, <code>auto_state.json</code>, <code>auto.log</code>); the tokens used so far in <code>usage.json</code>; the work
+status in <code>marks.json</code> and <code>marks_log.jsonl</code>.</li>
 <li><b>Settings</b> (portal .env, all optional): <code>PINV_FOLDER</code>, <code>PINV_MODEL</code>,
-<code>PINV_PRICE_TOL</code>, <code>PINV_WORK</code>. The 🏗 Architecture button shows how it's built.</li></ul></section>
+<code>PINV_PRICE_TOL</code>, <code>PINV_WORK</code>; for the reader <code>PINV_AUTO_DAYS</code> (14), <code>PINV_AUTO_MAX_RUN</code> (10),
+<code>PINV_AUTO_MAX_DAY</code> (150). The 🏗 Architecture button shows how it's built.</li></ul></section>
 """
 
 OUT.write_text(page("SDI Purchase Stock Invoice Match Sage X3 - how to", "SDI Purchase Stock Invoice Match Sage X3",

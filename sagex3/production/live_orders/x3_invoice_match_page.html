@@ -58,6 +58,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
 .chk{display:flex;gap:8px;padding:3px 0}.chk i{font-style:normal;width:18px;flex:none}
 .prog{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0}.prog div{height:100%;background:var(--y);width:0}
 .help li{margin:3px 0}
+.p-w-query{background:var(--ab);color:var(--a)}.p-w-done{background:var(--gb);color:var(--g)}
+.wbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px;background:var(--soft)}
+.wtiles{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.wtiles .tile{min-width:96px;padding:5px 12px}.wtiles .tile b{font-size:17px}
 .si.amber b{color:var(--a)}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
 #side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
@@ -98,8 +101,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
 
   <section class="card" id="results"><h2>2 · Matched against Sage X3 · <span id="envl"></span></h2>
     <div class="tiles" id="tiles"></div>
-    <div class="tools"><input id="q" placeholder="Search supplier, invoice, PO, reason…" style="min-width:280px" aria-label="Search"><button id="csv">⬇ Excel (CSV)</button><span class="muted" id="rcnt"></span></div>
-    <div class="tbl"><table><thead><tr><th>Status</th><th>Invoice</th><th>Date</th><th>Supplier (as printed)</th><th>Sage X3 supplier</th><th>PO on invoice</th><th>Sage X3 PO</th><th class="n">Net</th><th class="n">VAT</th><th class="n">Gross</th><th>Cur</th><th>Why</th><th>PDF</th></tr></thead><tbody id="rows"><tr><td colspan="13" class="muted">Nothing read yet.</td></tr></tbody></table></div>
+    <div class="wtiles" id="wtiles"></div>
+    <div class="tools"><input id="q" placeholder="Search supplier, invoice, PO, reason, note…" style="min-width:280px" aria-label="Search"><button id="csv">⬇ Excel (CSV)</button>
+      <span id="bulk"><span class="muted">Mark ticked as:</span> <button data-mk="">To do</button> <button data-mk="query">Query</button> <button data-mk="done">Done</button> <span class="muted" id="nsel"></span></span><span class="muted" id="rcnt"></span></div>
+    <div class="tbl"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selall" title="Tick every invoice shown" aria-label="Tick every invoice shown"></th><th>Status</th><th>Invoice</th><th>Date</th><th>Supplier (as printed)</th><th>Sage X3 supplier</th><th>PO on invoice</th><th>Sage X3 PO</th><th class="n">Net</th><th class="n">VAT</th><th class="n">Gross</th><th>Cur</th><th>Why</th><th>Work</th><th>PDF</th></tr></thead><tbody id="rows"><tr><td colspan="15" class="muted">Nothing read yet.</td></tr></tbody></table></div>
   </section>
 
   <section class="card hide" id="detail"><h2 id="dtitle">Invoice</h2>
@@ -124,7 +129,8 @@ const get=p=>fetch(U(p),{headers:HD(),cache:'no-store'}).then(ans);
 const post=(p,body,type)=>fetch(U(p),{method:'POST',headers:HD({'Content-Type':type||'application/json'}),body}).then(ans);
 const money=v=>{const n=parseFloat(String(v??'').replace(/,/g,''));return isNaN(n)?esc(v):n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const ukd=d=>/^\d{4}-\d\d-\d\d/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):esc(d||'');
-let GEN=0,ROWS=[],FILTER='',FPATH='',FILES=[],CUR='',BUSY=false;
+let GEN=0,ROWS=[],FILTER='',FPATH='',FILES=[],CUR='',BUSY=false,WF='*',SEL=new Set(),SHOWN=[];
+const WS={'':'To do',query:'Query',done:'Done'},wk=r=>(r.work&&r.work.state)||'todo',wst=k=>k==='todo'?'':k;
 
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));$('#envb').textContent=ENVS[ENV];$('#envb').className='envb'+(ENV==='uat'?' uat':'');$('#envl').textContent=ENVS[ENV]}
 function load(){showEnv();const gen=++GEN;$('#msgs').innerHTML='';
@@ -133,7 +139,13 @@ function load(){showEnv();const gen=++GEN;$('#msgs').innerHTML='';
 function status(i){
   const d=i.days||{},it=(ok,t,x)=>`<div class="si"><b class="${ok?'ok':'bad'}">${ok?'✓':'✗'} ${t}</b><span class="muted">${x}</span></div>`;
   $('#asat').textContent=d.po_lines?`Sage X3 PO lines of ${ukd(d.po_lines)} · ${i.pos.toLocaleString('en-GB')} POs · ${i.read} invoice(s) read`:'No Sage X3 PO lines yet for this environment';
-  $('#status').innerHTML=it(i.claude,'Claude reads the PDFs',i.claude?esc(i.model):'Not switched on: '+esc(i.claude_why||'no ANTHROPIC_API_KEY in the portal\'s .env')+' - tell James.')
+  const u=i.usage||{},tok=n=>n.toLocaleString('en-GB');
+  const use=u.reads?` · ${tok(u.reads)} read so far${u.avg_in?`, about ${tok(u.avg_in)} tokens in and ${tok(u.avg_out)} out each, ${u.avg_seconds}s`:''}${u.cost!=null&&u.avg_in?` · about $${u.cost.toFixed(2)} so far ($${u.per_invoice.toFixed(3)} each; list price $${u.prices[0]} / $${u.prices[1]} per million tokens)`:''}`:'';
+  const a=i.auto||{},when=a.age_min==null?'':a.age_min<90?`${a.age_min} min ago`:`${Math.round(a.age_min/60)} h ago`,good=!a.paused&&a.age_min!=null&&a.age_min<=45&&['ok','idle'].includes(a.state);
+  const auto=(!a.state||a.state==='not set up')?(a.paused?`<div class="si amber"><b>~ Auto-read: paused</b><span class="muted">The _auto_off file is in the work folder.</span></div>`
+      :`<div class="si"><b class="muted">— Auto-read: not switched on</b><span class="muted">Invoices are read when someone presses Read ticked, or uploads them.</span></div>`)
+    :`<div class="si ${good?'':'amber'}"><b class="${good?'ok':'wa'}">${good?'✓ Auto-read: on':a.paused?'~ Auto-read: paused':a.state==='stopped'?'~ Auto-read: stopped':a.state==='capped'?'~ Auto-read: daily cap reached':'~ Auto-read: last ran '+when}</b><span class="muted">Last run ${when}: ${a.read||0} read${a.errors?`, ${a.errors} couldn't be read`:''}; today ${a.today||0} of ${a.max_day}. Newest PDFs of the last ${a.days} days first, from ${esc(a.source||'')}. ${esc(a.why||'')}</span></div>`;
+  $('#status').innerHTML=it(i.claude,'Claude reads the PDFs',i.claude?esc(i.model)+esc(use):'Not switched on: '+esc(i.claude_why||'no ANTHROPIC_API_KEY in the portal\'s .env')+' - tell James.')+auto
    +(i.folder_ok?it(true,'PL Invoices folder',esc(i.folder)):i.copy_pdfs?`<div class="si amber"><b>~ PL Invoices: the copy on the server</b><span class="muted">${i.copy_pdfs.toLocaleString('en-GB')} PDFs, newest ${esc(i.copy_newest)}. The server can't open ${esc(i.folder)} itself (${esc(i.folder_why||'no access')}) - IT can give it read access.</span></div>`
       :it(false,'PL Invoices folder',`The server can't open ${esc(i.folder)} (${esc(i.folder_why||'no access')}) and there's no copy on it yet. Upload PDFs below, or copy the folder to the server (see the user guide), or ask IT to give the server read access.`))
    +it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers${d.suppliers?'':' - suppliers not pulled yet'}`:'Not pulled yet - Regenerate on Live Orders.')
@@ -176,18 +188,39 @@ function run(jobs){if(BUSY||!jobs.length)return;BUSY=true;let done=0,i=0,bad=0;c
 function put(r){if(r.env&&r.env!==ENV)return;const k=ROWS.findIndex(x=>x.id===r.id);if(k>=0)ROWS[k]=r;else ROWS.unshift(r);rows()}
 
 // ---------------------------------------------------------------- results
-function list(){const gen=GEN,env=ENV;get('list').then(L=>{if(gen!==GEN||L.env!==env)return;ROWS=L.rows;rows()}).catch(e=>{$('#rows').innerHTML=`<tr><td colspan="13" class="bad">${esc(e.message)}</td></tr>`})}
+function list(){const gen=GEN,env=ENV;get('list').then(L=>{if(gen!==GEN||L.env!==env)return;ROWS=L.rows;rows()}).catch(e=>{$('#rows').innerHTML=`<tr><td colspan="15" class="bad">${esc(e.message)}</td></tr>`})}
 function rows(){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
   $('#tiles').innerHTML=`<div class="tile ${FILTER?'':'on'}" data-f=""><b>${ROWS.length}</b>All read</div>`+Object.keys(ST).map(s=>`<div class="tile ${FILTER===s?'on':''}" data-f="${s}"><b>${c[s]||0}</b><span class="pill p-${s}">${ST[s]}</span></div>`).join('');
-  const q=$('#q').value.trim().toLowerCase(),v=ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
-  $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
+  const wc={todo:0,query:0,done:0};ROWS.forEach(r=>wc[wk(r)]++);
+  $('#wtiles').innerHTML=`<span class="muted">Work:</span><div class="tile ${WF==='*'?'on':''}" data-w="*"><b>${ROWS.length}</b>Any</div>`+['todo','query','done'].map(k=>`<div class="tile ${WF===k?'on':''}" data-w="${k}"><b>${wc[k]}</b><span class="pill ${k==='todo'?'p-not_read':'p-w-'+k}">${WS[wst(k)]}</span></div>`).join('');
+  const q=$('#q').value.trim().toLowerCase(),v=ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(WF==='*'||wk(r)===WF)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+  SHOWN=v;[...SEL].forEach(id=>{if(!ROWS.some(r=>r.id===id))SEL.delete(id)});
+  $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked`:'';$$('#bulk button').forEach(b=>b.disabled=!SEL.size);
+  $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><input type="checkbox" data-sel="${r.id}" ${SEL.has(r.id)?'checked':''} aria-label="Tick this invoice"></td><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
     <td>${esc(r.invoice_number)}</td><td>${ukd(r.invoice_date)}</td><td>${esc(r.supplier_name)}</td><td>${esc(r.x3_supplier)}</td><td>${esc((r.po_numbers||[]).join(', '))}</td><td>${esc((r.pos||[]).join(', '))}</td>
     <td class="n">${money(r.net)}</td><td class="n">${money(r.vat)}</td><td class="n">${money(r.gross)}</td><td>${esc(r.currency)}</td>
-    <td>${r.reasons.length?esc(r.reasons[0])+(r.reasons.length>1?` <span class="muted">+${r.reasons.length-1} more</span>`:''):'<span class="ok">✓ all checks passed</span>'}</td><td class="muted">${esc(r.rel||r.name)}</td></tr>`).join('')
-    ||`<tr><td colspan="13" class="muted">${ROWS.length?'Nothing matches.':'Nothing read yet - pick invoices above.'}</td></tr>`;
+    <td>${r.reasons.length?esc(r.reasons[0])+(r.reasons.length>1?` <span class="muted">+${r.reasons.length-1} more</span>`:''):'<span class="ok">✓ all checks passed</span>'}</td>
+    <td>${r.work&&r.work.state?`<span class="pill p-w-${r.work.state}" title="${esc(r.work.by)} ${esc(String(r.work.at).replace('T',' '))}">${WS[r.work.state]}</span>`:'<span class="muted">To do</span>'}${r.work&&r.work.note?`<div class="muted" style="max-width:240px;white-space:normal">${esc(r.work.note)}</div>`:''}</td><td class="muted">${esc(r.rel||r.name)}</td></tr>`).join('')
+    ||`<tr><td colspan="15" class="muted">${ROWS.length?'Nothing matches.':'Nothing read yet - pick invoices above.'}</td></tr>`;
   $('#rcnt').textContent=`${v.length} of ${ROWS.length}`}
 $('#tiles').onclick=e=>{const t=e.target.closest('[data-f]');if(t){FILTER=t.dataset.f;rows()}};$('#q').oninput=rows;
-$('#rows').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(tr)detail(tr.dataset.id)};
+$('#wtiles').onclick=e=>{const t=e.target.closest('[data-w]');if(t){WF=t.dataset.w;rows()}};
+$('#rows').onclick=e=>{const c=e.target.closest('[data-sel]');if(c){c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);rows();return}const tr=e.target.closest('tr[data-id]');if(tr)detail(tr.dataset.id)};
+$('#selall').onchange=e=>{SHOWN.forEach(r=>e.target.checked?SEL.add(r.id):SEL.delete(r.id));rows()};
+// ---------------------------------------------------------------- the work status: what Finance has done with each invoice (kept on the server, shared, with who and when)
+function who(){let n='';try{n=localStorage.getItem('sdiName')||''}catch(e){}
+  if(!n){n=(prompt('Your name, so others can see who dealt with each invoice (asked once on this PC):')||'').trim().slice(0,60);if(n)try{localStorage.setItem('sdiName',n)}catch(e){}}return n}
+function mark(ids,state,note){const by=who();if(!by)return Promise.resolve();const b={ids,state,by};if(note!==undefined)b.note=note;
+  return post('mark',JSON.stringify(b)).then(j=>{ROWS.forEach(r=>{if(j.work&&j.work[r.id])r.work=j.work[r.id]});rows();workbox();return j})
+    .catch(e=>{$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`)})}
+$('#bulk').onclick=e=>{const b=e.target.closest('[data-mk]');if(!b||!SEL.size)return;const ids=[...SEL],st=b.dataset.mk;
+  if(ids.length>1&&!confirm(`Mark ${ids.length} invoices as "${WS[st]}"?`))return;mark(ids,st).then(()=>{SEL.clear();rows()})};
+function workbox(){const r=ROWS.find(x=>x.id===CUR),b=$('#wbox');if(!r||!b)return;const w=r.work||{state:'',note:'',by:'',at:''};
+  b.innerHTML=`<div class="wbox"><b>Work status</b>${['','query','done'].map(s=>`<button data-st="${s}" class="${(w.state||'')===s?'y':''}">${WS[s]}</button>`).join('')}
+    <input id="wnote" placeholder="Note: what you did, who you asked…" value="${esc(w.note)}" maxlength="500" style="min-width:240px;flex:1" aria-label="Note"><button id="wsave">Save note</button>
+    <span class="muted">${w.by?`${esc(w.by)} · ${esc(String(w.at).replace('T',' '))}`:'nobody has marked this yet'}</span></div>`}
+$('#dright').onclick=e=>{const b=e.target.closest('[data-st]');if(b&&CUR){mark([CUR],b.dataset.st,$('#wnote')?$('#wnote').value:undefined);return}
+  if(e.target.id==='wsave'&&CUR){const r=ROWS.find(x=>x.id===CUR);mark([CUR],(r&&r.work&&r.work.state)||'',$('#wnote').value)}};
 $('#csv').onclick=()=>fetch(U('csv'),{headers:HD()}).then(r=>{if(!r.ok)throw new Error('error '+r.status);const n=(r.headers.get('Content-Disposition')||'').match(/filename="([^"]+)"/);return r.blob().then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n?n[1]:'invoice_match.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)})}).catch(e=>alert(e.message));
 
 // ---------------------------------------------------------------- one invoice: the PDF beside what was read and every check
@@ -204,7 +237,7 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
   const kv=[['Supplier (printed)',d.supplier_name],['VAT number',d.supplier_vat_number],['Sage X3 supplier',m.supplier?`${m.supplier.code} ${m.supplier.name} (from ${m.supplier.how})`:''],['Document',(d.document_type||'').replace('_',' ')],
     ['Invoice number',d.invoice_number],['Invoice date',ukd(d.invoice_date)],['Due date',ukd(d.due_date)],['PO on invoice',(d.po_numbers||[]).join(', ')],['Sage X3 PO',(m.pos||[]).join(', ')],
     ['Delivery notes',(d.delivery_note_numbers||[]).join(', ')],['Currency',d.currency],['Net',money(d.net_total)],['VAT',money(d.vat_total)+(d.vat_rate?` (${esc(d.vat_rate)}%)`:'')],['Gross',money(d.gross_total)]];
-  let h=D.error?`<div class="msg err">${esc(D.error)}</div>`:'';
+  let h='<div id="wbox"></div>'+(D.error?`<div class="msg err">${esc(D.error)}</div>`:'');
   h+=`<div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${String(v??'').startsWith('<')?v:esc(v)}</div>`).join('')}</div>`;
   if(m.notes&&m.notes.length)h+=`<div class="msg info" style="margin-top:10px">${m.notes.map(esc).join('<br>')}</div>`;
   if((m.reasons||[]).length)h+=`<div class="msg ${m.status==='check'?'warn':'err'}" style="margin-top:10px"><b>Why it needs a look:</b><br>${m.reasons.map(esc).join('<br>')}</div>`;
@@ -218,7 +251,7 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
      <td>${(L.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('')}</td></tr>`}).join('')
    +`</tbody></table></div>`;
   if(d.notes)h+=`<p class="muted"><b>Read note:</b> ${esc(d.notes)}</p>`;
-  $('#dright').innerHTML=h}
+  $('#dright').innerHTML=h;workbox()}
 $('#dclose').onclick=()=>{CUR='';$('#detail').classList.add('hide');rows()};
 $('#again').onclick=()=>{if(!CUR)return;const id=CUR;$('#again').disabled=true;$('#dright').innerHTML='<p class="muted">Claude is reading it again…</p>';
   post('read?force=1',JSON.stringify({id})).catch(()=>{const f=ROWS.find(x=>x.id===id);return f&&f.rel?post('read?force=1',JSON.stringify({rel:f.rel})):Promise.reject(new Error('Upload it again to read it again.'))})

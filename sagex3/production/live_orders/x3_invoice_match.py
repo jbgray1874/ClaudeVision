@@ -54,8 +54,18 @@ REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_num
 ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
 GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide")   # what the portal's route may ask for (no restart)
 GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
-POSTS = ("upload", "read")
+POSTS = ("upload", "read", "mark")
 _lock = threading.Lock()
+# 9 Dec (James: "build both, keep the reader off until I say"): the background reader is a command (`auto`) that a
+# scheduled task runs every 15 minutes - a short-lived process that reads PDFs and nothing else, so nothing stays in the
+# portal's memory. It does nothing until that task is created, and `_auto_off` in the work folder stops it at once.
+AUTO_DAYS = int(os.environ.get("PINV_AUTO_DAYS") or 14)         # only invoices saved in the last N days
+AUTO_MAX_RUN = int(os.environ.get("PINV_AUTO_MAX_RUN") or 10)   # at most this many Claude reads in one run
+AUTO_MAX_DAY = int(os.environ.get("PINV_AUTO_MAX_DAY") or 150)  # and this many in a day
+AUTO_TRIES = 2                                                  # a PDF Claude couldn't read is tried this often, then left
+ENV_FILE = Path(os.environ.get("PINV_ENV_FILE") or r"C:\ClaudeVision\sdi-intelligence-backend\.env")
+PRICES = {"claude-opus-5-5": (4.0, 20.0)}                       # list price per million tokens, in / out (for the cost line)
+STATES = {"": "To do", "query": "Query", "done": "Done"}        # Farhana's work status on each invoice
 
 
 def work_dir():
@@ -298,20 +308,50 @@ def _load_read(sha):
         return None
 
 
-def post_read(body=b"", env="uat", force="", **_):
-    """Read one invoice (once - kept by its SHA-1; force=1 reads it again) and match it to Sage X3 for env."""
+def _jload(f, default):
     try:
-        src = json.loads(body or b"{}")
-    except ValueError:
-        raise ReadError("Say which PDF to read.")
-    pdf, name, source, rel = _pdf_of(src)
+        return json.loads(Path(f).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _jsave(f, obj):
+    f = Path(f)
+    tmp = f.with_suffix(f.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def _tally(rec):
+    """A running total of what reading has cost (tokens, seconds) - so the screen can say, without opening every reading."""
+    c = rec.get("claude") or {}
+    with _lock:
+        u = _jload(work_dir() / "usage.json", dict(reads=0, errors=0, input_tokens=0, output_tokens=0, seconds=0.0))
+        if rec.get("error"):
+            u["errors"] += 1
+        else:
+            u["reads"] += 1
+            u["input_tokens"] += int(c.get("input_tokens") or 0)
+            u["output_tokens"] += int(c.get("output_tokens") or 0)
+            u["seconds"] = round(u["seconds"] + float(c.get("seconds") or 0), 1)
+        _jsave(work_dir() / "usage.json", u)
+
+
+def _read_rec(pdf, name, source, rel, force=False):
+    """Read one invoice with Claude - once (kept by its SHA-1); force reads it again. Returns (record, read_now).
+    No Sage X3 data is touched here: the match is worked out when the screen looks (and by the page, not the reader)."""
     sha = hashlib.sha1(pdf).hexdigest()
     rec = _load_read(sha)
-    if rec is None or str(force) == "1" or rec.get("error"):
+    if rec is None or force or rec.get("error"):
         rec = dict(id=sha, name=name, source=source, rel=rel, size=len(pdf),
                    read_at=dt.datetime.now().isoformat(timespec="seconds"))
         if source == "upload":
             rec["stored"] = f"uploads/{sha}.pdf"
+        busy = work_dir() / "reads" / f"{sha}.busy"          # tells the background reader this one is being read now
+        try:
+            busy.write_text(str(os.getpid()), encoding="utf-8")
+        except OSError:
+            pass
         try:
             if len(pdf) > MAX_MB * 1024 * 1024:
                 raise ReadError(f"Over {MAX_MB} MB - not read.")
@@ -319,13 +359,75 @@ def post_read(body=b"", env="uat", force="", **_):
             rec["error"] = ""
         except ReadError as e:
             rec["data"], rec["error"] = None, str(e)
-        f = work_dir() / "reads" / f"{sha}.json"
-        tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, f)
-    else:
-        rec.setdefault("rel", rel)
-    return _row(rec, match(rec, _x3(_env(env)), _dups()), env)
+        finally:
+            try:
+                busy.unlink()
+            except OSError:
+                pass
+        _jsave(work_dir() / "reads" / f"{sha}.json", rec)
+        _tally(rec)
+        return rec, True
+    rec.setdefault("rel", rel)
+    return rec, False
+
+
+def post_read(body=b"", env="uat", force="", **_):
+    """Read one invoice (once - kept by its SHA-1; force=1 reads it again) and match it to Sage X3 for env."""
+    try:
+        src = json.loads(body or b"{}")
+    except ValueError:
+        raise ReadError("Say which PDF to read.")
+    pdf, name, source, rel = _pdf_of(src)
+    rec, _now = _read_rec(pdf, name, source, rel, str(force) == "1")
+    return _row(rec, match(rec, _x3(_env(env)), _dups()), env, _marks())
+
+
+# ---------------------------------------------------------------- 2b. the work status: what Finance has done with each invoice
+def _marks():
+    return _jload(work_dir() / "marks.json", {})
+
+
+def _work(marks, sha):
+    w = (marks or {}).get(sha) or {}
+    return dict(state=w.get("state", ""), note=w.get("note", ""), by=w.get("by", ""), at=w.get("at", ""))
+
+
+def post_mark(body=b"", **_):
+    """Set the work status (To do / Query / Done) and a note on one invoice or several - kept on the server, shared by
+    everyone who opens the screen, with who and when; every change also goes on a log. Doesn't touch Sage X3."""
+    try:
+        d = json.loads(body or b"{}")
+    except ValueError:
+        raise ReadError("Say which invoice(s) and the work status.")
+    ids = [re.sub(r"[^0-9a-f]", "", str(i)) for i in (d.get("ids") or ([d["id"]] if d.get("id") else []))][:200]
+    state = str(d.get("state") or "")
+    if state not in STATES:
+        raise ReadError("The work status must be To do, Query or Done.")
+    by = " ".join(str(d.get("by") or "").split())[:60]
+    if not by:
+        raise ReadError("Say who you are - your name is asked once on each PC.")
+    note = None if d.get("note") is None else str(d["note"]).strip()[:500]
+    at = dt.datetime.now().isoformat(timespec="seconds")
+    out = {}
+    with _lock:
+        m = _marks()
+        log = []
+        for i in ids:
+            if not i or not (work_dir() / "reads" / f"{i}.json").exists():
+                continue
+            keep = (m.get(i) or {}).get("note", "") if note is None else note
+            if state == "" and not keep:
+                m.pop(i, None)
+                out[i] = dict(state="", note="", by=by, at=at)
+            else:
+                m[i] = out[i] = dict(state=state, note=keep, by=by, at=at)
+            log.append(json.dumps(dict(at=at, by=by, id=i, state=state, note=keep), ensure_ascii=False))
+        if not out:
+            raise ReadError("Those invoices haven't been read yet.")
+        _jsave(work_dir() / "marks.json", m)
+        with open(work_dir() / "marks_log.jsonl", "a", encoding="utf-8") as fh:
+            fh.write("\n".join(log) + "\n")
+    return dict(ok=True, marked=len(out), work=out)
 
 
 # ---------------------------------------------------------------- 3. Sage X3 (one environment) and the register
@@ -655,7 +757,7 @@ def _dupkey(d):
 
 
 # ---------------------------------------------------------------- 5. what the screen shows
-def _row(rec, m, env):
+def _row(rec, m, env, marks=None):
     d = rec.get("data") or {}
     return dict(id=rec.get("id"), name=rec.get("name"), source=rec.get("source"), rel=rec.get("rel", ""),
                 read_at=rec.get("read_at"), env=env, status=m["status"], reasons=m["reasons"],
@@ -663,20 +765,22 @@ def _row(rec, m, env):
                 invoice_number=d.get("invoice_number", ""), invoice_date=d.get("invoice_date", ""),
                 po_numbers=d.get("po_numbers") or [], pos=m["pos"], currency=d.get("currency", ""),
                 net=d.get("net_total", ""), vat=d.get("vat_total", ""), gross=d.get("gross_total", ""),
-                kind=d.get("document_type", ""), lines=len(d.get("lines") or []))
+                kind=d.get("document_type", ""), lines=len(d.get("lines") or []),
+                work=_work(marks, rec.get("id")))
 
 
 def get_list(env="uat", **_):
     X = _x3(_env(env))
-    dups, rows = _dups(), []
+    dups, rows, marks = _dups(), [], _marks()
     for f in sorted((work_dir() / "reads").glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True):
         try:
             rec = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        rows.append(_row(rec, match(rec, X, dups), env))
+        rows.append(_row(rec, match(rec, X, dups), env, marks))
     n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "check", "no_po", "not_read")}
-    return dict(env=env, label=ENVS[env], rows=rows, counts=n, days=X["days"], register=X["register"])
+    w = {k: sum(1 for r in rows if r["work"]["state"] == k) for k in STATES}
+    return dict(env=env, label=ENVS[env], rows=rows, counts=n, work=w, days=X["days"], register=X["register"])
 
 
 def get_detail(id="", env="uat", **_):
@@ -685,7 +789,7 @@ def get_detail(id="", env="uat", **_):
     if not rec:
         raise ReadError("Not read yet.")
     m = match(rec, _x3(_env(env)), _dups())
-    return dict(env=env, row=_row(rec, m, env), data=rec.get("data"), match=m, claude=rec.get("claude"),
+    return dict(env=env, row=_row(rec, m, env, _marks()), data=rec.get("data"), match=m, claude=rec.get("claude"),
                 error=rec.get("error", ""))
 
 
@@ -711,11 +815,12 @@ def get_csv(env="uat", **_):
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["Status", "Supplier (invoice)", "Sage X3 supplier", "Invoice", "Date", "PO numbers (invoice)",
-                "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "File", "Read"])
+                "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "Work status", "Note", "By", "When", "File", "Read"])
     for r in rows:
         w.writerow([r["status"], r["supplier_name"], r["x3_supplier"], r["invoice_number"], r["invoice_date"],
                     " ".join(r["po_numbers"]), " ".join(r["pos"]), r["currency"], r["net"], r["vat"], r["gross"],
-                    " | ".join(r["reasons"]), r["rel"] or r["name"], r["read_at"]])
+                    " | ".join(r["reasons"]), STATES.get(r["work"]["state"], ""), r["work"]["note"], r["work"]["by"],
+                    str(r["work"]["at"]).replace("T", " "), r["rel"] or r["name"], r["read_at"]])
     return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
 
 
@@ -746,7 +851,7 @@ def get_info(env="uat", **_):
                 claude_why="" if pkg else "the anthropic package isn't installed",
                 days=X["days"], po_lines=sum(len(v) for v in X["po"].values()), pos=len(X["po"]),
                 suppliers=len(X["sup"]), register=X["register"], legacy_pos=len(X["legacy"]),
-                price_tol=PRICE_TOL, read=len(_read_ids()))
+                price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info())
 
 
 def get_guide(**_):
@@ -755,6 +860,200 @@ def get_guide(**_):
         return dict(html=GUIDE.read_text(encoding="utf-8"))
     except OSError:
         raise ReadError("The user guide isn't on the server yet - pull and robocopy.")
+
+
+# ---------------------------------------------------------------- 6. the background reader (off until its scheduled task exists)
+# `python x3_invoice_match.py auto` reads the newest PDFs nobody has read yet and stops. Run by a scheduled task every
+# 15 minutes, so between runs nothing of it is in memory (the portal's included). It reads only: the match to Sage X3
+# is worked out when someone opens the screen, so a run never loads Sage X3's data. Limits: AUTO_MAX_RUN per run,
+# AUTO_MAX_DAY per day, only PDFs saved in the last AUTO_DAYS days, a PDF Claude couldn't read is tried AUTO_TRIES times.
+def _auto_files():
+    w = work_dir()
+    return dict(off=w / "_auto_off", status=w / "auto_status.json", state=w / "auto_state.json",
+                lock=w / "_auto.lock", log=w / "auto.log")
+
+
+def _key_from_env_file():
+    """A scheduled task has no portal .env loaded: take ANTHROPIC_API_KEY from it, as the service does (never shown)."""
+    if os.getenv("ANTHROPIC_API_KEY", "").strip():
+        return True
+    try:
+        for ln in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():
+            k, _, v = ln.strip().partition("=")
+            if k.strip() == "ANTHROPIC_API_KEY" and v.strip():
+                os.environ["ANTHROPIC_API_KEY"] = v.strip().strip("'\"")
+                return True
+    except OSError:
+        pass
+    return False
+
+
+def _auto_candidates(days):
+    """The PDFs saved in the last `days` days in the PL Invoices folder (or its copy), newest first."""
+    kind, root, _shown = _base()
+    cutoff = time.time() - days * 86400
+    out, stack = [], [(root, "")]
+    if not root.is_dir():
+        return kind, out
+    while stack:
+        d, rel = stack.pop()
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    try:
+                        r = f"{rel}/{e.name}" if rel else e.name
+                        if e.is_dir():
+                            stack.append((Path(e.path), r))
+                        elif e.name.lower().endswith(".pdf"):
+                            st = e.stat()
+                            if st.st_mtime >= cutoff:
+                                out.append((st.st_mtime, r, st.st_size))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    out.sort(reverse=True)
+    return kind, out
+
+
+def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
+    """One run of the background reader. Returns what it did (also kept in auto_status.json for the screen)."""
+    F = _auto_files()
+    days, max_run, max_day = days or AUTO_DAYS, max_run or AUTO_MAX_RUN, max_day or AUTO_MAX_DAY
+    now = dt.datetime.now()
+    st = dict(last_run=now.isoformat(timespec="seconds"), state="", why="", read=0, would_read=0, already=0, gave_up=0,
+              errors=0, found=0, source="", days=days, max_run=max_run, max_day=max_day, today=0, dry_run=bool(dry))
+
+    def finish(state, why="", save=True):
+        st.update(state=state, why=why)
+        if save and not dry:
+            _jsave(F["status"], st)
+            try:                                  # the log: a line when something happened, else at most one an hour
+                if st["read"] or st["errors"] or state not in ("idle", "ok") or not F["log"].exists() or \
+                        time.time() - F["log"].stat().st_mtime > 3600:
+                    with open(F["log"], "a", encoding="utf-8") as fh:
+                        fh.write(f"{st['last_run']}  {state}  read {st['read']}  errors {st['errors']}  already {st['already']}"
+                                 f"  today {st['today']}/{max_day}  {st['source']}  {why}\n")
+                    if F["log"].stat().st_size > 1_000_000:
+                        F["log"].write_text("".join(F["log"].read_text(encoding="utf-8").splitlines(True)[-300:]), encoding="utf-8")
+            except OSError:
+                pass
+        say(f"{'DRY RUN - ' if dry else ''}{state}{': ' + why if why else ''}  (found {st['found']} in {st['source'] or '-'}, "
+            f"already read {st['already']}, read now {st['read']}, would read {st['would_read']}, errors {st['errors']}, "
+            f"gave up on {st['gave_up']}; today {st['today']} of {max_day})")
+        return st
+
+    if F["off"].exists():
+        return finish("paused", "the _auto_off file is in the work folder - delete it to carry on")
+    try:
+        if F["lock"].exists() and time.time() - F["lock"].stat().st_mtime < 1800 and not dry:
+            return finish("busy", "the previous run is still going", save=False)
+        if not dry:
+            F["lock"].write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
+    try:
+        if not _key_from_env_file():
+            return finish("stopped", f"no ANTHROPIC_API_KEY in the environment or {ENV_FILE}")
+        try:
+            import anthropic  # noqa: F401
+        except ImportError:
+            return finish("stopped", "the anthropic package isn't installed for this Python")
+        stt = _jload(F["state"], {})
+        today = now.strftime("%Y-%m-%d")
+        if stt.get("day") != today:
+            stt = dict(day=today, count=0, tries=stt.get("tries", {}))
+        st["today"] = stt["count"]
+        room = min(max_run, max_day - stt["count"])
+        if room <= 0 and not dry:
+            return finish("capped", f"{stt['count']} read today: the daily cap of {max_day} is reached")
+        kind, cands = _auto_candidates(days)
+        st.update(source="the share" if kind == "share" else "the copy on the server", found=len(cands))
+        if not cands:
+            return finish("idle", f"no PDFs saved in the last {days} days")
+        idx, reads_dir, bad = _index(), work_dir() / "reads", 0
+        for mtime, rel, size in cands:
+            if not dry and st["read"] + st["errors"] >= room:
+                break
+            hit = idx.get(f"{kind}:{rel}")
+            sha = hit["sha"] if hit and hit["size"] == size and abs(hit["mtime"] - mtime) < 2 else ""
+            if sha:                       # known from the index: no need to open the PDF to know if it was read
+                rec = _load_read(sha)
+                if rec and not rec.get("error"):
+                    st["already"] += 1
+                    continue
+                if rec and rec.get("error") and stt["tries"].get(sha, 0) >= AUTO_TRIES:
+                    st["gave_up"] += 1
+                    continue
+            try:
+                pdf, name, source, rel = _pdf_of(dict(rel=rel, base=kind))
+            except ReadError:
+                continue
+            sha = hashlib.sha1(pdf).hexdigest()
+            rec = _load_read(sha)
+            if not pdf.startswith(b"%PDF") or (rec and not rec.get("error")):
+                st["already"] += bool(rec and not rec.get("error"))
+                continue
+            if rec and rec.get("error") and stt["tries"].get(sha, 0) >= AUTO_TRIES:
+                st["gave_up"] += 1
+                continue
+            busy = reads_dir / f"{sha}.busy"
+            if busy.exists() and time.time() - busy.stat().st_mtime < 600:
+                continue                  # someone is reading it on the screen right now
+            if dry:
+                st["would_read"] += 1
+                continue
+            rec, _n = _read_rec(pdf, name, source, rel)
+            if rec.get("error"):
+                st["errors"] += 1
+                bad += 1
+                stt["tries"][sha] = stt["tries"].get(sha, 0) + 1
+                if "key was refused" in rec["error"] or "isn't switched on" in rec["error"] or bad >= 3:
+                    _jsave(F["state"], stt)
+                    return finish("stopped", f"{rec['error']}" + ("" if bad < 3 else " (three in a row)"))
+            else:
+                bad = 0
+                st["read"] += 1
+                stt["count"] += 1
+                st["today"] = stt["count"]
+            _jsave(F["state"], stt)
+        return finish("ok" if st["read"] or st["would_read"] else "idle",
+                      "" if st["read"] else "nothing new to read")
+    finally:
+        if not dry:
+            try:
+                F["lock"].unlink()
+            except OSError:
+                pass
+
+
+def _auto_info():
+    F = _auto_files()
+    st = _jload(F["status"], None)
+    off = F["off"].exists()
+    if not st:
+        return dict(state="not set up", paused=off)
+    try:
+        age = round((dt.datetime.now() - dt.datetime.fromisoformat(st["last_run"])).total_seconds() / 60)
+    except (KeyError, ValueError):
+        age = None
+    return dict(paused=off, age_min=age, **{k: st.get(k) for k in ("state", "why", "last_run", "read", "errors", "already",
+                                                                  "found", "source", "today", "max_day", "max_run", "days")})
+
+
+def _usage_info():
+    u = _jload(work_dir() / "usage.json", {})
+    n = int(u.get("reads", 0))
+    out = dict(reads=n, errors=int(u.get("errors", 0)), input_tokens=int(u.get("input_tokens", 0)),
+               output_tokens=int(u.get("output_tokens", 0)), avg_in=0, avg_out=0, avg_seconds=0, model=MODEL)
+    if n:
+        out.update(avg_in=round(out["input_tokens"] / n), avg_out=round(out["output_tokens"] / n),
+                   avg_seconds=round(float(u.get("seconds", 0)) / n, 1))
+        pr = PRICES.get(MODEL)
+        if pr:
+            cost = out["input_tokens"] * pr[0] / 1e6 + out["output_tokens"] * pr[1] / 1e6
+            out.update(cost=round(cost, 2), per_invoice=round(cost / n, 3), prices=list(pr))
+    return out
 
 
 # ---------------------------------------------------------------- command line (testing on the server)
@@ -768,7 +1067,18 @@ def main(argv=None):
     r.add_argument("--force", action="store_true")
     m = sub.add_parser("match")
     m.add_argument("--env", default="uat")
+    t = sub.add_parser("auto", help="the background reader: read the newest PDFs nobody has read (scheduled task)")
+    t.add_argument("--work", help="the work folder (PurchaseInvoices) - a scheduled task needs it spelled out")
+    t.add_argument("--days", type=int, help=f"only PDFs saved in the last N days (default {AUTO_DAYS})")
+    t.add_argument("--max-run", type=int, help=f"at most N Claude reads in this run (default {AUTO_MAX_RUN})")
+    t.add_argument("--max-day", type=int, help=f"at most N in a day (default {AUTO_MAX_DAY})")
+    t.add_argument("--dry-run", action="store_true", help="say what it would read; call Claude for nothing")
     a = ap.parse_args(argv)
+    if a.cmd == "auto":
+        if a.work:
+            os.environ["PINV_WORK"] = a.work
+        auto_run(a.days, a.max_run, a.max_day, a.dry_run)
+        return
     if a.cmd == "read":
         up = post_upload(Path(a.pdf).read_bytes(), Path(a.pdf).name)
         out = post_read(json.dumps({"id": up["id"]}).encode(), env=a.env, force="1" if a.force else "")
