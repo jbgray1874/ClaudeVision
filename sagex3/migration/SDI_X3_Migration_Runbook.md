@@ -10090,3 +10090,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Tests: 71 ALL PASS** (16 new for step 6, with a stand-in for Sage X3). Walked through on the screen with the stand-in.
   - **Before the first real create in SDI Mig:** the X3 user behind `x3_load.json` needs the right to create purchase
     invoices; the invoice type chosen (Farhana / Sage X3's list); a delivery booked in SDI Mig so an invoice can match.
+- **14:16 – Step 6 uses Estimate's write connection, as is (James: "can use the one we use here to save down
+  estimating").** No new user and no question to Acuity: `post_create` already sends through `x3_load.json`, the
+  connection Estimate saves into Sage X3 with. Whether its Sage X3 user may create purchase invoices shows on the first real
+  create in SDI Mig - a refusal is shown with Sage X3's reason, nothing is created, and it is logged. Question 15 for
+  Farhana dropped; question 4 reworded (choose the invoice type from the screen's drop-down of Sage X3's own types).

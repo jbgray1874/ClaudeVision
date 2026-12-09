@@ -356,8 +356,9 @@ The PO lines also bring their own key, net price, invoiced quantity and matching
 field by <code>x3_load.py create-fields</code> on both environments), with Estimate &rarr; Sage X3's write connection
 (<code>x3_load.json</code>) and its guard: the training site and the SDI Mig / We are SDI endpoints only, a create only (Sage X3 offers
 no update for purchase invoices), no retry. Allowed for SDI Mig; We are SDI only with <code>PINV_CREATE_UAT=1</code> in the portal's
-.env (James decides). The site sent is <code>PINV_SITE</code> (S01A). The X3 user behind the write connection needs the right to
-create purchase invoices. Kept: <code>created.json</code> (one per invoice) and <code>created_log.jsonl</code> (every attempt, what
+.env (James decides). The site sent is <code>PINV_SITE</code> (S01A). It uses the <b>same write connection as Estimate</b> (the one that saves estimates into Sage X3) - no new user or
+set-up. If that connection's Sage X3 user isn't allowed to create purchase invoices, Sage X3 refuses the first create: the
+screen shows Sage X3's reason, nothing is created, and the attempt is logged. Kept: <code>created.json</code> (one per invoice) and <code>created_log.jsonl</code> (every attempt, what
 was sent, Sage X3's answer). Sage X3's invoice types come from <code>purchase_invoice_types</code> (<code>x3PurchasingData.purchaseInvoiceType</code>).</li>
 <li><b>Uploads and readings</b> are kept in <b>C:\ProgramData\SDI\LiveOrders\PurchaseInvoices</b> on the server
 (<code>uploads</code>, <code>reads</code>) - never in git or email.</li>
