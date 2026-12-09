@@ -10,9 +10,10 @@ columns, ASAP as this will make it easier for us to review all of the data that 
 Columns are found by their heading (row 1); data from row 3 (row 2 holds Finance's notes); only blank cells are
 filled, nothing Finance typed is changed. Where each value comes from:
   * New Sage code ............ migration.XREF_SAGE_BPC / BPS (extract_accounts.sql XREFC / XREFS)
-  * VAT code Sage ............ the tax rule the account files load (vw_BPC / vw_BPS VACBPR), with Finance's
-                               corrections by account (BAL500 -> DOM, Claire 6 Dec)
-  * VAT code Access .......... finance_list_extras.sql: the SL_ / PL_ACCOUNTS column with VAT and CODE in its name
+  * VAT code Sage ............ the tax rule Sage X3 holds (--x3: the customers / suppliers pull, taxRule), else the
+                               one the account files load (vw_BPC / vw_BPS VACBPR) with Finance's corrections
+                               (BAL500 -> DOM, Claire 6 Dec)
+  * VAT code Access .......... finance_list_extras.sql: CU_TAX_CODE / SU_TAX_CODE (Settings tab "VAT Code")
   * statement email (cust.) .. the account's statement address in Access (SL_ADDRESSES.AD_STAT_ADDRESS = 1,
                                AD_E_MAIL), else the email the customer file loads
   * remittance email (supp.) . the email the supplier file loads (vw_BPS EMAIL), else a PL_ACCOUNTS MAIL column
@@ -80,12 +81,29 @@ def read_sources(a):
             if not value or kind not in src:
                 continue
             d = src[kind][code]
-            if "VAT" in colname and "CODE" in colname and "REG" not in colname:
+            # 9 Dec (the extras run): Access's VAT code is CU_TAX_CODE / SU_TAX_CODE ("VAT Code" on the Settings tab),
+            # the account's email CU_EMAIL / SU_EMAIL ("Email (Statements)"), its notes CU_NOTES / SU_NOTES
+            if "TAX_CODE" in colname or ("VAT" in colname and "CODE" in colname and "REG" not in colname):
                 d.setdefault("tax_access", value)
             elif "NOTE" in colname or "MEMO" in colname:
-                d.setdefault("notes", []).append(value)
+                d.setdefault("notes", []).insert(0, value)
             elif "MAIL" in colname:
                 d.setdefault("email_acc", value)
+    if a.x3:
+        # the tax rule Sage X3 actually holds (x3_api.py pull customers suppliers - taxRule { code }), by Sage code
+        import json
+        for kind, name in (("C", "customers.json"), ("S", "suppliers.json")):
+            f = sorted(Path(a.x3).glob(f"*/{name}")) or sorted(Path(a.x3).glob(name))
+            if not f:
+                continue
+            data = json.loads(f[-1].read_text(encoding="utf-8"))
+            data = data.get("rows", data) if isinstance(data, dict) else data
+            by_sage = {v.get("sage"): v for v in src[kind].values() if v.get("sage")}
+            for r in data:
+                tr = r.get("taxRule.code") or (r.get("taxRule") or {}).get("code") if isinstance(r, dict) else None
+                d = by_sage.get(str(r.get("_id", "")).strip())
+                if d is not None and tr:
+                    d["tax_x3"] = tr
     if a.bank:
         for line in Path(a.bank).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").split("\n"):
             f = line.split("\t")
@@ -116,9 +134,11 @@ def fill(path, kind, src, out, want):
         values = {
             "sage": d.get("sage", ""),
             "tax_access": d.get("tax_access", ""),
-            "tax_sage": d.get("tax_sage", ""),
-            "email": (d.get("email_stat") or d.get("email_file") or d.get("email_acc", "")) if kind == "C"
-                     else (d.get("email_file") or d.get("email_acc", "")),
+            "tax_sage": d.get("tax_x3") or d.get("tax_sage", ""),
+            # the account's own "Email (Statements)" first (Claire: statements / remittances go there), then the
+            # statement address's email, then the one the account file loads
+            "email": (d.get("email_acc") or d.get("email_stat") or d.get("email_file", "")) if kind == "C"
+                     else (d.get("email_acc") or d.get("email_file", "")),
             "notes": notes,
             "queries": ", ".join(dict.fromkeys(EMAIL.findall(notes))),
             "sort": d.get("sort", ""),
@@ -130,6 +150,29 @@ def fill(path, kind, src, out, want):
                 n[k] += 1
         ws.cell(r, c_flag, "yes" if d.get("sage") else "no - not migrated (nothing open, no recent activity)")
         n["in Sage X3" if d.get("sage") else "not migrated"] += 1
+    # 9 Dec (James: "We should put them in a nice s/sheet for her"): a Read me sheet first - what was filled, from where
+    rm = wb.create_sheet("Read me", 0)
+    lines = [["What was filled, and where it came from"], [],
+             ["Shaded green", "the values added from Access on " + __import__("datetime").date.today().strftime("%d %b %Y")
+              + " (data as at the 7 Dec extract). Nothing you had typed was changed."],
+             ["New Sage code", "the account's code in Sage X3 (the migration's Access-to-Sage code list)"],
+             ["VAT code Access", "Access, Settings tab, VAT Code (SV, FZ, SZ ...)"],
+             ["VAT code Sage", "the tax rule the account carries into Sage X3 (DOM, EU, ROWC / ROWS, XVRS)"],
+             ["Email", "Access, Address/Contact tab, Email (Statements)" + ("; else the statement address's email"
+                                                                          if kind == "C" else "")],
+             ["Notes", "Access, Notes tab" + (" (and notes on the account's addresses)" if kind == "C" else "")]]
+    if kind == "C":
+        lines.append(["queries email", "any email address written in the notes"])
+    else:
+        lines.append(["Bank details", "Access supplier bank details - CONFIDENTIAL, Finance only"])
+    lines += [["Sage X3 (last column)", "yes = migrated; no = nothing open and no activity in the last two years, "
+                                       "so not migrated (your two-year rule)"],
+              [], ["Counts"]] + [[k, v] for k, v in sorted(n.items())]
+    for line in lines:
+        rm.append(line)
+    rm["A1"].font = Font(bold=True, size=13)
+    rm.column_dimensions["A"].width, rm.column_dimensions["B"].width = 24, 100
+    wb.active = 1
     wb.save(out)
     return dict(n)
 
@@ -139,6 +182,7 @@ def main():
     ap.add_argument("--accounts", required=True)
     ap.add_argument("--extras")
     ap.add_argument("--bank")
+    ap.add_argument("--x3", help="an X3_exports folder with customers.json / suppliers.json (the tax rule Sage X3 holds)")
     ap.add_argument("--customers", required=True)
     ap.add_argument("--suppliers", required=True)
     ap.add_argument("--out", required=True)

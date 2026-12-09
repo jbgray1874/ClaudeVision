@@ -508,6 +508,9 @@ NODES = {
     "supplier_invoices":      ["x3Finance", "supplierInvoice"],
     # 9 Dec (step 6 - the portal creates the purchase invoice): the invoice types set up in this Sage X3, to choose from
     "purchase_invoice_types": ["x3PurchasingData", "purchaseInvoiceType"],
+    # 9 Dec (Claire, Finance: map Access's trial balance to the Sage X3 codes): the chart of accounts - node and fields
+    # as `find-fields account` listed them on the server (x3_fields_accounts.txt, 9 Dec). Read-only.
+    "gl_accounts":            ["x3FinanceData", "account"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "wo_operations", "stock", "so_lines", "po_lines", "products",
                "boms", "routes"}
@@ -568,10 +571,13 @@ LEAN = {
     "customer_stat_groups": "code denormalizedIndex value { code description }",
     "customers":            "_id companyName1 shortCompanyName country { code } currency { code } customerCategory { code } "
                             "europeanUnionVatNumber vatNumber economicOperatorRegistrationAndIdNumber isActive "
-                            "accountingCode { _id localizedDescription }",   # 2 Dec (fields x3MasterData.customer): _id is a
+                            "accountingCode { _id localizedDescription } taxRule { code }",   # 2 Dec (fields x3MasterData.customer): _id is a
                             # record key (one per customer), so the description says which code (STD / EU / ID)
     "suppliers":            "_id companyName1 shortCompanyName country { code } currency { code } isActive "
-                            "accountingCode { _id localizedDescription } europeanUnionVatNumber vatNumber siteIdentificationNumber",
+                            "accountingCode { _id localizedDescription } europeanUnionVatNumber vatNumber siteIdentificationNumber "
+                            "taxRule { code }",   # 9 Dec (fields x3MasterData.customer / supplier): the VAT code Sage applies (Claire)
+    "gl_accounts":          "code localizedDescription localizedShortDescription chartOfAccounts { code } classification "
+                            "isActive isControlAccount",
     "products_customs":     "code localizedDescription1 productWeight weightUnit { code } intrastatCommodity",
     "customer_addresses":     "customer { _id } code description zipCode city countryName country { code } isDefault",
     "customer_address_lines": "customer code denormalizedIndex addressLine",
