@@ -10429,11 +10429,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   Dave's DAVE8 reply finalised (Available to Use automatic; phantom labour on the parent's route; only H25 FIXING1112 /
   FIXING1122 left open - his routes were changed by hand, the Robomac question went at 17:02). Ethan's Run 7 reply
   updated with the two-year account rule, BAL500 and the 14 nominals Sage X3's chart has no account for (for Jim).
-- **19:34 – Third apply (new tool, key in data): Sage X3 now finds the product, then fails inside:** "The record was not
+- **19:29 – Third apply (new tool, key in data): Sage X3 now finds the product, then fails inside:** "The record was not
   updated ... An error occurred. Contact your administrator. Support ID: a6766ac1dc66c722-MAN" - nothing changed. Only
   Acuity can read the cause from the Support ID (in Ethan's Run 7 reply). `x3_product_text.py --fields text|ean` writes one
   field at a time, so two one-product runs show which field Sage X3 objects to. Tested against the stand-in.
-- **19:40 – Rule (James): no Sage X3 API questions to Acuity (Marc / Ethan) - "they can't or won't help".** The product
+- **19:32 – Rule (James): no Sage X3 API questions to Acuity (Marc / Ethan) - "they can't or won't help".** The product
   update's internal error (Support ID a6766ac1dc66c722-MAN) is ours to solve: taken out of Ethan's Run 7 reply. Next, on
   our side: two one-product runs (`--fields ean`, then `--fields text`) show which field Sage X3 objects to, then fix or
   change route from that.
