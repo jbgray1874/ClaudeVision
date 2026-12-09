@@ -75,7 +75,7 @@ td.ed textarea{width:100%;min-width:140px;min-height:52px;font:inherit;font-size
 th.ed{background:#5a4d00}
 /* 26 Nov (Dave): weekly sections on Live Orders; zoom out and use the whole screen */
 tr.wkh td{background:color-mix(in srgb,var(--y) 22%,var(--card));font-weight:800;cursor:pointer;border-top:2px solid var(--ink);white-space:normal}
-tr.wkh.od td{background:color-mix(in srgb,var(--r) 14%,var(--card))}tr.wkh td .muted{font-weight:600}tr.wkh .tw{display:inline-block;width:14px}
+tr.wkh.od td{background:color-mix(in srgb,var(--r) 14%,var(--card))}tr.resrow td{background:repeating-linear-gradient(135deg,rgba(124,92,191,.13) 0 8px,transparent 8px 16px);font-style:italic}.st.RESERVED{background:rgba(124,92,191,.18);color:#7c5cbf}tr.wkh td .muted{font-weight:600}tr.wkh .tw{display:inline-block;width:14px}
 .zoom{display:inline-flex;align-items:center;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}.zoom button{border:0;border-radius:0;background:transparent;color:#fff;font-weight:800;padding:6px 10px}
 .zoom span{color:#e9eae7;font-size:12px;min-width:38px;text-align:center}.zoom button:hover{background:rgba(255,255,255,.12)}
 #t1{max-height:var(--t1h,calc(100vh - 250px));min-height:300px}
@@ -162,10 +162,10 @@ p.note.cpwarn{color:var(--a)}
   <section class="view" id="v-lo"><div class="card">
     <h2>Live Orders</h2><p class="note">One line per works order, as Production's sheet. Click a row for why it's red / amber and its exploded BOM - stock, on order and the PO due date. <b>✎ Yellow columns:</b> click a cell to type - everyone sees it, with your name and the time (hover); Enter saves, Esc cancels, Shift+Enter for a new line. Shops: M Metal · J Joinery · A Acrylics.</p>
     <div class="bar">
-      <select id="fst"><option value="">All statuses</option><option>RED</option><option>AMBER</option><option>GREEN</option></select>
+      <select id="fst"><option value="">All statuses</option><option>RED</option><option>AMBER</option><option>GREEN</option><option value="RESERVED">Pencilled in</option></select>
       <select id="ffam"><option value="">All shops</option><option value="M">Metal</option><option value="J">Joinery</option><option value="A">Acrylics</option></select>
       <select id="fwk"><option value="">All weeks</option></select>
-      <select id="flv"><option value="">Top level and subs</option><option value="Top">Top level only</option></select>
+      <select id="flv"><option value="">Top level and subs</option><option value="Top" selected>Top level only</option></select>
       <input id="fq" placeholder="Search part, WO, SO, account, description" size="34">
       <button id="csv1">Export CSV</button><span class="muted" id="count"></span>
     </div>
@@ -321,14 +321,14 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtN=(v,d=0)=>Number(v||0).toLocaleString('en-GB',{maximumFractionDigits:d,minimumFractionDigits:d});
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const FAM={M:['Metal','--m'],J:['Joinery','--j'],A:['Acrylics','--ac'],'':['Other','--o']};
+const FAM={M:['Metal','--m'],J:['Joinery','--j'],A:['Acrylics','--ac'],O:['Outsource - made outside, not by the shop floor','--o'],'':['Other','--o']};
 const ST=[['RED','--r'],['AMBER','--a'],['GREEN','--g']];
 let D=null,MAT=[],hist=[],cur='';
 const today=new Date().toISOString().slice(0,10);
 function monday(d){const x=new Date(String(d).slice(0,10)+'T12:00:00');const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return x.toISOString().slice(0,10)}
 function dd(s){if(!s)return '';const [y,m,d]=String(s).slice(0,10).split('-');return d?`${d}/${m}/${y.slice(2)}`:s}
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(Math.max(x,1e-9))));const n=x/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p}
-function dots(F){return (F||[]).map(f=>`<span class="shop" title="${(FAM[f]||FAM[''])[0]}" style="color:${css((FAM[f]||FAM[''])[1])}">${esc(f||'?')}</span>`).join('')}
+function dots(F){return (F||[]).map(f=>`<span class="shop" title="${(FAM[f]||FAM[''])[0]}" style="color:${css((FAM[f]||FAM[''])[1])}">${f==='O'?'OS':esc(f||'?')}</span>`).join('')}
 function hrsOf(w){return Object.values(w.h||{}).reduce((a,b)=>a+b,0)}
 
 // ---------------------------------------------------------------- charts (plain SVG)
@@ -438,10 +438,21 @@ function filtered(){const st=$('#fst').value,fam=$('#ffam').value,wk=$('#fwk').v
   return D.wos.filter(w=>(!st||w.st===st)&&(!fam||w.F.includes(fam))&&(!lv||w.lv===lv)&&(!wk||(wk==='od'?w.due&&w.due<today:w.wk===wk))&&
     (!q||[w.p,w.wo,w.so,w.d,w.ac,w.pa,...NK.map(([k])=>nv(w,k).v)].some(v=>String(v||'').toLowerCase().includes(q))))}
 const LOH=['Due','WO','Level','SO','Account','Part','Description','Rev','Status','Qty','Made','Balance','Shops','Hours',...NK.map(x=>x[1])];
+// 9 Dec (Rachael: "see a line on the live orders ... in a different colour, with no works order associated. Just pulling
+// the description and date of the job that is reserved, no demand to order materials"): each pencilled-in job from the
+// Capacity tab shows in its week, hatched, with its job, customer, shop and hours - not a works order, so no materials
+function resRows(){if(!CAP||!CAP.store)return[];const st=$('#fst').value,fam=$('#ffam').value,wk=$('#fwk').value,q=$('#fq').value.trim().toLowerCase();
+  if(st&&st!=='RESERVED')return[];
+  return (CAP.store.reservations||[]).map(r=>({res:1,wo:'Pencilled in',ac:r.customer||'',d:r.job+(r.note?' - '+r.note:''),st:'RESERVED',
+      F:[r.shop],H:Object.values(r.hours||{}).reduce((a,h)=>a+(+h||0),0),due:r.week,wk:r.week,by:r.by||'',at:r.at||''}))
+    .filter(w=>(!fam||w.F.includes(fam))&&(!wk||(wk==='od'?w.due<today:w.wk===wk))&&(!q||[w.d,w.ac,'pencilled'].some(v=>String(v).toLowerCase().includes(q))))
+    .sort((a,b)=>a.wk<b.wk?-1:a.wk>b.wk?1:0)}
+function withRes(rows){const res=resRows(),out=[];rows.forEach(w=>{while(res.length&&res[0].wk<(w.wk||'9999'))out.push(res.shift());out.push(w)});return out.concat(res)}
 function table(){const rows=filtered();$('#count').textContent=`${fmtN(rows.length)} of ${fmtN(D.wos.length)}`;
   $('#t1').innerHTML=`<table><thead><tr><th>Due</th><th>WO</th><th>Level</th><th>SO</th><th>Account</th><th>Part</th><th>Description</th><th>Rev</th><th>Status</th><th class="n">Qty</th><th class="n">Made</th><th class="n">Balance</th><th title="M Metal · J Joinery · A Acrylics">Shops</th><th class="n">Hours</th>${NK.map(([k,l])=>`<th class="ed" title="Production's column - click a cell to type">✎ ${l}</th>`).join('')}</tr></thead><tbody>`+
-    weekly(rows.slice(0,1000)).map(w=>{if(w.band)return w.band;const od=w.due&&w.due<today;
-      return `<tr class="main" data-wo="${esc(w.wo)}" data-wk="${esc(w.wk||'none')}"${WKHIDE.has(w.wk||'none')?' style="display:none"':''}><td style="${od?'color:var(--r);font-weight:700':''}">${dd(w.due)}</td><td>${esc(w.wo)}</td><td>${w.lv==='Top'?'Top':'<span class="muted">Sub</span>'}</td><td>${esc(w.so)}</td><td>${esc(w.ac)}</td><td><b>${esc(w.p)}</b></td><td class="wrap">${esc(w.d)}</td><td>${esc(w.rev)}</td><td><span class="st ${esc(w.st)}">${esc(w.st)}</span></td><td class="n">${fmtN(w.q,0)}</td><td class="n">${fmtN(w.b,0)}</td><td class="n"><b>${fmtN(w.bal,0)}</b></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(([k])=>edCell(w,k)).join('')}</tr>`}).join('')+'</tbody></table>'+
+    weekly(withRes(rows.slice(0,1000))).map(w=>{if(w.band)return w.band;const od=w.due&&w.due<today;
+      if(w.res)return `<tr class="resrow" data-wk="${esc(w.wk)}"${WKHIDE.has(w.wk)?' style="display:none"':''} title="Pencilled in on the Capacity tab${w.by?' by '+esc(w.by):''} - no works order yet, so no materials are asked for"><td>w/c ${dd(w.due)}</td><td>Pencilled in</td><td></td><td></td><td>${esc(w.ac)}</td><td></td><td class="wrap">${esc(w.d)}</td><td></td><td><span class="st RESERVED">PENCILLED IN</span></td><td></td><td></td><td></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(()=>'<td></td>').join('')}</tr>`;
+      return `<tr class="main" data-wo="${esc(w.wo)}" data-wk="${esc(w.wk||'none')}"${WKHIDE.has(w.wk||'none')?' style="display:none"':''}><td style="${od?'color:var(--r);font-weight:700':''}">${dd(w.due)}</td><td>${esc(w.wo)}</td><td>${w.lv==='Top'?(w.ns?`Top <span class="muted" title="${w.ns} sub-assembly works order(s) on this sales order make parts for it - choose Top level and subs to see them">+${w.ns} sub</span>`:'Top'):`<span class="muted" title="A sub-assembly for ${esc(w.pa||'')}">Sub</span>`}</td><td>${esc(w.so)}</td><td>${esc(w.ac)}</td><td><b>${esc(w.p)}</b></td><td class="wrap">${esc(w.d)}</td><td>${esc(w.rev)}</td><td><span class="st ${esc(w.st)}">${esc(w.st)}</span></td><td class="n">${fmtN(w.q,0)}</td><td class="n">${fmtN(w.b,0)}</td><td class="n"><b>${fmtN(w.bal,0)}</b></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(([k])=>edCell(w,k)).join('')}</tr>`}).join('')+'</tbody></table>'+
     (rows.length>1000?`<p class="note" style="padding:8px">Showing the first 1,000 - filter to narrow it down.</p>`:'')}
 // Weekly sections (26 Nov, Dave: "split into weekly sections as per the current one"): a band above each week with
 // its works orders, balance, hours by shop and red count - for the lines shown (they follow the filters). Click to fold.
@@ -449,10 +460,10 @@ const WKHIDE=new Set();
 function weekly(rows){const out=[],wk0=monday(today),famOf={};(D.wcs||[]).forEach(c=>famOf[c[0]]=(c[2]||'').charAt(0));let cur=null;
   const groups=[];rows.forEach(w=>{const k=w.wk||'none';if(!cur||cur.k!==k){cur={k,ws:[]};groups.push(cur)}cur.ws.push(w)});
   groups.forEach(g=>{const hs={M:0,J:0,A:0,'':0};let tot=0;g.ws.forEach(w=>Object.entries(w.h||{}).forEach(([c,h])=>{hs[famOf[c]||'']=(hs[famOf[c]||'']||0)+h;tot+=h}));
-    const red=g.ws.filter(w=>w.st==='RED').length,od=g.k!=='none'&&g.k<wk0,hid=WKHIDE.has(g.k);
+    const red=g.ws.filter(w=>w.st==='RED').length,od=g.k!=='none'&&g.k<wk0,hid=WKHIDE.has(g.k),real=g.ws.filter(w=>!w.res),rs=g.ws.filter(w=>w.res);
     const lab=g.k==='none'?'No due date':`Week commencing ${dd(g.k)}${od?' - overdue':g.k===wk0?' - this week':''}`;
     const shops=['M','J','A'].filter(f=>hs[f]>0).map(f=>`${dots([f])}${fmtN(hs[f],1)}`).join(' ');
-    out.push({band:`<tr class="wkh${od?' od':''}" data-wkh="${esc(g.k)}"><td colspan="${LOH.length}"><span class="tw">${hid?'▸':'▾'}</span>${lab} <span class="muted">· ${g.ws.length} works order${g.ws.length==1?'':'s'} · balance ${fmtN(g.ws.reduce((a,w)=>a+(+w.bal||0),0))} · ${fmtN(tot,1)} hours</span> ${shops}${red?` <span class="st RED">${red} red</span>`:''}</td></tr>`});
+    out.push({band:`<tr class="wkh${od?' od':''}" data-wkh="${esc(g.k)}"><td colspan="${LOH.length}"><span class="tw">${hid?'▸':'▾'}</span>${lab} <span class="muted">· ${real.length} works order${real.length==1?'':'s'} · balance ${fmtN(real.reduce((a,w)=>a+(+w.bal||0),0))} · ${fmtN(tot,1)} hours${rs.length?` · ${rs.length} pencilled in (${fmtN(rs.reduce((a,w)=>a+w.H,0),1)} h)`:''}</span> ${shops}${red?` <span class="st RED">${red} red</span>`:''}</td></tr>`});
     g.ws.forEach(w=>out.push(w))});
   return out}
 function noteCells(){if(!D)return;const by=Object.fromEntries(D.wos.map(w=>[w.wo,w]));
@@ -576,8 +587,8 @@ function editSug(td){if(td.querySelector('textarea')||!canEdit())return;const i=
   ta.addEventListener('blur',()=>finish(true))}
 $('#t4').addEventListener('click',e=>{const ed=e.target.closest('td.ed');if(ed)editSug(ed)});
 function sugView(){const S=D.sug||[];
-  $('#t4').innerHTML=S.length?`<table><thead><tr><th>Part</th><th>Drawing</th><th title="the revision on the sales order line in Sage X3 (its product version)">Rev</th><th>Description</th><th>Sales order</th><th title="the date the sales order was created in Sage X3">SO loaded</th><th title="who entered the sales order in Sage X3 (their X3 user code)">Loaded by</th><th class="n">To make</th><th title="the order line's ship date in Sage X3; ≈ = X3 has no ship date, so the due date less 14 days">Live order date</th><th>SO due</th><th>BOM</th><th>Route</th><th>Shops</th><th>Account</th><th class="ed" title="Click a cell to type - for example, don't raise this one">✎ Comments</th></tr></thead><tbody>`+
-    S.map((s,i)=>{const bad=!(s[5]&&s[6]);return `<tr data-i="${i}" style="${bad?'background:var(--rb)':''}"><td><b>${esc(s[0])}</b></td><td>${esc(s[11]||'')}</td><td>${esc(s[16]||'')}</td><td class="wrap">${esc(s[1])}</td><td>${esc(s[2])}</td><td>${dd(s[12]||'')}</td><td>${esc(s[14]||'')}</td><td class="n">${fmtN(s[3],0)}</td><td style="${s[8]&&s[8]<today?'color:var(--r);font-weight:700':''}" title="${s[15]?'estimated: Sage X3 has no ship date on this line - the due date less 14 days':'the ship date on the sales order line in Sage X3'}">${s[15]&&s[8]?'≈ ':''}${dd(s[8])}</td><td>${dd(s[4])}</td><td>${s[5]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${s[6]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${dots(s[9])}</td><td>${esc(s[7])}</td>${sugCell(s)}</tr>`}).join('')+'</tbody></table>':'<p class="muted" style="padding:10px">No suggestions - every sales-order line for a made part is covered.</p>'}
+  $('#t4').innerHTML=S.length?`<table><thead><tr><th>Part</th><th>Drawing</th><th title="the revision on the sales order line in Sage X3 (its product version)">Rev</th><th>Description</th><th>Sales order</th><th title="the date the sales order was created in Sage X3">SO loaded</th><th title="who entered the sales order in Sage X3 (their X3 user code)">Loaded by</th><th class="n">To make</th><th class="n" title="9 Dec (Rachael): the quantity on the sales order line - amber where the suggestion is more than the order (an odd minimum order quantity)">SO qty</th><th title="the order line's ship date in Sage X3; ≈ = X3 has no ship date, so the due date less 14 days">Live order date</th><th>SO due</th><th>BOM</th><th>Route</th><th>Shops</th><th>Account</th><th class="ed" title="Click a cell to type - for example, don't raise this one">✎ Comments</th></tr></thead><tbody>`+
+    S.map((s,i)=>{const bad=!(s[5]&&s[6]);return `<tr data-i="${i}" style="${bad?'background:var(--rb)':''}"><td><b>${esc(s[0])}</b></td><td>${esc(s[11]||'')}</td><td>${esc(s[16]||'')}</td><td class="wrap">${esc(s[1])}</td><td>${esc(s[2])}</td><td>${dd(s[12]||'')}</td><td>${esc(s[14]||'')}</td><td class="n">${fmtN(s[3],0)}</td><td class="n" style="${s[10]!=null&&s[10]!==''&&+s[3]>+s[10]+1e-9?'background:var(--ab,#fff3cd);font-weight:700':''}" title="${s[10]!=null&&s[10]!==''&&+s[3]>+s[10]+1e-9?'more to make than the sales order asks for - check the minimum order quantity':'the quantity on the sales order line'}">${fmtN(s[10],0)}</td><td style="${s[8]&&s[8]<today?'color:var(--r);font-weight:700':''}" title="${s[15]?'estimated: Sage X3 has no ship date on this line - the due date less 14 days':'the ship date on the sales order line in Sage X3'}">${s[15]&&s[8]?'≈ ':''}${dd(s[8])}</td><td>${dd(s[4])}</td><td>${s[5]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${s[6]?'✓':'<b style="color:var(--r)">No</b>'}</td><td>${dots(s[9])}</td><td>${esc(s[7])}</td>${sugCell(s)}</tr>`}).join('')+'</tbody></table>':'<p class="muted" style="padding:10px">No suggestions - every sales-order line for a made part is covered.</p>'}
 
 function custView(){const by={};D.wos.forEach(w=>{const a=w.ac||'(no sales order)';const c=by[a]||(by[a]={a,n:0,r:0,am:0,g:0,od:0,h:0,next:''});c.n++;c.h+=w.H;
     if(w.st==='RED')c.r++;else if(w.st==='AMBER')c.am++;else c.g++;if(w.due&&w.due<today)c.od++;if(w.due&&w.due>=today&&(!c.next||w.due<c.next))c.next=w.due});
@@ -607,7 +618,7 @@ const capWeeks=()=>{const w0=monday(today);return [...Array(CWN)].map((_,i)=>add
 const usedCls=u=>u>1.0001?'RED':u>=.9?'AMBER':'GREEN';
 const pctTxt=u=>u===Infinity?'no capacity':fmtN(u*100)+'%';
 function loadCap(){if(!onPortal)return Promise.resolve();return fetch('/api/live-orders/capacity',{headers:HD()}).then(r=>r.ok?r.json():null)
-  .then(j=>{if(j){CAP=j;if(D)capView()}}).catch(()=>{})}
+  .then(j=>{if(j){CAP=j;if(D){capView();table()}}}).catch(()=>{})}
 function capPost(body){const by=myName();if(!by)return Promise.reject(new Error('your name is needed'));
   return fetch('/api/live-orders/capacity',{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({...body,by})})
     .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(j=>{CAP.store=j.store;capView();return j})}

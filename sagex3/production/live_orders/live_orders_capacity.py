@@ -41,8 +41,8 @@ SHOPS = {"M": "Metal", "J": "Joinery", "A": "Acrylics"}
 
 # id, shop, name, X3 work centres (via work_centres.csv: Access dept -> X3), standard hours a week (people + overtime,
 # less the prototype allowance), core hours (full strength, for reference), % loaded to, hours in the due week.
-# Work centres are a first mapping from the Access departments - Rachael to confirm (Tube bend / Drill, Assy, and the
-# ones in no process yet: guillotine MLAB003, rolling MLAB005, robot MMAC005).
+# Work centres are a first mapping from the Access departments. 8 Dec (Rachael): guillotine MLAB003 and rolling MLAB005
+# are ManM; the robot MMAC005 waits for Dave (the Robomac? then a work centre of its own, "Wire").
 DEFAULTS = [
     ("m-laser", "M", "Laser", ["MMAC002"], 65, 75, 100, False),
     ("m-punch", "M", "Punch", ["MMAC004"], 70, 75, 100, False),
@@ -50,7 +50,7 @@ DEFAULTS = [
     ("m-tube", "M", "Tube bend / Drill", ["MMAC007", "MLAB006"], 15, 37.5, 100, False),
     ("m-spot", "M", "Spot weld", ["MMAC006"], 112.5, 75, 100, False),
     ("m-weld", "M", "Weld", ["MLAB007"], 325.5, 338, 85, False),
-    ("m-manm", "M", "ManM & Dress", ["MLAB004", "MLAB002"], 148, 127.9, 85, False),
+    ("m-manm", "M", "ManM & Dress", ["MLAB004", "MLAB002", "MLAB003", "MLAB005"], 148, 127.9, 85, False),
     ("m-powder", "M", "Powder coat", ["MMAC003"], 75.5, 35, 100, True),
     ("m-assy", "M", "Assy", ["MLAB001"], 583, 583, 100, True),
     ("j-cnc", "J", "CNC", ["JMAC001"], 93.5, 111, 100, False),
@@ -83,6 +83,13 @@ def load(path):
             for k in ("processes", "adjust", "shopweek", "reservations"):
                 if isinstance(got.get(k), type(d[k])):
                     d[k] = got[k]
+            # 9 Dec (Rachael's answer): guillotine and rolling count in ManM - added to settings already saved, unless
+            # someone has put them in a process themselves
+            placed = {w for q in d["processes"] for w in q.get("wcs", [])}
+            manm = next((q for q in d["processes"] if q.get("id") == "m-manm"), None)
+            for wc in ("MLAB003", "MLAB005"):
+                if manm is not None and wc not in placed:
+                    manm.setdefault("wcs", []).append(wc)
     except (OSError, ValueError):
         pass
     return d

@@ -246,6 +246,12 @@ def read_work_centres():
 
 
 def family(wc):
+    # 9 Dec (Kerry, Outsource team: "a Work Centre Code set up for outsource projects ... that will then appear on Live
+    # Orders in the shops column as an outsource job, meaning that the shop floor will not duplicate manufacture"): a work
+    # centre whose code starts OS, or holds OUTS, is Outsource - shown as OS, and in no capacity process
+    wc = str(wc or "").upper()
+    if wc.startswith("OS") or "OUTS" in wc:
+        return "Outsource"
     return {"M": "Metal", "J": "Joinery", "A": "Acrylics"}.get(wc[:1], "")
 
 
@@ -325,6 +331,38 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
                         due=day(w["scheduled"]), start=day(w["first_date"]) or day(w["created"]),
                         type=w["order_type"], booked=num(w["booked_mat"]) + num(w["booked_lab"]) + num(w["booked_subcon"])))
     wos.sort(key=lambda w: (w["due"] or dt.date.max, w["wo"]))
+
+    # 9 Dec (Dave, DAVE8: "Live Orders is showing all the SUB parts ... it only needs to show the parent part ... or the
+    # list will be massive"). Sage X3's works orders carry no parent link that we read, so a works order that makes a part
+    # another open works order on the SAME sales order needs - in that works order's own components, else its product's
+    # BOM, then down through the BOM - is a sub-assembly of it: level Sub-assembly, with that parent. The nearest parent
+    # wins. "Top level only" then shows the parent alone; the sub-assemblies' hours and materials still count.
+    by_code = defaultdict(list)
+    for w in wos:
+        by_code[w["code"].upper()].append(w)
+
+    def _needs(w):
+        first = [str(c).strip().upper() for c, _ in (wo_mats.get(w["wo"]) or [])] or \
+                [str(c).strip().upper() for c, _ in boms.get(w["code"], [])]
+        deep, todo = set(), list(first)
+        while todo and len(deep) < 2000:
+            c = todo.pop()
+            if c not in deep:
+                deep.add(c)
+                todo += [str(x).strip().upper() for x, _ in boms.get(c, [])]
+        return set(first), deep
+
+    need = {w["wo"]: _needs(w) for w in wos if w["so_no"]}
+    for depth in (0, 1):                                     # direct components first, then further down the BOM
+        for p_ in wos:
+            if p_["wo"] not in need:
+                continue
+            for c in need[p_["wo"]][depth]:
+                for s_ in by_code.get(c, []):
+                    if s_ is not p_ and s_["so_no"] == p_["so_no"] and s_["level"] == "Top" and not s_.get("_sub_of"):
+                        s_["level"], s_["parent"], s_["_sub_of"] = "Sub-assembly", p_["wo"], p_["wo"]
+    for w in wos:                                            # a parent knows how many sub-assembly works orders it has
+        w["subs"] = sum(1 for s_ in wos if s_.get("_sub_of") == w["wo"])
 
     # sales-order lines, by order number + product
     so_lines, so_orders = defaultdict(list), defaultdict(list)
@@ -707,7 +745,7 @@ def write_html(path, meta, wos, wc_cols, wcnames, load, sug, compare, po_sug=Non
                           wo=w["wo"], lv=w["level"], so=w["so"], ac=w["account"], p=w["code"], d=w["des"], rev=w["rev"],
                           st=w["status"], mt=w["mat_text"], q=w["qty"], b=w["done"], bal=w["bal"], f=w["families"],
                           h={c: round(v, 2) for c, v in w["hours"].items() if v},
-                          pa=w["parent"], dr=drawing_of(w["code"]), cat=w.get("cat", ""),
+                          pa=w["parent"], dr=drawing_of(w["code"]), cat=w.get("cat", ""), ns=w.get("subs", 0),
                           n={k: v for k, v in (w.get("carry") or {}).items() if v},     # Production's notes
                           x=[[e_["level"], e_["comp"], e_["des"], round(e_["need"], 3), e_["stock"], e_["on_po"], e_["po_due"],
                               e_["on_wo"], e_["make"]] for e_ in w["explode"]]) for w in wos],

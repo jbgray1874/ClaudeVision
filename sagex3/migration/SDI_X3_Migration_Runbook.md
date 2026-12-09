@@ -10243,3 +10243,28 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   fields, names over 30 over descriptions 1 and 2, no STANDARD LINE - nothing more: no wider description clean-up, and
   the UPC numbers stay in the description, where they already print. The workbook is our working list for the go-live
   product rule (built once Acuity confirms the EAN field and the customer reference import).
+- **16:58 – Dave, Rachael and Kerry: Live Orders and Estimate.**
+  - **Dave (DAVE8, 15:28): sub-assembly works orders under the parent (SCRUM-379).** Rachael ran works orders for DAVE8
+    and its FGML sub-parts; Live Orders listed all 12 as Top. Sage X3's works orders carry no parent link we read, so
+    `build_live_orders.py` now marks a works order that makes a part another open works order on the SAME sales order
+    needs (that works order's own components, else its product's BOM, then down the BOM; direct components first) as
+    Sub-assembly of it. The page starts on **Top level only** (was Top + subs); a parent shows "Top +N sub". Sub hours
+    and materials still count. Tested on a made-up copy: two subs under their parent, the same sub-part on another sales
+    order stays Top. Takes effect at the next Regenerate.
+  - **Dave (8 Dec): 150 operations per route.** The estimate pre-check already stopped over 150; the stop now says how
+    many over, how many work centres the labour uses, and what to do. Estimate tests pass.
+  - **Rachael (9 Dec 08:26): SO qty on WO Suggestions (SCRUM-370)** - beside To make, amber where the suggestion is
+    more than the order (an odd minimum order quantity). The data already had it (the workbook's SO Qty).
+  - **Rachael (8 Dec 16:12), her answers:** guillotine MLAB003 and rolling MLAB005 -> ManM & Dress (DEFAULTS, and added
+    to saved settings by `live_orders_capacity.load` unless someone placed them already - tested); Joinery assembly
+    confirmed; works order due date kept; prototype hours she adjusts herself. Robot MMAC005: Dave to say if it's the
+    Robomac -> a new work centre / process "Wire" (Sage X3 set-up). **Pencilled-in jobs on the Live Orders list:**
+    hatched rows in their week ("PENCILLED IN": job, customer, shop, hours; no works order, no materials); the week band
+    counts them apart; Status filter "Pencilled in".
+  - **Kerry (Outsource, 8 Dec):** a work centre whose code starts OS (or holds OUTS) is Outsource: Shops shows **OS**,
+    and it's in no capacity process. Needs the work centre set up in Sage X3 (code starting OS) - Acuity / Marc.
+  - Browser-tested (made-up copy): parent "+2 sub", subs under "Top level and subs", the pencilled-in row and band, OS,
+    SO qty; no script errors from these changes. Capacity guide: section 5 (on Live Orders), 8 (new 9 Dec), her answers.
+  - **Deploy:** PC pull + robocopy; the page is copied into the portal by the installer, so copy
+    `live_orders_dashboard.html` to `C:\ClaudeVision\sdi-intelligence-backend\` (no restart); then Regenerate on
+    Live Orders (We are SDI) for the sub-assembly levels.

@@ -115,13 +115,18 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <ol><li><b>＋ Pencil in a job</b>, on Metal or Joinery.</li>
 <li>Type the job (e.g. the quote), the customer, the week the work will be done and a note.</li>
 <li>Type the hours for each process it needs (from the estimate, if you have it), then <b>Pencil it in</b>.</li>
-<li>When the order comes in and its works order is raised, <b>Remove</b> it - the works order then carries the real hours.</li></ol>
+<li>When the order comes in and its works order is raised, <b>Remove</b> it - the works order then carries the real hours.</li>
+<li><b>New (9 December):</b> each pencilled-in job also shows on the <b>Live Orders</b> list, in its week, hatched and marked
+<b>PENCILLED IN</b> - the job, customer, shop and hours, with no works order and no materials asked for - so everyone viewing
+Live Orders sees what's coming. The week's band counts it apart from the works orders. <b>Status → Pencilled in</b> lists
+just these.</li></ol>
 {fig("5_reserve.png", "Pencilling in a job: hours by process, for the week chosen.", "Pencil in a job")}
-{fig("7_pencilled.png", "Everything pencilled in for the shop, with who added it - Remove takes one off.", "Pencilled-in jobs")}</section>
+{fig("7_pencilled.png", "Everything pencilled in for the shop, with who added it - Remove takes one off.", "Pencilled-in jobs")}
+{fig("8_pencilled_on_lo.png", "The same job on the Live Orders list, in w/c 14/12: hatched, 32 hours of Metal, no works order (made-up test data).", "A pencilled-in job on Live Orders")}</section>
 
 <section class="card"><h2><span class="n">6</span>Settings</h2>
 <p><b>⚙ Settings</b> lists each process: its <b>Sage X3 work centres</b>, the <b>standard week</b> (the hours the people on it work, plus regular overtime, less the prototype allowance), the <b>core</b> hours (full strength, for reference), the % it's <b>loaded to</b>, and whether its hours count in the <b>week due</b>. Change one and <b>Save</b>; <b>Add</b> creates a new process. Work centres that aren't in any process are listed underneath with their hours, so nothing is missed.</p>
-{fig("6_settings.png", "Metal settings, as taken from your 19 October sheet. The guillotine (MLAB003) isn't in a process yet.", "Capacity settings")}</section>
+{fig("6_settings.png", "Metal settings, as taken from your 19 October sheet (picture from before 9 December: the guillotine MLAB003 and rolling MLAB005 now count in ManM & Dress).", "Capacity settings")}</section>
 
 <section class="card"><h2><span class="n">7</span>Prototype works orders now count (new, 6 December)</h2>
 <p>A prototype part (code starting PROT) has no route of its own in Sage X3: its materials and operations are on the works order itself. Until now Live Orders read only the part's route, so a prototype works order showed "No BOM in X3" and <b>no hours</b>, and its work never reached these charts.</p>
@@ -139,12 +144,25 @@ footer{{color:var(--muted);font-size:13px;padding:0 16px 30px}}
 <tr><td>% used</td><td>(Hours to do + pencilled in) ÷ hours available.</td></tr>
 <tr><td>Carried over</td><td>Hours not done by the end of the week roll into the next. Unlike the spreadsheet, a quiet week doesn't bank spare hours for later (no negative arrears).</td></tr></table></div></section>
 
-<section class="card"><h2>To confirm with you</h2>
-<ol><li><b>Work centres per process</b> (⚙ Settings) - especially Tube bend / Drill (MMAC007 + MLAB006), Assy (MLAB001), and where the guillotine (MLAB003), rolling (MLAB005) and robot (MMAC005) belong.</li>
-<li><b>Joinery's "assembly":</b> we count <b>Spray</b> and <b>Manual / Pack</b> in the week due and <b>Bench</b> the week before. Right?</li>
-<li><b>Standard hours</b> are from your 19 October sheets - please check them in Settings.</li>
-<li><b>Due date:</b> the works order's due date, as Work-centre load. Or would you rather it used the sales order's ship date?</li>
-<li><b>Prototype allowance:</b> now prototype works orders carry their own hours, should the standard weeks still be reduced by the prototype allowance? If the allowance stays, prototype hours are counted twice - or we could leave prototype works orders out of the charts instead.</li></ol></section>
+<section class="card"><h2><span class="n">8</span>New on Live Orders (9 December)</h2><ul>
+<li><b>Sub-assembly works orders sit under their parent</b> (Dave, DAVE8): a works order that makes a part another works order on
+the <b>same sales order</b> needs is a sub-assembly of it. The list starts on <b>Top level only</b>, so the parent shows alone,
+marked <b>Top +2 sub</b>; choose <b>Top level and subs</b> to see them. Their hours still count in the charts.</li>
+<li><b>SO qty on WO Suggestions</b> (Rachael): the quantity on the sales order line beside <b>To make</b>, amber where the
+suggestion is more than the order - an odd minimum order quantity stands out.</li>
+<li><b>Outsource jobs show as OS</b> in the Shops column (Kerry): a works order routed to an outsource work centre (a code
+starting OS) is made outside, so the shop floor doesn't make it too. Outsource work centres are in no process, so they never
+load the charts.</li>
+<li><b>Guillotine and rolling count in ManM & Dress</b> (your answer) - added to your settings as well.</li></ul></section>
+
+<section class="card"><h2>Your answers (8 December)</h2>
+<ol><li><b>Work centres:</b> guillotine and rolling are ManM - done. The robot: if it's the Robomac, it gets a work centre of its
+own, "Wire" - Dave to confirm.</li>
+<li><b>Joinery's "assembly":</b> Spray and Manual / Pack in the week due, Bench the week before - confirmed.</li>
+<li><b>Standard hours:</b> still to check in Settings.</li>
+<li><b>Due date:</b> the works order's due date - as it is.</li>
+<li><b>Prototype allowance:</b> you'll adjust the prototype hours in the charts yourself (⚙ Settings or a week's hours), as they
+vary so much by project.</li></ol></section>
 </main>
 <footer class="w">SDI Intelligence · Live Orders Sage X3 · Capacity · {TODAY}. Pictures from a test copy with made-up data.</footer>
 </body></html>"""

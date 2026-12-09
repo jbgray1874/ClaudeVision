@@ -901,7 +901,13 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
             mine.append([p, 10, "S01A", 1, 2, 4, n, o["wc"], x3_text(o["text"] or o["labour"])[:30].rstrip(),
                          clean(o["setup"], 4), clean(o["run"], 4)])
         if len(mine) > 150:
-            check("STOP", "Labour", f"{len(mine)} operations" + (f" for {p}" if multi else ""), "X3 holds 150 per route")
+            # 8 Dec (Dave, a 173-operation unit: "I would need to take some labour and allocate to a FGML sub part and put
+            # on the BOM"): say how far over, and how few operations the same labour makes by work centre
+            nwc = len({r[7] for r in mine})
+            check("STOP", "Labour", f"{len(mine)} operations" + (f" for {p}" if multi else "") + f" - {len(mine) - 150} "
+                  f"over Sage X3's 150 per route ({nwc} work centres)",
+                  "move some labour onto a sub-assembly (FGML, its own route) on the BOM, or combine lines on the same work "
+                  f"centre - by work centre this labour is {nwc} operations")
         rou_rows += mine
 
     # what each part is: description, its BOM and route, and the BOMs it's on
