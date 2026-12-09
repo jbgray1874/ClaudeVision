@@ -10194,3 +10194,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     **Corrected:** the draft said Acuity would load the groups - the 8 Dec email (and the plan) says nothing is needed
     from Acuity: SDI sets the groups up in We are SDI. Tracker SCRUM-382 corrected. The guide's "Where it stands" and
     "At a glance" now list the 9 Dec additions (PDF rebuilt, 14 pages) for the follow-up.
+- **16:16 – Customer Services how-to list SENT to Marc (James).** 20 numbered questions covering 28 tracker items
+  (CSQ-05, 06, 16, 17, 20, 22, 23, 25, 26, 28, 30, 31, 32, 33, 35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46b, 47b, 48, 49),
+  each marked "sent to Marc - waiting for his answer" in the Tracker. These are Sage X3 process / training questions;
+  none of the portal screens waits on them (SDI Sage X3 Search and the Product groups report need only Selina's Q1 / Q2).
+  Two would add to a screen if wanted: CSQ-16 (which field marks a hold -> an On hold marker) and CSQ-38 (paid status).
