@@ -205,15 +205,18 @@ PG_SECTION = ("<!-- product-groups -->\n<h2 id=\"product-groups\">How Product gr
 <!-- /product-groups -->
 """)
 # 8 Dec (SCRUM-384, INT-X3-07; James: "build the provisional screen SDI PurchaseStockInvoiceMatchSageX3"): purchase invoices
-PI = diagram("pi", "SDI Purchase Stock Invoice Match, from a supplier's invoice PDF to the match, step by step",
+PI = diagram("pi", "SDI Purchase Stock Invoice Match, from a supplier's invoice PDF to the Sage X3 purchase invoice, step by step",
     [("Finance", "the screen (browser)"), ("SDI Intelligence portal", "server SDI-APP01"),
-     ("PL Invoices · exports", "\\\\sdi-dc01\\...\\PL Invoices · Sage X3 copy"), ("Claude · Sage X3", "reads the PDF · the POs")],
+     ("PL Invoices · exports", "\\\\sdi-dc01\\...\\PL Invoices · Sage X3 copy"), ("Claude · Sage X3", "reads the PDF · POs, receipts")],
     [("msg", 0, 1, "user", "Tick PDFs in the PL Invoices\nfolder, or upload them"),
      ("msg", 1, 2, "file", "Read the PDF (read-only);\nread before? use that reading"),
      ("msg", 1, 3, "read", "Claude reads it: supplier, VAT no.,\ninvoice no., date, POs, totals\nand every line"),
      ("msg", 1, 2, "file", "Keep the reading (one per PDF);\nSage X3 PO lines, receipts,\ninvoices, suppliers, register"),
      ("note", 1, "user", "Find the PO; each line to its PO\nline (part, net price) and to the\nreceipts awaiting invoice; not\nalready in Sage X3; totals"),
-     ("msg", 1, 0, "user", "Matched (+ the Sage X3 invoice it\nwould make) / Check / No PO /\nNot read - PDF beside it")])
+     ("msg", 1, 0, "user", "Matched (+ the Sage X3 invoice it\nwould make) / Check / No PO /\nNot read - PDF beside it"),
+     ("msg", 0, 1, "user", "Matched: press Create in Sage X3,\ntype the invoice number"),
+     ("msg", 1, 3, "write", "Create the purchase invoice, NOT\nposted, lines against receipts\n(the write Estimate uses)"),
+     ("msg", 1, 0, "user", "Created in Sage X3 + its number\n(or Sage X3's reason) - Finance\nposts it in Sage X3")])
 
 PI2 = diagram("pi2", "The background reader (switched off until its scheduled task is created), step by step",
     [("Scheduled task", "every 15 minutes (SDI-APP01)"), ("PL Invoices · or its copy", "read-only"),
@@ -227,7 +230,9 @@ PI2 = diagram("pi2", "The background reader (switched off until its scheduled ta
 
 PI_SECTION = ("<!-- purchase-invoices -->\n<style>.pi-w code{white-space:normal;overflow-wrap:anywhere}</style>\n<h2 id=\"purchase-invoices\">How SDI Purchase Stock Invoice Match works</h2>\n"
               '<p class="muted">The provisional screen (8-9 Dec, SCRUM-384 / INT-X3-07) that replaces Capture and Access\'s '
-              "Purchase Invoice Register. Numbers follow the order things happen; read down the page.</p>\n" + KEY_READ + "\n" + PI + """
+              "Purchase Invoice Register. Numbers follow the order things happen; read down the page.</p>\n" + KEY_READ.replace(
+                  "</div>", '<span><i style="border-color:var(--a)"></i>creates in Sage X3 (on Finance\'s click)</span></div>')
+              + "\n" + PI + """
 <h3>What it replaces - Farhana's Capture process, step by step</h3>
 <div class="tw pi-w"><table><tr><th>Step</th><th>Today (Access and Capture)</th><th>On Sage X3</th><th>This screen now</th></tr>
 <tr><td>1. Purchase order</td><td>Access PO; each line ordered, delivered, accepted, invoiced, rejected, outstanding</td><td>Purchase order (<code>purchaseOrderLine</code>)</td><td>Read: ordered, received, price, currency, supplier</td></tr>

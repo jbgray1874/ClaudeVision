@@ -10102,3 +10102,16 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   still change it (who / when kept). The other fields: Sage X3 fills them from the supplier and the receipt; the first real
   create in SDI Mig proves it, and a refusal shows Sage X3's reason. **Question 4 for Farhana dropped** - her list is now
   business rules only. Tests 72 ALL PASS.
+- **14:37 – The detailed email to Farhana and Charlotte, and the guide's "what to do with each result" (SCRUM-384).** James:
+  "a detailed e-mail explaining the technical solution and screen shots of old process and new process and the EXACT steps ...
+  what happens in Sage instead with any unmatched / errors, how those are handled and how those are made available to the
+  user." `sagex3/user_guides/SDI_Purchase_Invoice_Match_email.html` (+ `.pdf`, made by `make_purchase_invoice_match_email.py`;
+  inline styles and embedded images so it pastes into Outlook): 1 the Access / Capture process (Farhana's screenshots,
+  supplier details blanked); 2 the same on Sage X3, step by step; 3 the technical solution with the diagram; 4 the exact daily
+  steps; 5 every result and reason - what it means, what to do - with screenshots of Check, No PO, Not read and a Sage X3
+  refusal; 6 what is seen in Sage X3 (a real Sage X3 screenshot to add after the first create in SDI Mig - none can be taken
+  before a delivery is booked there); 7 testing in SDI Mig; 8 the 13 rule questions. The same result table is now in the user
+  guide. The architecture diagram now runs to the create (steps 7-9) with a "creates in Sage X3" key.
+  - **Server check of the invoice type:** run in a window without `X3_EXPORT_DIR`, so it looked in the user profile's default
+    folder and found nothing; the portal itself has the variable (`C:\ProgramData\SDI\LiveOrders\X3_exports`) - the check is
+    to be re-run with it set.
