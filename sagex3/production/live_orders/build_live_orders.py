@@ -280,9 +280,31 @@ def next_po_supplier(lines, names):
     return f"{code} · {names[code]}" if code and names.get(code) else code
 
 
+# SCRUM-411 (Dave, 10 Dec): the drawing number and revision are the product's own, not worked out from the part code
+# (MS-03400353 is not drawing 03400353). Sage X3 holds them in SDI Drawing Number / SDI Revision Number, which its web
+# service doesn't offer yet, so they're read from Description 2 as the estimate loader writes it: "Drg 5247-00 Rev B",
+# "Drg 5247-00" or "Rev B". Anything else in Description 2 (a long name run on, text from Access) gives nothing, so a
+# blank Drawing column means "not recorded", never a guess.
+DRG_RE = re.compile(r"^\s*Drg\s+(.+?)(?:\s+Rev\s+(\S{1,6}))?\s*$", re.I)
+REV_RE = re.compile(r"^\s*Rev\s+(\S{1,6})\s*$", re.I)
+_DRG = {}                                            # product code -> (drawing, rev), filled once the products are read
+
+
+def drawing_rev(des2):
+    s = str(des2 or "")
+    m = DRG_RE.match(s)
+    if m:
+        return m.group(1).strip(), (m.group(2) or "").strip()
+    m = REV_RE.match(s)
+    return ("", m.group(1)) if m else ("", "")
+
+
 def drawing_of(code):
-    m = re.match(r"^[A-Z&]{2,5}-(\d.*)$", code)       # ABC-9149-00-GA1 -> 9149-00-GA1
-    return m.group(1) if m else code
+    return _DRG.get(code, ("", ""))[0]
+
+
+def rev_of(code, fallback=""):
+    return _DRG.get(code, ("", ""))[1] or fallback
 
 
 # ---------------------------------------------------------------- the board
@@ -335,6 +357,8 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
           po_lines=None, wo_materials=None, wo_operations=None):
     grids, as_at = read_extract(extract)
     prods, boms, routes, wcnames = read_products(products_path), read_boms(boms_path), read_routes(routes_path), read_work_centres()
+    _DRG.clear()
+    _DRG.update({k: d for k, d in ((k, drawing_rev(v.get("des2"))) for k, v in prods.items()) if d != ("", "")})
     wo_mats, wo_ops = read_wo_lines(wo_materials, wo_operations)       # 6 Dec: each works order's own (LO-13)
     today = day(as_at[:10]) or dt.date.today()
     checks = []
@@ -351,7 +375,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
         so_no, _, so_sub = w["sales_order"].partition("/")
         wos.append(dict(wo=w["works_order"], parent=w["parent_order"] or w["works_order"].split("/")[0],
                         level="Sub-assembly" if "/" in w["works_order"] else "Top", access_part=w["product"],
-                        code=code, rev=w["rev"], so=w["sales_order"], so_no=so_no, so_sub=so_sub,
+                        code=code, rev=rev_of(code, w["rev"]), so=w["sales_order"], so_no=so_no, so_sub=so_sub,
                         customer=w["customer"], qty=qty, done=done, bal=bal,
                         due=day(w["scheduled"]), start=day(w["first_date"]) or day(w["created"]),
                         type=w["order_type"], booked=num(w["booked_mat"]) + num(w["booked_lab"]) + num(w["booked_subcon"])))
@@ -537,7 +561,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
                         mrp_qty=qty - use, so_qty=qty, due=due, start=start, start_est=bool(start and not ship),
                         bom=code in boms, route=bool(rt), account=s["BPCORD"], ordered=day(s["ORDDAT"]),
                         families=sorted({family(o[1]) for o in rt if family(o[1])}), drawing=drawing_of(code),
-                        by=s.get("CREUSR", ""), rev=s.get("SOREV", "")))
+                        by=s.get("CREUSR", ""), rev=rev_of(code, s.get("SOREV", ""))))
 
     # exploded BOMs, all levels
     costs = read_costs(costs_path) if costs_path else None
