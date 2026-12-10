@@ -1433,6 +1433,7 @@ The run folder is `runs/<extract date>` (scratchpad in a Claude session - privat
 | 10, 11, 12 | `<run>/ref/` |
 | Jim's `Locations.xlsx` (Sage X3 location list) | `<run>/ref/` - the last one, unless Jim sends a new one |
 | Finance's `Customer_List_master.xlsx` (Claire's list: column T = each customer's accounting code) | `<run>/ref/` - required from 10 Dec; the build stops without it (every customer would go out STD) |
+| Finance's `Finance_Suppliers_VAT_SIRET.xlsx` (Claire, 10 Dec: the FR / ES suppliers' VAT numbers and SIRET / CIF) | `<run>/ref/` - the load-first supplier file takes each number after its check (SIRET Luhn, FR VAT key, ES CIF); without it, those suppliers stay in fix-first |
 | `products.csv`, `customers.csv`, `suppliers.csv` (step 4) | `<run>/ref/x3/` |
 | `supplier_code_corrections.csv` | `<run>/ref/` - only if Sage codes were corrected after the extract (8 Dec) |
 
@@ -10623,3 +10624,31 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Sage account through the cross-reference, every row converted as it's extracted, Access numbers kept on every
     item; only what's still to deliver / receive goes on an order line, only the unpaid balance on an open item;
     delivered / received but not invoiced at the cut-off is accrued by Finance (Access lists on request).
+- **11:40 – Claire's supplier VAT / SIRET sheet (10 Dec 11:12), the trial balance, and which extract the reconciliation
+  starts from.**
+  - **Supplier numbers:** every number checked (French SIRET Luhn and VAT key against the SIREN; Spanish CIF). Good:
+    AMG500, AGE500, ICE500, SOG500, ECO500 (VAT + SIRET), PLS500 (Spanish VAT number and CIF). GRO500: VAT good, SIRET 13 digits - a digit
+    short (Finance to confirm the 14). GAL500, VUS500,
+    BUR500: Finance says not used for over two years - the two-year rule leaves them out of go-live. BAL500: Finance
+    says it's the London branch (GBP, UK VAT number, UK bank) - to be set up as a UK supplier; its UK VAT number and
+    address to come.
+  - **Fixed in the build:** `apply_supplier_ids.py` dropped the letter of a Spanish CIF (B + 8 became 8 digits,
+    which Sage X3 refuses) - it now keeps it and checks VAT = ES + CIF. New `finance_sheet()` / `apply_rows()`;
+    `build_accounts_load_first.py` applies `<run>/ref/*VAT_SIRET*.xlsx` to the load-first suppliers (each change on
+    'Check'). Tested on the Run 7 copy: PLS500 gets its VAT number and CIF and passes the refusal check - it leaves
+    fix-first on the next build (SCRUM-389: CRC100 remains).
+  - **SDI Mig now:** 5 suppliers still on the test placeholders (000000...) get the real numbers (AMG500, AGE500, SOG500,
+    ECO500; GRO500 the VAT number only); ICE500 already right. List for Acuity (codes and public company numbers only).
+  - **Trial balance (SCRUM-385):** the column Claire asked for (7 Dec) is done - her TB with the Sage X3 account beside
+    every nominal, sent 9 Dec: 232 match, 68 to confirm, 14 the Sage chart hasn't got (intercompany, other debtors /
+    creditors, deferred income, payroll and tax creditors, deferred tax, customer volume discount accrual). Waiting on
+    Jim (the 14 and the 68). How it fits: the ledgers post to their control accounts; the TB lists every account's
+    balance. At go-live the open items (BICY / BISY) post to the control accounts against 999100 / 999200 (S/L, P/L
+    opening balances) and the stock against 999300; the opening TB journal posts the control and stock balances against
+    the same 999 accounts - so each 999 account nets to zero exactly when the ledgers tie to the TB. The opening
+    journal file is the next build step once Jim has settled the chart (needs the TB at the cut-over).
+  - **Why 7 Dec:** the sign-off extract (2 Dec 18:51, Claire's reports the same evening) was loaded on 3 Dec; on 8 Dec
+    Acuity reset SDI Mig and loaded the 7 Dec 22:06 extract (Run 7) - what SDI Mig holds now. The reconciliation
+    starts at her 2 Dec reports, walks the 2 -> 7 Dec movements item by item, and ends at what Sage holds.
+  - **Claire, 8 Dec ("some GBP and currency transactions to play with"):** SDI Mig has them since Run 7 - customer
+    items 873 GBP + 8 EUR, supplier items 2,126 GBP + 69 USD + 17 EUR, 311 EUR sales order lines.

@@ -32,6 +32,7 @@ import build_bp_sheets as bp                                        # noqa: E402
 import build_new_customers as bnc                                   # noqa: E402
 import build_new_suppliers as bns                                   # noqa: E402
 import acccod                                                       # noqa: E402
+import apply_supplier_ids as asi                                    # noqa: E402
 
 ENC = "cp850"
 HF, FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="44546A")
@@ -151,6 +152,17 @@ def build(run):
         bps_rows.append(bns.row([acc[0], v[2]], v, s, s_report))
     assert all(len(r) == 34 for r in bpc_rows) and all(len(r) == 33 for r in bps_rows)
 
+    # ---- suppliers' VAT number and company number (SIRET / CIF) from Finance's sheet (Claire, 10 Dec), each checked
+    sheet_ids = sorted(Path(run, "ref").glob("*VAT_SIRET*.xlsx"))
+    ids_note = "no Finance VAT / SIRET sheet in ref/ - Access's numbers only"
+    if bps_rows and sheet_ids:
+        fx, still = asi.apply_rows(bps_rows, asi.finance_sheet(sheet_ids[0]))
+        for sup, field, was, now in fx:
+            s_report.append([sup, f"{field} from Finance", was, now, sheet_ids[0].name])
+        for sup, cry, problem in still:
+            s_report.append([sup, "VAT / company no.", "", "", f"{cry}: {problem}"])
+        ids_note = f"From Finance's sheet ({sheet_ids[0].name}): {len(fx)} numbers set, each checked; {len(still)} still open (on 'Check')"
+
     # ---- accounting code (column Q) from Finance's list by Access code (10 Dec, SCRUM-395) - not the STD default
     tl = acccod.find_list(run)
     acc_note = ("NOT SET - Finance's customer list isn't in ref/ (Customer_List_master.xlsx): every customer is STD, "
@@ -169,7 +181,8 @@ def build(run):
                                  ["Rules", "As the 18 Nov new accounts (build_new_customers.py / build_new_suppliers.py): "
                                            "Ethan's character rule, tax rule from the Access VAT code, a VAT number only "
                                            "when valid, UK postcodes tidied. Anything to confirm is on 'Check'"],
-                                 ["Accounting code", acc_note]]
+                                 ["Accounting code", acc_note],
+                                 ["Supplier VAT / company no.", ids_note]]
     made = []
     if bpc_rows:
         made.append(sheet(out / "YA004BPC_customers_load_first.xlsx", "Customers", bp.CUSTOMER, bpc_rows,

@@ -78,11 +78,16 @@ def es_control(digits7):
 def check(cry, vat, siret):
     """(vat, crn, problem)"""
     vat = re.sub(r"[\s.\-]", "", vat or "").upper()
-    siret = re.sub(r"\D", "", siret or "")
+    # a Spanish CIF keeps its letters (B + 7 digits + control); a French SIRET is digits only (10 Dec: the letter was being dropped)
+    siret = re.sub(r"[^0-9A-Z]", "", (siret or "").upper()) if cry == "ES" else re.sub(r"\D", "", siret or "")
     if cry == "FR":
         if siret:
             if len(siret) != 14 or not luhn(siret) or not luhn(siret[:9]):
-                return None, None, f"SIRET '{siret}' fails its check (14 digits, Luhn)"
+                bad = f"SIRET '{siret}' fails its check (14 digits, Luhn)"
+                m = re.fullmatch(r"FR(\d{2})(\d{9})", vat)
+                if m and fr_vat(m.group(2)) == vat and luhn(m.group(2)):
+                    return vat, None, bad          # a good VAT number still goes in; the SIRET is asked for again
+                return None, None, bad
             want = fr_vat(siret[:9])
             if vat and vat != want:
                 return None, None, f"VAT '{vat}' doesn't match the SIRET (expected {want})"
@@ -96,8 +101,50 @@ def check(cry, vat, siret):
     if cry == "ES":
         if vat and not re.fullmatch(r"ES[A-Z0-9]\d{7}[A-Z0-9]", vat):
             return None, None, f"VAT '{vat}' isn't ES + 9 characters"
-        return vat or None, siret or None, "" if vat else "nothing given"
+        if siret and not re.fullmatch(r"[A-Z0-9]\d{7}[A-Z0-9]", siret):
+            return None, None, f"CIF '{siret}' isn't 9 characters (letter, 7 digits, control)"
+        if vat and siret and vat[2:] != siret:
+            return None, None, f"VAT '{vat}' and CIF '{siret}' don't match (the VAT number is ES + the CIF)"
+        return vat or None, siret or None, "" if vat and siret else ("CIF still needed" if vat else "nothing given")
     return vat or None, siret or None, ""
+
+
+def finance_sheet(sheet):
+    """Finance's fill-in sheet -> {supplier: (country, VAT given, company no. given)} (headings on the row that starts
+    'Supplier'; 'see notes' and the like are not numbers and count as nothing given)."""
+    rows = list(load_workbook(sheet, read_only=True, data_only=True).worksheets[0].iter_rows(values_only=True))
+    h = next(i for i, r in enumerate(rows) if r and r[0] == "Supplier")
+    head = [str(c or "") for c in rows[h]]
+    c_vat = next(i for i, t in enumerate(head) if t.startswith("VAT number to load"))
+    c_crn = next(i for i, t in enumerate(head) if t.startswith("Company no. to load"))
+    num = lambda v: str(v).strip() if v is not None and re.search(r"\d", str(v)) else ""
+    return {str(r[0]).strip(): (str(r[2] or "").strip().upper(), num(r[c_vat]), num(r[c_crn]))
+            for r in rows[h + 1:] if r and r[0]}
+
+
+def apply_rows(rows, given, held_vat=None):
+    """Set EECNUM / CRN on YA004BPS rows (lists, in place) from Finance's sheet, each number checked first (no mocks).
+    -> (fixes [(supplier, field, was, now)], still open [(supplier, country, problem)])"""
+    fixes, left = [], []
+    for r in rows:
+        sup = r[1].strip()
+        if sup not in given:
+            continue
+        cry, vat_in, crn_in = given[sup]
+        cry = cry or r[3].strip().upper()
+        if not vat_in and cry == "FR" and str(r[EECNUM]).startswith("FR") and not is_mock(r[EECNUM]):
+            vat_in = r[EECNUM]
+        if not (vat_in or crn_in):
+            left.append((sup, cry, "nothing given (see Finance's notes)"))
+            continue
+        vat, crn, problem = check(cry, vat_in, crn_in)
+        for col, name, new in ((EECNUM, "EECNUM", vat), (CRN, "CRN", crn)):
+            if new and r[col] != new:
+                fixes.append((sup, name, r[col], new))
+                r[col] = new
+        if problem:
+            left.append((sup, cry, problem))
+    return fixes, left
 
 
 def main(bps, sheet, mock=False):
