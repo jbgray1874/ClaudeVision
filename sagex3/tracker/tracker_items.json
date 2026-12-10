@@ -3723,6 +3723,25 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-10",
    "sdi_only": false
+  },
+  {
+   "id": "SCRUM-399",
+   "ref": "MIG-ORD-AHEAD",
+   "jira": "SCRUM-399",
+   "parent": "",
+   "group": "Data migration",
+   "area": "Finance",
+   "title": "Orders invoiced or paid ahead of delivery at cut-over: size them, mark them, deferred income / prepayment",
+   "status": "To Do",
+   "priority": "P1",
+   "owner": "",
+   "raised_by": "Charlotte Blackwell",
+   "raised": "2026-12-10",
+   "answer": "The finance document covers part-paid invoices (unpaid balance only), unallocated receipts such as a deposit on a pro forma (MREC), and delivered / received not invoiced (accruals). Not yet covered: orders invoiced ahead of delivery (stage, deposit or advance invoices). The sales order line migrates open with its undelivered quantity, so Sage X3 would invoice it again; the invoice stays where Access holds it (open item if unpaid, deferred income 219000 if paid). Supplier deposits / pro formas likewise (prepayments). Agreed: the line stays open, the money stays where Access has it, the line is marked so it isn't invoiced twice - how to mark it is to agree with Acuity / Jim. Next: run access_part_invoiced_check.sql (read-only, never run yet) for the counts and values; then the document's v2 section, with the DNI point and the Sage step, to Claire.",
+   "finance_only": true,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-10",
+   "sdi_only": false
   }
  ]
 }

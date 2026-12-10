@@ -10746,4 +10746,18 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     section 4 points of that email are covered by her answers since; what still needs her is only in today's email
     (GRO500's SIRET, BAL500's UK VAT and address, CRC100's country, codes for COS101 / ECO100 / KAO100 / TEC126, the
     section 10 decisions). Reply drafted for James.
+- **12:57 – Part payments and invoices ahead of delivery (James: "Does this mention the part payments made on orders ... an
+  accrual or part payment? The matter that Charlotte mentioned"); SCRUM-399, Tracker MIG-ORD-AHEAD, the same step.**
+  - The finance document (sent to Claire today) is the approach (sections 1-7), the reconciliation (8-9, with its
+    workbook), Finance's decisions (10) and the standing rules (11). It covers: part-paid invoices (only the unpaid
+    balance moves, section 4); unallocated receipts - a deposit paid on a pro forma and not matched to an invoice moves
+    as MREC (section 4); delivered / received not invoiced = Finance's accruals (section 5). It does NOT yet cover
+    orders invoiced ahead of delivery (Charlotte's 4 Dec point, case 2 and 4 of "Part-delivered / part-invoiced"):
+    section 5 has one line only ("Deferred invoices ... for Charlotte and Selina").
+  - The rule (4 Dec): the order line stays open with what's left to deliver / receive; the money stays where Access has
+    it (an unpaid invoice is an open item; a paid one sits in deferred income - TB 219000, £417,109.83 in October - or,
+    for a supplier deposit, prepayments); the line is marked so Sage X3 doesn't invoice it again. How to mark it: to
+    agree with Acuity / Jim. Never sized: `sql/access_part_invoiced_check.sql` (read-only, 4 Dec) hasn't been run.
+  - The document's source was recovered from this session (scratchpad `findoc/recovered.html`), so a v2 with this
+    section goes to Claire with the DNI point (SCRUM-398) and the Sage X3 step, once the check has run.
 
