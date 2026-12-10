@@ -10918,4 +10918,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **`sql/add_accounts_2026-12-10.sql` run in SSMS:** ADDED 5 (0 on a re-run), CLASHES 0. In the cross-reference now:
     TDG01 -> DEL102, ESD01 -> EAR100, FSC01 -> HMR100, MAR54 -> MAR103, MAR003 -> MAR104 (finance 10 Dec). They come
     into the next extract and load (SCRUM-394).
+- **10 Dec, 14:31 – zero-value stock for Simon (SCRUM-391, build step 3f); Charlotte's account managers as their own item (SCRUM-400).**
+  - **Charlotte (10:58, to Claire, cc Simon and James):** "send this list to Simon for stock ... all I can think is that
+    they are CO stock, so need him to double check beforehand." James: a professional spreadsheet and response.
+  - **New build step 3f `scripts/zero_value_stock.py`** -> `<set>/7_zero_value_stock/Zero_value_stock_<cut-off>.xlsx`
+    (no new extract: the SMR grid, ITEM / USE and the build's YITC). Sheets: Read me (the question, what to fill in),
+    Summary (by "code ends in CO", category, warehouse; value at standard cost), By product (one row per product,
+    yellow columns for Operations: customer-owned? / still here? / cost to use / notes), Lots (warehouse, bin,
+    quantity, supplier lot). Product codes are normalised as the load does (vw_SMR_V2's ITMREF rule).
+  - **7 Dec figures:** 421 of 8,478 lots on 267 products have no cost (all four cost parts zero). **245 lots / 117
+    products have a code ending in CO** (SDI's customer-owned naming). By category: FGSL 130 products, FGML 56,
+    RAWML 78, PHANT 2, 1 not in the product file. **70 products have a standard cost in the build** (Access's own,
+    stock lot cost, last purchase price or BOM roll-up): **£13,071.69** if loaded at standard (CO codes £6,418.29,
+    others £6,653.40). 197 products have no cost anywhere in Access and load at zero either way.
+  - **SCRUM-400 (new, from Charlotte):** customer accounts to account managers / sales reps and report lines - her
+    mapping to Acuity, so the Tracker shows it as its own item. SCRUM-373 (the 1 Dec workbook) points to it.
+  - **The pull zip:** made in the server window, so it is on the server (`C:\Users\administrator.SDI\Downloads`); the copy
+    to the PC has to run in the PC window.
 
