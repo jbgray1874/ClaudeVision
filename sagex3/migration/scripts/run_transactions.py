@@ -815,7 +815,8 @@ def main():
                                         encoding="utf-8")
     import rules_gate
     gate_rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", a.stock_date or "",
-                               "--required-date", a.required_date, "--extract", as_at[:16]])
+                               "--required-date", a.required_date, "--extract", as_at[:16],
+                               "--before-fix-first"])   # 10 Dec: refused rows move at regenerate step 3b
     if a.previous:
         sys.path.insert(0, str(HERE.parent / "rebuild"))
         import changes

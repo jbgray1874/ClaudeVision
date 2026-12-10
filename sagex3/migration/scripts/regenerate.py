@@ -160,6 +160,11 @@ def main(argv=None):
         step(3, "The hand-over set (top_up.py --consolidated)",
              [py, HERE / "top_up.py", run, run / "out", run / "out", set_dir, "--consolidated",
               "--required-date", a.load_day], log)
+        if a.target == "SDI Mig":
+            step("3a", "Routes SDI Mig already holds, at status 2 (routes_status_update.py - Ethan, Run 7)",
+                 [py, HERE / "routes_status_update.py", run, set_dir], log)
+        step("3b", "Fix first: rows Sage X3 refuses to their own files (fix_first.py - James, 10 Dec)",
+             [py, HERE / "fix_first.py", set_dir], log)
         import top_up
         stamp = top_up.cut_off(run)[1]
         zip_path = run.parent / f"{a.target.replace(' ', '_')}_complete_set_{stamp}.zip"

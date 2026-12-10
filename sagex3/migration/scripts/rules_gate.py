@@ -11,6 +11,9 @@ the load is an ISSUE - listed, never blocking.
                          --extract "2 Dec 2026 18:51" [--zip <out .zip>] [--report <folder>]
 
 --run gives the target X3's own lists (<run>/ref/x3) and Jim's location listing (<run>/ref/Locations.xlsx).
+Run 7 (Ethan, 9 Dec; James, 10 Dec: "the feeds all have to be perfect"): the account files are checked too, and a
+row Sage X3 refuses (x3_refusals.py) must not be in a main load file - it belongs in 4_fix_first_load_after_the_fix
+(fix_first.py). Routes at use status 2, no open quantity under 0.001, the stock's supplier lot blank.
 Agreed exceptions: <set>/agreed_exceptions.json  [{"rule": "1b", "file": "load_first", "who": "...", "when": "...",
 "why": "..."}] - an exception turns that FAIL into EXCEPTION, listed with who agreed it; nothing else does.
 Read-only towards the set (except the report files and the zip it makes).
@@ -19,6 +22,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import re
 import sys
 import zipfile
@@ -28,6 +32,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "rebuild"))
+
+import x3_refusals as RF                                      # noqa: E402
+
+FIX_FIRST = "4_fix_first_load_after_the_fix"
 
 # per file kind: template field count (runbook 3 / 1c: "one field for every template column"), and 0-based columns
 KINDS = {
@@ -44,7 +52,12 @@ KINDS = {
     "YITC":       dict(n=12, product=[2], site=[1]),
     "YA00408BOM": dict(n=11, product=[0, 8], key=[0, 1, 7], parent=0),
     "ZSDIROU2":   dict(n=11, product=[0], site=[2], key=[0, 1, 6], parent=0),
+    # 10 Dec (Run 7): the account files were never checked - two accounts went to Acuity that X3 refused
+    "YA004BPC":   dict(n=34, accounts=True),
+    "YA004BPCDL": dict(n=3, accounts=True),
+    "YA004BPS":   dict(n=33, accounts=True),
 }
+FREE_TEXT = re.compile(r"@|^\+?[0-9 ()\-./]+$")          # emails and phone numbers are left as they are (18 Nov)
 ALLOWED = re.compile(r"^[A-Za-z0-9 \-_.]*$")          # runbook 5 (Ethan, 23 Oct): letters, digits, - _ . and spaces
 V7 = re.compile(r"^[A-Z0-9-]+$")                     # runbook 4.1: letters, digits and hyphens only
 ORDER_FLOOR = "20240101"                              # Ethan, 11 Nov: no order date before X3's calendar
@@ -106,7 +119,9 @@ def allowed_locations(run):
 
 
 def check(files, a):
+    from openpyxl import load_workbook as _lw0
     g = Gate()
+    pre = bool(getattr(a, "before_fix_first", False))
     lists = x3_lists(a.run)
     prods = lists.get("products") or {}
     cat_of = dict(prods) if isinstance(prods, dict) else {}
@@ -161,9 +176,32 @@ def check(files, a):
     for n, (k, rows) in parsed.items():
         K = KINDS[k]
         # ---- 5 Ethan's characters, every field
-        badc = [(i + 1, j) for i, r in enumerate(rows) for j, v in enumerate(r) if not ALLOWED.match(v)]
+        badc = [(i + 1, j) for i, r in enumerate(rows) for j, v in enumerate(r)
+                if not ALLOWED.match(v) and not (K.get("accounts") and FREE_TEXT.search(v))]
         g.add("5", n, "only letters, digits, - _ . and spaces", len(badc),
               [f"line {i} field {j + 1}: {rows[i - 1][j][:20]!r}" for i, j in badc])
+        ff = FIX_FIRST in n
+        # ---- Run 7 (10 Dec): rows Sage X3 refuses never sit in a main load file (x3_refusals.py, fix_first.py)
+        if k in RF.ACCOUNT_COLS:
+            c = RF.ACCOUNT_COLS[k]
+            bad = [f"{r[c['code']]}: {'; '.join(RF.account_reasons(r[c['cry']], r[c['eec']], r[c['crn']]))}"
+                   for r in rows if RF.account_reasons(r[c["cry"]], r[c["eec"]], r[c["crn"]])]
+            if not ff:
+                g.add("Run 7", n, "no account Sage X3 refuses (mandatory VAT / company number, their formats) - those "
+                      "go to fix-first", len(bad), sorted(set(bad)), note=pre)
+        if K.get("accounts"):
+            continue
+        if k == "ZSDIROU2":
+            bad = Counter(r[3] for r in rows if len(r) > 3 and r[3] != "2")
+            g.add("Run 7", n, "every route at use status 2, available to use (1 = In development: works orders refused)",
+                  sum(bad.values()), [f"status {v} x{c}" for v, c in bad.items()])
+        if k in RF.QTY_COLS and not ff:
+            bad = [f"line {i + 1}: {r[K['product'][0]]}" for i, r in enumerate(rows) if RF.under_open_min(k, r)]
+            g.add("Run 7", n, f"no open quantity under {RF.OPEN_MIN} (a rounding remainder, not open)", len(bad), bad,
+                  note=pre)
+        if k == "YA004SMR" and not os.environ.get("KEEP_SUPPLIER_LOT"):
+            bad = sum(1 for r in rows if len(r) > 15 and r[15])
+            g.add("Run 7", n, "supplier lot blank (lot management is off in Sage X3)", bad)
         # ---- 4.1 product codes
         codes = [(i + 1, r[c]) for i, r in enumerate(rows) for c in K.get("product", []) if len(r) > c and r[c]]
         g.add("4.1", n, "product codes: letters, digits, hyphens", sum(1 for _, c in codes if not V7.match(c)),
@@ -266,6 +304,30 @@ def check(files, a):
             g.add("9", n, "one cost per product", len(dup), dup)
             zero = [r[2] for r in rows if len(r) > 9 and r[9] in ("0", "0.0", "")]
             g.add("1a", n, "products at zero cost (load at 0, listed for SDI to supply a cost)", len(zero), zero, note=True)
+    # ---- Run 7 (10 Dec): rows that depend on a fix-first account are fix-first too (they'd fail for want of it)
+    from fix_first import ACCOUNT_OF
+    held_acc = {"c": set(), "s": set()}
+    for n, (k, rows) in parsed.items():
+        if FIX_FIRST in n and k in ("YA004BPC", "YA004BPS"):
+            held_acc["c" if k == "YA004BPC" else "s"] |= {r[1] for r in rows if len(r) > 1}
+    for n, (k, rows) in parsed.items():
+        if FIX_FIRST in n or k not in ACCOUNT_OF:
+            continue
+        col, side = ACCOUNT_OF[k]
+        bad = sorted({r[col] for r in rows if len(r) > col and r[col] in held_acc[side]})
+        g.add("Run 7", n, "no row for an account that is fix-first (it moves with its account)", len(bad), bad)
+    # ---- Run 7: every works order X3 refuses (no BOM 10 / no route 10 / raw material) has moved to fix-first
+    for n in sorted(books):
+        if kind_of(n) != "YA004MFG" or FIX_FIRST in n:
+            continue
+        wb = _lw0(io.BytesIO(files[n]), read_only=True)
+        refused = {int(r[0]) for r in (wb["Issues to fix"].iter_rows(min_row=2, values_only=True)
+                                       if "Issues to fix" in wb.sheetnames else []) if r and r[0] and RF.mfg_reason(r[1])}
+        moved = {int(r[0]) for r in (wb["Moved to fix-first"].iter_rows(min_row=2, values_only=True)
+                                     if "Moved to fix-first" in wb.sheetnames else []) if r and r[0]}
+        left = sorted(refused - moved)
+        g.add("Run 7", n, "no works order Sage X3 refuses (no BOM 10, no route 10, raw material) in the load - those go "
+              "to fix-first", len(left), [f"data sheet row {x}" for x in left], note=pre)
     # ---- 1e a transactions set is complete: all six transaction files, never one quietly missing (7 Dec)
     six = ("YA004SMR", "YA004POH", "YA004SOHPJ", "YA004MFG", "YA004BICY", "YA004BISY")
     have = {kind_of(n) for n in loads}
@@ -302,13 +364,24 @@ def check(files, a):
         raw = ext.read_bytes()
         t = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8-sig", "replace")
         grid = Counter(ln.split("\t", 1)[0] for ln in t.splitlines() if ln.strip())
+        not_open = Counter()                 # Run 7: rows not open (under 0.001) - listed on the set workbook
+        for n in files:
+            if n.lower().endswith(".xlsx") and "accounted" in n.lower():
+                wb = _lw0(io.BytesIO(files[n]), read_only=True)
+                if "Not open (under 0.001)" in wb.sheetnames:
+                    not_open.update(r[0] for r in wb["Not open (under 0.001)"].iter_rows(min_row=2, values_only=True) if r and r[0])
         for kind, gname in (("YA004SOHPJ", "SOH"), ("YA004POH", "POH"), ("YA004MFG", "WOR"), ("YA004SMR", "SMR"),
                             ("YA004BICY", "BICX"), ("YA004BISY", "BISX")):
-            for n, (k, rows) in parsed.items():
-                if k == kind and grid.get(gname):
-                    short = grid[gname] - len(rows)
-                    g.add("1f", n, f"every extract row is in the file ({gname} {grid[gname]:,} in the extract, "
-                          f"{len(rows):,} in the file)", max(short, 0), [f"{short:,} rows missing"] if short > 0 else [])
+            mine = [(n, rows) for n, (k, rows) in parsed.items() if k == kind]
+            if not mine or not grid.get(gname):
+                continue
+            main_ = next((n for n, _ in mine if FIX_FIRST not in n), mine[0][0])
+            in_load = sum(len(rows) for n, rows in mine if FIX_FIRST not in n)
+            in_ff = sum(len(rows) for n, rows in mine if FIX_FIRST in n)
+            short = grid[gname] - in_load - in_ff - not_open[kind]
+            g.add("1f", main_, f"every extract row is accounted for ({gname} {grid[gname]:,} in the extract: {in_load:,} "
+                  f"in the load, {in_ff:,} fix-first, {not_open[kind]:,} not open)", max(short, 0),
+                  [f"{short:,} rows missing"] if short > 0 else [])
     # ---- 9 STOP: rows dropped in the extract for want of an account (RUN_SUMMARY / the accounted-for workbook)
     texts = [b.decode("utf-8", "replace") for n, b in files.items() if n.lower().endswith(".md") and "RULES_CHECK" not in n]
     if a.run and (Path(a.run) / "out" / "RUN_SUMMARY.md").exists():
@@ -385,6 +458,9 @@ def main(argv=None):
     ap.add_argument("--extract", default="", help="the extract's as-at as the Notes sheets state it, e.g. '2 Dec 2026 18:51'")
     ap.add_argument("--zip", default="", help="make this zip of the set - only if the check passes")
     ap.add_argument("--report", default="", help="folder for RULES_CHECK.md (default: the set folder)")
+    ap.add_argument("--before-fix-first", action="store_true",
+                    help="a build's own out folder, before fix_first.py splits it (regenerate step 3b): rows Sage X3 "
+                         "refuses are listed (NOTE), not a stop - the hand-over set's check stops on them")
     a = ap.parse_args(argv)
     files = read_set(a.set)
     g = check(files, a)

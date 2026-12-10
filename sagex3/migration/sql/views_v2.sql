@@ -1,5 +1,7 @@
 -- 9 Dec (Ethan, Run 7: a PO line open for 0.00001 EA): an order line is open when at least 0.001 is left to
 -- deliver / receive. Less is a rounding remainder Access left on a line delivered or received in full.
+-- 10 Dec (the same for stock): a lot is stock when at least 0.001 is physically held. 17 lots on the 7 Dec extract
+-- held 0.00001 or 0.0006 EA (powders, a tube) - rounding remainders worth pennies, not stock.
 -- views_v2.sql
 --
 -- The five transactional views rewritten against the templates Marc and Ethan issued.
@@ -285,7 +287,7 @@ FROM dbo.ASC_LOT_TBL l
 -- twice. On 3 Dec 10:43 the view gave 8,335 lots against 8,329 counted straight from ASC_LOT_TBL.
 OUTER APPLY (SELECT TOP 1 pm.PMA_UOM FROM dbo.ASC_PMA_TBL pm
              WHERE pm.PMA_PART_ONLY COLLATE DATABASE_DEFAULT = l.LOT_PART_ONLY COLLATE DATABASE_DEFAULT) p
-WHERE l.LOT_PHYSICAL > 0;
+WHERE l.LOT_PHYSICAL >= 0.001;
 GO
 
 -- ===========================================================================

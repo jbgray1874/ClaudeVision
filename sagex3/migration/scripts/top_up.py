@@ -370,7 +370,8 @@ def gate(out, run, a):
     stock = next((r[3] for f in (Path(out) / "2_stock").glob("*.txt")
                   for r in [(f.read_text(encoding=ENC).splitlines() or [""])[0].split(";")] if len(r) > 3), "")
     rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", stock or a.required_date,
-                          "--required-date", a.required_date, "--extract", as_at_of(run)])
+                          "--required-date", a.required_date, "--extract", as_at_of(run),
+                          "--before-fix-first"])   # 10 Dec: regenerate step 3b splits; step 4 checks the hand-over set
     # 1f: the check's ISSUE rows (in the load, flagged) go on the hand-over workbook's 'Issues to fix' too
     md = Path(out) / "RULES_CHECK.md"
     acc = next(Path(out).glob("0_*.xlsx"), None)

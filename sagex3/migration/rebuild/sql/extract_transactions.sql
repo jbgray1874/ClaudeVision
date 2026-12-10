@@ -202,7 +202,7 @@ SELECT 'STOCKVAL' AS grid, LTRIM(RTRIM(ISNULL(l.LOT_WH, ''))) AS warehouse, COUN
        CAST(SUM(l.LOT_PHYSICAL * (ISNULL(l.LOT_COST_EACH, 0) + ISNULL(l.LOT_LAB_COST_EACH, 0)
           + ISNULL(l.LOT_OHD_COST_EA, 0) + ISNULL(l.LOT_OTHER_COST_EA, 0))) AS decimal(18, 2)) AS full_cost
 FROM dbo.ASC_LOT_TBL l
-WHERE l.LOT_PHYSICAL > 0
+WHERE l.LOT_PHYSICAL >= 0.001                -- 10 Dec: as vw_SMR_V2 (a remainder is not stock)
 GROUP BY LTRIM(RTRIM(ISNULL(l.LOT_WH, '')))
 ORDER BY warehouse;
 
