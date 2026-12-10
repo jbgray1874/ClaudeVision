@@ -3741,7 +3741,7 @@
    "jira": "SCRUM-405",
    "priority": "P1",
    "title": "Customer Services morning email (8am): due, delivered-not-invoiced, on hold, unpaid pro formas, order-entry gaps",
-   "answer": "Proposed 10 Dec (CSQ-16, 36, 38, SCRUM-365): weekdays 8am to the team - due this week not delivered; delivered not invoiced by age; on hold; pro formas unpaid; lines at zero price or missing project code / customer order ref. Same scheduled email as the Tracker's. About a day; the hold marker needs the Sage X3 hold field (CSQ-16). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41: cs_morning_email.py - late lines, due this week not delivered, ready to ship, delivered not invoiced, order checks; SDI Intelligence sender; --pull reads Sage X3 first. Scheduled 07:45 weekdays as SYSTEM. Goes to James only until go-live (Sage X3's order book is test data until then); 'on hold' and 'unpaid pro formas' join when Marc answers CSQ-16 / CSQ-17.\n\n10 Dec 15:50: deployed. Goes to James and Selina, from SDI Mig until go-live, with TEST in the subject. Weekdays 07:45, reading Sage X3 first."
+   "answer": "Proposed 10 Dec (CSQ-16, 36, 38, SCRUM-365): weekdays 8am to the team - due this week not delivered; delivered not invoiced by age; on hold; pro formas unpaid; lines at zero price or missing project code / customer order ref. Same scheduled email as the Tracker's. About a day; the hold marker needs the Sage X3 hold field (CSQ-16). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41: cs_morning_email.py - late lines, due this week not delivered, ready to ship, delivered not invoiced, order checks; SDI Intelligence sender; --pull reads Sage X3 first. Scheduled 07:45 weekdays as SYSTEM. Goes to James only until go-live (Sage X3's order book is test data until then); 'on hold' and 'unpaid pro formas' join when Marc answers CSQ-16 / CSQ-17.\n\n10 Dec 15:50: deployed. Goes to James and Selina, from SDI Mig until go-live, with TEST in the subject. Weekdays 07:45, reading Sage X3 first. 15:59: first email sent to James and Selina. The schedule was made without --env mig, so it is being remade with it."
   },
   {
    "parent": "",
@@ -3932,6 +3932,25 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-10",
    "sdi_only": false
+  },
+  {
+   "id": "SCRUM-410",
+   "ref": "PORTAL-HTTPS",
+   "jira": "SCRUM-410",
+   "parent": "",
+   "group": "Portal",
+   "area": "Systems",
+   "title": "Portal on HTTPS: remove Chrome's \"Not secure\" on the SDI Intelligence portal",
+   "status": "To Do",
+   "priority": "P2",
+   "owner": "James",
+   "raised_by": "James Gray",
+   "raised": "2026-12-10",
+   "answer": "Chrome shows \"Not secure\" for every plain-HTTP page, inside the company network or not. Fix: serve the portal over HTTPS under a server name, with a certificate company PCs already trust: SDI's own certificate authority if the domain has one, else a certificate for a wearesdi.com name. First step: check the server for a company certificate authority, how the service starts, and its full name.",
+   "finance_only": false,
+   "sdi_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-10"
   }
  ]
 }
