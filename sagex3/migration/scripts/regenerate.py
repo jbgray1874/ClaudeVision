@@ -25,6 +25,8 @@ Steps - each one stops the whole run if it fails; nothing is skipped (rule 1e) a
                                          Everything-accounted-for workbook); it runs the rules check too
     3d. dni_exceptions.py                only if ref/ holds Selina's *DNI*.xlsx: her despatched-not-invoiced lines
                                          matched to Access (the extract's SODNI grid) -> 5_dni_exceptions/ (SCRUM-398)
+    3e. sales_reps_update.py              only if ref/ holds Charlotte's *ccount_manager*.xlsx: each customer's sales
+                                         rep and report line (statistical group 1) for Acuity -> 6_customer_sales_reps/
     4. rules_gate.py --zip               the rules check again, and the zip - made only on a PASS
 Writes <run>/REGENERATE.md (what ran, on what, the result) and <runs>/<target>_complete_set_<cut-off>.zip.
 """
@@ -178,6 +180,9 @@ def main(argv=None):
         if any((run / "ref").glob("*DNI*.xlsx")):
             step("3d", "Despatched-not-invoiced exceptions: Selina's list matched to Access (dni_exceptions.py - 10 Dec)",
                  [py, HERE / "dni_exceptions.py", run, set_dir], log)
+        if any((run / "ref").glob("*ccount_manager*.xlsx")):
+            step("3e", "Customer sales reps and report lines: Charlotte's mapping for Acuity (sales_reps_update.py - 10 Dec)",
+                 [py, HERE / "sales_reps_update.py", run, set_dir], log)
         import top_up
         stamp = top_up.cut_off(run)[1]
         zip_path = run.parent / f"{a.target.replace(' ', '_')}_complete_set_{stamp}.zip"

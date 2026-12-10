@@ -3,7 +3,8 @@
     python finance_reconciliation.py --run <run folder> --set <set folder> --xout <xlsx>
         [--earlier <an earlier extract_transactions.txt>]       e.g. the 2 Dec 18:51 sign-off extract
         [--access-debtors <xlsx>] [--access-creditors <xlsx>]   Finance's own Access aged reports
-        [--pull <SDI Mig pull folder>]                          x3_api.py pull sales_invoices supplier_invoices --env mig
+        [--pull <SDI Mig pull folder>]                          x3_api.py pull open_items supplier_invoices --env mig
+                                                                (debtors: open_items, else sales_invoices - 10 Dec)
 
 Claire (10 Dec): "have you reconciled these like last time?" - the November sign-off workbook, for the current load.
 One walk per ledger, each step an item-by-item match, so every difference has its items and its reason:
@@ -41,6 +42,8 @@ from expected_totals import HEAD, MONEY, SIGN, TOTAL, data_rows, num  # noqa: E4
 GRID = {"debtors": "AGEDDR", "creditors": "AGEDCR"}
 STEM = {"debtors": "YA004BICY", "creditors": "YA004BISY"}
 NODE = {"debtors": "sales_invoices", "creditors": "supplier_invoices"}
+# 10 Dec: SDI Mig holds the loaded debtors as OPEN ITEMS only (no sales invoices) - x3FinanceData.openItem, pulled as
+# open_items. Used for debtors when the pull has it.
 # Between two of our own extracts an account with nothing open on one side is timing, not a report filter
 EXTRACT_GROUPS = {"Population - account on Finance's report only": "Timing - account cleared since the earlier extract",
                   "Population - account on our report only": "Timing - account new since the earlier extract",
@@ -88,7 +91,8 @@ def read_load(path, kind, where):
         s = SIGN[kind].get(t, 1)
         rows.append({"type": t, "doc": str(r[1] or "").strip().upper(), "acc": str(r[2] or "").strip().upper(),
                      "ccy": str(r[6] or "GBP").strip().upper(), "gbp": r2(s * num(r[7])), "amt": r2(s * num(r[8])),
-                     "date": str(r[9] or "")[:8], "src": str(r[13] or "").strip(), "where": where})
+                     "date": str(r[9] or "")[:8], "due": str(r[11] or "")[:8] if len(r) > 11 else "",
+                     "src": str(r[13] or "").strip(), "where": where})
     return rows
 
 
@@ -99,7 +103,44 @@ def find_one(folder, stem):
     return (main[0] if main else None), (fix[0] if fix else None)
 
 
+def read_open_items(path, kind):
+    """Sage X3's open items (x3FinanceData.openItem) for one side, one row per document: the amounts of its open-item
+    lines added up, the earliest due date, and what's been paid / allocated against it since the load. Field names as
+    find-fields listed them (10 Dec)."""
+    rows = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    rows = rows if isinstance(rows, list) else rows.get("rows", [])
+    want = "cust" if kind == "debtors" else "supp"
+    docs = {}
+    for r in rows:
+        bpt = str(r.get("businessPartnerType") or "").lower()
+        if bpt and want not in bpt and bpt not in (("1",) if kind == "debtors" else ("2",)):
+            continue
+        t = str(r.get("documentType.code") or "").strip().upper()
+        if t not in SIGN[kind]:
+            continue                                   # Sage X3's own documents since the load, not migrated items
+        acc = str(r.get("businessPartner.code") or "").strip().upper()
+        k = (t, str(r.get("documentNumber") or ""), acc)
+        d = docs.setdefault(k, {"type": t, "acc": acc, "ccy": str(r.get("currency.code") or "").upper(), "amt": 0.0,
+                                "gbp": 0.0, "paid": 0.0, "paid_gbp": 0.0, "due": "", "id": k[1]})
+        d["amt"] += abs(num(r.get("amountInCurrency")))
+        d["gbp"] += abs(num(r.get("amountInCompanyCurrency")))
+        d["paid"] += abs(num(r.get("paidAmountInCurrency")))
+        d["paid_gbp"] += abs(num(r.get("paidAmountInCompanyCurrency")))
+        due = str(r.get("dueDate") or "").replace("-", "")[:8]
+        d["due"] = min(x for x in (d["due"], due) if x) if (d["due"] or due) else ""
+    held = []
+    for d in docs.values():
+        s = SIGN[kind][d["type"]]
+        held.append({"type": d["type"], "acc": d["acc"], "ccy": d["ccy"], "amt": r2(s * d["amt"]), "gbp": r2(s * d["gbp"]),
+                     "date": d["due"], "due": d["due"], "src": "", "id": d["id"], "status": "",
+                     "paid_gbp": r2(s * d["paid_gbp"]), "acdate": ""})
+    return held
+
+
 def read_pull(pull, kind):
+    oi = Path(pull) / "open_items.json"
+    if kind == "debtors" and oi.exists():
+        return read_open_items(oi, kind)
     p = Path(pull) / f"{NODE[kind]}.json"
     if not p.exists():
         return None
@@ -261,11 +302,14 @@ def ledger(a, kind, wb, walk):
         walk.append(("E", f"Sage X3 (SDI Mig): not pulled yet - run  x3_api.py pull {NODE[kind]} --env mig", "", "", "note"))
     else:
         cur = "amt"                                    # match on the document-currency amount Sage X3 holds
+        oi_mode = any("paid_gbp" in h for h in held)
         p2, only_s, only_h = match(main_rows, held,
-                                   [lambda r: (r["type"], r["acc"], r[cur], r["date"]), lambda r: (r["type"], r["acc"], r[cur]),
+                                   # open items carry the due date, not the document date: compare like with like
+                                   [lambda r: (r["type"], r["acc"], r[cur], r["due"] if oi_mode else r["date"]),
+                                    lambda r: (r["type"], r["acc"], r[cur]),
                                     lambda r: (r["acc"], r[cur]),
                                     lambda r: (r["acc"], r["src"], r["date"]) if r["src"] else (id(r),)])
-        lv_name = ("exact", "date differs", "type differs", "amount differs")
+        lv_name = ("exact", "due date differs" if oi_mode else "date differs", "type differs", "amount differs")
 
         def gbp_of(s, h):                              # Sage X3's GBP; for a supplier item, at the rate we sent
             if h["gbp"] is not None:
@@ -297,6 +341,10 @@ def ledger(a, kind, wb, walk):
             diffs_rows.append(("Load file -> Sage X3", "In Sage X3, not sent", "", h["acc"], h["type"], h["id"], h["date"],
                                r2(gbp), f"left from an earlier load or keyed by hand ({h['ccy']} {h['amt']:,.2f}"
                                + ("" if h["ccy"] in ("GBP", "") or h["gbp"] is not None else ", not in GBP: 0 counted") + ")"))
+        paid = r2(sum(h.get("paid_gbp") or 0.0 for h in held))
+        if oi_mode and abs(paid) >= 0.005:
+            walk.append(("E", f"Paid / allocated in SDI Mig since the load (testing), not a load difference: GBP {paid:,.2f}",
+                         "", paid, "note"))
         if only_s:
             walk.append(("E", "  Sent, not in Sage X3", len(only_s), -total([main_rows[i] for i in only_s], "gbp"), "step"))
         if moved:

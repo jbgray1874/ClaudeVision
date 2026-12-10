@@ -10873,4 +10873,32 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     date); `sql/add_accounts_2026-12-10.sql` in SSMS (the five accounts Claire asked for, before the next extract);
     the legacy-number register after the 11 Dec reload (Sage numbers change with the reload); Claire's two 2 Dec
     reports into the reconciliation; the part-invoiced check again for the part-paid count.
+- **10 Dec, 14:05 – Charlotte's account manager mapping into the build (SCRUM-373); SDI Mig's debtors read from open items (SCRUM-393).**
+  - **Charlotte's `Account_manager_mapping_2.xlsx`** (our MIG-AM workbook, filled in): "X3 sales rep - override" set on
+    521 of 532 customers, as "<report line> - <person(s)>", plus "Account not required on Sage" (126), "Finance" and
+    "Unassigned". Saved in the scratchpad; on the server it goes in the run's `ref/` (customer and staff names: never git).
+  - **Where it goes in Sage X3:** the person is the customer's **sales rep** (rep 1, rep 2 when two share it); the line is
+    customer **statistical group 1**, which reports add up by (`customerSalesReps` / `customerStatisticalGroups`,
+    schema search 1 Dec). YA004BPC (34 columns) carries neither, so it's an **update list for Acuity** after the
+    customers load: create the reps and group values, then update each customer.
+  - **New build step 3e `scripts/sales_reps_update.py`** (runs when `ref/*ccount_manager*.xlsx` is there) ->
+    `<set>/6_customer_sales_reps/Customer_sales_reps_<cut-off>.xlsx`: Read me, Summary, Sales reps, Report lines,
+    Customer update (BPCNUM, REP 1, REP 2, TSCCOD 1), Not required on Sage, Not covered, Questions. Customers = Sage X3's
+    list (`ref/x3/customers.csv`) + the ones the set adds. Codes are proposed (initials; first word + initials), marked
+    yellow, for Charlotte / Acuity to change. "FMCG" and "FMCG Accounts" are one line.
+  - **On her file + SDI Mig's 331 customers:** 286 customers to update; 12 sales reps and 13 report lines to create.
+    38 marked "not required" are in Sage X3: **15 have open invoices or orders (must stay)**, 23 have nothing open
+    (in only by the two-year rule; can come out of the go-live load - Charlotte / Claire to confirm). 8 customers in
+    Sage X3 have no line (all with open items or orders). One person is given by first name only and shares it with
+    another (question on the sheet); her Questions sheet is still unanswered (14).
+  - **`x3_api.py`: new data set `open_items`** = `x3FinanceData.openItem` (fields as `find-fields customerinvoice openitem`
+    listed them on the server, 10 Dec; controlAccount / closedStatus / openItemType / postedStatus / paymentDate
+    optional). SDI Mig has no sales invoices: the loaded debtors are open items only.
+  - **`check_sdi_mig_load.py` and `finance_reconciliation.py`** read debtors from `open_items` when pulled (else
+    sales_invoices): one row per document (its open-item lines added up, earliest due date), customers only, matched
+    on type + customer + amount + due date (BICY column L). Paid / allocated in SDI Mig since the load is shown apart,
+    not as a load difference. Tested on the 8 Dec set with a made-up pull: the missing item, the extra item, the
+    changed amount and the split item all named correctly, nothing else.
+  - **Next (James, server):** `pull open_items --env mig`, then zip the 10 Dec pull folder for the load check and
+    Finance's reconciliation.
 

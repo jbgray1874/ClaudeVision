@@ -511,6 +511,11 @@ NODES = {
     # 9 Dec (Claire, Finance: map Access's trial balance to the Sage X3 codes): the chart of accounts - node and fields
     # as `find-fields account` listed them on the server (x3_fields_accounts.txt, 9 Dec). Read-only.
     "gl_accounts":            ["x3FinanceData", "account"],
+    # 10 Dec (SCRUM-393, Finance's reconciliation): the customer and supplier OPEN ITEMS Sage X3 holds - what's owed and
+    # what's paid against each - for the debtors side (SDI Mig has no sales invoices: the loaded debtors are open items
+    # only). Node and fields as `find-fields customerinvoice openitem` listed them on the server
+    # (x3_fields_customer_items.txt, 10 Dec) - none guessed. Read-only.
+    "open_items":             ["x3FinanceData", "openItem"],
 }
 LIVE_ORDERS = {"works_orders", "wo_products", "wo_materials", "wo_operations", "stock", "so_lines", "po_lines", "products",
                "boms", "routes"}
@@ -604,12 +609,17 @@ LEAN = {
     "supplier_invoices":      "id invoiceType { code } category status debitOrCredit supplierSourceDocument sourceDocumentDate "
                               "invoiceNumber billBySupplier { _id } currency { code } totalAmountIncludingTax accountingDate",
     "purchase_invoice_types": "code localizedDescription purchaseInvoiceCategory invoiceCategory",
+    "open_items":             "_id documentType { code } documentNumber lineNumber openItemLineNumber "
+                              "businessPartner { code } businessPartnerType currency { code } dueDate sign "
+                              "amountInCurrency amountInCompanyCurrency paidAmountInCurrency paidAmountInCompanyCurrency "
+                              "site { code } company { code }",
 }
 # Pulled on request (Daily Sales' Build, Commercial Invoices), not by Live Orders' Regenerate
 ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_lines", "pick_tickets",
               "pick_ticket_lines", "customer_reps", "customer_stat_groups", "customers", "products_customs",
               "customer_addresses", "customer_address_lines", "ship_to_addresses", "delivery_address_lines", "projects", "suppliers",
-              "po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices", "purchase_invoice_types"}
+              "po_receipt_lines", "po_receipts", "purchase_invoices", "supplier_invoices", "purchase_invoice_types",
+              "open_items"}
 # 25 Nov: fields Live Orders wants whose names in this X3 aren't confirmed. Each is tried once per pull with one row
 # (a wrong name fails only that try) and added to the data set's fields only if X3 accepts it.
 #  - stock: the product's code (the stock read product { _id } only; if _id isn't the part code, every works order
@@ -622,6 +632,8 @@ ON_REQUEST = {"sales_invoices", "sales_invoice_lines", "deliveries", "delivery_l
 #    without it (SDI Mig) still pulls
 OPTIONAL = {
     "stock":    ["product { code }"],
+    # 10 Dec: listed by find-fields on openItem, kept optional so a wrong reading of a field's shape costs only itself
+    "open_items": ["controlAccount", "closedStatus", "openItemType", "postedStatus", "paymentDate"],
     "so_lines": ["salesOrder { customerOrderReference }", "salesOrder { currency { code } }", "currency { code }",
                  "shipmentDate",                         # 2 Dec (Rachael): the line's ship date = the live order date
                  "majorProductVersion { code }",         # 2 Dec (Dave): the revision ordered on the line

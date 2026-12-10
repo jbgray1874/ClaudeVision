@@ -7,7 +7,7 @@ folder or zip sent to Acuity (sub-folders and the 0_ / 1_ ... prefixes are fine;
 it wasn't loaded). The pull is SDI Mig's own data through the portal's read-only X3 link:
 
     x3_api.py pull customers suppliers ship_to_addresses products boms routes stock so_lines po_lines works_orders
-                   wo_products supplier_invoices [sales_invoices] --env mig            (server window)
+                   wo_products supplier_invoices open_items --env mig                  (server window)
 
 The workbook (SDI_Mig_load_check_<date>.xlsx):
 
@@ -19,7 +19,7 @@ The workbook (SDI_Mig_load_check_<date>.xlsx):
   Products / BOMs / Routes   each product, BOM line and route operation in the files
   Stock              every stock line (product, location, status, quantity); Stock by product = totals that differ
   Sales orders / Purchase orders / Works orders   every line that isn't an exact match
-  Debtors / Creditors  every open item that isn't an exact match (debtors once the node holding them is known)
+  Debtors / Creditors  every open item that isn't an exact match (debtors from SDI Mig's open items, 10 Dec)
   Accounts           customers / suppliers the order and ledger files use that SDI Mig doesn't hold
   Products missing   products the files use that SDI Mig doesn't hold
 
@@ -426,18 +426,36 @@ def main():
     else:
         notes.append("Works orders: " + ("no YA004MFG in the out folder" if not mfg_file else "no wo_products / works_orders in the pull"))
 
-    # ---- debtors: only if SDI Mig's sales invoices hold the migrated open items
+    # ---- debtors: SDI Mig holds them as OPEN ITEMS (x3FinanceData.openItem, pulled as open_items - 10 Dec); the
+    # sales invoices only if a pull has no open_items
     bicy = find(out, "YA004BICY")
-    inv = load(pull, "sales_invoices")
-    types_held = Counter(code(r.get("invoiceType.code")) for r in (inv or []))
-    if bicy and inv and any(t in SIGN["debtors"] for t in types_held):
-        sent = []
-        for r in data_rows(bicy, "Data with Headings", 2):
-            t = code(r[0])
-            sent.append(dict(type=t, doc=str(r[1] or ""), acc=code(r[2]), ccy=code(r[6]) or "GBP", gbp=round(num(r[7]), 2),
-                             amt=round(num(r[8]), 2), date=day(r[9]), src=str(r[13] or ""),
-                             value=SIGN["debtors"].get(t, 1) * num(r[7]), id=""))
-        held = []
+    oi = load(pull, "open_items")
+    inv = None if oi is not None else load(pull, "sales_invoices")
+    held = []
+    if oi is not None:
+        docs = {}
+        for r in oi:
+            bpt = str(r.get("businessPartnerType") or "").lower()
+            if bpt and "cust" not in bpt and bpt != "1":
+                continue
+            t = code(r.get("documentType.code"))
+            if t not in SIGN["debtors"]:
+                continue
+            acc = code(r.get("businessPartner.code"))
+            d = docs.setdefault((t, str(r.get("documentNumber") or ""), acc),
+                                dict(type=t, doc="", acc=acc, ccy=code(r.get("currency.code")), gbp=0.0, amt=0.0, paid=0.0,
+                                     date="", id=str(r.get("documentNumber") or ""), src="", status=""))
+            d["amt"] += abs(num(r.get("amountInCurrency")))
+            d["gbp"] += abs(num(r.get("amountInCompanyCurrency")))
+            d["paid"] += abs(num(r.get("paidAmountInCurrency")))
+            due = day(r.get("dueDate"))
+            d["date"] = min(x for x in (d["date"], due) if x) if (d["date"] or due) else ""
+        for d in docs.values():
+            d["amt"], d["gbp"] = round(d["amt"], 2), round(d["gbp"], 2)
+            d["value"] = SIGN["debtors"][d["type"]] * d["gbp"]
+            d["status"] = f"paid {d['paid']:,.2f}" if d["paid"] else ""
+            held.append(d)
+    elif inv:
         for r in inv:
             t = code(r.get("invoiceType.code"))
             if t not in SIGN["debtors"]:
@@ -448,22 +466,36 @@ def main():
                              gbp=round(gbp, 2), amt=round(abs(num(r.get("totalAmountExcludingTax"))), 2),
                              date=day(r.get("invoiceDate")), src="", value=SIGN["debtors"][t] * gbp, id=str(r.get("id") or ""),
                              status=str(r.get("status") or "")))
-        area("Debtors: open items (YA004BICY) - from SDI Mig's sales invoices", "Debtors", sent, held,
+    if bicy and held:
+        sent = []
+        for r in data_rows(bicy, "Data with Headings", 2):
+            t = code(r[0])
+            # open items carry the DUE date (column L of the load); sales invoices the document date (column J)
+            when = day(r[11]) if oi is not None and len(r) > 11 else day(r[9])
+            sent.append(dict(type=t, doc=str(r[1] or ""), acc=code(r[2]), ccy=code(r[6]) or "GBP", gbp=round(num(r[7]), 2),
+                             amt=round(num(r[8]), 2), date=when, src=str(r[13] or ""),
+                             value=SIGN["debtors"].get(t, 1) * num(r[7]), id=""))
+        src = "open items" if oi is not None else "sales invoices"
+        area(f"Debtors: open items (YA004BICY) - from SDI Mig's {src}", "Debtors", sent, held,
              [lambda r: (r["type"], r["acc"], r["amt"], r["date"]), lambda r: (r["type"], r["acc"], r["amt"]),
-              lambda r: (r["acc"], r["amt"])],
+              lambda r: (r["acc"], r["amt"]), lambda r: (r["type"], r["acc"], r["date"])],
              [("Customer", 11), ("Type sent", 8), ("Type in SDI Mig", 8), ("Document sent", 14), ("SDI Mig document", 18),
-              ("Date sent", 11), ("Date in SDI Mig", 11), ("Currency", 8), ("Amount sent", 13), ("Amount in SDI Mig", 13),
-              ("GBP sent", 13), ("GBP in SDI Mig", 13)],
+              ("Due date sent" if oi is not None else "Date sent", 11),
+              ("Due date in SDI Mig" if oi is not None else "Date in SDI Mig", 11), ("Currency", 8), ("Amount sent", 13),
+              ("Amount in SDI Mig", 13), ("GBP sent", 13), ("GBP in SDI Mig", 13)],
              lambda s, h: [g(s or h, "acc"), g(s, "type"), g(h, "type"), g(s, "doc"), g(h, "id"), g(s, "date"),
                            g(h, "date"), g(s or h, "ccy"), g(s, "amt"), g(h, "amt"), g(s, "gbp"), g(h, "gbp")],
-             "Net GBP by currency (credits negative)")
+             "Net GBP by currency (credits negative)",
+             levels=("exact", "date differs", "type differs", "amount differs (same customer, type and date)"))
+        paid = sum(d.get("paid", 0) for d in held)
+        if paid:
+            notes.append(f"Debtors: {sum(1 for d in held if d.get('paid'))} items have been paid or allocated in SDI Mig "
+                         f"since the load (testing), {paid:,.2f} in their currencies. They still match on the amount loaded.")
     else:
-        there = ", ".join(f"{t or 'blank'} {n}" for t, n in types_held.most_common(8))
-        why = ("sales_invoices wasn't pulled" if inv is None else
-               "SDI Mig's sales invoices hold no MINV / MCRN items" + (f" (types there: {there})" if there else ""))
-        notes.append(f"Debtors and creditors (open items): {why}. The migrated open items need their own data set: "
-                     "find the X3 node with  x3_api.py schema  (read-only, no data), then it is added here. "
-                     "Field names are never guessed.")
+        why = ("no YA004BICY in the set" if not bicy else
+               "neither open_items nor sales_invoices was pulled" if oi is None and inv is None else
+               "SDI Mig holds none of the migrated types (MINV / MCRN / MREC / MJDT / MJCT) for customers")
+        notes.append(f"Debtors: {why}. Pull them with  x3_api.py pull open_items --env mig.")
 
     # ---- creditors: SDI Mig's supplier invoices hold the migrated open items (MINV / MCRN / MPAY ...)
     bisy = find(out, "YA004BISY")
