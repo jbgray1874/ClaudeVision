@@ -11019,4 +11019,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     5. SCRUM-408 invoice mailer (CSQ-37) - 2-3 days, depends on Marc and the invoice PDF;
     6. SCRUM-409 outstanding orders upgrade in Search (SCRUM-365) - half a day to a day.
   - Recommended order: 2 and 6 now (no dependencies), then 4; 1, 3 and 5 as Marc answers. Email to Selina drafted.
+- **10 Dec, 15:18 – Adam's changes live (SCRUM-403).** James ran the repair (`--apply` 15:09), the restart, pull and robocopy.
+  All four are on the server: the two hide buttons, the Drawing column (already in the data, shows at once) and the
+  Supplier column (needs one Regenerate - the data file before it has no supplier). Email to Adam after the Regenerate.
 
