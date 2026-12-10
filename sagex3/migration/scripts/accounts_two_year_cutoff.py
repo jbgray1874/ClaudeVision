@@ -37,6 +37,15 @@ OVERRIDES = {
     ("S", "BAL500"): {"bps": {7: "DOM"}},        # tax rule (VACBPR, column H) - Claire, 6 Dec: "should be DOM"
 }
 WHY = {("S", "BAL500"): "tax rule DOM (Claire, 6 Dec)"}
+# Accounts Finance wants in Sage X3 although nothing is open on them (Claire, 10 Dec - SCRUM-394 / SCRUM-395; added to
+# the cross-reference by sql/add_accounts_2026-12-10.sql): kept by name, and listed as kept on the workbook
+FINANCE_KEEP = {
+    ("C", "MAR103"): "non-assigned account (Access MAR54): 'We need all 3 accounts in Sage' (Claire, 10 Dec)",
+    ("C", "MAR104"): "assigned account (Access MAR003): 'We need all 3 accounts in Sage' (Claire, 10 Dec)",
+    ("C", "DEL102"): "non-assigned account (Access TDG01): 'we need both in Sage' (Claire, 10 Dec)",
+    ("C", "EAR100"): "Early settlement discount (Access ESD01): wanted in Sage (Claire, 10 Dec)",
+    ("C", "HMR100"): "HMRC fuel scale charge (Access FSC01): wanted in Sage (Claire, 10 Dec)",
+}
 
 
 def read_load(path):
@@ -95,6 +104,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     def keep(kind, code):
+        if (kind, code) in FINANCE_KEEP:
+            return True, "kept by Finance: " + FINANCE_KEEP[(kind, code)]
         x = act.get((kind, code))
         if x is None:
             return True, "not in the cross-reference - kept, check"

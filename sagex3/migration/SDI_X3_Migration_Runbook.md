@@ -1432,6 +1432,7 @@ The run folder is `runs/<extract date>` (scratchpad in a Claude session - privat
 | 5, 6, 7, 8, 9 (the five extracts) | `<run>/extract/` |
 | 10, 11, 12 | `<run>/ref/` |
 | Jim's `Locations.xlsx` (Sage X3 location list) | `<run>/ref/` - the last one, unless Jim sends a new one |
+| Finance's `Customer_List_master.xlsx` (Claire's list: column T = each customer's accounting code) | `<run>/ref/` - required from 10 Dec; the build stops without it (every customer would go out STD) |
 | `products.csv`, `customers.csv`, `suppliers.csv` (step 4) | `<run>/ref/x3/` |
 | `supplier_code_corrections.csv` | `<run>/ref/` - only if Sage codes were corrected after the extract (8 Dec) |
 
@@ -1582,8 +1583,8 @@ the feeds all have to be perfect". Each line: what Finance asked, where the buil
 | F18 | Copies of past invoices / ADM documents | not migrated - Access stays available to look up | - |
 | F19 | Intercompany customers (SDI100 / SDI101) and staff expense suppliers: loaded, flagged; Finance decides whether they stay. Claire 10 Dec: "If there are accounts with balances on then these need to go in" | every account with anything open is coded and loaded since 7 Dec (`add_open_accounts_to_xref.sql`) - at 7 Dec: 7 staff expense accounts, 8 items, £774.60 | the rules check's extract-against-load count (nothing left out) |
 | F20 | ESD01 (early settlement discount) and FSC01 (HMRC fuel scale charge) ARE wanted in Sage; IBS01 is not (Claire, 10 Dec) | nothing open on either, so not coded yet - SCRUM-394 | until done, they're on the extract's NEWC list (traded, nothing open) |
-| F21 | Customer accounting codes (STD non-assigned / ID assigned / EU euro) as Finance's list - it decides the debtors control account (3 Dec; Claire's answers returned 10 Dec) | `fill_customer_acccod.py` from her workbook | SCRUM-395; then `expected_totals.py` shows the control-account split |
-| F22 | Debtors and creditors totals tie to the trial balance's control accounts; Access reports at the extract's moment (Claire, 10 Dec: her reports were run 2 Dec evening, the extract later - "work with the ones you ran") | the extract's AGEDDR / AGEDCR grids are our Access reports, same data, same moment | `compare_access_reports.py` names every timing difference against hers; SCRUM-393 |
+| F21 | Customer accounting codes (STD non-assigned / ID assigned / EU euro) as Finance's list - it decides the debtors control account (3 Dec; Claire's answers 10 Dec: "go with the setting the Access report had", every Access account its own Sage account with its own setting) | `acccod.py`: column T of Finance's list **by Access account** through the cross-reference; `build_accounts_load_first.py` sets column Q from `<run>/ref/Customer_List_master.xlsx` (regenerate stops without it); a code not on her list is provisional (EU for euro, else STD) and listed on 'Check' | rules check 12b: column Q = her list for every customer (Run 7's file fails it on 20); SCRUM-395 |
+| F22 | Debtors and creditors totals tie to the trial balance's control accounts; Access reports at the extract's moment (Claire, 10 Dec: her reports were run 2 Dec evening, the extract later - "work with the ones you ran") | the extract's ledger grids are our Access reports, same data, same moment | `finance_reconciliation.py`: Finance's report -> our extract at the same moment -> timing to the load extract -> the load files and fix-first -> Sage X3, item by item; SCRUM-393 |
 
 ## 13. State at 27 October 2026
 
@@ -10583,3 +10584,42 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   she asked for; Acuity loaded it the following day (hence "the 3rd"), which doesn't change the figures. SDI Mig has
   since been reloaded from the 7 Dec extract to test fixes; the reconciliation (SCRUM-393) walks from her 2 Dec reports
   to Sage, naming every item that changed between 2 and 7 Dec as timing.
+- **11:09 – Finance: the reconciliation (SCRUM-393), Claire's accounting codes (SCRUM-395), her five accounts (SCRUM-394).**
+  James: "the finance data should be loaded already so we need to tell claire we will work on a full reconciliation ...
+  let's finalise that now."
+  - **`finance_reconciliation.py` (new):** one walk per ledger, every step matched item by item: Finance's own Access
+    report (where given) -> our extract at the same moment -> timing (new, cleared, part paid, accounts new / cleared)
+    -> the load extract -> the load files (BICY / BISY) and the fix-first folder -> Sage X3 (SDI Mig's `sales_invoices`
+    / `supplier_invoices`, migrated types only). Workbook: Read me, Summary, by account, differences (Finance only).
+    Tested on a made-up pull with known differences (missing, extra, other amount, other currency amount): each found.
+  - **Run on 2 Dec 18:51 -> 7 Dec 22:06 -> the set Acuity loaded:** debtors 843 items £8,739,471.69 -> timing (48 new,
+    21 cleared, 3 part paid, 14 accounts new, 3 cleared) -> 881 items £7,354,586.93 = the BICY file, to the penny;
+    creditors 2,066 £5,362,643.00 -> timing (106 new, 7 cleared, 2 part paid, 51 accounts new, 4 cleared) -> 2,212
+    £5,787,046.55 = the BISY file, to the penny. Nothing in the extract is missing from the files. Repeated receipt
+    references (BACS) are numbered BACS-2 ... in the extract and matched on that number. SDI Mig's side needs one pull
+    (`x3_api.py pull sales_invoices supplier_invoices --env mig`); on 9 Dec its supplier invoices were 2,212 (MINV 2,187,
+    MPAY 22, MCRN 3) - the BISY file's count. Claire's 2 Dec evening reports (attached to her email) go in with
+    `--access-debtors / --access-creditors`.
+  - **Accounting codes - a build bug, fixed.** Every load-first customer went out STD (`build_new_customers.py`'s
+    default): Run 7's customer file fails the new check on 20 customers. The 2 Dec comparison also looked Claire's
+    codes up by her sheet's Sage-code column, mostly blank - so "not on your list" (20) were on it under their Access
+    codes, as she said. New `acccod.py`: column T by Access account through the cross-reference.
+    `build_accounts_load_first.py` sets column Q from `<run>/ref/Customer_List_master.xlsx`; `regenerate.py` stops
+    without it; the rules check (12b) compares every row with her list. Tested on a copy of Run 7: 27 rows set, 4
+    provisional (new since her list: COS101 / CWU01, ECO100 / EUL03, KAO100 / KUL02 STD; TEC126 / TIE20 EU) - for
+    Claire to confirm; without the list the check fails; Run 7's file fails on 20.
+  - **SDI Mig now (9 Dec pull):** 77 of 331 customers differ from her list - 55 STD -> ID, 22 STD -> EU; 254 right.
+    `acccod.py updates` writes the list for Acuity (codes only).
+  - **Claire's "to choose" four are already split:** the 7 Dec cross-reference gives every Access account its own Sage
+    code (BOT01 = BOO102 ID, BOT04 = BOO105 STD; WBI01 = WHI102 STD, WBI02 = WHI101 ID; MAR002 = MAR101 ID;
+    TDG02 = DEL101 ID). Three weren't in it (nothing open, so never coded): `sql/add_accounts_2026-12-10.sql`
+    adds MAR54 -> MAR103 (STD), MAR003 -> MAR104 (ID), TDG01 -> DEL102 (STD), and ESD01 -> EAR100, FSC01 -> HMR100
+    (STD; SCRUM-394), insert-only, our own table. `accounts_two_year_cutoff.py` keeps the five by name
+    (FINANCE_KEEP), listed as kept. Codes checked free in SDI Mig and the cross-reference.
+  - **Fix-first, in plain words:** the rows Sage X3 refuses until someone corrects Access - in the zip, in their own
+    folder, loaded once fixed; the next extract moves them back into the main files by itself. CRC100 and PLS500:
+    Finance (Claire). The 13 works orders: Production (Dave).
+  - **Finance's chat question (codes and part-invoiced):** answered in the Claire email - one Access account = one
+    Sage account through the cross-reference, every row converted as it's extracted, Access numbers kept on every
+    item; only what's still to deliver / receive goes on an order line, only the unpaid balance on an open item;
+    delivered / received but not invoiced at the cut-off is accrued by Finance (Access lists on request).

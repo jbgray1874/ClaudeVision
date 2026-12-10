@@ -196,6 +196,23 @@ def check(files, a):
             bad = sorted({r[1] for r in rows if len(r) > 1 and not pat.fullmatch(r[1])})
             g.add("12b", n, f"account codes: three letters then {'1' if k == 'YA004BPC' else '5'}xx (Claire's "
                   "convention)", len(bad), bad)
+        # ---- Finance (Claire, 10 Dec; runbook 12b F21): the accounting code (column Q) is Finance's, by Access account -
+        # until 10 Dec every load-first customer went out STD, so items posted to the wrong debtors control account
+        if k == "YA004BPC" and rows:
+            import acccod as AC
+            tl = AC.find_list(a.run) if a.run else None
+            accx = Path(a.run or ".") / "extract" / "extract_accounts.txt"
+            if not tl or not accx.exists():
+                g.add("12b", n, "accounting code (column Q) from Finance's customer list", 1,
+                      ["Finance's list isn't in ref/ (Customer_List_master.xlsx) - copy it in and run again"])
+            else:
+                from common import read_grids as _rg
+                xg, _ = _rg(accx)
+                want = [list(r) for r in rows]
+                AC.apply_rows(want, [(x[0], x[1]) for x in xg.get("XREFC", [])], AC.finance_list(tl))
+                bad = sorted({f"{r[1]} {r[AC.ACCCOD]} (list: {w[AC.ACCCOD]})" for r, w in zip(rows, want)
+                              if len(r) > AC.ACCCOD and r[AC.ACCCOD] != w[AC.ACCCOD]})
+                g.add("12b", n, f"accounting code (column Q) = Finance's list by Access account ({tl.name})", len(bad), bad)
         if K.get("accounts"):
             continue
         # ---- Finance (Claire, 1 Dec / 12 Nov; runbook 12b): every open item carries its Document (the Access invoice

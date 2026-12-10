@@ -31,6 +31,7 @@ from common import extract_line, read_grids, write_load            # noqa: E402
 import build_bp_sheets as bp                                        # noqa: E402
 import build_new_customers as bnc                                   # noqa: E402
 import build_new_suppliers as bns                                   # noqa: E402
+import acccod                                                       # noqa: E402
 
 ENC = "cp850"
 HF, FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="44546A")
@@ -150,13 +151,25 @@ def build(run):
         bps_rows.append(bns.row([acc[0], v[2]], v, s, s_report))
     assert all(len(r) == 34 for r in bpc_rows) and all(len(r) == 33 for r in bps_rows)
 
+    # ---- accounting code (column Q) from Finance's list by Access code (10 Dec, SCRUM-395) - not the STD default
+    tl = acccod.find_list(run)
+    acc_note = ("NOT SET - Finance's customer list isn't in ref/ (Customer_List_master.xlsx): every customer is STD, "
+                "which the rules check fails")
+    if bpc_rows and tl:
+        ch, prov = acccod.apply_rows(bpc_rows, [(r[0], r[1]) for r in g.get("XREFC", [])], acccod.finance_list(tl))
+        for code, val, why in prov:
+            c_report.append([code, "", "Accounting code (ACCCOD)", "", val, why])
+        acc_note = (f"From Finance's list ({tl.name}, column T, by Access account): {ch} rows set; "
+                    f"{len(prov)} provisional (on 'Check')")
+
     notes = lambda title, what: [[title], [], src,
                                  ["What", what],
                                  ["Why", "The target X3 doesn't hold these accounts yet; the set's orders and open items "
                                          "name them, so they load FIRST (runbook 1f: nothing held back)"],
                                  ["Rules", "As the 18 Nov new accounts (build_new_customers.py / build_new_suppliers.py): "
                                            "Ethan's character rule, tax rule from the Access VAT code, a VAT number only "
-                                           "when valid, UK postcodes tidied. Anything to confirm is on 'Check'"]]
+                                           "when valid, UK postcodes tidied. Anything to confirm is on 'Check'"],
+                                 ["Accounting code", acc_note]]
     made = []
     if bpc_rows:
         made.append(sheet(out / "YA004BPC_customers_load_first.xlsx", "Customers", bp.CUSTOMER, bpc_rows,

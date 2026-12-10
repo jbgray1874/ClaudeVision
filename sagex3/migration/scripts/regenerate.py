@@ -11,6 +11,7 @@ date it can from the extract itself. Runbook section 12 is the procedure around 
     extract/  extract_accounts.txt  extract_products.txt  extract_routes.txt  extract_transactions.txt
               product_suppliers.txt
     ref/      bins_and_delivery.txt  branch_addresses.txt  supplier_bank_details.txt  Locations.xlsx (Jim's list)
+              Customer_List_master.xlsx (Finance's customer list: column T = each customer's accounting code - 10 Dec)
     ref/x3/   products.csv  customers.csv  suppliers.csv   (x3_api.py pull products customers suppliers --env <target>,
               the SAME day as the extract)
     ref/supplier_code_corrections.csv   only if Sage codes were corrected after the extract (apply_code_corrections.py)
@@ -65,6 +66,9 @@ def preflight(run, a):
     if not any((run / "ref").glob("*ocation*.xlsx")) and not any((run / "ref").glob("*ocation*.csv")) \
             and not (run / "ref" / "loc.json").exists():
         problems.append("ref/Locations.xlsx - Jim's Sage X3 location list")
+    if not any((run / "ref").glob("*ustomer*ist*.xlsx")):
+        problems.append("ref/Customer_List_master.xlsx - Finance's customer list (column T: each customer's accounting "
+                        "code; Claire, 10 Dec - without it every customer would go out STD)")
     for f in LISTS:
         p = run / "ref" / "x3" / f
         if not p.exists() or p.stat().st_size == 0:
