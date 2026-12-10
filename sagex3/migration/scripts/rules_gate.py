@@ -189,8 +189,26 @@ def check(files, a):
             if not ff:
                 g.add("Run 7", n, "no account Sage X3 refuses (mandatory VAT / company number, their formats) - those "
                       "go to fix-first", len(bad), sorted(set(bad)), note=pre)
+        # ---- Finance (Claire, 6 Dec; runbook 12b): a new account's code is the first three letters, then 1xx for a
+        # customer or 5xx for a supplier (8 Dec: the 7 Dec script numbered suppliers from 100)
+        if k in ("YA004BPC", "YA004BPS"):
+            pat = re.compile(r"[A-Z0-9]{3}1\d\d" if k == "YA004BPC" else r"[A-Z0-9]{3}5\d\d")
+            bad = sorted({r[1] for r in rows if len(r) > 1 and not pat.fullmatch(r[1])})
+            g.add("12b", n, f"account codes: three letters then {'1' if k == 'YA004BPC' else '5'}xx (Claire's "
+                  "convention)", len(bad), bad)
         if K.get("accounts"):
             continue
+        # ---- Finance (Claire, 1 Dec / 12 Nov; runbook 12b): every open item carries its Document (the Access invoice
+        # number) and its Source Document (the order / the supplier's own reference - it prints on remittances), and
+        # is dated the extract date (items dated after the cut-off move to it, keeping their amount)
+        if k in ("YA004BICY", "YA004BISY"):
+            g.add("12b", n, "Document (column B) filled on every item", sum(1 for r in rows if len(r) > 1 and not r[1]))
+            g.add("12b", n, "Source Document (column N) filled on every item", sum(1 for r in rows if len(r) > 13 and not r[13]))
+            if a.extract:
+                day = a.extract[:10].replace("-", "")
+                bad = Counter(r[5] for r in rows if len(r) > 5 and r[5] != day)
+                g.add("12b", n, f"accounting date = the extract date ({day})", sum(bad.values()),
+                      [f"{d} x{c}" for d, c in bad.items()])
         if k == "ZSDIROU2":
             bad = Counter(r[3] for r in rows if len(r) > 3 and r[3] != "2")
             g.add("Run 7", n, "every route at use status 2, available to use (1 = In development: works orders refused)",

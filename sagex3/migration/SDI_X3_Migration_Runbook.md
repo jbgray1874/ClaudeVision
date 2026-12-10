@@ -1449,13 +1449,27 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
 - **It checks the inputs first** and stops naming anything missing, a no-account / blank-code count above 0 (re-run
   step 2's script 3, then 4, then re-extract), or a past load day. Then: products, costs, BOMs, routes and
   product-suppliers (`rebuild/run.py`, code corrections first) → the six transaction files and the accounts to load
-  first (`run_transactions.py --load-all`) → the hand-over set (`top_up.py --consolidated`) → the rules check and the
-  zip (`rules_gate.py --zip`). Any step failing stops everything. **Fix the build, then run the whole command again -
-  never edit, cut or zip a file by hand.**
+  first (`run_transactions.py --load-all`) → the hand-over set (`top_up.py --consolidated`) → **3a** (SDI Mig only)
+  the routes SDI Mig already holds, at use status 2 (`routes_status_update.py` → `1_master_data/4b_ZSDIROU2_routes_
+  update_to_status_2`) → **3b** fix first (`fix_first.py`): every row Sage X3 refuses (`x3_refusals.py`) moves, with
+  the rows that depend on it, to `4_fix_first_load_after_the_fix/`, listed with its reason and owner on its workbook's
+  'Moved to fix-first' sheet and the set workbook's 'Fix first' sheet; rounding remainders under 0.001 come out and
+  are listed on 'Not open (under 0.001)' → the rules check and the zip (`rules_gate.py --zip`). Any step failing stops
+  everything. **Fix the build, then run the whole command again - never edit, cut or zip a file by hand.**
+- **Rule 1f, changed by James 10 Dec (Run 7):** a row with an issue Sage X3 still ACCEPTS stays in the load,
+  highlighted. A row Sage X3 REFUSES (a mandatory VAT / company number missing or in the wrong format for its
+  country; a works order with no BOM 10, no route 10 or on raw material) never goes in a main load file - it goes to
+  the fix-first folder, nothing dropped. Its owner fixes it in Access (the next extract then drops it from the folder)
+  or in Sage X3 (Ethan then loads the fix-first file as it is). When Acuity's log shows a new refusal, add the rule to
+  `scripts/x3_refusals.py` - the split and the rules check both pick it up.
 - **Writes:** the set `runs/<run>_consolidated/`, the zip `runs/<Target>_complete_set_<cut-off>.zip` (made only on a
   PASS, with `RULES_CHECK.md` in it), and `<run>/REGENERATE.md` (what ran, on what, the counts).
-- **What a good run ends with:** `PASSED` in `RULES_CHECK.md` (FAIL 0; ISSUE rows are in the load and flagged), and
-  every "Adds up?" = yes (each extract count equals its file's).
+- **What a good run ends with:** `PASSED` in `RULES_CHECK.md` (FAIL 0; ISSUE rows are in the load and flagged; every
+  extract row accounted for as in the load, fix-first or not open), and every "Adds up?" = yes.
+- **The rules check covers (10 Dec):** every load file including the account files (0a-0c); Ethan's character rule;
+  products and accounts resolve; routes at status 2; no quantity under 0.001; stock supplier lot blank; no row Sage X3
+  refuses in a main file (and none that depends on a fix-first account); dates; order grouping; Finance's requirements
+  (section 12b). The set Ethan loaded on 8 Dec FAILS it on exactly his Run 7 errors - the proof it now catches them.
 
 ### Step 7 – hand over, the same day
 
@@ -1463,7 +1477,8 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
    counts from the new `0_Everything_accounted_for_<cut-off>.xlsx` ('Issues to fix', 'Check before loading').
 2. The email to Ethan with the zip (drafted in chat; James sends): **reset the target's transactions first** (or
    everything doubles), load in the 'Load order' sheet's order (0a–0c accounts, 1–4 products / costs / BOMs / routes,
-   5 stock, 6–8 orders, 9–10 open items), by the load day.
+   4b the route status update (SDI Mig), 5 stock, 6–8 orders, 9–10 open items), by the load day. Name what is in
+   `4_fix_first_load_after_the_fix` (from the 'Fix first' sheet) and that it is NOT loaded until its owner fixes it.
 3. Runbook 0a and the running log, Jira (SCRUM-167) and the tracker.
 
 ### The go-live run (31 Dec) – what differs
@@ -1526,6 +1541,34 @@ and brings every BOM component the target doesn't hold, at any depth, components
   (products, routes) into the run folder first.
 
 ---
+
+### 12b. Finance's requirements every feed must meet (Claire) - standing, checked every run (10 Dec)
+
+James, 10 Dec: "all the things Claire asked for, if any are on us for future feeds, can we ensure it's in the .md ...
+the feeds all have to be perfect". Each line: what Finance asked, where the build does it, and how it is checked. A
+"rules check" entry is in `rules_gate.py` (rule 12b or as named) and fails the set; anything else is checked as said.
+
+| # | Claire asked (when) | Where the build does it | How it is checked |
+|---|---|---|---|
+| F1 | Account codes: first three letters of the name (a leading THE dropped), 100 for a customer / 500 for a supplier, the next number on a clash (6 Dec) | `sql/add_open_accounts_to_xref.sql`, `scripts/make_xref_inserts.py` (cross-reference, insert-only) | rules check 12b: new accounts in 0a / 0c are three characters + 1xx / 5xx (8 Dec: suppliers had been numbered from 100) |
+| F2 | Only accounts with something open or a transaction in the last two years (6 Dec) | `scripts/accounts_two_year_cutoff.py` on the go-live account files (BPC / BPCDL / BPS / BPSC); `extract_accounts.sql` ACTC / ACTS | its workbook lists every account left out and why; an account with no activity row is kept and listed, never dropped on a guess. Go-live account files only (SDI Mig reloads transactions) |
+| F3 | Finance's corrections by account: BAL500 on tax rule DOM (6 Dec) | `accounts_two_year_cutoff.py` OVERRIDES (add one there for each correction Finance gives) | its 'Corrections' sheet lists each one applied |
+| F4 | Tax rule from the Access VAT code: DOM stays DOM; EU becomes ROWC (customers) / ROWS (suppliers) - X3 has no EU rule (29 Oct) | `build_new_customers.py` / `build_new_suppliers.py` | each workbook's 'Check' sheet lists a VAT code that disagrees with the address country, for Finance |
+| F5 | VAT numbers: never a dummy; only a valid one (29 Oct); the countries where Sage X3 makes VAT / company number mandatory (FR, ES, SE) | the builders blank an invalid number; `x3_refusals.py` | rules check Run 7: an account Sage X3 refuses goes to fix-first (Finance fixes it in Access). The French SIRET placeholders in SDI Mig never go to the go-live file |
+| F6 | Statement emails (customers) and remittance emails (suppliers) from Access, into the right Sage X3 field (29 Oct) | the builders put the statement / remittance email on the main address | OPEN: which of Sage X3's four email fields drives statements and remittances is Acuity's to confirm - until then the main address carries it |
+| F7 | The invoice address is the account's main address; delivery addresses load separately (29 Oct; Selina decides which delivery addresses) | `build_new_customers.py` (main = Access's invoice-address flag), BPCDL | the BPC 'Check' sheet; store addresses: `renumber_branch_addresses.py` (SCRUM-369) |
+| F8 | Supplier bank details with the Access code beside the Sage code, for Finance to check (6 Dec) | `build_bpsc.py`: BIDNUM = XXXX + sort code + account number | the BPSC 'Check' sheet; Claire's check sheet. CONFIDENTIAL: never git, never email beyond Finance |
+| F9 | Customer open items: Document = the Access invoice / credit number, Source Document = the sales order (1 Dec) | `populate_guides.py` / `build_bicy_bisy.py` (swap off for BICY) | rules check 12b: Document and Source Document filled on every item |
+| F10 | Supplier open items: the supplier's own invoice number is the Source Document - it prints on remittances (12 Nov) | `views_v2.sql` (PT_HEADER_REF2, else the order, else the document) | rules check 12b: Source Document filled on every item |
+| F11 | One cut-off: open items dated the extract date; an item dated after it moves to it, keeping its amount (BRW500 case, 6 Dec) | `run_transactions.py` | rules check 12b: accounting date = the extract date on every item |
+| F12 | The ledgers equal Access: customer and supplier open items reconcile to Access's aged debtors / creditors at the cut-off | `RUN_SUMMARY.md` control totals (count, GBP) | after each load: Sage X3's aged debtors / creditors against the control totals, less the accounts not loaded (Ethan's ledger values) |
+| F13 | Credits on order lines: Finance raises a credit note in Sage X3 (F1 of the 8 Dec register) | loaded at 0, the Access value on 'Issues to fix' | 'Issues to fix' lists each one for Finance |
+| F14 | Work in progress on open works orders (no field in the template) | not carried | Jim posts the WIP through the trial balance (the register's F2) |
+| F15 | The trial balance mapped to Sage X3's chart (7 Dec) | `scripts/map_trial_balance.py` (into her own workbook) | SCRUM-385: Jim adds the 14 accounts the chart lacks and confirms the 68 nearest |
+| F16 | Stock at zero value (421 lots, 7 Dec extract): at zero or at standard cost | waiting on Finance (SCRUM-391) | the decision then goes in the build and here |
+| F17 | Test data in SDI Mig: GBP and currency transactions to play with (9 Dec) | every set carries all open items in GBP, EUR and USD | the set workbook's 'Accounted for' counts |
+| F18 | Copies of past invoices / ADM documents | not migrated - Access stays available to look up | - |
+| F19 | Intercompany customers (SDI100 / SDI101) and staff expense suppliers: loaded, flagged; Finance decides whether they stay | loaded (rule 1f) | the register's F5 |
 
 ## 13. State at 27 October 2026
 
@@ -10467,3 +10510,31 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   SCRUM-330 (product fields asked of Acuity, To Do - part 2 covered by Regional Revenue) and SCRUM-338 (the 26 Nov portal
   release, closed as Done in Jira). `build_tracker.py` brings both in by key (INCLUDE), so a rebuild keeps them.
   Tracker: 112 Jira items. Rule from here: every Jira change is made on the Tracker in the same step, and the reverse.
+
+- **10:00 – Ethan's Run 7 analysed in full, fixed in the build, proven, Jira raised (James: "analyse that in detail and
+  what went wrong. raise jira items, resolve and get fixed files back to ethan asap").** Each finding against the
+  set he loaded (the 8 Dec zip, 7 Dec 22:06 extract):
+  - **Routes 'In Development' (all MFG):** all 1,277 route lines at USESTA 1 - our build wrote 1; no check looked.
+    Fixed (2); rules check fails anything else; SDI Mig's existing routes stay at 1 after a transaction reset, so new
+    step 3a writes `4b_ZSDIROU2_routes_update_to_status_2` (32,526 lines, 6,645 manufactured products). SCRUM-386.
+  - **PO line at 0.00001 EA:** a rounding remainder counted as open; 17 stock lots the same (not reported - X3 took
+    them). SQL needs 0.001 for lines and lots; the build lists an older extract's; rules check fails any. SCRUM-387.
+  - **CRC100 (BPC, BPCDL, SOHPJ):** Access: country SE, a Belgian address, the Swedish VAT number in the company-number
+    field, tax rule DOM. Our check flagged only the tax rule; the account files were never in the rules check at all.
+  - **PLS500 (BPS):** Spain - VAT and CIF both blank, both mandatory in X3. Not flagged anywhere. Finance: SCRUM-389.
+  - **MFG 'BOM does not exist' / SUB... RAWML:** 13 works orders the build had flagged but, under rule 1f, loaded -
+    six zinc and one chrome plating order (RAWML), five with no BOM 10, one with no route 10. Production: SCRUM-390.
+  - **Supplier lot:** blank since 9 Dec (lots off in X3); now a rules check. **Zero-value stock:** 421 lots, Finance:
+    SCRUM-391. **Access SO number spare field:** Acuity's template: SCRUM-392. Store recoding: SCRUM-369. Descriptions:
+    the run-on fix needs a fresh extract (desc3_full) - SCRUM-364. Invoicing method: manual (Customer Services).
+  - **What went wrong, in one line:** the rules check never looked at the account files, route status, near-zero
+    quantities or the supplier lot, and rule 1f loaded rows we knew X3 would refuse.
+  - **Fixed (commit 1aa01602, SCRUM-388):** James chose a fix-first folder for refused rows (rule 1f changed, section
+    12 step 6). New `x3_refusals.py`, `fix_first.py` (step 3b), `routes_status_update.py` (step 3a); `rules_gate.py`
+    checks the account files and fails on every Run 7 error; tests `test_x3_refusals.py` pass.
+  - **Proof:** the 8 Dec set now FAILS the rules check on exactly Ethan's Run 7 errors. The 7 Dec inputs rebuilt with
+    one command (load day 11 Dec): PASSED (PASS 227, FAIL 0) - 17 rows in fix-first (CRC100's account, address and
+    one order line; PLS500; 13 works orders), 18 not open, routes at 2, supplier lot blank.
+  - **Finance's requirements (Claire)** written up as standing section 12b, each with how it is checked; three new
+    rules-check lines (account codes, open items' Document / Source Document, accounting date).
+  - Next: the set to Ethan (from the 7 Dec inputs now, or James's fresh extract when it lands - same command).
