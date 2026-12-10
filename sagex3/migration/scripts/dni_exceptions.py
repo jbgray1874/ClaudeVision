@@ -20,9 +20,9 @@ Writes <set>/5_dni_exceptions/DNI_exceptions_<cut-off>.xlsx - codes only:
   Read me             what this is, and the route still to confirm with Marc
   Summary             her lines and value; matched in Access now; not delivered-not-invoiced any more; the Access
                       lines she didn't list (they stay with Finance's accrual, or are invoiced in Access before go-live)
-  Her lines           each of her lines with its Access line number, the Sage customer, the quantity and value not
+  Listed lines        each of her lines with its Access line number, the Sage customer, the quantity and value not
                       invoiced as Access holds it now, and whether the line also has something left to deliver
-  Not on her list     the other delivered-not-invoiced lines in Access
+  Not on the list     the other delivered-not-invoiced lines in Access
   For the load        the matched lines in one plain layout (Sage customer, Access SO and line, product, quantity
                       delivered not invoiced, price, currency) - mapped to the template Marc confirms
 
@@ -173,7 +173,7 @@ def main():
              "same quantity in stock to deliver from. Once loaded, Finance takes these lines out of the accrual, or "
              "they count twice."],
             ["Lines Access has as delivered-not-invoiced that aren't on her list stay with Finance's accrual, or are "
-             "invoiced in Access before go-live (Not on her list)."],
+             "invoiced in Access before go-live (Not on the list)."],
             ["Codes only. Values are quantity not invoiced x the load's unit price, in the order's currency."]):
         rm.append(line)
         rm.cell(row=rm.max_row, column=1).alignment = Alignment(wrap_text=True, vertical="top")
@@ -186,7 +186,7 @@ def main():
         by_ccy[access[j]["ccy"]] += access[j]["value"]
     sm = wb.create_sheet("Summary")
     head(sm, [("", 70), ("Lines", 10), ("Value", 16)])
-    rows = [("Her lines", len(listed), round(sum(r["value"] for r in listed), 2)),
+    rows = [("Listed lines", len(listed), round(sum(r["value"] for r in listed), 2)),
             ("  matched to Access, quantities the same", lv[0], None),
             ("  matched, same quantity not invoiced (ordered changed)", lv[1], None),
             ("  matched on order and part; quantities moved since her list", lv[2], None),
@@ -208,7 +208,7 @@ def main():
         for c in range(1, 4):
             sm.cell(row=r, column=c).fill, sm.cell(row=r, column=c).font = TOTAL, bold
 
-    hl = wb.create_sheet("Her lines")
+    hl = wb.create_sheet("Listed lines")
     head(hl, [("Result", 34), ("Access SO", 14), ("Line", 7), ("Access customer", 11), ("Sage customer", 11),
               ("Product", 20), ("Her ordered", 10), ("Her delivered", 10), ("Her invoiced", 10), ("Her value", 12),
               ("Access ordered", 10), ("Access delivered", 10), ("Access invoiced", 10), ("Not invoiced now", 11),
@@ -230,7 +230,7 @@ def main():
         for c in (10, 15, 17):
             hl.cell(row=hl.max_row, column=c).number_format = MONEY
 
-    no = wb.create_sheet("Not on her list")
+    no = wb.create_sheet("Not on the list")
     head(no, [("Access SO", 14), ("Line", 7), ("Access customer", 11), ("Sage customer", 11), ("Product", 20),
               ("Order date", 10), ("Status", 7), ("Ordered", 10), ("Delivered", 10), ("Invoiced", 10),
               ("Not invoiced", 10), ("Unit price", 11), ("Currency", 8), ("Value", 12)])
@@ -256,7 +256,7 @@ def main():
     out = set_dir / "5_dni_exceptions"
     out.mkdir(parents=True, exist_ok=True)
     xout = out / f"DNI_exceptions_{stamp}.xlsx"
-    wb._sheets = [wb[n] for n in ("Read me", "Summary", "Her lines", "Not on her list", "For the load")]
+    wb._sheets = [wb[n] for n in ("Read me", "Summary", "Listed lines", "Not on the list", "For the load")]
     wb.save(xout)
     print(f"Her list: {len(listed)} lines, {len({r['so'] for r in listed})} orders, "
           f"value {sum(r['value'] for r in listed):,.2f}")
