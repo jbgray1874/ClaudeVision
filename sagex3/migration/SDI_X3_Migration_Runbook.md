@@ -10731,4 +10731,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     supplier numbers (PLS500, GRO500's SIRET, BAL500, the three out under the two-year rule), CRC100, the codes and
     part-invoiced question, what's left to decide. Still to send her: the DNI accrual point (SCRUM-398) and the Sage X3
     side of the reconciliation once the pull is in - one short follow-up, nothing repeated.
+- **12:52 – The daily Tracker email sends the way the HR morning summary does (SCRUM-397); Claire's question on the
+  4 Dec files.**
+  - The server's `.env` search found SMTP settings only in the portal's own `.env` (and two 30 Nov backups). But the HR
+    morning summary doesn't use SMTP: Office 365 refused the server's SMTP login (530 5.7.57) on 4 Nov, so it and Nick's
+    morning review send through `morning_review.send_via_graph` - an app-only Microsoft Graph token (the SDI app
+    registration, Mail.Send restricted in Exchange to the one mailbox), from SDI_REVIEW_FROM. `tracker_digest.py` now
+    does exactly that: from the portal's folder, after the portal's config loads its `.env`, from SDI_REVIEW_FROM (else
+    sdi-intelligence@). SMTP is only a fallback where the portal isn't on the machine; no DIGEST_ENV_FILE needed.
+    `check` gets a token (no email) and says OK or why not. Tested with a stand-in portal: check, a send, a refusal
+    (reported, nothing logged as sent).
+  - **Claire (10 Dec 09:54, on the 4 Dec "five transaction files" email): "is there anything I actually need to
+    confirm in these?"** No - they're the load files as sent to Acuity, and the 7 Dec set has replaced them. The
+    section 4 points of that email are covered by her answers since; what still needs her is only in today's email
+    (GRO500's SIRET, BAL500's UK VAT and address, CRC100's country, codes for COS101 / ECO100 / KAO100 / TEC126, the
+    section 10 decisions). Reply drafted for James.
 

@@ -25,12 +25,14 @@ recipients.txt, one per line, '#' for a comment. Tags after a comma:
     name@acuity24.com, external       external: no SDI-only or finance-only items (Acuity's view)
 Each person gets their own email (nobody sees the other addresses).
 
-How it sends: as SDI Intelligence, the way SDI Intelligence's other emails do - SMTP with STARTTLS, from the settings
-SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM (default "SDI Intelligence <sdi-intelligence@wearesdi.com>").
-They are read from the server's environment, or from the first .env file that has them (DIGEST_ENV_FILE, then
-C:\\ClaudeVision\\.env, then C:\\ClaudeVision\\sdi-intelligence-backend\\.env) - only the SMTP_ lines are read, and no
-value is ever printed. mail.json, if present, overrides them ({"method": "smtp", "host": ..., "port": 587, "user": ...,
-"password_env": ..., "from": ...} or {"method": "graph", "tenant", "client_id", "client_secret_env", "sender"}).
+How it sends: exactly as SDI Intelligence's HR morning summary and the morning review do - SDI Intelligence's own
+sender, morning_review.send_via_graph in the portal (SDI_BACKEND_DIR, default C:\\ClaudeVision\\sdi-intelligence-backend):
+the portal's config loads its own .env, and Microsoft Graph sends app-only from the SDI_REVIEW_FROM mailbox
+(sdi-intelligence@wearesdi.com when that isn't set). Office 365 refuses the server's SMTP login (530 5.7.57 - the
+portal's 4 Nov finding, and this email's first test on 10 Dec), so SMTP is used only where the portal isn't on the
+machine: SMTP_HOST / SMTP_USER / SMTP_PASSWORD from the environment or a .env (DIGEST_ENV_FILE first). Nothing secret
+is read or printed by this file. mail.json, if present, overrides both ({"method": "smtp", ...} or {"method": "graph",
+"tenant", "client_id", "client_secret_env", "sender"}).
 
 Read-only on the Tracker, Jira and Sage X3: it reads files and sends an email.
 """
@@ -54,6 +56,8 @@ HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
 PORTAL = os.getenv("TRACKER_URL", "http://10.0.0.5:8071/#tracker")
 GO_LIVE = dt.date.fromisoformat(os.getenv("GO_LIVE", "2027-01-04"))
 SENDER = "SDI Intelligence <sdi-intelligence@wearesdi.com>"
+SENDER_ADDR = "sdi-intelligence@wearesdi.com"
+BACKEND = Path(os.getenv("SDI_BACKEND_DIR", r"C:\ClaudeVision\sdi-intelligence-backend"))
 ENV_FILES = [os.getenv("DIGEST_ENV_FILE", ""), r"C:\ClaudeVision\.env", r"C:\ClaudeVision\sdi-intelligence-backend\.env"]
 EDITABLE = ("status", "priority", "owner", "next_action", "answer", "notes")
 
@@ -599,25 +603,48 @@ def _env_smtp():
 
 
 def mail_conf():
-    """mail.json if present, else SDI Intelligence's SMTP settings with a sign-in. Always sent as SDI Intelligence
-    (SENDER), unless mail.json names another 'from' - Microsoft 365 needs the sign-in to be that mailbox (or allowed
-    to send as it)."""
+    """mail.json if present; else SDI Intelligence's own sender (the portal's Graph route, as the HR morning summary);
+    else SMTP with a sign-in. Always sent as SDI Intelligence."""
     f = HOME / "mail.json"
     if f.exists():
         c = json.loads(f.read_text(encoding="utf-8"))
         c.setdefault("from", SENDER)
         c["source"] = str(f)
         return c
+    if (BACKEND / "morning_review.py").exists():
+        return {"method": "portal", "source": f"{BACKEND} - morning_review.send_via_graph, as the HR morning summary"}
     e, src, notes = _env_smtp()
     if not e:
-        raise SystemExit("No SMTP settings with a sign-in (SMTP_HOST, SMTP_USER, SMTP_PASSWORD) in the environment or in "
-                         + ", ".join(x for x in ENV_FILES if x) + (". " + "; ".join(notes) if notes else "")
-                         + ". Set DIGEST_ENV_FILE to the .env SDI Intelligence's HR summary uses, or create mail.json.")
+        raise SystemExit(f"SDI Intelligence's sender isn't at {BACKEND} (set SDI_BACKEND_DIR), and there are no SMTP "
+                         "settings with a sign-in (SMTP_HOST, SMTP_USER, SMTP_PASSWORD) in the environment or in "
+                         + ", ".join(x for x in ENV_FILES if x) + (". " + "; ".join(notes) if notes else "") + ".")
     return {"method": "smtp", "host": e["SMTP_HOST"], "port": int(e.get("SMTP_PORT") or 587), "starttls": True,
             "user": e.get("SMTP_USER", ""), "password": e.get("SMTP_PASSWORD", ""), "from": SENDER, "source": src}
 
 
+def _portal(call):
+    """Run call(morning_review) inside the portal, as its own scheduled emails do: from the portal's folder, after its
+    config has loaded its .env (nothing printed here). The mailbox is SDI_REVIEW_FROM, else SDI Intelligence's."""
+    here = os.getcwd()
+    if str(BACKEND) not in sys.path:
+        sys.path.insert(0, str(BACKEND))
+    try:
+        os.chdir(BACKEND)
+        import config  # noqa: F401  - loads the portal's .env
+        import morning_review
+        if not os.getenv("SDI_REVIEW_FROM", "").strip():
+            os.environ["SDI_REVIEW_FROM"] = SENDER_ADDR
+        return call(morning_review)
+    finally:
+        os.chdir(here)
+
+
 def send_one(conf, to, subject, body):
+    if conf.get("method") == "portal":
+        res = _portal(lambda mr: mr.send_via_graph([to], subject, body))
+        if not res.get("sent"):
+            raise SystemExit(f"Not sent to {to}: {res.get('reason')}")
+        return
     if conf.get("method", "smtp") == "graph":
         secret = os.environ.get(conf.get("client_secret_env", "SDI_GRAPH_SECRET"), "")
         if not secret:
@@ -680,10 +707,17 @@ def main(argv=None):
         print(f"Recipients ({len(r)}): " + ", ".join(f"{x}{' [' + ','.join(sorted(t)) + ']' if t else ''}" for x, t in r))
         try:
             mc = mail_conf()
+            if mc.get("method") == "portal":
+                tok, why = _portal(lambda mr: mr.app_only_token())
+                print(f"Mail: SDI Intelligence's own sender (Microsoft Graph) as {os.getenv('SDI_REVIEW_FROM')}; "
+                      f"token: {'OK' if tok else 'NOT GOT - ' + str(why)}; from {mc['source']}")
+                raise StopIteration
             pw = mc.get("password") or (os.environ.get(mc["password_env"], "") if mc.get("password_env") else "")
             print(f"Mail: {mc.get('method', 'smtp')} as {mc.get('from') or mc.get('sender')}; signs in as "
                   f"{mc.get('user') or mc.get('client_id') or '(nobody)'}; password set: {bool(pw)}; settings from "
                   f"{mc.get('source')}")
+        except StopIteration:
+            pass
         except SystemExit as e:
             print(f"Mail: NOT SET - {e}")
         print("Last sent: " + (state.get("at") or "never") + f"; days in the trend: {len(_read_json('history.json', []))}")
