@@ -10832,4 +10832,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Part-paid (James: "the part paid moves to sage also?"):** no. Only the unpaid balance moves, as an open item
     under the original invoice number and dates; the part already paid stays in Access, which stays available to look
     up. The email wording is made plainer.
+- **13:25 – The daily Tracker email works (SCRUM-397).** On the server, with the portal's Python: check - token OK, as
+  sdi-intelligence@wearesdi.com; test send - "Daily Tracker: 160 open, 28 for go-live, 25 days to go-live" sent to
+  James. The scheduled task (07:30 Mon-Fri) is being created with `schtasks --%` as James's server account; it asks
+  for that account's Windows password (typed blind). The HR summary's task runs as SYSTEM instead; the digest stays on
+  the same account as the portal's Tracker page edits (edits.json under that account's SDI_X3_runs\tracker), which
+  one Test-Path settles.
 
