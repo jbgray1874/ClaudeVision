@@ -72,7 +72,10 @@ SELECT CAST(LTRIM(RTRIM(PMA_PART_ONLY)) AS nvarchar(60)) COLLATE DATABASE_DEFAUL
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DESC_1, ''))) AS nvarchar(60))) AS desc1,
        -- 9 Dec (Sue, CSQ-51): description 3 in full, not cut at 60 - a name over 30 runs on into Descriptions 2 and 3
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DESC_3, ''))) AS nvarchar(400))) AS desc3,
-       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_UOM, ''))) AS nvarchar(10)))    AS uom
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_UOM, ''))) AS nvarchar(10)))    AS uom,
+       -- 10 Dec (Dave, SCRUM-411): the SDI drawing number and revision (product Page 4 in Access)
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DRAWING, ''))) AS nvarchar(20)))     AS drawing,
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DRAWING_REV, ''))) AS nvarchar(10))) AS drawing_rev
 INTO   #pma
 FROM   dbo.ASC_PMA_TBL
 WHERE  LTRIM(RTRIM(ISNULL(PMA_PART_ONLY, ''))) <> ''
@@ -171,7 +174,10 @@ SELECT 'ITEM' AS grid, i.code, i.TCLCOD,
        ISNULL(d.DQ_STATUS, '(not graded)') AS DQ_STATUS,
        -- 9 Dec (Sue, CSQ-51): vw_ITM cuts ITMDES3 at 30; this is the part master's description 3 in full, so a name
        -- over 30 runs on into Descriptions 2 and 3 instead of being cut. Last column: older builds ignore it
-       REPLACE(REPLACE(REPLACE(ISNULL(p.desc3, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS desc3_full
+       REPLACE(REPLACE(REPLACE(ISNULL(p.desc3, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS desc3_full,
+       -- 10 Dec (Dave, SCRUM-411): drawing number and revision - the last two columns; older builds ignore them
+       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing,
+       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev
 FROM   #itm i
 LEFT JOIN #dq d ON d.code = i.code
 LEFT JOIN #pma p ON p.code = i.code
@@ -188,7 +194,9 @@ SELECT 'MASTER' AS grid, a.code,
        ISNULL(d.DQ_STATUS, '(not graded)') AS DQ_STATUS,
        ISNULL(p.weight, 0) AS weight,
        ISNULL(p.weight_uom, '') AS weight_uom,
-       ISNULL(s.base_price, 0) AS base_price
+       ISNULL(s.base_price, 0) AS base_price,
+       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing,
+       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev
 FROM   #all a
 LEFT JOIN #pma p ON p.code = a.code
 LEFT JOIN #stk s ON s.code = a.code

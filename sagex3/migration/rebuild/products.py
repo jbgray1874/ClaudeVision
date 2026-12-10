@@ -129,9 +129,10 @@ def load(extract):
     global FULL_DESC3
     FULL_DESC3 = any(len(r) > 14 for r in grids["ITEM"])
     for r in grids["ITEM"]:
-        r = [val(x) for x in r] + [""] * 15
-        item[r[0]].append(r[:15])                     # [14]: description 3 in full (9 Dec; blank in older extracts)
-    master = {val(r[0]): ([val(x) for x in r] + [""] * 11)[:11] for r in grids["MASTER"]}
+        r = [val(x) for x in r] + [""] * 17
+        item[r[0]].append(r[:17])                     # [14]: description 3 in full (9 Dec; blank in older extracts)
+                                                      # [15] [16]: drawing number, revision (10 Dec; blank in older)
+    master = {val(r[0]): ([val(x) for x in r] + [""] * 13)[:13] for r in grids["MASTER"]}   # [11] [12]: drawing, rev
     use = {val(r[0]): ([val(x) for x in r] + [""] * 21)[:21] for r in grids["USE"]}
     # a BOM line counts when it has a quantity - the rule vw_BOMP applies, without its
     # hard-coded list of 51 components left out (discovery, 31 Oct)
@@ -256,6 +257,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                 else "RAWML" if parents.get(x) else "FGSL")
 
     rows, held, codes_only, grouped, desc_check, run_ons, full_names = {}, [], [], [], [], [], {}
+    drawings = {}                                     # product -> (drawing, revision, in Description 2), SCRUM-411
     for x in sorted(why):
         cands = [(c, r) for c in raws[x] for r in item.get(c, [])]
         if cands:
@@ -272,6 +274,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             cat = r[1] or bom_category(x)
             d1, d2, d3 = (clip(x3_text(v), 30) for v in r[2:5])
             full3 = x3_text(r[14]) if FULL_DESC3 and r[14] else d3
+            dwg, drev = r[15], r[16]
             units = [r[5] or "EA", r[6] or "EA", r[7] or "1", r[8] or "EA", r[9] or "1", r[10] or "KG",
                      r[11] or "0", r[12] or "0"]
             for c2, r2 in cands[1:]:
@@ -284,6 +287,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             cat = bom_category(x)
             d1, d2, d3 = (clip(x3_text(v), 30) for v in (m[3], m[4], m[5]))
             full3 = x3_text(m[5]) if FULL_DESC3 else d3
+            dwg, drev = m[11], m[12]
             units = ["EA", "EA", "1", "EA", "1", m[9] or "KG", m[8] or "0", m[10] or "0"]
             for c2 in raws[x][1:]:
                 held.append(["", x, c2, "", f"Access code {c2} becomes {x}, the same code as {c} - X3 keeps one product per code"])
@@ -334,6 +338,17 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                             "yes - the end is cut" if cut else ""])
             full_names[x] = full3
             d1, d2, d3 = parts[0], parts[1], parts[2] if len(parts) > 2 else moved
+        # 10 Dec (Dave, SCRUM-411): the SDI drawing number and revision (Access PMA_DRAWING / PMA_DRAWING_REV, the
+        # product's Page 4). Sage X3's own SDI Drawing Number / SDI Revision Number are in neither its import template nor
+        # its web service yet, so they go in Description 2 as the estimate loader writes them - "Drg 5247-00 Rev B" -
+        # where Description 2 is free (Live Orders reads them there). At most 4 + 16 + 5 + 4 = 29 characters, so never
+        # cut. Every product's pair is also listed in product_drawings.csv, for the two Sage X3 fields later.
+        dwg, drev = x3_text(dwg).strip(), x3_text(drev).strip()
+        if dwg or drev:
+            drg = clip(((f"Drg {dwg}" if dwg else "") + (f" Rev {drev}" if drev else "")).strip(), 30)
+            if not d2:
+                d2 = drg
+            drawings[x] = (dwg, drev, "yes" if d2 == drg else "no - Description 2 holds the name or group")
         rows[x] = [cat, x, d1, d2, d3] + units
 
     # ---- PHANT: the usage test --------------------------------------------------------------
@@ -505,6 +520,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     add_sheet(wb, "Name over 30 runs on", ["Product", "Description 1", "Description 2", "Description 3",
                                            "Name length (description 3 in Access)", "Description 2 before (moved to 3)",
                                            "Over 90 characters"], run_ons, [20, 32, 32, 32, 12, 40, 18])
+    add_sheet(wb, "Drawing and revision", ["Product", "Drawing number", "Revision", "In Description 2"],
+              [[x, *drawings[x]] for x in sorted(drawings)], [20, 20, 10, 44])
     add_sheet(wb, "Not migrated", ["Product", "Access code(s)", "Description", "Grade", "Last sale", "Last purchase",
                                    "Last works order", "Why not"], not_migrated, [20, 20, 32, 12, 10, 10, 10, 90])
 
@@ -544,6 +561,12 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                          f"Description 3 when the name fits in two"
                          + ("" if run_ons else " - none in this extract: run the 9 Dec extract_products.sql, which carries "
                                                 "description 3 in full")],
+        ["Drawing and revision", f"{sum(1 for v in drawings.values() if v[2] == 'yes'):,} products carry their Access "
+                                 "drawing number and revision in Description 2 ('Drg 5247-00 Rev B', as the estimate "
+                                 f"loader writes it; SCRUM-411); {sum(1 for v in drawings.values() if v[2] != 'yes'):,} "
+                                 "have one but Description 2 already holds the name or group. product_drawings.csv lists "
+                                 f"all {len(drawings):,}, for Sage X3's SDI Drawing Number / SDI Revision Number once the "
+                                 "template carries them ('Drawing and revision')"],
         ["Units", "EA, conversion 1, as the template's guide records SDI's decision"],
         ["Merged codes", f"{len(held):,} Access products whose code becomes the same X3 code as another: one X3 product, "
                          "and both codes' stock, orders and BOM lines load on it ('Merged codes')"],
@@ -578,6 +601,13 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
 
     txt, n, lost = write_load(out, "Data with Headings", 4)
     assert n == len(data), (n, len(data))
+    with open(out.parent / "product_drawings.csv", "w", encoding="utf-8", newline="") as f:   # SCRUM-411
+        w = csv.writer(f)
+        w.writerow(["product", "drawing", "revision", "in_description_2"])
+        for x in sorted(drawings):
+            w.writerow([x, *drawings[x]])
+            if x in S_COPIES:                                # a PHANT's S copy carries the same drawing
+                w.writerow([S_COPIES[x], *drawings[x]])
     (out.parent / "phant_s_codes.csv").write_text("PHANT product,S copy\n" + "".join(f"{x},{s}\n" for x, s in
                                                   sorted(S_COPIES.items())), encoding="utf-8")
     summary = dict(loaded_not_found=len(loaded_lost), live_shared_codes=len(live_shared), load_file=f"{txt.name} ({n:,} lines" + (f", {lost} characters not in cp850)" if lost else ")"),

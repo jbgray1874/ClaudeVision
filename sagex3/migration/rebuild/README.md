@@ -69,3 +69,9 @@ can't change the code of one already loaded.
 - Sage X3 copies only Description 1 onto an order line, so each run-on product's full name and EAN also go to
   `out/ZSDIITM_product_texts.csv`, written into the product's sales text and EAN field by
   `integration/x3_api/x3_product_text.py`.
+- **Drawing number and revision** (10 Dec, SCRUM-411): Access `ASC_PMA_TBL.PMA_DRAWING` / `PMA_DRAWING_REV` (the
+  product's Page 4) go into Description 2 as `Drg <drawing> Rev <rev>` - the estimate loader's form, which Live
+  Orders reads - where Description 2 is free (never more than 29 characters, so never cut). Sage X3's own SDI
+  Drawing Number / SDI Revision Number are in neither the import template nor the web service yet; every product's
+  pair is in `out/product_drawings.csv` (and the "Drawing and revision" tab) for when they are. Needs the 10 Dec
+  `extract_products.sql` (the last two ITEM and MASTER columns); an older extract builds exactly as before.
