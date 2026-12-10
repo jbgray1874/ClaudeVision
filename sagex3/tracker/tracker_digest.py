@@ -13,7 +13,8 @@ sender of the HR morning summary).
 
 What it reads - the same list the Tracker page shows:
   TRACKER_ITEMS   the item list (default C:\\SDI_X3\\repo\\sagex3\\tracker\\tracker_items.json)
-  TRACKER_RUNS    what people typed on the page (edits.json, changes.jsonl; default ~\\SDI_X3_runs\\tracker)
+  TRACKER_RUNS    what people typed on the page (edits.json, changes.jsonl; default: the newest edits.json under
+                  any account's ~\\SDI_X3_runs\\tracker - so it runs as SYSTEM too)
   DIGEST_HOME     this email's own folder (default C:\\ProgramData\\SDI\\tracker_digest):
                     recipients.txt  one address per line - add a line to add a person (see below)
                     state.json      each item's status at the last send, so the next email can say what moved
@@ -52,7 +53,20 @@ from email.message import EmailMessage
 from pathlib import Path
 
 ITEMS = Path(os.getenv("TRACKER_ITEMS", r"C:\SDI_X3\repo\sagex3\tracker\tracker_items.json"))
-RUNS = Path(os.getenv("TRACKER_RUNS", str(Path.home() / "SDI_X3_runs" / "tracker")))
+def _runs_default():
+    """Where the portal keeps the Tracker page's edits (edits.json): under the home folder of the account the portal
+    runs as. This email may run as another account (SYSTEM, like the HR summary's task - no password needed), so the
+    newest edits.json among the places it can be wins; with none yet, this account's own folder."""
+    places = [Path.home() / "SDI_X3_runs" / "tracker",
+              Path(r"C:\Windows\System32\config\systemprofile\SDI_X3_runs\tracker")]
+    users = Path(r"C:\Users")
+    if users.exists():
+        places += sorted(users.glob("*/SDI_X3_runs/tracker"))
+    have = [d for d in places if (d / "edits.json").exists()]
+    return max(have, key=lambda d: (d / "edits.json").stat().st_mtime) if have else places[0]
+
+
+RUNS = Path(os.getenv("TRACKER_RUNS") or _runs_default())
 HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
 PORTAL = os.getenv("TRACKER_URL", "http://10.0.0.5:8071/#tracker")
 GO_LIVE = dt.date.fromisoformat(os.getenv("GO_LIVE", "2027-01-04"))

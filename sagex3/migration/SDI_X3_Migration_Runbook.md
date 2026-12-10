@@ -10838,4 +10838,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   for that account's Windows password (typed blind). The HR summary's task runs as SYSTEM instead; the digest stays on
   the same account as the portal's Tracker page edits (edits.json under that account's SDI_X3_runs\tracker), which
   one Test-Path settles.
+- **13:26 – Daily email scheduled as SYSTEM, no password (SCRUM-397).** James hasn't the server account's password,
+  so the task runs as SYSTEM - as the HR summary's does (install_morning_review_task.ps1). SYSTEM's home folder isn't
+  the portal's, so `tracker_digest.py` now finds the Tracker page's edits itself: the newest edits.json among every
+  account's `~\SDI_X3_runs\tracker` and SYSTEM's; `check` prints which. Command:
+  `schtasks --% /Create /TN "SDI Tracker daily email" /TR "<portal .venv python> ...\tracker_digest.py send" /SC WEEKLY
+  /D MON,TUE,WED,THU,FRI /ST 07:30 /RU SYSTEM /RL HIGHEST /F`, then one `schtasks /Run` to prove it (Last Result 0).
 
