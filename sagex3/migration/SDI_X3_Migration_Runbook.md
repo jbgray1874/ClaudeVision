@@ -11006,4 +11006,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Tested** on main-2026's page: broken page - menu dead, script error; repaired page - menu links switch screens,
     the button hides / shows the menu, no script errors.
   - **Lesson for every portal patch:** insert at the page's real end (`rfind`), never the first match of a tag.
+- **10 Dec, 15:17 – Customer Services automations for Selina's team (SCRUM-404 to 409); portal repaired.**
+  - **Portal:** `add_live_orders_to_portal.py --apply` at 15:09 (backups `*.bak-20261210-150907`) re-placed the
+    hide-the-menu block at the page's end; restart, then hard refresh.
+  - **Selina's concern - manual effort on the new system.** Six items, each answering her open points (CSQ / SCRUM-365):
+    1. SCRUM-404 multi-site order loader (CSQ-41) - writes through the import web service; needs Marc's answer on how
+       a multi-site order is held; 2-3 days;
+    2. SCRUM-405 Customer Services morning email, 8am (CSQ-16, 36, 38) - about a day;
+    3. SCRUM-406 pro forma and payment tracker (CSQ-17, 26, 35, 38) - from open items; about a day once Marc says how
+       a pro forma is marked;
+    4. SCRUM-407 ready to pick board (CSQ-45, 42) - about a day;
+    5. SCRUM-408 invoice mailer (CSQ-37) - 2-3 days, depends on Marc and the invoice PDF;
+    6. SCRUM-409 outstanding orders upgrade in Search (SCRUM-365) - half a day to a day.
+  - Recommended order: 2 and 6 now (no dependencies), then 4; 1, 3 and 5 as Marc answers. Email to Selina drafted.
 
