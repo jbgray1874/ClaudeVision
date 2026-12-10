@@ -3699,7 +3699,7 @@
    "owner": "James",
    "raised_by": "Adam Baldwin",
    "raised": "2026-12-10",
-   "answer": "Built and tested 10 Dec: a silver square with a yellow arrow hides the portal's left menu (every screen; full width when hidden) and one at the left of the Live Orders tabs hides the heading and tabs - both remembered on the PC; the exploded BOM has a Supplier column after Next PO (the supplier of the next PO, code and name; blank until a PO is raised); Live Orders has a Drawing column between Description and Rev (Dave). Deployed 10 Dec 15:03 (add_live_orders_to_portal.py --apply, service restarted). Next: Regenerate Live Orders so the Supplier column fills; Adam to try it.",
+   "answer": "Built and tested 10 Dec: a silver square with a yellow arrow hides the portal's left menu (every screen; full width when hidden) and one at the left of the Live Orders tabs hides the heading and tabs - both remembered on the PC; the exploded BOM has a Supplier column after Next PO (the supplier of the next PO, code and name; blank until a PO is raised); Live Orders has a Drawing column between Description and Rev (Dave). Deployed 10 Dec 15:03 (add_live_orders_to_portal.py --apply, service restarted). Next: Regenerate Live Orders so the Supplier column fills; Adam to try it. 10 Dec 15:07: the first deploy broke the portal's menu links (the block landed inside a script string); fixed - re-run add_live_orders_to_portal.py --apply to repair.",
    "finance_only": false,
    "sdi_only": false,
    "kind": "Jira item",

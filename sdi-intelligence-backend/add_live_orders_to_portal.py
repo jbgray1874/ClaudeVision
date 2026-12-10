@@ -192,7 +192,7 @@ RENAME = {"liveorders": ("Live Orders", "Live Orders Sage X3"),
 # wide screen these pages stopped short with empty space to the right. Their sections get max-width:none.
 # 10 Dec (Adam Baldwin): a silver square with a yellow arrow hides the portal's left menu for more working room, and
 # brings it back; remembered on this PC. Every screen gets it (the menu is the portal's, not one screen's).
-SIDE_COLLAPSE = """<!-- SDI_SIDE_COLLAPSE (10 Dec) -->
+SIDE_COLLAPSE = """<!-- SDI_SIDE_COLLAPSE (10 Dec, v2) -->
 <style>
   #sideTog{position:fixed;top:18px;left:208px;z-index:60;width:30px;height:30px;padding:0;border:1px solid #8f8f8f;border-radius:4px;
     cursor:pointer;display:grid;place-items:center;background:linear-gradient(180deg,#e4e4e4,#b4b4b4);
@@ -201,8 +201,7 @@ SIDE_COLLAPSE = """<!-- SDI_SIDE_COLLAPSE (10 Dec) -->
   #sideTog svg{width:20px;height:20px;transition:transform .15s}
   .app.side-off{grid-template-columns:1fr}
   .app.side-off>.side{display:none}
-  .app.side-off>.main>.top{padding-left:56px}
-  body.side-off #sideTog{left:10px}
+  body.sdi-tog-out .app>.main>.top{padding-left:56px}
   body.side-off #sideTog svg{transform:rotate(180deg)}
   @media(max-width:980px){#sideTog{display:none}}
 </style>
@@ -211,13 +210,18 @@ SIDE_COLLAPSE = """<!-- SDI_SIDE_COLLAPSE (10 Dec) -->
 </button>
 <script>
 (function(){
-  var app=document.querySelector('.app'),b=document.getElementById('sideTog');if(!app||!b)return;
+  var app=document.querySelector('.app'),side=app&&app.querySelector('.side'),b=document.getElementById('sideTog');if(!app||!side||!b)return;
+  function place(){var off=app.classList.contains('side-off'),w=off?0:side.getBoundingClientRect().width,out=off||w<150;
+    b.style.left=(off?10:out?w+8:w-40)+'px';document.body.classList.toggle('sdi-tog-out',out)}
   function set(off){app.classList.toggle('side-off',off);document.body.classList.toggle('side-off',off);
     b.title=off?'Show the menu again':'Hide the menu (more room for the screen)';b.setAttribute('aria-label',b.title);
     b.setAttribute('aria-expanded',String(!off));try{localStorage.setItem('sdiSideOff',off?'1':'')}catch(e){}
-    try{window.dispatchEvent(new Event('resize'))}catch(e){}}
+    place();try{window.dispatchEvent(new Event('resize'))}catch(e){}}
   b.onclick=function(){set(!app.classList.contains('side-off'))};
-  try{if(localStorage.getItem('sdiSideOff'))set(true)}catch(e){}
+  try{new MutationObserver(place).observe(app,{attributes:true,attributeFilter:['class']});
+      new MutationObserver(place).observe(side,{attributes:true,attributeFilter:['class']})}catch(e){}
+  window.addEventListener('resize',place);
+  try{if(localStorage.getItem('sdiSideOff'))set(true);else place()}catch(e){place()}
 })();
 </script>
 """
@@ -422,8 +426,13 @@ def plan(target, runs, opts):
         tag = f'<section class="view" id="{v}">'
         if tag in p2:
             p2 = p2.replace(tag, f'<section class="view" id="{v}" style="max-width:none">', 1)
-    if "SDI_SIDE_COLLAPSE" not in p2 and "</body>" in p2:    # 10 Dec (Adam): hide / show the left menu
-        p2 = p2.replace("</body>", SIDE_COLLAPSE + "</body>", 1)
+    # 10 Dec (Adam): hide / show the left menu. The block goes before the LAST </body>: the page's own script holds
+    # '</body>' in a string (the Sage X3 screen guard's srcdoc), and the first 15:03 apply put it there, which broke the
+    # page's script (menu links stopped working). Any earlier copy, wherever it landed, is taken out first.
+    p2 = re.sub(r"<!-- SDI_SIDE_COLLAPSE .*?\}\)\(\);\n</script>\n", "", p2, flags=re.S)
+    if "</body>" in p2:
+        i = p2.rfind("</body>")
+        p2 = p2[:i] + SIDE_COLLAPSE + p2[i:]
     p2 = relabel(p2, new=True)                               # 2 Dec: "... Sage X3" names
     if p2 != p:
         changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Regional Revenue Generation / Reports / Tracker menu items, pages and labels; the hide-the-menu button"))

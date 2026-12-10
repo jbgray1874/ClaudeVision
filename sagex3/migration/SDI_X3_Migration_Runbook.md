@@ -10993,4 +10993,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **10 Dec, 15:04 – Adam's Live Orders changes deployed (SCRUM-403).** `add_live_orders_to_portal.py --apply` on the server:
   copied `live_orders_dashboard.html` (update) and patched the portal page (the hide-the-menu button); backups
   `*.bak-20261210-150342`; `Restart-Service SDIIntelligence -Force`. Next: Regenerate Live Orders (Supplier column).
+- **10 Dec, 15:07 – the 15:03 portal patch broke the menu links; fixed (SCRUM-403).**
+  - **James:** "i don't seem to be able to move between screens ? it just stays on the main dashboard screen".
+  - **Cause:** the server's portal page (main-2026's, 5,200 lines) holds the text `</body>` inside its own script (the
+    Sage X3 screen guard's `srcdoc`, line ~4602). The patch put the hide-the-menu block before the FIRST `</body>`, so its
+    `<script>` landed inside that string and the page's script stopped with "Invalid or unexpected token": no menu link
+    worked. Reproduced in a browser on main-2026's page.
+  - **Fix (`add_live_orders_to_portal.py`):** any earlier copy of the block is taken out wherever it landed, and the block
+    goes before the LAST `</body>`. Re-running the patch repairs the broken page (tested: the copy removed leaves the
+    page exactly as before, then one block at the end). The button now places itself by the menu's real width (the
+    server's portal has its own icon-rail collapse, `.app.rail`), and moves beside a narrow rail.
+  - **Tested** on main-2026's page: broken page - menu dead, script error; repaired page - menu links switch screens,
+    the button hides / shows the menu, no script errors.
+  - **Lesson for every portal patch:** insert at the page's real end (`rfind`), never the first match of a tag.
 
