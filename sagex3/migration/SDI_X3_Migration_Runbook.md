@@ -10970,4 +10970,24 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **`run_transactions.py`:** an S code the target already holds is that PHANT's S copy from an earlier load and is
     reused (not made again, no master data re-sent); the build still stops if Access itself has a product with that
     code, or the code would be over 20 characters.
+- **10 Dec, 15:01 – the reload set for Acuity's 11 Dec reload; Adam's Live Orders changes (SCRUM-403).**
+  - **Set** `SDI_Mig_set_7Dec2206_for_11Dec_reload.zip` (run `runs/2026-12-07_r8`: the 7 Dec extract against SDI Mig as
+    pulled today): rules check PASS, 0 FAIL. Load first: 1 supplier (PLS500, now with Finance's CIF), 11 products,
+    180 BOM lines and 265 routes (the 16 products SDI Mig held without them, SCRUM-402); 0 customers (CRC100
+    fix-first); stock 8,461 lots; POH 862; SOHPJ 3,890; MFG 661 (16 fix-first); BICY 881; BISY 2,212; 4b routes to
+    status 2 (32,698); 6_customer_sales_reps and 7_zero_value_stock with it. The read-me lists SCRUM-401 (reset the
+    stock first) and SCRUM-402. `dni_exceptions.py` now carries on (says so) on an extract from before the SODNI grid.
+  - **Adam Baldwin (Estimator & Buyer, with Dave), "Suggested changes to SDI intelligence", 12:58:** built and tested
+    in a browser on a test build (no script errors):
+    - **hide the portal's left menu:** `add_live_orders_to_portal.py` adds a silver square with a yellow arrow at the top
+      of the menu on every screen (`SDI_SIDE_COLLAPSE`); the screen takes the full width; remembered on the PC;
+    - **hide the top section:** on Live Orders, a silver square at the left of the tabs hides the heading and the tabs,
+      leaving a slim bar with the button and the tab's name; remembered;
+    - **Supplier** in the exploded BOM, after Next PO: `build_live_orders.py` carries the supplier of each component's
+      next PO (BPSNUM / orderFromSupplier) and its name where a `suppliers.json` is in the exports; blank until a PO
+      is raised;
+    - **Drawing** column on Live Orders between Description and Rev (Dave; the drawing number was already in the data),
+      and in Export CSV;
+    - the in-page user guide says so.
+  - **To go live:** pull + robocopy; on the server `add_live_orders_to_portal.py --apply`, restart, then Regenerate.
 

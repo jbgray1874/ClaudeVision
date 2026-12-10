@@ -33,6 +33,13 @@ nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 
 nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
 nav.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
 nav.tabs button.on{background:var(--ink);color:#fff}nav.tabs button:hover:not(.on){background:var(--card)}
+/* 10 Dec (Adam): hide the top section - the header and the tabs - for more working room; the silver square brings it back */
+ nav.tabs button.sqbtn{width:30px;height:30px;flex:none;padding:0;border:1px solid #8f8f8f;border-radius:4px;cursor:pointer;display:inline-grid;
+  place-items:center;background:linear-gradient(180deg,#e4e4e4,#b4b4b4);box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,.35)}
+nav.tabs button.sqbtn:hover{background:linear-gradient(180deg,#efefef,#c2c2c2)}nav.tabs button.sqbtn svg{width:20px;height:20px;transition:transform .15s}
+nav.tabs .w{align-items:center}#topc-lab{display:none;font-weight:700;padding:0 6px}
+body.topc>header{display:none}body.topc nav.tabs .w>button[data-v]{display:none}body.topc #topc-lab{display:inline}
+body.topc #topc svg{transform:rotate(180deg)}
 :root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
 main{padding:18px 0 48px}
@@ -134,6 +141,7 @@ p.note.cpwarn{color:var(--a)}
   <div class="bar hide" style="margin:0" id="portalbar"><span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><span id="rstat"></span><span class="zoom" title="Make everything smaller to see more (remembered on this PC)"><button id="zout" aria-label="Zoom out">−</button><span id="zval">100%</span><button id="zin" aria-label="Zoom in">+</button></span><button id="fullbtn" class="ghost" title="Use the whole screen (opens Live Orders in its own tab)">⛶ Full screen</button><button id="ugbtn" class="ghost" title="How to use Live Orders">📖 User guide</button><button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect (the same for Estimate → X3)">🏗 Architecture</button><button id="wbbtn" class="ghost" title="Every Live Orders spreadsheet in Production's folder">📂 Workbooks</button><button id="regen" class="y" title="Pull fresh data from Sage X3, build, and save a new workbook">↻ Regenerate</button></div>
 </div></header>
 <nav class="tabs hide" id="tabs"><div class="w">
+  <button id="topc" class="sqbtn" title="Hide the top section (more room for the list)" aria-label="Hide the top section" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M12 4 4 13h5v7h6v-7h5z" fill="#f5d947" stroke="#6b5a00" stroke-width="1.2" stroke-linejoin="round"/></svg></button><span id="topc-lab"></span>
   <button data-v="ov" class="on">Overview</button><button data-v="lo">Live Orders</button><button data-v="ld">Work-centre load</button><button data-v="cp">Capacity</button>
   <button data-v="sh">Shortages</button><button data-v="po">PO Suggestions</button><button data-v="lp">Late POs</button><button data-v="sg">WO Suggestions</button><button data-v="ol">Order lookup</button><button data-v="cu">Customers</button>
   <button data-v="tr">Trends</button><button data-v="dc">Data checks</button><button data-v="ug">User guide</button><button data-v="hw">How it works</button><button data-v="wb">Workbooks</button>
@@ -265,6 +273,8 @@ p.note.cpwarn{color:var(--a)}
     <h3>See more on the screen</h3>
     <ul><li><b>− 100% +</b> (top bar) makes everything smaller or bigger - 70% or 80% shows many more lines at once. It's remembered on this PC.</li>
       <li><b>⛶ Full screen</b> opens Live Orders in its own browser tab, using the whole window (no portal menu). In that tab, F11 hides the browser's own bars too.</li>
+      <li><b>More room (10 Dec, Adam):</b> the silver square with the yellow arrow at the left of the tabs hides the top section (the heading and the tabs) - press it again to bring them back. The one at the top of the portal's menu hides the menu. Both are remembered on this PC.</li>
+      <li><b>Drawing</b> (between Description and Rev): the drawing the part is made to - the part code without the customer prefix. In a line's exploded BOM, <b>Supplier</b> (after Next PO) says who the next purchase order is with; it is blank until a PO is raised.</li>
       <li>The Live Orders table fills the screen below the tabs: scroll the page down a little to use all of it. The column headings stay at the top as you scroll the table.</li></ul>
     <h3>Late POs and chasing suppliers</h3>
     <ol><li>Open <b>Late POs</b>. It shows the open purchase-order lines past their expected date, most overdue first; choose <b>Late and due this week</b> to see what's coming up too.</li>
@@ -437,7 +447,7 @@ function edCell(w,k){const c=nv(w,k),ro=!canEdit();
 function filtered(){const st=$('#fst').value,fam=$('#ffam').value,wk=$('#fwk').value,lv=$('#flv').value,q=$('#fq').value.trim().toLowerCase();
   return D.wos.filter(w=>(!st||w.st===st)&&(!fam||w.F.includes(fam))&&(!lv||w.lv===lv)&&(!wk||(wk==='od'?w.due&&w.due<today:w.wk===wk))&&
     (!q||[w.p,w.wo,w.so,w.d,w.ac,w.pa,...NK.map(([k])=>nv(w,k).v)].some(v=>String(v||'').toLowerCase().includes(q))))}
-const LOH=['Due','WO','Level','SO','Account','Part','Description','Rev','Status','Qty','Made','Balance','Shops','Hours',...NK.map(x=>x[1])];
+const LOH=['Due','WO','Level','SO','Account','Part','Description','Drawing','Rev','Status','Qty','Made','Balance','Shops','Hours',...NK.map(x=>x[1])];
 // 9 Dec (Rachael: "see a line on the live orders ... in a different colour, with no works order associated. Just pulling
 // the description and date of the job that is reserved, no demand to order materials"): each pencilled-in job from the
 // Capacity tab shows in its week, hatched, with its job, customer, shop and hours - not a works order, so no materials
@@ -449,10 +459,10 @@ function resRows(){if(!CAP||!CAP.store)return[];const st=$('#fst').value,fam=$('
     .sort((a,b)=>a.wk<b.wk?-1:a.wk>b.wk?1:0)}
 function withRes(rows){const res=resRows(),out=[];rows.forEach(w=>{while(res.length&&res[0].wk<(w.wk||'9999'))out.push(res.shift());out.push(w)});return out.concat(res)}
 function table(){const rows=filtered();$('#count').textContent=`${fmtN(rows.length)} of ${fmtN(D.wos.length)}`;
-  $('#t1').innerHTML=`<table><thead><tr><th>Due</th><th>WO</th><th>Level</th><th>SO</th><th>Account</th><th>Part</th><th>Description</th><th>Rev</th><th>Status</th><th class="n">Qty</th><th class="n">Made</th><th class="n">Balance</th><th title="M Metal · J Joinery · A Acrylics">Shops</th><th class="n">Hours</th>${NK.map(([k,l])=>`<th class="ed" title="Production's column - click a cell to type">✎ ${l}</th>`).join('')}</tr></thead><tbody>`+
+  $('#t1').innerHTML=`<table><thead><tr><th>Due</th><th>WO</th><th>Level</th><th>SO</th><th>Account</th><th>Part</th><th>Description</th><th title="The drawing the part is made to: the part code without the customer prefix (Dave, 10 Dec)">Drawing</th><th>Rev</th><th>Status</th><th class="n">Qty</th><th class="n">Made</th><th class="n">Balance</th><th title="M Metal · J Joinery · A Acrylics">Shops</th><th class="n">Hours</th>${NK.map(([k,l])=>`<th class="ed" title="Production's column - click a cell to type">✎ ${l}</th>`).join('')}</tr></thead><tbody>`+
     weekly(withRes(rows.slice(0,1000))).map(w=>{if(w.band)return w.band;const od=w.due&&w.due<today;
-      if(w.res)return `<tr class="resrow" data-wk="${esc(w.wk)}"${WKHIDE.has(w.wk)?' style="display:none"':''} title="Pencilled in on the Capacity tab${w.by?' by '+esc(w.by):''} - no works order yet, so no materials are asked for"><td>w/c ${dd(w.due)}</td><td>Pencilled in</td><td></td><td></td><td>${esc(w.ac)}</td><td></td><td class="wrap">${esc(w.d)}</td><td></td><td><span class="st RESERVED">PENCILLED IN</span></td><td></td><td></td><td></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(()=>'<td></td>').join('')}</tr>`;
-      return `<tr class="main" data-wo="${esc(w.wo)}" data-wk="${esc(w.wk||'none')}"${WKHIDE.has(w.wk||'none')?' style="display:none"':''}><td style="${od?'color:var(--r);font-weight:700':''}">${dd(w.due)}</td><td>${esc(w.wo)}</td><td>${w.lv==='Top'?(w.ns?`Top <span class="muted" title="${w.ns} sub-assembly works order(s) on this sales order make parts for it - choose Top level and subs to see them">+${w.ns} sub</span>`:'Top'):`<span class="muted" title="A sub-assembly for ${esc(w.pa||'')}">Sub</span>`}</td><td>${esc(w.so)}</td><td>${esc(w.ac)}</td><td><b>${esc(w.p)}</b></td><td class="wrap">${esc(w.d)}</td><td>${esc(w.rev)}</td><td><span class="st ${esc(w.st)}">${esc(w.st)}</span></td><td class="n">${fmtN(w.q,0)}</td><td class="n">${fmtN(w.b,0)}</td><td class="n"><b>${fmtN(w.bal,0)}</b></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(([k])=>edCell(w,k)).join('')}</tr>`}).join('')+'</tbody></table>'+
+      if(w.res)return `<tr class="resrow" data-wk="${esc(w.wk)}"${WKHIDE.has(w.wk)?' style="display:none"':''} title="Pencilled in on the Capacity tab${w.by?' by '+esc(w.by):''} - no works order yet, so no materials are asked for"><td>w/c ${dd(w.due)}</td><td>Pencilled in</td><td></td><td></td><td>${esc(w.ac)}</td><td></td><td class="wrap">${esc(w.d)}</td><td></td><td></td><td><span class="st RESERVED">PENCILLED IN</span></td><td></td><td></td><td></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(()=>'<td></td>').join('')}</tr>`;
+      return `<tr class="main" data-wo="${esc(w.wo)}" data-wk="${esc(w.wk||'none')}"${WKHIDE.has(w.wk||'none')?' style="display:none"':''}><td style="${od?'color:var(--r);font-weight:700':''}">${dd(w.due)}</td><td>${esc(w.wo)}</td><td>${w.lv==='Top'?(w.ns?`Top <span class="muted" title="${w.ns} sub-assembly works order(s) on this sales order make parts for it - choose Top level and subs to see them">+${w.ns} sub</span>`:'Top'):`<span class="muted" title="A sub-assembly for ${esc(w.pa||'')}">Sub</span>`}</td><td>${esc(w.so)}</td><td>${esc(w.ac)}</td><td><b>${esc(w.p)}</b></td><td class="wrap">${esc(w.d)}</td><td>${esc(w.dr||'')}</td><td>${esc(w.rev)}</td><td><span class="st ${esc(w.st)}">${esc(w.st)}</span></td><td class="n">${fmtN(w.q,0)}</td><td class="n">${fmtN(w.b,0)}</td><td class="n"><b>${fmtN(w.bal,0)}</b></td><td>${dots(w.F)}</td><td class="n">${fmtN(w.H,1)}</td>${NK.map(([k])=>edCell(w,k)).join('')}</tr>`}).join('')+'</tbody></table>'+
     (rows.length>1000?`<p class="note" style="padding:8px">Showing the first 1,000 - filter to narrow it down.</p>`:'')}
 // Weekly sections (26 Nov, Dave: "split into weekly sections as per the current one"): a band above each week with
 // its works orders, balance, hours by shop and red count - for the lines shown (they follow the filters). Click to fold.
@@ -487,11 +497,11 @@ $('#t1').addEventListener('click',e=>{const wh=e.target.closest('tr.wkh');if(wh)
   const ed=e.target.closest('td.ed');if(ed){editNote(ed);return}
   const t=e.target.closest('tr.main');if(!t)return;const n=t.nextElementSibling;if(n&&n.classList.contains('x')){n.remove();return}
   const w=D.wos.find(x=>x.wo===t.dataset.wo);const x=document.createElement('tr');x.className='x';
-  x.innerHTML=`<td colspan="${LOH.length}">${w.mt?`<p style="margin:0 0 6px"><b>Material:</b> <span class="st ${esc(w.st)}">${esc(w.st)}</span> ${esc(w.mt)}</p>`:''}${(w.x||[]).length?`<b>Exploded BOM · ${esc(w.p)} × ${fmtN(w.bal,0)}</b><table style="margin-top:6px"><tr><th>Level</th><th>Component</th><th>Description</th><th class="n">Required</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th class="n">On WO</th><th>Make / buy</th></tr>`+
-    w.x.map(e=>{const sh=e[8]==='Purchased'&&e[3]>e[4]+e[5]+e[7];return `<tr><td>${'·&nbsp;'.repeat(Math.max(0,e[0]-1))}${e[0]}</td><td style="${sh?'color:var(--r);font-weight:700':''}">${esc(e[1])}</td><td class="wrap">${esc(e[2])}</td><td class="n">${fmtN(e[3],2)}</td><td class="n">${fmtN(e[4],2)}</td><td class="n">${fmtN(e[5],2)}</td><td>${esc(e[6])}</td><td class="n">${fmtN(e[7],2)}</td><td>${esc(e[8])}</td></tr>`}).join('')+'</table>':'<span class="muted">No BOM in Sage X3 for this part.</span>'}</td>`;t.after(x)});
+  x.innerHTML=`<td colspan="${LOH.length}">${w.mt?`<p style="margin:0 0 6px"><b>Material:</b> <span class="st ${esc(w.st)}">${esc(w.st)}</span> ${esc(w.mt)}</p>`:''}${(w.x||[]).length?`<b>Exploded BOM · ${esc(w.p)} × ${fmtN(w.bal,0)}</b><table style="margin-top:6px"><tr><th>Level</th><th>Component</th><th>Description</th><th class="n">Required</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th title="Who the next PO is with (Sage X3's purchase order line) - blank until a PO is raised (Adam, 10 Dec)">Supplier</th><th class="n">On WO</th><th>Make / buy</th></tr>`+
+    w.x.map(e=>{const sh=e[8]==='Purchased'&&e[3]>e[4]+e[5]+e[7];return `<tr><td>${'·&nbsp;'.repeat(Math.max(0,e[0]-1))}${e[0]}</td><td style="${sh?'color:var(--r);font-weight:700':''}">${esc(e[1])}</td><td class="wrap">${esc(e[2])}</td><td class="n">${fmtN(e[3],2)}</td><td class="n">${fmtN(e[4],2)}</td><td class="n">${fmtN(e[5],2)}</td><td>${esc(e[6])}</td><td>${e[5]>0?esc(e[9]||''):''}</td><td class="n">${fmtN(e[7],2)}</td><td>${esc(e[8])}</td></tr>`}).join('')+'</table>':'<span class="muted">No BOM in Sage X3 for this part.</span>'}</td>`;t.after(x)});
 ['#fst','#ffam','#fwk','#flv'].forEach(s=>$(s).onchange=table);$('#fq').oninput=table;
 $('#csv1').onclick=()=>csv(`Live_Orders_${today}.csv`,LOH,
-  filtered().map(w=>[w.due,w.wo,w.lv,w.so,w.ac,w.p,w.d,w.rev,w.st,w.q,w.b,w.bal,w.F.join(' '),Math.round(w.H*10)/10,...NK.map(([k])=>nv(w,k).v)]));
+  filtered().map(w=>[w.due,w.wo,w.lv,w.so,w.ac,w.p,w.d,w.dr||'',w.rev,w.st,w.q,w.b,w.bal,w.F.join(' '),Math.round(w.H*10)/10,...NK.map(([k])=>nv(w,k).v)]));
 
 function loadView(){const fam=$('#lfam').value,famOf={},lab={};(D.wcs||[]).forEach(c=>{famOf[c[0]]=(c[2]||'').charAt(0);lab[c[0]]=c[1]||c[0]});
   const L=(D.load||[]).slice(0,14);const wcs=Object.keys(famOf).filter(c=>!fam||famOf[c]===fam);
@@ -728,7 +738,13 @@ $('#v-cp').addEventListener('click',e=>{const t=e.target;
   const sv=t.closest('.cps-save');if(sv){const tr=sv.closest('tr'),q=s=>tr.querySelector(s);let id=tr.dataset.p;
     if(!id){const nm=q('.cps-name').value.trim();if(!nm){alert('Give the new process a name');return}id=CSHOP.toLowerCase()+'-'+nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,20)}
     capPost({action:'process',id,shop:CSHOP,name:q('.cps-name').value,wcs:q('.cps-wcs').value,std:q('.cps-std').value||0,core:q('.cps-core').value||0,pct:q('.cps-pct').value||100,due:q('.cps-due').checked}).catch(fail)}});
-function go(v){$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));try{sessionStorage.setItem('loTab',v)}catch(e){}}
+// 10 Dec (Adam): the silver square hides / shows the header and the tabs; remembered on this PC
+function topLabel(){const b=document.querySelector('nav.tabs button[data-v].on');const l=$('#topc-lab');if(l)l.textContent=(!b||b.textContent==='Live Orders')?'Live Orders':'Live Orders · '+b.textContent}
+function setTop(c){document.body.classList.toggle('topc',c);const b=$('#topc');if(b){b.title=c?'Show the top section again':'Hide the top section (more room for the list)';
+  b.setAttribute('aria-label',b.title);b.setAttribute('aria-expanded',String(!c))}topLabel();try{localStorage.setItem('loTopCollapsed',c?'1':'')}catch(e){}}
+$('#topc').onclick=()=>setTop(!document.body.classList.contains('topc'));
+try{if(localStorage.getItem('loTopCollapsed'))setTop(true)}catch(e){}
+function go(v){$$('nav.tabs button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));setTimeout(topLabel);$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));try{sessionStorage.setItem('loTab',v)}catch(e){}}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a)go(a.dataset.go)});
 

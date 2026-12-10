@@ -3687,6 +3687,25 @@
    "jira_updated": "2026-12-10"
   },
   {
+   "id": "SCRUM-403",
+   "ref": "LO-ADAM",
+   "jira": "SCRUM-403",
+   "parent": "",
+   "group": "Live Orders",
+   "area": "Production",
+   "title": "Live Orders: hide menu / top section for more room, Supplier in the exploded BOM, Drawing column",
+   "status": "In Progress",
+   "priority": "P2",
+   "owner": "James",
+   "raised_by": "Adam Baldwin",
+   "raised": "2026-12-10",
+   "answer": "Built and tested 10 Dec: a silver square with a yellow arrow hides the portal's left menu (every screen; full width when hidden) and one at the left of the Live Orders tabs hides the heading and tabs - both remembered on the PC; the exploded BOM has a Supplier column after Next PO (the supplier of the next PO, code and name; blank until a PO is raised); Live Orders has a Drawing column between Description and Rev (Dave). To go live: pull and copy, add_live_orders_to_portal.py --apply, restart, Regenerate.",
+   "finance_only": false,
+   "sdi_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-10"
+  },
+  {
    "id": "SCRUM-394",
    "ref": "MIG-FIN-02",
    "jira": "SCRUM-394",

@@ -255,6 +255,31 @@ def family(wc):
     return {"M": "Metal", "J": "Joinery", "A": "Acrylics"}.get(wc[:1], "")
 
 
+def supplier_names(po_lines):
+    """{supplier code: name} from the newest suppliers.json beside the pull's po_lines file (x3_api.py pull suppliers),
+    else {} - the Supplier column then shows the code alone."""
+    if not po_lines:
+        return {}
+    try:
+        root = Path(po_lines).resolve().parent.parent
+        files = sorted(root.glob("*/suppliers.json"), key=lambda f: f.parent.name)
+        if not files:
+            return {}
+        rows = json.loads(files[-1].read_text(encoding="utf-8-sig"))
+        rows = rows if isinstance(rows, list) else rows.get("rows", [])
+        return {str(r.get("_id") or r.get("code") or "").strip(): str(r.get("companyName1") or r.get("shortCompanyName") or "").strip()
+                for r in rows if r.get("_id") or r.get("code")}
+    except (OSError, ValueError):
+        return {}
+
+
+def next_po_supplier(lines, names):
+    """The supplier of the component's next PO (the open line due first): 'CODE · Name', or '' when nothing is on order."""
+    first = next((x for x in lines if x[0]), lines[0] if lines else None)
+    code = (first[3] if first and len(first) > 3 else "") or ""
+    return f"{code} · {names[code]}" if code and names.get(code) else code
+
+
 def drawing_of(code):
     m = re.match(r"^[A-Z&]{2,5}-(\d.*)$", code)       # ABC-9149-00-GA1 -> 9149-00-GA1
     return m.group(1) if m else code
@@ -385,7 +410,8 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
         stock[s["ITMREF"]] += num(s["QTYSTU"])
     pos = defaultdict(list)
     for p in grids["POH"]:
-        pos[p["ITMREF"]].append([day(p["EXTRCPDAT"]), num(p["QTYUOM"]), p["order_no"]])
+        # 10 Dec (Adam): the supplier too, for the exploded BOM's "Supplier" column (Sage X3's orderFromSupplier)
+        pos[p["ITMREF"]].append([day(p["EXTRCPDAT"]), num(p["QTYUOM"]), p["order_no"], p.get("BPSNUM") or ""])
     for v in pos.values():
         v.sort(key=lambda x: x[0] or dt.date.max)
     wo_supply = defaultdict(list)
@@ -515,6 +541,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
 
     # exploded BOMs, all levels
     costs = read_costs(costs_path) if costs_path else None
+    sup_names = supplier_names(po_lines)
     def explode(code, qty, level, seen, comps=None):
         out = []
         for comp, link in (boms.get(code, []) if comps is None else comps):
@@ -522,6 +549,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
             out.append(dict(level=level, comp=comp, des=prods.get(comp, {}).get("des", ""), link=link, need=need,
                             stock=stock.get(comp, 0), on_po=on_po.get(comp, 0),
                             po_due=fmt(next((x[0] for x in pos.get(comp, []) if x[0]), None)), on_wo=on_wo.get(comp, 0),
+                            po_sup=next_po_supplier(pos.get(comp, []), sup_names),
                             bom=comp in boms, route=comp in routes,
                             dept="/".join(sorted({family(o[1]) for o in routes.get(comp, []) if family(o[1])})),
                             cost_each=costs.get(comp) if costs else None,
@@ -748,7 +776,7 @@ def write_html(path, meta, wos, wc_cols, wcnames, load, sug, compare, po_sug=Non
                           pa=w["parent"], dr=drawing_of(w["code"]), cat=w.get("cat", ""), ns=w.get("subs", 0),
                           n={k: v for k, v in (w.get("carry") or {}).items() if v},     # Production's notes
                           x=[[e_["level"], e_["comp"], e_["des"], round(e_["need"], 3), e_["stock"], e_["on_po"], e_["po_due"],
-                              e_["on_wo"], e_["make"]] for e_ in w["explode"]]) for w in wos],
+                              e_["on_wo"], e_["make"], e_.get("po_sup", "")] for e_ in w["explode"]]) for w in wos],
                 load=[[k.isoformat(), {c: round(v, 1) for c, v in load[k].items()}] for k in sorted(k for k in load if k)],
                 sug=[[s["code"], s["des"], s["so"], s["mrp_qty"], s["due"].isoformat() if s["due"] else "", s["bom"], s["route"],
                       s["account"], s["start"].isoformat() if s["start"] else "", [f[:1] for f in s["families"]],

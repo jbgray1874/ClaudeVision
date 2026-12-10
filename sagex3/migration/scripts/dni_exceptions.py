@@ -86,8 +86,7 @@ def read_list(path):
 def read_access(run):
     g, _ = read_grids(run / "extract" / "extract_transactions.txt")
     if "SODNI" not in g:
-        raise SystemExit("extract_transactions.txt has no SODNI grid (added 10 Dec) - run the current "
-                         "rebuild/sql/extract_transactions.sql and save the whole output")
+        return None                    # an extract from before 10 Dec: the step says so and the build carries on
     out = []
     for r in g["SODNI"]:       # read_grids drops the label: order, line, account, sage, part, date, status, ccy, qty x3, price
         r = [c.strip() for c in r] + [""] * 12
@@ -140,6 +139,10 @@ def main():
         print("No despatched-not-invoiced list in ref/ (*DNI*.xlsx) - nothing to match.")
         return 0
     listed, access = read_list(lst), read_access(run)
+    if access is None:
+        print("This extract has no SODNI grid (added 10 Dec): Selina's list can't be matched to it. Nothing written - "
+              "the next extract (current rebuild/sql/extract_transactions.sql) carries it. The load files are unaffected.")
+        return 0
     pairs, unmatched, others = match(listed, access)
     as_at = next((r for r in (run / "extract" / "extract_transactions.txt").read_text(
         encoding="utf-8-sig", errors="replace").splitlines() if r.startswith("CHECK\tas at\t")), "")

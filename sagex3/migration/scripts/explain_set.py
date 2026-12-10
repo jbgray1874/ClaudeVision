@@ -48,6 +48,11 @@ DATED = {"YA004POH": [12], "YA004SOHPJ": [5, 8], "YA004MFG": [3, 4]}
 # description columns: a row whose only change is one of these (and the dates) is 're-described'
 DESCRIBED = {"ZSDIITM": [2, 3, 4], "YA004SOHPJ": [17], "YA004POH": [8]}
 FIXES = [
+    ("10 Dec", "SCRUM-401", "Stock: SDI Mig held the opening stock twice on 825 products (Run 7 loaded it on top of an earlier "
+                            "load). Reset the stock with the orders and ledger items before this load, then load it once."),
+    ("10 Dec", "SCRUM-402", "Products SDI Mig already holds without their BOM / route now get them in files 3 and 4 when this set "
+                            "has a works order on them (14 BOMs, 16 routes): 16 works orders were refused on 8 Dec for want of "
+                            "them. A works order whose product has no BOM / route anywhere is fix-first (16 in all)."),
     ("10 Dec", "SCRUM-395", "Customer accounting codes (column Q: STD / ID / EU) are Finance's, from her customer list by "
      "Access account - until now every customer to load first went out STD, posting to the wrong debtors control "
      "account. The rules check compares every customer with her list."),
