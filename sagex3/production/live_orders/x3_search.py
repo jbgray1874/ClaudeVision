@@ -38,7 +38,7 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
 
 # 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
 # route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
-WHATS = ("parts", "pos", "sos", "invs", "groups", "live")
+WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs")
 NOCACHE = ("live",)
 
 
@@ -111,7 +111,8 @@ class Data:
         # stock: physical (every status), free (status A less allocated)
         self.phys, self.free, self.alloc = collections.Counter(), collections.Counter(), collections.Counter()
         for r in d["stock"]:
-            p = str(g(r, "product.code", "product._id")).strip()
+            # 10 Dec: Sage X3's stock product key is "<code>|<site>" (SDI Mig pull) - the part code is before the |
+            p = str(g(r, "product.code", "product._id")).strip().split("|")[0]
             qty = num(r.get("quantityInStockUnit"))
             self.phys[p] += qty
             if str(g(r, "status.code", "status")).upper() in ("A", ""):
@@ -402,6 +403,97 @@ def sos(D):
     rows.sort(key=lambda x: (x[0], num(x[1])))
     return dict(cols=SO_COLS, rows=rows)
 
+
+
+# 10 Dec (Selina, Customer Services - SCRUM-409 / 407 / 405): every sales order line still to deliver or still to
+# invoice, with what can go out now. Free stock (status A less allocated) is shared out to the open lines in required-
+# date order, so two lines never count the same stock. Read-only.
+CS_COLS = [("SO", "t"), ("Line", "t"), ("Access SO", "t"), ("Customer", "t"), ("Customer name", "t"), ("Customer PO", "t"),
+           ("Order date", "d"), ("Required", "d"), ("Ship date", "d"), ("Part", "t"), ("Description", "t"),
+           ("Ordered", "n"), ("Delivered", "n"), ("Outstanding", "n"), ("Invoiced", "n"), ("Delivered not invoiced", "n"),
+           ("Unit", "t"), ("Price", "n"), ("Currency", "t"), ("Outstanding value", "n"), ("DNI value", "n"),
+           ("Shipped", "t"), ("Ready", "t"), ("Can go now", "n"), ("Works orders", "t"), ("Due", "t"), ("Project", "t"),
+           ("Loaded by", "t"), ("Checks", "t")]
+
+
+def _due_bucket(req, today):
+    if not req:
+        return "No date"
+    d = dt.date.fromisoformat(req)
+    mon = today - dt.timedelta(days=today.weekday())
+    if d < today:
+        return "Late"
+    if d < mon + dt.timedelta(days=7):
+        return "This week"
+    if d < mon + dt.timedelta(days=14):
+        return "Next week"
+    return "Later"
+
+
+def cs(D, today=None):
+    """Customer Services: the open and not-yet-invoiced sales order lines, each with what can go out now."""
+    today = today or dt.date.today()
+    wos = collections.defaultdict(list)                  # (sales order, part) -> works orders making it
+    loose = collections.defaultdict(list)                # part -> works orders with no sales order (the migrated ones)
+    for r in D.wo:
+        st = str(g(r, "workOrderStatus")).lower()
+        if st in ("planned", "suggested", "2", "3") or closed(r.get("lineStatus")):
+            continue
+        so, pc = str(g(r, "salesOrder.id", "salesOrder")).strip(), str(g(r, "product.code")).strip()
+        (wos[(so, pc)] if so else loose[pc]).append(r)
+    lines = []
+    for r in D.so:
+        so, ln = str(g(r, "salesOrder.id", "salesOrder")).strip(), str(g(r, "lineNumber")).strip()
+        ordered, delivered = num(r.get("quantityInSalesUnitOrdered")), num(r.get("quantityInSalesUnitDelivered"))
+        out = max(0.0, ordered - delivered) if not closed(r.get("lineStatus")) else 0.0
+        inv = None if D.invoiced is None else D.invoiced.get((so, ln), 0.0)
+        dni = max(0.0, delivered - inv) if inv is not None else 0.0
+        if out <= 0 and dni <= 0:
+            continue
+        lines.append((r, so, ln, ordered, delivered, out, inv, dni))
+    free = collections.Counter({k: max(0.0, v) for k, v in D.free.items()})
+    lines.sort(key=lambda x: (day(x[0].get("requestedDeliveryDate")) or "9999-99-99", x[1], num(x[2])))
+    rows, tot = [], collections.Counter()
+    for r, so, ln, ordered, delivered, out, inv, dni in lines:
+        p = str(g(r, "product.code")).strip()
+        price = num(r.get("grossPrice"))
+        req = day(r.get("requestedDeliveryDate"))
+        can = min(out, free[p]) if out > 0 else 0.0
+        free[p] -= can
+        made = wos.get((so, p)) or loose.get(p, [])
+        wtxt = "; ".join(f"{g(w, 'workOrder.number', 'workOrder')}: {q(num(w.get('totalCompletedQuantity')))} of "
+                         f"{q(num(w.get('expectedQuantity')) or num(w.get('releaseQuantity')))} made" for w in made)
+        if out <= 0:
+            ready = ""
+        elif can >= out - 1e-9:
+            ready = "Ready - in stock"
+        elif can > 0:
+            ready = "Part ready"
+        elif any(_wo_left(w) > 0 for w in made):
+            ready = "Being made"
+        elif D.on_po.get(p, 0) > 0:
+            ready = "On order (PO)"
+        elif p in D.bom:
+            ready = "No works order"
+        else:
+            ready = "Not in stock"
+        cust = str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer"))
+        ref, proj = str(g(r, "salesOrder.customerOrderReference") or "").strip(), str(g(r, "project.id") or "").strip()
+        # project code left out of the checks until it's decided whether it's mandatory (CSQ-27)
+        checks = [t for t, bad in (("zero price", price == 0 and out > 0), ("no customer PO", not ref)) if bad]
+        rows.append([so, ln, D.access["SO"].get(so, ""), cust, D.cust.get(cust, ""), ref, day(r.get("orderDate")), req,
+                     day(r.get("shipmentDate")), p, line_description(D, r), q(ordered), q(delivered), q(out),
+                     "" if inv is None else q(inv), q(dni), g(r, "salesUnit.code"), price,
+                     g(r, "salesOrder.currency.code", "currency.code"), round(out * price, 2), round(dni * price, 2),
+                     ("Part shipped" if delivered > 0 and out > 0 else "Not started" if out > 0 else "All delivered"),
+                     ready, q(can), wtxt, _due_bucket(req, today) if out > 0 else "", proj,
+                     g(r, "_createUser.code", "_createUser.name"), ", ".join(checks)])
+        tot["lines"] += 1
+        tot["open"] += out > 0
+        tot["ready"] += ready == "Ready - in stock"
+        tot["late"] += out > 0 and _due_bucket(req, today) == "Late"
+        tot["dni"] += dni > 0
+    return dict(cols=CS_COLS, rows=rows, invoices=D.invoiced is not None, totals=dict(tot), today=str(today))
 
 
 INV_COLS = [("Invoice", "t"), ("Line", "t"), ("Date", "d"), ("Type", "t"), ("Customer", "t"), ("Customer name", "t"),

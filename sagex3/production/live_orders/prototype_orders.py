@@ -222,7 +222,7 @@ def build(root, today=None, env=""):
     for r in data["stock"]:
         if str(g(r, "status.code", "status")).upper() not in ("A", ""):
             continue
-        p = str(g(r, "product.code", "product._id")).strip()
+        p = str(g(r, "product.code", "product._id")).strip().split("|")[0]   # 10 Dec: "<code>|<site>" in Sage X3
         stock[p][0] += num(r.get("quantityInStockUnit"))
         stock[p][1] += num(r.get("allocatedQuantity"))
     free = {p: max(0.0, v[0] - v[1]) for p, v in stock.items()}

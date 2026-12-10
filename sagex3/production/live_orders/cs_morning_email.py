@@ -1,0 +1,200 @@
+"""Customer Services morning email (SCRUM-405, 10 Dec 2026): what needs doing today, from Sage X3 - weekdays at 8am.
+
+Selina Kuddus' team: "it comes to you; nobody has to go and check". The same order book as the Customer Services
+screen (x3_search.py cs()): late lines, lines due this week not yet delivered, what can go out now, delivered but not
+invoiced, and order lines to put right. Read-only on Sage X3. Sent as SDI Intelligence (the Tracker email's sender).
+
+    python cs_morning_email.py check                         who it goes to, which Sage X3, how it's sent
+    python cs_morning_email.py preview --out cs.html         the email as a file, nothing sent
+    python cs_morning_email.py send [--to someone@...]        send it (--to: one address, a test)
+    options: --env uat|mig (default uat: We are SDI)  --pull (read Sage X3 first, so the email is up to the minute)
+
+Recipients: C:\\ProgramData\\SDI\\cs_morning\\recipients.txt, one address per line (# for notes). Until the team is on
+Sage X3 for real (go-live) it goes to James only - the order book in Sage X3 is test data until then.
+Scheduled (server, as the Tracker email):
+    schtasks --% /Create /TN "SDI Customer Services morning email" /TR "\\"C:\\ClaudeVision\\sdi-intelligence-backend\\.venv\\Scripts\\python.exe\\" C:\\SDI_X3\\repo\\sagex3\\production\\live_orders\\cs_morning_email.py send --pull" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:45 /RU SYSTEM /RL HIGHEST /F
+"""
+import argparse
+import datetime as dt
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+sys.path.insert(0, str(HERE))
+HOME = Path(os.getenv("CS_MORNING_HOME", r"C:\ProgramData\SDI\cs_morning"))
+PORTAL = os.getenv("CS_URL", "http://10.0.0.5:8071/#csorders")
+ENV_NAMES = {"uat": "We are SDI", "mig": "SDI Mig (test)"}
+LIMIT = 25
+
+
+def _digest():
+    """The Tracker email's module: its sender (SDI Intelligence, the portal's Graph route) and its email layout."""
+    f = REPO / "sagex3" / "tracker" / "tracker_digest.py"
+    spec = importlib.util.spec_from_file_location("tracker_digest", f)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def recipients():
+    f = HOME / "recipients.txt"
+    if not f.exists():
+        return []
+    out = []
+    for line in f.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if "@" in line:
+            out.append(line.split(",")[0].strip())
+    return out
+
+
+def pull(env):
+    """Read Sage X3 now (the same pull Live Orders uses): order lines, stock, works orders and invoice lines."""
+    py = os.getenv("LIVE_ORDERS_PYTHON") or sys.executable
+    api = REPO / "sagex3" / "integration" / "x3_api" / "x3_api.py"
+    sets = ["so_lines", "stock", "wo_products", "sales_invoices", "sales_invoice_lines", "customers"]
+    r = subprocess.run([py, str(api), "pull", *sets, "--env", env], capture_output=True, text=True, timeout=3600)
+    if r.returncode:
+        print(f"The pull didn't finish ({r.returncode}) - the email uses the data already there.\n{r.stderr[-800:]}")
+
+
+def data(env):
+    import x3_search
+    D = x3_search.Data(x3_search.exports_root(env))
+    cs = x3_search.cs(D)
+    cols = [c for c, _ in cs["cols"]]
+    rows = [dict(zip(cols, r)) for r in cs["rows"]]
+    return rows, cs, D.days.get("so_lines", "")
+
+
+def build(rows, cs, asat, env, today=None):
+    T = _digest()
+    today = today or dt.date.today()
+    esc = T.esc
+    late = sorted([r for r in rows if r["Due"] == "Late"], key=lambda r: r["Required"] or "")
+    week = sorted([r for r in rows if r["Due"] == "This week"], key=lambda r: r["Required"] or "")
+    ready = sorted([r for r in rows if r["Outstanding"] and r["Ready"] in ("Ready - in stock", "Part ready")],
+                   key=lambda r: r["Required"] or "9999")
+    dni = sorted([r for r in rows if r["Delivered not invoiced"]], key=lambda r: r["Required"] or "")
+    chk = [r for r in rows if r["Checks"]]
+
+    def money(rs, c):
+        by = {}
+        for r in rs:
+            by[r["Currency"] or "GBP"] = by.get(r["Currency"] or "GBP", 0) + float(r[c] or 0)
+        return " · ".join(f"{k} {v:,.0f}" for k, v in sorted(by.items(), key=lambda kv: -kv[1])) or "0"
+
+    def d(s):
+        return f"{s[8:10]}/{s[5:7]}" if s else ""
+
+    def table(rs, cols, more_label):
+        th = "".join(f'<th align="{"right" if n else "left"}" style="padding:6px 8px;font:700 11px {T.FONT};color:#475569;'
+                     f'border-bottom:1px solid #E2E8F0;text-transform:uppercase;letter-spacing:.04em">{esc(h)}</th>'
+                     for h, _, n in cols)
+        body = ""
+        for r in rs[:LIMIT]:
+            body += "<tr>" + "".join(f'<td align="{"right" if n else "left"}" style="padding:6px 8px;font:400 13px {T.FONT};'
+                                     f'color:#0F172A;border-bottom:1px solid #F1F5F9">{f(r)}</td>' for _, f, n in cols) + "</tr>"
+        more = (f'<p style="margin:8px 0 0;font:400 12px {T.FONT};color:#64748B">… and {len(rs) - LIMIT} more {more_label} '
+                f'on the Customer Services screen.</p>' if len(rs) > LIMIT else "")
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">'
+                f'<tr>{th}</tr>{body}</table>{more}') if rs else f'<p style="font:400 13px {T.FONT};color:#64748B">None today.</p>'
+
+    who = lambda r: esc(r["Customer name"] or r["Customer"])
+    so = lambda r: esc(r["SO"]) + (f' <span style="color:#94A3B8">({esc(r["Access SO"])})</span>' if r["Access SO"] else "")
+    qty = lambda c: (lambda r: f'{float(r[c] or 0):,.0f}')
+    base = [("Order", so, False), ("Customer", who, False), ("Customer PO", lambda r: esc(r["Customer PO"]), False),
+            ("Part", lambda r: esc(r["Part"]), False)]
+    tiles = (T.tile(f"{len(late):,}", "late lines", "required date passed", T.RED)
+             + T.tile(f"{len(week):,}", "due this week", "not yet delivered", T.AMBER)
+             + T.tile(f"{len(ready):,}", "can go now", "the stock is in", T.GREEN)
+             + T.tile(money(dni, "DNI value") if cs.get("invoices") else "-", "to invoice",
+                      f"{len(dni):,} lines delivered, not invoiced" if cs.get("invoices") else "invoice lines not pulled yet",
+                      T.BLUE))
+    dni_body = (table(dni, base + [("Delivered", qty("Delivered"), True), ("Invoiced", qty("Invoiced"), True),
+                                   ("To invoice", qty("Delivered not invoiced"), True)], "lines to invoice")
+                if cs.get("invoices") else
+                f'<p style="font:400 13px {T.FONT};color:#64748B">Sage X3\'s invoice lines aren\'t in the data yet, so '
+                f'nothing can be counted as invoiced.</p>')
+    can = lambda r: esc(r["Ready"])
+    body = T.T(
+        f'<tr><td style="background:#111827;border-bottom:4px solid #F5D947;padding:18px 28px">'
+        f'<div style="font:800 12px {T.FONT};color:#F5D947;letter-spacing:.08em">WE.ARE.SDI · SAGE X3</div>'
+        f'<div style="font:800 24px {T.FONT};color:#FFFFFF;margin-top:4px">Customer Services - {today:%A %d %B}</div>'
+        f'<div style="font:400 13px {T.FONT};color:#CBD5E1;margin-top:4px">From {esc(ENV_NAMES.get(env, env))}, order lines '
+        f'as at {esc(asat or "?")}. What needs doing today - nobody has to go and check.</div></td></tr>'
+        f'<tr><td style="padding:16px 22px 0">{T.T("<tr>" + tiles + "</tr>")}</td></tr>'
+        f'<tr><td style="padding:12px 28px 0">{T.button("Open Customer Services", PORTAL, width=260)}</td></tr>'
+        + T.section("Late - required date passed, oldest first",
+                    table(late, base + [("Required", lambda r: d(r["Required"]), False),
+                                        ("Outstanding", qty("Outstanding"), True), ("Can it go?", can, False)], "late lines"))
+        + T.section("Due this week, not yet delivered",
+                    table(week, base + [("Required", lambda r: d(r["Required"]), False),
+                                        ("Outstanding", qty("Outstanding"), True), ("Can it go?", can, False)],
+                          "lines due this week"))
+        + T.section("Ready to ship - the stock is in",
+                    table(ready, base + [("Required", lambda r: d(r["Required"]), False),
+                                         ("Can go now", qty("Can go now"), True), ("Outstanding", qty("Outstanding"), True)],
+                          "lines ready to ship"))
+        + T.section("Delivered, not invoiced - the invoicing to do", dni_body)
+        + T.section("Order checks - lines to put right",
+                    table(chk, base + [("What's wrong", lambda r: esc(r["Checks"]), False)], "lines to check"))
+        + f'<tr><td style="padding:18px 28px 22px;font:400 12px {T.FONT};color:#64748B">Read-only from Sage X3 by SDI '
+          f'Intelligence. "Can it go?" shares free stock out in required-date order, so two lines never count the same '
+          f'stock. Questions: James Gray.</td></tr>',
+        width="100%", extra=";max-width:1100px;background:#FFFFFF;border:1px solid #E2E8F0")
+    subject = (f"Customer Services: {len(late)} late, {len(week)} due this week, {len(ready)} ready to ship"
+               + (f", {money(dni, 'DNI value')} to invoice" if dni else "") + f" · {today:%d %b}")
+    return subject, body
+
+
+def main(argv=None):
+    T = _digest()
+    # as the Tracker email: run again with the portal's own Python when this one hasn't its packages
+    if (T.BACKEND / "morning_review.py").exists() and os.environ.get("DIGEST_IN_PORTAL_PYTHON") != "1":
+        exe = T._portal_python()
+        if exe:
+            env = dict(os.environ, DIGEST_IN_PORTAL_PYTHON="1")
+            return subprocess.call([str(exe), str(Path(__file__).resolve())] + list(sys.argv[1:] if argv is None else argv),
+                                   env=env)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["check", "preview", "send"])
+    ap.add_argument("--out")
+    ap.add_argument("--to")
+    ap.add_argument("--env", default="uat", choices=["uat", "mig"])
+    ap.add_argument("--pull", action="store_true")
+    a = ap.parse_args(argv)
+    if (T.BACKEND / "config.py").exists():
+        T._portal(lambda mr: None)          # loads the portal's .env: where the Sage X3 data is (X3_EXPORT_DIR)
+    if a.pull:
+        pull(a.env)
+    rows, cs, asat = data(a.env)
+    subject, body = build(rows, cs, asat, a.env)
+    if a.cmd == "check":
+        r = recipients()
+        print(f"Sage X3: {ENV_NAMES[a.env]}, order lines as at {asat or '?'}; {len(rows):,} lines to deliver or invoice")
+        print(f"Recipients ({len(r)}): " + (", ".join(r) or f"none yet - add them to {HOME / 'recipients.txt'}"))
+        print(f"Subject today: {subject}")
+        return 0
+    if a.cmd == "preview":
+        Path(a.out).write_text(body, encoding="utf-8")
+        print(subject)
+        print(a.out)
+        return 0
+    to = [a.to] if a.to else recipients()
+    if not to:
+        print(f"No recipients in {HOME / 'recipients.txt'} - nothing sent.")
+        return 1
+    conf = T.mail_conf()
+    for x in to:
+        T.send_one(conf, x, subject, body)
+        print(f"sent to {x}: {subject}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -146,6 +146,18 @@ XS_SECTION = ('    <section class="view" id="x3search">\n'
 XS_FRAME_JS = ('  // SDI Sage X3 Search (2 Dec): reads /api/live-orders/search with the portal key (after #)\n'
                '  (function(){const f=document.getElementById("xs-frame");'
                'if(f)f.src="/api/live-orders/search/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+# 10 Dec (Selina, Customer Services - SCRUM-409 / 407 / 405): the Customer Services screen, under SDI Sage X3 Search.
+# Served by live_orders_routes.py (/cs/page); its data is the Search module's "cs" list. No new mount.
+CS_NAV = ('      <a data-view="csorders"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><path d="M3 7h13l5 5v5h-3"/><path d="M3 7v10h2"/><circle cx="7.5" cy="17.5" r="2"/>'
+          '<circle cx="16.5" cy="17.5" r="2"/><path d="M9.5 17.5h5"/></svg>Customer Services Sage X3</a>\n')
+CS_SECTION = ('    <section class="view" id="csorders">\n'
+              '      <iframe id="cs-frame" title="Customer Services Sage X3" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+CS_FRAME_JS = ('  // Customer Services Sage X3 (10 Dec): reads /api/live-orders/search/data?what=cs with the portal key (after #)\n'
+               '  (function(){const f=document.getElementById("cs-frame");'
+               'if(f)f.src="/api/live-orders/cs/page#key="+encodeURIComponent(API_KEY||"");})();\n')
 RR_NAV = ('      <a data-view="regrevenue"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
           'stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/>'
           '<path d="M12 3a14 14 0 0 0 0 18"/></svg>Regional Revenue Generation</a>\n')
@@ -226,7 +238,7 @@ SIDE_COLLAPSE = """<!-- SDI_SIDE_COLLAPSE (10 Dec, v2) -->
 </script>
 """
 
-WIDE = ["liveorders", "protoorders", "x3search", "estx3", "comminv", "dailysales", "regrevenue", "tracker"]
+WIDE = ["liveorders", "protoorders", "x3search", "csorders", "estx3", "comminv", "dailysales", "regrevenue", "tracker"]
 
 
 def relabel(p, new=True):
@@ -408,6 +420,18 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',x3search:'SDI Sage X3 Search',", 1)
     if 'getElementById("xs-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", XS_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="csorders"' not in p2:                    # Customer Services Sage X3, under the Search (10 Dec)
+        anchor = '<a data-view="estx3">'
+        if anchor in p2:
+            p2 = p2.replace(anchor, CS_NAV.strip() + "\n      " + anchor, 1)
+        else:
+            p2 = p2.replace('<div class="grp">AI Services</div>', CS_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="csorders"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', CS_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "csorders:'Customer Services Sage X3'" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',csorders:'Customer Services Sage X3',", 1)
+    if 'getElementById("cs-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", CS_FRAME_JS + "  function _hdr(){", 1)
     if 'data-view="regrevenue"' not in p2:                  # Regional Revenue Generation, under Daily Sales (4 Dec)
         anchor = '<a data-view="tracker">'
         if anchor in p2:
@@ -454,7 +478,9 @@ def plan(target, runs, opts):
             "CI_SETTINGS": r"C:\ProgramData\SDI\commercial_invoice.json",
             # 1 Dec: invoices also saved to K:\Logistics\Commercial Invoices (network path: services don't see K:)
             "CI_SHARE": r"\\sdi-dc01\shareddata$\Shared\Logistics\Commercial Invoices",
-            "CI_SHARE_USER": r"K:\Logistics\Commercial Invoices"}
+            "CI_SHARE_USER": r"K:\Logistics\Commercial Invoices",
+            # 10 Dec: the Customer Services Excel feed's own read-only token (made once; never the portal passcode)
+            "CS_FEED_TOKEN": __import__("secrets").token_urlsafe(24)}
     bad = [m for m in re.finditer(r"(?m)^LIVE_ORDERS_ROUTES=(.*)$", e)   # a route file that isn't there (e.g. a
            if not Path(m.group(1).strip().strip('"')).is_file()]            # placeholder pasted): comment it out
     if bad:
@@ -469,7 +495,7 @@ def plan(target, runs, opts):
         block = "\n# -- Live Orders (add_live_orders_to_portal.py) --\n" + "\n".join(add) + "\n"
         changes = [c for c in changes if c[0] != env]       # one write of .env with both changes
         changes.append((env, e + ("" if e.endswith("\n") or not e else "\n") + block, None,
-                        ".env: " + "; ".join(add)))
+                        ".env: " + "; ".join(re.sub(r"^(CS_FEED_TOKEN=).*$", r"\1(new random token)", x) for x in add)))
     return changes
 
 

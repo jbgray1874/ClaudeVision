@@ -915,6 +915,50 @@ def search_part(code: str, env: str = "uat", x_sdi_key: str | None = Header(defa
     return dict(mod.explore(D, code), env=env)
 
 
+# 10 Dec (Selina, Customer Services - SCRUM-409 / 407 / 405): the Customer Services screen. Its data is the Search
+# module's "cs" list (/search/data?what=cs), so only the page and the Excel feed are here. The feed is a plain CSV a
+# spreadsheet can refresh from (Excel: Data -> From Web); it carries its own read-only token (CS_FEED_TOKEN in .env,
+# made by add_live_orders_to_portal.py), not the portal passcode, and reads only the order book.
+CS_PAGE = Path(os.getenv("CS_PAGE", str(HOME / "cs_page.html")))
+
+
+@router.get("/cs/page", response_class=HTMLResponse)
+def cs_page():
+    if not CS_PAGE.exists():
+        raise HTTPException(status_code=404, detail=f"Customer Services page not found: {CS_PAGE} (set CS_PAGE)")
+    return FileResponse(CS_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/cs/feed-link")
+def cs_feed_link(env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    tok = os.getenv("CS_FEED_TOKEN", "")
+    if not tok:
+        return {"url": "", "detail": "The Excel link isn't switched on yet: run add_live_orders_to_portal.py --apply on "
+                                     "the server, then restart."}
+    return {"url": f"/api/live-orders/cs/feed.csv?env={_env(env)}&t={tok}"}
+
+
+@router.get("/cs/feed.csv")
+def cs_feed(env: str = "uat", t: str = ""):
+    import csv
+    import hmac
+    import io
+    tok = os.getenv("CS_FEED_TOKEN", "")
+    if not tok or not hmac.compare_digest(str(t), tok):
+        raise HTTPException(status_code=403, detail="Not allowed")
+    mod, D = _search(_env(env))
+    if "cs" not in D.cache:
+        D.cache["cs"] = mod.cs(D)
+    data = D.cache["cs"]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([c for c, _ in data["cols"]])
+    w.writerows(data["rows"])
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Cache-Control": "no-store"})
+
+
 @router.get("/search/page", response_class=HTMLResponse)
 def search_page():
     if not SEARCH_PAGE.exists():

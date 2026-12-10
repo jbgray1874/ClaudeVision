@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer Services Sage X3</title>
+<!--
+  Customer Services Sage X3 (10 Dec 2026, Selina Kuddus' team - SCRUM-409 / 407 / 405). One place for the order book:
+  every sales order line still to deliver or to invoice, what can go out now, what's late, delivered but not invoiced,
+  and order lines to put right. Reads /api/live-orders/search/data?what=cs (x3_search.py cs()) - the Sage X3 data the
+  portal already pulls. Read-only: nothing here changes Sage X3. The portal key comes after # and is never sent in the
+  address.
+-->
+<style>
+:root{--y:#F5D947;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--mb:#e4edf8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:2200px;margin:0 auto;padding:0 16px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.brand{color:var(--y);font-weight:800;letter-spacing:.3px;font-size:13px}h1{margin:2px 0 2px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#cfd1ce;font-size:13px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
+button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
+.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
+.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button.on{background:#1d1e1d;color:#fff}nav.tabs button:hover:not(.on){background:var(--card)}
+:root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
+nav.tabs .n{display:inline-block;margin-left:6px;padding:0 7px;border-radius:99px;background:var(--soft);color:var(--t);font-size:11.5px;font-weight:700}
+main{padding:16px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0;box-shadow:var(--sh);margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}.note{color:var(--muted);font-size:12.5px;margin:0 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 12px}
+.tile{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}.tile:hover{border-color:var(--y)}
+.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+.tile.r b{color:var(--r)}.tile.g b{color:var(--g)}.tile.a b{color:var(--a)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}.tools label{font-size:12px;color:var(--muted);display:flex;gap:5px;align-items:center}
+.tools .cnt{color:var(--muted);font-size:12.5px;margin-left:auto}
+.tbl{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.8px}
+th,td{padding:5px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
+thead th{position:sticky;top:0;background:#7fbfc4;color:#102022;font-weight:700;z-index:2;cursor:pointer;user-select:none}
+:root[data-theme="dark"] thead th{background:#2d5a5e;color:#e9f5f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) thead th{background:#2d5a5e;color:#e9f5f5}}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{background:var(--soft)}td.wrap{white-space:normal;min-width:220px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:700}
+.p-ready{background:var(--gb);color:var(--g)}.p-part{background:var(--ab);color:var(--a)}.p-made{background:var(--mb);color:var(--m)}
+.p-no{background:var(--rb);color:var(--r)}.p-po{background:var(--soft);color:var(--t);border:1px solid var(--line)}
+.late{color:var(--r);font-weight:700}.wk{color:var(--a);font-weight:700}
+.warn{border-left:4px solid var(--a);background:var(--ab);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.soon{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}
+.soon h3{margin:0 0 4px;font-size:14px}.soon p{margin:4px 0;color:var(--muted);font-size:13px}
+#feed{margin-top:8px}#feed code{display:block;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px;word-break:break-all;font-size:12px}
+.hide{display:none!important}.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="w hd">
+  <div><div class="brand">we.are.sdi · Sage X3</div><h1>Customer Services</h1>
+    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
+  <div class="bar">
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <button id="feedbtn" class="ghost" title="A link Excel can read, so a spreadsheet refreshes itself from Sage X3">🔗 Excel that refreshes</button>
+    <button id="reload" class="ghost" title="Read the latest Sage X3 data again">⟳ Refresh</button>
+  </div>
+</div></header>
+<nav class="tabs"><div class="w">
+  <button data-v="out" class="on">📦 Outstanding orders<span class="n" id="n-out"></span></button>
+  <button data-v="ready">🚚 Ready to ship<span class="n" id="n-ready"></span></button>
+  <button data-v="dni">🧾 Delivered, not invoiced<span class="n" id="n-dni"></span></button>
+  <button data-v="chk">✅ Order checks<span class="n" id="n-chk"></span></button>
+  <button data-v="soon">🗓 Coming next</button>
+  <button data-v="help">📖 How it works</button>
+</div></nav>
+<main class="w">
+  <div id="msgs"></div>
+  <div id="feedcard" class="card hide"><h2>🔗 A spreadsheet that refreshes itself</h2>
+    <p class="note">In Excel: <b>Data → From Web</b>, paste the link below, press OK, then <b>Load</b>. The sheet lists every open order line (the same columns as here). <b>Data → Refresh All</b> brings it up to date - or set it to refresh when the file opens (Data → Queries &amp; Connections → Properties). Keep the link within Customer Services: it reads the order book without the portal passcode.</p>
+    <div id="feed"></div></div>
+  <section class="card" id="view">
+    <h2 id="vtitle"></h2><p class="note" id="vnote"></p>
+    <div class="tiles" id="tiles"></div>
+    <div class="tools" id="tools">
+      <input id="q" placeholder="Search: order, customer, customer PO, part, Access SO" size="44">
+      <label class="fx">Order date <input type="date" id="od1"> – <input type="date" id="od2"></label>
+      <label class="fx">Required <input type="date" id="rd1"> – <input type="date" id="rd2"></label>
+      <select id="fship" class="fx"><option value="">Shipped: all</option><option>Not started</option><option>Part shipped</option></select>
+      <select id="fready"><option value="">Ready: all</option><option>Ready - in stock</option><option>Part ready</option><option>Being made</option><option>On order (PO)</option><option>No works order</option><option>Not in stock</option></select>
+      <select id="fdue" class="fx"><option value="">Due: all</option><option>Late</option><option>This week</option><option>Next week</option><option>Later</option><option>No date</option></select>
+      <button id="clr" title="Clear the filters">✕ Clear</button>
+      <button id="csv" class="y" title="Download the lines shown, for Excel">⬇ Excel</button>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="tbl" id="tbl"></div>
+  </section>
+  <section class="card hide" id="soon"><h2>🗓 Coming next</h2>
+    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
+      <div class="soon"><h3>📧 Morning email, 8am</h3><p>Late lines, this week's lines not yet delivered, what's ready to ship, delivered but not invoiced, and lines to put right - sent to the team every weekday.</p><p><b>Built:</b> switched on once the recipients are agreed.</p></div>
+      <div class="soon"><h3>💷 Pro forma tracker</h3><p>Each pro forma, what's been paid, and which orders can be released.</p><p><b>Waiting on:</b> how Sage X3 marks a pro forma (CSQ-17, with Marc).</p></div>
+      <div class="soon"><h3>🏬 Multi-site orders</h3><p>Drop in the customer's store list; the order is created with a line per store, addresses checked first. Nobody types 70 lines.</p><p><b>Waiting on:</b> how Sage X3 should hold a multi-site order (CSQ-41, with Marc).</p></div>
+      <div class="soon"><h3>✉ Invoice emails</h3><p>One email per customer with all that day's invoices attached, logged.</p><p><b>Waiting on:</b> whether Sage X3 emails invoices itself (CSQ-37, with Marc).</p></div>
+    </div></section>
+  <section class="card hide" id="help"><h2>📖 How it works</h2>
+    <ul>
+      <li><b>Where the figures come from:</b> Sage X3's sales order lines, stock, works orders and invoice lines, as the portal pulls them (the same data as SDI Sage X3 Search and Live Orders). Nothing here changes Sage X3.</li>
+      <li><b>Outstanding orders:</b> every sales order line with something still to deliver. <b>Shipped</b> says whether part has gone already. Filter by order date, required date, customer PO, status, readiness or when it's due.</li>
+      <li><b>Ready:</b> free stock (status A, less what's allocated) is shared out to the open lines in required-date order, so two lines never count the same stock. <b>Ready - in stock</b>: all of it can go; <b>Part ready</b>: some of it can (the <b>Can go now</b> column says how many); <b>Being made</b>: a works order is open for it; <b>On order (PO)</b>: a purchase order is due in; <b>No works order</b>: a made part with nothing in progress.</li>
+      <li><b>Due:</b> Late (required date passed), This week, Next week, Later.</li>
+      <li><b>Delivered, not invoiced:</b> lines where more has been delivered than invoiced - the invoicing to do. It needs Sage X3's invoice lines (Daily Sales' Build pulls them).</li>
+      <li><b>Order checks:</b> lines to put right - a zero price, or no customer PO on the order. (Project code isn't checked until it's decided whether it's mandatory - CSQ-27.)</li>
+      <li><b>⬇ Excel</b> saves the lines shown. <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates itself from Sage X3.</li>
+      <li>The tiles are clickable: each one filters the list.</li>
+    </ul></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search);const m=hp.get('key');
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
+  if(m||HENV)history.replaceState(null,'',location.pathname);sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
+const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
+const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
+const fmt=(v,d=0)=>v===''||v==null?'':Number(v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const dd=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}`:'';
+let D=null,ROWS=[],COL={},VIEW='out',SORT=null,GEN=0;
+const VIEWS={
+  out:{t:'📦 Outstanding orders',n:'Every sales order line with something still to deliver, oldest required date first. Filter by date, customer PO, how much has shipped, whether it can go now, and when it is due.',
+       cols:['Due','Required','SO','Line','Access SO','Customer name','Customer PO','Part','Description','Ordered','Delivered','Outstanding','Shipped','Ready','Can go now','Works orders','Outstanding value','Currency','Order date','Loaded by'],
+       keep:r=>r.Outstanding>0},
+  ready:{t:'🚚 Ready to ship',n:'Order lines that can go out now: the stock is in (free, status A) - all of it, or part. Free stock is shared out in required-date order.',
+       cols:['Required','Due','SO','Line','Customer name','Customer PO','Part','Description','Outstanding','Can go now','Ready','Shipped','Outstanding value','Currency'],
+       keep:r=>r.Outstanding>0&&(r.Ready==='Ready - in stock'||r.Ready==='Part ready')},
+  dni:{t:'🧾 Delivered, not invoiced',n:'Lines where more has been delivered than invoiced - the invoicing to do.',
+       cols:['SO','Line','Access SO','Customer name','Customer PO','Part','Description','Delivered','Invoiced','Delivered not invoiced','DNI value','Currency','Required'],
+       keep:r=>r['Delivered not invoiced']>0},
+  chk:{t:'✅ Order checks',n:'Order lines to put right: a zero price, or no customer PO on the order.',
+       cols:['Checks','SO','Line','Customer name','Customer PO','Part','Description','Outstanding','Price','Currency','Order date','Loaded by'],
+       keep:r=>!!r.Checks}};
+const NUM=new Set(['Ordered','Delivered','Outstanding','Invoiced','Delivered not invoiced','Price','Outstanding value','DNI value','Can go now']);
+const DATE=new Set(['Order date','Required','Ship date']);
+function pill(v){const c={'Ready - in stock':'p-ready','Part ready':'p-part','Being made':'p-made','On order (PO)':'p-po','No works order':'p-no','Not in stock':'p-no'}[v];return c?`<span class="pill ${c}">${esc(v)}</span>`:esc(v)}
+function cell(c,r){const v=r[c];if(NUM.has(c))return `<td class="n">${fmt(v,c==='Price'||c.includes('value')?2:(Number.isInteger(+v)?0:2))}</td>`;
+  if(DATE.has(c))return `<td>${dd(v)}</td>`;if(c==='Ready')return `<td>${pill(v)}</td>`;
+  if(c==='Due')return `<td class="${v==='Late'?'late':v==='This week'?'wk':''}">${esc(v)}</td>`;
+  if(c==='Description'||c==='Works orders'||c==='Customer name')return `<td class="wrap">${esc(v)}</td>`;return `<td>${esc(v)}</td>`}
+function filtered(view){const V=VIEWS[view],q=$('#q').value.trim().toLowerCase(),od1=$('#od1').value,od2=$('#od2').value,rd1=$('#rd1').value,rd2=$('#rd2').value,
+  fs=$('#fship').value,fr=$('#fready').value,fd=$('#fdue').value;
+  return ROWS.filter(r=>V.keep(r)&&(!q||[r.SO,r['Customer'],r['Customer name'],r['Customer PO'],r.Part,r['Access SO'],r.Description].some(x=>String(x||'').toLowerCase().includes(q)))
+    &&(!od1||r['Order date']>=od1)&&(!od2||(r['Order date']&&r['Order date']<=od2))&&(!rd1||r.Required>=rd1)&&(!rd2||(r.Required&&r.Required<=rd2))
+    &&(!fs||r.Shipped===fs)&&(!fr||r.Ready===fr)&&(!fd||r.Due===fd))}
+function sum(rows,c){return rows.reduce((a,r)=>a+(+r[c]||0),0)}
+function money(rows,c){const by={};rows.forEach(r=>{const k=r.Currency||'GBP';by[k]=(by[k]||0)+(+r[c]||0)});return Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${fmt(v)}`).join(' · ')||'0'}
+function tiles(rows){const t=[],add=(b,s,cls,f)=>t.push(`<div class="tile ${cls||''}" data-f='${JSON.stringify(f||{})}'><b>${b}</b><span>${s}</span></div>`);
+  if(VIEW==='out'){add(fmt(rows.length),'open lines');add(fmt(rows.filter(r=>r.Due==='Late').length),'late','r',{fdue:'Late'});
+    add(fmt(rows.filter(r=>r.Due==='This week').length),'due this week','a',{fdue:'This week'});add(fmt(rows.filter(r=>r.Ready==='Ready - in stock').length),'can go now','g',{fready:'Ready - in stock'});
+    add(fmt(rows.filter(r=>r.Shipped==='Part shipped').length),'part shipped','',{fship:'Part shipped'});add(money(rows,'Outstanding value'),'still to deliver')}
+  else if(VIEW==='ready'){add(fmt(rows.length),'lines that can go');add(fmt(rows.filter(r=>r.Due==='Late').length),'of them late','r',{fdue:'Late'});
+    add(fmt(rows.filter(r=>r.Ready==='Part ready').length),'part only','a',{fready:'Part ready'});add(money(rows,'Outstanding value'),'value')}
+  else if(VIEW==='dni'){add(fmt(rows.length),'lines to invoice');add(money(rows,'DNI value'),'delivered, not invoiced')}
+  else if(VIEW==='chk'){add(fmt(rows.filter(r=>r.Checks.includes('zero price')).length),'zero price','r');add(fmt(rows.filter(r=>r.Checks.includes('no customer PO')).length),'no customer PO','a')}
+  $('#tiles').innerHTML=t.join('')}
+function draw(){if(!D)return;const V=VIEWS[VIEW];$('#vtitle').textContent=V.t;$('#vnote').textContent=V.n;
+  $('#msgs').innerHTML=(VIEW==='dni'&&!D.invoices)?`<div class="warn"><b>Sage X3's invoice lines aren't in the data for ${esc(ENVS[ENV])} yet</b>, so nothing can be counted as invoiced. Daily Sales' Build pulls them; then this list fills in.</div>`:'';
+  let rows=filtered(VIEW);tiles(rows);
+  if(SORT&&SORT.v===VIEW){const c=SORT.c,s=SORT.d;rows=rows.slice().sort((a,b)=>{const x=a[c],y=b[c];return (NUM.has(c)?(+x||0)-(+y||0):String(x||'').localeCompare(String(y||'')))*s})}
+  const cols=V.cols,show=rows.slice(0,3000);
+  $('#cnt').textContent=`${fmt(rows.length)} line${rows.length==1?'':'s'}`+(rows.length>3000?' (first 3,000 shown - filter, or use ⬇ Excel)':'');
+  $('#tbl').innerHTML=`<table><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.v===VIEW&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${ROWS.length?' with these filters':''}.</td></tr>`)+'</tbody></table>'}
+function counts(){[['out'],['ready'],['dni'],['chk']].forEach(([v])=>{const n=ROWS.filter(VIEWS[v].keep).length;$('#n-'+v).textContent=n?fmt(n):''})}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';
+  get('/api/live-orders/search/data?what=cs').then(d=>{if(gen!==GEN||env!==ENV)return;D=d;COL={};(d.cols||[]).forEach((c,i)=>COL[c[0]]=i);
+    ROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});
+    const m=d.meta||{};$('#asat').textContent=`Sage X3 order lines as at ${(m.days||{}).so_lines||'?'} · ${fmt(ROWS.length)} lines to deliver or invoice`;
+    counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the order book: ${esc(e.message)}</div>`})}
+function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
+  $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#help').classList.toggle('hide',v!=='help');
+  $$('.fx').forEach(el=>el.classList.toggle('hide',v==='dni'||v==='chk'));$('#fready').classList.toggle('hide',v!=='out');
+  try{sessionStorage.setItem('csTab',v)}catch(e){}if(data)draw()}
+$('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
+$('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const f=JSON.parse(t.dataset.f||'{}');if(!Object.keys(f).length)return;Object.entries(f).forEach(([k,v])=>$('#'+k).value=v);draw()});
+$('#tbl').addEventListener('click',e=>{const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
+['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
+$('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue'].forEach(s=>$(s).value='');draw()};
+$('#csv').onclick=()=>{const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`Customer_Services_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+$('#feedbtn').onclick=()=>{const c=$('#feedcard');if(!c.classList.contains('hide')){c.classList.add('hide');return}c.classList.remove('hide');$('#feed').innerHTML='<span class="muted">Getting the link…</span>';
+  get('/api/live-orders/cs/feed-link').then(j=>{$('#feed').innerHTML=j.url?`<code>${esc(location.origin+j.url)}</code><p class="note" style="margin-top:6px">${esc(ENVS[ENV])}. Switch the environment above for the other one's link.</p>`:`<span class="muted">${esc(j.detail||'Not switched on on the server yet.')}</span>`})
+    .catch(e=>{$('#feed').innerHTML=`<span class="muted">Not switched on on the server yet (${esc(e.message)}).</span>`})};
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}$('#feedcard').classList.add('hide');load()});
+$('#reload').onclick=load;
+try{const t=sessionStorage.getItem('csTab');if(t&&(VIEWS[t]||t==='soon'||t==='help'))go(t);else go('out')}catch(e){go('out')}
+load();
+</script>
+</body>
+</html>

@@ -11025,4 +11025,29 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **10 Dec, 15:19 – "Customer Service Automations" sent to Selina, cc Charlotte (15:15).** The six items (SCRUM-404 to 409),
   what's already live, the also-worth-doing list and a 30-minute walk-through (tomorrow or Monday). Not in it yet: which
   two start first and when, and the invitation to name other daily manual tasks - a two-line follow-up.
+- **10 Dec, 15:41 – Customer Services Sage X3 screen and the 8am morning email (SCRUM-409, 407, 405).**
+  - **James:** "Let's build the morning email and outstanding orders upgrade ... Do we want to do a customer services
+    specific ... screen?" One screen for Selina's team, in the menu under SDI Sage X3 Search.
+  - **Data:** `x3_search.py` `cs()` (WHATS "cs" - no route change for the data): every sales order line still to deliver
+    or to invoice; Shipped (not started / part shipped); Ready (in stock / part ready / being made / on order (PO) /
+    no works order / not in stock) - free stock (status A less allocated) shared out in required-date order; Can go now;
+    works orders (by sales order and part, else by part: SDI Mig's works orders carry no sales order); Due (late / this
+    week / next week / later); delivered not invoiced (needs the invoice lines); checks (zero price, no customer PO -
+    project code left out until CSQ-27 is decided).
+  - **Fix found on the way:** Search and Prototype Orders read the stock's product from `product._id`, which Sage X3
+    gives as "<code>|<site>" - their Physical / Free stock didn't match parts. Now the code before the "|" (as Live
+    Orders' x3_source already did).
+  - **Screen** `cs_page.html` (served at `/api/live-orders/cs/page`): tabs Outstanding orders (search order / customer /
+    customer PO / part / Access SO; order and required date ranges; shipped, ready and due filters; clickable tiles;
+    sort; Excel download), Ready to ship, Delivered not invoiced, Order checks, Coming next (pro formas, multi-site,
+    invoice emails), How it works. **Excel that refreshes:** `/cs/feed.csv` with its own read-only token
+    `CS_FEED_TOKEN` (made in .env by `add_live_orders_to_portal.py`, never printed); Excel: Data -> From Web.
+  - **Menu:** `add_live_orders_to_portal.py` adds "Customer Services Sage X3" (view `csorders`, frame `cs-frame`).
+  - **Morning email** `cs_morning_email.py` (check / preview / send, `--pull`, `--env`): tiles, late, due this week,
+    ready to ship, delivered not invoiced, order checks; Tracker email's sender and layout. Recipients
+    `C:\ProgramData\SDI\cs_morning\recipients.txt` - James only until go-live (the order book in Sage X3 is test
+    data until then).
+  - **Tested** on today's SDI Mig pull: 3,890 open lines; 2,036 late, 120 due this week, 1,268 ready from stock and 114
+    part ready, 964 at zero price; the page in a browser (tabs, tiles, filters, the feed link) and the email preview,
+    no script errors.
 
