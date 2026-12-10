@@ -3666,6 +3666,25 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-10",
    "sdi_only": false
+  },
+  {
+   "id": "SCRUM-396",
+   "ref": "LO-15",
+   "jira": "SCRUM-396",
+   "parent": "",
+   "group": "Live Orders",
+   "area": "SDI Sage X3 Search",
+   "title": "SDI Sage X3 Search: Access SO / PO numbers beside the Sage X3 numbers (Selina, 10 Dec)",
+   "status": "In Progress",
+   "priority": "",
+   "owner": "James",
+   "raised_by": "Selina Kuddus",
+   "raised": "2026-12-10",
+   "answer": "10 Dec: BUILT - Sales orders and Purchase orders lists end with an Access SO / Access PO column (the Access order each Sage X3 order was loaded from), searchable; from the legacy-number register (legacy_numbers_<env>.csv). Guide and page updated. To finish: rebuild SDI Mig's register from the 7 Dec run (it was built from the 2 Dec extract); rebuild after every load. SCRUM-392 would also put the number in Sage X3 itself.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-10",
+   "sdi_only": false
   }
  ]
 }

@@ -63,11 +63,42 @@ def drawing_of(code):
     return m.group(1) if m else code
 
 
+# 10 Dec (Selina: "being able to see the Access Supply Chain purchase and sales order numbers still through our search
+# tool, as Sage assigns their new codes"): the legacy-number register legacy_numbers.py builds after each load - each
+# Access order paired with the Sage X3 order made from it. The environment's own copy (legacy_numbers_mig.csv /
+# _uat.csv) wins. Read whenever the screen's data is read again (any Sage X3 change, or a new copy of this file).
+REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
+
+
+def access_numbers(env):
+    """-> ({"SO": {Sage X3 order: "Access no(s)"}, "PO": {...}}, the register file or None). Codes only, read-only."""
+    out = {"SO": {}, "PO": {}}
+    regs = ([REGISTER.with_name(f"{REGISTER.stem}_{env}{REGISTER.suffix}")] if env else []) + [REGISTER]
+    reg = next((r for r in regs if r.exists()), None)
+    if not reg:
+        return out, None
+    import csv
+    seen = collections.defaultdict(list)
+    with open(reg, newline="", encoding="utf-8-sig") as fh:
+        for r in csv.DictReader(fh):
+            k, a, x = (str(r.get(c) or "").strip() for c in ("Kind", "Access number", "X3 number"))
+            if k in out and a and x and a not in seen[(k, x)]:
+                seen[(k, x)].append(a)
+    for (k, x), acc in seen.items():
+        out[k][x] = ", ".join(acc)
+    return out, reg
+
+
 class Data:
     """The newest pull of each data set for one environment, read once and indexed."""
 
     def __init__(self, root):
         self.root = Path(root)
+        try:
+            env = _env_of(root) or ""
+        except Exception:                               # noqa: BLE001 - no X3 settings here (tests): the shared copy
+            env = ""
+        self.access, self.register = access_numbers(env)
         self.files = {n: newest(root, n) for n in SETS}
         d = {n: rows_of(f) for n, f in self.files.items()}
         self.prod = {}
@@ -328,7 +359,7 @@ def parts(D):
 
 PO_COLS = [("PO", "t"), ("Line", "t"), ("Supplier", "t"), ("Order date", "d"), ("Part", "t"), ("Description", "t"),
            ("Ordered", "n"), ("Received", "n"), ("Left to receive", "n"), ("Unit", "t"), ("Expected", "d"),
-           ("Price", "n"), ("Currency", "t"), ("Open", "t"), ("Line status", "t"), ("Project", "t")]
+           ("Price", "n"), ("Currency", "t"), ("Open", "t"), ("Line status", "t"), ("Project", "t"), ("Access PO", "t")]
 
 
 def pos(D):
@@ -341,7 +372,7 @@ def pos(D):
                      q(num(r.get("quantityInPurchaseUnitOrdered"))), q(num(r.get("quantityInPurchaseUnitReceived"))),
                      q(max(0.0, _po_left(r)) if op else 0), g(r, "purchaseUnit.code"), day(r.get("expectedReceiptDate")),
                      num(r.get("grossPrice")), g(r, "currency.code"), "Y" if op else "", g(r, "lineStatus"),
-                     g(r, "project.id")])
+                     g(r, "project.id"), D.access["PO"].get(str(g(r, "purchaseOrder.id", "purchaseOrder")).strip(), "")])
     rows.sort(key=lambda x: (x[0], num(x[1])), reverse=False)
     return dict(cols=PO_COLS, rows=rows)
 
@@ -349,7 +380,7 @@ def pos(D):
 SO_COLS = [("SO", "t"), ("Line", "t"), ("Customer", "t"), ("Customer name", "t"), ("Customer ref", "t"),
            ("Order date", "d"), ("Required", "d"), ("Ship date", "d"), ("Part", "t"), ("Description", "t"), ("Rev", "t"),
            ("Ordered", "n"), ("Delivered", "n"), ("Outstanding", "n"), ("Invoiced", "n"), ("Unit", "t"), ("Price", "n"),
-           ("Currency", "t"), ("Open", "t"), ("Line status", "t"), ("Project", "t"), ("Loaded by", "t")]
+           ("Currency", "t"), ("Open", "t"), ("Line status", "t"), ("Project", "t"), ("Loaded by", "t"), ("Access SO", "t")]
 
 
 def sos(D):
@@ -366,7 +397,8 @@ def sos(D):
                      line_description(D, r), g(r, "majorProductVersion.code"),
                      q(num(r.get("quantityInSalesUnitOrdered"))), q(num(r.get("quantityInSalesUnitDelivered"))), q(out), inv,
                      g(r, "salesUnit.code"), num(r.get("grossPrice")), g(r, "salesOrder.currency.code", "currency.code"),
-                     "Y" if op else "", g(r, "lineStatus"), g(r, "project.id"), g(r, "_createUser.code", "_createUser.name")])
+                     "Y" if op else "", g(r, "lineStatus"), g(r, "project.id"), g(r, "_createUser.code", "_createUser.name"),
+                     D.access["SO"].get(so, "")])
     rows.sort(key=lambda x: (x[0], num(x[1])))
     return dict(cols=SO_COLS, rows=rows)
 
@@ -685,6 +717,7 @@ def explore(D, code, max_levels=12):
 
 def meta(D, env=""):
     return dict(env=env, days=D.days, parts=len(D.prod), boms=len(D.bom), routes=len(D.route), po_lines=len(D.po),
+                register=(D.register.name if D.register else ""), access_so=len(D.access["SO"]), access_po=len(D.access["PO"]),
                 so_lines=len(D.so), missing=[n for n in ("products", "stock", "po_lines", "so_lines", "boms", "routes")
                                              if not D.files.get(n)],
                 # 8 Dec: day folders left out because they hold the OTHER environment's data (prototype_orders.newest)

@@ -44,7 +44,9 @@ Stock - Part List.</li>
 <li><b>BOM &amp; route explorer:</b> any part's bill of materials through every level, where it's used, its route and its
 open orders. Sage X3 shows one level at a time; this shows them all.</li>
 <li><b>Purchase orders</b> and <b>Sales orders:</b> every order line, searchable the same way - with what's been
-delivered but not invoiced a tick away.</li>
+delivered but not invoiced a tick away. The last column, <b>Access PO</b> / <b>Access SO</b>, is the Access Supply
+Chain order number each Sage X3 order was loaded from (Sage X3 gives every order its own new number): type an Access
+number in that column's box to find its Sage X3 order. Orders raised in Sage X3 after go-live have none.</li>
 <li><b>Customer invoices:</b> every invoice and credit note line by customer, order, part and product group, with the
 total of what you filter.</li>
 <li><b>Product groups:</b> products grouped in Sage X3 (a customer's standard lines, ticketing …) with their stock,

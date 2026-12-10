@@ -10652,3 +10652,18 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     starts at her 2 Dec reports, walks the 2 -> 7 Dec movements item by item, and ends at what Sage holds.
   - **Claire, 8 Dec ("some GBP and currency transactions to play with"):** SDI Mig has them since Run 7 - customer
     items 873 GBP + 8 EUR, supplier items 2,126 GBP + 69 USD + 17 EUR, 311 EUR sales order lines.
+- **12:06 – Selina: Access order numbers in SDI Sage X3 Search (SCRUM-396); the SDI Mig pull for the reconciliation.**
+  - **Built:** the Sales orders and Purchase orders lists end with **Access SO** / **Access PO**: the Access Supply Chain
+    order each Sage X3 order was loaded from, from the legacy-number register (`legacy_numbers.py build`; the
+    environment's own `legacy_numbers_mig.csv` / `_uat.csv` wins). Searchable like every column; two Access orders on one
+    Sage order show both; blank for orders raised in Sage X3. Appended at the end so the page's filters keep their
+    column positions; read whenever the screen's data is read again. `meta` reports the register and its counts.
+    Tested on a saved pull with a made-up register. Guide (`SDI_Sage_X3_Search_how_to`) and the page's notes updated.
+  - **SDI Mig's register is out of step:** built 9 Dec from the 2 Dec extract, but SDI Mig holds the 7 Dec load (Run 7).
+    `Register_SDI_Mig_run_2026-12-07.zip` (scratchpad, sent to James): the 7 Dec extract and the order files Acuity
+    loaded on 8 Dec; rebuild with `legacy_numbers.py build --run ... --env mig`. Rule: rebuild the register after every
+    load, against that load's extract.
+  - **The SDI Mig pull (James, 11:50):** `supplier_invoices` 2,212 (the BISY file's count); `sales_invoices` 0 - SDI
+    Mig's migrated customer items aren't in x3Sales.salesInvoice, so their node is found with `x3_api.py find-fields`
+    (never guessed). The pull went to the user's own export folder (X3_EXPORT_DIR wasn't set in that window).
+  - **Correction:** earlier today Finance were told the Access order numbers were on the search screen - they are now.
