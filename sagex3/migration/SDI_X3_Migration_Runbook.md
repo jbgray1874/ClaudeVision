@@ -10576,3 +10576,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   getting the SIRETs. Section 8: ESD01 and FSC01 wanted in Sage, IBS01 not (SCRUM-394); staff expense accounts with
   balances already go in (7 Dec: 7 accounts, £774.60). Section 9: her deferred-sales suggestion is for Charlotte /
   Selina (SCRUM-376). Finance section 12b gains F19-F22.
+- **10:42 – Emails to Ethan (the fixed set) and Claire (her 10 Dec points) drafted; nothing held back.** The zip goes
+  today with every row: the 17 fix-first rows are in it, in their own folder, loaded once their owner answers -
+  Finance (Claire): CRC100 (its account, address and one SO line) and PLS500; Production: the 13 works orders.
+  **The date point (Claire):** the sign-off extract was taken 2 Dec 18:51 - the evening she ran her reports, the moment
+  she asked for; Acuity loaded it the following day (hence "the 3rd"), which doesn't change the figures. SDI Mig has
+  since been reloaded from the 7 Dec extract to test fixes; the reconciliation (SCRUM-393) walks from her 2 Dec reports
+  to Sage, naming every item that changed between 2 and 7 Dec as timing.
