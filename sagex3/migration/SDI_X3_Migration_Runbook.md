@@ -10857,4 +10857,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Intelligence mailbox). The trend keeps one point per day (the last send of the day).
   - The Tracker is the source: it's updated as the work moves (the standing rule - every change updates the runbook,
     the Tracker and Jira in the same step), so each email is current.
+- **13:37 – The Tracker email is scheduled and checked on the server (SCRUM-397).** `check`: 5 recipients (James and
+  Charlotte with the finance view, Dave, Simon, James Ryan), token OK as the SDI Intelligence mailbox, last sent 13:33
+  (today's state saved, so the 5pm email shows what moved since then). Tasks, both as SYSTEM: "SDI Tracker daily
+  email" 09:00 Mon-Fri (next 11 Dec 09:00) and "SDI Tracker afternoon email" 17:00 Mon-Fri (next 10 Dec 17:00).
 
