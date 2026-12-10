@@ -10689,7 +10689,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     in `C:\ProgramData\SDI\tracker_digest\recipients.txt` (tags finance / external); sending by Microsoft 365 SMTP
     or Graph from `mail.json` (secret in a server environment variable); Windows scheduled task 07:30 Mon-Fri. Waits
     on IT for the sending mailbox / app. Tracker README updated.
-- **12:48 – Selina's despatched-not-invoiced exceptions (SCRUM-398, P1), and the daily Tracker email made richer.**
+- **12:35 – Selina's despatched-not-invoiced exceptions (SCRUM-398, P1), and the daily Tracker email made richer.**
   - **DNI (Selina, 10 Dec 10:42, to Marc and James):** her list of orders that must migrate as delivered, not invoiced -
     421 lines on 39 SOs, 11 customers, £1,064,341.74, delivered Jul-Dec 2026 (402 fully, 17 part delivered; all
     delivered more than invoiced). Today only ordered less delivered migrates, so these don't show as delivered (29 of
