@@ -1,14 +1,14 @@
 <#
 HTTPS for the SDI Intelligence portal (SCRUM-410), with the portal's code untouched.
 
-STEP 1 (no switch): Caddy (one program file, run as its own Windows service "SDICaddy") answers https:// on port 443
+STEP 1 (no switch): Caddy (one program file, run as its own Windows service "SDICaddy") answers https:// on port 8443
 and passes every request to the portal on 127.0.0.1:8071. Nothing else changes: the portal service, port 8071, the
 scheduled emails and the Excel links stay as they are, and http://10.0.0.5:8071 keeps working. Nothing listens on 80.
 
 STEP 2 (-Forward, once the PCs trust the certificate): the old address forwards to the new one. Caddy takes over
 port 8071 and the portal moves to 127.0.0.1:18071, reachable only through Caddy. On 8071:
   * a person's browser opening a page (a bookmark, an old email link) on 10.0.0.5 / sdi-app01 / sdi-app01.sdi.local
-    is sent to https://sdi-app01.sdi.local with the same path (the #screen is kept by the browser);
+    is sent to https://sdi-app01.sdi.local:8443 with the same path (the #screen is kept by the browser);
   * everything else passes straight through, unchanged: API calls, Excel links, scripts, POSTs, frames inside a page,
     and anything from this server itself - including the Microsoft App Proxy connector (WAPCSvc) that publishes the
     portal outside, whatever host name it uses. Forwarded headers from this server are kept (trusted_proxies), so the
@@ -24,14 +24,15 @@ Run on the server (SDI-APP01), in an administrator PowerShell:
     step 2:  ... setup_https_front_door.ps1 -Forward
     undo:    ... setup_https_front_door.ps1 -Undo      (puts the portal back on 8071 if step 2 ran, removes Caddy's
              service and firewall rules; the portal is then exactly as before)
-Safe to run again. Port 443 already taken by something else: add -Port 8443.
+Safe to run again. Port 443 is TRUMPF TruTops' own nginx on this server (its clients use https://sdi-app01), so it is
+left alone: the portal's HTTPS is on 8443 (-Port to change).
 
 If the server can't reach GitHub, download these two files on your PC, copy them into \\10.0.0.5\c$\SDI_Caddy, and run
 again:
     https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_windows_amd64.zip
     https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_checksums.txt
 #>
-param([int]$Port = 443, [switch]$Forward, [switch]$Undo)
+param([int]$Port = 8443, [switch]$Forward, [switch]$Undo)
 
 $ErrorActionPreference = "Continue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12   # Caddy and GitHub need TLS 1.2
@@ -92,7 +93,7 @@ $busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Silentl
 if ($busy) {
     $pn = (Get-Process -Id $busy.OwningProcess -ErrorAction SilentlyContinue).ProcessName
     if ($had) { & $Nssm start $Svc | Out-Null }
-    Stop-Here "Port $Port is already used by $pn (process $($busy.OwningProcess)). Run again with -Port 8443."
+    Stop-Here "Port $Port is already used by $pn (process $($busy.OwningProcess)). Run again with another -Port, e.g. -Port 9443."
 }
 if ($Forward -and -not $forwardOn -and (Listening $Inner)) {
     if ($had) { & $Nssm start $Svc | Out-Null }
@@ -135,6 +136,7 @@ function Write-Caddyfile($withForward) {
     $sites = ($Names | ForEach-Object { "https://$($_):$Port" }) -join ", "
     $data = ($Dir -replace '\\', '/') + "/data"
     $hostList = $Names -join " "
+    $target = if ($Port -eq 443) { $NewHost } else { "$($NewHost):$Port" }
     $old = ""
     $trust = ""
     if ($withForward) {
@@ -156,7 +158,7 @@ http://:8071 {
 		not remote_ip 127.0.0.1/32 ::1/128 10.0.0.5/32
 		not path /api/* /auth/*
 	}
-	redir @browser https://$NewHost{uri} 302
+	redir @browser https://$target{uri} 302
 	reverse_proxy $back
 }
 "@
@@ -267,7 +269,7 @@ Write-Host "DONE: $url answers over HTTPS." -ForegroundColor Green
 if ($useForward) {
     Say "Old address: a browser opening http://10.0.0.5:8071 (or sdi-app01:8071) is sent to $url, same screen."
     Say "Excel links, scripts, the external (App Proxy) address and anything from this server pass straight through."
-    Say "Test from your PC: open http://10.0.0.5:8071/#csorders - it should land on https://$NewHost/#csorders."
+    Say "Test from your PC: open http://10.0.0.5:8071/#csorders - it should land on $($url)#csorders."
 } else {
     Say "The portal behind it is unchanged; http://10.0.0.5:8071 still works as before."
     Say ""
