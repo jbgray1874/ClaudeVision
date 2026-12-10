@@ -12,6 +12,8 @@ date it can from the extract itself. Runbook section 12 is the procedure around 
               product_suppliers.txt
     ref/      bins_and_delivery.txt  branch_addresses.txt  supplier_bank_details.txt  Locations.xlsx (Jim's list)
               Customer_List_master.xlsx (Finance's customer list: column T = each customer's accounting code - 10 Dec)
+    ref/x3/   boms.csv  routes.csv   optional, same pull (10 Dec): a product the target holds WITHOUT its BOM / route
+              gets them in the load-first files when the set has a works order on it
     ref/x3/   products.csv  customers.csv  suppliers.csv   (x3_api.py pull products customers suppliers --env <target>,
               the SAME day as the extract)
     ref/supplier_code_corrections.csv   only if Sage codes were corrected after the extract (apply_code_corrections.py)

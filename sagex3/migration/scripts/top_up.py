@@ -246,9 +246,13 @@ def with_spreadsheet(txt, build_out, rows, as_at=""):
     return xlsx
 
 
-def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of, build_out=None, as_at=""):
+def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of, build_out=None, as_at="",
+                x3_bom=None, x3_rou=None):
     """Files 1-4: every product the set names that SDI Mig doesn't hold - an S code as its PHANT's record under FGML
-    (Marc, 7 Dec), anything else from the build - with its cost, and a BOM and route where it has a works order."""
+    (Marc, 7 Dec), anything else from the build - with its cost, and a BOM and route where it has a works order.
+    10 Dec: also the BOM / route of a product SDI Mig DOES hold but without them (x3_bom / x3_rou: the parents SDI Mig
+    has, from ref/x3/boms.csv and routes.csv) when the set has a works order on it - 16 works orders were refused on
+    8 Dec because their products went in earlier with no BOM or route."""
     m_itm, m_itc, m_bom, m_rou, gaps = [], [], [], [], []
     for p in need:
         base = phant_of.get(p)
@@ -276,6 +280,23 @@ def master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of, bu
                 for ln in book.get(src_code, []):
                     f = ln.split(";")
                     dest.append(";".join([p] + f[1:]))
+    held_short = []                                        # in SDI Mig, with a works order here, but no BOM / route there
+    for p in sorted(works_products):
+        if p in need or p not in mig:
+            continue
+        src_code = phant_of.get(p) or p
+        for name, book, have, dest in (("BOM", bom, x3_bom, m_bom), ("route", rou, x3_rou, m_rou)):
+            if have is None or p in have:
+                continue
+            if book.get(src_code):
+                dest.extend(";".join([p] + ln.split(";")[1:]) for ln in book[src_code])
+                held_short.append((p, name))
+            else:
+                gaps.append((p, f"in SDI Mig with no {name}, and none in the build - its works order will fail"))
+    if held_short:
+        print(f"Load first: BOM / route for {len({p for p, _ in held_short})} products SDI Mig holds without them "
+              f"(works orders here): {sum(1 for _, n in held_short if n == 'BOM')} BOMs, "
+              f"{sum(1 for _, n in held_short if n == 'route')} routes")
     comps = {ln.split(";")[8] for ln in m_bom if len(ln.split(";")) > 8}
     for c in sorted(comps - set(mig) - set(need)):
         # 8 Dec (rule 1f): a component the build holds but the target doesn't is loaded first too (20 bought-in
@@ -336,8 +357,17 @@ def consolidated(a, run, build, out, mig, itm, itc, bom, rou, s_map):
         topped[stem] = (len(rows), 0, orders)
     need = sorted(p for p in named if p not in mig)
     phant_of = {s: p for p, s in list(s_map.items()) + list(new_s.items())}
+    def parents(name, col):                               # the parents SDI Mig holds (ref/x3, same-day pull), if given
+        f = run / "ref" / "x3" / name
+        if not f.exists():
+            print(f"(no ref/x3/{name}: products SDI Mig holds are assumed to have their {col.split('.')[0]}s)")
+            return None
+        with open(f, encoding="utf-8-sig") as fh:
+            return {r.get(col, "").strip() for r in csv.DictReader(fh) if r.get(col)}
     m_itm, m_itc, m_bom, m_rou, gaps = master_data(out, mig, itm, itc, bom, rou, need, works_products, phant_of,
-                                                   run / "out", as_at_of(run))
+                                                   run / "out", as_at_of(run),
+                                                   parents("boms.csv", "parentProduct.code"),
+                                                   parents("routes.csv", "product.code"))
     for f in (out / "1_master_data").iterdir():           # not a top-up here: the products to load first
         f.rename(f.with_name(f.name.replace("_topup", "_load_first")))
     # 8 Dec: the accounts the files name that the target doesn't hold load before everything (build_accounts_load_first)

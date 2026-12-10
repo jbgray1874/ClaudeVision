@@ -10935,4 +10935,32 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     mapping to Acuity, so the Tracker shows it as its own item. SCRUM-373 (the 1 Dec workbook) points to it.
   - **The pull zip:** made in the server window, so it is on the server (`C:\Users\administrator.SDI\Downloads`); the copy
     to the PC has to run in the PC window.
+- **10 Dec, 14:49 – reconciliation against SDI Mig (10 Dec pull): ledgers tie to the penny; stock doubled; 16 works orders fixed in the build.**
+  - **Pull** (server, `pull ... open_items --env mig`, zipped as `SDI_Mig_pull_2026-12-10.zip`): open items 3,093
+    (881 customer, 2,212 supplier; all closedStatus 1), stock 5,799, products 20,773, BOMs 34,652, routes 35,899.
+  - **Two reading fixes:** SDI Mig types the loaded open items **MSINV / MSCRN / MSREC / MSJDT** (customers) and
+    **MPINV / MPCRN / MPPAY** (suppliers): both checks read them as the load's MINV / MCRN ... ; the stock's product
+    is `product._id` = "<code>|<site>", and lots are off, so stock is compared by product, location and status.
+  - **`finance_reconciliation.py`** (2 Dec 18:51 -> 7 Dec 22:06 -> the set -> SDI Mig): **debtors 881 items
+    £7,354,586.93 and creditors 2,212 items £5,787,046.55, to the penny at every step.** Workbook
+    `Debtors_creditors_reconciliation_Access_to_SDI_Mig_10Dec.xlsx` (scratchpad; Finance only).
+  - **`check_sdi_mig_load.py`** (the 8 Dec set against SDI Mig), `SDI_Mig_load_check_10Dec.xlsx`:
+    - **master data:** all in except CRC100 (customer, address, its 1 SO line) and PLS500 (fix-first, Finance). 640
+      products, 1,143 BOM lines and 1,277 route operations all exactly in;
+    - **sales order lines** 3,890 of 3,891 (7 on two orders numbered 1,000 higher); **PO lines** 863 of 863 (PACK23's
+      0.00001 remainder - already out of the build); **debtors / creditors** 881 / 2,212, all exact;
+    - **works orders 648 of 677 (SCRUM-402):** 13 fix-first; **16 on products SDI Mig held without their BOM / route**
+      (sent in an earlier load as master data only; the set sent master data only for products SDI Mig didn't hold).
+      Across all products 48 lack the BOM our files carry, 61 the route; 85 have another category (41 FGML here,
+      FGSL there);
+    - **stock (SCRUM-401): 825 products hold exactly twice what was sent** (£2,207,480.90 at the cost sent), 155 more
+      hold more; 741,021 units against 399,549 sent. Run 7 loaded the stock on top of an earlier load: Acuity to reset
+      stock before the 11 Dec reload. 1,280 of 5,799 stock lines have no location.
+  - **Build fixed (SCRUM-402):** `top_up.py` takes optional `ref/x3/boms.csv` and `routes.csv` (the same day's
+    `x3_api.py pull boms routes` - the pull writes .csv beside the .json) and sends the BOM / route of a product the
+    target holds without them when the set has a works order on it: **14 BOMs (180 lines), 16 routes (265 lines)** on
+    today's pull. `fix_first.py` also holds back a works order whose product has no BOM / route in SDI Mig, the build or
+    the load-first files (the set's 'Check before loading' list): 16 works orders fix-first, 661 in the load.
+    `test_x3_refusals.py` ALL PASS.
+  - **For the next build:** ref/x3 gets boms.csv and routes.csv as well as products / customers / suppliers.
 

@@ -78,6 +78,21 @@ def first_data_row(ws, rows):
     return None
 
 
+def works_order_gaps(set_dir):
+    """{product: reason} from the set's 'Check before loading' sheet: products whose works order will fail."""
+    wbp = next(iter(sorted(Path(set_dir).glob("0_Everything_accounted_for_*.xlsx"))), None)
+    if not wbp:
+        return {}
+    wb = load_workbook(wbp, read_only=True)
+    if "Check before loading" not in wb.sheetnames:
+        return {}
+    out = {}
+    for r in wb["Check before loading"].iter_rows(min_row=2, values_only=True):
+        if r and r[0] and r[1] and "works order will fail" in str(r[1]):
+            out.setdefault(str(r[0]).strip(), str(r[1]).split(" - ")[0])
+    return out
+
+
 def mfg_refused(xlsx, rows):
     """{txt index: reason} for works orders X3 refuses - from the build's own 'Issues to fix' sheet."""
     out = {}
@@ -132,6 +147,12 @@ def split(set_dir):
         if k == "YA004MFG":
             for i, why in mfg_refused(p.with_suffix(".xlsx"), rr).items():
                 moved[p][i] = (why, R.OWNER["mfg"])
+            # 10 Dec: a works order on a product with no BOM / route in SDI Mig, the build or the load-first files -
+            # the set's own 'Check before loading' list (top_up.py, from ref/x3/boms.csv and routes.csv)
+            fail = works_order_gaps(set_dir)
+            for i, r in enumerate(rr):
+                if i not in moved[p] and len(r) > 2 and r[2] in fail:
+                    moved[p][i] = (fail[r[2]], R.OWNER["mfg"])
         for i, r in enumerate(rr):
             if R.under_open_min(k, r):
                 not_open[p].append(i)

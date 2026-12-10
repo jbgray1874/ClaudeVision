@@ -439,6 +439,9 @@ def main():
             if bpt and "cust" not in bpt and bpt != "1":
                 continue
             t = code(r.get("documentType.code"))
+            # SDI Mig types the loaded items MSINV / MSCRN / MSREC / MSJDT (customer) - the load's MINV / MCRN ... with
+            # S (sales) or P (purchase) after the M (pull of 10 Dec)
+            t = "M" + t[2:] if re.match(r"^M[SP][A-Z]{3}$", t) else t
             if t not in SIGN["debtors"]:
                 continue
             acc = code(r.get("businessPartner.code"))
@@ -569,13 +572,26 @@ def main():
     if smr and stock is not None:
         sent = [dict(site=code(r[2]), prod=code(r[7]), qty=q(r[11]), price=num(r[12]), loc=code(r[17]), sta=code(r[18]),
                      lot=str(r[16] or ""), value=0.0) for r in data_rows(smr, "Data with Headings", 3) if code(r[7])]
-        held = [dict(site=code(r.get("stockSite.code")), prod=code(first(r, "product.code", "product._id")),
+        # SDI Mig's product key is "<code>|<site>" (product._id, 10 Dec pull); lots are off in X3, so it holds one stock
+        # line per product, location and status: the lots sent are added up the same way before they're compared
+        held = [dict(site=code(r.get("stockSite.code")),
+                     prod=code(first(r, "product.code", "product._id")).split("|")[0],
                      qty=q(r.get("quantityInStockUnit")), price=0.0, loc=code(r.get("location.code")),
                      sta=code(r.get("status.code")), lot=str(r.get("lot") or ""), value=0.0) for r in stock]
-        if stock and "product.code" not in stock[0]:
-            notes.append("Stock: the pull read the product as product._id (product.code wasn't accepted). If _id isn't "
-                         "the part code, every stock line shows as not matched.")
-        area("Opening stock (YA004SMR) - lines", "Stock", sent, held,
+
+        def by_place(rows):
+            acc = {}
+            for r in rows:
+                k = (r["site"], r["prod"], r["loc"], r["sta"])
+                if k in acc:
+                    acc[k]["qty"] = round(acc[k]["qty"] + r["qty"], 5)
+                    acc[k]["value"] += r["qty"] * r["price"]
+                else:
+                    acc[k] = dict(r, value=r["qty"] * r["price"])
+            return list(acc.values())
+        sent_lots, held_lines = sent, held
+        sent, held = by_place(sent), by_place(held)
+        area("Opening stock (YA004SMR) - by product, location and status", "Stock", sent, held,
              [lambda r: (r["prod"], r["loc"], r["sta"], r["qty"]), lambda r: (r["prod"], r["qty"]),
               lambda r: (r["prod"],)],
              [("Product", 20), ("Site", 6), ("Location sent", 9), ("Location in SDI Mig", 9), ("Status sent", 7),
@@ -584,10 +600,10 @@ def main():
                             g(h, "lot"), g(s_, "qty"), g(h, "qty")],
              levels=("exact", "location / status differ", "quantity differs"))
         tot = defaultdict(lambda: [0.0, 0.0, 0.0])
-        for r in sent:
+        for r in sent_lots:
             tot[r["prod"]][0] += r["qty"]
             tot[r["prod"]][2] += r["qty"] * r["price"]
-        for r in held:
+        for r in held_lines:
             tot[r["prod"]][1] += r["qty"]
         ws = wb.create_sheet("Stock by product")
         head(ws, ["Product", "Qty sent", "Qty in SDI Mig", "Difference", "Value sent (qty x unit price)"], [20, 12, 12, 12, 16])
@@ -600,10 +616,12 @@ def main():
                 ws.cell(row=ws.max_row, column=5).number_format = MONEY
         ws.freeze_panes = "A2"
         head(sm, ["Opening stock: totals", "", "Sent", "In SDI Mig"], [62, 12, 18, 18])
+        sm.append(["Lots sent / stock lines in SDI Mig (one per product, location, status)", "", len(sent_lots),
+                   len(held_lines)])
         sm.append(["Products", "", len({r["prod"] for r in sent}), len({r["prod"] for r in held})])
         sm.append(["Quantity (stock unit)", "", round(sum(r["qty"] for r in sent), 2), round(sum(r["qty"] for r in held), 2)])
         sm.append(["Value sent (qty x unit price, GBP) - SDI Mig's value isn't in the pull", "",
-                   round(sum(r["qty"] * r["price"] for r in sent), 2), ""])
+                   round(sum(r["qty"] * r["price"] for r in sent_lots), 2), ""])
         sm.cell(row=sm.max_row, column=3).number_format = MONEY
         sm.append(["Products whose total quantity differs (see Stock by product)", differ])
         total_row(sm, 4)

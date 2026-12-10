@@ -116,6 +116,9 @@ def read_open_items(path, kind):
         if bpt and want not in bpt and bpt not in (("1",) if kind == "debtors" else ("2",)):
             continue
         t = str(r.get("documentType.code") or "").strip().upper()
+        # SDI Mig types the loaded items MSINV / MSCRN ... (customers) and MPINV / MPPAY ... (suppliers): the load's
+        # MINV / MCRN ... with S or P after the M (pull of 10 Dec)
+        t = "M" + t[2:] if re.match(r"^M[SP][A-Z]{3}$", t) else t
         if t not in SIGN[kind]:
             continue                                   # Sage X3's own documents since the load, not migrated items
         acc = str(r.get("businessPartner.code") or "").strip().upper()
