@@ -10,9 +10,9 @@ invoiced, and order lines to put right. Read-only on Sage X3. Sent as SDI Intell
     options: --env uat|mig (default uat: We are SDI)  --pull (read Sage X3 first, so the email is up to the minute)
 
 Recipients: C:\\ProgramData\\SDI\\cs_morning\\recipients.txt, one address per line (# for notes). Until the team is on
-Sage X3 for real (go-live) it goes to James only - the order book in Sage X3 is test data until then.
+Sage X3 for real (go-live) it goes to James and Selina only, from SDI Mig (--env mig), with TEST in the subject.
 Scheduled (server, as the Tracker email):
-    schtasks --% /Create /TN "SDI Customer Services morning email" /TR "\\"C:\\ClaudeVision\\sdi-intelligence-backend\\.venv\\Scripts\\python.exe\\" C:\\SDI_X3\\repo\\sagex3\\production\\live_orders\\cs_morning_email.py send --pull" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:45 /RU SYSTEM /RL HIGHEST /F
+    schtasks --% /Create /TN "SDI Customer Services morning email" /TR "\\"C:\\ClaudeVision\\sdi-intelligence-backend\\.venv\\Scripts\\python.exe\\" C:\\SDI_X3\\repo\\sagex3\\production\\live_orders\\cs_morning_email.py send --pull --env mig" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 07:45 /RU SYSTEM /RL HIGHEST /F
 """
 import argparse
 import datetime as dt
@@ -147,7 +147,7 @@ def build(rows, cs, asat, env, today=None):
           f'Intelligence. "Can it go?" shares free stock out in required-date order, so two lines never count the same '
           f'stock. Questions: James Gray.</td></tr>',
         width="100%", extra=";max-width:1100px;background:#FFFFFF;border:1px solid #E2E8F0")
-    subject = (f"Customer Services: {len(late)} late, {len(week)} due this week, {len(ready)} ready to ship"
+    subject = (("TEST (SDI Mig) · " if env == "mig" else "") + f"Customer Services: {len(late)} late, {len(week)} due this week, {len(ready)} ready to ship"
                + (f", {money(dni, 'DNI value')} to invoice" if dni else "") + f" · {today:%d %b}")
     return subject, body
 

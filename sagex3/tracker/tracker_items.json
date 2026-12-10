@@ -3741,7 +3741,7 @@
    "jira": "SCRUM-405",
    "priority": "P1",
    "title": "Customer Services morning email (8am): due, delivered-not-invoiced, on hold, unpaid pro formas, order-entry gaps",
-   "answer": "Proposed 10 Dec (CSQ-16, 36, 38, SCRUM-365): weekdays 8am to the team - due this week not delivered; delivered not invoiced by age; on hold; pro formas unpaid; lines at zero price or missing project code / customer order ref. Same scheduled email as the Tracker's. About a day; the hold marker needs the Sage X3 hold field (CSQ-16). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41: cs_morning_email.py - late lines, due this week not delivered, ready to ship, delivered not invoiced, order checks; SDI Intelligence sender; --pull reads Sage X3 first. Scheduled 07:45 weekdays as SYSTEM. Goes to James only until go-live (Sage X3's order book is test data until then); 'on hold' and 'unpaid pro formas' join when Marc answers CSQ-16 / CSQ-17."
+   "answer": "Proposed 10 Dec (CSQ-16, 36, 38, SCRUM-365): weekdays 8am to the team - due this week not delivered; delivered not invoiced by age; on hold; pro formas unpaid; lines at zero price or missing project code / customer order ref. Same scheduled email as the Tracker's. About a day; the hold marker needs the Sage X3 hold field (CSQ-16). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41: cs_morning_email.py - late lines, due this week not delivered, ready to ship, delivered not invoiced, order checks; SDI Intelligence sender; --pull reads Sage X3 first. Scheduled 07:45 weekdays as SYSTEM. Goes to James only until go-live (Sage X3's order book is test data until then); 'on hold' and 'unpaid pro formas' join when Marc answers CSQ-16 / CSQ-17.\n\n10 Dec 15:50: deployed. Goes to James and Selina, from SDI Mig until go-live, with TEST in the subject. Weekdays 07:45, reading Sage X3 first."
   },
   {
    "parent": "",
@@ -3779,7 +3779,7 @@
    "jira": "SCRUM-407",
    "priority": "P2",
    "title": "Ready to pick board: order lines whose stock is in or whose works order is finished, by customer and due date",
-   "answer": "Proposed 10 Dec (CSQ-45, 42): open sales order lines that can go out now, the quantity and where it is, due date, customer, part-ship lines; Excel export. From sales order lines, stock by location and works orders (as Live Orders). About a day. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41 as the Customer Services screen's Ready to ship tab: open lines whose stock is in (all or part), free stock shared out in required-date order; works orders shown (by part where Sage X3 has no sales order on the works order). Live Orders' Order lookup is works-order-led; this is the order-led view."
+   "answer": "Proposed 10 Dec (CSQ-45, 42): open sales order lines that can go out now, the quantity and where it is, due date, customer, part-ship lines; Excel export. From sales order lines, stock by location and works orders (as Live Orders). About a day. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41 as the Customer Services screen's Ready to ship tab: open lines whose stock is in (all or part), free stock shared out in required-date order; works orders shown (by part where Sage X3 has no sales order on the works order). Live Orders' Order lookup is works-order-led; this is the order-led view.\n\n10 Dec 15:50: deployed on the server (Customer Services Sage X3 menu item)."
   },
   {
    "parent": "",
@@ -3817,7 +3817,7 @@
    "jira": "SCRUM-409",
    "priority": "P2",
    "title": "Outstanding orders upgrade in SDI Sage X3 Search: date filters, customer PO, part-shipped, self-refreshing Excel",
-   "answer": "Proposed 10 Dec (SCRUM-365, Selina's 17 Nov notes): order / due date filters, customer PO column and search, part-shipped status, a self-refreshing Excel export. Additions to the existing Sales orders list. Half a day to a day. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41 as the Customer Services Sage X3 screen's Outstanding orders tab: order-date and required-date filters, customer PO column and search, shipped status (not started / part shipped), ready status, due (late / this week / next week / later), Excel download, and a link Excel refreshes from (Data -> From Web; own read-only token CS_FEED_TOKEN)."
+   "answer": "Proposed 10 Dec (SCRUM-365, Selina's 17 Nov notes): order / due date filters, customer PO column and search, part-shipped status, a self-refreshing Excel export. Additions to the existing Sales orders list. Half a day to a day. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. Built 10 Dec 15:41 as the Customer Services Sage X3 screen's Outstanding orders tab: order-date and required-date filters, customer PO column and search, shipped status (not started / part shipped), ready status, due (late / this week / next week / later), Excel download, and a link Excel refreshes from (Data -> From Web; own read-only token CS_FEED_TOKEN).\n\n10 Dec 15:50: deployed on the server (Customer Services Sage X3 menu item)."
   },
   {
    "id": "SCRUM-394",

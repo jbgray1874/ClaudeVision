@@ -11050,4 +11050,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Tested** on today's SDI Mig pull: 3,890 open lines; 2,036 late, 120 due this week, 1,268 ready from stock and 114
     part ready, 964 at zero price; the page in a browser (tabs, tiles, filters, the feed link) and the email preview,
     no script errors.
-
+- **15:50 – Customer Services screen deployed; morning email to James and Selina (SCRUM-405, 407, 409).** James ran `add_live_orders_to_portal.py --apply` (15:48: routes copied, menu item, CS_FEED_TOKEN made in `.env`), restarted the service and pulled SDI Mig's order book with invoice lines. The morning email now goes to James and Selina (recipients file on the server, not in git), reading SDI Mig (`--env mig`) until go-live, with "TEST (SDI Mig)" at the start of the subject so it isn't taken for live data. Scheduled weekdays 07:45 with `--pull --env mig`. Preview on today's SDI Mig data: 2,036 late, 120 due this week, 1,382 ready to ship.
