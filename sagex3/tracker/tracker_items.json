@@ -3722,7 +3722,7 @@
    "jira": "SCRUM-404",
    "priority": "P1",
    "title": "Multi-site order loader: the customer's store list becomes the Sage X3 sales order and its store delivery lines",
-   "answer": "Proposed 10 Dec (CSQ-41, 39, 40): drop the store allocation sheet on a portal page; addresses checked against the customer's Sage X3 delivery addresses; the order and a line per store created through the import web service (as Estimate -> Sage X3); logged. SDI Mig first. Needs Marc's answer to CSQ-41 (one order with a line per store, or an order per store). 2-3 days once known."
+   "answer": "Proposed 10 Dec (CSQ-41, 39, 40): drop the store allocation sheet on a portal page; addresses checked against the customer's Sage X3 delivery addresses; the order and a line per store created through the import web service (as Estimate -> Sage X3); logged. SDI Mig first. Needs Marc's answer to CSQ-41 (one order with a line per store, or an order per store). 2-3 days once known. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered."
   },
   {
    "parent": "",
@@ -3741,7 +3741,7 @@
    "jira": "SCRUM-405",
    "priority": "P1",
    "title": "Customer Services morning email (8am): due, delivered-not-invoiced, on hold, unpaid pro formas, order-entry gaps",
-   "answer": "Proposed 10 Dec (CSQ-16, 36, 38, SCRUM-365): weekdays 8am to the team - due this week not delivered; delivered not invoiced by age; on hold; pro formas unpaid; lines at zero price or missing project code / customer order ref. Same scheduled email as the Tracker's. About a day; the hold marker needs the Sage X3 hold field (CSQ-16)."
+   "answer": "Proposed 10 Dec (CSQ-16, 36, 38, SCRUM-365): weekdays 8am to the team - due this week not delivered; delivered not invoiced by age; on hold; pro formas unpaid; lines at zero price or missing project code / customer order ref. Same scheduled email as the Tracker's. About a day; the hold marker needs the Sage X3 hold field (CSQ-16). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered."
   },
   {
    "parent": "",
@@ -3760,7 +3760,7 @@
    "jira": "SCRUM-406",
    "priority": "P2",
    "title": "Pro forma and payment tracker: which pro formas are paid and which orders can be released",
-   "answer": "Proposed 10 Dec (CSQ-17, 26, 35, 38): pro formas raised, paid so far, outstanding, the orders each holds, flagged when paid so the order can be released; feeds the morning email. From Sage X3's open items. About a day once Marc says how Sage X3 marks a pro forma (CSQ-17)."
+   "answer": "Proposed 10 Dec (CSQ-17, 26, 35, 38): pro formas raised, paid so far, outstanding, the orders each holds, flagged when paid so the order can be released; feeds the morning email. From Sage X3's open items. About a day once Marc says how Sage X3 marks a pro forma (CSQ-17). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered."
   },
   {
    "parent": "",
@@ -3779,7 +3779,7 @@
    "jira": "SCRUM-407",
    "priority": "P2",
    "title": "Ready to pick board: order lines whose stock is in or whose works order is finished, by customer and due date",
-   "answer": "Proposed 10 Dec (CSQ-45, 42): open sales order lines that can go out now, the quantity and where it is, due date, customer, part-ship lines; Excel export. From sales order lines, stock by location and works orders (as Live Orders). About a day."
+   "answer": "Proposed 10 Dec (CSQ-45, 42): open sales order lines that can go out now, the quantity and where it is, due date, customer, part-ship lines; Excel export. From sales order lines, stock by location and works orders (as Live Orders). About a day. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered."
   },
   {
    "parent": "",
@@ -3798,7 +3798,7 @@
    "jira": "SCRUM-408",
    "priority": "P2",
    "title": "Invoice mailer: one email per customer with the day's invoices attached, to the right address, logged",
-   "answer": "Proposed 10 Dec (CSQ-37): the day's invoices by customer; one button sends each customer one email with all their invoices; logged. SDI Intelligence mailbox. Depends on Marc (Sage X3 may email invoices itself - then only the batching and log) and the invoice PDF. 2-3 days."
+   "answer": "Proposed 10 Dec (CSQ-37): the day's invoices by customer; one button sends each customer one email with all their invoices; logged. SDI Intelligence mailbox. Depends on Marc (Sage X3 may email invoices itself - then only the batching and log) and the invoice PDF. 2-3 days. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered."
   },
   {
    "parent": "",
@@ -3817,7 +3817,7 @@
    "jira": "SCRUM-409",
    "priority": "P2",
    "title": "Outstanding orders upgrade in SDI Sage X3 Search: date filters, customer PO, part-shipped, self-refreshing Excel",
-   "answer": "Proposed 10 Dec (SCRUM-365, Selina's 17 Nov notes): order / due date filters, customer PO column and search, part-shipped status, a self-refreshing Excel export. Additions to the existing Sales orders list. Half a day to a day."
+   "answer": "Proposed 10 Dec (SCRUM-365, Selina's 17 Nov notes): order / due date filters, customer PO column and search, part-shipped status, a self-refreshing Excel export. Additions to the existing Sales orders list. Half a day to a day. Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered."
   },
   {
    "id": "SCRUM-394",

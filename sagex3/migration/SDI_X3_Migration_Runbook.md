@@ -11022,4 +11022,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **10 Dec, 15:18 – Adam's changes live (SCRUM-403).** James ran the repair (`--apply` 15:09), the restart, pull and robocopy.
   All four are on the server: the two hide buttons, the Drawing column (already in the data, shows at once) and the
   Supplier column (needs one Regenerate - the data file before it has no supplier). Email to Adam after the Regenerate.
+- **10 Dec, 15:19 – "Customer Service Automations" sent to Selina, cc Charlotte (15:15).** The six items (SCRUM-404 to 409),
+  what's already live, the also-worth-doing list and a 30-minute walk-through (tomorrow or Monday). Not in it yet: which
+  two start first and when, and the invitation to name other daily manual tasks - a two-line follow-up.
 
