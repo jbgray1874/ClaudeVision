@@ -18,13 +18,15 @@ Inputs:
   <set>/**/*YA004BPC*.txt              the customers this set adds (fix-first files included: they load once fixed)
   <set>/**/*YA004BICY*.txt, *SOHPJ*.txt  open debtor items and open sales orders, by customer
 
-Writes <set>/6_customer_sales_reps/Customer_sales_reps_<cut-off>.xlsx - stays out of git (customer and staff names):
-  Read me, Summary, Sales reps (to create), Report lines (statistical group 1 values to create),
-  Customer update (BPCNUM, REP 1, REP 2, TSCCOD 1 - only customers in Sage X3 or this set), Not required on Sage (each
-  checked: open items or orders mean it must stay), Not covered (customers in Sage X3 with no line), Questions.
+Writes <set>/6_customer_sales_reps/ - stays out of git (customer and staff names):
+  Customer_sales_reps_for_Acuity_<cut-off>.xlsx   Read me (what SDI would like, and "is this what you need?"),
+      Summary, Sales reps (to create), Report lines (statistical group 1 values to create), Customer update (BPCNUM,
+      REP 1, REP 2, TSCCOD 1 - only customers in Sage X3 or this set). Sent to Acuity as it is.
+  Customer_sales_reps_checks_<cut-off>.xlsx       ours, not sent: Not required on Sage (each against Sage X3 and the
+      set's open items and orders), Not covered (customers in Sage X3 with no line).
 
-Codes for the sales reps and report lines are PROPOSED (initials; first word + initials) for Charlotte or Acuity to
-change; the workbook says so. Read-only on Access and Sage X3.
+Codes for the sales reps and report lines are PROPOSED (initials; first word + initials) for Acuity to change; the
+workbook says so. The list is taken as SDI gives it: no questions back (James, 10 Dec). Read-only on Access and Sage X3.
 """
 import argparse
 import csv
@@ -149,7 +151,7 @@ def main():
     if not mp:
         print("No account manager mapping in ref/ (*ccount_manager*.xlsx) - nothing to do.")
         return 0
-    rows, questions = read_mapping(mp)
+    rows, _questions = read_mapping(mp)       # the list's own Questions sheet isn't used (no questions back)
     in_x3, adds = x3_customers(run), set(set_codes(set_dir, "YA004BPC_", 1))
     loaded = in_x3 | adds
     items, orders = set_codes(set_dir, "YA004BICY", 2), set_codes(set_dir, "SOHPJ", 3)
@@ -191,18 +193,9 @@ def main():
         lines[k] = (propose(name, taken_l, "line"), name)
     rep_code = {pk: propose(people[pk], taken_r, "rep") for pk in sorted(people, key=lambda pk: -rep_cust[pk])}
 
-    # first-name-only people who share a first name with someone else: which one is it?
-    firsts = defaultdict(set)
-    for pk, p in people.items():
-        firsts[p.split()[0].lower()].add(pk)
-    ambiguous = {pk for pk, p in people.items() if len(p.split()) == 1 and len(firsts[p.lower()]) > 1}
-
     covered = {r["sage"] for r in rows if r["in_load"] and r["label"]}
     by_code = {r["sage"]: r for r in rows if r["in_load"]}
     not_covered = sorted(c for c in loaded if c not in covered)
-
-    wb = Workbook()
-    bold = Font(bold=True)
 
     def head(ws, cols):
         ws.append([c for c, _ in cols])
@@ -212,108 +205,103 @@ def main():
             ws.column_dimensions[get_column_letter(i)].width = w
         ws.freeze_panes = f"A{ws.max_row + 1}"      # a string: ws.cell() here would add an empty row
 
-    rm = wb.active
-    rm.title = "Read me"
-    for line in (
-            ["Customer account managers and report lines for Sage X3"],
-            [f"From: {mp.name} (Charlotte, 10 Dec). Customers: the {len(in_x3)} Sage X3 holds (ref/x3/customers.csv) "
-             f"and the {len(adds - in_x3)} this set adds; {len(loaded)} in all. Extract as at {as_at or '?'}."],
-            [],
-            ["In Sage X3 each customer carries its account manager as its SALES REP (rep 1; rep 2 when two people "
-             "share the account) and its report line as a customer STATISTICAL GROUP (group 1). Reports and the "
-             "portal add sales up by these."],
-            ["The customer import (YA004BPC) has neither field, so they go in as an update once the customers are "
-             "loaded: first create the sales reps ('Sales reps') and the group 1 values ('Report lines'), then "
-             "update each customer ('Customer update')."],
-            ["Codes in yellow are PROPOSED (a person's initials; a line's first word and initials). Change any you "
-             "like before they're created; the customer update follows the code column."],
-            ["'Not required on Sage': Charlotte's 'Account not required on Sage', checked against the load. A "
-             "customer with open invoices or open orders must stay; the rest can come out of the go-live load."],
-            ["'Not covered': customers in Sage X3 with no line on the mapping. 'Questions': what's still open."],
-    ):
-        rm.append(line)
-    rm["A1"].font = Font(bold=True, size=14)
-    rm.column_dimensions["A"].width = 140
-    for row in rm.iter_rows(min_row=2):
-        row[0].alignment = Alignment(wrap_text=True, vertical="top")
+    def read_me(ws, lines_):
+        for line in lines_:
+            ws.append(line)
+        ws["A1"].font = Font(bold=True, size=14)
+        ws.column_dimensions["A"].width = 140
+        for row in ws.iter_rows(min_row=2):
+            row[0].alignment = Alignment(wrap_text=True, vertical="top")
 
     nr = [r for r in rows if r["not_required"]]
     nr_load = [r for r in nr if r["in_load"]]
     nr_keep = [r for r in nr_load if items[r["sage"]] or orders[r["sage"]]]
     upd = sorted((r for r in rows if r["in_load"] and r["label"] and not r["not_required"]), key=lambda r: r["sage"])
+
+    # ---- 1. for Acuity: what to create and the customer update, and whether it's what they need
+    wb = Workbook()
+    read_me(wb.active, (
+        ["SDI customers: account managers and report lines for Sage X3"],
+        [f"SDI's account manager list ({mp.name}), against the {len(in_x3)} customers SDI Mig holds and the "
+         f"{len(adds - in_x3)} this set adds. Extract as at {as_at or '?'}."],
+        [],
+        ["What SDI would like: each customer carries its account manager as its SALES REP (sales rep 1; sales rep 2 "
+         "where two people share the account), and its report line as customer STATISTICAL GROUP 1. Sales reports "
+         "add up by these."],
+        ["The customer import (YA004BPC) has neither field, so this is an update after the customers load:"],
+        ["   1. create the sales reps on the 'Sales reps' sheet;"],
+        ["   2. create the statistical group 1 values on the 'Report lines' sheet;"],
+        ["   3. update each customer on the 'Customer update' sheet (sales rep 1, sales rep 2, statistical group 1)."],
+        ["The codes (yellow) are proposed: change them to suit your naming if you like, and the customer update follows."],
+        ["Customers not on 'Customer update' have no account manager in SDI's list and stay as they are."],
+        ["Is this what you need for the mapping, or would you like it in one of your import templates? This list "
+         "comes with every build from now on."],
+    ))
+    wb.active.title = "Read me"
     sm = wb.create_sheet("Summary")
-    head(sm, [("What", 70), ("Count", 12)])
-    for k, v in (("Customers on Charlotte's mapping", len(rows)),
-                 ("  with a line given", sum(1 for r in rows if r["label"])),
-                 ("Customers in Sage X3 or added by this set", len(loaded)),
-                 ("  to update with a sales rep / report line", len(upd)),
-                 ("  'Account not required on Sage' but in Sage X3", len(nr_load)),
-                 ("    of them with open invoices or orders (must stay)", len(nr_keep)),
-                 ("    of them with nothing open (can come out)", len(nr_load) - len(nr_keep)),
-                 ("  with no line on the mapping", len(not_covered)),
-                 ("Sales reps to create", len(rep_code)),
-                 ("Report lines (statistical group 1 values) to create", len(lines)),
-                 ("Questions still open", sum(1 for q in questions if not q[2]) + len(ambiguous))):
+    head(sm, [("What", 60), ("Count", 12)])
+    for k, v in (("Sales reps to create", len(rep_code)),
+                 ("Statistical group 1 values (report lines) to create", len(lines)),
+                 ("Customers to update", len(upd))):
         sm.append([k, v])
 
     ws = wb.create_sheet("Sales reps")
-    head(ws, [("Sales rep code (proposed)", 16), ("Name, as Charlotte gave it", 34), ("Report lines", 40),
-              ("Customers in Sage X3", 14), ("Note", 60)])
+    head(ws, [("Sales rep code (proposed)", 16), ("Name", 34), ("Report lines", 44), ("Customers", 12)])
     for pk, code in rep_code.items():
-        ws.append([code, people[pk], ", ".join(lines[k][1] for k in sorted(rep_lines[pk])), rep_cust[pk],
-                   "First name only, and another person shares it: which one is it?" if pk in ambiguous else ""])
+        ws.append([code, people[pk], ", ".join(lines[k][1] for k in sorted(rep_lines[pk])), rep_cust[pk]])
         ws.cell(row=ws.max_row, column=1).fill = AMBER
 
     ws = wb.create_sheet("Report lines")
-    head(ws, [("Statistical group 1 code (proposed)", 18), ("Report line", 40), ("Spellings on the mapping", 50),
-              ("Customers in Sage X3", 14)])
+    head(ws, [("Statistical group 1 code (proposed)", 18), ("Description", 40), ("Customers", 12)])
     for k, (code, name) in lines.items():
-        ws.append([code, name, "; ".join(f"{n} ({c})" for n, c in line_names[k].most_common()), line_cust[k]])
+        ws.append([code, name, line_cust[k]])
         ws.cell(row=ws.max_row, column=1).fill = AMBER
 
     ws = wb.create_sheet("Customer update")
     head(ws, [("BPCNUM (Sage customer)", 14), ("REP 1 (sales rep 1)", 14), ("REP 2 (sales rep 2)", 14),
-              ("TSCCOD 1 (statistical group 1)", 16), ("Access code", 12), ("As Charlotte gave it", 50),
-              ("Open invoices", 10), ("Open order lines", 10)])
+              ("TSCCOD 1 (statistical group 1)", 16), ("Access code", 12), ("As SDI's list gives it", 50)])
     for r in upd:
         reps = [rep_code[p.lower()] for p in r["people"]]
         k = line_key(r["line"]) if r["line"] else ""
         ws.append([r["sage"], reps[0] if reps else "", reps[1] if len(reps) > 1 else "",
-                   lines[k][0] if k in lines else "", r["access"], r["label"], items[r["sage"]], orders[r["sage"]]])
+                   lines[k][0] if k in lines else "", r["access"], r["label"]])
 
-    ws = wb.create_sheet("Not required on Sage")
+    out = set_dir / "6_customer_sales_reps"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"Customer_sales_reps_for_Acuity_{stamp}.xlsx"
+    wb.save(path)
+
+    # ---- 2. ours: the list against the load (not sent to Acuity)
+    ck = Workbook()
+    read_me(ck.active, (
+        ["Account manager list against the load (SDI's own check - not for Acuity)"],
+        [f"'Not required on Sage': customers the list marks 'Account not required on Sage', against Sage X3 and "
+         f"this set. {len(nr_load)} are in Sage X3: {len(nr_keep)} have open invoices or orders and must stay; "
+         f"{len(nr_load) - len(nr_keep)} have nothing open."],
+        [f"'Not covered': {len(not_covered)} customers in Sage X3 with no line on the list."],
+    ))
+    ck.active.title = "Read me"
+    ws = ck.create_sheet("Not required on Sage")
     head(ws, [("Access code", 12), ("Sage code", 12), ("In Sage X3?", 12), ("Open invoices", 10),
               ("Open order lines", 10), ("What happens", 70)])
     for r in sorted(nr, key=lambda r: (not r["in_load"], r["access"])):
         if not r["in_load"]:
             what = "Agrees: not in Sage X3 and not in this set."
         elif items[r["sage"]] or orders[r["sage"]]:
-            what = "Must stay: it has open invoices or orders. Report line: 'Not required' until they're cleared?"
+            what = "Stays: it has open invoices or orders. No sales rep or report line."
         else:
-            what = "In only by the two-year rule (recent activity, nothing open): can come out of the go-live load."
+            what = "In Sage X3 by the two-year rule (recent activity), nothing open. No sales rep or report line."
         ws.append([r["access"], r["sage"], "Yes" if r["in_load"] else "No", items[r["sage"]], orders[r["sage"]], what])
-
-    ws = wb.create_sheet("Not covered")
-    head(ws, [("Sage code", 12), ("On the mapping?", 16), ("Open invoices", 10), ("Open order lines", 10)])
+    ws = ck.create_sheet("Not covered")
+    head(ws, [("Sage code", 12), ("On the list?", 16), ("Open invoices", 10), ("Open order lines", 10)])
     for c in not_covered:
         ws.append([c, "Yes, no line given" if c in by_code else "Not on it", items[c], orders[c]])
+    ck_path = out / f"Customer_sales_reps_checks_{stamp}.xlsx"
+    ck.save(ck_path)
 
-    ws = wb.create_sheet("Questions")
-    head(ws, [("About", 30), ("Question", 90), ("Answer", 50)])
-    for pk in sorted(ambiguous):
-        ws.append([people[pk], f"'{people[pk]}' is a first name only, and another person on the mapping shares it. "
-                               f"Which person is it ({rep_cust[pk]} customers)?", ""])
-    for q in questions:
-        if not q[2]:
-            ws.append(list(q))
-
-    out = set_dir / "6_customer_sales_reps"
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / f"Customer_sales_reps_{stamp}.xlsx"
-    wb.save(path)
     print(f"{mp.name}: {len(rows)} customers. Sage X3 + this set: {len(loaded)}; {len(upd)} to update, "
-          f"{len(nr_load)} marked not required but in ({len(nr_keep)} must stay), {len(not_covered)} with no line. "
-          f"{len(rep_code)} sales reps and {len(lines)} report lines to create.\n-> {path}")
+          f"{len(nr_load)} marked not required but in ({len(nr_keep)} with something open), {len(not_covered)} with "
+          f"no line. {len(rep_code)} sales reps and {len(lines)} report lines to create.\n-> {path}\n-> {ck_path}")
     return 0
 
 

@@ -10901,4 +10901,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     changed amount and the split item all named correctly, nothing else.
   - **Next (James, server):** `pull open_items --env mig`, then zip the 10 Dec pull folder for the load check and
     Finance's reconciliation.
+- **10 Dec, 14:19 – account managers go to Acuity as they are; open items pulled; Claire's five accounts in the cross-reference.**
+  - **James: "Let's not ask her anything ... pass on the file we think will be useful for acuity and ask them if
+    it's what they need for a mapping."** No questions to Charlotte; her list is taken as given.
+  - **Step 3e now writes two files** in `<set>/6_customer_sales_reps/`:
+    - `Customer_sales_reps_for_Acuity_<cut-off>.xlsx`, sent as it is: Read me (what SDI would like, the three steps,
+      and "is this what you need, or would you like it in one of your templates?"), Summary, Sales reps (12),
+      Report lines (statistical group 1, 13), Customer update (286: BPCNUM, REP 1, REP 2, TSCCOD 1). Codes proposed,
+      for Acuity to change to their naming;
+    - `Customer_sales_reps_checks_<cut-off>.xlsx`, ours: Not required on Sage (38 in Sage X3: 15 with open items or
+      orders, 23 nothing open - none gets a rep or line), Not covered (8). No Questions sheet.
+  - **Open items pulled from SDI Mig:** 3,093 rows; all five optional fields accepted (controlAccount, closedStatus,
+    openItemType, postedStatus, paymentDate). The 10 Dec pull folder is zipped on James's PC
+    (`SDI_Mig_pull_2026-12-10.zip`, with `x3_fields_customer_items.txt`) - to upload for the load check and Finance's
+    reconciliation.
+  - **`sql/add_accounts_2026-12-10.sql` run in SSMS:** ADDED 5 (0 on a re-run), CLASHES 0. In the cross-reference now:
+    TDG01 -> DEL102, ESD01 -> EAR100, FSC01 -> HMR100, MAR54 -> MAR103, MAR003 -> MAR104 (finance 10 Dec). They come
+    into the next extract and load (SCRUM-394).
 
