@@ -221,7 +221,7 @@ def mark_source(p, rr, idx, gone):
     wb.save(x)
 
 
-def update_set_workbook(set_dir, summary, not_open_rows):
+def update_set_workbook(set_dir, summary, not_open_rows, remaining=None):
     wbp = next(iter(sorted(set_dir.glob("0_Everything_accounted_for_*.xlsx"))), None)
     if wbp is None:
         return
@@ -250,6 +250,10 @@ def update_set_workbook(set_dir, summary, not_open_rows):
         acc.append([f"Of 'In this set': {sum(x[1] for x in summary):,} rows are in {FOLDER} (Sage X3 refuses them "
                     f"until fixed - 'Fix first' sheet) and {len(not_open_rows):,} are not open (under {R.OPEN_MIN} left - "
                     "'Not open (under 0.001)' sheet). The main load files hold the rest."])
+    if "Load order" in wb.sheetnames and remaining:
+        for row in wb["Load order"].iter_rows(min_row=2):           # each file's lines = what its load file now holds
+            if len(row) > 3 and row[1].value in remaining:
+                row[3].value = remaining[row[1].value]
     if "Load order" in wb.sheetnames and summary:
         lo = wb["Load order"]
         lo.append([])
@@ -270,7 +274,7 @@ def main(argv=None):
               "fresh build (regenerate.py).")
         return 0
     rows, moved, not_open, bad_acc = split(set_dir)
-    summary, no_rows = [], []
+    summary, no_rows, remaining = [], [], {}
     for p, rr in rows.items():
         idx, gone = moved.get(p) or {}, not_open.get(p) or []
         if not idx and not gone:
@@ -285,10 +289,12 @@ def main(argv=None):
         for i in gone:
             no_rows.append([kind_of(p.name), p.name, i + 1, " / ".join(v for v in rr[i][:4] if v),
                             next((rr[i][c] for c in R.QTY_COLS.get(kind_of(p.name), []) if c < len(rr[i])), "")])
-        write_txt(p, [r for i, r in enumerate(rr) if i not in idx and i not in set(gone)])
+        keep = [r for i, r in enumerate(rr) if i not in idx and i not in set(gone)]
+        write_txt(p, keep)
+        remaining[p.name] = len(keep)
         print(f"{p.relative_to(set_dir)}: {len(idx)} to fix-first, {len(gone)} not open, {len(rr) - len(idx) - len(gone)} "
               "stay in the load")
-    update_set_workbook(set_dir, summary, no_rows)
+    update_set_workbook(set_dir, summary, no_rows, remaining)
     for side, accs in bad_acc.items():
         for code, why in sorted(accs.items()):
             print(f"  {'customer' if side == 'c' else 'supplier'} {code}: {why}")
