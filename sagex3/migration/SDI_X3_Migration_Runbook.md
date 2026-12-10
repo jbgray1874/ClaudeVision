@@ -1568,7 +1568,7 @@ the feeds all have to be perfect". Each line: what Finance asked, where the buil
 | F2 | Only accounts with something open or a transaction in the last two years (6 Dec) | `scripts/accounts_two_year_cutoff.py` on the go-live account files (BPC / BPCDL / BPS / BPSC); `extract_accounts.sql` ACTC / ACTS | its workbook lists every account left out and why; an account with no activity row is kept and listed, never dropped on a guess. Go-live account files only (SDI Mig reloads transactions) |
 | F3 | Finance's corrections by account: BAL500 on tax rule DOM (6 Dec) | `accounts_two_year_cutoff.py` OVERRIDES (add one there for each correction Finance gives) | its 'Corrections' sheet lists each one applied |
 | F4 | Tax rule from the Access VAT code: DOM stays DOM; EU becomes ROWC (customers) / ROWS (suppliers) - X3 has no EU rule (29 Oct) | `build_new_customers.py` / `build_new_suppliers.py` | each workbook's 'Check' sheet lists a VAT code that disagrees with the address country, for Finance |
-| F5 | VAT numbers: never a dummy; only a valid one (29 Oct); the countries where Sage X3 makes VAT / company number mandatory (FR, ES, SE) | the builders blank an invalid number; `x3_refusals.py` | rules check Run 7: an account Sage X3 refuses goes to fix-first (Finance fixes it in Access). The French SIRET placeholders in SDI Mig never go to the go-live file |
+| F5 | VAT numbers: never a dummy; only a valid one (29 Oct); the countries where Sage X3 makes VAT / company number mandatory (FR, ES, SE); Finance's VAT / SIRET sheet (10 Dec) | the builders blank an invalid number; `x3_refusals.py`; `build_accounts_load_first.py` applies `<run>/ref/*VAT_SIRET*.xlsx`, each number checked (`apply_supplier_ids.py`) | rules check Run 7: an account Sage X3 refuses goes to fix-first (Finance fixes it in Access). The French SIRET placeholders in SDI Mig never go to the go-live file |
 | F6 | Statement emails (customers) and remittance emails (suppliers) from Access, into the right Sage X3 field (29 Oct) | the builders put the statement / remittance email on the main address | OPEN: which of Sage X3's four email fields drives statements and remittances is Acuity's to confirm - until then the main address carries it |
 | F7 | The invoice address is the account's main address; delivery addresses load separately (29 Oct; Selina decides which delivery addresses) | `build_new_customers.py` (main = Access's invoice-address flag), BPCDL | the BPC 'Check' sheet; store addresses: `renumber_branch_addresses.py` (SCRUM-369) |
 | F8 | Supplier bank details with the Access code beside the Sage code, for Finance to check (6 Dec) | `build_bpsc.py`: BIDNUM = XXXX + sort code + account number | the BPSC 'Check' sheet; Claire's check sheet. CONFIDENTIAL: never git, never email beyond Finance |
@@ -1583,7 +1583,7 @@ the feeds all have to be perfect". Each line: what Finance asked, where the buil
 | F17 | Test data in SDI Mig: GBP and currency transactions to play with (9 Dec) | every set carries all open items in GBP, EUR and USD | the set workbook's 'Accounted for' counts |
 | F18 | Copies of past invoices / ADM documents | not migrated - Access stays available to look up | - |
 | F19 | Intercompany customers (SDI100 / SDI101) and staff expense suppliers: loaded, flagged; Finance decides whether they stay. Claire 10 Dec: "If there are accounts with balances on then these need to go in" | every account with anything open is coded and loaded since 7 Dec (`add_open_accounts_to_xref.sql`) - at 7 Dec: 7 staff expense accounts, 8 items, £774.60 | the rules check's extract-against-load count (nothing left out) |
-| F20 | ESD01 (early settlement discount) and FSC01 (HMRC fuel scale charge) ARE wanted in Sage; IBS01 is not (Claire, 10 Dec) | nothing open on either, so not coded yet - SCRUM-394 | until done, they're on the extract's NEWC list (traded, nothing open) |
+| F20 | ESD01 (early settlement discount) and FSC01 (HMRC fuel scale charge) ARE wanted in Sage; IBS01 is not (Claire, 10 Dec); likewise MAR54, MAR003 and TDG01 each as its own account | `sql/add_accounts_2026-12-10.sql` (EAR100, HMR100, MAR103, MAR104, DEL102); `accounts_two_year_cutoff.py` FINANCE_KEEP | SCRUM-394: in the go-live account files once the SQL has run before the extract |
 | F21 | Customer accounting codes (STD non-assigned / ID assigned / EU euro) as Finance's list - it decides the debtors control account (3 Dec; Claire's answers 10 Dec: "go with the setting the Access report had", every Access account its own Sage account with its own setting) | `acccod.py`: column T of Finance's list **by Access account** through the cross-reference; `build_accounts_load_first.py` sets column Q from `<run>/ref/Customer_List_master.xlsx` (regenerate stops without it); a code not on her list is provisional (EU for euro, else STD) and listed on 'Check' | rules check 12b: column Q = her list for every customer (Run 7's file fails it on 20); SCRUM-395 |
 | F22 | Debtors and creditors totals tie to the trial balance's control accounts; Access reports at the extract's moment (Claire, 10 Dec: her reports were run 2 Dec evening, the extract later - "work with the ones you ran") | the extract's ledger grids are our Access reports, same data, same moment | `finance_reconciliation.py`: Finance's report -> our extract at the same moment -> timing to the load extract -> the load files and fix-first -> Sage X3, item by item; SCRUM-393 |
 
@@ -10667,3 +10667,25 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Mig's migrated customer items aren't in x3Sales.salesInvoice, so their node is found with `x3_api.py find-fields`
     (never guessed). The pull went to the user's own export folder (X3_EXPORT_DIR wasn't set in that window).
   - **Correction:** earlier today Finance were told the Access order numbers were on the search screen - they are now.
+- **12:25 – Wrap-up (James: "make sure the builds are updated, trackers are updated and jira is in line ... get the
+  e-mails and responses finalized with any attachments ... documents around finance approach and reconciliation ...
+  a daily job to send out an e-mail").**
+  - **Final Run 7 set rebuilt** (`regenerate.py`, 7 Dec inputs, load day 11 Dec, with Finance's customer list and VAT /
+    SIRET sheet in `ref/`): PASSED (PASS 222, NOTE 3, ISSUE 7). Customer accounting codes from her list (load-first:
+    ID 21, EU 6, STD 37 - the check passes on every row); PLS500 loads with its VAT number and CIF, so fix-first is
+    16 rows (CRC100 with its address and one SO line; 13 works orders). `explain_set.py` now names the account-field
+    changes (accounting code 26 accounts, supplier numbers 1) and lists SCRUM-395 / 389 under its fixes.
+    `SDI_Mig_complete_set_7Dec2206_Run7_final.zip` (scratchpad `final_10dec/ethan/`).
+  - **Jira = Tracker:** every one of the 123 Jira rows has the same status in both (checked against Jira). New:
+    SCRUM-396 (Access order numbers in search), SCRUM-397 (the daily email).
+  - **Finance document** "Finance migration: approach and reconciliation" (6 pages, Finance only, not in git -
+    balances): what moves, dates, codes and control accounts (220000 / 220200 / 220100; 320000), open items, part-
+    delivered / received / invoiced, stock and WIP, the TB and the 999 opening accounts, the reconciliation walk with
+    today's figures, fix-first, Finance's decisions, her requirements as standing rules. Scratchpad
+    `final_10dec/claire/` with the reconciliation workbook and the TB mapping.
+  - **Daily Tracker email** (`sagex3/tracker/tracker_digest.py`, SCRUM-397): reads what the Tracker page shows
+    (items + edits), counts, go-live countdown, what moved since the last email (state.json) and what people typed,
+    open P1 items and questions, workstream progress, buttons to the Tracker and Jira; Outlook-safe HTML. Recipients
+    in `C:\ProgramData\SDI\tracker_digest\recipients.txt` (tags finance / external); sending by Microsoft 365 SMTP
+    or Graph from `mail.json` (secret in a server environment variable); Windows scheduled task 07:30 Mon-Fri. Waits
+    on IT for the sending mailbox / app. Tracker README updated.

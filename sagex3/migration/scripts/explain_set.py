@@ -48,6 +48,11 @@ DATED = {"YA004POH": [12], "YA004SOHPJ": [5, 8], "YA004MFG": [3, 4]}
 # description columns: a row whose only change is one of these (and the dates) is 're-described'
 DESCRIBED = {"ZSDIITM": [2, 3, 4], "YA004SOHPJ": [17], "YA004POH": [8]}
 FIXES = [
+    ("10 Dec", "SCRUM-395", "Customer accounting codes (column Q: STD / ID / EU) are Finance's, from her customer list by "
+     "Access account - until now every customer to load first went out STD, posting to the wrong debtors control "
+     "account. The rules check compares every customer with her list."),
+    ("10 Dec", "SCRUM-389", "Suppliers' VAT number and company number (SIRET / CIF) from Finance's sheet, each checked "
+     "(French SIRET and VAT key, Spanish CIF with its letter): PLS500 now loads; it was refused for want of them."),
     ("10 Dec", "SCRUM-388", "Rows Sage X3 refuses are no longer in the main files: they are in " + FIX_FIRST + " with the "
      "reason and who fixes it (James, 10 Dec). Every Run 7 error is now in the rules check, and the account files are "
      "checked too."),
@@ -106,6 +111,27 @@ def compare(kind, old, new):
     described = max(sum((g3 & a3).values()) - redated, 0) if DESCRIBED.get(kind) else 0
     return dict(old=len(old), new=len(new), same=same, redated=redated, described=described,
                 removed=sum(gone.values()) - redated - described, added=sum(added.values()) - redated - described)
+
+
+# account files: which columns changed on accounts in both sets (keyed by the account code, column B)
+ACCOUNT_FIELDS = {"YA004BPC": {16: "accounting code from Finance's list (SCRUM-395)"},
+                  "YA004BPS": {5: "company no. from Finance (SCRUM-389)", 6: "VAT number from Finance (SCRUM-389)"}}
+
+
+def account_changes(kind, old, new):
+    """{reason: accounts} for the account files' rows that changed in a known column."""
+    if kind not in ACCOUNT_FIELDS:
+        return {}
+    o = {r[1]: r for r in old if len(r) > 1}
+    out = Counter()
+    for r in new:
+        prev = o.get(r[1] if len(r) > 1 else None)
+        if not prev or prev == r:
+            continue
+        for col, why in ACCOUNT_FIELDS[kind].items():
+            if col < len(r) and col < len(prev) and r[col] != prev[col]:
+                out[why] += 1
+    return out
 
 
 def main(argv=None):
@@ -173,6 +199,8 @@ def main(argv=None):
                 why.append("a remainder under 0.001 out")
             if c["described"]:
                 why.append("description changed (STANDARD LINE rule, 9 Dec)")
+            for reason, n in account_changes(k, old.get(k, []), new.get(k, [])).items():
+                why.append(f"{reason}: {n} account{'s' if n != 1 else ''}")
             L.append(f"| {k} | {c['old']:,} | {c['new']:,} | {c['same']:,} | {c['redated']:,} | {c['described']:,} | {c['removed']:,} | "
                      f"{c['added']:,} | {moved:,} | {'; '.join(why) or ('no change' if c['old'] == c['same'] == c['new'] else 'see the rules check')} |")
         extra = sorted({Path(n).name for n in files if n.endswith(".txt")} - {Path(n).name for n in old_files if n.endswith(".txt")})

@@ -55,3 +55,23 @@ Then commit, pull and robocopy. What people typed is kept, because it's stored s
 - the SageX3 Migration epic (SCRUM-40);
 - INT-X3-01 / 03 / 05 / 06, REP-X3-01 and UAT-01, with their children;
 - top-level items with an X3 reference (REP, EST, LO, CS, MIG, SHT, OPP, PM).
+
+## The daily email (10 Dec)
+
+`tracker_digest.py` emails where the Tracker stands every weekday morning: the open, go-live (P1) and in-progress counts,
+the go-live countdown, every item added, started or finished since the email before, what people typed on the page,
+the open P1 items and Customer Services questions, each workstream's progress, and buttons back to the Tracker and Jira.
+It reads exactly what the page shows (`tracker_items.json` with `edits.json` on top) and changes nothing.
+
+| On the server | What it is |
+|---|---|
+| `C:\ProgramData\SDI\tracker_digest\recipients.txt` | Who gets it: one address per line. Add a line to add a person. Tags after a comma: `finance` (also sees finance-only items), `external` (Acuity: no SDI-only or finance-only items). |
+| `C:\ProgramData\SDI\tracker_digest\mail.json` | How it sends (Microsoft 365: SMTP or Microsoft Graph). The password or secret is in a server environment variable it names - never in a file in git. |
+| `C:\ProgramData\SDI\tracker_digest\state.json`, `sent.log` | Each item's status at the last send (so the next email can say what moved), and one line per email sent. |
+| Scheduled task `SDI Tracker daily email` | Runs `tracker_digest.py send` at 07:30, Monday to Friday, as the account the portal runs under. |
+
+```
+python tracker_digest.py preview --out preview.html     build it as a file; nothing sent
+python tracker_digest.py send --to name@wearesdi.com   a test to one person (state not saved)
+python tracker_digest.py check                          who it goes to, and whether sending is set up
+```
