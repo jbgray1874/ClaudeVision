@@ -10814,4 +10814,22 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     (ordered less received less rejected). Many old small remainders: worth clearing in Access before go-live.
   - **Part-paid open items:** not in this run (the PART_PAID block was pushed after James pulled). Re-run the whole
     check after the pull: it gives part-paid items and the corrected SO_DNI.
+- **13:20 – Daily email: "No module named 'dotenv'" on the server; Selina's fallback; the part-paid wording.**
+  - **Daily email (SCRUM-397):** the server's `C:\Program Files\Python310\python.exe` hasn't the portal's packages
+    (dotenv, msal, httpx), so importing the portal's config failed. The portal and its scheduled emails run with
+    `C:\ClaudeVision\sdi-intelligence-backend\.venv\Scripts\python.exe` (SDI-Intelligence-WindowsService.ps1,
+    install_morning_review_task.ps1). `tracker_digest.py` now reruns itself with that Python when the one it was
+    started with can't load the portal (it needs only the standard library itself). Tested with a real second
+    environment holding the portal's packages: check (token OK) and a send, from the portal's Python. The commands
+    and the scheduled task use the portal's Python directly.
+  - **Selina's fallback (SCRUM-398), if Sage X3 can't take her lines as deliveries:** a list in SDI Sage X3 Search -
+    every despatched-not-invoiced line brought over from Access at the cut-over (Access order and line, Sage
+    customer, product, quantity and value not invoiced, customer PO), each ticked off when its Sage X3 invoice line
+    appears (customer and product, from the sales invoice lines the screen already reads), with the value still to
+    invoice - which is also what's left of Finance's DNI accrual. Customer Services invoice them by hand in Sage X3
+    from the list (the 18 Nov plan with Claire). Built only if Marc says Sage X3 can't take them; the build already
+    makes the line list (dni_exceptions.py). The Selina / Marc email says so.
+  - **Part-paid (James: "the part paid moves to sage also?"):** no. Only the unpaid balance moves, as an open item
+    under the original invoice number and dates; the part already paid stays in Access, which stays available to look
+    up. The email wording is made plainer.
 

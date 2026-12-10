@@ -43,6 +43,7 @@ import json
 import os
 import re
 import smtplib
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -680,7 +681,31 @@ def first_name(addr):
     return n[:1].upper() + n[1:] if n.isalpha() else ""
 
 
+def _portal_python():
+    """The portal's own Python (its .venv: dotenv, msal, httpx - what the HR summary and the morning review run with),
+    or None if this Python can already load the portal, or there's no such venv."""
+    try:
+        import dotenv, msal, httpx  # noqa: F401,E401
+        return None
+    except ImportError:
+        pass
+    for exe in (BACKEND / ".venv" / "Scripts" / "python.exe", BACKEND / ".venv" / "bin" / "python"):
+        if exe.exists():
+            return exe
+    return None
+
+
 def main(argv=None):
+    # 10 Dec: the server's Python 3.10 hasn't the portal's packages (No module named 'dotenv'), so the email runs
+    # itself again with the portal's own Python - the one its scheduled emails use. This file needs only the standard
+    # library, so it runs the same there.
+    if (not (HOME / "mail.json").exists() and (BACKEND / "morning_review.py").exists()
+            and os.environ.get("DIGEST_IN_PORTAL_PYTHON") != "1"):
+        exe = _portal_python()
+        if exe:
+            env = dict(os.environ, DIGEST_IN_PORTAL_PYTHON="1")
+            return subprocess.call([str(exe), str(Path(__file__).resolve())] + list(sys.argv[1:] if argv is None else argv),
+                                   env=env)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("preview")
