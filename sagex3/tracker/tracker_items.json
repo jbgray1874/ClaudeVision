@@ -3528,7 +3528,7 @@
    "owner": "",
    "raised_by": "Ethan Davies (Acuity)",
    "raised": "2026-12-09",
-   "answer": "James 10 Dec: the main files hold only rows Sage X3 accepts; refused rows go to 4_fix_first_load_after_the_fix with reason and owner, nothing dropped. Built: x3_refusals.py (FR / ES / SE VAT and company numbers; works orders with no BOM, no route or on raw material), fix_first.py (regenerate step 3b, dependents move with their account), rules_gate.py checks the account files and fails on any refused row, route not at 2, quantity under 0.001 or supplier lot. Proof on the 7 Dec inputs: the set Ethan loaded FAILS on exactly his Run 7 errors; the rebuilt set PASSES (217 checks).",
+   "answer": "James 10 Dec: the main files hold only rows Sage X3 accepts; refused rows go to 4_fix_first_load_after_the_fix with reason and owner, nothing dropped. Built: x3_refusals.py (FR / ES / SE VAT and company numbers; works orders with no BOM, no route or on raw material), fix_first.py (regenerate step 3b, dependents move with their account), rules_gate.py checks the account files and fails on any refused row, route not at 2, quantity under 0.001 or supplier lot. Proof on the 7 Dec inputs: the set Ethan loaded FAILS on exactly his Run 7 errors; the rebuilt set PASSES (217 checks). 10 Dec 10:06: the fixed set (7 Dec data, load day 11 Dec) built and PASSED - sent to James for Ethan.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-10",

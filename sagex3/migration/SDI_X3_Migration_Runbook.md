@@ -10538,3 +10538,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Finance's requirements (Claire)** written up as standing section 12b, each with how it is checked; three new
     rules-check lines (account codes, open items' Document / Source Document, accounting date).
   - Next: the set to Ethan (from the 7 Dec inputs now, or James's fresh extract when it lands - same command).
+- **10:06 – Run 7 fixed set built for Ethan:** the 7 Dec inputs, one command (`regenerate.py ... --load-day 20261211
+  --stock-date 20261201`), final code (bd3cb92a): PASSED (PASS 227, FAIL 0). `SDI_Mig_complete_set_7Dec2206_Run7_fixed.zip`
+  (scratchpad `for_ethan/`, sent to James): main files hold only rows Sage X3 accepts (0a 63, 0b 63, 0c 14, SMR 8,461,
+  POH 862, SOHPJ 3,890, MFG 664, BICY 881, BISY 2,212); 4b route update 32,526 lines; fix-first 17 rows; 18 not open.
+  The 'Load order' sheet now shows each file's lines after the split. Past dates moved to 11/12/2026 - a later load
+  day is a rebuild (no new extract). A fresh extract (James) adds the description run-on and current data: same
+  command.
