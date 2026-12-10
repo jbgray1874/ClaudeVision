@@ -216,7 +216,7 @@ def stock_on_s_copies(path, sheet, first, s_map, is_phant):
 ORDER_S_COLS = {"YA004POH": (7, None), "YA004SOHPJ": (16, None), "YA004MFG": (2, 7)}   # product col, routing col
 
 
-def orders_on_s_copies(path, sheet, first, stem, s_map, is_phant, new_s, known):
+def orders_on_s_copies(path, sheet, first, stem, s_map, is_phant, new_s, known, access_codes=frozenset()):
     """7 Dec (--load-all, James: "we can't hold ANYTHING back"): a PHANT part's order lines and works orders go on its
     S code, as its stock does. A PHANT with no S copy yet (made, not stocked / bought / sold - e.g. only on a works
     order) gets one here by the same rule, code + S (Marc, 7 Dec: "a NEW product code ... suffix of your choice"),
@@ -232,9 +232,12 @@ def orders_on_s_copies(path, sheet, first, stem, s_map, is_phant, new_s, known):
         s = s_map.get(p) or new_s.get(p)
         if not s:
             s = p + "S"
-            if len(s) > 20 or s in known:
+            # 10 Dec: an S code the TARGET already holds is this PHANT's S copy from an earlier load (the 7 Dec set made
+            # them; SDI Mig has them since 8 Dec) - reuse it. Stop only if Access itself has a product with that code.
+            if len(s) > 20 or s in access_codes:
                 raise SystemExit(f"{p}: its S code {s} is too long or already a product - pick its code by hand")
-            new_s[p] = s
+            if s not in known:
+                new_s[p] = s
         row[pcol].value = s
         if rcol is not None and str(row[rcol].value or "").strip() == p:
             row[rcol].value = s
@@ -747,7 +750,8 @@ def main():
             cat_of = ((lambda c: tp.get(c) or prod_cats(run).get(c)) if isinstance(tp, dict)  # 8 Dec: new products: the build's category
                       else (lambda c: cats.get(c) or prod_cats(run).get(c)))
             known = set(prod_cats(run)) | (set(tp) if isinstance(tp, dict) else set())
-            n_o = orders_on_s_copies(dst, sheet, first, order_stem, s_all, lambda c: cat_of(c) == "PHANT", new_s, known)
+            n_o = orders_on_s_copies(dst, sheet, first, order_stem, s_all, lambda c: cat_of(c) == "PHANT", new_s, known,
+                                     set(prod_cats(run)))
             applied.append(f"- {dst.name}: {n_o:,} lines on PHANT parts put on their S codes; nothing held back for "
                            "want of master data (--load-all)")
         if stock_all:

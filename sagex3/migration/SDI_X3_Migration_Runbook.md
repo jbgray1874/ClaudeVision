@@ -10963,4 +10963,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     the load-first files (the set's 'Check before loading' list): 16 works orders fix-first, 661 in the load.
     `test_x3_refusals.py` ALL PASS.
   - **For the next build:** ref/x3 gets boms.csv and routes.csv as well as products / customers / suppliers.
+- **10 Dec, 14:52 – rebuild for Acuity's 11 Dec reload: S codes SDI Mig already holds are reused.**
+  - The run `runs/2026-12-07_r8` (7 Dec extract, ref/x3 from today's pull incl. boms.csv / routes.csv; Charlotte's
+    mapping and Selina's DNI list in ref/) stopped at step 2: "10545-01-007: its S code 10545-01-007S is too long or
+    already a product". The S codes the 7 Dec set made for PHANT parts on works orders are in SDI Mig since 8 Dec.
+  - **`run_transactions.py`:** an S code the target already holds is that PHANT's S copy from an earlier load and is
+    reused (not made again, no master data re-sent); the build still stops if Access itself has a product with that
+    code, or the code would be over 20 characters.
 
