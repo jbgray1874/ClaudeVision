@@ -574,39 +574,47 @@ def build(items, doc, state, reader="", today=None, history=None):
 
 # ---------------------------------------------------------------------------------------------------------- send
 def _env_smtp():
-    """SMTP_* from the environment, else from the first .env file that has SMTP_HOST (only those lines read)."""
+    """SMTP_* with a sign-in (host, user and password): from the environment, else from the first .env file that has all
+    three (DIGEST_ENV_FILE first). Only the SMTP_ lines are read; no value is printed. -> (values, where, notes)"""
     keys = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM")
-    found = {k: os.environ[k] for k in keys if os.environ.get(k)}
-    src = "environment" if found.get("SMTP_HOST") else ""
-    if not src:
-        for f in [x for x in ENV_FILES if x]:
-            p = Path(f)
-            if not p.exists():
-                continue
-            vals = {}
-            for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-                m = re.match(r"\s*(?:export\s+)?(SMTP_[A-Z]+)\s*=\s*(.*)\s*$", line)
-                if m and m.group(1) in keys:
-                    vals[m.group(1)] = m.group(2).strip().strip('"').strip("'")
-            if vals.get("SMTP_HOST"):
-                found, src = vals, str(p)
-                break
-    return found, src
+    complete = lambda v: v.get("SMTP_HOST") and v.get("SMTP_USER") and v.get("SMTP_PASSWORD")
+    env = {k: os.environ[k] for k in keys if os.environ.get(k)}
+    if complete(env):
+        return env, "environment", []
+    notes = []
+    for f in [x for x in ENV_FILES if x]:
+        p = Path(f)
+        if not p.exists():
+            continue
+        vals = {}
+        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"\s*(?:export\s+)?(SMTP_[A-Z]+)\s*=\s*(.*)\s*$", line)
+            if m and m.group(1) in keys:
+                vals[m.group(1)] = m.group(2).strip().strip('"').strip("'")
+        if complete(vals):
+            return vals, str(p), notes
+        if vals.get("SMTP_HOST"):
+            notes.append(f"{p} has SMTP_HOST but no " + " / ".join(k for k in ("SMTP_USER", "SMTP_PASSWORD") if not vals.get(k)))
+    return {}, "", notes
 
 
 def mail_conf():
+    """mail.json if present, else SDI Intelligence's SMTP settings with a sign-in. Always sent as SDI Intelligence
+    (SENDER), unless mail.json names another 'from' - Microsoft 365 needs the sign-in to be that mailbox (or allowed
+    to send as it)."""
     f = HOME / "mail.json"
     if f.exists():
         c = json.loads(f.read_text(encoding="utf-8"))
+        c.setdefault("from", SENDER)
         c["source"] = str(f)
         return c
-    e, src = _env_smtp()
-    if not e.get("SMTP_HOST"):
-        raise SystemExit("No mail settings: SDI Intelligence's SMTP_HOST / SMTP_USER / SMTP_PASSWORD weren't found in the "
-                         "environment or in " + ", ".join(x for x in ENV_FILES if x))
+    e, src, notes = _env_smtp()
+    if not e:
+        raise SystemExit("No SMTP settings with a sign-in (SMTP_HOST, SMTP_USER, SMTP_PASSWORD) in the environment or in "
+                         + ", ".join(x for x in ENV_FILES if x) + (". " + "; ".join(notes) if notes else "")
+                         + ". Set DIGEST_ENV_FILE to the .env SDI Intelligence's HR summary uses, or create mail.json.")
     return {"method": "smtp", "host": e["SMTP_HOST"], "port": int(e.get("SMTP_PORT") or 587), "starttls": True,
-            "user": e.get("SMTP_USER", ""), "password": e.get("SMTP_PASSWORD", ""),
-            "from": e.get("SMTP_FROM") or SENDER, "source": src}
+            "user": e.get("SMTP_USER", ""), "password": e.get("SMTP_PASSWORD", ""), "from": SENDER, "source": src}
 
 
 def send_one(conf, to, subject, body):
@@ -672,9 +680,10 @@ def main(argv=None):
         print(f"Recipients ({len(r)}): " + ", ".join(f"{x}{' [' + ','.join(sorted(t)) + ']' if t else ''}" for x, t in r))
         try:
             mc = mail_conf()
-            print(f"Mail: {mc.get('method', 'smtp')} from {mc.get('from') or mc.get('sender')} - settings from "
-                  f"{mc.get('source')} (host set: {bool(mc.get('host') or mc.get('tenant'))}, sign-in set: "
-                  f"{bool(mc.get('user') and (mc.get('password') or mc.get('password_env')))})")
+            pw = mc.get("password") or (os.environ.get(mc["password_env"], "") if mc.get("password_env") else "")
+            print(f"Mail: {mc.get('method', 'smtp')} as {mc.get('from') or mc.get('sender')}; signs in as "
+                  f"{mc.get('user') or mc.get('client_id') or '(nobody)'}; password set: {bool(pw)}; settings from "
+                  f"{mc.get('source')}")
         except SystemExit as e:
             print(f"Mail: NOT SET - {e}")
         print("Last sent: " + (state.get("at") or "never") + f"; days in the trend: {len(_read_json('history.json', []))}")

@@ -1,31 +1,39 @@
-"""What actually went into SDI Mig, checked line by line against the files we sent (4 Dec). Read-only.
+"""Our files against what actually went into SDI Mig, file by file and line by line. Read-only.
 
-    python check_sdi_mig_load.py <run out folder> <SDI Mig pull folder> [--xout <xlsx>]
+    python check_sdi_mig_load.py <the set sent: folder or .zip> <SDI Mig pull folder> [--xout <xlsx>]
 
-James (4 Dec): "we can check ourselves in Sage what went in?" Yes: the portal's read-only X3 link pulls SDI Mig's
-own data (x3_api.py pull ... --env mig, server window). This compares that pull with the load files in the run's out
-folder (the five sent to Acuity) and writes SDI_Mig_load_check_<date>.xlsx:
+James (10 Dec): "The reconciliation we need is this - our files against what is loaded into Sage." The set is the
+folder or zip sent to Acuity (sub-folders and the 0_ / 1_ ... prefixes are fine; a fix_first folder is left out, since
+it wasn't loaded). The pull is SDI Mig's own data through the portal's read-only X3 link:
 
-  Summary            per file: lines sent, lines in SDI Mig, matched, matched with a difference, sent but not in
-                     SDI Mig (rejected, or loaded under another code), in SDI Mig but not sent (left from an earlier
-                     run, or keyed by hand); values by currency, sent vs SDI Mig
-  Sales orders       every line that isn't an exact match (customer, product, quantity, price, line, order date)
-  Purchase orders    the same (supplier, product, quantity, price, line, order date)
-  Works orders       the same (product, quantity, end date)
-  Debtors            only if SDI Mig's sales invoices hold the open items (types MINV / MCRN / MREC ...); otherwise
-                     the Summary says the open items need their own data set (found with  x3_api.py schema)
-  Accounts           customers / suppliers in the files that SDI Mig doesn't hold (their lines can't load)
-  Stock              what SDI Mig holds (nothing was loaded this time; anything there is left from an earlier run)
+    x3_api.py pull customers suppliers ship_to_addresses products boms routes stock so_lines po_lines works_orders
+                   wo_products supplier_invoices [sales_invoices] --env mig            (server window)
 
-X3 numbers orders itself, so lines are matched on their content: the exact key first, then without the line number
-and dates, then on account and product only (reported as a difference). The pull's field names are the ones in
-x3_api.py (LEAN), none guessed; a column the pull hasn't got is left out of the key and the Summary says so.
-Codes only, no names, but balances and orders: the workbook stays with the run (private).
+The workbook (SDI_Mig_load_check_<date>.xlsx):
+
+  Summary            one row per file: rows sent, in SDI Mig exactly, in SDI Mig with a difference, sent but NOT in
+                     SDI Mig, in SDI Mig but not sent; then the notes
+  By file            the same per file, with values by currency, sent vs SDI Mig
+  Customers / Delivery addresses / Suppliers   each account in the load-first files: there? currency, accounting
+                     code, VAT number as loaded
+  Products / BOMs / Routes   each product, BOM line and route operation in the files
+  Stock              every stock line (product, location, status, quantity); Stock by product = totals that differ
+  Sales orders / Purchase orders / Works orders   every line that isn't an exact match
+  Debtors / Creditors  every open item that isn't an exact match (debtors once the node holding them is known)
+  Accounts           customers / suppliers the order and ledger files use that SDI Mig doesn't hold
+  Products missing   products the files use that SDI Mig doesn't hold
+
+X3 numbers orders itself, so lines are matched on their content: the exact key first, then looser keys, each reported
+as a difference. The pull's field names are the ones in x3_api.py (LEAN), none guessed; a column the pull hasn't got is
+left out and the notes say so. Codes only, no names, but balances and orders: the workbook stays private.
 """
 import argparse
 import csv
 import json
+import re
 import sys
+import tempfile
+import zipfile
 from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
@@ -35,9 +43,28 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, str(Path(__file__).parent))
-from expected_totals import HEAD, MONEY, SIGN, TOTAL, data_rows, find, num  # noqa: E402
+from expected_totals import HEAD, MONEY, SIGN, TOTAL, data_rows, num  # noqa: E402
+from acccod import X3_NAME  # noqa: E402
 
 LEVELS = ("exact", "line number / date differ", "quantity / price differ")
+MASTER = ("exact", "a detail differs (see the columns)", "matched on the code only")
+
+
+def find(out, stem, ext="xlsx"):
+    """The file for an import template anywhere under the set: 7_YA004SOHPJ_guide... or YA004SOHPJ_... - the stem
+    followed by _ (so YA004BPC doesn't take YA004BPCDL). Files in a fix_first folder weren't loaded, so not those."""
+    pat = re.compile(rf"(^|_){re.escape(stem)}_", re.I)
+    hits = sorted(p for p in out.rglob(f"*.{ext}") if pat.search(p.name) and "fix" not in str(p.parent).lower())
+    return hits[0] if hits else None
+
+
+def text_rows(path):
+    """A semicolon import file as Acuity loads it -> rows of strings"""
+    return [line.split(";") for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines() if line.strip()]
+
+
+def flat(x):
+    return re.sub(r"[^0-9A-Z]", "", str(x or "").upper())
 
 
 def load(pull, name):
@@ -99,12 +126,18 @@ def main():
     ap.add_argument("--xout", help="the workbook to write (default <out>/SDI_Mig_load_check_<today>.xlsx)")
     a = ap.parse_args()
     out, pull = Path(a.out), Path(a.pull)
-    xout = Path(a.xout) if a.xout else out / f"SDI_Mig_load_check_{date.today():%Y-%m-%d}.xlsx"
+    xout = Path(a.xout) if a.xout else (out.parent if out.is_file() else out) / f"SDI_Mig_load_check_{date.today():%Y-%m-%d}.xlsx"
+    if out.is_file() and out.suffix.lower() == ".zip":
+        tmp = Path(tempfile.mkdtemp(prefix="sent_"))
+        with zipfile.ZipFile(out) as z:
+            z.extractall(tmp)
+        out = tmp
     bold = Font(bold=True)
 
     wb = Workbook()
     sm = wb.active
-    sm.title = "Summary"
+    sm.title = "By file"
+    overview = []
 
     def head(ws, cols, widths):
         ws.append(cols)
@@ -132,22 +165,30 @@ def main():
     customers = {code(r.get("_id")): r for r in (load(pull, "customers") or [])}
     suppliers = {code(r.get("_id")): r for r in (load(pull, "suppliers") or [])}
 
-    def area(title, sheet, sent, held, keys, cols, row_of, value_label="Value by currency (qty x price)"):
-        """One file: match, the summary block, and a sheet of every line that isn't an exact match."""
+    def area(title, sheet, sent, held, keys, cols, row_of, value_label="Value by currency (qty x price)", levels=LEVELS,
+             only_sent=False):
+        """One file: match, the summary block, and a sheet of every line that isn't an exact match. only_sent: SDI Mig
+        also holds what earlier runs loaded (accounts, products), so what it holds beyond the file isn't listed."""
         pairs, s_only, h_only = match(sent, held, keys)
+        if only_sent:
+            h_only = []
         lv = Counter(level for _, _, level in pairs)
+        overview.append([title, len(sent), lv[0], len(pairs) - lv[0], len(s_only),
+                         "n/a - holds earlier loads too" if only_sent else len(h_only)])
         head(sm, [title, "Lines", "", ""], [62, 12, 18, 18])
-        for label, n in (("Sent in the file", len(sent)), ("In SDI Mig", len(held)),
-                         ("Matched exactly", lv[0]), (f"Matched, {LEVELS[1]}", lv[1]),
-                         (f"Matched, {LEVELS[2]}", lv[2]),
-                         ("Sent but NOT in SDI Mig (rejected, or loaded under another code)", len(s_only)),
-                         ("In SDI Mig but NOT sent (left from an earlier run, or keyed by hand)", len(h_only))):
+        rows = [("Sent in the file", len(sent)), ("In SDI Mig" + (" (all, from every load)" if only_sent else ""), len(held)),
+                ("Matched exactly", lv[0])]
+        rows += [(f"Matched, {levels[k]}", lv[k]) for k in range(1, len(levels))]
+        rows += [("Sent but NOT in SDI Mig (rejected, or loaded under another code)", len(s_only))]
+        if not only_sent:
+            rows += [("In SDI Mig but NOT sent (left from an earlier run, or keyed by hand)", len(h_only))]
+        for label, n in rows:
             sm.append([label, n])
         val = defaultdict(lambda: [0.0, 0.0])
         for r in sent:
-            val[r["ccy"] or "?"][0] += r["value"]
+            val[r.get("ccy") or "?"][0] += r["value"]
         for r in held:
-            val[r["ccy"] or "(currency not in the pull)"][1] += r["value"]
+            val[r.get("ccy") or "(currency not in the pull)"][1] += r["value"]
         if any(v[0] or v[1] for v in val.values()):
             sm.append([value_label, "", "Sent", "In SDI Mig"])
             for ccy in sorted(val):
@@ -160,7 +201,7 @@ def main():
         head(ws, ["Result"] + [c for c, _ in cols], [34] + [w for _, w in cols])
         for i, j, level in sorted(pairs, key=lambda p: (-p[2], p[0])):
             if level:
-                ws.append([f"Matched, {LEVELS[level]}"] + row_of(sent[i], held[j]))
+                ws.append([f"Matched, {levels[level]}"] + row_of(sent[i], held[j]))
         for i in s_only:
             ws.append(["Sent, not in SDI Mig"] + row_of(sent[i], None))
         for j in h_only:
@@ -172,6 +213,125 @@ def main():
 
     def g(r, k):
         return r[k] if r else ""
+
+    # ---- master data: the load-first files (accounts and products the earlier runs held back). SDI Mig also holds
+    #      every account and product earlier runs loaded, so only "is each one in the file there, as sent" is checked.
+    products = {code(r.get("code")): r for r in (load(pull, "products") or [])}
+
+    def acc_code(h):
+        d = (h or {}).get("accountingCode.localizedDescription") or ""
+        return X3_NAME.get(d, d)
+
+    bpc = find(out, "YA004BPC")
+    if bpc and customers:
+        sent = list({code(r[1]): dict(acc=code(r[1]), ccy=code(r[9]), accc=code(r[16]), vat=flat(r[12]), value=0.0)
+                     for r in reversed(data_rows(bpc, "Data with Headings", 3)) if code(r[1])}.values())  # a row per
+        # address in the file: one per customer here (the first row's values)
+        held = [dict(acc=k, ccy=code(h.get("currency.code")), accc=acc_code(h), vat=flat(h.get("europeanUnionVatNumber")),
+                     value=0.0) for k, h in customers.items()]
+        area("Customers (YA004BPC, load first) - one per customer; the file has a row per address", "Customers", sent, held,
+             [lambda r: (r["acc"], r["ccy"], r["accc"], r["vat"]), lambda r: (r["acc"], r["ccy"]), lambda r: (r["acc"],)],
+             [("Customer", 11), ("Currency sent", 9), ("Currency in SDI Mig", 9), ("Accounting code sent", 10),
+              ("Accounting code in SDI Mig", 14), ("VAT no. sent", 18), ("VAT no. in SDI Mig", 18)],
+             lambda s_, h: [g(s_ or h, "acc"), g(s_, "ccy"), g(h, "ccy"), g(s_, "accc"), g(h, "accc"), g(s_, "vat"),
+                            g(h, "vat")], levels=MASTER, only_sent=True)
+    else:
+        notes.append("Customers: " + ("no YA004BPC in the set" if not bpc else "customers not pulled"))
+
+    bpcdl = find(out, "YA004BPCDL")
+    ship = load(pull, "ship_to_addresses")
+    if bpcdl and ship is not None:
+        sent = [dict(acc=code(r[0]), adr=code(r[1]), value=0.0) for r in data_rows(bpcdl, "Data with Headings", 3) if code(r[0])]
+        held = [dict(acc=code(first(r, "customer._id", "customer.code")), adr=code(first(r, "shipToAddress.code", "code")),
+                     value=0.0) for r in ship]
+        area("Delivery addresses (YA004BPCDL, load first)", "Delivery addresses", sent, held,
+             [lambda r: (r["acc"], r["adr"]), lambda r: (r["acc"],)],
+             [("Customer", 11), ("Address sent", 10), ("Address in SDI Mig", 10)],
+             lambda s_, h: [g(s_ or h, "acc"), g(s_, "adr"), g(h, "adr")],
+             levels=("exact", "customer there, another address code"), only_sent=True)
+    else:
+        notes.append("Delivery addresses: " + ("no YA004BPCDL in the set" if not bpcdl else "ship_to_addresses not pulled"))
+
+    bps = find(out, "YA004BPS")
+    if bps and suppliers:
+        sent = list({code(r[1]): dict(acc=code(r[1]), cry=code(r[3]), ccy=code(r[4]), vat=flat(r[6]), value=0.0)
+                     for r in reversed(data_rows(bps, "Data with Headings", 3)) if code(r[1])}.values())
+        held = [dict(acc=k, cry=code(h.get("country.code")), ccy=code(h.get("currency.code")),
+                     vat=flat(h.get("europeanUnionVatNumber")), accc=acc_code(h), value=0.0) for k, h in suppliers.items()]
+        area("Suppliers (YA004BPS, load first) - one per supplier", "Suppliers", sent, held,
+             [lambda r: (r["acc"], r["cry"], r["ccy"], r["vat"]), lambda r: (r["acc"], r["ccy"]), lambda r: (r["acc"],)],
+             [("Supplier", 11), ("Country sent", 8), ("Country in SDI Mig", 8), ("Currency sent", 9),
+              ("Currency in SDI Mig", 9), ("VAT no. sent", 18), ("VAT no. in SDI Mig", 18),
+              ("Accounting code in SDI Mig", 16)],
+             lambda s_, h: [g(s_ or h, "acc"), g(s_, "cry"), g(h, "cry"), g(s_, "ccy"), g(h, "ccy"), g(s_, "vat"),
+                            g(h, "vat"), g(h, "accc")], levels=MASTER, only_sent=True)
+    else:
+        notes.append("Suppliers: " + ("no YA004BPS in the set" if not bps else "suppliers not pulled"))
+
+    itm = find(out, "ZSDIITM")
+    if itm and products:
+        sent = [dict(prod=code(r[1]), cat=code(r[0]), unit=code(r[5]), des=str(r[2] or "").strip().upper(), value=0.0)
+                for r in data_rows(itm, "Data with Headings", 4) if code(r[1])]
+        held = [dict(prod=k, cat=code(h.get("productCategory.code")), unit=code(h.get("stockUnit.code")),
+                     des=str(h.get("localizedDescription1") or "").strip().upper(), value=0.0) for k, h in products.items()]
+        area("Products (ZSDIITM, load first)", "Products", sent, held,
+             [lambda r: (r["prod"], r["cat"], r["unit"], r["des"]), lambda r: (r["prod"], r["cat"], r["unit"]),
+              lambda r: (r["prod"],)],
+             [("Product", 20), ("Category sent", 9), ("Category in SDI Mig", 9), ("Stock unit sent", 8),
+              ("Stock unit in SDI Mig", 8), ("Description 1 sent", 32), ("Description 1 in SDI Mig", 32)],
+             lambda s_, h: [g(s_ or h, "prod"), g(s_, "cat"), g(h, "cat"), g(s_, "unit"), g(h, "unit"), g(s_, "des"),
+                            g(h, "des")], levels=("exact", "description 1 differs", "category / stock unit differ"),
+             only_sent=True)
+    else:
+        notes.append("Products: " + ("no ZSDIITM in the set" if not itm else "products not pulled"))
+
+    yitc = find(out, "YITC", "txt")
+    if yitc and products:
+        rows = [r for r in text_rows(yitc) if len(r) > 2]
+        there = sum(1 for r in rows if code(r[2]) in products)
+        overview.append(["Standard costs (YITC, load first) - product there; the cost itself isn't in a data set yet",
+                         len(rows), there, 0, len(rows) - there, "n/a"])
+        notes.append("Standard costs (YITC): checked that each product is in SDI Mig. The cost value isn't in any "
+                     "data set the pull has, so it isn't compared.")
+
+    bom = find(out, "YA00408BOM") or find(out, "YA004BOM")
+    boms = load(pull, "boms")
+    if bom and boms is not None:
+        sent = [dict(parent=code(r[0]), seq=str(r[7] or "").strip(), comp=code(r[8]), qty=q(r[10]), value=0.0)
+                for r in data_rows(bom, "Data with Headings", 3) if code(r[0])]
+        parents = {r["parent"] for r in sent}
+        held = [dict(parent=code(r.get("parentProduct.code")), seq=str(r.get("sequence") or "").strip(),
+                     comp=code(r.get("componentProduct.code")), qty=q(first(r, "linkQuantity", "linkQuantityInBomUnit")),
+                     value=0.0) for r in boms if code(r.get("parentProduct.code")) in parents]
+        area("BOM lines (YA00408BOM, load first) - on the products in the file", "BOMs", sent, held,
+             [lambda r: (r["parent"], r["seq"], r["comp"], r["qty"]), lambda r: (r["parent"], r["comp"], r["qty"]),
+              lambda r: (r["parent"], r["comp"])],
+             [("Parent", 20), ("Sequence sent", 9), ("Sequence in SDI Mig", 9), ("Component", 20), ("Qty sent", 10),
+              ("Qty in SDI Mig", 10)],
+             lambda s_, h: [g(s_ or h, "parent"), g(s_, "seq"), g(h, "seq"), g(s_ or h, "comp"), g(s_, "qty"),
+                            g(h, "qty")], levels=("exact", "sequence differs", "quantity differs"))
+    else:
+        notes.append("BOMs: " + ("no YA00408BOM in the set" if not bom else "boms not pulled"))
+
+    rou = find(out, "ZSDIROU2", "txt")
+    routes = load(pull, "routes")
+    if rou and routes is not None:
+        sent = [dict(prod=code(r[0]), op=str(r[6]).strip(), wc=code(r[7]), setup=q(r[9]), run=q(r[10]), value=0.0)
+                for r in text_rows(rou) if len(r) > 10 and code(r[0])]
+        prods = {r["prod"] for r in sent}
+        held = [dict(prod=code(r.get("product.code")), op=str(r.get("operationNumber") or "").strip(),
+                     wc=code(r.get("mainWorkCenter.code")), setup=q(r.get("setupTime")), run=q(r.get("runTime")), value=0.0)
+                for r in routes if code(r.get("product.code")) in prods]
+        area("Route operations (ZSDIROU2, load first) - on the products in the file", "Routes", sent, held,
+             [lambda r: (r["prod"], r["op"], r["wc"], r["setup"], r["run"]), lambda r: (r["prod"], r["op"], r["wc"]),
+              lambda r: (r["prod"], r["wc"])],
+             [("Product", 20), ("Operation sent", 9), ("Operation in SDI Mig", 9), ("Work centre", 11),
+              ("Setup sent", 9), ("Setup in SDI Mig", 9), ("Run sent", 9), ("Run in SDI Mig", 9)],
+             lambda s_, h: [g(s_ or h, "prod"), g(s_, "op"), g(h, "op"), g(s_ or h, "wc"), g(s_, "setup"), g(h, "setup"),
+                            g(s_, "run"), g(h, "run")],
+             levels=("exact", "setup / run time differ", "operation number differs"))
+    else:
+        notes.append("Routes: " + ("no ZSDIROU2 in the set" if not rou else "routes not pulled"))
 
     # ---- sales order lines
     so_file = find(out, "YA004SOHPJ")
@@ -305,6 +465,42 @@ def main():
                      "find the X3 node with  x3_api.py schema  (read-only, no data), then it is added here. "
                      "Field names are never guessed.")
 
+    # ---- creditors: SDI Mig's supplier invoices hold the migrated open items (MINV / MCRN / MPAY ...)
+    bisy = find(out, "YA004BISY")
+    sinv = load(pull, "supplier_invoices")
+    if bisy and sinv is not None:
+        sent = []
+        for r in data_rows(bisy, "Data with Headings", 2):
+            t = code(r[0])
+            if not t:
+                continue
+            sent.append(dict(type=t, doc=str(r[1] or ""), acc=code(r[2]), ccy=code(r[6]) or "GBP", gbp=round(num(r[7]), 2),
+                             amt=round(abs(num(r[8])), 2), date=day(r[9]), src=code(r[13]),
+                             value=SIGN["creditors"].get(t, 1) * abs(num(r[8])), id=""))
+        held = []
+        for r in sinv:
+            t = code(r.get("invoiceType.code"))
+            if t not in SIGN["creditors"]:
+                continue
+            amt = abs(num(r.get("totalAmountIncludingTax")))
+            held.append(dict(type=t, doc="", acc=code(r.get("billBySupplier._id")), ccy=code(r.get("currency.code")),
+                             gbp="", amt=round(amt, 2), date=day(r.get("sourceDocumentDate")),
+                             src=code(r.get("supplierSourceDocument")), value=SIGN["creditors"][t] * amt,
+                             id=str(r.get("id") or ""), status=str(r.get("status") or "")))
+        area("Creditors: open items (YA004BISY) - from SDI Mig's supplier invoices", "Creditors", sent, held,
+             [lambda r: (r["type"], r["acc"], r["amt"], r["src"]), lambda r: (r["type"], r["acc"], r["amt"]),
+              lambda r: (r["acc"], r["amt"]), lambda r: (r["acc"], r["src"])],
+             [("Supplier", 11), ("Type sent", 8), ("Type in SDI Mig", 8), ("Access document", 12), ("SDI Mig document", 18),
+              ("Supplier's invoice no. sent", 16), ("Supplier's invoice no. in SDI Mig", 16), ("Date sent", 11),
+              ("Date in SDI Mig", 11), ("Currency", 8), ("Amount sent", 13), ("Amount in SDI Mig", 13), ("GBP sent", 13)],
+             lambda s_, h: [g(s_ or h, "acc"), g(s_, "type"), g(h, "type"), g(s_, "doc"), g(h, "id"), g(s_, "src"),
+                            g(h, "src"), g(s_, "date"), g(h, "date"), g(s_ or h, "ccy"), g(s_, "amt"), g(h, "amt"),
+                            g(s_, "gbp")],
+             "Net amount by currency, in that currency (credits and payments negative)",
+             levels=("exact", "supplier's invoice no. differs", "type differs", "amount differs"))
+    else:
+        notes.append("Creditors: " + ("no YA004BISY in the set" if not bisy else "supplier_invoices not pulled"))
+
     # ---- accounts in the files that SDI Mig doesn't hold
     ws = wb.create_sheet("Accounts")
     head(ws, ["Account", "Kind", "In which file", "Lines / items", "GBP (ledgers) / value (orders)"], [12, 10, 16, 12, 18])
@@ -335,30 +531,115 @@ def main():
     total_row(sm, 4)
     sm.append([])
 
-    # ---- stock (none loaded this time)
+    # ---- opening stock (YA004SMR): every line, then the totals per product
+    smr = find(out, "YA004SMR")
     stock = load(pull, "stock")
-    if stock is not None:
-        ws = wb.create_sheet("Stock")
-        head(ws, ["Site", "Lots / rows", "Quantity (stock unit)"], [10, 12, 18])
-        by = defaultdict(lambda: [0, 0.0])
-        for r in stock:
-            s = code(r.get("stockSite.code")) or "?"
-            by[s][0] += 1
-            by[s][1] += num(r.get("quantityInStockUnit"))
-        for s in sorted(by):
-            ws.append([s, by[s][0], round(by[s][1], 2)])
-        head(sm, ["Opening stock (YA004SMR, not loaded this time)", "Rows", "", ""], [62, 12, 18, 18])
-        sm.append(["Stock rows SDI Mig holds (should be none until the stock file loads)", len(stock)])
+    if smr and stock is not None:
+        sent = [dict(site=code(r[2]), prod=code(r[7]), qty=q(r[11]), price=num(r[12]), loc=code(r[17]), sta=code(r[18]),
+                     lot=str(r[16] or ""), value=0.0) for r in data_rows(smr, "Data with Headings", 3) if code(r[7])]
+        held = [dict(site=code(r.get("stockSite.code")), prod=code(first(r, "product.code", "product._id")),
+                     qty=q(r.get("quantityInStockUnit")), price=0.0, loc=code(r.get("location.code")),
+                     sta=code(r.get("status.code")), lot=str(r.get("lot") or ""), value=0.0) for r in stock]
+        if stock and "product.code" not in stock[0]:
+            notes.append("Stock: the pull read the product as product._id (product.code wasn't accepted). If _id isn't "
+                         "the part code, every stock line shows as not matched.")
+        area("Opening stock (YA004SMR) - lines", "Stock", sent, held,
+             [lambda r: (r["prod"], r["loc"], r["sta"], r["qty"]), lambda r: (r["prod"], r["qty"]),
+              lambda r: (r["prod"],)],
+             [("Product", 20), ("Site", 6), ("Location sent", 9), ("Location in SDI Mig", 9), ("Status sent", 7),
+              ("Status in SDI Mig", 7), ("Lot in SDI Mig", 16), ("Qty sent", 10), ("Qty in SDI Mig", 10)],
+             lambda s_, h: [g(s_ or h, "prod"), g(s_ or h, "site"), g(s_, "loc"), g(h, "loc"), g(s_, "sta"), g(h, "sta"),
+                            g(h, "lot"), g(s_, "qty"), g(h, "qty")],
+             levels=("exact", "location / status differ", "quantity differs"))
+        tot = defaultdict(lambda: [0.0, 0.0, 0.0])
+        for r in sent:
+            tot[r["prod"]][0] += r["qty"]
+            tot[r["prod"]][2] += r["qty"] * r["price"]
+        for r in held:
+            tot[r["prod"]][1] += r["qty"]
+        ws = wb.create_sheet("Stock by product")
+        head(ws, ["Product", "Qty sent", "Qty in SDI Mig", "Difference", "Value sent (qty x unit price)"], [20, 12, 12, 12, 16])
+        differ = 0
+        for prod in sorted(tot):
+            a_, b_, v_ = tot[prod]
+            if round(a_ - b_, 4):
+                differ += 1
+                ws.append([prod, round(a_, 4), round(b_, 4), round(b_ - a_, 4), round(v_, 2)])
+                ws.cell(row=ws.max_row, column=5).number_format = MONEY
+        ws.freeze_panes = "A2"
+        head(sm, ["Opening stock: totals", "", "Sent", "In SDI Mig"], [62, 12, 18, 18])
+        sm.append(["Products", "", len({r["prod"] for r in sent}), len({r["prod"] for r in held})])
+        sm.append(["Quantity (stock unit)", "", round(sum(r["qty"] for r in sent), 2), round(sum(r["qty"] for r in held), 2)])
+        sm.append(["Value sent (qty x unit price, GBP) - SDI Mig's value isn't in the pull", "",
+                   round(sum(r["qty"] * r["price"] for r in sent), 2), ""])
+        sm.cell(row=sm.max_row, column=3).number_format = MONEY
+        sm.append(["Products whose total quantity differs (see Stock by product)", differ])
         total_row(sm, 4)
         sm.append([])
-        console.append(f"Stock: {len(stock)} rows in SDI Mig")
+    else:
+        notes.append("Stock: " + ("no YA004SMR in the set" if not smr else "stock not pulled"))
 
-    if notes:
-        head(sm, ["Notes", "", "", ""], [62, 12, 18, 18])
-        for n in notes:
-            sm.append([n])
-            sm.cell(row=sm.max_row, column=1).alignment = Alignment(wrap_text=True, vertical="top")
+    # ---- products the files use that SDI Mig doesn't hold (their lines can't load)
+    if products:
+        uses = defaultdict(Counter)
+        for stem, sheet_, first_row, cols in (("YA004SOHPJ", "Data with Headings", 3, (16,)),
+                                              ("YA004POH", "Data with Headings", 3, (7,)),
+                                              ("YA004MFG", "Data With Headings", 3, (2,)),
+                                              ("YA004SMR", "Data with Headings", 3, (7,)),
+                                              ("YA00408BOM", "Data with Headings", 3, (0, 8))):
+            f = find(out, stem)
+            if not f:
+                continue
+            for r in data_rows(f, sheet_, first_row):
+                for c in cols:
+                    pc = code(r[c]) if c < len(r) else ""
+                    if pc and pc not in products:
+                        uses[pc][stem] += 1
+        f = find(out, "ZSDIROU2", "txt")
+        for r in (text_rows(f) if f else []):
+            if code(r[0]) and code(r[0]) not in products:
+                uses[code(r[0])]["ZSDIROU2"] += 1
+        ws = wb.create_sheet("Products missing")
+        head(ws, ["Product", "Used in (file: lines)"], [22, 70])
+        for pc in sorted(uses):
+            ws.append([pc, ", ".join(f"{k}: {n}" for k, n in sorted(uses[pc].items()))])
+        head(sm, ["Products the files use that SDI Mig doesn't hold", "", "", ""], [62, 12, 18, 18])
+        sm.append(["Products (see Products missing)", len(uses)])
+        total_row(sm, 4)
+        sm.append([])
+        console.append(f"Products the files use that SDI Mig doesn't hold: {len(uses)}")
+    else:
+        notes.append("Products the files use: products not pulled, so not checked.")
+
     sm.column_dimensions["A"].width = 90
+    su = wb.create_sheet("Summary", 0)
+    su.append(["Our files against what is in SDI Mig"])
+    su["A1"].font = Font(bold=True, size=14)
+    su.append([f"The set: {Path(a.out).name}. SDI Mig read through the X3 API (read-only){at}. Lines are matched on "
+               "content, because X3 gives orders its own numbers. Each file's sheet lists every line that isn't an "
+               "exact match."])
+    su.append([])
+    head(su, ["File", "Rows sent", "In SDI Mig exactly", "In SDI Mig, a difference", "Sent, NOT in SDI Mig",
+              "In SDI Mig, not sent"], [70, 11, 13, 13, 13, 16])
+    for r in overview:
+        su.append(r)
+        if r[4]:
+            su.cell(row=su.max_row, column=5).font = Font(bold=True, color="C00000")
+    su.append(["Total", sum(r[1] for r in overview), sum(r[2] for r in overview), sum(r[3] for r in overview),
+               sum(r[4] for r in overview), ""])
+    total_row(su, 6)
+    su.append([])
+    missing_all = sum(r[4] for r in overview)
+    su.append(["Every row sent is in SDI Mig." if not missing_all else
+               f"{missing_all:,} rows sent are not in SDI Mig: each is listed on its file's sheet."])
+    su.cell(row=su.max_row, column=1).font = bold
+    if notes:
+        su.append([])
+        head(su, ["Notes", "", "", "", "", ""], [70, 11, 13, 13, 13, 16])
+        for n in notes:
+            su.append([n])
+            su.cell(row=su.max_row, column=1).alignment = Alignment(wrap_text=True, vertical="top")
+    su.freeze_panes = "A5"
     wb.save(xout)
     print("\n".join(console + notes))
     print(xout)

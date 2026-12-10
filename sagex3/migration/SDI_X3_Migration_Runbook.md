@@ -10704,3 +10704,31 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     readiness (P1 done), open items day by day (history.json, from the second send), every workstream stacked by status,
     where the open work is by area, age of open items, who raised them. All charts are table cells - Outlook shows them,
     no images or scripts.
+- **12:46 – Our files against what is loaded into Sage X3 (James: "The reconciliation we need is this - our files
+  against what is loaded into Sage"), and why the daily email didn't send.**
+  - **The load check now covers every file Acuity loaded** (`scripts/check_sdi_mig_load.py`, SCRUM-393). It reads the
+    set exactly as sent (folder or zip, sub-folders and 0_ / 1_ prefixes; a fix_first folder is left out because it
+    wasn't loaded) and SDI Mig's own data through the read-only X3 link, and matches line by line on content (X3
+    numbers its own orders): customers, delivery addresses, suppliers, products, standard costs (product there; the
+    cost isn't in a data set), BOM lines, route operations, opening stock (each line, then totals per product), sales,
+    purchase and works orders, creditors (supplier invoices), debtors (once the node holding them is found - SDI Mig's
+    sales invoices hold none), accounts and products the files use that SDI Mig doesn't hold. Summary = one row per
+    file: sent, in SDI Mig exactly, with a difference, sent but NOT in SDI Mig, in SDI Mig but not sent.
+  - **Tested** on a made-up pull built from the 8 Dec set with planted differences: it found each one (CRC100 and its
+    address and order line, 1 product, 1 BOM quantity, 1 route operation, 1 stock line missing and 1 quantity, 1 sales
+    price, 13 works orders, 1 creditor amount) and nothing else. Fixed on the way: the customer file has a row per
+    address, so it compares one row per customer.
+  - **Server:** `x3_api.py find-fields customerinvoice openitem` (to find where Sage X3 holds the customer open items,
+    never guessed), then `x3_api.py pull customers suppliers ship_to_addresses products boms routes stock so_lines
+    po_lines works_orders wo_products supplier_invoices --env mig` with `X3_EXPORT_DIR` set to the portal's folder,
+    zipped and sent here. Then the workbook goes to James (private: balances and orders).
+  - **Daily email (SCRUM-397):** the test send failed with Microsoft 365's "Client not authenticated" (530 5.7.57): the
+    portal's `.env` has an SMTP host but no sign-in, and named James as the sender. `tracker_digest.py` now only takes
+    SMTP settings that include a sign-in (host, user, password), looks in `DIGEST_ENV_FILE` first, always sends as
+    SDI Intelligence, and `check` says who it signs in as. Next: point `DIGEST_ENV_FILE` at the `.env` SDI
+    Intelligence's HR summary sends with. The scheduled task needs `schtasks --%` in PowerShell (the quotes broke it).
+  - **Claire:** she has one email (sent with her zip): dates, finance data loaded, reconciliation, accounting codes,
+    supplier numbers (PLS500, GRO500's SIRET, BAL500, the three out under the two-year rule), CRC100, the codes and
+    part-invoiced question, what's left to decide. Still to send her: the DNI accrual point (SCRUM-398) and the Sage X3
+    side of the reconciliation once the pull is in - one short follow-up, nothing repeated.
+
