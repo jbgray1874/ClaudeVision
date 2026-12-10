@@ -10990,4 +10990,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
       and in Export CSV;
     - the in-page user guide says so.
   - **To go live:** pull + robocopy; on the server `add_live_orders_to_portal.py --apply`, restart, then Regenerate.
+- **10 Dec, 15:04 – Adam's Live Orders changes deployed (SCRUM-403).** `add_live_orders_to_portal.py --apply` on the server:
+  copied `live_orders_dashboard.html` (update) and patched the portal page (the hide-the-menu button); backups
+  `*.bak-20261210-150342`; `Restart-Service SDIIntelligence -Force`. Next: Regenerate Live Orders (Supplier column).
 
