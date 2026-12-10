@@ -10861,4 +10861,16 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   Charlotte with the finance view, Dave, Simon, James Ryan), token OK as the SDI Intelligence mailbox, last sent 13:33
   (today's state saved, so the 5pm email shows what moved since then). Tasks, both as SYSTEM: "SDI Tracker daily
   email" 09:00 Mon-Fri (next 11 Dec 09:00) and "SDI Tracker afternoon email" 17:00 Mon-Fri (next 10 Dec 17:00).
+- **13:40 – Sent today (James):** 12:44 Ethan - the Run 7 fixed set and replies (built for loading on 11 Dec); 12:57 the
+  same to Marc and Jim with the reconciliation and the Tracker, and FYI to Claire (cc Charlotte); 13:17 Claire - the
+  part-paid / part-delivered / part-invoiced answer with today's figures and the finance document (the earlier
+  wording - the paid part of a part-paid invoice doesn't move, which it says); Selina and Marc - her DNI list matched
+  to Access, with the fallback list in SDI Sage X3 Search if Sage X3 can't take the lines. The 13:17 email is
+  addressed to Claire only: Charlotte gets it as a forward with two lines added (the paid part doesn't move; the DNI
+  fallback).
+  - **Still to run (James):** the SDI Mig pull for the load check and the Sage X3 step of the finance reconciliation
+    (now, on the 8 Dec load; again after Acuity's reload on 11 Dec - the ledger files don't change apart from the load
+    date); `sql/add_accounts_2026-12-10.sql` in SSMS (the five accounts Claire asked for, before the next extract);
+    the legacy-number register after the 11 Dec reload (Sage numbers change with the reload); Claire's two 2 Dec
+    reports into the reconciliation; the part-invoiced check again for the part-paid count.
 
