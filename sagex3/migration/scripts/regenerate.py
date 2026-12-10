@@ -23,6 +23,8 @@ Steps - each one stops the whole run if it fails; nothing is skipped (rule 1e) a
     2. run_transactions.py --load-all    the six transaction files + the accounts to load first
     3. top_up.py --consolidated          the hand-over set <run>_consolidated (master data first, stock, orders, the
                                          Everything-accounted-for workbook); it runs the rules check too
+    3d. dni_exceptions.py                only if ref/ holds Selina's *DNI*.xlsx: her despatched-not-invoiced lines
+                                         matched to Access (the extract's SODNI grid) -> 5_dni_exceptions/ (SCRUM-398)
     4. rules_gate.py --zip               the rules check again, and the zip - made only on a PASS
 Writes <run>/REGENERATE.md (what ran, on what, the result) and <runs>/<target>_complete_set_<cut-off>.zip.
 """
@@ -173,6 +175,9 @@ def main(argv=None):
              [py, HERE / "fix_first.py", set_dir], log)
         step("3c", "The set explains itself: 0_READ_ME.md (explain_set.py - James, 10 Dec)",
              [py, HERE / "explain_set.py", set_dir] + (["--previous", a.previous_set] if a.previous_set else []), log)
+        if any((run / "ref").glob("*DNI*.xlsx")):
+            step("3d", "Despatched-not-invoiced exceptions: Selina's list matched to Access (dni_exceptions.py - 10 Dec)",
+                 [py, HERE / "dni_exceptions.py", run, set_dir], log)
         import top_up
         stamp = top_up.cut_off(run)[1]
         zip_path = run.parent / f"{a.target.replace(' ', '_')}_complete_set_{stamp}.zip"

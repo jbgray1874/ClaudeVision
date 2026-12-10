@@ -1,4 +1,4 @@
--- access_part_invoiced_check.sql  -  READ ONLY, changes nothing. Takes seconds.
+-- access_part_invoiced_check.sql  -  READ ONLY, changes nothing. Takes seconds. (10 Dec: + part-paid items)
 --
 -- The CFO's question (4 Dec): "how will it migrate over part invoiced stuff?" The migration loads open order lines
 -- as ordered LESS DELIVERED (sales) and ordered LESS RECEIVED AND REJECTED (purchases) - vw_SOH_V2 / vw_POH_V2 - and
@@ -107,6 +107,42 @@ SELECT 'PO_AHEAD' AS grid, order_no, line_no, access_account, sage_code, part, o
        rejected, invoiced, invoiced - received AS qty_invoiced_ahead, ordered - received - rejected AS qty_migrating_open,
        unit_price, CAST((invoiced - received) * unit_price AS decimal(18, 2)) AS value_invoiced_ahead
 FROM #po WHERE invoiced > received AND ordered - received - rejected > 0 ORDER BY order_date DESC, order_no, line_no;
+
+-- 10 Dec (Charlotte: part-paid invoices). An open item whose unpaid balance is smaller than the item itself: paid in
+-- part (or a credit note used in part). Only the unpaid balance migrates, with the original invoice number, so the
+-- next payment matches it in Sage X3. LEDGER_COLUMNS lists the ledgers' amount columns; PART_PAID runs only where the
+-- item's own amount column is there, and says so otherwise - nothing is assumed.
+SELECT 'LEDGER_COLUMNS' AS grid, TABLE_NAME AS table_name, COLUMN_NAME AS column_name, DATA_TYPE AS data_type
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME IN ('SL_TRANSACTIONS', 'PL_TRANSACTIONS')
+  AND DATA_TYPE IN ('money', 'smallmoney', 'decimal', 'numeric', 'float', 'real')
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+
+IF COL_LENGTH('dbo.SL_TRANSACTIONS', 'ST_GROSS') IS NOT NULL
+    EXEC('SELECT ''PART_PAID'' AS grid, ''customer'' AS ledger, LTRIM(RTRIM(ST_COPYCUST)) AS access_account,
+                 LTRIM(RTRIM(ST_TRANTYPE)) AS type, LTRIM(RTRIM(ST_HEADER_REF)) AS reference,
+                 CAST(ST_PRIMARY AS varchar(20)) AS access_number, CONVERT(varchar(8), ST_DATE, 112) AS item_date,
+                 LTRIM(RTRIM(ISNULL(ST_CURRENCYCODE, ''''))) AS currency,
+                 CAST(ST_GROSS AS decimal(18, 2)) AS item_gbp, CAST(ST_UNALLOCATED AS decimal(18, 2)) AS unpaid_gbp,
+                 CAST(ST_GROSS - ST_UNALLOCATED AS decimal(18, 2)) AS paid_gbp
+          FROM dbo.SL_TRANSACTIONS
+          WHERE ST_UNALLOCATED <> 0 AND ABS(ST_UNALLOCATED) < ABS(ST_GROSS) - 0.005
+          ORDER BY access_account, item_date');
+ELSE
+    SELECT 'PART_PAID' AS grid, 'customer' AS ledger, 'ST_GROSS is not a column of SL_TRANSACTIONS - see LEDGER_COLUMNS' AS note;
+
+IF COL_LENGTH('dbo.PL_TRANSACTIONS', 'PT_GROSS') IS NOT NULL
+    EXEC('SELECT ''PART_PAID'' AS grid, ''supplier'' AS ledger, LTRIM(RTRIM(PT_COPYSUPP)) AS access_account,
+                 LTRIM(RTRIM(PT_TRANTYPE)) AS type, LTRIM(RTRIM(PT_HEADER_REF)) AS reference,
+                 CAST(PT_PRIMARY AS varchar(20)) AS access_number, CONVERT(varchar(8), PT_DATE, 112) AS item_date,
+                 LTRIM(RTRIM(ISNULL(PT_CURRENCYCODE, ''''))) AS currency,
+                 CAST(PT_GROSS AS decimal(18, 2)) AS item_gbp, CAST(PT_UNALLOCATED AS decimal(18, 2)) AS unpaid_gbp,
+                 CAST(PT_GROSS - PT_UNALLOCATED AS decimal(18, 2)) AS paid_gbp
+          FROM dbo.PL_TRANSACTIONS
+          WHERE PT_UNALLOCATED <> 0 AND ABS(PT_UNALLOCATED) < ABS(PT_GROSS) - 0.005
+          ORDER BY access_account, item_date');
+ELSE
+    SELECT 'PART_PAID' AS grid, 'supplier' AS ledger, 'PT_GROSS is not a column of PL_TRANSACTIONS - see LEDGER_COLUMNS' AS note;
 
 DROP TABLE #so;
 DROP TABLE #po;

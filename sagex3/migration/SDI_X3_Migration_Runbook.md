@@ -10760,4 +10760,33 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     agree with Acuity / Jim. Never sized: `sql/access_part_invoiced_check.sql` (read-only, 4 Dec) hasn't been run.
   - The document's source was recovered from this session (scratchpad `findoc/recovered.html`), so a v2 with this
     section goes to Claire with the DNI point (SCRUM-398) and the Sage X3 step, once the check has run.
+- **13:07 – Selina's despatched-not-invoiced exceptions in the build (SCRUM-398); part-paid items in the check
+  (SCRUM-399); an email to Charlotte and Claire.** James: "is this added to the tracker and how do we resolve this for
+  selina and update our build script and .md file and jira?" (her list re-sent: the same file as this morning).
+  - **Why her lines don't migrate today:** the sales order file carries what's left to deliver (ordered less
+    delivered). A line gone out but not invoiced has nothing left to deliver, so Sage X3 gets no line and no delivery
+    to invoice from; its value sits in Finance's DNI accrual (TB 143000).
+  - **The build now carries them, every run:**
+    - `rebuild/sql/extract_transactions.sql` has a new read-only grid, **SODNI**: every order line delivered more than
+      invoiced (open or closed), with the Sage customer and the load's price rule (the same columns as
+      `access_part_invoiced_check.sql`).
+    - New **step 3d, `scripts/dni_exceptions.py`** (runs when `ref/` holds her `*DNI*.xlsx`): matches each of her lines
+      to its Access line (all three quantities, then the quantity not invoiced, then order and part) and writes
+      `5_dni_exceptions/DNI_exceptions_<cut-off>.xlsx`: Read me, Summary, Her lines (Access line number, Sage customer,
+      quantity and value not invoiced now, anything still to deliver), Not on her list (Finance's accrual, or invoice
+      in Access before go-live), For the load (one plain layout for the template Marc confirms).
+    - Tested on a made-up grid from her list with planted changes (one invoiced since, one part-invoiced since, one
+      Access line not on her list): each found. Rules check on the final 7 Dec set with the new folder: still PASS
+      222 / NOTE 3 / ISSUE 7.
+  - **The resolution still to confirm with Marc:** a Sage X3 delivery for the delivered quantity that moves no stock,
+    or the order line at ordered less invoiced with the same quantity put into stock to deliver from. Either way the
+    build supplies the rows; nothing goes into the main load files until he confirms. Finance then takes these lines
+    out of the DNI accrual, or they count twice.
+  - **Part-paid items (Charlotte):** `sql/access_part_invoiced_check.sql` now also lists every open item paid in part
+    (PART_PAID: unpaid smaller than the item itself, customer and supplier) and the ledgers' amount columns
+    (LEDGER_COLUMNS). PART_PAID runs only where the item's own amount column exists (ST_GROSS / PT_GROSS) and says so
+    otherwise - nothing assumed. In the 7 Dec data: customers 866 invoices, 3 credits (£30,023.41), 11 unallocated
+    receipts (£909,337.88), 1 adjustment; suppliers 2,187 invoices, 3 credits (£1,609.34), 22 unallocated payments
+    (£524,510.23).
+  - Email to Charlotte and Claire drafted (each case, with the document and workbook attached).
 

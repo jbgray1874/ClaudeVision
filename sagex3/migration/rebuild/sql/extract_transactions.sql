@@ -262,3 +262,28 @@ FROM dbo.ASC_WOR_TBL
 WHERE LTRIM(RTRIM(ISNULL(WOR_STATUS, ''))) = ''
 ORDER BY WOR_DATE_SCHED, WOR_ORDER;
 GO
+
+-- 10 Dec (SCRUM-398, Selina's "DNI to Migrate"): every sales order line delivered more than invoiced, open or closed,
+-- as access_part_invoiced_check.sql reads it (the same columns and price rule as the load). The SO load carries only
+-- what's left to deliver, so these lines aren't in Sage X3 as delivered; dni_exceptions.py matches Selina's list to
+-- them, and lists the rest for Finance's accrual. Read-only.
+SELECT 'SODNI' AS grid, LTRIM(RTRIM(c.COR_OUR_NUMBER)) AS order_no, c.COR_LINE_NUM AS line_no,
+       LTRIM(RTRIM(ISNULL(c.COR_CUSTOMER_CODE, ''))) AS access_account, ISNULL(xc.SAGE_CODE, '') AS sage_code,
+       LTRIM(RTRIM(ISNULL(c.COR_PART_ONLY, ''))) AS part, CONVERT(varchar(8), c.COR_ORDER_DATE, 112) AS order_date,
+       ISNULL(c.COR_ORDER_STATUS, '') AS status,
+       CASE WHEN LTRIM(RTRIM(ISNULL(c.COR_CURRENCY, ''))) IN ('EUR', 'USD') THEN LTRIM(RTRIM(c.COR_CURRENCY)) ELSE 'GBP' END
+           AS currency,
+       CAST(ISNULL(c.COR_QTY_ORDERED, 0) AS decimal(18, 5)) AS ordered,
+       CAST(ISNULL(c.COR_QTY_DELIVERED, 0) AS decimal(18, 5)) AS delivered,
+       CAST(ISNULL(c.COR_QTY_INVOICED, 0) AS decimal(18, 5)) AS invoiced,
+       CAST(COALESCE(
+            CASE WHEN ISNULL(c.COR_DISC_PRICE, 0) <> 0
+                 THEN c.COR_DISC_PRICE / NULLIF(CAST(c.COR_DISC_PRICE_PER AS decimal(18, 6)), 0) END,
+            CASE WHEN ISNULL(c.COR_ORIG_PRICE, 0) <> 0
+                 THEN c.COR_ORIG_PRICE / NULLIF(CAST(c.COR_ORIG_PRICE_PER AS decimal(18, 6)), 0) END,
+            0) AS decimal(18, 5)) AS unit_price
+FROM dbo.ASC_COR_TBL c
+LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
+WHERE ISNULL(c.COR_QTY_DELIVERED, 0) > ISNULL(c.COR_QTY_INVOICED, 0)
+ORDER BY order_no, line_no;
+GO
