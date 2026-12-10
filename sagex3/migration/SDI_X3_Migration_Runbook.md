@@ -10689,3 +10689,18 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     in `C:\ProgramData\SDI\tracker_digest\recipients.txt` (tags finance / external); sending by Microsoft 365 SMTP
     or Graph from `mail.json` (secret in a server environment variable); Windows scheduled task 07:30 Mon-Fri. Waits
     on IT for the sending mailbox / app. Tracker README updated.
+- **12:48 – Selina's despatched-not-invoiced exceptions (SCRUM-398, P1), and the daily Tracker email made richer.**
+  - **DNI (Selina, 10 Dec 10:42, to Marc and James):** her list of orders that must migrate as delivered, not invoiced -
+    421 lines on 39 SOs, 11 customers, £1,064,341.74, delivered Jul-Dec 2026 (402 fully, 17 part delivered; all
+    delivered more than invoiced). Today only ordered less delivered migrates, so these don't show as delivered (29 of
+    the 39 SOs have an open line in the 7 Dec extract). Proposed: the quantity not yet invoiced on the line plus a Sage
+    X3 delivery for the delivered part that moves no stock; Marc to confirm the route / template; we build it from
+    Access with a check against her list; Claire takes these lines out of the DNI accrual (TB 143000) or they count
+    twice. Jira SCRUM-398 + Tracker, the same step.
+  - **Daily email v2 (James: "graphs, and groups by area ... use SDIIntelligence"):** sent as SDI Intelligence with
+    SDI Intelligence's own SMTP settings (the `SMTP_*` names `src/live_enquiry_collector.py` uses, from the server's
+    environment or `.env` - only those lines read, nothing printed); `mail.json` optional. New: the amber "things to
+    check" bar (P1 not started, blocked, questions open over 30 days, new items), status mix with legend, go-live
+    readiness (P1 done), open items day by day (history.json, from the second send), every workstream stacked by status,
+    where the open work is by area, age of open items, who raised them. All charts are table cells - Outlook shows them,
+    no images or scripts.

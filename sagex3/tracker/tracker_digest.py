@@ -1,42 +1,45 @@
-"""The Tracker's daily email: where the Sage X3 programme stands, what moved since yesterday, and buttons back to the
-Tracker (10 Dec 2026).
+"""The Tracker's daily email: where the Sage X3 programme stands, what moved since yesterday, charts by workstream, area
+and age, and buttons back to the Tracker (10 Dec 2026).
 
 James (10 Dec): "a daily job to send out an e-mail just to me for now, but for us to be able to add people as we go ...
-very professional ... with links / buttons back to the tracker site page".
+very professional ... with links / buttons back to the tracker site page"; "we can do so much more with the abundance
+and quality of data we have. graphs and groups by area"; "use SDIIntelligence" (sdi-intelligence@wearesdi.com, the
+sender of the HR morning summary).
 
-    python tracker_digest.py preview --out <file.html>     build today's email as a file; nothing is sent or saved
-    python tracker_digest.py send                           send it to everyone in recipients.txt, then remember today
-    python tracker_digest.py send --to name@wearesdi.com  one address only (a test); today isn't remembered
-    python tracker_digest.py check                          say what's set up (recipients, mail settings), send nothing
+    python tracker_digest.py preview --out <file.html>       build today's email as a file; nothing is sent or saved
+    python tracker_digest.py send                             send it to everyone in recipients.txt, then remember today
+    python tracker_digest.py send --to name@wearesdi.com      one address only (a test); today isn't remembered
+    python tracker_digest.py check                            say what's set up (recipients, mail settings); sends nothing
 
 What it reads - the same list the Tracker page shows:
   TRACKER_ITEMS   the item list (default C:\\SDI_X3\\repo\\sagex3\\tracker\\tracker_items.json)
   TRACKER_RUNS    what people typed on the page (edits.json, changes.jsonl; default ~\\SDI_X3_runs\\tracker)
   DIGEST_HOME     this email's own folder (default C:\\ProgramData\\SDI\\tracker_digest):
                     recipients.txt  one address per line - add a line to add a person (see below)
-                    mail.json       how to send (below) - kept on the server, never in git
                     state.json      each item's status at the last send, so the next email can say what moved
+                    history.json    one line of counts per day sent - the trend chart
                     sent.log        one line per email sent
+                    mail.json       optional: other mail settings (below)
 recipients.txt, one per line, '#' for a comment. Tags after a comma:
     name@wearesdi.com, finance        finance: also sees the finance-only items
-    name@acuity24.com, external          external: no SDI-only or finance-only items (Acuity's view)
+    name@acuity24.com, external       external: no SDI-only or finance-only items (Acuity's view)
 Each person gets their own email (nobody sees the other addresses).
 
-mail.json - Microsoft 365, either of:
-    {"method": "smtp", "host": "smtp.office365.com", "port": 587, "starttls": true,
-     "user": "portal@wearesdi.com", "password_env": "SDI_MAIL_PASSWORD", "from": "SDI Portal <portal@wearesdi.com>"}
-    {"method": "graph", "tenant": "<tenant id>", "client_id": "<app id>", "client_secret_env": "SDI_GRAPH_SECRET",
-     "sender": "portal@wearesdi.com"}
-The password / secret is read from the named environment variable on the server (setx /M ...), never from a file in
-git. An internal relay without a password: {"method": "smtp", "host": "<relay>", "port": 25, "from": "..."}.
+How it sends: as SDI Intelligence, the way SDI Intelligence's other emails do - SMTP with STARTTLS, from the settings
+SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM (default "SDI Intelligence <sdi-intelligence@wearesdi.com>").
+They are read from the server's environment, or from the first .env file that has them (DIGEST_ENV_FILE, then
+C:\\ClaudeVision\\.env, then C:\\ClaudeVision\\sdi-intelligence-backend\\.env) - only the SMTP_ lines are read, and no
+value is ever printed. mail.json, if present, overrides them ({"method": "smtp", "host": ..., "port": 587, "user": ...,
+"password_env": ..., "from": ...} or {"method": "graph", "tenant", "client_id", "client_secret_env", "sender"}).
 
-Read-only on the Tracker, Jira and Sage X3: it reads two files and sends an email.
+Read-only on the Tracker, Jira and Sage X3: it reads files and sends an email.
 """
 import argparse
 import datetime as dt
 import html
 import json
 import os
+import re
 import smtplib
 import sys
 import urllib.parse
@@ -50,11 +53,17 @@ RUNS = Path(os.getenv("TRACKER_RUNS", str(Path.home() / "SDI_X3_runs" / "tracker
 HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
 PORTAL = os.getenv("TRACKER_URL", "http://10.0.0.5:8071/#tracker")
 GO_LIVE = dt.date.fromisoformat(os.getenv("GO_LIVE", "2027-01-04"))
+SENDER = "SDI Intelligence <sdi-intelligence@wearesdi.com>"
+ENV_FILES = [os.getenv("DIGEST_ENV_FILE", ""), r"C:\ClaudeVision\.env", r"C:\ClaudeVision\sdi-intelligence-backend\.env"]
 EDITABLE = ("status", "priority", "owner", "next_action", "answer", "notes")
 
-# colours: one palette, email-safe (no CSS variables; Outlook reads bgcolor and inline styles)
+# one palette, email-safe (no CSS variables; Outlook reads bgcolor and inline styles). Text always in INK / MUTED;
+# colour marks status, and every chart has its legend or labels beside it.
 NAVY, INK, MUTED, LINE, PAPER, BG = "#0B1A33", "#0F172A", "#5B6472", "#E3E8EF", "#FFFFFF", "#EEF2F7"
 BLUE, GREEN, AMBER, RED, SLATE, TEAL = "#2563EB", "#15803D", "#B45309", "#B91C1C", "#475569", "#0E7490"
+STATUS_ORDER = ["Done", "Answered", "In Review", "In Progress", "Open", "To Do", "Blocked"]
+STATUS_COL = {"Done": "#16A34A", "Answered": "#4ADE80", "In Review": "#F59E0B", "In Progress": "#2563EB",
+              "Open": "#94A3B8", "To Do": "#CBD5E1", "Blocked": "#DC2626"}
 PILL = {"done": (GREEN, "#DCFCE7"), "answered": (GREEN, "#DCFCE7"), "in progress": (BLUE, "#DBEAFE"),
         "in review": (AMBER, "#FEF3C7"), "blocked": (RED, "#FEE2E2"), "open": (SLATE, "#E2E8F0"),
         "to do": (SLATE, "#E2E8F0")}
@@ -65,8 +74,27 @@ def done(s):
     return str(s or "").strip().lower() in ("done", "answered")
 
 
+def norm_status(s):
+    s = str(s or "").strip().lower()
+    for k in STATUS_ORDER:
+        if s == k.lower():
+            return k
+    return "In Progress" if "progress" in s else "To Do"
+
+
 def esc(s):
     return html.escape(str(s if s is not None else ""), quote=True)
+
+
+def raised_date(v):
+    """2026-12-10, 08.10.26, 08/10/2026 ... -> date or None"""
+    v = str(v or "").strip()
+    for f in ("%Y-%m-%d", "%d.%m.%y", "%d.%m.%Y", "%d/%m/%Y", "%d/%m/%y"):
+        try:
+            return dt.datetime.strptime(v[:10], f).date()
+        except ValueError:
+            continue
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------------- data
@@ -93,7 +121,6 @@ def merged():
 
 
 def page_changes(since):
-    """What people changed on the Tracker page since a moment (changes.jsonl): [(at, by, ref, field, old, new)]."""
     out, f = [], RUNS / "changes.jsonl"
     if not f.exists():
         return out
@@ -102,14 +129,12 @@ def page_changes(since):
             c = json.loads(line)
         except ValueError:
             continue
-        if since and c.get("at", "") <= since:
-            continue
-        out.append(c)
+        if not since or c.get("at", "") > since:
+            out.append(c)
     return out
 
 
 def recipients():
-    """[(address, {tags})] from recipients.txt."""
     f, out = HOME / "recipients.txt", []
     if not f.exists():
         return out
@@ -124,7 +149,6 @@ def recipients():
 
 
 def visible(items, tags):
-    """Finance-only items for 'finance' readers; nothing SDI-only or finance-only for 'external' readers."""
     if "external" in tags:
         return [i for i in items if not i.get("finance_only") and not i.get("sdi_only")]
     if "finance" not in tags:
@@ -132,24 +156,37 @@ def visible(items, tags):
     return items
 
 
-def load_state():
+def _read_json(name, default):
     try:
-        return json.loads((HOME / "state.json").read_text(encoding="utf-8"))
+        return json.loads((HOME / name).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
+        return default
 
 
-def save_state(items):
+def _write_json(name, obj):
     HOME.mkdir(parents=True, exist_ok=True)
-    st = {"at": dt.datetime.now().isoformat(timespec="seconds"),
-          "items": {i["id"]: {"status": i.get("status", ""), "title": i.get("title", "")} for i in items}}
-    tmp = HOME / "state.json.tmp"
-    tmp.write_text(json.dumps(st, indent=1, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(HOME / "state.json")
+    tmp = HOME / (name + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(HOME / name)
+
+
+def counts(items):
+    open_ = [i for i in items if not done(i.get("status"))]
+    return {"total": len(items), "open": len(open_), "done": len(items) - len(open_),
+            "p1_open": sum(1 for i in open_ if i.get("priority") == "P1"),
+            "in_progress": sum(1 for i in open_ if "progress" in str(i.get("status")).lower())}
+
+
+def remember(items, today):
+    _write_json("state.json", {"at": dt.datetime.now().isoformat(timespec="seconds"),
+                               "items": {i["id"]: {"status": i.get("status", ""), "title": i.get("title", "")}
+                                         for i in items}})
+    hist = [h for h in _read_json("history.json", []) if h.get("date") != today.isoformat()]
+    hist.append(dict(date=today.isoformat(), **counts(items)))
+    _write_json("history.json", sorted(hist, key=lambda h: h["date"])[-60:])
 
 
 def movements(items, state):
-    """Since the last email: new items, finished, started, other status changes."""
     prev = (state or {}).get("items") or {}
     new, finished, started, other = [], [], [], []
     for i in items:
@@ -170,7 +207,12 @@ def movements(items, state):
     return new, finished, started, other
 
 
-# ---------------------------------------------------------------------------------------------------------- HTML
+# ---------------------------------------------------------------------------------------------------------- HTML parts
+def T(inner, width="100%", extra=""):
+    return (f'<table role="presentation" width="{width}" cellpadding="0" cellspacing="0" border="0" '
+            f'style="border-collapse:collapse{extra}">{inner}</table>')
+
+
 def pill(status):
     fg, bg = PILL.get(str(status or "").strip().lower(), (SLATE, "#E2E8F0"))
     return (f'<span style="display:inline-block;padding:2px 9px;border-radius:999px;background:{bg};color:{fg};'
@@ -188,17 +230,79 @@ def button(label, url, bg=BLUE, fg="#FFFFFF", width=230):
             f'mso-hide:all">{esc(label)}</a><!--<![endif]-->')
 
 
+def stacked(segments, height=12, back=LINE):
+    """A 100% bar from [(value, colour)]; a 2px white gap between segments; empty -> a grey track."""
+    tot = sum(v for v, _ in segments)
+    if not tot:
+        return T(f'<tr><td height="{height}" bgcolor="{back}" style="background:{back};font-size:0;line-height:0">'
+                 f'&nbsp;</td></tr>')
+    cells, shown = [], [(v, c) for v, c in segments if v > 0]
+    widths = [max(1, round(100.0 * v / tot)) for v, _ in shown]
+    widths[widths.index(max(widths))] += 100 - sum(widths)
+    for n, ((v, c), w) in enumerate(zip(shown, widths)):
+        gap = 'border-left:2px solid #FFFFFF;' if n else ''
+        cells.append(f'<td width="{w}%" height="{height}" bgcolor="{c}" style="background:{c};{gap}font-size:0;'
+                     f'line-height:0">&nbsp;</td>')
+    return T("<tr>" + "".join(cells) + "</tr>", extra=";border-radius:4px;overflow:hidden")
+
+
 def bar(pct, color=GREEN, height=8, back=LINE):
-    pct = max(0, min(100, round(pct)))
-    if pct == 0:
-        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-                f'<td height="{height}" bgcolor="{back}" style="background:{back};border-radius:4px;font-size:0;'
-                f'line-height:0">&nbsp;</td></tr></table>')
-    rest = f'<td width="{100 - pct}%" bgcolor="{back}" style="background:{back};font-size:0;line-height:0">&nbsp;</td>' \
-        if pct < 100 else ""
-    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:4px;'
-            f'overflow:hidden"><tr><td width="{pct}%" height="{height}" bgcolor="{color}" style="background:{color};'
-            f'font-size:0;line-height:0">&nbsp;</td>{rest}</tr></table>')
+    pct = max(0.0, min(100.0, pct))
+    return stacked([(pct, color), (100 - pct, back)], height, back)
+
+
+def legend(entries):
+    """[(colour, label, value)] -> a wrapped legend line."""
+    out = []
+    for c, label, v in entries:
+        out.append(f'<td style="padding:0 14px 6px 0;white-space:nowrap"><table role="presentation" cellpadding="0" '
+                   f'cellspacing="0"><tr><td width="10" height="10" bgcolor="{c}" style="background:{c};'
+                   f'border-radius:2px;font-size:0;line-height:0">&nbsp;</td><td style="padding-left:6px;'
+                   f'font:400 12px/16px {FONT};color:{INK}">{esc(label)} <b>{esc(v)}</b></td></tr></table></td>')
+    rows, line = [], []
+    for n, cell in enumerate(out):
+        line.append(cell)
+        if len(line) == 4:
+            rows.append("<tr>" + "".join(line) + "</tr>")
+            line = []
+    if line:
+        rows.append("<tr>" + "".join(line) + "</tr>")
+    return T("".join(rows), width="auto")
+
+
+def columns(values, labels, color=BLUE, max_h=96, notes=None, highlight=None):
+    """A column chart in table cells: [(value)], [(label)] -> bars from a shared baseline, value above each."""
+    top = max(values) if values and max(values) > 0 else 1
+    cols = []
+    for n, (v, lab) in enumerate(zip(values, labels)):
+        h = int(round(max_h * v / top)) if v else 0
+        c = highlight[n] if highlight else color
+        bar_cell = (f'<tr><td height="{h}" bgcolor="{c}" style="background:{c};border-radius:4px 4px 0 0;font-size:0;'
+                    f'line-height:0">&nbsp;</td></tr>' if h else "")
+        cols.append(
+            f'<td valign="bottom" align="center" style="padding:0 4px">'
+            + T(f'<tr><td height="{max_h - h + 18}" valign="bottom" align="center" style="font:700 12px/16px {FONT};'
+                f'color:{INK}">{v}</td></tr>{bar_cell}')
+            + '</td>')
+    labs = "".join(f'<td align="center" valign="top" style="padding:6px 2px 0;font:400 11px/14px {FONT};color:{MUTED}">'
+                   f'{esc(l)}{("<br>" + esc(notes[n])) if notes and notes[n] else ""}</td>' for n, l in enumerate(labels))
+    return T(f'<tr>{"".join(cols)}</tr><tr><td colspan="{len(values)}" height="1" bgcolor="{LINE}" '
+             f'style="background:{LINE};font-size:0;line-height:0">&nbsp;</td></tr><tr>{labs}</tr>')
+
+
+def hbars(rows, color=BLUE, label_w=170, value_w=40):
+    """Horizontal bars: [(label, value, sub)] scaled to the largest."""
+    top = max((v for _, v, _ in rows), default=0) or 1
+    out = []
+    for label, v, sub in rows:
+        sub_html = (f'<div style="font:400 11px/14px {FONT};color:{MUTED}">{esc(sub)}</div>' if sub else "")
+        out.append(
+            f'<tr><td width="{label_w}" style="padding:5px 10px 5px 0;font:600 12px/16px {FONT};color:{INK}">'
+            f'{esc(label)}{sub_html}'
+            f'</td><td style="padding:5px 0">{bar(100.0 * v / top, color, 10, "#F1F4F8")}</td>'
+            f'<td width="{value_w}" align="right" style="padding:5px 0 5px 8px;font:800 13px/16px {FONT};color:{INK}">'
+            f'{v}</td></tr>')
+    return T("".join(out))
 
 
 def tile(value, label, sub, color):
@@ -212,17 +316,23 @@ def tile(value, label, sub, color):
             f'</td></tr></table></td>')
 
 
-def section(title, body, note=""):
+def section(title, body, note="", kicker=""):
+    k = (f'<div style="font:700 10px/14px {FONT};color:{BLUE};letter-spacing:1.6px;text-transform:uppercase;'
+         f'margin-bottom:2px">{esc(kicker)}</div>' if kicker else "")
     n = f'<div style="font:400 12px/17px {FONT};color:{MUTED};margin:2px 0 0">{note}</div>' if note else ""
-    return (f'<tr><td style="padding:22px 28px 6px"><div style="font:800 16px/22px {FONT};color:{INK}">{title}</div>{n}'
-            f'</td></tr><tr><td style="padding:6px 28px 4px">{body}</td></tr>')
+    return (f'<tr><td style="padding:24px 28px 6px">{k}<div style="font:800 17px/22px {FONT};color:{INK}">{title}</div>'
+            f'{n}</td></tr><tr><td style="padding:8px 28px 4px">{body}</td></tr>')
+
+
+def card(body, accent=BLUE, bg="#F8FAFC"):
+    return T(f'<tr><td bgcolor="{bg}" style="background:{bg};border:1px solid {LINE};border-left:4px solid {accent};'
+             f'border-radius:10px;padding:14px 16px">{body}</td></tr>')
 
 
 def item_rows(rows, jira_url, show_from=False, limit=12):
-    """rows: [(item, previous status or None)] -> a table."""
     if not rows:
         return f'<div style="font:400 13px/19px {FONT};color:{MUTED}">Nothing here today.</div>'
-    out = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">']
+    out = []
     for n, (i, prev) in enumerate(rows[:limit]):
         ref = i.get("ref") or i["id"]
         key = i.get("jira") if i.get("jira") and i.get("jira") == i.get("id") else ""
@@ -232,140 +342,199 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
                if show_from else "")
         who = " · ".join(x for x in (i.get("owner") or "", i.get("raised_by") and f"raised by {i['raised_by']}") if x)
         nxt = i.get("next_action") or ""
+        p1 = (f'<span style="display:inline-block;padding:0 6px;border-radius:4px;background:#FEE2E2;color:{RED};'
+              f'font:700 10px/16px {FONT};margin-right:6px">P1</span>' if i.get("priority") == "P1" else "")
         bg = "#FAFBFD" if n % 2 else PAPER
         out.append(
             f'<tr><td bgcolor="{bg}" style="background:{bg};padding:10px 12px;border-bottom:1px solid {LINE}">'
-            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-            f'<td valign="top" style="font:600 13px/19px {FONT};color:{INK}">{esc(i.get("title", ""))}'
-            f'<div style="font:400 11px/16px {FONT};color:{MUTED};margin-top:3px">{link} &nbsp;·&nbsp; {esc(ref)}'
-            f' &nbsp;·&nbsp; {esc(i.get("group", ""))}{(" &nbsp;·&nbsp; " + esc(who)) if who else ""}</div>'
-            + (f'<div style="font:400 12px/17px {FONT};color:{SLATE};margin-top:4px">Next: {esc(nxt[:180])}</div>' if nxt else "")
-            + f'</td><td valign="top" align="right" width="150" style="padding-left:10px">{frm}{pill(i.get("status"))}</td>'
-            f'</tr></table></td></tr>')
+            + T(f'<tr><td valign="top" style="font:600 13px/19px {FONT};color:{INK}">{p1}{esc(i.get("title", ""))}'
+                f'<div style="font:400 11px/16px {FONT};color:{MUTED};margin-top:3px">{link} &nbsp;·&nbsp; {esc(ref)}'
+                f' &nbsp;·&nbsp; {esc(i.get("group", ""))}{(" &nbsp;·&nbsp; " + esc(who)) if who else ""}</div>'
+                + (f'<div style="font:400 12px/17px {FONT};color:{SLATE};margin-top:4px">Next: {esc(nxt[:180])}</div>'
+                   if nxt else "")
+                + f'</td><td valign="top" align="right" width="150" style="padding-left:10px">{frm}'
+                f'{pill(i.get("status"))}</td></tr>')
+            + '</td></tr>')
     if len(rows) > limit:
         out.append(f'<tr><td style="padding:8px 12px;font:400 12px/17px {FONT};color:{MUTED}">… and '
                    f'{len(rows) - limit} more on the Tracker.</td></tr>')
-    out.append("</table>")
-    return "".join(out)
+    return T("".join(out))
 
 
-def build(items, doc, state, reader="", today=None):
+# ---------------------------------------------------------------------------------------------------------- the email
+def build(items, doc, state, reader="", today=None, history=None):
     today = today or dt.date.today()
+    history = history if history is not None else _read_json("history.json", [])
     jira_url = doc.get("jira_url") or "https://wearesdi.atlassian.net/browse/"
-    total = len(items)
-    n_done = sum(1 for i in items if done(i.get("status")))
-    n_prog = sum(1 for i in items if not done(i.get("status")) and "progress" in str(i.get("status")).lower())
+    jira_home = jira_url.rsplit("/browse/", 1)[0] + "/jira/software/projects/SCRUM/boards"
+    c = counts(items)
     open_ = [i for i in items if not done(i.get("status"))]
+    p1_all = [i for i in items if i.get("priority") == "P1"]
     p1 = [i for i in open_ if i.get("priority") == "P1"]
     qs = [i for i in open_ if i.get("kind") == "Question"]
-    pct = 100.0 * n_done / total if total else 0
+    pct = 100.0 * c["done"] / c["total"] if c["total"] else 0
+    p1_pct = 100.0 * (len(p1_all) - len(p1)) / len(p1_all) if p1_all else 0
     days = (GO_LIVE - today).days
     new, finished, started, other = movements(items, state)
     moved = len(new) + len(finished) + len(started) + len(other)
     first = not (state or {}).get("items")
     since = (state or {}).get("at", "")
-    typed = page_changes(since) if since else page_changes((dt.datetime.now() - dt.timedelta(days=1)).isoformat())
+    typed = page_changes(since or (dt.datetime.now() - dt.timedelta(days=1)).isoformat())
+    age = {i["id"]: (today - d).days for i in open_ for d in [raised_date(i.get("raised"))] if d}
 
     # ---- header
     when = today.strftime("%A %d %B %Y").replace(" 0", " ")
     count = (f"{days} days to go-live" if days > 1 else "Go-live tomorrow" if days == 1 else
              "Go-live today" if days == 0 else f"Day {-days + 1} after go-live")
-    pre = (f"{len(open_)} open · {len(p1)} needed for go-live · {moved} moved since yesterday · {count}")
+    pre = f"{c['open']} open · {c['p1_open']} needed for go-live · {moved} moved since yesterday · {count}"
     head = (f'<tr><td bgcolor="{NAVY}" style="background:{NAVY};padding:28px 28px 24px;border-radius:14px 14px 0 0">'
-            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-            f'<td style="font:700 12px/16px {FONT};color:#93C5FD;letter-spacing:2px;text-transform:uppercase">'
-            f'we.are.sdi &nbsp;·&nbsp; Sage X3 programme</td>'
-            f'<td align="right" style="font:600 12px/16px {FONT};color:#CBD5E1">{esc(when)}</td></tr></table>'
-            f'<div style="font:800 30px/36px {FONT};color:#FFFFFF;margin-top:14px;letter-spacing:-0.5px">'
+            + T(f'<tr><td style="font:700 12px/16px {FONT};color:#93C5FD;letter-spacing:2px;text-transform:uppercase">'
+                f'SDI Intelligence &nbsp;·&nbsp; Sage X3 programme</td>'
+                f'<td align="right" style="font:600 12px/16px {FONT};color:#CBD5E1">{esc(when)}</td></tr>')
+            + f'<div style="font:800 30px/36px {FONT};color:#FFFFFF;margin-top:14px;letter-spacing:-0.5px">'
             f'Daily Tracker</div>'
             f'<div style="font:400 15px/22px {FONT};color:#CBD5E1;margin-top:6px">Where every Sage X3 item stands this '
-            f'morning, and what moved since yesterday.</div>'
-            f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px"><tr>'
-            f'<td bgcolor="#13284B" style="background:#13284B;border:1px solid #1E3A66;border-radius:10px;'
-            f'padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">{esc(count.split(" ")[0])}'
-            f'</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">'
-            f'{esc(" ".join(count.split(" ")[1:]))} &nbsp;·&nbsp; {GO_LIVE.strftime("%d %B %Y").lstrip("0")}</span></td>'
-            f'</tr></table></td></tr>')
+            f'morning, what moved since yesterday, and where the work is.</div>'
+            + T(f'<tr><td bgcolor="#13284B" style="background:#13284B;border:1px solid #1E3A66;border-radius:10px;'
+                f'padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">{esc(count.split(" ")[0])}'
+                f'</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">{esc(" ".join(count.split(" ")[1:]))}'
+                f' &nbsp;·&nbsp; {GO_LIVE.strftime("%d %B %Y").lstrip("0")}</span></td>'
+                f'<td width="12"></td><td bgcolor="#13284B" style="background:#13284B;border:1px solid #1E3A66;'
+                f'border-radius:10px;padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">'
+                f'{p1_pct:.0f}%</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">of go-live items done'
+                f'</span></td></tr>', width="auto", extra=";margin-top:18px")
+            + '</td></tr>')
 
-    # ---- tiles + progress
-    tiles = (f'<tr><td bgcolor="{BG}" style="background:{BG};padding:16px 22px 4px">'
-             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-             + tile(len(open_), "Open", f"of {total} items", BLUE)
-             + tile(len(p1), "Needed for go-live", "P1, not done", RED)
-             + tile(n_prog, "In progress", "being worked on", AMBER)
-             + tile(moved if not first else "—", "Moved since yesterday", "new, started or done" if not first else
-                    "from tomorrow", TEAL)
-             + '</tr></table></td></tr>'
-             f'<tr><td bgcolor="{BG}" style="background:{BG};padding:6px 28px 22px">'
-             f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-             f'<td style="font:700 12px/18px {FONT};color:{INK}">Overall: {n_done} of {total} done or answered</td>'
-             f'<td align="right" style="font:800 12px/18px {FONT};color:{GREEN}">{pct:.0f}%</td></tr>'
-             f'<tr><td colspan="2" style="padding-top:6px">{bar(pct, GREEN, 10, "#D7DEE8")}</td></tr></table>'
-             f'<div style="text-align:center;padding-top:20px">{button("Open the Tracker  →", PORTAL, BLUE)}'
-             f'&nbsp;&nbsp;{button("Open Jira", jira_url.rsplit("/browse/", 1)[0] + "/jira/software/projects/SCRUM/boards", NAVY, width=150)}</div>'
-             f'</td></tr>')
+    # ---- things to check (the HR summary's amber bar)
+    todo_p1 = [i for i in p1 if norm_status(i.get("status")) == "To Do"]
+    blocked = [i for i in open_ if norm_status(i.get("status")) == "Blocked"]
+    old_q = [i for i in qs if age.get(i["id"], 0) > 30]
+    checks = [(len(todo_p1), "go-live item" + ("s" if len(todo_p1) != 1 else "") + " not started"),
+              (len(blocked), "blocked"),
+              (len(old_q), "Customer Services question" + ("s" if len(old_q) != 1 else "") + " open over 30 days"),
+              (len(new), "new since yesterday")]
+    checks = [(n, t) for n, t in checks if n]
+    alert = ""
+    if checks:
+        alert = (f'<tr><td style="padding:18px 28px 0">'
+                 + T(f'<tr><td bgcolor="#FFF7ED" style="background:#FFF7ED;border:1px solid #FED7AA;border-left:4px '
+                     f'solid {AMBER};border-radius:10px;padding:12px 16px;font:400 13px/20px {FONT};color:{INK}">'
+                     f'<b style="color:{AMBER}">{sum(n for n, _ in checks)} things to check today</b><br>'
+                     + " &nbsp;·&nbsp; ".join(f"<b>{n}</b> {esc(t)}" for n, t in checks) + '</td></tr>')
+                 + '</td></tr>')
+
+    # ---- tiles
+    tiles = (f'<tr><td bgcolor="{BG}" style="background:{BG};padding:16px 22px 8px">'
+             + T('<tr>' + tile(c["open"], "Open", f"of {c['total']} items", BLUE)
+                 + tile(c["p1_open"], "Needed for go-live", "P1, not done", RED)
+                 + tile(c["in_progress"], "In progress", "being worked on", AMBER)
+                 + tile(moved if not first else "—", "Moved since yesterday",
+                        "new, started or done" if not first else "from tomorrow", TEAL) + '</tr>')
+             + '</td></tr>')
+
+    # ---- status at a glance + go-live readiness + buttons
+    st = Counter(norm_status(i.get("status")) for i in items)
+    segs = [(st[s], STATUS_COL[s]) for s in STATUS_ORDER]
+    leg = legend([(STATUS_COL[s], s, st[s]) for s in STATUS_ORDER if st[s]])
+    glance = (f'<tr><td bgcolor="{BG}" style="background:{BG};padding:8px 28px 22px">'
+              + card(T(f'<tr><td style="font:700 13px/18px {FONT};color:{INK};padding-bottom:8px">Every item by status'
+                       f'</td><td align="right" style="font:800 13px/18px {FONT};color:{GREEN};padding-bottom:8px">'
+                       f'{pct:.0f}% done</td></tr><tr><td colspan="2">{stacked(segs, 16)}</td></tr>'
+                       f'<tr><td colspan="2" style="padding-top:10px">{leg}</td></tr>'
+                       f'<tr><td style="font:700 13px/18px {FONT};color:{INK};padding:14px 0 8px">Go-live items (P1)</td>'
+                       f'<td align="right" style="font:800 13px/18px {FONT};color:{INK};padding:14px 0 8px">'
+                       f'{len(p1_all) - len(p1)} of {len(p1_all)} done</td></tr>'
+                       f'<tr><td colspan="2">{bar(p1_pct, RED, 12, "#F3D5D5")}</td></tr>'), BLUE, PAPER)
+              + f'<div style="text-align:center;padding-top:20px">{button("Open the Tracker  →", PORTAL, BLUE)}'
+              f'&nbsp;&nbsp;{button("Open Jira", jira_home, NAVY, width=150)}</div></td></tr>')
+
+    hello = f"Good morning{(' ' + reader) if reader else ''},"
+    intro = (f'<tr><td style="padding:24px 28px 0;font:400 15px/23px {FONT};color:{INK}">{esc(hello)}<br>'
+             f'This morning the Sage X3 Tracker has <b>{c["open"]}</b> items open, <b>{c["p1_open"]}</b> of them needed '
+             f'for go-live, and <b>{len(qs)}</b> Customer Services questions waiting for an answer. Click any Jira '
+             f'number to open it, or the button to work in the Tracker.</td></tr>')
 
     # ---- since yesterday
     if first:
-        mv = (f'<div style="font:400 13px/19px {FONT};color:{SLATE}">This is the first daily email. From tomorrow '
-              f'this section lists every item that was added, started or finished since the email before.</div>')
+        mv = (f'<div style="font:400 13px/19px {FONT};color:{SLATE}">This is the first daily email. From tomorrow this '
+              f'section lists every item that was added, started or finished since the email before.</div>')
     else:
-        rows = [(i, "new") for i in new] + finished + started + other
-        mv = item_rows(rows, jira_url, show_from=True, limit=15)
+        mv = item_rows([(i, "new") for i in new] + finished + started + other, jira_url, show_from=True, limit=15)
     if typed:
-        people = Counter(c.get("by", "?") for c in typed)
+        people = Counter(x.get("by", "?") for x in typed)
         mv += (f'<div style="font:400 12px/17px {FONT};color:{MUTED};margin-top:10px">Typed on the Tracker page: '
                f'{len(typed)} change{"s" if len(typed) != 1 else ""} by '
                + esc(", ".join(f"{p} ({n})" for p, n in people.most_common(6))) + '.</div>')
 
-    # ---- go-live critical and questions
-    order = {"Blocked": 0, "In Progress": 1, "In Review": 2, "Open": 3, "To Do": 4}
-    p1s = sorted(p1, key=lambda i: (order.get(i.get("status"), 5), i.get("group", ""), i.get("ref") or i["id"]))
-    qss = sorted(qs, key=lambda i: (i.get("raised") or "", i.get("ref") or i["id"]))
+    # ---- trend (from the days already sent)
+    trend = ""
+    hist = [h for h in history if h.get("date", "") < today.isoformat()][-13:] + [dict(date=today.isoformat(), **c)]
+    if len(hist) >= 2:
+        labs = [dt.date.fromisoformat(h["date"]).strftime("%d %b").lstrip("0") for h in hist]
+        trend = section("Open items, day by day", columns([h["open"] for h in hist], labs, BLUE, 90,
+                                                          highlight=[BLUE] * (len(hist) - 1) + [NAVY]),
+                        f"From {labs[0]} to today: {hist[0]['open']} → {hist[-1]['open']} open "
+                        f"({hist[-1]['open'] - hist[0]['open']:+d}).", "Trend")
 
-    # ---- workstreams
-    g = defaultdict(lambda: [0, 0, 0])
+    # ---- workstreams: stacked by status
+    g = defaultdict(Counter)
     for i in items:
-        k = i.get("group") or "Other"
-        g[k][0] += 1
-        if done(i.get("status")):
-            g[k][1] += 1
-        elif "progress" in str(i.get("status")).lower():
-            g[k][2] += 1
-    ws = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">'
-          f'<tr><td style="font:700 11px/16px {FONT};color:{MUTED};padding:0 0 6px;text-transform:uppercase;'
-          f'letter-spacing:1px">Workstream</td><td align="right" style="font:700 11px/16px {FONT};color:{MUTED};'
-          f'padding:0 8px 6px;text-transform:uppercase;letter-spacing:1px">Open</td><td width="38%" '
-          f'style="font:700 11px/16px {FONT};color:{MUTED};padding:0 0 6px;text-transform:uppercase;letter-spacing:1px">'
-          f'Done</td></tr>']
-    for k, (t, d_, p_) in sorted(g.items(), key=lambda kv: -(kv[1][0] - kv[1][1])):
-        ws.append(f'<tr><td style="font:600 13px/18px {FONT};color:{INK};padding:7px 0;border-top:1px solid {LINE}">'
-                  f'{esc(k)}<div style="font:400 11px/15px {FONT};color:{MUTED}">{t} item{"s" if t != 1 else ""} · {p_} in progress</div></td>'
-                  f'<td align="right" style="font:800 15px/18px {FONT};color:{INK};padding:7px 8px;border-top:1px solid '
-                  f'{LINE}">{t - d_}</td><td style="padding:7px 0;border-top:1px solid {LINE}">'
-                  f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td>'
-                  f'{bar(100.0 * d_ / t if t else 0, GREEN, 8)}</td><td width="44" align="right" '
-                  f'style="font:700 11px/14px {FONT};color:{MUTED}">{(100.0 * d_ / t if t else 0):.0f}%</td></tr></table>'
-                  f'</td></tr>')
-    ws.append("</table>")
+        g[i.get("group") or "Other"][norm_status(i.get("status"))] += 1
+    ws = []
+    for k, cnt in sorted(g.items(), key=lambda kv: -(sum(kv[1].values()) - kv[1]["Done"] - kv[1]["Answered"])):
+        tot = sum(cnt.values())
+        dn = cnt["Done"] + cnt["Answered"]
+        ws.append(f'<tr><td width="180" style="padding:7px 10px 7px 0;border-top:1px solid {LINE};font:600 13px/17px '
+                  f'{FONT};color:{INK}">{esc(k)}<div style="font:400 11px/15px {FONT};color:{MUTED}">{tot} item'
+                  f'{"s" if tot != 1 else ""} · {cnt["In Progress"]} in progress</div></td>'
+                  f'<td style="padding:7px 0;border-top:1px solid {LINE}">'
+                  f'{stacked([(cnt[s], STATUS_COL[s]) for s in STATUS_ORDER], 12)}</td>'
+                  f'<td width="70" align="right" style="padding:7px 0 7px 8px;border-top:1px solid {LINE};font:800 13px/17px '
+                  f'{FONT};color:{INK}">{tot - dn}<span style="font:400 11px/17px {FONT};color:{MUTED}"> open</span></td></tr>')
+    workstreams = T("".join(ws)) + f'<div style="padding-top:10px">{leg}</div>'
 
-    # ---- recently updated (typed on the page, or updated in Jira) in the last 7 days
+    # ---- by area (where the open work is)
+    ar = defaultdict(Counter)
+    for i in open_:
+        ar[(i.get("area") or "").strip() or "No area set"][i.get("group") or "Other"] += 1
+    area_rows = sorted(ar.items(), key=lambda kv: -sum(kv[1].values()))
+    shown = [kv for kv in area_rows if kv[0] != "No area set"][:10]
+    areas = hbars([(a, sum(cn.values()), " · ".join(f"{g_} {n}" for g_, n in cn.most_common(2)))
+                   for a, cn in shown], TEAL)
+    unset = sum(sum(cn.values()) for a, cn in area_rows if a == "No area set")
+    area_note = (f"The {len(shown)} areas with the most open items." +
+                 (f" {unset} open items have no area set yet." if unset else ""))
+
+    # ---- age of the open items
+    buckets = [("0-7", 0, 7), ("8-30", 8, 30), ("31-60", 31, 60), ("61-90", 61, 90), ("90+", 91, 10 ** 6)]
+    ages = [sum(1 for v in age.values() if lo <= v <= hi) for _, lo, hi in buckets]
+    no_date = len(open_) - len(age)
+    ageing = columns(ages, [b[0] + " days" for b in buckets], BLUE, 80,
+                     highlight=[TEAL, BLUE, BLUE, AMBER, RED])
+    age_note = ("Open items by how long since they were raised; over 60 days in amber and red." +
+                (f" {no_date} have no raised date." if no_date else ""))
+
+    # ---- who raised the open items
+    rb = Counter(re.split(r"[\s/(,]+", (i.get("raised_by") or "").strip())[0] for i in open_)
+    no_name = rb.pop("", 0)
+    raisers = hbars([(n, v, "") for n, v in rb.most_common(8)], BLUE)
+    raised_note = "Open items by the person who raised them." + (f" {no_name} came in with no name recorded." if no_name else "")
+
+    # ---- go-live list, questions, recent
+    order = {"Blocked": 0, "In Progress": 1, "In Review": 2, "Open": 3, "To Do": 4}
+    p1s = sorted(p1, key=lambda i: (order.get(norm_status(i.get("status")), 5), i.get("group", ""),
+                                    i.get("ref") or i["id"]))
+    qss = sorted(qs, key=lambda i: -age.get(i["id"], 0))
     wk = (today - dt.timedelta(days=7)).isoformat()
     recent = [i for i in items if max(i.get("changed_at", "")[:10], str(i.get("jira_updated") or "")[:10]) >= wk]
     recent.sort(key=lambda i: max(i.get("changed_at", "")[:10], str(i.get("jira_updated") or "")[:10]), reverse=True)
 
-    hello = f"Good morning{(' ' + reader) if reader else ''},"
-    intro = (f'<tr><td style="padding:24px 28px 0;font:400 15px/23px {FONT};color:{INK}">{esc(hello)}<br>'
-             f'Here is the Sage X3 Tracker this morning: <b>{len(open_)}</b> items open, <b>{len(p1)}</b> of them '
-             f'needed for go-live, and <b>{len(qs)}</b> Customer Services questions waiting for an answer. '
-             f'Click any Jira number to open it, or the button to work in the Tracker.</td></tr>')
-
     body = (
-        f'<!doctype html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">'
-        f'<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<meta name="x-apple-disable-message-reformatting"><title>SDI Daily Tracker</title>'
-        f'<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch>'
-        f'</o:OfficeDocumentSettings></xml></noscript><![endif]-->'
+        '<!doctype html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">'
+        '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="x-apple-disable-message-reformatting"><title>SDI Daily Tracker</title>'
+        '<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch>'
+        '</o:OfficeDocumentSettings></xml></noscript><![endif]-->'
         f'<style>@media (max-width:620px){{.wrap{{width:100%!important}}.tile{{display:block!important;width:100%!important}}}}'
         f'a{{color:{BLUE}}}</style></head>'
         f'<body style="margin:0;padding:0;background:{BG}">'
@@ -374,34 +543,70 @@ def build(items, doc, state, reader="", today=None):
         f'<tr><td align="center" style="padding:24px 10px">'
         f'<table role="presentation" class="wrap" width="680" cellpadding="0" cellspacing="0" bgcolor="{PAPER}" '
         f'style="width:680px;max-width:680px;background:{PAPER};border-radius:14px;box-shadow:0 2px 14px rgba(15,23,42,.08)">'
-        + head + tiles + intro
-        + section("Since yesterday", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.")
+        + head + alert + tiles + glance + intro
+        + section("Since yesterday", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.",
+                  "What moved")
         + section(f"Needed for go-live &nbsp;<span style=\"color:{RED}\">{len(p1)}</span>",
                   item_rows([(i, None) for i in p1s], jira_url, limit=12),
-                  "P1 items not done yet - blocked and in-progress first.")
+                  "P1 items not done yet - blocked and in-progress first.", "Go-live")
+        + trend
+        + section("Every workstream", workstreams, "Each bar is a workstream's items by status; open items on the right.",
+                  "Progress")
+        + section("Where the open work is", areas, area_note, "By area")
+        + section("How long items have been open", ageing, age_note, "Age")
+        + section("Who raised the open items", raisers, raised_note, "People")
         + section(f"Customer Services questions &nbsp;<span style=\"color:{AMBER}\">{len(qs)}</span>",
-                  item_rows([(i, None) for i in qss], jira_url, limit=8), "Open questions, oldest first.")
-        + section("Every workstream", "".join(ws), "Open items and how much of each is done.")
+                  item_rows([(i, None) for i in qss], jira_url, limit=8), "Open questions, longest waiting first.",
+                  "Questions")
         + section("Updated in the last 7 days", item_rows([(i, None) for i in recent], jira_url, limit=10),
-                  "Changed in Jira or on the Tracker page.")
-        + f'<tr><td align="center" style="padding:26px 28px 8px">{button("Open the Tracker  →", PORTAL, BLUE, width=260)}</td></tr>'
+                  "Changed in Jira or on the Tracker page.", "Recent")
+        + f'<tr><td align="center" style="padding:28px 28px 10px">{button("Open the Tracker  →", PORTAL, BLUE, width=260)}'
+        f'</td></tr>'
         f'<tr><td style="padding:18px 28px 26px;font:400 11px/17px {FONT};color:{MUTED};border-top:1px solid {LINE}">'
-        f'Sent every morning by the SDI portal from the Tracker\'s own list (Jira, Customer Services\' questions and the '
-        f'data-migration fixes), with what people typed on the Tracker page. The Tracker opens on the SDI network: '
+        f'Sent every weekday morning by SDI Intelligence from the Tracker\'s own list (Jira, Customer Services\' questions '
+        f'and the data-migration fixes), with what people typed on the Tracker page. The Tracker opens on the SDI network: '
         f'<a href="{esc(PORTAL)}" style="color:{BLUE}">{esc(PORTAL)}</a>. To be added or taken off this email, reply to '
         f'James Gray.</td></tr>'
-        f'</table></td></tr></table></body></html>')
-    subject = (f"SDI Daily Tracker · {today.strftime('%a %d %b').replace(' 0', ' ')} · {len(open_)} open · "
-               f"{len(p1)} for go-live · {count}")
+        '</table></td></tr></table></body></html>')
+    subject = (f"Daily Tracker: {c['open']} open, {c['p1_open']} for go-live · {count}")
     return subject, body
 
 
 # ---------------------------------------------------------------------------------------------------------- send
+def _env_smtp():
+    """SMTP_* from the environment, else from the first .env file that has SMTP_HOST (only those lines read)."""
+    keys = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM")
+    found = {k: os.environ[k] for k in keys if os.environ.get(k)}
+    src = "environment" if found.get("SMTP_HOST") else ""
+    if not src:
+        for f in [x for x in ENV_FILES if x]:
+            p = Path(f)
+            if not p.exists():
+                continue
+            vals = {}
+            for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                m = re.match(r"\s*(?:export\s+)?(SMTP_[A-Z]+)\s*=\s*(.*)\s*$", line)
+                if m and m.group(1) in keys:
+                    vals[m.group(1)] = m.group(2).strip().strip('"').strip("'")
+            if vals.get("SMTP_HOST"):
+                found, src = vals, str(p)
+                break
+    return found, src
+
+
 def mail_conf():
     f = HOME / "mail.json"
-    if not f.exists():
-        raise SystemExit(f"No {f} - how to send isn't set up yet (see the top of this file).")
-    return json.loads(f.read_text(encoding="utf-8"))
+    if f.exists():
+        c = json.loads(f.read_text(encoding="utf-8"))
+        c["source"] = str(f)
+        return c
+    e, src = _env_smtp()
+    if not e.get("SMTP_HOST"):
+        raise SystemExit("No mail settings: SDI Intelligence's SMTP_HOST / SMTP_USER / SMTP_PASSWORD weren't found in the "
+                         "environment or in " + ", ".join(x for x in ENV_FILES if x))
+    return {"method": "smtp", "host": e["SMTP_HOST"], "port": int(e.get("SMTP_PORT") or 587), "starttls": True,
+            "user": e.get("SMTP_USER", ""), "password": e.get("SMTP_PASSWORD", ""),
+            "from": e.get("SMTP_FROM") or SENDER, "source": src}
 
 
 def send_one(conf, to, subject, body):
@@ -417,23 +622,20 @@ def send_one(conf, to, subject, body):
         access = json.loads(tok.read())["access_token"]
         msg = {"message": {"subject": subject, "body": {"contentType": "HTML", "content": body},
                            "toRecipients": [{"emailAddress": {"address": to}}]}, "saveToSentItems": False}
-        req = urllib.request.Request(
+        urllib.request.urlopen(urllib.request.Request(
             f"https://graph.microsoft.com/v1.0/users/{urllib.parse.quote(conf['sender'])}/sendMail",
             data=json.dumps(msg).encode(), headers={"Authorization": f"Bearer {access}",
-                                                    "Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=30)
+                                                    "Content-Type": "application/json"}), timeout=30)
         return
     m = EmailMessage()
-    m["Subject"], m["From"], m["To"] = subject, conf.get("from") or conf.get("user"), to
+    m["Subject"], m["From"], m["To"] = subject, conf.get("from") or SENDER, to
     m.set_content("The SDI Daily Tracker is an HTML email - open it in Outlook, or open the Tracker: " + PORTAL)
     m.add_alternative(body, subtype="html")
     with smtplib.SMTP(conf["host"], int(conf.get("port", 587)), timeout=60) as s:
-        if conf.get("starttls", int(conf.get("port", 587)) == 587):
+        if conf.get("starttls", True):
             s.starttls()
-        if conf.get("user"):
-            pw = os.environ.get(conf.get("password_env", "SDI_MAIL_PASSWORD"), "")
-            if not pw:
-                raise SystemExit(f"The password isn't set on this server ({conf.get('password_env')}).")
+        pw = conf.get("password") or (os.environ.get(conf["password_env"], "") if conf.get("password_env") else "")
+        if conf.get("user") and pw:
             s.login(conf["user"], pw)
         s.send_message(m)
 
@@ -449,15 +651,17 @@ def main(argv=None):
     p = sp.add_parser("preview")
     p.add_argument("--out", required=True)
     p.add_argument("--tags", default="finance", help="whose view: finance (all), '' (internal), external")
+    p.add_argument("--name", default="")
     s = sp.add_parser("send")
     s.add_argument("--to", help="one address only (a test): today isn't remembered")
     sp.add_parser("check")
     a = ap.parse_args(argv)
     doc, items = merged()
-    state = load_state()
+    state = _read_json("state.json", {})
+    today = dt.date.today()
     if a.cmd == "preview":
         tags = {t for t in a.tags.split(",") if t}
-        subject, body = build(visible(items, tags), doc, state, "")
+        subject, body = build(visible(items, tags), doc, state, a.name, today)
         Path(a.out).write_text(body, encoding="utf-8")
         print(subject)
         print(a.out)
@@ -466,9 +670,14 @@ def main(argv=None):
         r = recipients()
         print(f"Items: {ITEMS} ({len(items)}); page edits: {RUNS}; this email's folder: {HOME}")
         print(f"Recipients ({len(r)}): " + ", ".join(f"{x}{' [' + ','.join(sorted(t)) + ']' if t else ''}" for x, t in r))
-        print("Mail settings: " + ("set (" + mail_conf().get("method", "smtp") + ")" if (HOME / "mail.json").exists()
-                                   else "NOT SET - mail.json"))
-        print("Last sent: " + (state.get("at") or "never"))
+        try:
+            mc = mail_conf()
+            print(f"Mail: {mc.get('method', 'smtp')} from {mc.get('from') or mc.get('sender')} - settings from "
+                  f"{mc.get('source')} (host set: {bool(mc.get('host') or mc.get('tenant'))}, sign-in set: "
+                  f"{bool(mc.get('user') and (mc.get('password') or mc.get('password_env')))})")
+        except SystemExit as e:
+            print(f"Mail: NOT SET - {e}")
+        print("Last sent: " + (state.get("at") or "never") + f"; days in the trend: {len(_read_json('history.json', []))}")
         return 0
     conf = mail_conf()
     targets = [(a.to, {"finance"})] if a.to else recipients()
@@ -476,13 +685,13 @@ def main(argv=None):
         raise SystemExit(f"Nobody to send to - add an address to {HOME / 'recipients.txt'}")
     HOME.mkdir(parents=True, exist_ok=True)
     for to, tags in targets:
-        subject, body = build(visible(items, tags), doc, state, first_name(to))
+        subject, body = build(visible(items, tags), doc, state, first_name(to), today)
         send_one(conf, to, subject, body)
         with open(HOME / "sent.log", "a", encoding="utf-8") as f:
             f.write(f"{dt.datetime.now().isoformat(timespec='seconds')}\t{to}\t{subject}\n")
         print(f"sent to {to}: {subject}")
     if not a.to:
-        save_state(items)
+        remember(items, today)
     return 0
 
 
