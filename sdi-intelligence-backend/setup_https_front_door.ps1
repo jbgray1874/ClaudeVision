@@ -1,62 +1,91 @@
 <#
-HTTPS for the SDI Intelligence portal (SCRUM-410), with the portal itself untouched.
+HTTPS for the SDI Intelligence portal (SCRUM-410), with the portal's code untouched.
 
-Caddy (one program file, run as its own Windows service "SDICaddy") answers https:// on port 443 and passes every request
-to the portal on 127.0.0.1:8071. The portal, its service (SDIIntelligence), port 8071, the scheduled emails and the
-Excel links do not change, and http://10.0.0.5:8071 keeps working. Nothing listens on port 80.
+STEP 1 (no switch): Caddy (one program file, run as its own Windows service "SDICaddy") answers https:// on port 443
+and passes every request to the portal on 127.0.0.1:8071. Nothing else changes: the portal service, port 8071, the
+scheduled emails and the Excel links stay as they are, and http://10.0.0.5:8071 keeps working. Nothing listens on 80.
+
+STEP 2 (-Forward, once the PCs trust the certificate): the old address forwards to the new one. Caddy takes over
+port 8071 and the portal moves to 127.0.0.1:18071, reachable only through Caddy. On 8071:
+  * a person's browser opening a page (a bookmark, an old email link) on 10.0.0.5 / sdi-app01 / sdi-app01.sdi.local
+    is sent to https://sdi-app01.sdi.local with the same path (the #screen is kept by the browser);
+  * everything else passes straight through, unchanged: API calls, Excel links, scripts, POSTs, frames inside a page,
+    and anything from this server itself - including the Microsoft App Proxy connector (WAPCSvc) that publishes the
+    portal outside, whatever host name it uses. Forwarded headers from this server are kept (trusted_proxies), so the
+    portal sees the same caller details as before.
 
 Certificate: the domain has no certificate authority of its own (certutil -TCAInfo: "No CA's listed"; the old
-SERVER2K8-CA expired in 2016), so Caddy runs its own: a root certificate (10 years) that signs short-lived certificates
-for sdi-app01.sdi.local, sdi-app01 and 10.0.0.5, renewed by Caddy itself. Give the root to the PCs once, by Group Policy
-(the steps are printed at the end), and browsers show the padlock with no warning.
+SERVER2K8-CA expired in 2016), so Caddy runs its own: a root (10 years) that signs short-lived certificates for
+sdi-app01.sdi.local, sdi-app01 and 10.0.0.5, renewed by Caddy. Its key folder is limited to SYSTEM and Administrators.
+Give the root to the PCs once, by Group Policy (the steps are printed at the end of step 1).
 
 Run on the server (SDI-APP01), in an administrator PowerShell:
-    powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\setup_https_front_door.ps1
-Safe to run again (it reconfigures in place). Undo: the same with -Undo (removes the service and the firewall rule;
-the portal is untouched). Port 443 already taken by something else: run with -Port 8443.
+    step 1:  powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\setup_https_front_door.ps1
+    step 2:  ... setup_https_front_door.ps1 -Forward
+    undo:    ... setup_https_front_door.ps1 -Undo      (puts the portal back on 8071 if step 2 ran, removes Caddy's
+             service and firewall rules; the portal is then exactly as before)
+Safe to run again. Port 443 already taken by something else: add -Port 8443.
 
-If the server can't reach GitHub, download these two files on your PC and copy them into \\10.0.0.5\c$\SDI_Caddy,
-then run again:
+If the server can't reach GitHub, download these two files on your PC, copy them into \\10.0.0.5\c$\SDI_Caddy, and run
+again:
     https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_windows_amd64.zip
     https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_checksums.txt
 #>
-param([int]$Port = 443, [switch]$Undo)
+param([int]$Port = 443, [switch]$Forward, [switch]$Undo)
 
 $ErrorActionPreference = "Continue"
-$Dir   = "C:\SDI_Caddy"
-$Nssm  = "C:\Tools\nssm.exe"
-$Svc   = "SDICaddy"
-$Rule  = "SDI Intelligence HTTPS"
-$Ver   = "2.8.4"
-$Names = @("sdi-app01.sdi.local", "sdi-app01", "10.0.0.5")
-$Back  = "127.0.0.1:8071"
-
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12   # Caddy and GitHub need TLS 1.2
+$Dir      = "C:\SDI_Caddy"
+$Nssm     = "C:\Tools\nssm.exe"
+$Svc      = "SDICaddy"
+$Portal   = "SDIIntelligence"
+$Rule     = "SDI Intelligence HTTPS"
+$RuleOld  = "SDI Intelligence old address (8071, via Caddy)"
+$Ver      = "2.8.4"
+$Names    = @("sdi-app01.sdi.local", "sdi-app01", "10.0.0.5")
+$NewHost  = "sdi-app01.sdi.local"
+$Inner    = 18071                      # the portal's own port in step 2 (8072 is left for a second service)
+$Saved    = "$Dir\portal_args_before_forward.txt"
+
 function Say($t) { Write-Host $t }
 function Stop-Here($t) { Write-Host ""; Write-Host "STOPPED: $t" -ForegroundColor Red; exit 1 }
+function Nssm-Get($svc, $what) { (((& $Nssm get $svc $what) -join "") -replace "`0", "").Trim() }
+function Listening($p) { [bool](Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) }
+function Wait-Listen($p, $secs) { for ($i = 0; $i -lt $secs; $i++) { if (Listening $p) { return $true }; Start-Sleep 1 }; return $false }
 
 if (-not (Test-Path $Nssm)) { Stop-Here "NSSM isn't at $Nssm (it runs the portal's own service)." }
+$portalArgs = Nssm-Get $Portal AppParameters
+$forwardOn = $portalArgs -match "--port\s+$Inner\b"
 
+# ---------------------------------------------------------------- UNDO
 if ($Undo) {
     if (Get-Service $Svc -ErrorAction SilentlyContinue) {
         & $Nssm stop $Svc | Out-Null
         & $Nssm remove $Svc confirm | Out-Null
         Say "Removed the $Svc service."
     }
-    Get-NetFirewallRule -DisplayName $Rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    Say "Removed the firewall rule. The portal on http://10.0.0.5:8071 is unchanged."
+    if ($forwardOn) {
+        $before = if (Test-Path $Saved) { (Get-Content $Saved -Raw).Trim() } else { "app:app --host 0.0.0.0 --port 8071" }
+        & $Nssm set $Portal AppParameters $before | Out-Null
+        Restart-Service $Portal -Force
+        if (Wait-Listen 8071 60) { Say "Portal back on port 8071 ($before)." }
+        else { Say "WARNING: the portal hasn't come back on 8071 yet - check the $Portal service." }
+    }
+    foreach ($r in @($Rule, $RuleOld)) { Get-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
+    Say "Removed Caddy's firewall rules. The portal is as it was before: http://10.0.0.5:8071."
     exit 0
 }
 
-Say "HTTPS front door for the SDI Intelligence portal"
-Say "------------------------------------------------"
+$useForward = [bool]($Forward -or $forwardOn)
+Say "HTTPS front door for the SDI Intelligence portal$(if ($useForward) { ' (with the old address forwarded)' })"
+Say "-----------------------------------------------------------------------------------"
 
-# 1. The portal must be answering on 8071 (we pass requests to it).
-$portal = Get-NetTCPConnection -LocalPort 8071 -State Listen -ErrorAction SilentlyContinue
-if (-not $portal) { Stop-Here "Nothing is listening on port 8071. Start the SDIIntelligence service first." }
-Say "  portal: listening on 8071"
+# 1. The portal must be answering (on 8071, or on 18071 once forwarding is on).
+$backPort = if ($forwardOn) { $Inner } else { 8071 }
+if (-not (Listening $backPort)) { Stop-Here "The portal isn't listening on port $backPort. Start the $Portal service first." }
+Say "  portal: listening on $backPort"
 
-# 2. Re-run: stop our own service first, so its port doesn't count as taken.
+# 2. Re-run: stop our own service first, so its ports don't count as taken.
 $had = Get-Service $Svc -ErrorAction SilentlyContinue
 if ($had) { & $Nssm stop $Svc | Out-Null; Start-Sleep 2 }
 $busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -64,6 +93,10 @@ if ($busy) {
     $pn = (Get-Process -Id $busy.OwningProcess -ErrorAction SilentlyContinue).ProcessName
     if ($had) { & $Nssm start $Svc | Out-Null }
     Stop-Here "Port $Port is already used by $pn (process $($busy.OwningProcess)). Run again with -Port 8443."
+}
+if ($Forward -and -not $forwardOn -and (Listening $Inner)) {
+    if ($had) { & $Nssm start $Svc | Out-Null }
+    Stop-Here "Port $Inner (the portal's new inner port) is already in use. Nothing was changed."
 }
 Say "  port $Port`: free"
 
@@ -96,10 +129,39 @@ if (-not (Test-Path $exe)) {
     Say "  Caddy: already in $Dir"
 }
 
-# 4. Its settings: HTTPS only (no port 80), its own certificate authority, pass everything to the portal.
-$sites = ($Names | ForEach-Object { "https://$($_):$Port" }) -join ", "
-$data = ($Dir -replace '\\', '/') + "/data"
-$caddyfile = @"
+# 4. Its settings.
+function Write-Caddyfile($withForward) {
+    $back = if ($withForward) { "127.0.0.1:$Inner" } else { "127.0.0.1:8071" }
+    $sites = ($Names | ForEach-Object { "https://$($_):$Port" }) -join ", "
+    $data = ($Dir -replace '\\', '/') + "/data"
+    $hostList = $Names -join " "
+    $old = ""
+    $trust = ""
+    if ($withForward) {
+        $trust = @"
+
+	servers :8071 {
+		trusted_proxies static 127.0.0.1/32 ::1/128 10.0.0.5/32
+	}
+"@
+        $old = @"
+
+# The old address: a person's browser opening a page is sent to the new one; everything else passes through.
+http://:8071 {
+	@browser {
+		method GET
+		header Sec-Fetch-Mode navigate
+		header Sec-Fetch-Dest document
+		host $hostList
+		not remote_ip 127.0.0.1/32 ::1/128 10.0.0.5/32
+		not path /api/* /auth/*
+	}
+	redir @browser https://$NewHost{uri} 302
+	reverse_proxy $back
+}
+"@
+    }
+    $text = @"
 # SDI Intelligence portal over HTTPS (SCRUM-410). Written by setup_https_front_door.ps1 - run that again to change it.
 {
 	admin off
@@ -108,27 +170,56 @@ $caddyfile = @"
 	persist_config off
 	storage file_system {
 		root $data
-	}
+	}$trust
 }
 
 $sites {
 	tls internal
-	reverse_proxy $Back
+	reverse_proxy $back
 }
+$old
 "@
-Set-Content "$Dir\Caddyfile" $caddyfile -Encoding Ascii
-$v = Start-Process $exe -ArgumentList "validate --config $Dir\Caddyfile --adapter caddyfile" -Wait -NoNewWindow -PassThru `
-        -RedirectStandardError "$Dir\validate.log" -RedirectStandardOutput "$Dir\validate.out"
-if ($v.ExitCode -ne 0) { Get-Content "$Dir\validate.log" -Tail 6; Stop-Here "Caddy's settings didn't validate (above). Nothing was started." }
-Say "  settings: valid ($($Names -join ', ') on port $Port -> portal on $Back)"
+    Set-Content "$Dir\Caddyfile" $text -Encoding Ascii
+    $v = Start-Process $exe -ArgumentList "validate --config $Dir\Caddyfile --adapter caddyfile" -Wait -NoNewWindow -PassThru `
+            -RedirectStandardError "$Dir\validate.log" -RedirectStandardOutput "$Dir\validate.out"
+    return ($v.ExitCode -eq 0)
+}
 
-# 5. Its own Windows service, started with Windows, logging to C:\SDI_Caddy\caddy.log.
+if (-not (Write-Caddyfile $useForward)) {
+    Get-Content "$Dir\validate.log" -Tail 6
+    if ($had) { & $Nssm start $Svc | Out-Null }
+    Stop-Here "Caddy's settings didn't validate (above). Nothing was changed."
+}
+Say "  settings: valid ($($Names -join ', ') on port $Port$(if ($useForward) { "; old address 8071 forwarded; portal on 127.0.0.1:$Inner" } else { ' -> portal on 127.0.0.1:8071' }))"
+
+# 5. Step 2 only, first time: move the portal to its inner port (it's then reached only through Caddy).
+if ($Forward -and -not $forwardOn) {
+    Set-Content $Saved $portalArgs -Encoding Ascii
+    $newArgs = ($portalArgs -replace '--host\s+\S+', '--host 127.0.0.1') -replace '--port\s+8071\b', "--port $Inner"
+    if ($newArgs -notmatch "--port\s+$Inner\b") {
+        Write-Caddyfile $false | Out-Null
+        if ($had) { & $Nssm start $Svc | Out-Null }
+        Stop-Here "Couldn't find '--port 8071' in the portal's start-up options ($portalArgs). Nothing was changed."
+    }
+    & $Nssm set $Portal AppParameters $newArgs | Out-Null
+    Restart-Service $Portal -Force
+    if (-not (Wait-Listen $Inner 90)) {
+        & $Nssm set $Portal AppParameters $portalArgs | Out-Null
+        Restart-Service $Portal -Force
+        Write-Caddyfile $false | Out-Null
+        if ($had) { & $Nssm start $Svc | Out-Null }
+        Stop-Here "The portal didn't start on port $Inner, so it was put back on 8071 as before."
+    }
+    Say "  portal: moved to 127.0.0.1:$Inner (was: $portalArgs; saved in $Saved)"
+}
+
+# 6. Its own Windows service, started with Windows, logging to C:\SDI_Caddy\caddy.log.
 if (-not $had) { & $Nssm install $Svc $exe | Out-Null }
 & $Nssm set $Svc Application $exe | Out-Null
 & $Nssm set $Svc AppParameters "run --config $Dir\Caddyfile --adapter caddyfile" | Out-Null
 & $Nssm set $Svc AppDirectory $Dir | Out-Null
 & $Nssm set $Svc DisplayName "SDI Intelligence HTTPS (Caddy)" | Out-Null
-& $Nssm set $Svc Description "Serves the SDI Intelligence portal over HTTPS and passes requests to it on $Back (SCRUM-410)." | Out-Null
+& $Nssm set $Svc Description "Serves the SDI Intelligence portal over HTTPS (SCRUM-410)." | Out-Null
 & $Nssm set $Svc Start SERVICE_AUTO_START | Out-Null
 & $Nssm set $Svc AppStdout "$Dir\caddy.log" | Out-Null
 & $Nssm set $Svc AppStderr "$Dir\caddy.log" | Out-Null
@@ -136,12 +227,15 @@ if (-not $had) { & $Nssm install $Svc $exe | Out-Null }
 & $Nssm set $Svc AppRotateBytes 10485760 | Out-Null
 & $Nssm start $Svc | Out-Null
 
-# 6. Let the PCs in on that port (domain and private networks only).
+# 7. Let the PCs in (domain and private networks only).
 Get-NetFirewallRule -DisplayName $Rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName $Rule -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private | Out-Null
-Say "  firewall: port $Port open to the domain"
+if ($useForward -and -not (Get-NetFirewallRule -DisplayName $RuleOld -ErrorAction SilentlyContinue)) {
+    New-NetFirewallRule -DisplayName $RuleOld -Direction Inbound -Protocol TCP -LocalPort 8071 -Action Allow -Profile Domain,Private | Out-Null
+}
+Say "  firewall: port $Port$(if ($useForward) { ' and 8071' }) open to the domain"
 
-# 7. The root certificate Caddy made, trusted on this server too (so the test below, and a browser here, work).
+# 8. The root certificate Caddy made, trusted on this server too (so the test below, and a browser here, work).
 $root = "$Dir\data\pki\authorities\local\root.crt"
 for ($i = 0; $i -lt 30 -and -not (Test-Path $root); $i++) { Start-Sleep 1 }
 if (-not (Test-Path $root)) { Get-Content "$Dir\caddy.log" -Tail 15 -ErrorAction SilentlyContinue; Stop-Here "Caddy didn't start (its log is above)." }
@@ -149,24 +243,41 @@ $crt = "$Dir\SDI-Intelligence-root.crt"
 Copy-Item $root $crt -Force
 Import-Certificate -FilePath $crt -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
 
-# 8. Test it end to end.
-$hostPart = if ($Port -eq 443) { "sdi-app01.sdi.local" } else { "sdi-app01.sdi.local:$Port" }
-$url = "https://$hostPart/"
-$ok = $false
-for ($i = 0; $i -lt 20 -and -not $ok; $i++) {
-    try { $r = Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 10 -ErrorAction Stop; $ok = ($r.StatusCode -eq 200) }
-    catch { $last = $_.Exception.Message; Start-Sleep 1 }
+# 9. Test it end to end.
+function Ok($u) {
+    $err = ""
+    for ($i = 0; $i -lt 20; $i++) {
+        try { $r = Invoke-WebRequest $u -UseBasicParsing -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop; if ($r.StatusCode -eq 200) { return "" } }
+        catch { $err = $_.Exception.Message }
+        Start-Sleep 1
+    }
+    return $err
 }
-if (-not $ok) { Get-Content "$Dir\caddy.log" -Tail 15 -ErrorAction SilentlyContinue; Stop-Here "$url didn't answer ($last). Undo with -Undo if needed; the portal on 8071 is unaffected." }
+$hostPart = if ($Port -eq 443) { $NewHost } else { "$($NewHost):$Port" }
+$url = "https://$hostPart/"
+$e = Ok $url
+if ($e) { Get-Content "$Dir\caddy.log" -Tail 15 -ErrorAction SilentlyContinue; Stop-Here "$url didn't answer ($e). Undo with -Undo if needed." }
+if ($useForward) {
+    $e = Ok "http://10.0.0.5:8071/"
+    if ($e) { Get-Content "$Dir\caddy.log" -Tail 15 -ErrorAction SilentlyContinue; Stop-Here "http://10.0.0.5:8071/ didn't pass through ($e). Undo with -Undo." }
+}
 
 Say ""
-Write-Host "DONE: $url answers over HTTPS (portal behind it unchanged; http://10.0.0.5:8071 still works)." -ForegroundColor Green
-Say ""
-Say "Last step, once: give the PCs the root certificate, so browsers trust it with no warning."
-Say "  File:  \\10.0.0.5\c$\SDI_Caddy\SDI-Intelligence-root.crt"
-Say "  On the domain controller (sdi-dc01): Group Policy Management -> Default Domain Policy -> Edit ->"
-Say "  Computer Configuration -> Policies -> Windows Settings -> Security Settings -> Public Key Policies ->"
-Say "  Trusted Root Certification Authorities -> right-click, Import -> that file."
-Say "  PCs pick it up within 90 minutes, or straight away after:  gpupdate /force"
+Write-Host "DONE: $url answers over HTTPS." -ForegroundColor Green
+if ($useForward) {
+    Say "Old address: a browser opening http://10.0.0.5:8071 (or sdi-app01:8071) is sent to $url, same screen."
+    Say "Excel links, scripts, the external (App Proxy) address and anything from this server pass straight through."
+    Say "Test from your PC: open http://10.0.0.5:8071/#csorders - it should land on https://$NewHost/#csorders."
+} else {
+    Say "The portal behind it is unchanged; http://10.0.0.5:8071 still works as before."
+    Say ""
+    Say "Next, once: give the PCs the root certificate, so browsers trust it with no warning."
+    Say "  File:  \\10.0.0.5\c$\SDI_Caddy\SDI-Intelligence-root.crt"
+    Say "  On the domain controller (sdi-dc01): Group Policy Management -> Default Domain Policy -> Edit ->"
+    Say "  Computer Configuration -> Policies -> Windows Settings -> Security Settings -> Public Key Policies ->"
+    Say "  Trusted Root Certification Authorities -> right-click, Import -> that file."
+    Say "  PCs pick it up within 90 minutes, or straight away after:  gpupdate /force"
+    Say "Then, to forward the old address:  powershell -ExecutionPolicy Bypass -File $PSCommandPath -Forward"
+}
 Say ""
 Say "Undo: powershell -ExecutionPolicy Bypass -File $PSCommandPath -Undo"
