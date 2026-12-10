@@ -95,6 +95,8 @@ def read_access(run):
             continue
         r = ["SODNI"] + r
         ordered, delivered, invoiced, price = q(r[9]), q(r[10]), q(r[11]), num(r[12])
+        if ordered <= 0 or invoiced < 0 or delivered <= invoiced:   # a credit line, not despatched-not-invoiced
+            continue
         out.append(dict(so=so_key(r[1]), so_text=r[1], line=r[2], account=r[3].upper(), sage=r[4].upper(),
                         part=r[5].upper(), order_date=r[6], status=r[7], ccy=r[8] or "GBP", ordered=ordered,
                         delivered=delivered, invoiced=invoiced, price=price, dni=round(delivered - invoiced, 4),
@@ -154,7 +156,7 @@ def main():
             c = ws.cell(row=ws.max_row, column=i)
             c.font, c.fill, c.alignment = Font(bold=True, color="FFFFFF"), HEAD, Alignment(wrap_text=True)
             ws.column_dimensions[get_column_letter(i)].width = w
-        ws.freeze_panes = ws.cell(row=ws.max_row + 1, column=1)
+        ws.freeze_panes = f"A{ws.max_row + 1}"      # a string: ws.cell() here would add an empty row
 
     for line in (
             ["Despatched, not invoiced: Selina's exceptions, matched to Access"],
@@ -202,7 +204,7 @@ def main():
         sm.append([label, n, v])
         if v is not None:
             sm.cell(row=sm.max_row, column=3).number_format = MONEY
-    for r in (2, 7):
+    for r in (2, 8):
         for c in range(1, 4):
             sm.cell(row=r, column=c).fill, sm.cell(row=r, column=c).font = TOTAL, bold
 

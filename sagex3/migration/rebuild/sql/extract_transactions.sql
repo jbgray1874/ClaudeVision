@@ -285,5 +285,7 @@ SELECT 'SODNI' AS grid, LTRIM(RTRIM(c.COR_OUR_NUMBER)) AS order_no, c.COR_LINE_N
 FROM dbo.ASC_COR_TBL c
 LEFT JOIN migration.XREF_SAGE_BPC xc ON xc.ACCESS_CODE = LTRIM(RTRIM(c.COR_CUSTOMER_CODE)) COLLATE DATABASE_DEFAULT
 WHERE ISNULL(c.COR_QTY_DELIVERED, 0) > ISNULL(c.COR_QTY_INVOICED, 0)
+  AND ISNULL(c.COR_QTY_ORDERED, 0) > 0 AND ISNULL(c.COR_QTY_INVOICED, 0) >= 0   -- 10 Dec: a credit line (negative quantity,
+                       -- credit note issued) reads as delivered > invoiced but isn't despatched-not-invoiced
 ORDER BY order_no, line_no;
 GO

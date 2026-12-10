@@ -72,7 +72,7 @@ SELECT 'CHECK' AS grid, 'as at' AS [check], '' AS currency, CONVERT(varchar(19),
 UNION ALL
 SELECT 'CHECK', 'SO_DNI delivered not invoiced', currency, CAST(COUNT(*) AS varchar(20)),
        CAST(CAST(SUM((delivered - invoiced) * unit_price) AS decimal(18, 2)) AS varchar(30)), MIN(order_date)
-FROM #so WHERE delivered > invoiced GROUP BY currency
+FROM #so WHERE delivered > invoiced AND ordered > 0 AND invoiced >= 0 GROUP BY currency
 UNION ALL
 SELECT 'CHECK', 'SO_AHEAD invoiced ahead of delivery, line open', currency, CAST(COUNT(*) AS varchar(20)),
        CAST(CAST(SUM((invoiced - delivered) * unit_price) AS decimal(18, 2)) AS varchar(30)), MIN(order_date)
@@ -86,11 +86,14 @@ SELECT 'CHECK', 'PO_AHEAD invoiced ahead of receipt, line open', currency, CAST(
        CAST(CAST(SUM((invoiced - received) * unit_price) AS decimal(18, 2)) AS varchar(30)), MIN(order_date)
 FROM #po WHERE invoiced > received AND ordered - received - rejected > 0 GROUP BY currency;
 
+-- 10 Dec (first run): a credit line - negative quantity, credit note issued, nothing delivered - reads as delivered
+-- more than invoiced (0 > -1). 597 such lines (GBP 4.9m) are credits, not despatched-not-invoiced, so SO_DNI leaves
+-- them out: goods and charges only (ordered > 0, invoiced >= 0).
 -- every line, newest order first
 SELECT 'SO_DNI' AS grid, order_no, line_no, access_account, sage_code, part, order_date, status, currency, ordered,
        delivered, invoiced, delivered - invoiced AS qty_not_invoiced, unit_price,
        CAST((delivered - invoiced) * unit_price AS decimal(18, 2)) AS value_not_invoiced
-FROM #so WHERE delivered > invoiced ORDER BY order_date DESC, order_no, line_no;
+FROM #so WHERE delivered > invoiced AND ordered > 0 AND invoiced >= 0 ORDER BY order_date DESC, order_no, line_no;
 
 SELECT 'SO_AHEAD' AS grid, order_no, line_no, access_account, sage_code, part, order_date, status, currency, ordered,
        delivered, invoiced, invoiced - delivered AS qty_invoiced_ahead, ordered - delivered AS qty_migrating_open,

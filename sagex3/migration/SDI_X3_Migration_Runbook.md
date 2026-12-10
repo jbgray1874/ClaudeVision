@@ -10789,4 +10789,29 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     receipts (£909,337.88), 1 adjustment; suppliers 2,187 invoices, 3 credits (£1,609.34), 22 unallocated payments
     (£524,510.23).
   - Email to Charlotte and Claire drafted (each case, with the document and workbook attached).
+- **13:10 – The part-invoiced check, first run (Access, 10 Dec 13:07, James): what's between the orders and the
+  ledgers, sized. SCRUM-398 / SCRUM-399.**
+  - **Invoiced ahead of delivery (SO_AHEAD) and supplier invoiced ahead of receipt (PO_AHEAD): none.** No order line
+    in Access today is invoiced beyond what's delivered or received, so the case Charlotte raised doesn't arise now.
+    The check runs again at the cut-over.
+  - **Delivered, not invoiced (SO_DNI):** the first run listed 1,020 lines (GBP 5.94m, EUR 237,849). 597 of them
+    (GBP 4.9m) are credit lines - negative quantity, credit note issued, nothing delivered - which read as delivered
+    more than invoiced (0 > -1). Fixed in the check, in the extract's SODNI grid and in dni_exceptions.py: goods and
+    charges only (ordered > 0, invoiced >= 0). The real figure: **423 lines, 39 orders, 11 customers, GBP
+    1,031,173.09 + EUR 3,709.54** (395 lines open, 28 closed).
+  - **Selina's list against it (dni_exceptions.py on this run):** 369 of her 421 lines are still delivered-not-
+    invoiced, quantities the same (GBP 983,301.54 + EUR 3,709.54); 52 lines on 18 orders (her value GBP 77,834.03)
+    aren't any more - invoiced since her list, or no such line; 54 Access lines on 16 orders (GBP 47,871.55) aren't on
+    her list (28 of them one closed order). 9 of her matched lines also have something still to deliver. All her
+    accounts have Sage codes. The workbook (Read me, Summary, Her lines, Not on her list, For the load) goes to
+    Selina and Marc; the build makes it again on every run. Fixed on the way: a blank second row on each sheet
+    (freeze panes made with ws.cell()).
+  - **Received, not invoiced (PO_RNI, GRNI): 1,749 lines - GBP 1,434,520.02, EUR 187,282.98, USD 567,269.84**, the
+    oldest from Feb 2023 (236 lines from 2023, 441 from 2024). Finance's GRNI accrual; supplier invoices after go-live
+    post against it. 106 lines also carry a rejected quantity: if rejected goods should come off (received includes
+    rejected - e.g. ordered 180, received 720, rejected 540, invoiced 180), the total falls by about 166k (mixed
+    currencies). To confirm with Finance before the figure is used, and the same question for the PO load rule
+    (ordered less received less rejected). Many old small remainders: worth clearing in Access before go-live.
+  - **Part-paid open items:** not in this run (the PART_PAID block was pushed after James pulled). Re-run the whole
+    check after the pull: it gives part-paid items and the corrected SO_DNI.
 
