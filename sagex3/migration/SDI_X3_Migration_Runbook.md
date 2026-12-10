@@ -1444,6 +1444,7 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
 - `--load-day`: the day Acuity loads. Past required / expected dates become this (Sage X3 refuses past dates). Never
   in the past. If the load slips, run the same command with the new day - no new extract.
 - `--stock-date`: the stock's posted date - SDI Mig reload `20261201`; go-live `20261231`.
+- `--previous-set <zip>`: the set Acuity loaded last, so the read-me explains every difference (always pass it).
 - `--target "We are SDI"` (or the go-live folder's name) when the set is not for SDI Mig. The cost year is 2027
   automatically for stock dated 31 Dec 2026 (Acuity, 30 Nov: 2026 for test loads, 2027 for go-live).
 - **It checks the inputs first** and stops naming anything missing, a no-account / blank-code count above 0 (re-run
@@ -1454,7 +1455,11 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
   update_to_status_2`) → **3b** fix first (`fix_first.py`): every row Sage X3 refuses (`x3_refusals.py`) moves, with
   the rows that depend on it, to `4_fix_first_load_after_the_fix/`, listed with its reason and owner on its workbook's
   'Moved to fix-first' sheet and the set workbook's 'Fix first' sheet; rounding remainders under 0.001 come out and
-  are listed on 'Not open (under 0.001)' → the rules check and the zip (`rules_gate.py --zip`). Any step failing stops
+  are listed on 'Not open (under 0.001)' → **3c** the set explains itself (`explain_set.py` → `0_READ_ME.md`: each
+  file's code and what it loads, the load order with each file's lines, every fix with its Jira item, what is in
+  fix-first and who fixes it, and - with `--previous-set <the zip Acuity loaded last>` - every file compared row by row
+  with that set: same / re-dated / re-described / removed / added / moved to fix-first, each with why) → the rules
+  check and the zip (`rules_gate.py --zip`). Any step failing stops
   everything. **Fix the build, then run the whole command again - never edit, cut or zip a file by hand.**
 - **Rule 1f, changed by James 10 Dec (Run 7):** a row with an issue Sage X3 still ACCEPTS stays in the load,
   highlighted. A row Sage X3 REFUSES (a mandatory VAT / company number missing or in the wrong format for its
@@ -1479,6 +1484,13 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
    everything doubles), load in the 'Load order' sheet's order (0a–0c accounts, 1–4 products / costs / BOMs / routes,
    4b the route status update (SDI Mig), 5 stock, 6–8 orders, 9–10 open items), by the load day. Name what is in
    `4_fix_first_load_after_the_fix` (from the 'Fix first' sheet) and that it is NOT loaded until its owner fixes it.
+   Point Ethan at `0_READ_ME.md` in the zip: what each file is, the fixes, and what changed since his last set.
+4. **After Acuity's load - the reconciliation (Claire: "have you reconciled these like last time?"):** server pull of
+   the target (`x3_api.py pull so_lines po_lines works_orders stock customers suppliers supplier_invoices --env mig`,
+   plus the customer open items' data set), then `check_sdi_mig_load.py` (what went in, line by line),
+   `expected_totals.py` (what Sage should show, by account and ageing band), `compare_access_reports.py` (Finance's
+   Access reports against ours - timing differences named), `what_did_not_move.py`. Every difference named and valued;
+   the debtors and creditors totals tie to the trial balance's control accounts (Claire, 10 Dec). SCRUM-393.
 3. Runbook 0a and the running log, Jira (SCRUM-167) and the tracker.
 
 ### The go-live run (31 Dec) – what differs
@@ -1568,7 +1580,10 @@ the feeds all have to be perfect". Each line: what Finance asked, where the buil
 | F16 | Stock at zero value (421 lots, 7 Dec extract): at zero or at standard cost | waiting on Finance (SCRUM-391) | the decision then goes in the build and here |
 | F17 | Test data in SDI Mig: GBP and currency transactions to play with (9 Dec) | every set carries all open items in GBP, EUR and USD | the set workbook's 'Accounted for' counts |
 | F18 | Copies of past invoices / ADM documents | not migrated - Access stays available to look up | - |
-| F19 | Intercompany customers (SDI100 / SDI101) and staff expense suppliers: loaded, flagged; Finance decides whether they stay | loaded (rule 1f) | the register's F5 |
+| F19 | Intercompany customers (SDI100 / SDI101) and staff expense suppliers: loaded, flagged; Finance decides whether they stay. Claire 10 Dec: "If there are accounts with balances on then these need to go in" | every account with anything open is coded and loaded since 7 Dec (`add_open_accounts_to_xref.sql`) - at 7 Dec: 7 staff expense accounts, 8 items, £774.60 | the rules check's extract-against-load count (nothing left out) |
+| F20 | ESD01 (early settlement discount) and FSC01 (HMRC fuel scale charge) ARE wanted in Sage; IBS01 is not (Claire, 10 Dec) | nothing open on either, so not coded yet - SCRUM-394 | until done, they're on the extract's NEWC list (traded, nothing open) |
+| F21 | Customer accounting codes (STD non-assigned / ID assigned / EU euro) as Finance's list - it decides the debtors control account (3 Dec; Claire's answers returned 10 Dec) | `fill_customer_acccod.py` from her workbook | SCRUM-395; then `expected_totals.py` shows the control-account split |
+| F22 | Debtors and creditors totals tie to the trial balance's control accounts; Access reports at the extract's moment (Claire, 10 Dec: her reports were run 2 Dec evening, the extract later - "work with the ones you ran") | the extract's AGEDDR / AGEDCR grids are our Access reports, same data, same moment | `compare_access_reports.py` names every timing difference against hers; SCRUM-393 |
 
 ## 13. State at 27 October 2026
 
@@ -4743,7 +4758,7 @@ The figures were unchanged.
   - CRL02 → **CUC100**, ISL03 → **INN101**, SSP02 → **SSP101** (new accounts of 27 Oct, loaded in Run 3 / 4).
 - **HCL01, HCC01, GOO07:** original accounts matched by name, a list not kept in git. `sql/lookup_customer_codes.sql` (read-only) reads them from `migration.XREF_SAGE_BPC`.
 - **Answered from SDILive (`lookup_customer_codes.sql`, 19 Nov; the first run failed with Msg 208 because SSMS was on `master`, so `USE SDILive` was added):**
-  - CRC01 → CRC100 (new account, CRC Industries Europe BV; no ledger entries; in Ethan's load today);
+  - CRC01 → CRC100 (new account; no ledger entries; in Ethan's load today);
   - CRL02 → CUC100 (new account, Cucina IFG);
   - GOO07 → GOO100 (matched by name, Goodfellow & Goodfellow);
   - HCC01 → HUT100 (name, Hutchison Catering);
@@ -10545,3 +10560,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   The 'Load order' sheet now shows each file's lines after the split. Past dates moved to 11/12/2026 - a later load
   day is a rebuild (no new extract). A fresh extract (James) adds the description run-on and current data: same
   command.
+- **10:31 – Final set for Ethan, and Claire's 10 Dec email (James: "a finalized zip ... with the explanation of every fix
+  ... so we are clean for the next run").** New step 3c, `explain_set.py`: `0_READ_ME.md` in every set - each file's
+  code and content, load order with lines, every fix with its Jira item, fix-first and owners, and every file compared
+  row by row with the set Acuity loaded last (`--previous-set`). Against the 8 Dec set every difference is explained:
+  re-dated rows (load day 11 Dec), 33 product and 353 sales-order lines re-described (the 9 Dec STANDARD LINE rule),
+  routes 1 -> 2, 5,193 stock lots with the supplier lot blanked, 18 remainders out, 17 rows to fix-first; BICY, BISY,
+  YITC and BOMs unchanged. Rebuilt: PASSED (227), zip `SDI_Mig_complete_set_7Dec2206_Run7_fixed.zip` with
+  0_READ_ME.md and RULES_CHECK.md (scratchpad `for_ethan/`).
+  **Claire (10 Dec 09:41, inline on the 3 Dec email):** her aged reports were run 2 Dec evening, the extract was taken
+  later - "work with the ones you ran"; debtors / creditors totals are the TB figures; asks whether Sage's reports were
+  reconciled (SCRUM-393). Accounts set up in time: yes - Run 7 loaded the 29 new customers and 15 suppliers except
+  CRC100 and PLS500 (SCRUM-389). Section 5 accounting codes: her answers are in the workbook she attached (SCRUM-395 -
+  James to upload it). Section 7: PLS500 = Access PES03; BAL500 = BAL01; LKW500 = LKW03; Debbie is
+  getting the SIRETs. Section 8: ESD01 and FSC01 wanted in Sage, IBS01 not (SCRUM-394); staff expense accounts with
+  balances already go in (7 Dec: 7 accounts, £774.60). Section 9: her deferred-sales suggestion is for Charlotte /
+  Selina (SCRUM-376). Finance section 12b gains F19-F22.

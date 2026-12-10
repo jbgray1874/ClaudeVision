@@ -131,6 +131,8 @@ def main(argv=None):
     ap.add_argument("--cost-year", type=int, default=None, help="YITC cost year (default 2027 if the stock is dated "
                                                                 "31 Dec 2026 or later, else 2026)")
     ap.add_argument("--previous", default="", help="a previous run's out folder, for rebuild's WHAT_CHANGED.md")
+    ap.add_argument("--previous-set", default="", help="the set (zip or folder) Acuity loaded last: 0_READ_ME.md says "
+                                                       "what changed against it, file by file")
     a = ap.parse_args(argv)
     a.env = a.env or ("mig" if a.target == "SDI Mig" else "uat")
     run = Path(a.run).resolve()
@@ -165,6 +167,8 @@ def main(argv=None):
                  [py, HERE / "routes_status_update.py", run, set_dir], log)
         step("3b", "Fix first: rows Sage X3 refuses to their own files (fix_first.py - James, 10 Dec)",
              [py, HERE / "fix_first.py", set_dir], log)
+        step("3c", "The set explains itself: 0_READ_ME.md (explain_set.py - James, 10 Dec)",
+             [py, HERE / "explain_set.py", set_dir] + (["--previous", a.previous_set] if a.previous_set else []), log)
         import top_up
         stamp = top_up.cut_off(run)[1]
         zip_path = run.parent / f"{a.target.replace(' ', '_')}_complete_set_{stamp}.zip"
