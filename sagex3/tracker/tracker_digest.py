@@ -1,4 +1,4 @@
-"""The Tracker's daily email: where the Sage X3 programme stands, what moved since yesterday, charts by workstream, area
+"""The Tracker's email (9am and 5pm, weekdays): where the Sage X3 programme stands, what moved since the last email, charts by workstream, area
 and age, and buttons back to the Tracker (10 Dec 2026).
 
 James (10 Dec): "a daily job to send out an e-mail just to me for now, but for us to be able to add people as we go ...
@@ -398,6 +398,7 @@ def build(items, doc, state, reader="", today=None, history=None):
     moved = len(new) + len(finished) + len(started) + len(other)
     first = not (state or {}).get("items")
     since = (state or {}).get("at", "")
+    part = "morning" if dt.datetime.now().hour < 12 else "afternoon"   # 10 Dec: sent at 9am and 5pm
     typed = page_changes(since or (dt.datetime.now() - dt.timedelta(days=1)).isoformat())
     age = {i["id"]: (today - d).days for i in open_ for d in [raised_date(i.get("raised"))] if d}
 
@@ -405,7 +406,7 @@ def build(items, doc, state, reader="", today=None, history=None):
     when = today.strftime("%A %d %B %Y").replace(" 0", " ")
     count = (f"{days} days to go-live" if days > 1 else "Go-live tomorrow" if days == 1 else
              "Go-live today" if days == 0 else f"Day {-days + 1} after go-live")
-    pre = f"{c['open']} open · {c['p1_open']} needed for go-live · {moved} moved since yesterday · {count}"
+    pre = f"{c['open']} open · {c['p1_open']} needed for go-live · {moved} moved since the last email · {count}"
     head = (f'<tr><td bgcolor="{NAVY}" style="background:{NAVY};padding:28px 28px 24px;border-radius:14px 14px 0 0">'
             + T(f'<tr><td style="font:700 12px/16px {FONT};color:#93C5FD;letter-spacing:2px;text-transform:uppercase">'
                 f'SDI Intelligence &nbsp;·&nbsp; Sage X3 programme</td>'
@@ -413,7 +414,7 @@ def build(items, doc, state, reader="", today=None, history=None):
             + f'<div style="font:800 30px/36px {FONT};color:#FFFFFF;margin-top:14px;letter-spacing:-0.5px">'
             f'Daily Tracker</div>'
             f'<div style="font:400 15px/22px {FONT};color:#CBD5E1;margin-top:6px">Where every Sage X3 item stands this '
-            f'morning, what moved since yesterday, and where the work is.</div>'
+            f'{part}, what moved since the last email, and where the work is.</div>'
             + T(f'<tr><td bgcolor="#13284B" style="background:#13284B;border:1px solid #1E3A66;border-radius:10px;'
                 f'padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">{esc(count.split(" ")[0])}'
                 f'</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">{esc(" ".join(count.split(" ")[1:]))}'
@@ -431,7 +432,7 @@ def build(items, doc, state, reader="", today=None, history=None):
     checks = [(len(todo_p1), "go-live item" + ("s" if len(todo_p1) != 1 else "") + " not started"),
               (len(blocked), "blocked"),
               (len(old_q), "Customer Services question" + ("s" if len(old_q) != 1 else "") + " open over 30 days"),
-              (len(new), "new since yesterday")]
+              (len(new), "new since the last email")]
     checks = [(n, t) for n, t in checks if n]
     alert = ""
     if checks:
@@ -447,8 +448,8 @@ def build(items, doc, state, reader="", today=None, history=None):
              + T('<tr>' + tile(c["open"], "Open", f"of {c['total']} items", BLUE)
                  + tile(c["p1_open"], "Needed for go-live", "P1, not done", RED)
                  + tile(c["in_progress"], "In progress", "being worked on", AMBER)
-                 + tile(moved if not first else "—", "Moved since yesterday",
-                        "new, started or done" if not first else "from tomorrow", TEAL) + '</tr>')
+                 + tile(moved if not first else "—", "Moved since last email",
+                        "new, started or done" if not first else "from the next email", TEAL) + '</tr>')
              + '</td></tr>')
 
     # ---- status at a glance + go-live readiness + buttons
@@ -467,16 +468,16 @@ def build(items, doc, state, reader="", today=None, history=None):
               + f'<div style="text-align:center;padding-top:20px">{button("Open the Tracker  →", PORTAL, BLUE)}'
               f'&nbsp;&nbsp;{button("Open Jira", jira_home, NAVY, width=150)}</div></td></tr>')
 
-    hello = f"Good morning{(' ' + reader) if reader else ''},"
+    hello = f"Good {part}{(' ' + reader) if reader else ''},"
     intro = (f'<tr><td style="padding:24px 28px 0;font:400 15px/23px {FONT};color:{INK}">{esc(hello)}<br>'
-             f'This morning the Sage X3 Tracker has <b>{c["open"]}</b> items open, <b>{c["p1_open"]}</b> of them needed '
+             f'This {part} the Sage X3 Tracker has <b>{c["open"]}</b> items open, <b>{c["p1_open"]}</b> of them needed '
              f'for go-live, and <b>{len(qs)}</b> Customer Services questions waiting for an answer. Click any Jira '
              f'number to open it, or the button to work in the Tracker.</td></tr>')
 
     # ---- since yesterday
     if first:
-        mv = (f'<div style="font:400 13px/19px {FONT};color:{SLATE}">This is the first daily email. From tomorrow this '
-              f'section lists every item that was added, started or finished since the email before.</div>')
+        mv = (f'<div style="font:400 13px/19px {FONT};color:{SLATE}">This is the first Tracker email. From the next '
+              f'one, this section lists every item added, started or finished since the email before.</div>')
     else:
         mv = item_rows([(i, "new") for i in new] + finished + started + other, jira_url, show_from=True, limit=15)
     if typed:
@@ -563,7 +564,7 @@ def build(items, doc, state, reader="", today=None, history=None):
         f'<table role="presentation" class="wrap" width="680" cellpadding="0" cellspacing="0" bgcolor="{PAPER}" '
         f'style="width:680px;max-width:680px;background:{PAPER};border-radius:14px;box-shadow:0 2px 14px rgba(15,23,42,.08)">'
         + head + alert + tiles + glance + intro
-        + section("Since yesterday", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.",
+        + section("Since the last email", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.",
                   "What moved")
         + section(f"Needed for go-live &nbsp;<span style=\"color:{RED}\">{len(p1)}</span>",
                   item_rows([(i, None) for i in p1s], jira_url, limit=12),
@@ -582,9 +583,9 @@ def build(items, doc, state, reader="", today=None, history=None):
         + f'<tr><td align="center" style="padding:28px 28px 10px">{button("Open the Tracker  →", PORTAL, BLUE, width=260)}'
         f'</td></tr>'
         f'<tr><td style="padding:18px 28px 26px;font:400 11px/17px {FONT};color:{MUTED};border-top:1px solid {LINE}">'
-        f'Sent every weekday morning by SDI Intelligence from the Tracker\'s own list (Jira, Customer Services\' questions '
+        f'Sent at 9am and 5pm every weekday by SDI Intelligence from the Tracker\'s own list (Jira, Customer Services\' questions '
         f'and the data-migration fixes), with what people typed on the Tracker page. The Tracker opens on the SDI network: '
-        f'<a href="{esc(PORTAL)}" style="color:{BLUE}">{esc(PORTAL)}</a>. To be added or taken off this email, reply to '
+        f'<a href="{esc(PORTAL)}" style="color:{BLUE}">{esc(PORTAL)}</a>. To be added or taken off this email, email '
         f'James Gray.</td></tr>'
         '</table></td></tr></table></body></html>')
     subject = (f"Daily Tracker: {c['open']} open, {c['p1_open']} for go-live · {count}")

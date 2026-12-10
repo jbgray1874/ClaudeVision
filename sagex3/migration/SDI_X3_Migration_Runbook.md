@@ -10844,4 +10844,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   account's `~\SDI_X3_runs\tracker` and SYSTEM's; `check` prints which. Command:
   `schtasks --% /Create /TN "SDI Tracker daily email" /TR "<portal .venv python> ...\tracker_digest.py send" /SC WEEKLY
   /D MON,TUE,WED,THU,FRI /ST 07:30 /RU SYSTEM /RL HIGHEST /F`, then one `schtasks /Run` to prove it (Last Result 0).
+- **13:34 – The Tracker email: 9am and 5pm, five people (James: "e-mail is fantastic ... every morning at 9am and 5pm
+  ... we will update the tracker as we go"). SCRUM-397.**
+  - The first scheduled task (07:30, as SYSTEM) was created; it moves to 09:00 and a second task sends at 17:00, Monday
+    to Friday.
+  - Recipients (`C:\ProgramData\SDI\tracker_digest\recipients.txt` on the server, never in git): James and
+    Charlotte with the finance tag (they also see finance-only items), Dave Wright, Simon Foister and James Ryan
+    without it. Each gets their own email.
+  - Wording for two sends a day: "since the last email" for "since yesterday" (what moved is compared with the
+    email before, morning or afternoon), "Good morning / Good afternoon", "stands this morning / afternoon", footer
+    "Sent at 9am and 5pm every weekday", and "email James Gray" to be added or taken off (a reply would go to the SDI
+    Intelligence mailbox). The trend keeps one point per day (the last send of the day).
+  - The Tracker is the source: it's updated as the work moves (the standing rule - every change updates the runbook,
+    the Tracker and Jira in the same step), so each email is current.
 
