@@ -30,7 +30,7 @@ D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 FEEDBACK = Path(sys.argv[3]).read_text(encoding="utf-8") if len(sys.argv) > 3 else ""
 NAME = sys.argv[4] if len(sys.argv) > 4 else "SDI_Intelligence_built_with_the_team.html"
 TODAY = dt.date.today().strftime("%-d %B %Y")
-PORTAL = "http://10.0.0.5:8071"
+PORTAL = "https://sdi-app01.sdi.local:8443"
 
 
 def img(name, width=1500):

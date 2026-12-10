@@ -47,7 +47,7 @@ def ul(items):
     return f'<ul style="margin:0 0 10px 22px;padding:0">' + "".join(f"<li {LI}>{i}</li>" for i in items) + "</ul>"
 
 
-URL = "http://10.0.0.5:8071/#pinvmatch"
+URL = "https://sdi-app01.sdi.local:8443/#pinvmatch"
 B = []
 B.append(f'<p {P}><b>Subject:</b> Purchase invoices on Sage X3 - how the Capture replacement works, what to do each day, and testing it</p>')
 B.append(f'<p {P}>Hi Farhana, Charlotte,</p>')

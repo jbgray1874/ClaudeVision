@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 HOME = Path(os.getenv("CS_MORNING_HOME", r"C:\ProgramData\SDI\cs_morning"))
-PORTAL = os.getenv("CS_URL", "http://10.0.0.5:8071/#csorders")
+PORTAL = os.getenv("CS_URL", "https://sdi-app01.sdi.local:8443/#csorders")
 ENV_NAMES = {"uat": "We are SDI", "mig": "SDI Mig (test)"}
 LIMIT = 25
 

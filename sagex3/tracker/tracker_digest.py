@@ -68,7 +68,7 @@ def _runs_default():
 
 RUNS = Path(os.getenv("TRACKER_RUNS") or _runs_default())
 HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
-PORTAL = os.getenv("TRACKER_URL", "http://10.0.0.5:8071/#tracker")
+PORTAL = os.getenv("TRACKER_URL", "https://sdi-app01.sdi.local:8443/#tracker")
 GO_LIVE = dt.date.fromisoformat(os.getenv("GO_LIVE", "2027-01-04"))
 SENDER = "SDI Intelligence <sdi-intelligence@wearesdi.com>"
 SENDER_ADDR = "sdi-intelligence@wearesdi.com"

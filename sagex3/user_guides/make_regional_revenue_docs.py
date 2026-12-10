@@ -120,7 +120,7 @@ guide = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <p style="margin:10px 0 0" class="muted">The screen reads Sage X3 and never changes it. The pictures in this guide are from a test copy with made-up customers, products and values.</p></section>
 
 <section class="card"><h2>At a glance</h2>
-<p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071/#regrevenue</b> - or <b>Regional Revenue Generation Sage X3</b> in the menu, under Daily Sales. On SDI's network.</p>
+<p><b>Where:</b> SDI Intelligence, <b>https://sdi-app01.sdi.local:8443/#regrevenue</b> - or <b>Regional Revenue Generation Sage X3</b> in the menu, under Daily Sales. On SDI's network.</p>
 <ul><li><b>Its own passcode</b>: it opens with the <b>Regional Revenue passcode</b>. The Daily Sales passcode doesn't open it, and this one doesn't open Daily Sales.</li>
 <li><b>One number at the top</b> - revenue for the period - then <b>one card per source</b> with its share, its change on last year and a 12-month trend line.</li>
 <li><b>Charts</b>: the revenue mix (ring), revenue by month (stacked columns), top customers and top products.</li>
@@ -378,7 +378,7 @@ board = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 {QROWS}</section>
 
 <section class="card"><h2>Where it stands</h2>
-<div class="state"><div class="ok"><span class="t">Beta: for testing now</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>http://10.0.0.5:8071/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
+<div class="state"><div class="ok"><span class="t">Beta: for testing now</span>The whole screen, on the Sage X3 test systems (made-up data in these pictures). Open it at <b>https://sdi-app01.sdi.local:8443/#regrevenue</b> (SDI's network), or <b>Regional Revenue Generation Sage X3</b> in the menu.</div>
 <div class="next"><span class="t">To finalise by Friday 11 December</span>Your answers are built, including UK sub-con work done on works orders. Left: tick the UK sub-con suppliers (UK suppliers tab), tag the design products, and load 2025 and 2026 from Access (so this year compares with last); then the passcode goes to the board. The tags stay on the screen; if we ever want them inside Sage X3, a product statistical group is a standard Sage X3 setting, not development.</div>
 <div class="later"><span class="t">From go-live (4 January 2027)</span>Live figures from the first invoice. With 2026 brought in from Access, comparisons with last year from day one.</div></div></section>
 </main>

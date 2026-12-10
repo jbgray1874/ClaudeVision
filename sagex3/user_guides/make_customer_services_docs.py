@@ -24,7 +24,7 @@ except ImportError:
 
 D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 TODAY = dt.date.today().strftime("%-d %B %Y")
-URL = "http://10.0.0.5:8071/#x3search"
+URL = "https://sdi-app01.sdi.local:8443/#x3search"
 _cache = {}
 
 
