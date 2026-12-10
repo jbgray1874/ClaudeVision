@@ -69,6 +69,8 @@ Say "  port $Port`: free"
 
 # 3. Caddy itself: the official release, checked against its published SHA-512 checksum.
 New-Item -ItemType Directory -Force $Dir, "$Dir\data" | Out-Null
+# The certificate authority's private key lives in data: only SYSTEM (the service) and Administrators may read it.
+icacls "$Dir\data" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
 $exe = "$Dir\caddy.exe"
 if (-not (Test-Path $exe)) {
     $base = "https://github.com/caddyserver/caddy/releases/download/v$Ver"
