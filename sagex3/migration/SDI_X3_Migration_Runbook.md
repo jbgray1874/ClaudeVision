@@ -10667,7 +10667,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Mig's migrated customer items aren't in x3Sales.salesInvoice, so their node is found with `x3_api.py find-fields`
     (never guessed). The pull went to the user's own export folder (X3_EXPORT_DIR wasn't set in that window).
   - **Correction:** earlier today Finance were told the Access order numbers were on the search screen - they are now.
-- **12:25 – Wrap-up (James: "make sure the builds are updated, trackers are updated and jira is in line ... get the
+- **12:22 – Wrap-up (James: "make sure the builds are updated, trackers are updated and jira is in line ... get the
   e-mails and responses finalized with any attachments ... documents around finance approach and reconciliation ...
   a daily job to send out an e-mail").**
   - **Final Run 7 set rebuilt** (`regenerate.py`, 7 Dec inputs, load day 11 Dec, with Finance's customer list and VAT /
