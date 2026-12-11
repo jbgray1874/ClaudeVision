@@ -11172,4 +11172,16 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   sub-assemblies add their own routes and set-ups). So Sage X3's standard = the material cost we loaded + labour and
   machine cost from its routes at its work-centre rates - a standard cost calculation run in Sage X3. The placeholder
   route (99,999.999) is the extreme case. Access's lot cost is what Access booked, so the two measure different things.
+- **11:56 – Correction: 'put back the standards we sent' is not an option (SCRUM-414, James).** James: "does this not cause
+  problems with MADE stock not including manufacturing costs?" Yes. Our YITC is Access's **material** cost only
+  (`rebuild/costs.py`: PMA_COST_MAT per unit; MATCST), so restoring it would take made stock on with no labour or
+  overhead. The take-on file's price is Access's **full** lot cost (LOT_COST_EACH + LOT_LAB_COST_EACH + LOT_OHD_COST_EA
+  + LOT_OTHER_COST_EA). The valid choices for Finance:
+  - (a) take made stock on at Access's lot cost: it includes Access's labour and overhead and matches Access and the TB.
+    Sage X3's STD valuation ignores the entered price, so Jim to say how (e.g. the standard set to the lot cost for the
+    take-on, then revalued);
+  - (b) take it on at Sage X3's standard once the routes, work-centre rates and set-ups are right, and post the difference
+    from Access's value as a cut-over revaluation.
+  Either way the go-forward standards need material + labour + overhead from correct routes - Sage X3 adding route cost
+  is right in principle; the routes are what's wrong. Workbook labels corrected ('material cost we loaded').
 
