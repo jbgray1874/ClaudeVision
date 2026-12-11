@@ -11077,3 +11077,34 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **09:38 – Tracker: the two Jameses kept apart (Charlotte).** The 09:26 resend reached all six (James: "looks VERY GOOD"); Charlotte switches to the new links on Monday and keeps the 9am / 5pm pair. Her point: "separate the James's if any actions are for JR". Every Tracker owner / raised-by of plain "James" (all James Gray) now reads "James Gray" (also "James Gray / Acuity", "James Gray (load check)"); CSQ-27 (project codes mandatory on sales orders - "James R and Charlotte to decide") now owned by James Ryan / Charlotte Blackwell. From here, James Ryan's actions are recorded as "James Ryan", never "James".
 - **09:41 – James Ryan's items on the Tracker.** Searched every item for James Ryan / James R / JR: CSQ-27 (already James Ryan / Charlotte Blackwell), CSQ-29 (who closes project codes - its note said "an SDI decision (James R and Charlotte), with CSQ-27") now owned by James Ryan / Charlotte Blackwell, SCRUM-378 (Regional Revenue: waiting on him for the UK sub-con supplier ticks and design tags, due 11 Dec) now owned by James Ryan. SCRUM-397 only mentions him as a Tracker email recipient.
 - **09:47 – Tracker email 'Who raised the open items': the two Jameses apart.** The chart cut every raiser to the first word, so James Gray showed as "James". `tracker_digest.py` now keeps first names except for a James, who shows with his surname (James Gray / James Ryan). On today's items: Selina 35, Ethan 15, James Gray 11, Sue 6, Claire 4, Charlotte 3, Dave 2, SDI 1, Jenny 1; 92 with no name.
+- **10:07 – Marc's 'SDI Master data' (11 points) checked against the 10 Dec set and SDI Mig.** Each point against what we
+  sent Ethan on 10 Dec, the build, and SDI Mig as read on 10 Dec. Workbook for Marc and Ethan (scratchpad
+  `marc11/out/`, business data, not in git): Marc's 11 points, Customer VAT and tax (19), Service products (237),
+  Works orders fix-first (13).
+  1. Descriptions: in the build since 9 Dec (name in Description 1, run-on into 2 and 3, article number and EAN in their
+     own fields); 33 products re-described in the 10 Dec set; the run-on comes with the next extract.
+  2. Store addresses (TES101): in the build since 30 Nov on the go-live customer file (SCRUM-369); waiting on Customer
+     Services for the 59 store numbers on two addresses; then the renumbered addresses go to SDI Mig.
+  3. Supplier lot: Access's own lot reference, not the supplier's batch; blank since 9 Dec; no need for optional lot.
+  4. Phantoms: yes - S copies (FGML) in SDI Mig since 8 Dec; the set reuses them; PHANT_to_S_codes.csv lists 465.
+  5. **Service products - new gap (SCRUM-412):** CARRIAGE, INSTALLATION, DELIVERY are RAWML in Sage X3; TES-DELIVERY
+     and the customer *-INSTALL codes are FGSL (stock-managed once FGSL changes). 37 of 237 service codes are on the
+     set, on 353 sales order lines. Marc names the non-managed category; Acuity change the loaded codes (an import can't
+     change a loaded product's category, Ethan 5 Nov); the build then uses it.
+  6. Invoicing method: Customer Services set it by hand (agreed 9 Dec).
+  7. **Customer VAT - new gap (SCRUM-413):** 19 SDI Mig customers lack the VAT number Access holds; 8 are set up as
+     domestic (DOM / GB) though abroad, including both French ones (SAS101, TEC120). Cause: SDI Mig's records predate
+     the 4 Nov VAT fill and the reload sets carry only new customers, so it never reached SDI Mig. Update list to
+     Acuity; TEC116's Access number isn't a valid PL number (Finance). Lesson: a reload set fixes only what it carries -
+     master-data fixes to records already in SDI Mig need their own update list.
+  8-9. Postcodes and state: fixed in Run 5, none in Run 7. **Build change:** `x3_refusals.py` gains Run 5's address
+     rules (CA postcode without a space; PT postcode without a dash and with a county; AE / BR state field empty) in
+     `address_reasons()` / `row_reasons()`, used by `fix_first.py` and `rules_gate.py`, so a refused address goes to
+     fix-first and the rules check fails it. Tests: `test_x3_refusals.py` ALL PASS (9 new). The 10 Dec set rechecked:
+     PASSED, no address refusals.
+  10. Supplier banks (R5-BPSC): waiting on Finance - BAL500's UK bank details (London branch, UK supplier), LKW500's
+      IBAN.
+  11. Works orders: the 13 in fix-first (SCRUM-390) - 7 plating orders on RAWML products, 5 with no BOM 10, 1 with no
+      route 10; Production / Marc.
+  - Jira: SCRUM-412 and SCRUM-413 created; SCRUM-369, SCRUM-362 (R5-BPSC) and SCRUM-390 commented. Tracker in step.
+

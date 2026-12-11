@@ -32,6 +32,18 @@ for cry in ("DE", "RO", "LT", "IE", "HK", "GB"):
 check("a VAT number of another country: refused", R.account_reasons("DE", "FR12123456789", ""))
 check("Greece's VAT prefix is EL: accepted", not R.account_reasons("GR", "EL123456789", ""))
 check("a GB account with a GB VAT number: accepted", not R.account_reasons("GB", "GB123456789", ""))
+# Run 5 address rules (11 Dec - Marc's postcode / state points)
+check("Canadian postcode with a space: refused", R.address_reasons("CA", "M5V 2T6"))
+check("Canadian postcode without a space: accepted", not R.address_reasons("CA", "M5V2T6"))
+check("Portuguese postcode with a dash: refused", R.address_reasons("PT", "1000-001", "LISBOA"))
+check("Portuguese postcode, no dash, county filled: accepted", not R.address_reasons("PT", "1000001", "LISBOA"))
+check("Portuguese address with no county: refused", R.address_reasons("PT", "1000001", ""))
+check("UAE address with the state field filled: refused", R.address_reasons("AE", "", "", "DUBAI"))
+check("UK address with UK in column AH: accepted", not R.address_reasons("GB", "AL4 0JJ", "", "UK"))
+_bpc = [""] * 34; _bpc[1], _bpc[22], _bpc[24] = "CAN100", "M5V 2T6", "CA"
+check("a customer row with a Canadian postcode with a space: refused", R.row_reasons("YA004BPC", _bpc))
+_bps = [""] * 33; _bps[1], _bps[3], _bps[17], _bps[18] = "ABC500", "GB", "AL4 0JJ", "GB"
+check("a UK supplier row: accepted", not R.row_reasons("YA004BPS", _bps))
 
 # works orders - the build's own 'Issues to fix' wording
 check("no BOM on code 10: refused", R.mfg_reason("product has no BOM on code 10 - loaded as it is; ..."))

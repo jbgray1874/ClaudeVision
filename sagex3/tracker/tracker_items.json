@@ -1951,10 +1951,10 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": " 9 Dec: Ethan (Run 7) asks for it in the BPC file. Rule tightened - a branch is a leading number repeated at the end or 4-5 digits (3,631 of 3,751 addresses on the 7 Dec list); 59 branch numbers sit on two Access addresses and stop the run if both load. Runs on the go-live customer file. 9 Dec 19:43: answered to Ethan in the Run 7 follow-up - runs on the go-live customer file; Customer Services resolving the 59 store numbers on two addresses first.",
+   "answer": "9 Dec: Ethan (Run 7) asks for it in the BPC file. Rule tightened - a branch is a leading number repeated at the end or 4-5 digits (3,631 of 3,751 addresses on the 7 Dec list); 59 branch numbers sit on two Access addresses and stop the run if both load. Runs on the go-live customer file. 9 Dec 19:43: answered to Ethan in the Run 7 follow-up - runs on the go-live customer file; Customer Services resolving the 59 store numbers on two addresses first. 11 Dec 10:07: Marc raised it again (Master data point 2). Waiting on Customer Services to settle the 59 store numbers on two addresses; then TES101's renumbered delivery addresses go to SDI Mig.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-09",
+   "jira_updated": "2026-12-11",
    "sdi_only": false
   },
   {
@@ -2103,10 +2103,10 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "",
+   "answer": "11 Dec 10:07: Marc raised it again (Master data point 10). Waiting on Finance: BAL500's UK bank details (London branch, set up as a UK supplier) and LKW500's IBAN; then YA004BPSC is rebuilt.",
    "finance_only": false,
    "kind": "Fix",
-   "jira_updated": "2026-12-09",
+   "jira_updated": "2026-12-11",
    "sdi_only": false
   },
   {
@@ -3585,10 +3585,10 @@
    "owner": "",
    "raised_by": "Ethan Davies (Acuity)",
    "raised": "2026-12-09",
-   "answer": "7 sub-contract plating orders on RAWML products (six zinc, Sept 2025, nothing made; one chrome, made in full); 2 prototype orders on a product with no BOM; 3 more with no BOM; 1 with no route. In the fix-first folder. Close in Access (drops from the next extract) or add the BOM / route in Sage X3 (then the fix-first file loads).",
+   "answer": "7 sub-contract plating orders on RAWML products (six zinc, Sept 2025, nothing made; one chrome, made in full); 2 prototype orders on a product with no BOM; 3 more with no BOM; 1 with no route. In the fix-first folder. Close in Access (drops from the next extract) or add the BOM / route in Sage X3 (then the fix-first file loads). 11 Dec 10:07: Marc's Master data point 11 is these 13; the list went to Marc and Ethan.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-10",
+   "jira_updated": "2026-12-11",
    "sdi_only": false
   },
   {
@@ -3970,6 +3970,44 @@
    "sdi_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-10"
+  },
+  {
+   "parent": "SCRUM-40",
+   "group": "Data migration",
+   "area": "Data Migration",
+   "priority": "P1",
+   "raised": "2026-12-11",
+   "raised_by": "Marc Davies (Acuity)",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-11",
+   "sdi_only": false,
+   "id": "SCRUM-412",
+   "ref": "MIG-SERV",
+   "jira": "SCRUM-412",
+   "status": "To Do",
+   "owner": "Marc Davies (Acuity)",
+   "title": "Service products (carriage, delivery, installation) as non-managed items in Sage X3",
+   "answer": "11 Dec 10:07: Sage X3 holds the service codes as stock-managed products: CARRIAGE, INSTALLATION and DELIVERY are RAWML; TES-DELIVERY and the customer *-INSTALL codes are FGSL, which becomes stock-managed with the FGSL change. 37 of the 237 service codes are on the 10 Dec set (353 sales order lines). Marc to name the non-managed category; Acuity move the listed codes in SDI Mig and We are SDI (an import can't change a loaded product's category); the build then uses it. List sent to Marc and Ethan."
+  },
+  {
+   "parent": "SCRUM-40",
+   "group": "Data migration",
+   "area": "Data Migration",
+   "priority": "P1",
+   "raised": "2026-12-11",
+   "raised_by": "Marc Davies (Acuity)",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-11",
+   "sdi_only": false,
+   "id": "SCRUM-413",
+   "ref": "MIG-CUSVAT",
+   "jira": "SCRUM-413",
+   "status": "To Do",
+   "owner": "Ethan Davies (Acuity)",
+   "title": "SDI Mig customers: 19 export customers missing their VAT number, 8 of them set up as domestic",
+   "answer": "11 Dec 10:07: 19 SDI Mig customers lack the VAT number Access holds. 8 are set up as domestic (DOM / GB) although abroad, including both French ones (SAS101, TEC120). They came from an early customer load, before the 4 Nov VAT fill; the reload sets carry only new customers. Update list (tax rule ROWC, category ROW, country, VAT number) sent to Acuity. TEC116's Access number isn't a valid PL number: Finance to confirm. The go-live customer file carries the right values."
   }
  ]
 }

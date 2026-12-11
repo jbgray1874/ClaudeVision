@@ -184,11 +184,11 @@ def check(files, a):
         # ---- Run 7 (10 Dec): rows Sage X3 refuses never sit in a main load file (x3_refusals.py, fix_first.py)
         if k in RF.ACCOUNT_COLS:
             c = RF.ACCOUNT_COLS[k]
-            bad = [f"{r[c['code']]}: {'; '.join(RF.account_reasons(r[c['cry']], r[c['eec']], r[c['crn']]))}"
-                   for r in rows if RF.account_reasons(r[c["cry"]], r[c["eec"]], r[c["crn"]])]
+            bad = [f"{r[c['code']]}: {'; '.join(RF.row_reasons(k, r))}" for r in rows if RF.row_reasons(k, r)]
             if not ff:
-                g.add("Run 7", n, "no account Sage X3 refuses (mandatory VAT / company number, their formats) - those "
-                      "go to fix-first", len(bad), sorted(set(bad)), note=pre)
+                g.add("Run 7", n, "no account Sage X3 refuses (mandatory VAT / company number, their formats; Run 5's "
+                      "CA / PT postcode and AE / BR state rules) - those go to fix-first", len(bad), sorted(set(bad)),
+                      note=pre)
         # ---- Finance (Claire, 6 Dec; runbook 12b): a new account's code is the first three letters, then 1xx for a
         # customer or 5xx for a supplier (8 Dec: the 7 Dec script numbered suppliers from 100)
         if k in ("YA004BPC", "YA004BPS"):

@@ -141,7 +141,7 @@ def split(set_dir):
             c = R.ACCOUNT_COLS[k]
             side = "c" if k == "YA004BPC" else "s"
             for r in rr:
-                why = R.account_reasons(r[c["cry"]], r[c["eec"]], r[c["crn"]])
+                why = R.row_reasons(k, r)
                 if why:
                     bad_acc[side].setdefault(r[c["code"]], "; ".join(why))
         if k == "YA004MFG":
