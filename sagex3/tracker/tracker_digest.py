@@ -604,7 +604,11 @@ def build(items, doc, state, reader="", today=None, history=None):
                 (f" {no_date} have no raised date." if no_date else ""))
 
     # ---- who raised the open items
-    rb = Counter(re.split(r"[\s/(,]+", (i.get("raised_by") or "").strip())[0] for i in open_)
+    def raiser(v):
+        """First names, except the two Jameses (Charlotte, 11 Dec): James Gray and James Ryan are kept apart."""
+        w = re.split(r"[\s/(,]+", re.split(r"[/(,]", (v or "").strip())[0].strip())
+        return " ".join(w[:2]) if w and w[0].lower() == "james" and len(w) > 1 and w[1] else (w[0] if w else "")
+    rb = Counter(raiser(i.get("raised_by")) for i in open_)
     no_name = rb.pop("", 0)
     raisers = hbars([(n, v, "") for n, v in rb.most_common(8)], BLUE)
     raised_note = "Open items by the person who raised them." + (f" {no_name} came in with no name recorded." if no_name else "")
