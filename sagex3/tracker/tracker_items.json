@@ -4027,6 +4027,25 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-11",
    "sdi_only": false
+  },
+  {
+   "id": "SCRUM-415",
+   "ref": "UI-THEME",
+   "jira": "SCRUM-415",
+   "parent": "",
+   "group": "Portal",
+   "area": "All Sage X3 screens",
+   "title": "Every Sage X3 screen: Full screen and a Light / Dark switch that follows the portal",
+   "status": "In Progress",
+   "priority": "P2",
+   "owner": "James Gray",
+   "raised_by": "James Gray",
+   "raised": "2026-12-11",
+   "answer": "11 Dec 12:51: screen_chrome.py adds it to all 10 screens: each takes the portal's Light / Dark choice (sdi.view.theme) before drawing; the portal's switch reaches open screens at once; on their own they show a Light / Dark switch; every screen has Full screen (own tab from the portal, browser full screen on its own; Live Orders keeps its button); Live Orders redraws its charts. Browser-tested on all 10. Next: pull, robocopy, add_live_orders_to_portal.py --apply.",
+   "finance_only": false,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-11",
+   "sdi_only": false
   }
  ]
 }

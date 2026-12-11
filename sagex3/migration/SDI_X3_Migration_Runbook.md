@@ -11202,4 +11202,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Email to Jim (reply-all; Outlook-ready HTML in scratchpad `jim/`) with the comparison, the split, why made stock
     differs, the top three, the two small items, and the decisions (Jim 1-3, Finance (a)/(b) - recommending (a) Access's
     full lot cost for the take-on, Production: placeholder routes, set-ups, rates).
+- **12:51 – Every screen: Full screen and Light / Dark (SCRUM-415).** James: Live Orders' Full screen turns white and can't
+  change colour. Cause: the portal keeps Light / Dark in the browser (localStorage `sdi.view.theme`, dark unless chosen) but
+  no screen read it - they followed the PC's colour setting - and Full screen opens the page on its own, with no switch.
+  New `sagex3/production/live_orders/screen_chrome.py` writes one marked block into all 10 screen pages (Live Orders,
+  Prototype Orders, Search, Customer Services, Regional Revenue, Purchase Invoice Match, Estimate, Daily Sales, Commercial
+  Invoices, Tracker / Reports): the theme set in <head> before drawing; the portal's switch reaches open screens (storage
+  event); on its own a screen shows a Light / Dark switch, bottom right; Full screen everywhere (own tab from the portal,
+  browser full screen on its own; Live Orders keeps its button); Live Orders redraws its charts on a switch. Run again: no
+  change (`--check`). Chromium test on all 10 (standalone, in a frame, portal switch, Full screen): ALL PASS. Deploy:
+  pull, robocopy (5 pages are served from the repo), `add_live_orders_to_portal.py --apply` (copies the other 5).
 

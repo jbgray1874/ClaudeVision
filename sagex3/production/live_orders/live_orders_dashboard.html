@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- SDI_SCREEN_THEME (11 Dec; screen_chrome.py) -->
+<script>(function(){var t='dark';try{var q=new URLSearchParams(location.search).get('theme'),s=localStorage.getItem('sdi.view.theme');
+t=(q==='light'||q==='dark')?q:(s==='light'||s==='dark')?s:'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t)})();</script>
+<!-- /SDI_SCREEN_THEME -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Live Orders</title>
@@ -916,10 +920,46 @@ try{const t=sessionStorage.getItem('loTab');if(t&&(onPortal||t!=='wb'))go(t)}cat
 // A link can open one view directly, e.g. …/dashboard?view=ug for the user guide (23 Nov: linked from the email to users).
 try{const v=new URLSearchParams(location.search).get('view');if(v&&$('#v-'+v)&&(onPortal||v!=='wb'))go(v)}catch(e){}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(D){const t=document.querySelector('nav.tabs button.on');render(D);if(t)go(t.dataset.v)}})}catch(e){}
+// 11 Dec: the Light / Dark switch (screen_chrome.py) redraws the charts in the new colours too
+addEventListener('sdi-theme',()=>{if(D){const t=document.querySelector('nav.tabs button.on');render(D);if(t)go(t.dataset.v)}});
 if(window.LIVE_ORDERS_DATA)render(window.LIVE_ORDERS_DATA);
 else if(src)load(src,'');
 </script>
 <!-- 2 Dec: a scroll bar above wide tables too (shared by every Sage X3 screen) -->
 <script src="/api/live-orders/topscroll.js"></script>
+<!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
+<style>
+#sdiChrome{position:fixed;right:14px;bottom:14px;z-index:2147483000;display:flex;gap:6px;
+  font:600 12px/1 "Segoe UI",system-ui,Arial,sans-serif}
+#sdiChrome button{padding:7px 11px;border-radius:8px;border:1px solid rgba(128,128,128,.6);background:#262726;color:#f1f1ee;
+  cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.85;font:inherit}
+:root[data-theme="light"] #sdiChrome button{background:#fff;color:#1c1c1c}
+#sdiChrome button:hover{opacity:1}
+#sdiChrome button[hidden]{display:none}
+@media print{#sdiChrome{display:none}}
+</style>
+<div id="sdiChrome"><button type="button" id="sdiTheme"></button><button type="button" id="sdiFull"></button></div>
+<script>
+(function(){
+  var R=document.documentElement,K='sdi.view.theme',framed;try{framed=window.top!==window.self}catch(e){framed=true}
+  var tb=document.getElementById('sdiTheme'),fb=document.getElementById('sdiFull');if(!tb||!fb)return;
+  function cur(){return R.getAttribute('data-theme')==='light'?'light':'dark'}
+  function label(){var l=cur()==='light',fs=!!document.fullscreenElement;
+    tb.textContent=l?'\u263E Dark':'\u2600 Light';tb.title=l?'Switch to a dark background':'Switch to a white background';
+    fb.textContent=fs?'\u2921 Exit full screen':'\u26F6 Full screen';
+    fb.title=framed?'Open this screen on its own, filling the window (a new tab)':(fs?'Leave full screen (or press Esc)':'Fill the whole screen (Esc to leave)')}
+  function set(t,save){R.setAttribute('data-theme',t);if(save){try{localStorage.setItem(K,t)}catch(e){}}label();
+    try{window.dispatchEvent(new CustomEvent('sdi-theme',{detail:t}))}catch(e){}}
+  tb.onclick=function(){set(cur()==='light'?'dark':'light',true)};
+  fb.onclick=function(){if(framed){window.open(location.pathname+location.search+location.hash,'_blank');return}
+    if(document.fullscreenElement){document.exitFullscreen()}else if(R.requestFullscreen){R.requestFullscreen().catch(function(){})}};
+  document.addEventListener('fullscreenchange',label);
+  window.addEventListener('storage',function(e){if(e.key===K&&(e.newValue==='light'||e.newValue==='dark'))set(e.newValue,false)});
+  tb.hidden=framed;                                   // inside the portal, the portal's Light / Dark button drives it
+  fb.hidden=!!document.getElementById('fullbtn');      // Live Orders has its own Full screen button
+  label();
+})();
+</script>
+<!-- /SDI_SCREEN_CHROME -->
 </body>
 </html>
