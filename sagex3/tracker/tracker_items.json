@@ -3585,7 +3585,7 @@
    "owner": "",
    "raised_by": "Ethan Davies (Acuity)",
    "raised": "2026-12-09",
-   "answer": "7 sub-contract plating orders on RAWML products (six zinc, Sept 2025, nothing made; one chrome, made in full); 2 prototype orders on a product with no BOM; 3 more with no BOM; 1 with no route. In the fix-first folder. Close in Access (drops from the next extract) or add the BOM / route in Sage X3 (then the fix-first file loads). 11 Dec 10:07: Marc's Master data point 11 is these 13; the list went to Marc and Ethan.",
+   "answer": "7 sub-contract plating orders on RAWML products (six zinc, Sept 2025, nothing made; one chrome, made in full); 2 prototype orders on a product with no BOM; 3 more with no BOM; 1 with no route. In the fix-first folder. Close in Access (drops from the next extract) or add the BOM / route in Sage X3 (then the fix-first file loads). 11 Dec 10:07: Marc's Master data point 11 is these - 16 in the 11 Dec reload set (these 13 plus 3 prototype orders whose product is in SDI Mig with no BOM, SCRUM-402); the list went to Marc and Ethan.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-11",

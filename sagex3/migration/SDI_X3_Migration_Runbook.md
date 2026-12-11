@@ -11107,4 +11107,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   11. Works orders: the 13 in fix-first (SCRUM-390) - 7 plating orders on RAWML products, 5 with no BOM 10, 1 with no
       route 10; Production / Marc.
   - Jira: SCRUM-412 and SCRUM-413 created; SCRUM-369, SCRUM-362 (R5-BPSC) and SCRUM-390 commented. Tracker in step.
+- **10:53 – Which set Acuity load on 11 Dec (James: "does the Ethan_attachments zip still apply?").** Partly. Its set,
+  `SDI_Mig_complete_set_7Dec2206_Run7_final.zip` (12:19, 10 Dec), was replaced at 15:01 the same day by
+  `SDI_Mig_set_7Dec2206_for_11Dec_reload.zip`, built against SDI Mig as pulled 10 Dec. The newer set sends only the
+  master data SDI Mig lacks (0 customers, 1 supplier, 11 products, 180 BOM lines, 265 routes, instead of re-sending
+  Run 7's 63 / 15 / 640 / 1,143 / 1,277). It reuses the S codes, holds 16 works orders in fix-first (3 more, SCRUM-402),
+  updates 32,698 routes to status 2 and adds 6_customer_sales_reps and 7_zero_value_stock. Its read-me says reset the
+  stock first (SCRUM-401). No record of it reaching Ethan, so it goes with the Marc / Ethan reply. The zip's other four
+  files still apply: the Run 7 follow-up lists, the supplier VAT / SIRET updates, the customer accounting code updates,
+  and the trial balance mapping for Jim. The Marc workbook is now built from the reload set, so works orders read 16.
 
