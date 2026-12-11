@@ -11262,3 +11262,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     placeholder routes).
   - Selina Kuddus: SCRUM-369 (59 TES101 store numbers), new SCRUM-420 (invoicing method set by hand at go-live).
   - The new items' numbers match the follow-up emails of 11 Dec.
+- **13:54 – Jira and Tracker checked against today's work (James: "are the Jira tasks and the tracker comments up to date?").**
+  All 145 Tracker items that are Jira items compared on status: one difference, SCRUM-414 (Tracker In Progress, Jira To
+  Do) - Jira moved to In Progress. Today's work missing from Jira, now added as comments: SCRUM-414 (final split, email
+  to Jim sent), SCRUM-410 (90-day certificate live, works on James's PC, next steps), SCRUM-401 / 402 (11 Dec reload
+  set sent: reset first, BOMs / routes, 16 in fix-first), SCRUM-412 (workbook sent to Marc and Ethan), SCRUM-397
+  (Tracker email: 6 recipients, heads-up and links, the two Jameses), SCRUM-405 (run log and hardening, delivery
+  confirmed, recipients from Monday), SCRUM-393 (stock difference explained in SCRUM-414). SCRUM-378 tagged
+  [James Ryan] with its label. Tracker notes on the same items brought up to date.
