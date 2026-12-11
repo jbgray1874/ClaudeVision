@@ -11184,4 +11184,22 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     from Access's value as a cut-over revaluation.
   Either way the go-forward standards need material + labour + overhead from correct routes - Sage X3 adding route cost
   is right in principle; the routes are what's wrong. Workbook labels corrected ('material cost we loaded').
+- **12:00 – Stock reconciliation: final split and the email to Jim (SCRUM-414).** Exact sums (`jim/build_recon.py`, scratchpad):
+  | Cause | Products | Our file | Sage X3 posted | Difference |
+  |---|---|---|---|---|
+  | Bought-in (FIF) | 3,895 | £3,934,063.52 | £3,937,197.60 | £3,134.08 |
+  | Made, no route time (Sage X3 = our material cost) | 308 | £124,527.42 | £117,072.51 | -£7,454.91 |
+  | Made, route time (labour + machine added) | 406 | £421,065.45 | £1,136,526.86 | £715,461.41 |
+  | Made, placeholder route | 25 | £32,810.00 | £149,774.27 | £116,964.27 |
+  | At £0 in our file, posted at Sage X3's standard | 27 | £0.00 | £8,247.70 | £8,247.70 |
+  | In our file, not posted (powder-coat) | 15 | £8,405.04 | £0.00 | -£8,405.04 |
+  | Total | 4,676 | £4,520,871.43 | £5,348,818.94 | £827,947.51 |
+  - The 27 'posted, not in the file' are lots at £0 in our file (Jim's summary drops zero-value products): 205
+    products / 334 lots are at £0; Sage X3 put its standard on 27. The 15 not posted are powder-coat products (113 other
+    powders posted) - Ethan's import log to say why.
+  - MS-0347061: across every BOM level its routes give 15.4 min run and 125 min set-up a unit - can't explain £1,009.63
+    of labour a unit even with every set-up on one unit (2.3 h, over £400 an hour) - for Jim to check.
+  - Email to Jim (reply-all; Outlook-ready HTML in scratchpad `jim/`) with the comparison, the split, why made stock
+    differs, the top three, the two small items, and the decisions (Jim 1-3, Finance (a)/(b) - recommending (a) Access's
+    full lot cost for the take-on, Production: placeholder routes, set-ups, rates).
 
