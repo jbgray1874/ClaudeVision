@@ -25,6 +25,8 @@ Writes <set>/5_dni_exceptions/DNI_exceptions_<cut-off>.xlsx - codes only:
   Not on the list     the other delivered-not-invoiced lines in Access
   For the load        the matched lines in one plain layout (Sage customer, Access SO and line, product, quantity
                       delivered not invoiced, price, currency) - mapped to the template Marc confirms
+and <set>/5_dni_exceptions/dni_lines.csv (11 Dec): the same matched lines for the Customer Services screen's "To invoice
+from Access" list - copied to C:\\ProgramData\\SDI\\dni\\dni_lines_<env>.csv on the server.
 
 Nothing here goes into the main load files until Marc confirms how Sage X3 takes them (a delivery that moves no stock,
 or the line at ordered - invoiced with the same quantity of stock to deliver from). Read-only on Access and Sage X3.
@@ -39,7 +41,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rebuild"))
-from common import read_grids  # noqa: E402
+from common import product_code, read_grids  # noqa: E402
 
 HEAD = PatternFill("solid", fgColor="1F3864")
 TOTAL = PatternFill("solid", fgColor="FFF2CC")
@@ -261,13 +263,44 @@ def main():
     xout = out / f"DNI_exceptions_{stamp}.xlsx"
     wb._sheets = [wb[n] for n in ("Read me", "Summary", "Listed lines", "Not on the list", "For the load")]
     wb.save(xout)
+    cout = write_screen_list(out, stamp, listed, access, pairs)
     print(f"Her list: {len(listed)} lines, {len({r['so'] for r in listed})} orders, "
           f"value {sum(r['value'] for r in listed):,.2f}")
     print(f"Matched to Access: {len(pairs)} ({lv[0]} same quantities, {lv[1]} ordered changed, {lv[2]} moved since); "
           f"not delivered-not-invoiced now: {len(unmatched)}; matched with no Sage customer: {no_sage}")
     print(f"Access delivered-not-invoiced lines not on her list: {len(others)}")
     print(xout)
+    print(f"{cout}  <- for the Customer Services screen: copy to C:\\ProgramData\\SDI\\dni\\dni_lines_<env>.csv on the server")
     return 0
+
+
+# 11 Dec (James: "yes, build the DNI list for Selina" - SCRUM-398, the fallback if Sage X3 can't take her lines as
+# deliveries): her matched lines as a plain file for the Customer Services screen's "To invoice from Access" list
+# (x3_search.py dni()), which ticks each one off as its Sage X3 invoice appears. Codes only - no names.
+SCREEN_COLS = ["As at", "Sage customer", "Access customer", "Access SO", "Access line", "Product", "Access part",
+               "Order date", "Customer PO", "Project", "Delivered not invoiced", "Unit price", "Currency", "Value",
+               "Still to deliver"]
+
+
+def iso(s):
+    s = str(s or "").strip()
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else s[:10]
+
+
+def write_screen_list(out, stamp, listed, access, pairs):
+    import csv
+    path = out / "dni_lines.csv"
+    order = sorted(pairs, key=lambda i: (access[pairs[i][0]]["so"], num(access[pairs[i][0]]["line"])))
+    with open(path, "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.writer(fh)
+        w.writerow(SCREEN_COLS)
+        for i in order:
+            x, r = access[pairs[i][0]], listed[i]
+            # Product: the Sage X3 code, by the build's own rule (runbook 4.1: "12436-00-GA1 OS" -> 12436-00-GA1OS)
+            w.writerow([stamp, x["sage"], x["account"], x["so_text"], x["line"], product_code(x["part"]), x["part"],
+                        iso(x["order_date"]), r["po"], r["project"], x["dni"], x["price"], x["ccy"], x["value"],
+                        x["to_deliver"]])
+    return path
 
 
 if __name__ == "__main__":

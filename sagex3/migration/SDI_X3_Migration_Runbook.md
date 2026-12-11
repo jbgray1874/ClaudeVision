@@ -11270,3 +11270,32 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   (Tracker email: 6 recipients, heads-up and links, the two Jameses), SCRUM-405 (run log and hardening, delivery
   confirmed, recipients from Monday), SCRUM-393 (stock difference explained in SCRUM-414). SCRUM-378 tagged
   [James Ryan] with its label. Tracker notes on the same items brought up to date.
+- **14:12 – Selina's delivered-not-invoiced list built: "To invoice from Access" on the Customer Services screen
+  (SCRUM-398).** James: "yes, build the DNI list for Selina" - the fallback if Sage X3 can't take her lines as deliveries.
+  - **Build (`scripts/dni_exceptions.py`, step 3d):** besides the workbook it now writes
+    `5_dni_exceptions/dni_lines.csv` - her matched lines, codes only, with the **Sage X3 part code by the build's own
+    rule** (`common.product_code`: "12436-00-GA1 OS" -> 12436-00-GA1OS; 289 of the 369 lines differ from Access) and the
+    Access code beside it. On the server it goes in `C:\ProgramData\SDI\dni\dni_lines.csv` (or `dni_lines_<env>.csv`,
+    which wins for that environment).
+  - **Screen (`x3_search.py dni()`, `cs_page.html`):** a new tab, **📋 To invoice from Access**: each line with its
+    Access order and line, the Sage X3 order made from it (legacy-number register), customer, customer PO, project,
+    part and description, quantity and value to invoice, what Sage X3 has invoiced against it, what's still to
+    invoice, and a Status (To invoice / Part invoiced / Invoiced). A Sage X3 invoice line counts when dated on or after
+    the list's "As at" day, not a migrated opening item (MINV ...), and either on the Sage X3 order made from the Access
+    order (same part) or raised by hand with no order (same customer and part); each invoice used once, "same order"
+    first; credit notes count back. Tiles (still to invoice, part invoiced, invoiced, value still to invoice by
+    currency, value brought over, parts not in Sage X3) filter the list; status filter, search, Excel. A part Sage X3
+    doesn't hold is flagged. No list on the server: the tab says where it goes. Read-only.
+  - **Morning email (`cs_morning_email.py`):** a section "From Access - delivered, still to invoice in Sage X3" (lines
+    still to invoice, value, how many invoiced since), only once the list is on the server.
+  - **Real data (Access as at 10 Dec 13:07, SDI Mig pull of 10 Dec):** 369 lines, 23 orders, 7 customers, GBP
+    983,301.54 + EUR 3,709.54; every part found in SDI Mig (once the code rule is applied) with its description; all
+    To invoice (SDI Mig had no invoice lines pulled). The 52 lines on her list that aren't delivered-not-invoiced any
+    more aren't in it (the workbook lists them).
+  - **Tests:** `production/live_orders/test_cs_dni.py` (made-up data: same order, raised by hand, the invoice used once,
+    before the cut-over, a new Sage X3 order, a credit note, MINV, no register, no file, the environment's own copy,
+    part not in Sage X3, the email section): ALL PASS. Chromium on the page (lines, badge, tiles, status labels,
+    filters, Excel, no-file message, light / dark, no script errors): ALL PASS.
+  - **Deploy:** pull + robocopy (the page and module are read from the repo; no --apply, no restart). Then the list file
+    to the server; it shows with the screen's next Sage X3 read. At the cut-over the build makes it again from the final
+    extract.

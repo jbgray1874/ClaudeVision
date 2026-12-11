@@ -38,7 +38,7 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
 
 # 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
 # route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
-WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs")
+WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni")
 NOCACHE = ("live",)
 
 
@@ -98,6 +98,7 @@ class Data:
             env = _env_of(root) or ""
         except Exception:                               # noqa: BLE001 - no X3 settings here (tests): the shared copy
             env = ""
+        self.env = env
         self.access, self.register = access_numbers(env)
         self.files = {n: newest(root, n) for n in SETS}
         d = {n: rows_of(f) for n, f in self.files.items()}
@@ -494,6 +495,141 @@ def cs(D, today=None):
         tot["late"] += out > 0 and _due_bucket(req, today) == "Late"
         tot["dni"] += dni > 0
     return dict(cols=CS_COLS, rows=rows, invoices=D.invoiced is not None, totals=dict(tot), today=str(today))
+
+
+# 11 Dec (James: "yes, build the DNI list for Selina" - SCRUM-398): the fallback if Sage X3 can't take her despatched-not-
+# invoiced lines as deliveries. Every line on her list, as Access held it at the cut-over (the build's dni_exceptions.py
+# writes dni_lines.csv; on the server C:\ProgramData\SDI\dni\dni_lines_<env>.csv, the environment's own copy first),
+# ticked off as its Sage X3 invoice appears. Customer Services invoice them by hand in Sage X3 from this list, and what's
+# still to invoice is also what's left of Finance's delivered-not-invoiced accrual (TB 143000). Read-only.
+#   A Sage X3 invoice line counts against a line when it's dated on or after the list's "As at" day, isn't a migrated
+#   opening item (MINV ...), and either
+#     1. "same order": its sales order is the Sage X3 order made from the line's Access order (the legacy-number
+#        register) and the part is the same; or
+#     2. "customer and part": it has no sales order (an invoice raised by hand) and the customer and part are the same.
+#   Each invoice line is used once: lines are filled in Access order and line order, by "same order" first. A credit
+#   note found the same way counts back.
+DNI_LINES = Path(os.environ.get("DNI_LINES", r"C:\ProgramData\SDI\dni\dni_lines.csv"))
+MIGRATED = {"MINV", "MCRN", "MREC", "MJDT", "MJCT"}          # migrated opening items (as regional_revenue.py)
+DNI_COLS = [("Status", "t"), ("Customer", "t"), ("Customer name", "t"), ("Access SO", "t"), ("Access line", "t"),
+            ("Sage X3 SO", "t"), ("Customer PO", "t"), ("Project", "t"), ("Part", "t"), ("Description", "t"),
+            ("Order date", "d"), ("To invoice", "n"), ("Invoiced in Sage X3", "n"), ("Still to invoice", "n"),
+            ("Unit price", "n"), ("Currency", "t"), ("Value", "n"), ("Value still to invoice", "n"),
+            ("Sage X3 invoices", "t"), ("Matched by", "t"), ("Still to deliver", "n"), ("Access part", "t"),
+            ("Checks", "t"), ("As at", "d")]
+
+
+def dni_file(env):
+    files = ([DNI_LINES.with_name(f"{DNI_LINES.stem}_{env}{DNI_LINES.suffix}")] if env else []) + [DNI_LINES]
+    return next((f for f in files if f.exists()), None), files[0]
+
+
+def _acc_no(s):
+    s = str(s or "").strip()
+    return s.lstrip("0") or s
+
+
+class _Pool:
+    """The Sage X3 invoice quantity for one key (order and part, or customer and part), used up in date order."""
+
+    def __init__(self):
+        self.items, self.used = [], 0.0
+
+    def left(self):
+        return max(0.0, sum(x[2] for x in self.items) - self.used)
+
+    def take(self, want):
+        got = min(want, self.left())
+        if got <= 1e-9:
+            return 0.0, []
+        start, self.used = self.used, self.used + got
+        refs, cum = [], 0.0
+        for when, iid, qty in sorted(self.items):
+            if qty <= 0:
+                continue
+            lo, cum = cum, cum + qty
+            if cum > start + 1e-9 and lo < self.used - 1e-9 and iid not in refs:
+                refs.append(iid)
+        return got, refs
+
+
+def dni(D):
+    """Selina's despatched-not-invoiced lines from Access, each with what Sage X3 has invoiced against it since."""
+    import csv
+    f, own = dni_file(getattr(D, "env", ""))
+    base = dict(cols=DNI_COLS, rows=[], file=str(f or ""), expected=str(own), invoices=D.invoiced is not None,
+                register=str(D.register or ""), as_at="", totals={})
+    if not f:
+        return base
+    with open(f, newline="", encoding="utf-8-sig") as fh:
+        lines = [{k: str(v or "").strip() for k, v in r.items()} for r in csv.DictReader(fh)]
+    lines = [r for r in lines if r.get("Access SO") and r.get("Product")]
+    as_at = min((r["As at"] for r in lines if r.get("As at")), default="")
+    # Sage X3 orders made from each Access order (the register: Sage X3 order -> "Access no(s)")
+    x3_of = collections.defaultdict(list)
+    for x3, accs in D.access["SO"].items():
+        for a in str(accs).split(","):
+            if a.strip():
+                x3_of[_acc_no(a)].append(x3)
+    by_order, by_cust = collections.defaultdict(_Pool), collections.defaultdict(_Pool)
+    for r in D.inv_lines:
+        iid = str(g(r, "salesInvoice.id", "salesInvoice")).strip()
+        h = D.inv_head.get(iid, {})
+        if str(g(h, "invoiceType.code") or "").upper() in MIGRATED:
+            continue
+        when = day(r.get("invoiceDate") or h.get("invoiceDate"))
+        if as_at and when and when < as_at:
+            continue
+        qty = (-1 if iid in D.credit else 1) * num(r.get("quantityInSalesUnitInvoiced"))
+        part, so = str(g(r, "product.code")).strip(), str(g(r, "salesOrder.id", "salesOrder")).strip()
+        if so:
+            by_order[(so, part)].items.append((when, iid, qty))
+        else:
+            cust = str(g(r, "billToCustomer._id", "billToCustomer")
+                       or g(h, "billToCustomer._id", "soldToCustomer._id")).strip()
+            by_cust[(cust, part)].items.append((when, iid, qty))
+    lines.sort(key=lambda r: (_acc_no(r["Access SO"]), num(r.get("Access line"))))
+    got = [dict(qty=0.0, refs=[], how=[]) for _ in lines]
+    for i, r in enumerate(lines):                          # 1. the Sage X3 order made from the Access order
+        need = num(r.get("Delivered not invoiced"))
+        for x3 in x3_of.get(_acc_no(r["Access SO"]), []):
+            if need - got[i]["qty"] <= 1e-9:
+                break
+            q_, refs = by_order[(x3, r["Product"])].take(need - got[i]["qty"])
+            if q_:
+                got[i]["qty"] += q_
+                got[i]["refs"] += [x for x in refs if x not in got[i]["refs"]]
+                got[i]["how"].append("same order")
+    for i, r in enumerate(lines):                          # 2. raised by hand: the customer and part
+        need = num(r.get("Delivered not invoiced")) - got[i]["qty"]
+        if need > 1e-9:
+            q_, refs = by_cust[(r.get("Sage customer", ""), r["Product"])].take(need)
+            if q_:
+                got[i]["qty"] += q_
+                got[i]["refs"] += [x for x in refs if x not in got[i]["refs"]]
+                got[i]["how"].append("customer and part")
+    rows, tot = [], collections.Counter()
+    left_by = collections.defaultdict(float)
+    for r, m in zip(lines, got):
+        need, price = num(r.get("Delivered not invoiced")), num(r.get("Unit price"))
+        inv = round(min(m["qty"], need), 4)
+        left = round(max(0.0, need - inv), 4)
+        status = "Invoiced" if left <= 1e-6 else "Part invoiced" if inv > 1e-6 else "To invoice"
+        cust, p, ccy = r.get("Sage customer", ""), r["Product"], r.get("Currency") or "GBP"
+        x3 = ", ".join(x3_of.get(_acc_no(r["Access SO"]), []))
+        # a part Sage X3 doesn't hold can't be invoiced there (only said when the product list has been read)
+        chk = "part not in Sage X3" if D.prod and p not in D.prod else ""
+        rows.append([status, cust, D.cust.get(cust, ""), _acc_no(r["Access SO"]), r.get("Access line", ""), x3,
+                     r.get("Customer PO", ""), r.get("Project", ""), p, " · ".join(shown(D, D.prod.get(p, {}))),
+                     r.get("Order date", ""), q(need), q(inv), q(left), price, ccy, round(need * price, 2),
+                     round(left * price, 2), ", ".join(m["refs"]), " + ".join(m["how"]),
+                     q(num(r.get("Still to deliver"))), r.get("Access part", "") if r.get("Access part", "") != p else "",
+                     chk, r.get("As at", "")])
+        tot[status] += 1
+        tot["no_part"] += bool(chk)
+        left_by[ccy] += round(left * price, 2)
+    return dict(base, rows=rows, as_at=as_at,
+                totals=dict(tot, lines=len(rows), still={k: round(v, 2) for k, v in sorted(left_by.items())}))
 
 
 INV_COLS = [("Invoice", "t"), ("Line", "t"), ("Date", "d"), ("Type", "t"), ("Customer", "t"), ("Customer name", "t"),

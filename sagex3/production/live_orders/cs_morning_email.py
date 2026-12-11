@@ -94,10 +94,12 @@ def data(env):
     cs = x3_search.cs(D)
     cols = [c for c, _ in cs["cols"]]
     rows = [dict(zip(cols, r)) for r in cs["rows"]]
-    return rows, cs, D.days.get("so_lines", "")
+    # 11 Dec (SCRUM-398): Selina's lines brought over from Access, still to invoice by hand in Sage X3
+    acc = x3_search.dni(D) if hasattr(x3_search, "dni") else None
+    return rows, cs, D.days.get("so_lines", ""), acc
 
 
-def build(rows, cs, asat, env, today=None):
+def build(rows, cs, asat, env, today=None, acc=None):
     T = _digest()
     portal = PORTAL or T.PORTAL_BASE + "/#csorders"
     today = today or dt.date.today()
@@ -148,6 +150,27 @@ def build(rows, cs, asat, env, today=None):
                 f'<p style="font:400 13px {T.FONT};color:#64748B">Sage X3\'s invoice lines aren\'t in the data yet, so '
                 f'nothing can be counted as invoiced.</p>')
     can = lambda r: esc(r["Ready"])
+    # 11 Dec (SCRUM-398): only when the list from Access is on the server - nothing is shown until it is
+    acc_section = ""
+    if acc and acc.get("rows"):
+        ac = [c for c, _ in acc["cols"]]
+        arows = [dict(zip(ac, r)) for r in acc["rows"]]
+        aopen = [r for r in arows if r["Status"] != "Invoiced"]
+        done = len(arows) - len(aopen)
+        lead = (f'<p style="margin:0 0 8px;font:400 13px {T.FONT};color:#334155">{len(aopen):,} of {len(arows):,} lines still '
+                f'to invoice by hand in Sage X3 ({money(aopen, "Value still to invoice")}); {done:,} invoiced since '
+                f'{esc(d(acc.get("as_at", "")))}. What\'s still to invoice is also what\'s left of Finance\'s '
+                f'delivered-not-invoiced accrual.</p>')
+        acc_section = T.section(
+            "From Access - delivered, still to invoice in Sage X3",
+            lead + table(aopen, [("Access SO", lambda r: esc(r["Access SO"]), False),
+                                 ("Customer", lambda r: esc(r["Customer name"] or r["Customer"]), False),
+                                 ("Customer PO", lambda r: esc(r["Customer PO"]), False),
+                                 ("Part", lambda r: esc(r["Part"]), False),
+                                 ("Status", lambda r: esc(r["Status"]), False),
+                                 ("Still to invoice", qty("Still to invoice"), True),
+                                 ("Value", lambda r: f'{esc(r["Currency"])} {float(r["Value still to invoice"] or 0):,.2f}', True)],
+                         "lines to invoice from Access"))
     body = T.T(
         f'<tr><td style="background:#111827;border-bottom:4px solid #F5D947;padding:18px 28px">'
         f'<div style="font:800 12px {T.FONT};color:#F5D947;letter-spacing:.08em">WE.ARE.SDI · SAGE X3</div>'
@@ -168,6 +191,7 @@ def build(rows, cs, asat, env, today=None):
                                          ("Can go now", qty("Can go now"), True), ("Outstanding", qty("Outstanding"), True)],
                           "lines ready to ship"))
         + T.section("Delivered, not invoiced - the invoicing to do", dni_body)
+        + acc_section
         + T.section("Order checks - lines to put right",
                     table(chk, base + [("What's wrong", lambda r: esc(r["Checks"]), False)], "lines to check"))
         + T.section("Go straight to your screen", T.screens_block(), "Each link opens that screen in SDI Intelligence.")
@@ -220,8 +244,8 @@ def run(T, a):
         T._portal(lambda mr: None)          # loads the portal's .env: where the Sage X3 data is (X3_EXPORT_DIR)
     if a.pull:
         pull(a.env)
-    rows, cs, asat = data(a.env)
-    subject, body = build(rows, cs, asat, a.env)
+    rows, cs, asat, acc = data(a.env)
+    subject, body = build(rows, cs, asat, a.env, acc=acc)
     if a.cmd == "check":
         r = recipients()
         print(f"Sage X3: {ENV_NAMES[a.env]}, order lines as at {asat or '?'}; {len(rows):,} lines to deliver or invoice")

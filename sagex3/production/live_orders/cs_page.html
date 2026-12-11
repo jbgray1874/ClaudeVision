@@ -12,7 +12,8 @@ t=(q==='light'||q==='dark')?q:(s==='light'||s==='dark')?s:'dark'}catch(e){}docum
   Customer Services Sage X3 (10 Dec 2026, Selina Kuddus' team - SCRUM-409 / 407 / 405). One place for the order book:
   every sales order line still to deliver or to invoice, what can go out now, what's late, delivered but not invoiced,
   and order lines to put right. Reads /api/live-orders/search/data?what=cs (x3_search.py cs()) - the Sage X3 data the
-  portal already pulls. Read-only: nothing here changes Sage X3. The portal key comes after # and is never sent in the
+  portal already pulls. 11 Dec (SCRUM-398): "To invoice from Access" reads what=dni (x3_search.py dni()) - Selina's
+  despatched-not-invoiced lines brought over from Access, each ticked off as its Sage X3 invoice appears. Read-only: nothing here changes Sage X3. The portal key comes after # and is never sent in the
   address.
 -->
 <style>
@@ -84,6 +85,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{b
   <button data-v="out" class="on">📦 Outstanding orders<span class="n" id="n-out"></span></button>
   <button data-v="ready">🚚 Ready to ship<span class="n" id="n-ready"></span></button>
   <button data-v="dni">🧾 Delivered, not invoiced<span class="n" id="n-dni"></span></button>
+  <button data-v="acc">📋 To invoice from Access<span class="n" id="n-acc"></span></button>
   <button data-v="chk">✅ Order checks<span class="n" id="n-chk"></span></button>
   <button data-v="soon">🗓 Coming next</button>
   <button data-v="help">📖 How it works</button>
@@ -102,6 +104,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{b
       <label class="fx">Required <input type="date" id="rd1"> – <input type="date" id="rd2"></label>
       <select id="fship" class="fx"><option value="">Shipped: all</option><option>Not started</option><option>Part shipped</option></select>
       <select id="fready"><option value="">Ready: all</option><option>Ready - in stock</option><option>Part ready</option><option>Being made</option><option>On order (PO)</option><option>No works order</option><option>Not in stock</option></select>
+      <select id="fstat" class="hide"><option value="">Status: all</option><option>To invoice</option><option>Part invoiced</option><option>Invoiced</option><option value="open">Still to invoice (not fully invoiced)</option></select>
       <select id="fdue" class="fx"><option value="">Due: all</option><option>Late</option><option>This week</option><option>Next week</option><option>Later</option><option>No date</option></select>
       <button id="clr" title="Clear the filters">✕ Clear</button>
       <button id="csv" class="y" title="Download the lines shown, for Excel">⬇ Excel</button>
@@ -123,6 +126,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{b
       <li><b>Ready:</b> free stock (status A, less what's allocated) is shared out to the open lines in required-date order, so two lines never count the same stock. <b>Ready - in stock</b>: all of it can go; <b>Part ready</b>: some of it can (the <b>Can go now</b> column says how many); <b>Being made</b>: a works order is open for it; <b>On order (PO)</b>: a purchase order is due in; <b>No works order</b>: a made part with nothing in progress.</li>
       <li><b>Due:</b> Late (required date passed), This week, Next week, Later.</li>
       <li><b>Delivered, not invoiced:</b> lines where more has been delivered than invoiced - the invoicing to do. It needs Sage X3's invoice lines (Daily Sales' Build pulls them).</li>
+      <li><b>To invoice from Access:</b> order lines delivered in Access but not invoiced there - Selina's list, as Access held them at the cut-over. Invoice each one by hand in Sage X3. It's ticked off here when its Sage X3 invoice appears: an invoice on the Sage X3 order made from the Access order (same part), or one raised by hand with no order (same customer and part), dated on or after the cut-over. Each invoice is counted once; a credit note counts back. <b>Status</b>: To invoice, Part invoiced or Invoiced. What's still to invoice is also what's left of Finance's delivered-not-invoiced accrual.</li>
       <li><b>Order checks:</b> lines to put right - a zero price, or no customer PO on the order. (Project code isn't checked until it's decided whether it's mandatory - CSQ-27.)</li>
       <li><b>⬇ Excel</b> saves the lines shown. <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates itself from Sage X3.</li>
       <li>The tiles are clickable: each one filters the list.</li>
@@ -152,18 +156,24 @@ const VIEWS={
   dni:{t:'🧾 Delivered, not invoiced',n:'Lines where more has been delivered than invoiced - the invoicing to do.',
        cols:['SO','Line','Access SO','Customer name','Customer PO','Part','Description','Delivered','Invoiced','Delivered not invoiced','DNI value','Currency','Required'],
        keep:r=>r['Delivered not invoiced']>0},
+  acc:{t:'📋 To invoice from Access',n:'Order lines delivered in Access but not invoiced there, brought over at the cut-over from Selina\'s list. Invoice each one by hand in Sage X3; it is ticked off here when its Sage X3 invoice appears. What is still to invoice is also what is left of Finance\'s delivered-not-invoiced accrual.',
+       cols:['Status','Access SO','Access line','Sage X3 SO','Customer','Customer name','Customer PO','Project','Part','Description','To invoice','Invoiced in Sage X3','Still to invoice','Unit price','Currency','Value still to invoice','Sage X3 invoices','Matched by','Order date','Checks','Access part'],
+       keep:r=>true,src:'acc'},
   chk:{t:'✅ Order checks',n:'Order lines to put right: a zero price, or no customer PO on the order.',
        cols:['Checks','SO','Line','Customer name','Customer PO','Part','Description','Outstanding','Price','Currency','Order date','Loaded by'],
        keep:r=>!!r.Checks}};
-const NUM=new Set(['Ordered','Delivered','Outstanding','Invoiced','Delivered not invoiced','Price','Outstanding value','DNI value','Can go now']);
-const DATE=new Set(['Order date','Required','Ship date']);
-function pill(v){const c={'Ready - in stock':'p-ready','Part ready':'p-part','Being made':'p-made','On order (PO)':'p-po','No works order':'p-no','Not in stock':'p-no'}[v];return c?`<span class="pill ${c}">${esc(v)}</span>`:esc(v)}
-function cell(c,r){const v=r[c];if(NUM.has(c))return `<td class="n">${fmt(v,c==='Price'||c.includes('value')?2:(Number.isInteger(+v)?0:2))}</td>`;
-  if(DATE.has(c))return `<td>${dd(v)}</td>`;if(c==='Ready')return `<td>${pill(v)}</td>`;
+const NUM=new Set(['Ordered','Delivered','Outstanding','Invoiced','Delivered not invoiced','Price','Outstanding value','DNI value','Can go now',
+  'To invoice','Invoiced in Sage X3','Still to invoice','Unit price','Value','Value still to invoice','Still to deliver']);
+const DATE=new Set(['Order date','Required','Ship date','As at']);
+let AD=null,AROWS=[];
+function pill(v){const c={'Ready - in stock':'p-ready','Part ready':'p-part','Being made':'p-made','On order (PO)':'p-po','No works order':'p-no','Not in stock':'p-no','Invoiced':'p-ready','Part invoiced':'p-part','To invoice':'p-no'}[v];return c?`<span class="pill ${c}">${esc(v)}</span>`:esc(v)}
+function cell(c,r){const v=r[c];if(NUM.has(c))return `<td class="n">${fmt(v,/price|value/i.test(c)?2:(Number.isInteger(+v)?0:2))}</td>`;
+  if(DATE.has(c))return `<td>${dd(v)}</td>`;if(c==='Ready'||c==='Status')return `<td>${pill(v)}</td>`;
   if(c==='Due')return `<td class="${v==='Late'?'late':v==='This week'?'wk':''}">${esc(v)}</td>`;
   if(c==='Description'||c==='Works orders'||c==='Customer name')return `<td class="wrap">${esc(v)}</td>`;return `<td>${esc(v)}</td>`}
 function filtered(view){const V=VIEWS[view],q=$('#q').value.trim().toLowerCase(),od1=$('#od1').value,od2=$('#od2').value,rd1=$('#rd1').value,rd2=$('#rd2').value,
-  fs=$('#fship').value,fr=$('#fready').value,fd=$('#fdue').value;
+  fs=$('#fship').value,fr=$('#fready').value,fd=$('#fdue').value,ft=$('#fstat').value;
+  if(V.src==='acc')return AROWS.filter(r=>(!ft||(ft==='open'?r.Status!=='Invoiced':r.Status===ft))&&(!q||[r['Access SO'],r['Sage X3 SO'],r.Customer,r['Customer name'],r['Customer PO'],r.Project,r.Part,r.Description,r['Sage X3 invoices']].some(x=>String(x||'').toLowerCase().includes(q))));
   return ROWS.filter(r=>V.keep(r)&&(!q||[r.SO,r['Customer'],r['Customer name'],r['Customer PO'],r.Part,r['Access SO'],r.Description].some(x=>String(x||'').toLowerCase().includes(q)))
     &&(!od1||r['Order date']>=od1)&&(!od2||(r['Order date']&&r['Order date']<=od2))&&(!rd1||r.Required>=rd1)&&(!rd2||(r.Required&&r.Required<=rd2))
     &&(!fs||r.Shipped===fs)&&(!fr||r.Ready===fr)&&(!fd||r.Due===fd))}
@@ -176,32 +186,45 @@ function tiles(rows){const t=[],add=(b,s,cls,f)=>t.push(`<div class="tile ${cls|
   else if(VIEW==='ready'){add(fmt(rows.length),'lines that can go');add(fmt(rows.filter(r=>r.Due==='Late').length),'of them late','r',{fdue:'Late'});
     add(fmt(rows.filter(r=>r.Ready==='Part ready').length),'part only','a',{fready:'Part ready'});add(money(rows,'Outstanding value'),'value')}
   else if(VIEW==='dni'){add(fmt(rows.length),'lines to invoice');add(money(rows,'DNI value'),'delivered, not invoiced')}
+  else if(VIEW==='acc'){const open=rows.filter(r=>r.Status!=='Invoiced');add(fmt(open.length),'lines still to invoice','r',{fstat:'open'});
+    add(fmt(rows.filter(r=>r.Status==='Part invoiced').length),'part invoiced','a',{fstat:'Part invoiced'});add(fmt(rows.filter(r=>r.Status==='Invoiced').length),'invoiced in Sage X3','g',{fstat:'Invoiced'});
+    add(money(open,'Value still to invoice'),'still to invoice');add(money(rows,'Value'),'brought over from Access');
+    const np=rows.filter(r=>r.Checks).length;if(np)add(fmt(np),'part not in Sage X3','r')}
   else if(VIEW==='chk'){add(fmt(rows.filter(r=>r.Checks.includes('zero price')).length),'zero price','r');add(fmt(rows.filter(r=>r.Checks.includes('no customer PO')).length),'no customer PO','a')}
   $('#tiles').innerHTML=t.join('')}
-function draw(){if(!D)return;const V=VIEWS[VIEW];$('#vtitle').textContent=V.t;$('#vnote').textContent=V.n;
+function draw(){if(!D&&VIEW!=='acc')return;const V=VIEWS[VIEW];$('#vtitle').textContent=V.t;$('#vnote').textContent=V.n;
   $('#msgs').innerHTML=(VIEW==='dni'&&!D.invoices)?`<div class="warn"><b>Sage X3's invoice lines aren't in the data for ${esc(ENVS[ENV])} yet</b>, so nothing can be counted as invoiced. Daily Sales' Build pulls them; then this list fills in.</div>`:'';
+  if(VIEW==='acc'){if(!AD){$('#msgs').innerHTML='<div class="warn">Reading the list from Access…</div>';$('#tiles').innerHTML='';$('#tbl').innerHTML='';$('#cnt').textContent='';return}
+    $('#msgs').innerHTML=(AD.error?`<div class="err">Couldn't read the list from Access: ${esc(AD.error)}</div>`:!AD.file?`<div class="warn"><b>The list from Access isn't on the server for ${esc(ENVS[ENV])} yet.</b> It goes in <code>${esc(AD.expected||'')}</code> (the build's <code>5_dni_exceptions\\dni_lines.csv</code>), and shows here with the next Sage X3 read.</div>`:'')
+      +(AD.file&&!AD.invoices?`<div class="warn"><b>Sage X3's invoice lines aren't in the data for ${esc(ENVS[ENV])} yet</b>, so nothing can be ticked off. Daily Sales' Build pulls them.</div>`:'')
+      +(AD.file?`<p class="note">As Access held them on ${esc(dd(AD.as_at))}. Sage X3 invoices from that day on count: on the Sage X3 order made from the Access order (same part), or raised by hand with no order (same customer and part).${AD.register?'':' The Access-to-Sage X3 order register isn\'t on the server for this environment, so only invoices raised by hand are matched.'}</p>`:'')}
   let rows=filtered(VIEW);tiles(rows);
   if(SORT&&SORT.v===VIEW){const c=SORT.c,s=SORT.d;rows=rows.slice().sort((a,b)=>{const x=a[c],y=b[c];return (NUM.has(c)?(+x||0)-(+y||0):String(x||'').localeCompare(String(y||'')))*s})}
   const cols=V.cols,show=rows.slice(0,3000);
   $('#cnt').textContent=`${fmt(rows.length)} line${rows.length==1?'':'s'}`+(rows.length>3000?' (first 3,000 shown - filter, or use ⬇ Excel)':'');
   $('#tbl').innerHTML=`<table><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.v===VIEW&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
     (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${ROWS.length?' with these filters':''}.</td></tr>`)+'</tbody></table>'}
-function counts(){[['out'],['ready'],['dni'],['chk']].forEach(([v])=>{const n=ROWS.filter(VIEWS[v].keep).length;$('#n-'+v).textContent=n?fmt(n):''})}
+function counts(){[['out'],['ready'],['dni'],['chk']].forEach(([v])=>{const n=ROWS.filter(VIEWS[v].keep).length;$('#n-'+v).textContent=n?fmt(n):''});
+  const a=AROWS.filter(r=>r.Status!=='Invoiced').length;$('#n-acc').textContent=a?fmt(a):''}
+function loadAcc(gen,env){AD=null;AROWS=[];get('/api/live-orders/search/data?what=dni').then(d=>{if(gen!==GEN||env!==ENV)return;AD=d;
+    AROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});counts();if(VIEW==='acc')draw()})
+  .catch(e=>{if(gen!==GEN)return;AD={error:e.message,rows:[]};if(VIEW==='acc')draw()})}
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
-function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';
+function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';loadAcc(gen,env);
   get('/api/live-orders/search/data?what=cs').then(d=>{if(gen!==GEN||env!==ENV)return;D=d;COL={};(d.cols||[]).forEach((c,i)=>COL[c[0]]=i);
     ROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});
     const m=d.meta||{};$('#asat').textContent=`Sage X3 order lines as at ${(m.days||{}).so_lines||'?'} · ${fmt(ROWS.length)} lines to deliver or invoice`;
     counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the order book: ${esc(e.message)}</div>`})}
 function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
   $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#help').classList.toggle('hide',v!=='help');
-  $$('.fx').forEach(el=>el.classList.toggle('hide',v==='dni'||v==='chk'));$('#fready').classList.toggle('hide',v!=='out');
+  $$('.fx').forEach(el=>el.classList.toggle('hide',v==='dni'||v==='chk'||v==='acc'));$('#fready').classList.toggle('hide',v!=='out');
+  $('#fstat').classList.toggle('hide',v!=='acc');
   try{sessionStorage.setItem('csTab',v)}catch(e){}if(data)draw()}
 $('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 $('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const f=JSON.parse(t.dataset.f||'{}');if(!Object.keys(f).length)return;Object.entries(f).forEach(([k,v])=>$('#'+k).value=v);draw()});
 $('#tbl').addEventListener('click',e=>{const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
-['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
-$('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue'].forEach(s=>$(s).value='');draw()};
+['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
+$('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat'].forEach(s=>$(s).value='');draw()};
 $('#csv').onclick=()=>{const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`Customer_Services_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
