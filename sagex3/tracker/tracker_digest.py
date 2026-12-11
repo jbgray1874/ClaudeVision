@@ -633,6 +633,8 @@ def build(items, doc, state, reader="", today=None, history=None):
         f'<table role="presentation" class="wrap" width="680" cellpadding="0" cellspacing="0" bgcolor="{PAPER}" '
         f'style="width:680px;max-width:680px;background:{PAPER};border-radius:14px;box-shadow:0 2px 14px rgba(15,23,42,.08)">'
         + head + alert + tiles + glance + intro + secure_notice(today)
+        + section("Go straight to your screen", screens_block(), "Each link opens that screen in SDI Intelligence.",
+                  "SDI Intelligence")
         + section("Since the last email", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.",
                   "What moved")
         + section(f"Needed for go-live &nbsp;<span style=\"color:{RED}\">{len(p1)}</span>",
@@ -649,8 +651,6 @@ def build(items, doc, state, reader="", today=None, history=None):
                   "Questions")
         + section("Updated in the last 7 days", item_rows([(i, None) for i in recent], jira_url, limit=10),
                   "Changed in Jira or on the Tracker page.", "Recent")
-        + section("Go straight to your screen", screens_block(), "Each link opens that screen in SDI Intelligence.",
-                  "SDI Intelligence")
         + f'<tr><td align="center" style="padding:28px 28px 10px">{button("Open the Tracker  →", PORTAL, BLUE, width=260)}'
         f'</td></tr>'
         f'<tr><td style="padding:18px 28px 26px;font:400 11px/17px {FONT};color:{MUTED};border-top:1px solid {LINE}">'
