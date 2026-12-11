@@ -68,7 +68,23 @@ def _runs_default():
 
 RUNS = Path(os.getenv("TRACKER_RUNS") or _runs_default())
 HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
-PORTAL = os.getenv("TRACKER_URL", "http://10.0.0.5:8071/#tracker")
+# 11 Dec (SCRUM-410): the one address every link to users starts from. The old address until the HTTPS move is finished
+# (it then forwards); switch it to https://sdi-app01.sdi.local:8443 here, or set SDI_PORTAL_URL, when it is.
+PORTAL_BASE = os.getenv("SDI_PORTAL_URL", "http://10.0.0.5:8071").rstrip("/")
+PORTAL = os.getenv("TRACKER_URL", PORTAL_BASE + "/#tracker")
+# 11 Dec (James): "I like the links to all the other services" - every screen, linked, in the emails users get
+SCREENS = [
+    ("Live Orders", "liveorders", "The production board: works orders, materials, capacity"),
+    ("Prototype Orders", "protoorders", "Every prototype job, by project"),
+    ("SDI Sage X3 Search", "x3search", "Parts, BOMs, routes, orders and invoices"),
+    ("Customer Services", "csorders", "Outstanding orders, ready to ship, order checks"),
+    ("Estimate \u2192 Sage X3", "estx3", "Estimates into parts, BOMs and routes"),
+    ("Commercial Invoices", "comminv", "Export paperwork from Sage X3"),
+    ("Daily Sales", "dailysales", "The daily sales and invoice report"),
+    ("Regional Revenue", "regrevenue", "Revenue by where the product comes from"),
+    ("Purchase Invoice Match", "pinvmatch", "Supplier invoices against what was received"),
+    ("Tracker", "tracker", "Every Sage X3 item and where it stands"),
+]
 GO_LIVE = dt.date.fromisoformat(os.getenv("GO_LIVE", "2027-01-04"))
 SENDER = "SDI Intelligence <sdi-intelligence@wearesdi.com>"
 SENDER_ADDR = "sdi-intelligence@wearesdi.com"
@@ -343,6 +359,24 @@ def section(title, body, note="", kicker=""):
             f'{n}</td></tr><tr><td style="padding:8px 28px 4px">{body}</td></tr>')
 
 
+def screens_block(base=None):
+    """Every SDI Intelligence screen as a linked card, two to a row (tables and inline styles, for Outlook)."""
+    base = (base or PORTAL_BASE).rstrip("/")
+    cell = lambda l, v, d: (f'<td valign="top" width="50%" style="padding:5px">'
+                            f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" '
+                            f'style="border:1px solid {LINE};border-radius:10px;background:#FFFFFF"><tr>'
+                            f'<td style="padding:12px 14px"><a href="{esc(base)}/#{v}" target="_blank" '
+                            f'style="font:700 14px/1.3 {FONT};color:{BLUE};text-decoration:none">{esc(l)} &rarr;</a>'
+                            f'<div style="font:400 12px/1.45 {FONT};color:{MUTED};margin-top:3px">{esc(d)}</div>'
+                            f'</td></tr></table></td>')
+    rows = []
+    for i in range(0, len(SCREENS), 2):
+        pair = SCREENS[i:i + 2]
+        rows.append("<tr>" + "".join(cell(*x) for x in pair) + ('<td width="50%"></td>' if len(pair) < 2 else "") + "</tr>")
+    return ('<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">' + "".join(rows)
+            + "</table>")
+
+
 def card(body, accent=BLUE, bg="#F8FAFC"):
     return T(f'<tr><td bgcolor="{bg}" style="background:{bg};border:1px solid {LINE};border-left:4px solid {accent};'
              f'border-radius:10px;padding:14px 16px">{body}</td></tr>')
@@ -580,6 +614,8 @@ def build(items, doc, state, reader="", today=None, history=None):
                   "Questions")
         + section("Updated in the last 7 days", item_rows([(i, None) for i in recent], jira_url, limit=10),
                   "Changed in Jira or on the Tracker page.", "Recent")
+        + section("Go straight to your screen", screens_block(), "Each link opens that screen in SDI Intelligence.",
+                  "SDI Intelligence")
         + f'<tr><td align="center" style="padding:28px 28px 10px">{button("Open the Tracker  →", PORTAL, BLUE, width=260)}'
         f'</td></tr>'
         f'<tr><td style="padding:18px 28px 26px;font:400 11px/17px {FONT};color:{MUTED};border-top:1px solid {LINE}">'

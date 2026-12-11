@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 HOME = Path(os.getenv("CS_MORNING_HOME", r"C:\ProgramData\SDI\cs_morning"))
-PORTAL = os.getenv("CS_URL", "http://10.0.0.5:8071/#csorders")
+PORTAL = os.getenv("CS_URL", "")                    # default: the Tracker email's address + /#csorders (PORTAL_BASE)
 ENV_NAMES = {"uat": "We are SDI", "mig": "SDI Mig (test)"}
 LIMIT = 25
 
@@ -73,6 +73,7 @@ def data(env):
 
 def build(rows, cs, asat, env, today=None):
     T = _digest()
+    portal = PORTAL or T.PORTAL_BASE + "/#csorders"
     today = today or dt.date.today()
     esc = T.esc
     late = sorted([r for r in rows if r["Due"] == "Late"], key=lambda r: r["Required"] or "")
@@ -128,7 +129,7 @@ def build(rows, cs, asat, env, today=None):
         f'<div style="font:400 13px {T.FONT};color:#CBD5E1;margin-top:4px">From {esc(ENV_NAMES.get(env, env))}, order lines '
         f'as at {esc(asat or "?")}. What needs doing today - nobody has to go and check.</div></td></tr>'
         f'<tr><td style="padding:16px 22px 0">{T.T("<tr>" + tiles + "</tr>")}</td></tr>'
-        f'<tr><td style="padding:12px 28px 0">{T.button("Open Customer Services", PORTAL, width=260)}</td></tr>'
+        f'<tr><td style="padding:12px 28px 0">{T.button("Open Customer Services", portal, width=260)}</td></tr>'
         + T.section("Late - required date passed, oldest first",
                     table(late, base + [("Required", lambda r: d(r["Required"]), False),
                                         ("Outstanding", qty("Outstanding"), True), ("Can it go?", can, False)], "late lines"))
@@ -143,6 +144,7 @@ def build(rows, cs, asat, env, today=None):
         + T.section("Delivered, not invoiced - the invoicing to do", dni_body)
         + T.section("Order checks - lines to put right",
                     table(chk, base + [("What's wrong", lambda r: esc(r["Checks"]), False)], "lines to check"))
+        + T.section("Go straight to your screen", T.screens_block(), "Each link opens that screen in SDI Intelligence.")
         + f'<tr><td style="padding:18px 28px 22px;font:400 12px {T.FONT};color:#64748B">Read-only from Sage X3 by SDI '
           f'Intelligence. "Can it go?" shares free stock out in required-date order, so two lines never count the same '
           f'stock. Questions: James Gray.</td></tr>',
