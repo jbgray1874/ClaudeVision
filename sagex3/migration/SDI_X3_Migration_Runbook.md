@@ -11251,4 +11251,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   and account), which goes in as its UK account; GRO500's SIRET (13 digits, one short) open; LKW500's IBAN open;
   accounting codes for COS101 / ECO100 / KAO100 (provisional STD) and TEC126 (provisional EU) open; TEC116's VAT number new
   today. Email redrafted with all six; R5-BPSC note corrected.
-
+- **13:49 – Open items put against the people they wait on (Jira and Tracker).** Claire, Simon, James Ryan and Selina have no
+  Jira accounts (SCRUM's assignable users are James Gray, Yogesh Kumar and the agents), so each Jira item carries the name in
+  its title, e.g. "[Claire Newall]", and a label (`claire-newall`, `simon-foister`, `james-ryan`, `selina-kuddus`; filter with
+  `labels = claire-newall`). The Tracker's owner field says the same.
+  - Claire Newall: SCRUM-389 (CRC100), SCRUM-395 (codes for COS101 / ECO100 / KAO100 / TEC126), new SCRUM-416 (GRO500's SIRET;
+    Tracker R5-BPS), new SCRUM-417 (BAL500's UK VAT and address, LKW500's IBAN; Tracker R5-BPSC), new SCRUM-418 (TEC116's Polish
+    VAT, split from SCRUM-413), and SCRUM-391 with Simon (zero-value lots).
+  - Simon Foister / James Ryan: SCRUM-390 (now 16 works orders), SCRUM-414 (stock reconciliation), new SCRUM-419 (408
+    placeholder routes).
+  - Selina Kuddus: SCRUM-369 (59 TES101 store numbers), new SCRUM-420 (invoicing method set by hand at go-live).
+  - The new items' numbers match the follow-up emails of 11 Dec.
