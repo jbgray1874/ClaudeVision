@@ -4041,7 +4041,7 @@
    "owner": "James Gray",
    "raised_by": "James Gray",
    "raised": "2026-12-11",
-   "answer": "11 Dec 12:51: screen_chrome.py adds it to all 10 screens: each takes the portal's Light / Dark choice (sdi.view.theme) before drawing; the portal's switch reaches open screens at once; on their own they show a Light / Dark switch; every screen has Full screen (own tab from the portal, browser full screen on its own; Live Orders keeps its button); Live Orders redraws its charts. Browser-tested on all 10. Next: pull, robocopy, add_live_orders_to_portal.py --apply.",
+   "answer": "11 Dec 12:51: screen_chrome.py adds it to all 10 screens: each takes the portal's Light / Dark choice (sdi.view.theme) before drawing; the portal's switch reaches open screens at once; on their own they show a Light / Dark switch; every screen has Full screen (own tab from the portal, browser full screen on its own; Live Orders keeps its button); Live Orders redraws its charts. Browser-tested on all 10. Next: pull, robocopy, add_live_orders_to_portal.py --apply. 13:10: James couldn't see them in the portal (switch hidden there; Full screen at the bottom right, below the window). Moved both to the top right of every screen, always shown; inside the portal the screen's switch presses the portal's Light / Dark, so both change together. Re-tested on all 10 (standalone and framed): ALL PASS.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-11",

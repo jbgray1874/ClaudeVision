@@ -215,12 +215,12 @@ load();
 </script>
 <!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
 <style>
-#sdiChrome{position:fixed;right:14px;bottom:14px;z-index:2147483000;display:flex;gap:6px;
+#sdiChrome{position:fixed;right:12px;top:8px;z-index:2147483000;display:flex;gap:6px;
   font:600 12px/1 "Segoe UI",system-ui,Arial,sans-serif}
-#sdiChrome button{padding:7px 11px;border-radius:8px;border:1px solid rgba(128,128,128,.6);background:#262726;color:#f1f1ee;
-  cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.85;font:inherit}
+#sdiChrome button{padding:6px 11px;border-radius:7px;border:1px solid rgba(128,128,128,.6);background:#262726;color:#f1f1ee;
+  cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35);font:inherit}
 :root[data-theme="light"] #sdiChrome button{background:#fff;color:#1c1c1c}
-#sdiChrome button:hover{opacity:1}
+#sdiChrome button:hover{border-color:#f5d947}
 #sdiChrome button[hidden]{display:none}
 @media print{#sdiChrome{display:none}}
 </style>
@@ -236,13 +236,12 @@ load();
     fb.title=framed?'Open this screen on its own, filling the window (a new tab)':(fs?'Leave full screen (or press Esc)':'Fill the whole screen (Esc to leave)')}
   function set(t,save){R.setAttribute('data-theme',t);if(save){try{localStorage.setItem(K,t)}catch(e){}}label();
     try{window.dispatchEvent(new CustomEvent('sdi-theme',{detail:t}))}catch(e){}}
-  tb.onclick=function(){set(cur()==='light'?'dark':'light',true)};
+  tb.onclick=function(){var pb=null;if(framed){try{pb=window.parent.document.getElementById('theme-btn')}catch(e){}}
+    if(pb){pb.click();set(cur()==='light'?'dark':'light',false)}else set(cur()==='light'?'dark':'light',true)};
   fb.onclick=function(){if(framed){window.open(location.pathname+location.search+location.hash,'_blank');return}
     if(document.fullscreenElement){document.exitFullscreen()}else if(R.requestFullscreen){R.requestFullscreen().catch(function(){})}};
   document.addEventListener('fullscreenchange',label);
   window.addEventListener('storage',function(e){if(e.key===K&&(e.newValue==='light'||e.newValue==='dark'))set(e.newValue,false)});
-  tb.hidden=framed;                                   // inside the portal, the portal's Light / Dark button drives it
-  fb.hidden=!!document.getElementById('fullbtn');      // Live Orders has its own Full screen button
   label();
 })();
 </script>

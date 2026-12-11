@@ -10,12 +10,13 @@ in its own tab, outside the portal, where there was no switch at all.
 
 What this adds to each page (between marker comments, so running it again replaces, never duplicates):
   * in <head>: the page takes the portal's choice before it draws (no white flash);
-  * before </body>: a small button pair at the bottom right -
-      - Light / Dark: shown when the screen is on its own (full screen / own tab); inside the portal the portal's
-        own Light / Dark button drives it, and every open screen follows straight away (the browser's storage event);
+  * before </body>: two buttons at the TOP RIGHT of every screen, always shown (11 Dec, James: "the full screen still
+    isn't available or the colour switch on those sage x3 screens" - at the bottom right they sat below the window
+    inside the portal, and the switch was hidden there):
+      - Light / Dark: inside the portal it presses the portal's own Light / Dark button, so the portal and every open
+        screen change together (the browser's storage event); on its own it switches the screen;
       - Full screen: inside the portal it opens the screen in its own tab, filling the window; on its own it switches
-        the browser to full screen (Esc to leave). Live Orders keeps its own Full screen button, so only the switch
-        is added there.
+        the browser to full screen (Esc to leave). Live Orders keeps its own Full screen button as well.
   The choice is the same one the portal uses, so it holds everywhere: portal, full screen, every screen, next visit.
 
     python screen_chrome.py            # apply to every screen page (prints what changed)
@@ -46,12 +47,12 @@ t=(q==='light'||q==='dark')?q:(s==='light'||s==='dark')?s:'dark'}catch(e){}docum
 
 BODY = """<!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
 <style>
-#sdiChrome{position:fixed;right:14px;bottom:14px;z-index:2147483000;display:flex;gap:6px;
+#sdiChrome{position:fixed;right:12px;top:8px;z-index:2147483000;display:flex;gap:6px;
   font:600 12px/1 "Segoe UI",system-ui,Arial,sans-serif}
-#sdiChrome button{padding:7px 11px;border-radius:8px;border:1px solid rgba(128,128,128,.6);background:#262726;color:#f1f1ee;
-  cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.85;font:inherit}
+#sdiChrome button{padding:6px 11px;border-radius:7px;border:1px solid rgba(128,128,128,.6);background:#262726;color:#f1f1ee;
+  cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35);font:inherit}
 :root[data-theme="light"] #sdiChrome button{background:#fff;color:#1c1c1c}
-#sdiChrome button:hover{opacity:1}
+#sdiChrome button:hover{border-color:#f5d947}
 #sdiChrome button[hidden]{display:none}
 @media print{#sdiChrome{display:none}}
 </style>
@@ -67,13 +68,12 @@ BODY = """<!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
     fb.title=framed?'Open this screen on its own, filling the window (a new tab)':(fs?'Leave full screen (or press Esc)':'Fill the whole screen (Esc to leave)')}
   function set(t,save){R.setAttribute('data-theme',t);if(save){try{localStorage.setItem(K,t)}catch(e){}}label();
     try{window.dispatchEvent(new CustomEvent('sdi-theme',{detail:t}))}catch(e){}}
-  tb.onclick=function(){set(cur()==='light'?'dark':'light',true)};
+  tb.onclick=function(){var pb=null;if(framed){try{pb=window.parent.document.getElementById('theme-btn')}catch(e){}}
+    if(pb){pb.click();set(cur()==='light'?'dark':'light',false)}else set(cur()==='light'?'dark':'light',true)};
   fb.onclick=function(){if(framed){window.open(location.pathname+location.search+location.hash,'_blank');return}
     if(document.fullscreenElement){document.exitFullscreen()}else if(R.requestFullscreen){R.requestFullscreen().catch(function(){})}};
   document.addEventListener('fullscreenchange',label);
   window.addEventListener('storage',function(e){if(e.key===K&&(e.newValue==='light'||e.newValue==='dark'))set(e.newValue,false)});
-  tb.hidden=framed;                                   // inside the portal, the portal's Light / Dark button drives it
-  fb.hidden=!!document.getElementById('fullbtn');      // Live Orders has its own Full screen button
   label();
 })();
 </script>

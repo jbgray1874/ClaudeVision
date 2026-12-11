@@ -11229,4 +11229,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   certificate removed', settings valid, **certificate served valid 11 Dec 2026 13:07 to 11 Mar 2027 13:07 (89 days)**, no
   root-change warning (root 2E8ACB281B1DAFEAE0C39BA4626B0396933A1AED, the Group Policy one). Caddy renews it at about
   two-thirds of its life; `-Check` shows it any time. The script's closing note now says the Group Policy is done.
+- **13:10 – HTTPS works on James's PC; screen buttons moved to the top (SCRUM-410, 415).** After the certificate re-run, https://sdi-app01.sdi.local:8443
+  opened with no warning. James: "the full screen still isn't available or the colour switch on those sage x3 screens" -
+  inside the portal the switch was hidden and Full screen sat at the bottom right, below the window. `screen_chrome.py`:
+  both buttons now at the top right of every screen, always shown; inside the portal the screen's Light / Dark presses
+  the portal's own button, so the portal and every open screen change together. Chromium on all 10 (standalone and in a
+  frame): ALL PASS; placement checked on screenshots (above each screen's own controls). Deploy: pull, robocopy,
+  `add_live_orders_to_portal.py --apply`.
 
