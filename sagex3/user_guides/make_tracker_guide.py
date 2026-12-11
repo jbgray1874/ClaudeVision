@@ -11,7 +11,7 @@ from guide_common import fig, page
 
 D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 F = lambda n, cap, alt, narrow=False: fig(D, n, cap, alt, narrow)
-PORTAL = "https://sdi-app01.sdi.local:8443/#tracker"
+PORTAL = "http://10.0.0.5:8071/#tracker"
 
 body = f"""
 <section class="card"><h2>Where it stands</h2>

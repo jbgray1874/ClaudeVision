@@ -10,7 +10,7 @@ from pathlib import Path
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "SDI_Intelligence_overview.html")
 TODAY = dt.date.today().strftime("%-d %B %Y")
-PORTAL = "https://sdi-app01.sdi.local:8443"
+PORTAL = "http://10.0.0.5:8071"
 
 SCREENS = [
     ("Live Orders Sage X3", "liveorders", "Production, Purchasing, Customer Services",

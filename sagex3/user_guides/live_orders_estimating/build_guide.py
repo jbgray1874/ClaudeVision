@@ -14,7 +14,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Cm, Pt, RGBColor
 
 INK, YELLOW, MUTED = RGBColor(0x1C, 0x1C, 0x1C), RGBColor(0xB8, 0x95, 0x00), RGBColor(0x62, 0x67, 0x63)
-PORTAL = "https://sdi-app01.sdi.local:8443"
+PORTAL = "http://10.0.0.5:8071"
 FOLDER = r"K:\Operations\Reporting\LiveOrders"
 
 

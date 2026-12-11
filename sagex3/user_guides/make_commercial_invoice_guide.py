@@ -48,7 +48,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <p style="margin:10px 0 0"><b>Nothing changes for you yet:</b> keep making commercial invoices in Access as normal until the end of the year. This screen is for testing only and has no link to Access.</p>
 <p class="muted" style="margin:6px 0 0">The screen reads Sage X3 and never changes it. It only saves the invoice (PDF, Excel and its data) in K:\Logistics\Commercial Invoices. It works the way today's Access commercial invoice does, so nothing about the invoice itself should feel new.</p></section>
 <section class="card"><h2>At a glance</h2>
-<p><b>Where:</b> SDI Intelligence, <b>https://sdi-app01.sdi.local:8443</b> → <b>Commercial Invoices</b> (in the menu, under Estimate → X3).</p>
+<p><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Commercial Invoices</b> (in the menu, under Estimate → X3).</p>
 <div class="glance">
 <div><span class="t">Pick notes</span><ul>
 <li>As many as you like: one per line, commas, or a range (40015360-40015365), up to 500.</li>
@@ -71,7 +71,7 @@ footer{{color:var(--muted);font-size:13px;padding:0 20px 30px}}
 <li><b>Past invoices:</b> search by invoice, pick note, sales order, customer, PO or part; open one to reprint it, or get its PDF or Excel.</li></ul></div>
 </div></section>
 <section class="card"><h2>Before you start</h2>
-<ol><li>Open <b>SDI Intelligence</b> (<b>https://sdi-app01.sdi.local:8443</b>) and choose <b>Commercial Invoices</b> from the menu.</li>
+<ol><li>Open <b>SDI Intelligence</b> (<b>http://10.0.0.5:8071</b>) and choose <b>Commercial Invoices</b> from the menu.</li>
 <li>Until Sage X3 is connected to the screen, the <b>Read from</b> box is set to <b>Demo (made-up lines)</b>. Any pick note number you type gives made-up lines, so you can try every step.</li></ol>
 {fig("0_page_top.png", "The Commercial Invoices screen: pick notes on the left, shipment details on the right.", "The Commercial Invoices screen")}
 </section>

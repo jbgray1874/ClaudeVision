@@ -29,7 +29,7 @@ kbd{{border:1px solid #c9cac6;border-bottom-width:2px;border-radius:4px;padding:
 <p class="sub">Your seven points from 30 November, where to see each one, with screenshots. Updated 1 December 2026.</p></div></header>
 <main class="w">
 <section class="card"><h2>Before you start</h2>
-<ol class="steps"><li>Open <b>SDI Intelligence</b> (<b>https://sdi-app01.sdi.local:8443</b>) and choose <b>Live Orders</b> from the menu.</li>
+<ol class="steps"><li>Open <b>SDI Intelligence</b> (<b>http://10.0.0.5:8071</b>) and choose <b>Live Orders</b> from the menu.</li>
 <li>Press <kbd>Ctrl</kbd> + <kbd>F5</kbd> once, so your browser loads the new version.</li>
 <li>Everything below is on the <b>WO Suggestions</b> tab, except the dashboard tiles, which are on <b>Overview</b> (both circled).</li></ol>
 {fig("0_tabs.png", "The Live Orders page: the <b>Overview</b> and <b>WO Suggestions</b> tabs are circled.", "Live Orders tabs with Overview and WO Suggestions circled")}

@@ -59,7 +59,7 @@ th{{background:#282928;color:var(--y);font-weight:600}}.muted{{color:var(--muted
 <p style="margin:10px 0 0"><b>Nothing changes for Finance yet:</b> the spreadsheet carries on as normal until go-live. The report reads Sage X3 and never changes it, and it doesn't read Access at all.</p></section>
 
 <section class="card"><h2>At a glance</h2>
-<div class="glance"><div><b>Where:</b> SDI Intelligence, <b>https://sdi-app01.sdi.local:8443</b> → <b>Daily Sales</b> in the menu.</div>
+<div class="glance"><div><b>Where:</b> SDI Intelligence, <b>http://10.0.0.5:8071</b> → <b>Daily Sales</b> in the menu.</div>
 <div><b>Finance only:</b> it needs the <b>Finance passcode</b> (given to you in person, never by email), because it shows sales by customer and the rebates.</div>
 <div><b>Each day:</b> open it → update the rebates if they've changed → <b>Build</b> → look through it → <b>⬇ Download workbook</b> if you want Excel.</div>
 <div><b>No refresh, no month-end copy and paste:</b> Build reads Sage X3 there and then, and each month freezes itself.</div></div></section>
