@@ -377,6 +377,41 @@ def screens_block(base=None):
             + "</table>")
 
 
+def secure_notice(today=None):
+    """11 Dec (SCRUM-410): the move to the secure address, at the top of the Tracker email until SDI_NOTICE_UNTIL
+    (default 18 Dec). Every link in the email uses PORTAL_BASE, the address that works on every PC today."""
+    today = today or dt.date.today()
+    try:
+        until = dt.date.fromisoformat(os.getenv("SDI_NOTICE_UNTIL", "2026-12-18"))
+    except ValueError:
+        until = dt.date(2026, 12, 18)
+    if today > until:
+        return ""
+    addr = lambda label, a, colour, bg, border, badge: (
+        f'<td valign="top" width="50%" style="padding:4px"><table role="presentation" width="100%" cellpadding="0" '
+        f'cellspacing="0" style="border:1px solid {border};border-radius:8px;background:{bg}"><tr><td style="padding:10px 12px">'
+        f'<div style="font:700 10px/14px {FONT};letter-spacing:1.2px;color:{colour};text-transform:uppercase">{label}</div>'
+        f'<div style="font:600 13px/19px Consolas,\'Courier New\',monospace;color:{INK};margin-top:3px">{a}</div>'
+        f'<div style="font:700 11px/15px {FONT};color:{colour};margin-top:3px">{badge}</div></td></tr></table></td>')
+    li = lambda t: f'<li style="margin:0 0 5px;font:400 13px/19px {FONT};color:{INK}">{t}</li>'
+    body = card(
+        f'<div style="font:700 14px/20px {FONT};color:{INK}">SDI Intelligence is moving to a secure (https) address</div>'
+        f'<div style="font:400 13px/19px {FONT};color:{SLATE};margin:4px 0 8px">Encrypted, with the padlock in your '
+        f'browser. Nothing else changes, and <b>every link in this email works on every PC today</b>.</div>'
+        + T("<tr>" + addr("Today", esc(PORTAL_BASE), MUTED, "#FFFFFF", LINE, "Not secure")
+            + addr("New, secure", "https://<wbr>sdi&#8209;app01.sdi.local:8443", GREEN, "#F0FBF4", "#BBE5C8",
+                   "&#128274; Secure") + "</tr>")
+        + '<ul style="margin:10px 0 4px 18px;padding:0">'
+        + li("<b>Today:</b> nothing to do. Use SDI Intelligence as you do now, or the links below.")
+        + li("<b>Today and tomorrow:</b> your PC updates itself so it trusts the new address (a restart does it "
+             "straight away).")
+        + li("<b>Next week:</b> your usual link and bookmarks forward you to the secure address, on the same screen.")
+        + li("<b>If you see &ldquo;Your connection isn&rsquo;t private&rdquo;</b>, your PC hasn't updated yet: restart it "
+             "or use the links in this email. Please don't click past the warning.")
+        + "</ul>", accent="#F5C518", bg="#FFFBEB")
+    return section("A secure address for SDI Intelligence", body, "", "Heads-up")
+
+
 def card(body, accent=BLUE, bg="#F8FAFC"):
     return T(f'<tr><td bgcolor="{bg}" style="background:{bg};border:1px solid {LINE};border-left:4px solid {accent};'
              f'border-radius:10px;padding:14px 16px">{body}</td></tr>')
@@ -597,7 +632,7 @@ def build(items, doc, state, reader="", today=None, history=None):
         f'<tr><td align="center" style="padding:24px 10px">'
         f'<table role="presentation" class="wrap" width="680" cellpadding="0" cellspacing="0" bgcolor="{PAPER}" '
         f'style="width:680px;max-width:680px;background:{PAPER};border-radius:14px;box-shadow:0 2px 14px rgba(15,23,42,.08)">'
-        + head + alert + tiles + glance + intro
+        + head + alert + tiles + glance + intro + secure_notice(today)
         + section("Since the last email", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.",
                   "What moved")
         + section(f"Needed for go-live &nbsp;<span style=\"color:{RED}\">{len(p1)}</span>",
