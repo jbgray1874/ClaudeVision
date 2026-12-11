@@ -11244,4 +11244,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   (`C:\ProgramData\SDI\cs_morning\runs.log`: the pull, each address sent / not sent, any failure); the Sage X3 read
   never stops the email (20-minute limit `CS_PULL_TIMEOUT`, failures logged, yesterday's data used); one failed address
   doesn't stop the others; if the email can't be built, a short note goes to James.
+- **13:16 – Customer Services email confirmed delivered (SCRUM-405).** Test send to James arrived ("got it, my error"). From Monday 07:45: James, Selina, Charlotte.
 
