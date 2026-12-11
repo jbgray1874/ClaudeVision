@@ -11157,4 +11157,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     restore the standards we sent (gap ~£54k, register M6) or take made stock on at Access lot cost; fix the placeholder
     routes before any roll-up in We are SDI. Workbook (scratchpad `jim/`, business data): 'Stock take-on reconciliation
     - by cause (11 Dec).xlsx' - Summary and By product (all 4,676 lines).
+- **11:41 – Were the costs changed? (SCRUM-414, James.)** The reconciliation is our stock file (YA004SMR, every lot at Access
+  lot cost, £4,520,871) against what Sage X3 posted when it loaded it (£5,348,819). Our file's costs weren't changed, and
+  bought-in stock used them. Made stock (STD valuation) takes the standard Sage X3 holds. Of the 739 made products in the
+  file, 314 carry exactly the standard we loaded, including all 131 loaded in December. All 425 that don't were loaded in
+  October / November (Run 3/4 YITC loaded with 0 errors; costs.py keeps loaded costs, so our file still holds those
+  values) and now sit at a median 2.1x ours - changed in SDI Mig after loading, most likely by a standard cost
+  calculation from BOMs and routes. Who and when is Jim's question.
 
