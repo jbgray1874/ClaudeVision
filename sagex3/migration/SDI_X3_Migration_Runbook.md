@@ -11137,4 +11137,24 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     orders held back 16, placeholder routes 408, long run times 47) for Simon and James Ryan; 'TES101 store numbers on two
     addresses - 7 Dec.xlsx' (59 store numbers, 128 addresses) for Selina. Emails drafted: Selina, Claire, Simon + James Ryan.
   - Jira SCRUM-414 created; Tracker SCRUM-414 added, SCRUM-391 noted.
+- **11:25 – Jim's stock reconciliation broken down by cause (SCRUM-414).** James sent Jim's workbook
+  (`YA004SMR_Stock_Reconciliation.xlsx`, tab 'X3 versus SDI Data v2': Run 7's stock file, 8,478 lots, £4,520,871.43;
+  Sage X3 posted £5,348,818.94). By cause, to the penny (£827,947.51):
+  | Cause | Products | Difference |
+  |---|---|---|
+  | Made stock: Sage X3's own standard, not the YITC we sent | 406 | £715,461.46 |
+  | Made stock: placeholder route ('ROUTE TO CLEAR DOWN', 99,999.999) | 25 | £116,964.26 |
+  | Made stock: Sage X3 kept our standard (our standard vs lot cost) | 308 | -£7,454.87 |
+  | Bought-in stock (FIF) | 3,895 | £3,134.01 |
+  | Posted in Sage X3 but not in the file / in the file but not posted | 27 / 15 | £8,247.70 / -£8,405.05 |
+  - Made stock three ways: £578,403 at Access lot cost; £632,659 at the standards we sent (YITC, Access's standards);
+    £1,403,374 at Sage X3's standards. So Sage X3 is not using our YITC standards for 406 made products - it holds its
+    own roll-up (BOM + route at its work-centre rates). Components' costs in Sage X3 equal our YITC, so the gap is in
+    the made products' own standards. Top three: MS-0347061 £358,141 (standard £1,022.61 vs YITC £12.97 vs lot cost
+    £10.91), TIE-MILW150MMS £116,613 (£5.93 vs £4.65 vs £0.16 - Access's lot cost looks wrong itself), JRL01-11640-09
+    £95,213 (placeholder route).
+  - For Jim: was a standard cost calculation run in SDI Mig after YITC loaded? For Finance (James Ryan, Simon, Claire):
+    restore the standards we sent (gap ~£54k, register M6) or take made stock on at Access lot cost; fix the placeholder
+    routes before any roll-up in We are SDI. Workbook (scratchpad `jim/`, business data): 'Stock take-on reconciliation
+    - by cause (11 Dec).xlsx' - Summary and By product (all 4,676 lines).
 
