@@ -11223,4 +11223,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   script's own settings and step 3b run in PowerShell 7.4.6 against a copy of today's state; Caddy then served a 90-day
   certificate from a 1-year intermediate, `openssl verify` OK against the original root. The 09:00 certificate warning
   in this morning's Tracker email links may well have been this, not only the missing Group Policy.
+- **13:07 – HTTPS certificate replaced on the server (SCRUM-410).** `-Check` first: the certificate served was valid
+  (11 Dec 08:56 - 20:56, 12 hours) with a 7-day intermediate and no errors in caddy.log - Caddy renews them, but a browser
+  can catch one at the edge (James's tab; this morning's Tracker email links). Re-run: 'short-lived intermediate and
+  certificate removed', settings valid, **certificate served valid 11 Dec 2026 13:07 to 11 Mar 2027 13:07 (89 days)**, no
+  root-change warning (root 2E8ACB281B1DAFEAE0C39BA4626B0396933A1AED, the Group Policy one). Caddy renews it at about
+  two-thirds of its life; `-Check` shows it any time. The script's closing note now says the Group Policy is done.
 

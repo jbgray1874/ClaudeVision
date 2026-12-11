@@ -350,7 +350,7 @@ if ($useForward) {
 } else {
     Say "The portal behind it is unchanged; http://10.0.0.5:8071 still works as before."
     Say ""
-    Say "Next, once: give the PCs the root certificate, so browsers trust it with no warning."
+    Say "Next, once (done 11 Dec by Group Policy 'SDI Intelligence certificate' - skip if so): give the PCs the root certificate."
     Say "  File:  \\10.0.0.5\c$\SDI_Caddy\SDI-Intelligence-root.crt"
     Say "  On the domain controller (sdi-dc01): Group Policy Management -> Default Domain Policy -> Edit ->"
     Say "  Computer Configuration -> Policies -> Windows Settings -> Security Settings -> Public Key Policies ->"
