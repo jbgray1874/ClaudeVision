@@ -2103,7 +2103,7 @@
    "owner": "SDI",
    "raised_by": "Ethan (Acuity)",
    "raised": "20.11.26",
-   "answer": "11 Dec 10:07: Marc raised it again (Master data point 10). Waiting on Finance: BAL500's UK bank details (London branch, set up as a UK supplier) and LKW500's IBAN; then YA004BPSC is rebuilt.",
+   "answer": "11 Dec 10:07: Marc raised it again (Master data point 10). Waiting on Finance: BAL500's UK bank details (London branch, set up as a UK supplier) and LKW500's IBAN; then YA004BPSC is rebuilt. 13:31 correction: BAL500 needs its UK VAT number and UK address, not bank details - Access holds its bank (Société Générale, sort code and account), which goes in as its UK account once it's a UK supplier. LKW500: IBAN still needed. Both chased with Claire.",
    "finance_only": false,
    "kind": "Fix",
    "jira_updated": "2026-12-11",

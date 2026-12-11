@@ -11245,4 +11245,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   never stops the email (20-minute limit `CS_PULL_TIMEOUT`, failures logged, yesterday's data used); one failed address
   doesn't stop the others; if the email can't be built, a short note goes to James.
 - **13:16 – Customer Services email confirmed delivered (SCRUM-405).** Test send to James arrived ("got it, my error"). From Monday 07:45: James, Selina, Charlotte.
+- **13:31 – Claire chase checked before sending (James: "is this still the case?").** Against the runbook and Access:
+  CRC100 (asked 10 Dec) open; **BAL500 - correction:** what's missing is its UK VAT number and UK address (Claire, 10 Dec:
+  London branch, GBP, UK VAT, UK bank), not bank details - Access already holds its bank (Société Générale, sort code
+  and account), which goes in as its UK account; GRO500's SIRET (13 digits, one short) open; LKW500's IBAN open;
+  accounting codes for COS101 / ECO100 / KAO100 (provisional STD) and TEC126 (provisional EU) open; TEC116's VAT number new
+  today. Email redrafted with all six; R5-BPSC note corrected.
 
