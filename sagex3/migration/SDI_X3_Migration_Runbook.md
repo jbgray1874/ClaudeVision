@@ -11164,4 +11164,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   October / November (Run 3/4 YITC loaded with 0 errors; costs.py keeps loaded costs, so our file still holds those
   values) and now sit at a median 2.1x ours - changed in SDI Mig after loading, most likely by a standard cost
   calculation from BOMs and routes. Who and when is Jim's question.
+- **11:45 – Why Sage X3 has different costs (SCRUM-414; correction to the last entry).** Not because they were sent earlier:
+  the December-loaded products match because 98% of them have no route (S copies), so that says nothing about timing.
+  What decides it is the route. Our YITC fills only Sage X3's **Material cost** field (MATCST, calculation quantity
+  100). Old products that still carry exactly our cost have almost no route time (median 0.002 minutes); the ones that
+  differ have real route time (median 9.5 minutes), and their extra cost tracks it (about £45 an hour, wider where
+  sub-assemblies add their own routes and set-ups). So Sage X3's standard = the material cost we loaded + labour and
+  machine cost from its routes at its work-centre rates - a standard cost calculation run in Sage X3. The placeholder
+  route (99,999.999) is the extreme case. Access's lot cost is what Access booked, so the two measure different things.
 
