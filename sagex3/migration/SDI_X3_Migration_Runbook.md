@@ -11236,4 +11236,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   the portal's own button, so the portal and every open screen change together. Chromium on all 10 (standalone and in a
   frame): ALL PASS; placement checked on screenshots (above each screen's own controls). Deploy: pull, robocopy,
   `add_live_orders_to_portal.py --apply`.
+- **13:14 – Customer Services morning email: "no one has been getting them" (SCRUM-405).** Server check: the 07:45 task
+  ran today, **Last Result 0**; `check` read SDI Mig as at 11 Dec (3,890 lines); recipients James and Selina, Charlotte
+  added now (3). Result 0 means Graph's sendMail returned 202 for each (morning_review.send_via_graph, saveToSentItems) -
+  the messages left SDI Intelligence's mailbox, so the loss is on delivery: Junk / quarantine (subject starts
+  "TEST (SDI Mig)") or a message trace. `cs_morning_email.py` hardened: a run log
+  (`C:\ProgramData\SDI\cs_morning\runs.log`: the pull, each address sent / not sent, any failure); the Sage X3 read
+  never stops the email (20-minute limit `CS_PULL_TIMEOUT`, failures logged, yesterday's data used); one failed address
+  doesn't stop the others; if the email can't be built, a short note goes to James.
 

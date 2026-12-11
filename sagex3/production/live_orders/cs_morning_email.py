@@ -52,14 +52,40 @@ def recipients():
     return out
 
 
+def log(msg):
+    """11 Dec (James: "no one has been getting them"): every run leaves a line in C:\\ProgramData\\SDI\\cs_morning\\runs.log,
+    so a scheduled run that sends nothing says why."""
+    line = f"{dt.datetime.now():%Y-%m-%d %H:%M:%S}  {msg}"
+    print(line)
+    try:
+        HOME.mkdir(parents=True, exist_ok=True)
+        with open(HOME / "runs.log", "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
 def pull(env):
-    """Read Sage X3 now (the same pull Live Orders uses): order lines, stock, works orders and invoice lines."""
+    """Read Sage X3 now (the same pull Live Orders uses): order lines, stock, works orders and invoice lines.
+    11 Dec: never stops the email - a pull that fails or takes over 20 minutes (e.g. while Acuity reload SDI Mig) is
+    logged and the email goes out from the data already there, saying how old it is."""
     py = os.getenv("LIVE_ORDERS_PYTHON") or sys.executable
     api = REPO / "sagex3" / "integration" / "x3_api" / "x3_api.py"
     sets = ["so_lines", "stock", "wo_products", "sales_invoices", "sales_invoice_lines", "customers"]
-    r = subprocess.run([py, str(api), "pull", *sets, "--env", env], capture_output=True, text=True, timeout=3600)
+    try:
+        r = subprocess.run([py, str(api), "pull", *sets, "--env", env], capture_output=True, text=True,
+                           timeout=int(os.getenv("CS_PULL_TIMEOUT", "1200")))
+    except subprocess.TimeoutExpired:
+        log(f"pull ({env}): still running after the time limit - stopped; the email uses the data already there")
+        return
+    except OSError as e:
+        log(f"pull ({env}): couldn't start ({e}); the email uses the data already there")
+        return
     if r.returncode:
-        print(f"The pull didn't finish ({r.returncode}) - the email uses the data already there.\n{r.stderr[-800:]}")
+        log(f"pull ({env}): didn't finish ({r.returncode}) - the email uses the data already there. "
+            + " | ".join((r.stderr or r.stdout or "").strip().splitlines()[-3:]))
+    else:
+        log(f"pull ({env}): done")
 
 
 def data(env):
@@ -170,6 +196,26 @@ def main(argv=None):
     ap.add_argument("--env", default="uat", choices=["uat", "mig"])
     ap.add_argument("--pull", action="store_true")
     a = ap.parse_args(argv)
+    try:
+        return run(T, a)
+    except SystemExit:
+        raise
+    except Exception as e:                  # 11 Dec: a failure is logged and, for the scheduled send, emailed to James
+        import traceback
+        log(f"{a.cmd} ({a.env}) FAILED: {type(e).__name__}: {e} | " + " / ".join(traceback.format_exc().strip().splitlines()[-4:]))
+        if a.cmd == "send" and not a.to:
+            try:
+                to = [x for x in recipients() if x.lower().startswith("james.gray@")] or recipients()[:1]
+                if to:
+                    T.send_one(T.mail_conf(), to[0], "Customer Services morning email: not sent today",
+                               f"<p>The Customer Services morning email couldn't be built this morning:</p><pre>{type(e).__name__}: {e}</pre>"
+                               f"<p>The log on the server: C:\\ProgramData\\SDI\\cs_morning\\runs.log</p>")
+            except Exception as e2:
+                log(f"the failure note couldn't be sent either: {e2}")
+        return 1
+
+
+def run(T, a):
     if (T.BACKEND / "config.py").exists():
         T._portal(lambda mr: None)          # loads the portal's .env: where the Sage X3 data is (X3_EXPORT_DIR)
     if a.pull:
@@ -189,13 +235,18 @@ def main(argv=None):
         return 0
     to = [a.to] if a.to else recipients()
     if not to:
-        print(f"No recipients in {HOME / 'recipients.txt'} - nothing sent.")
+        log(f"send ({a.env}): no recipients in {HOME / 'recipients.txt'} - nothing sent")
         return 1
     conf = T.mail_conf()
+    sent = 0
     for x in to:
-        T.send_one(conf, x, subject, body)
-        print(f"sent to {x}: {subject}")
-    return 0
+        try:
+            T.send_one(conf, x, subject, body)
+            sent += 1
+            log(f"sent to {x}: {subject}")
+        except SystemExit as e:             # one address failing doesn't stop the others
+            log(f"NOT sent to {x}: {e}")
+    return 0 if sent == len(to) else 1
 
 
 if __name__ == "__main__":
