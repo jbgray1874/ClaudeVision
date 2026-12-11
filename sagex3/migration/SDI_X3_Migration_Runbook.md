@@ -11116,4 +11116,25 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   stock first (SCRUM-401). No record of it reaching Ethan, so it goes with the Marc / Ethan reply. The zip's other four
   files still apply: the Run 7 follow-up lists, the supplier VAT / SIRET updates, the customer accounting code updates,
   and the trial balance mapping for Jim. The Marc workbook is now built from the reload set, so works orders read 16.
+- **11:17 – Jim's stock reconciliation (c. £820k, 10 Dec 18:11), zero-value stock, and follow-ups to users (SCRUM-414).**
+  Charlotte: James Ryan and Simon will work through it. What we found from our own files (Jim's workbook not seen yet):
+  - Jim: made stock (FGML) posts at Sage X3's standard, not the take-on file's lot cost; zero lots take the standard
+    even on FIF; outlier JRL01-11640-09, standard £48,377.50 vs £770.93 actual.
+  - **The outlier's cause:** its Access route is a placeholder - one operation 'ROUTE TO CLEAR DOWN', run time 99,999.999
+    (minutes). The standard is consistent with that time at about £29 an hour plus material. We sent £844.93 in YITC, so
+    Sage X3's standard is its own roll-up from BOM and route. **408 products** have such a placeholder route; 26 hold stock
+    (£32,810 at lot cost). 47 more stocked products have routes of 100+ minutes per unit, worth checking.
+  - Register M6 (our standards): made stock £587,786 at lot cost vs £643,981 at standard (+£56k) - so most of the £820k is
+    Sage X3's own standards, not ours. SDI Mig also held the stock twice on 825 products (SCRUM-401) until the reset.
+  - **Zero-value stock (SCRUM-391) is small:** 267 products / 421 lots; 117 products (245 lots, 85% of the units) are
+    customer-owned (CO); only 70 have any standard (£13,071.69: CO £6,418.29, SDI's own £6,653.40). It matters only
+    because Sage X3 replaces a zero price with its standard - so one rule for all 421, not a line-by-line review.
+  - **Works orders held back (16):** Sage X3 refuses them on import (Run 7's log: 'BOM does not exist', and works orders on
+    bought-in RAWML products). Since 10 Dec such rows go to fix-first rather than into the load, so they're listed with
+    the reason and owner instead of failing in Acuity's log. 7 plating orders (close in Access), 5 no BOM 10, 1 no route
+    10, 3 prototype orders whose product has no BOM in SDI Mig.
+  - Follow-up workbooks (scratchpad `followups/`, business data): 'Production and stock follow-ups - 11 Dec.xlsx' (works
+    orders held back 16, placeholder routes 408, long run times 47) for Simon and James Ryan; 'TES101 store numbers on two
+    addresses - 7 Dec.xlsx' (59 store numbers, 128 addresses) for Selina. Emails drafted: Selina, Claire, Simon + James Ryan.
+  - Jira SCRUM-414 created; Tracker SCRUM-414 added, SCRUM-391 noted.
 
