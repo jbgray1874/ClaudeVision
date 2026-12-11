@@ -15,15 +15,20 @@ port 8071 and the portal moves to 127.0.0.1:18071, reachable only through Caddy.
     portal sees the same caller details as before.
 
 Certificate: the domain has no certificate authority of its own (certutil -TCAInfo: "No CA's listed"; the old
-SERVER2K8-CA expired in 2016), so Caddy runs its own: a root (10 years) that signs short-lived certificates for
-sdi-app01.sdi.local, sdi-app01 and 10.0.0.5, renewed by Caddy. Its key folder is limited to SYSTEM and Administrators.
-Give the root to the PCs once, by Group Policy (the steps are printed at the end of step 1).
+SERVER2K8-CA expired in 2016), so Caddy runs its own: a root (10 years) -> an intermediate (1 year) -> the certificate
+for sdi-app01.sdi.local, sdi-app01 and 10.0.0.5 (90 days), each renewed by Caddy well before it ends. Its key folder is
+limited to SYSTEM and Administrators. Give the root to the PCs once, by Group Policy (steps printed at the end of step 1).
+11 Dec: Caddy's own defaults are a 12-hour certificate and a 7-day intermediate; the 12-hour one ran out on the server
+overnight (browsers: NET::ERR_CERT_DATE_INVALID). Running this again replaces the intermediate and the certificate with
+the longer ones, signed by the SAME root - so the PCs' Group Policy root stays valid and nothing changes on the PCs.
 
 Run on the server (SDI-APP01), in an administrator PowerShell:
     step 1:  powershell -ExecutionPolicy Bypass -File C:\SDI_X3\repo\sdi-intelligence-backend\setup_https_front_door.ps1
     step 2:  ... setup_https_front_door.ps1 -Forward
     undo:    ... setup_https_front_door.ps1 -Undo      (puts the portal back on 8071 if step 2 ran, removes Caddy's
              service and firewall rules; the portal is then exactly as before)
+    check:   ... setup_https_front_door.ps1 -Check     (changes nothing: the certificate being served and its dates,
+             the intermediate and root, the service, and any errors in Caddy's log)
 Safe to run again. Port 443 is TRUMPF TruTops' own nginx on this server (its clients use https://sdi-app01), so it is
 left alone: the portal's HTTPS is on 8443 (-Port to change).
 
@@ -32,7 +37,7 @@ again:
     https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_windows_amd64.zip
     https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_checksums.txt
 #>
-param([int]$Port = 8443, [switch]$Forward, [switch]$Undo)
+param([int]$Port = 8443, [switch]$Forward, [switch]$Undo, [switch]$Check)
 
 $ErrorActionPreference = "Continue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12   # Caddy and GitHub need TLS 1.2
@@ -47,16 +52,54 @@ $Names    = @("sdi-app01.sdi.local", "sdi-app01", "10.0.0.5")
 $NewHost  = "sdi-app01.sdi.local"
 $Inner    = 18071                      # the portal's own port in step 2 (8072 is left for a second service)
 $Saved    = "$Dir\portal_args_before_forward.txt"
+$Pki      = "$Dir\data\pki\authorities\local"
+$Leaves   = "$Dir\data\certificates\local"
 
 function Say($t) { Write-Host $t }
 function Stop-Here($t) { Write-Host ""; Write-Host "STOPPED: $t" -ForegroundColor Red; exit 1 }
 function Nssm-Get($svc, $what) { (((& $Nssm get $svc $what) -join "") -replace "`0", "").Trim() }
 function Listening($p) { [bool](Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) }
 function Wait-Listen($p, $secs) { for ($i = 0; $i -lt $secs; $i++) { if (Listening $p) { return $true }; Start-Sleep 1 }; return $false }
+function Read-Cert($path) { if (Test-Path $path) { New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($path) } }
+function Served-Cert {
+    # The certificate a browser is given on the HTTPS port (read without trusting it, so an expired one still shows).
+    try {
+        $c = New-Object Net.Sockets.TcpClient("127.0.0.1", $Port)
+        $s = New-Object Net.Security.SslStream($c.GetStream(), $false, { $true })
+        $s.AuthenticateAsClient($NewHost)
+        $x = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($s.RemoteCertificate)
+        $c.Close(); return $x
+    } catch { return $null }
+}
+function Say-Cert($label, $x) {
+    if (-not $x) { Say "  $label`: none"; return }
+    $left = [math]::Floor(($x.NotAfter - (Get-Date)).TotalDays)
+    $state = if ($x.NotAfter -lt (Get-Date)) { "EXPIRED" } elseif ($left -lt 14) { "ends soon" } else { "ok" }
+    Say ("  {0}: valid {1:dd MMM yyyy HH:mm} to {2:dd MMM yyyy HH:mm} - {3} days left ({4})" -f $label, $x.NotBefore, $x.NotAfter, $left, $state)
+}
 
 if (-not (Test-Path $Nssm)) { Stop-Here "NSSM isn't at $Nssm (it runs the portal's own service)." }
 $portalArgs = Nssm-Get $Portal AppParameters
 $forwardOn = $portalArgs -match "--port\s+$Inner\b"
+
+# ---------------------------------------------------------------- CHECK (changes nothing)
+if ($Check) {
+    Say "HTTPS front door - check (nothing is changed)"
+    Say "-----------------------------------------------------------------------------------"
+    $svcNow = Get-Service $Svc -ErrorAction SilentlyContinue
+    Say "  service $Svc`: $(if ($svcNow) { $svcNow.Status } else { 'not installed' }); portal on $(if ($forwardOn) { "127.0.0.1:$Inner (old address forwarded)" } else { '8071' })"
+    Say-Cert "certificate served on $Port" (Served-Cert)
+    Say-Cert "intermediate" (Read-Cert "$Pki\intermediate.crt")
+    $r = Read-Cert "$Pki\root.crt"; Say-Cert "root" $r
+    if ($r) { Say "  root thumbprint: $($r.Thumbprint) (the one the PCs trust by Group Policy)" }
+    Say "  server clock: $(Get-Date -Format 'dd MMM yyyy HH:mm:ss')"
+    if (Test-Path "$Dir\caddy.log") {
+        $errs = Select-String -Path "$Dir\caddy.log" -Pattern '"level":"error"' -ErrorAction SilentlyContinue | Select-Object -Last 8
+        Say "  errors in caddy.log: $(@($errs).Count) (last 8 shown)"
+        foreach ($e in $errs) { Say ("    " + $e.Line.Substring(0, [math]::Min(300, $e.Line.Length))) }
+    }
+    exit 0
+}
 
 # ---------------------------------------------------------------- UNDO
 if ($Undo) {
@@ -105,6 +148,20 @@ Say "  port $Port`: free"
 New-Item -ItemType Directory -Force $Dir, "$Dir\data" | Out-Null
 # The certificate authority's private key lives in data: only SYSTEM (the service) and Administrators may read it.
 icacls "$Dir\data" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
+# 3b. 11 Dec: replace Caddy's 7-day intermediate and 12-hour certificate (the defaults; the 12-hour one ran out on the
+# server overnight) with a 1-year intermediate and a 90-day certificate. The root and its key are kept, so the root the
+# PCs trust by Group Policy stays the same. Caddy is stopped here (step 2), so it makes the new ones when it starts.
+$rootBefore = Read-Cert "$Pki\root.crt"
+$int = Read-Cert "$Pki\intermediate.crt"
+if ($int -and (($int.NotAfter - $int.NotBefore).TotalDays -lt 300 -or $int.NotAfter -lt (Get-Date).AddDays(30))) {
+    Remove-Item "$Pki\intermediate.crt", "$Pki\intermediate.key" -Force -ErrorAction SilentlyContinue
+    if (Test-Path $Leaves) { Remove-Item $Leaves -Recurse -Force -ErrorAction SilentlyContinue }
+    Say "  certificates: the short-lived intermediate and certificate removed - Caddy makes 1-year / 90-day ones from the same root"
+} elseif (Test-Path $Leaves) {
+    $short = Get-ChildItem $Leaves -Recurse -Filter *.crt -ErrorAction SilentlyContinue | Where-Object {
+        $c = Read-Cert $_.FullName; $c -and (($c.NotAfter - $c.NotBefore).TotalDays -lt 30 -or $c.NotAfter -lt (Get-Date).AddDays(14)) }
+    if ($short) { Remove-Item $Leaves -Recurse -Force -ErrorAction SilentlyContinue; Say "  certificates: the short-lived certificate removed - Caddy makes a 90-day one" }
+}
 $exe = "$Dir\caddy.exe"
 if (-not (Test-Path $exe)) {
     $base = "https://github.com/caddyserver/caddy/releases/download/v$Ver"
@@ -172,11 +229,20 @@ http://:8071 {
 	persist_config off
 	storage file_system {
 		root $data
+	}
+	pki {
+		ca local {
+			intermediate_lifetime 365d
+		}
 	}$trust
 }
 
 $sites {
-	tls internal
+	tls {
+		issuer internal {
+			lifetime 90d
+		}
+	}
 	reverse_proxy $back
 }
 $old
@@ -242,6 +308,10 @@ $root = "$Dir\data\pki\authorities\local\root.crt"
 for ($i = 0; $i -lt 30 -and -not (Test-Path $root); $i++) { Start-Sleep 1 }
 if (-not (Test-Path $root)) { Get-Content "$Dir\caddy.log" -Tail 15 -ErrorAction SilentlyContinue; Stop-Here "Caddy didn't start (its log is above)." }
 $crt = "$Dir\SDI-Intelligence-root.crt"
+$rootNow = Read-Cert $root
+if ($rootBefore -and $rootNow -and $rootBefore.Thumbprint -ne $rootNow.Thumbprint) {
+    Say "WARNING: the root certificate changed ($($rootBefore.Thumbprint) -> $($rootNow.Thumbprint)) - the Group Policy needs the new file."
+}
 Copy-Item $root $crt -Force
 Import-Certificate -FilePath $crt -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
 
@@ -264,6 +334,13 @@ if ($useForward) {
     if ($e) { Get-Content "$Dir\caddy.log" -Tail 15 -ErrorAction SilentlyContinue; Stop-Here "http://10.0.0.5:8071/ didn't pass through ($e). Undo with -Undo." }
 }
 
+$served = $null
+for ($i = 0; $i -lt 20 -and -not $served; $i++) { $served = Served-Cert; if (-not $served) { Start-Sleep 1 } }
+Say-Cert "certificate served" $served
+if ($served -and $served.NotAfter -lt (Get-Date).AddDays(14)) {
+    Get-Content "$Dir\caddy.log" -Tail 15 -ErrorAction SilentlyContinue
+    Stop-Here "The certificate being served ends within 14 days - see Caddy's log above."
+}
 Say ""
 Write-Host "DONE: $url answers over HTTPS." -ForegroundColor Green
 if ($useForward) {

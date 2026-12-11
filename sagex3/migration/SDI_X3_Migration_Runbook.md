@@ -11212,4 +11212,15 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   browser full screen on its own; Live Orders keeps its button); Live Orders redraws its charts on a switch. Run again: no
   change (`--check`). Chromium test on all 10 (standalone, in a frame, portal switch, Full screen): ALL PASS. Deploy:
   pull, robocopy (5 pages are served from the repo), `add_live_orders_to_portal.py --apply` (copies the other 5).
+- **12:59 – HTTPS certificate ran out (SCRUM-410).** James's PC: https://sdi-app01.sdi.local:8443 -> NET::ERR_CERT_DATE_INVALID.
+  Cause: Caddy's `tls internal` defaults are a **12-hour** certificate from a **7-day** intermediate (reproduced with Caddy
+  2.8.4: leaf 12 h, intermediate 7 d, root 10 y); the server's ran out overnight and wasn't renewed (why: Caddy's log, via
+  the new -Check). Fix in `setup_https_front_door.ps1`: global `pki { ca local { intermediate_lifetime 365d } }` and
+  `tls { issuer internal { lifetime 90d } }`; step 3b on a re-run removes a short-lived intermediate / certificate
+  (keeping root.crt / root.key) so Caddy makes new ones from the **same root** - the Group Policy root stays valid; warns
+  if the root ever changes; reads the certificate actually served and stops if it ends within 14 days; new `-Check`
+  (served / intermediate / root dates, root thumbprint, server clock, last errors in caddy.log, no changes). Tested: the
+  script's own settings and step 3b run in PowerShell 7.4.6 against a copy of today's state; Caddy then served a 90-day
+  certificate from a 1-year intermediate, `openssl verify` OK against the original root. The 09:00 certificate warning
+  in this morning's Tracker email links may well have been this, not only the missing Group Policy.
 
