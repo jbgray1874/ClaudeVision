@@ -107,6 +107,7 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
     <div class="ctl">
       <button class="y big" id="bplay">▶ Play</button><button id="bpause" disabled>⏸ Pause</button><button id="bstop" disabled>■ Stop</button>
       <label style="display:flex;gap:6px;align-items:center;margin:0">Speed <select id="brate"><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select></label>
+      <label style="display:flex;gap:6px;align-items:center;margin:0" id="bvlab">Voice <select id="bvsel" title="The voices this device has. The natural ones (Edge: Sonia, Libby, Ryan; Chrome: Google UK English) sound best."></select></label>
       <span class="muted" id="bvoice"></span></div>
     <ol id="blines"></ol>
     <p class="note" style="margin:8px 0 0">Read out by your own browser's voice - nothing leaves this PC or phone. Tap a line to hear it from there; tap an item's name to open it.</p>
@@ -309,7 +310,7 @@ function brief(){const today=new Date(),since=sinceDay(today),s=iso(since);
   const up=ITEMS.filter(i=>!ids.has(i.id)&&changed(i)>=s).sort((a,b)=>pr(a)-pr(b)||changed(b).localeCompare(changed(a)));
   const days=Math.round((new Date('2027-01-04')-new Date(iso(today)))/864e5);
   const part=today.getHours()<12?'Good morning':today.getHours()<18?'Good afternoon':'Good evening';
-  const L=[],add=(text,o)=>L.push(Object.assign({text,say:spoken(text)},o||{}));
+  const L=[],add=(text,o)=>L.push(Object.assign({text,say:sayIt(spoken(text))},o||{}));
   const sinceTxt=`${DAYS[since.getDay()]} ${since.getDate()} ${MON[since.getMonth()]}`;
   add(`${part}. This is the Sage X3 programme briefing for the last two working days, since ${sinceTxt}. `+
       `${nw.length} new item${nw.length===1?'':'s'} and ${up.length} updated. `+(days>0?`Go-live is in ${days} day${days===1?'':'s'}.`:''),{h:1});
@@ -325,11 +326,27 @@ function brief(){const today=new Date(),since=sinceDay(today),s=iso(since);
   add('That is the briefing. Open any item on the Tracker for the full detail.',{h:1});
   return {lines:L,sinceTxt,n:nw.length,u:up.length}}
 const synth=window.speechSynthesis;let B=null,BI=0,BPLAY=false,VOICE=null;
-function pickVoice(){if(!synth)return null;const v=synth.getVoices(),en=v.filter(x=>/^en[-_]GB/i.test(x.lang)),any=v.filter(x=>/^en/i.test(x.lang));
-  const good=x=>/natural|neural|online|premium|enhanced/i.test(x.name);
-  return en.find(good)||en.find(x=>/google/i.test(x.name))||en[0]||any.find(good)||any[0]||null}
+// 14 Dec (James: "Mis-pronounces some words such as live. says liv. very metallic"): the most natural voice the device
+// has, British first - Edge's "Online (Natural)" voices, then Google's, then any other British voice that isn't an
+// old "Desktop" one (those are the metallic ones), then a natural voice in any English. Anyone can pick another; it's
+// remembered on that device. What's spoken goes through SAY (the same list as the email's sound file).
+const SAY=[[/\b(go)-live\b/gi,'$1 lyve'],[/\bLive\b/g,'Lyve'],[/\blive\b/g,'lyve'],[/\bLIVE\b/g,'LYVE'],[/\bUAT\b/g,'U A T'],[/\bBOMs\b/g,'boms'],[/\bBOM\b/g,'bom'],
+  [/\bPOs\b/g,'P Os'],[/\bPO\b/g,'P O'],[/\bSOs\b/g,'S Os'],[/\bSO\b/g,'S O'],[/\bWOs\b/g,'works orders'],[/\bWO\b/g,'works order'],[/\bSIRET\b/g,'see-ret'],
+  [/\bIBAN\b/g,'eye-ban'],[/\bEAN\b/g,'E A N'],[/\bCIF\b/g,'C I F'],[/\bDNI\b/g,'D N I'],[/\bGRNI\b/g,'G R N I'],[/\bTB\b/g,'trial balance'],[/\bX3\b/g,'X 3'],
+  [/\bSDI\b/g,'S D I'],[/\bUNC\b/g,'U N C'],[/\bCSV\b/g,'C S V'],[/\bAPI\b/g,'A P I'],[/\bHTTPS\b|\bhttps\b/g,'H T T P S'],[/\be\.g\./g,'for example'],[/\bi\.e\./g,'that is'],
+  [/\bvs\.?(?=\s)/g,'versus'],[/\betc\./g,'and so on'],[/£(\d[\d,]*(?:\.\d+)?)k\b/g,'£$1 thousand'],[/£(\d[\d,]*(?:\.\d+)?)m\b/g,'£$1 million'],
+  [/\b(\d{1,2}) (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b/g,(m,d,mo)=>d+' '+({Jan:'January',Feb:'February',Mar:'March',Apr:'April',Jun:'June',Jul:'July',Aug:'August',Sep:'September',Sept:'September',Oct:'October',Nov:'November',Dec:'December'})[mo]],
+  [/\s[-\u2013\u2014]\s/g,', ']];
+function sayIt(t){let x=String(t||'');SAY.forEach(([re,r])=>{x=x.replace(re,r)});return x}
+function voices(){if(!synth)return [];return synth.getVoices().filter(x=>/^en/i.test(x.lang))}
+function rankVoice(x){const gb=/^en[-_]GB/i.test(x.lang),nat=/natural|neural|online|premium|enhanced/i.test(x.name),goog=/google/i.test(x.name),old=/desktop/i.test(x.name);
+  return gb&&nat?0:gb&&goog?1:!gb&&nat?2:gb&&!old?3:!gb&&goog?4:gb?5:6}
+function pickVoice(){const v=voices();if(!v.length)return null;let want='';try{want=localStorage.getItem('sdiVoice')||''}catch(e){}
+  return v.find(x=>x.name===want)||v.slice().sort((a,b)=>rankVoice(a)-rankVoice(b))[0]}
+function fillVoices(){const sel=$('#bvsel');if(!sel)return;const v=voices().slice().sort((a,b)=>rankVoice(a)-rankVoice(b)||a.name.localeCompare(b.name));
+  sel.innerHTML=v.map(x=>`<option${VOICE&&x.name===VOICE.name?' selected':''}>${esc(x.name)}</option>`).join('');$('#bvlab').classList.toggle('hide',!v.length)}
 if(synth)synth.onvoiceschanged=()=>{VOICE=pickVoice();showVoice()};
-function showVoice(){$('#bvoice').textContent=!synth?'This browser can\'t read aloud - the transcript is below.':VOICE?`Voice: ${VOICE.name}`:''}
+function showVoice(){fillVoices();$('#bvoice').textContent=!synth?'This browser can\'t read aloud - the transcript is below.':(VOICE&&rankVoice(VOICE)>=5?'Tip: Microsoft Edge has natural British voices (Sonia, Libby, Ryan).':'')}
 function markNow(){$$('#blines li').forEach((li,n)=>li.classList.toggle('now',BPLAY&&n===BI));const c=$('#blines li.now');if(c)c.scrollIntoView({block:'nearest'})}
 function btns(){$('#bplay').textContent=BPLAY?'▶ Playing…':'▶ Play';$('#bplay').disabled=!!(BPLAY&&synth&&!synth.paused);$('#bpause').disabled=!BPLAY;
   $('#bpause').textContent=synth&&synth.paused?'⏵ Resume':'⏸ Pause';$('#bstop').disabled=!BPLAY;$('#brief').classList.toggle('playing',BPLAY&&!(synth&&synth.paused))}
@@ -348,6 +365,7 @@ $('#bplay').onclick=()=>{if(!B)openBrief();if(synth&&synth.paused){synth.resume(
 $('#bpause').onclick=()=>{if(!synth)return;if(synth.paused)synth.resume();else synth.pause();btns()};
 $('#bstop').onclick=stopB;$('#bclose').onclick=()=>{stopB();$('#brief').classList.add('hide')};
 $('#brate').onchange=()=>{if(BPLAY)speakFrom(BI)};
+$('#bvsel').onchange=()=>{const n=$('#bvsel').value;VOICE=voices().find(x=>x.name===n)||VOICE;try{localStorage.setItem('sdiVoice',n)}catch(e){}showVoice();if(BPLAY)speakFrom(BI)};
 $('#blines').addEventListener('click',e=>{const a=e.target.closest('a[data-open]');if(a){e.preventDefault();openItem(a.dataset.open);return}
   const li=e.target.closest('li[data-n]');if(li&&synth)speakFrom(+li.dataset.n)});
 window.addEventListener('beforeunload',()=>{if(synth)synth.cancel()});

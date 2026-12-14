@@ -468,12 +468,45 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
 # 14 Dec (James: "The voice button should also appear on the e-mail so that people don't have to access from the tracker
 # page"): an email can't run a voice, so the briefing travels with it as a sound file. The same words as the Tracker
 # page's Listen button (the last two working days: new items, then changed ones), shorter, read by Windows' own speech
-# (System.Speech, on the server - nothing leaves it) into a .wav that every phone and PC plays. DIGEST_AUDIO=0: none.
+# (System.Speech, on the server - nothing leaves it) into a sound file any phone or PC plays. DIGEST_AUDIO=0: none.
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
           "December"]
 ROUTINE = re.compile(r"^(owner set to|jira (title|in step)|tracker and jira|jira and tracker)", re.I)
 NOTE_AT = re.compile(r"\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: \d{1,2}:\d\d)?: ")
 AUDIO_MAX = int(os.getenv("DIGEST_AUDIO_MAX", str(2_500_000)))      # Graph: under 4 MB per send, base64 included
+# 14 Dec (James: "Can we improve the voice also. Mis-pronounces some words such as live. says liv. very metallic"):
+#  * what the voice says is put through SAY first - "live" is read "liv" by Windows' voices, UAT "you-at", SIRET
+#    "sire-et", "11 Dec" "eleven deck" ... The words shown on screen don't change; only what's spoken. The Tracker page
+#    uses the same list (its SAY), so the page and the email say things the same way.
+#  * metallic: the old file was Windows' desktop voice at 8,000-11,025 samples a second, the most a .wav could hold
+#    under the email limit. Now, in order: a natural (neural) voice that runs on the server itself - Piper, offline,
+#    nothing leaves the server - when its model is in DIGEST_VOICE_DIR; else Windows' voice at full quality. Either way
+#    it's saved as MP3 (lameenc) when that's installed: about a tenth of the size, so full quality fits the email.
+VOICE_DIR = Path(os.getenv("DIGEST_VOICE_DIR", r"C:\ProgramData\SDI\voices"))
+MONTH_OF = {"Jan": "January", "Feb": "February", "Mar": "March", "Apr": "April", "Jun": "June", "Jul": "July",
+            "Aug": "August", "Sep": "September", "Sept": "September", "Oct": "October", "Nov": "November",
+            "Dec": "December"}
+SAY = [
+    (r"(?i)\b(go)-live\b", r"\1 lyve"), (r"\bLive\b", "Lyve"), (r"\blive\b", "lyve"), (r"\bLIVE\b", "LYVE"),
+    (r"\bUAT\b", "U A T"), (r"\bBOMs\b", "boms"), (r"\bBOM\b", "bom"),
+    (r"\bPOs\b", "P Os"), (r"\bPO\b", "P O"), (r"\bSOs\b", "S Os"), (r"\bSO\b", "S O"),
+    (r"\bWOs\b", "works orders"), (r"\bWO\b", "works order"), (r"\bSIRET\b", "see-ret"), (r"\bIBAN\b", "eye-ban"),
+    (r"\bEAN\b", "E A N"), (r"\bCIF\b", "C I F"), (r"\bDNI\b", "D N I"), (r"\bGRNI\b", "G R N I"),
+    (r"\bTB\b", "trial balance"), (r"\bX3\b", "X 3"), (r"\bSDI\b", "S D I"), (r"\bUNC\b", "U N C"),
+    (r"\bCSV\b", "C S V"), (r"\bAPI\b", "A P I"), (r"\bHTTPS\b|\bhttps\b", "H T T P S"),
+    (r"\be\.g\.", "for example"), (r"\bi\.e\.", "that is"), (r"\bvs\.?(?=\s)", "versus"), (r"\betc\.", "and so on"),
+    (r"£(\d[\d,]*(?:\.\d+)?)k\b", r"£\1 thousand"), (r"£(\d[\d,]*(?:\.\d+)?)m\b", r"£\1 million"),
+    (r"\b(\d{1,2}) (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b", lambda m: f"{m[1]} {MONTH_OF[m[2]]}"),
+    (r"\s[-\u2013\u2014]\s", ", "),
+]
+
+
+def say(t):
+    """What the voice should actually say for a line of text (see SAY)."""
+    t = str(t or "")
+    for pat, rpl in SAY:
+        t = re.sub(pat, rpl, t)
+    return t
 
 
 def since_day(today):
@@ -583,28 +616,135 @@ Write-Output ('voice=' + $(if ($v) { $v.VoiceInfo.Name } else { 'default' }))
 """
 
 
+# The natural voice, run as its own small process so its memory is handed back as soon as the file is made (the server
+# is short of memory). Each paragraph is a line of the briefing, with a short pause between.
+NEURAL_PY = r"""import sys, wave
+from pathlib import Path
+model, text, out = sys.argv[1:4]
+try:
+    from piper_tts import PiperVoice, SynthesisConfig
+except ImportError:
+    from piper import PiperVoice, SynthesisConfig
+v = PiperVoice.load(model)
+rate = v.config.sample_rate
+cfg = SynthesisConfig(length_scale=1.06)
+pcm, gap = bytearray(), bytes(2 * int(rate * 0.45))
+for para in Path(text).read_text(encoding="utf-8").split("\n\n"):
+    if para.strip():
+        for ch in v.synthesize(para.strip(), syn_config=cfg):
+            pcm += ch.audio_int16_bytes
+        pcm += gap
+with wave.open(out, "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(bytes(pcm))
+print("voice=" + Path(model).name.replace(".onnx", "") + " (natural)")
+"""
+
+
+def neural_model():
+    """The natural voice's model (.onnx with its .onnx.json), or None: DIGEST_VOICE (a file, or a name in
+    DIGEST_VOICE_DIR), else the newest model in DIGEST_VOICE_DIR."""
+    want = os.getenv("DIGEST_VOICE", "")
+    if want:
+        f = Path(want) if Path(want).suffix == ".onnx" else VOICE_DIR / f"{want}.onnx"
+        return f if f.exists() and Path(str(f) + ".json").exists() else None
+    if not VOICE_DIR.is_dir():
+        return None
+    ms = [f for f in VOICE_DIR.glob("*.onnx") if Path(str(f) + ".json").exists()]
+    return max(ms, key=lambda f: f.stat().st_mtime) if ms else None
+
+
+def to_mp3(wav):
+    """The .wav as an .mp3 beside it (48 kbps mono: about a tenth of the size), or None when lameenc isn't installed."""
+    try:
+        import lameenc
+        import wave
+        with wave.open(str(wav), "rb") as w:
+            rate, ch, pcm = w.getframerate(), w.getnchannels(), w.readframes(w.getnframes())
+        e = lameenc.Encoder()
+        e.set_bit_rate(48 if ch == 1 else 96)
+        e.set_in_sample_rate(rate)
+        e.set_channels(ch)
+        e.set_quality(2)
+        out = Path(wav).with_suffix(".mp3")
+        out.write_bytes(bytes(e.encode(pcm)) + bytes(e.flush()))
+        return out
+    except Exception:                            # noqa: BLE001 - no encoder: the .wav it is
+        return None
+
+
+def voice_info():
+    """One line for `check`: which voice the briefing will use, and whether it's MP3."""
+    m = neural_model()
+    try:
+        import importlib.util
+        has_piper = bool(importlib.util.find_spec("piper_tts") or importlib.util.find_spec("piper"))
+        has_mp3 = bool(importlib.util.find_spec("lameenc"))
+    except Exception:                            # noqa: BLE001
+        has_piper = has_mp3 = False
+    if m and has_piper:
+        v = f"natural voice {m.name.replace('.onnx', '')} (Piper, on this server)"
+    elif m:
+        v = f"Windows speech - the natural voice {m.name} is here but piper-tts isn't installed"
+    else:
+        v = f"Windows speech - no natural voice in {VOICE_DIR}"
+    return v + ("; MP3" if has_mp3 else "; WAV (pip install lameenc for MP3: full quality at a tenth of the size)")
+
+
+def _engine_run(engine, work, text_lines, wav, hz):
+    """Speak the lines into wav with one engine -> (ok, note)."""
+    (work / "text.txt").write_text("\n\n".join(say(x) for x in text_lines), encoding="utf-8")
+    if engine == "neural":
+        (work / "neural.py").write_text(NEURAL_PY, encoding="utf-8")
+        r = subprocess.run([sys.executable, str(work / "neural.py"), str(neural_model()), str(work / "text.txt"),
+                            str(wav)], capture_output=True, text=True, timeout=600)
+    else:
+        ps = next((x for x in ("powershell.exe", "powershell") if shutil_which(x)), None)
+        if not ps:
+            return False, "no Windows PowerShell here (the server makes it)"
+        (work / "speak.ps1").write_text(SPEAK_PS1, encoding="utf-8")
+        r = subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(work / "speak.ps1"),
+                            "-Text", str(work / "text.txt"), "-Out", str(wav), "-Hz", str(hz)],
+                           capture_output=True, text=True, timeout=300)
+    if r.returncode != 0 or not Path(wav).exists():
+        return False, (f"{engine} voice failed: " +
+                       " | ".join((r.stderr or r.stdout or "").strip().splitlines()[-2:]))
+    return True, (r.stdout or "").strip().splitlines()[-1:][0] if (r.stdout or "").strip() else engine
+
+
 def speak_wav(lines, out):
-    """-> (path, note): the briefing read into a .wav by Windows' speech, or (None, why not). Never raises."""
+    """-> (path, note): the briefing read aloud into a sound file - the natural voice if it's set up, else Windows'
+    speech; MP3 when lameenc is installed (the path's suffix says which), else .wav. (None, why not) if it can't be
+    made or won't fit an email even shortened. Never raises."""
     if os.getenv("DIGEST_AUDIO", "1") == "0":
         return None, "switched off (DIGEST_AUDIO=0)"
-    ps = next((x for x in ("powershell.exe", "powershell") if shutil_which(x)), None)
-    if not ps:
-        return None, "no Windows PowerShell here (the server makes it)"
+    out = Path(out)
     work = Path(tempfile.mkdtemp(prefix="briefing_"))
+    engines = (["neural"] if neural_model() else []) + ["windows"]
+    notes = []
     try:
-        (work / "speak.ps1").write_text(SPEAK_PS1, encoding="utf-8")
-        for hz, n_new, n_up in ((11025, None, None), (8000, None, None), (8000, None, 4), (8000, 4, 3), (8000, 3, 2),
-                                (8000, 2, 1)):
-            ls = lines if n_up is None else _trim(lines, n_up, n_new)
-            (work / "text.txt").write_text("\n\n".join(ls), encoding="utf-8")
-            r = subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(work / "speak.ps1"),
-                                "-Text", str(work / "text.txt"), "-Out", str(out), "-Hz", str(hz)],
-                               capture_output=True, text=True, timeout=300)
-            if r.returncode != 0 or not Path(out).exists():
-                return None, "Windows speech failed: " + " | ".join((r.stderr or r.stdout or "").strip().splitlines()[-2:])
-            if Path(out).stat().st_size <= AUDIO_MAX:
-                return Path(out), (r.stdout or "").strip() + f"; {hz} Hz"
-        return None, f"too long to attach ({Path(out).stat().st_size:,} bytes even shortened; the file is there to play)"
+        for engine in engines:
+            last = None
+            for hz, n_new, n_up in ((22050, None, None), (11025, None, None), (8000, None, None), (8000, None, 4),
+                                    (8000, 4, 3), (8000, 3, 2), (8000, 2, 1)):
+                if engine == "neural" and hz != 22050 and n_up is None:
+                    continue                         # the natural voice keeps its own quality; only shorter
+                ls = lines if n_up is None else _trim(lines, n_up, n_new)
+                wav = work / "briefing.wav"
+                wav.unlink(missing_ok=True)
+                ok, note = _engine_run(engine, work, ls, wav, hz)
+                if not ok:
+                    notes.append(note)
+                    break                            # try the next engine
+                mp3 = to_mp3(wav)
+                made = mp3 or wav
+                final = out.with_suffix(made.suffix)
+                final.write_bytes(made.read_bytes())
+                last = final
+                if final.stat().st_size <= AUDIO_MAX:
+                    return final, note + ("" if engine == "neural" else f"; {hz} Hz") + ("; MP3" if mp3 else "; WAV")
+            if last:
+                return None, f"too long to attach ({last.stat().st_size:,} bytes even shortened; {last} is there to play)"
+        return None, "; ".join(notes) or "no voice"
     except Exception as e:                       # noqa: BLE001 - the email goes without it, and says why in the log
         return None, f"{type(e).__name__}: {e}"
     finally:
@@ -1080,8 +1220,9 @@ def main(argv=None):
     s = sp.add_parser("send")
     s.add_argument("--to", help="one address only (a test): today isn't remembered")
     sp.add_parser("check")
-    bp = sp.add_parser("briefing", help="print the spoken briefing; --wav also reads it into a sound file")
-    bp.add_argument("--wav", default="")
+    bp = sp.add_parser("briefing", help="print the spoken briefing; --out also reads it into a sound file")
+    bp.add_argument("--out", "--wav", dest="wav", default="",
+                    help="the sound file to make: .mp3 when lameenc is installed, else .wav (the suffix is set to match)")
     bp.add_argument("--tags", default="")
     a = ap.parse_args(argv)
     doc, items = merged()
@@ -1099,11 +1240,10 @@ def main(argv=None):
         lines = briefing_lines(visible(items, {t for t in a.tags.split(",") if t}), today)
         print("\n".join(lines))
         print(f"-- {len(lines)} lines, about {minutes(lines)} min")
+        print("Voice: " + voice_info())
         if a.wav:
             wav, note = speak_wav(lines, Path(a.wav))
             print(f"{wav} ({wav.stat().st_size:,} bytes; {note})" if wav else f"Not attachable: {note}")
-            if not wav and Path(a.wav).exists():
-                print(f"To listen anyway: {a.wav} ({Path(a.wav).stat().st_size:,} bytes)")
         return 0
     if a.cmd == "check":
         r = recipients()
@@ -1124,6 +1264,7 @@ def main(argv=None):
             pass
         except SystemExit as e:
             print(f"Mail: NOT SET - {e}")
+        print("Voice: " + voice_info())
         print("Last sent: " + (state.get("at") or "never") + f"; days in the trend: {len(_read_json('history.json', []))}")
         return 0
     conf = mail_conf()
@@ -1137,15 +1278,16 @@ def main(argv=None):
         k = tuple(sorted(tags))
         if k not in audio:
             lines = briefing_lines(view, today, max_new=5, max_up=6)   # about 2 minutes
-            name = f"SDI Tracker briefing - {today:%a} {today.day} {today:%b}.wav"
-            wav, note = speak_wav(lines, HOME / f"briefing_{'_'.join(k) or 'internal'}.wav")
-            audio[k] = ((name, minutes(lines), wav.read_bytes()) if wav else None, note)
+            wav, note = speak_wav(lines, HOME / f"briefing_{'_'.join(k) or 'internal'}.mp3")
+            name = f"SDI Tracker briefing - {today:%a} {today.day} {today:%b}{wav.suffix if wav else '.mp3'}"
+            audio[k] = ((name, minutes(lines), wav.read_bytes(),
+                         "audio/mpeg" if wav and wav.suffix == ".mp3" else "audio/wav") if wav else None, note)
             print(f"briefing ({'/'.join(k) or 'internal'}): " + (f"{name}, {len(audio[k][0][2]):,} bytes; {note}" if wav
                                                                  else f"not attached - {note}"))
         a_file, a_note = audio[k]
         subject, body = build(view, doc, state, first_name(to), today, reader_full=full_name(to),
                               audio=(a_file[0], a_file[1]) if a_file else None)
-        miss = send_one(conf, to, subject, body, [(a_file[0], "audio/wav", a_file[2])] if a_file else None)
+        miss = send_one(conf, to, subject, body, [(a_file[0], a_file[3], a_file[2])] if a_file else None)
         with open(HOME / "sent.log", "a", encoding="utf-8") as f:
             f.write(f"{dt.datetime.now().isoformat(timespec='seconds')}\t{to}\t{subject}"
                     + (f"\t{miss}" if miss else ("\twith the briefing" if a_file else f"\tno briefing: {a_note}")) + "\n")

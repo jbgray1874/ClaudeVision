@@ -11376,3 +11376,23 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     4 items Access dates after the extract (17-26 Dec) are in Sage X3 at the extract date, amount unchanged - the load's
     rule F11 - so they count as Matched, each with a note saying so. Planted test (one removed, one +£100, one keyed by
     hand): each found and named, walk −£180.00 / +£100.00 / +£12.34 = −£67.66. Browser: 20 checks pass.
+- **10:44 – Tracker briefing voice: pronunciation and a natural voice (James: "Can we improve the voice also.
+  Mis-pronounces some words such as live. says liv. very metallic").**
+  - **Pronunciation:** what's spoken (not what's shown) goes through one list, the same on the Tracker page and in the
+    email's sound file: live / go-live as "lyve"; UAT, SDI, DNI, GRNI, EAN, CIF spelt out; BOMs, POs, SO, WO; SIRET
+    "see-ret", IBAN "eye-ban", TB "trial balance"; "11 Dec" as "11 December"; £54k as "£54 thousand"; e.g. / vs / etc.
+  - **Tracker page (Listen):** picks the most natural voice the device has - British "Online (Natural)" (Edge: Sonia,
+    Libby, Ryan), then Google UK English, then a natural voice in any English, before the old "Desktop" voices (the
+    metallic ones). A Voice list lets anyone pick another; it's remembered on that device. With only a Desktop voice it
+    suggests Edge.
+  - **Email's sound file:** it was Windows' desktop voice squeezed to 8,000-11,025 samples a second to fit a .wav under
+    the email limit - hence metallic. Now: a natural (neural) voice that runs on the server itself (Piper - offline,
+    nothing leaves the server) when its model is in `C:\ProgramData\SDI\voices`; else Windows' voice at full quality.
+    Saved as MP3 (lameenc) - about a tenth of the size, so full quality fits. The natural voice runs as its own short
+    process (a minute or two, twice a day) so its memory is handed back straight away. `tracker_digest.py check` and
+    `briefing` say which voice and format are in use.
+  - Checked: the Tracker page voice test, 21 checks ALL PASS (lyve, months in full, the transcript unchanged on screen,
+    natural voice chosen over Desktop, picker remembered, phone width, no errors). The email path with a stand-in voice:
+    natural voice -> MP3 (48 kbps, 22 kHz mono); without it, Windows' voice; the command lines and preview run.
+  - **Server set-up (once):** `pip install piper-tts lameenc` into the portal's venv, then download one British voice
+    (en_GB-cori-high) into `C:\ProgramData\SDI\voices`.
