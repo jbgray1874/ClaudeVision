@@ -11549,3 +11549,15 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - YA004BPS: 1 supplier (PLS500).
 
   Not loaded: the customer and delivery address files, now answered (CRC100, above).
+
+- **12:54 – Deployed 12:43; the voice; Dave's drawing boxes; the Customer Services guide.**
+  - **Deployed (James):** pull, robocopy, `--apply`, restart. The Tracker email check says: links go to the outside address (`msappproxy.net`), sent by SDI Intelligence's own sender. The 9:00 email went out before the deploy, so its Tracker button still pointed inside. To test the outside links now, send one copy to yourself: `tracker_digest.py send --to <address>` (the next email's "since last time" isn't affected).
+  - **The natural voice is installed on SDI-APP01:** `piper-tts` 1.9.1 and `lameenc` in the portal's venv, with voice `en_GB-cori-high` in `C:\ProgramData\SDI\voices`. Each send makes its briefing then, so the 17:00 email uses it, as an MP3.
+  - **Dave's two boxes (SDI Drawing Number / SDI Revision Number, product Identification tab) aren't in Sage X3's API.** Checked today on SDI Mig and We are SDI (schema read; `Product` / `ProductSite` have no such field). So:
+    - Live Orders keeps reading the drawing and revision from Sage X3's Description 2 ("Drg … Rev …"), which the estimate tool writes and the migration fills where Description 2 is free;
+    - the boxes are filled through the import template: Ethan is asked to add both to ZSDIITM (the template the migration and Estimate → Sage X3 both use).
+  - **Customer Services guide, now the full page:**
+    - at a glance: every function, with its status and a link to its screen;
+    - step by step for every tab;
+    - the morning email;
+    - still to come: invoice emails, orders on hold, prototype order template, pallets and box sizes on commercial invoices, multi-site orders in We are SDI, how-to guides after Marc's answers.

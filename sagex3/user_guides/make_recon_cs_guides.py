@@ -86,6 +86,41 @@ CS = page("Customer Services Sage X3", "The order book in one place: what to del
 is live. It reads Sage X3's own data (the same data SDI Sage X3 Search and Live Orders use) and changes nothing in
 Sage X3.</p><div class="where">Find it: SDI Intelligence menu → <b>Customer Services Sage X3</b>. Switch between
 <b>SDI Mig (test)</b> and <b>We are SDI (UAT)</b> at the top.</div>"""),
+    ("At a glance: everything Customer Services has", """<p>What's live for the team today, where to find it, and
+what's still being built. Each link opens the screen (in the office, or on the VPN).</p>
+<div class="tw"><table><tr><th>What</th><th>What it does for the team</th><th>Status</th><th>Open it</th></tr>
+<tr><td>📦 Outstanding orders</td><td>Every order line still to deliver, oldest first: filter by order date, required
+date, customer PO, part-shipped and due; Excel, or an Excel that refreshes itself</td><td>Live</td>
+<td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>🚚 Ready to ship</td><td>The lines that can go out now because the stock is in, all or part</td><td>Live</td>
+<td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>🧾 Delivered, not invoiced</td><td>Sage X3 lines delivered but not yet invoiced: the invoicing to do</td>
+<td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>📋 To invoice from Access</td><td>Selina's list of lines delivered in Access before go-live, ticked off as each
+is invoiced in Sage X3</td><td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>💷 Pro formas</td><td>Each pro forma: paid, part paid or waiting, and which orders can be released</td>
+<td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>🏬 Multi-site order</td><td>A customer's store list becomes one Sage X3 order with a line per store, each
+delivered to its store</td><td>Live in SDI Mig (test)</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>✅ Order checks</td><td>Lines to put right: a zero price, or no customer PO</td><td>Live</td>
+<td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>📚 Book of work</td><td>Every Customer Services item on the Tracker, with its status and latest note</td>
+<td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>📧 Morning email, 7:45</td><td>Late lines, this week's lines, what can go, what to invoice, pro formas to
+release or chase, lines to put right - to the team, every weekday</td><td>Live</td><td>In your inbox</td></tr>
+<tr><td>🔎 SDI Sage X3 Search</td><td>Sales orders with the Access order number beside the Sage X3 one; customer
+invoices and credit notes; product groups by customer</td><td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#x3search">SDI Sage X3 Search</a></td></tr>
+<tr><td>📈 Daily Sales, 🧾 Commercial Invoices</td><td>The daily sales report and commercial invoices, from Sage X3</td>
+<td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#dailysales">Daily Sales</a> · <a href="https://sdi-app01.sdi.local:8443/#comminv">Commercial Invoices</a></td></tr>
+<tr><td>⚖ Reconciliation</td><td>Access against Sage X3, item by item: supplier invoices now; customer invoices and
+stock next</td><td>Live (supplier invoices)</td><td><a href="https://sdi-app01.sdi.local:8443/#recon">Reconciliation Sage X3</a></td></tr>
+<tr><td>✉ Invoice emails</td><td>After invoicing, one email per customer with that day's invoices attached, logged</td>
+<td>To build</td><td>-</td></tr>
+<tr><td>⏸ Orders on hold</td><td>Orders on hold, in the screen and the morning email</td><td>To build</td><td>-</td></tr>
+<tr><td>🧪 Prototype order template</td><td>Prototype orders entered the same way every time (CSQ-30, 31)</td>
+<td>To build</td><td>-</td></tr>
+<tr><td>📦 Pallets and box sizes</td><td>Kept in the portal and printed on commercial invoices until Sage X3 has a field
+(CSQ-32)</td><td>To build</td><td>-</td></tr></table></div>"""),
     ("The tabs", """<div class="tw"><table><tr><th>Tab</th><th>What's on it</th></tr>
 <tr><td>📦 Outstanding orders</td><td>Every sales order line with something still to deliver, oldest required date first.
 Filter by order date, required date, customer PO, part-shipped, whether it can go now, and when it's due.</td></tr>
@@ -107,6 +142,24 @@ the screens being built, and the questions with Marc, each with its status, who 
 note.</td></tr></table></div><p>The tiles at the top of each tab are clickable: each one filters the list.
 <b>⬇ Excel</b> saves the lines shown; <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates
 itself.</p>"""),
+    ("Outstanding orders and Ready to ship, step by step", """<ol><li>Open <b>📦 Outstanding orders</b>: every sales
+order line with something still to deliver, the oldest required date first. Each line shows the Sage X3 order and,
+beside it, the Access order it came from.</li>
+<li>Narrow it down with the filters: <b>Order date</b> and <b>Required</b> date ranges, <b>Shipped</b> (not started or
+part shipped), <b>Ready</b> and <b>Due</b> (late, this week, next week, later). Type in the search box to find an order,
+a customer, their PO, a part or an Access order number. Click a tile to filter by it, and a column heading to sort.</li>
+<li><b>🚚 Ready to ship</b> lists the lines that can go now. Free stock (status A, less what's already allocated) is
+shared out to the open lines in required-date order, so two lines never count the same stock. <i>Ready - in stock</i>:
+all of it is there; <i>Part ready</i>: some is; <i>Being made</i>: a works order is open for it; <i>On order (PO)</i>:
+a purchase order is open for it.</li>
+<li><b>⬇ Excel</b> saves the lines shown. <b>🔗 Excel that refreshes</b> gives a link: in Excel, <b>Data → From
+Web</b>, paste it, press OK, then <b>Load</b>; <b>Data → Refresh All</b> brings it up to date from Sage X3.</li></ol>"""),
+    ("Delivered, not invoiced, and order checks", """<ul><li><b>🧾 Delivered, not invoiced</b>: the Sage X3 lines where
+more has been delivered than invoiced, with what's still to invoice and its value. It needs
+Sage X3's invoice lines, which Daily Sales' Build reads.</li>
+<li><b>✅ Order checks</b>: lines to put right before they cause trouble at delivery or invoice: a <b>zero price</b>,
+or <b>no customer PO</b> on the order. The project code isn't checked until it's decided whether it's mandatory
+(CSQ-27).</li></ul>"""),
     ("To invoice from Access, step by step", """<ol><li>Open <b>📋 To invoice from Access</b>. Each line shows the
 Access order, the Sage X3 order made from it (where there is one), the customer, the part, what's still to invoice,
 and its value.</li>
@@ -174,6 +227,18 @@ change its status.</p>"""),
     ("The morning email", """<p>At 7:45 on weekdays the team gets the same picture by email: late lines, this week's
 lines not yet delivered, what's ready to ship, delivered but not invoiced (including the Access list), pro formas
 paid and ready to release, pro formas still waiting for payment, and lines to put right.</p>"""),
+    ("Still to come", """<div class="tw"><table><tr><th>What</th><th>For</th><th>Needs</th></tr>
+<tr><td>Invoice emails: one email per customer, that day's invoices attached</td><td>CSQ-37</td><td>Sage X3's invoice
+PDFs, or our own as Commercial Invoices makes them</td></tr>
+<tr><td>Orders on hold, on the screen and in the morning email</td><td>The 10 Dec list</td><td>Sage X3's hold status,
+which the portal can read</td></tr>
+<tr><td>Prototype order template</td><td>CSQ-30, 31</td><td>An agreed layout for prototype orders</td></tr>
+<tr><td>Pallets and box sizes on commercial invoices</td><td>CSQ-32</td><td>Kept in the portal until Sage X3 has a
+field</td></tr>
+<tr><td>Multi-site orders in We are SDI</td><td>CSQ-41</td><td>A real store list tried in SDI Mig first</td></tr>
+<tr><td>How-to guides for each Sage X3 process</td><td>Selina's "documented processes"</td><td>Marc's answers to the
+how-to list (global allocation, back-to-back orders, reversing a delivery note and the rest)</td></tr>
+</table></div>"""),
     ("Good to know", """<ul><li><b>Made / bought</b>: made in-house or bought out, from the part's category; <i>Service</i> for carriage,
 delivery, installation, design and artwork codes.</li>
 <li>Nothing on this screen changes Sage X3. The paid marks and notes on pro formas are kept by SDI
