@@ -10,11 +10,11 @@ t=(q==='light'||q==='dark')?q:(s==='light'||s==='dark')?s:'dark'}catch(e){}docum
 <title>Reconciliation Sage X3</title>
 <!--
   Reconciliation Sage X3 (14 Dec 2026; James: "a new reconciliation screen and start with Purchase Invoice
-  reconciliations across Access Supply Chain and Sagex3"). Every open supplier invoice, credit note and payment in
-  Access, walked through the file sent to Acuity to what Sage X3 holds, each with a status and every difference named.
-  Reads /api/live-orders/recon/data (recon.py, which uses finance_reconciliation.py - the same walk as Finance's
-  reconciliation workbook, SCRUM-393). Read-only: nothing here changes Access or Sage X3. The portal key comes after #
-  and is never sent in the address.
+  reconciliations across Access Supply Chain and Sagex3" ... "We have 2 different data sets that we essentially have
+  to compare ... we don't need to involve acuity at all"). Two data sets compared item by item: Access's open supplier
+  items at the extract against Sage X3's supplier invoices, each with a status and every difference named. Reads
+  /api/live-orders/recon/data (recon.py). Read-only: nothing here changes Access or Sage X3. The portal key comes after
+  # and is never sent in the address.
 -->
 <style>
 :root{--y:#F5D947;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
@@ -116,7 +116,7 @@ td.neg{color:var(--r);font-weight:700}td.pos{color:var(--a);font-weight:700}
   <div id="msgs"></div>
   <section class="card" id="sum">
     <h2>Purchase invoices: Access Supply Chain → Sage X3</h2>
-    <p class="note">Every open supplier invoice, credit note and payment in Access at the extract, followed through the file sent to Acuity to what Sage X3 holds. Each step is a number you can click to see the items behind it.</p>
+    <p class="note">Two data sets, compared item by item: every open supplier invoice, credit note and payment in Access at the extract, and what Sage X3 holds. Each step is a number you can click to see the items behind it.</p>
     <div id="verdict"></div>
     <div class="tiles" id="tiles"></div>
     <div style="overflow-x:auto"><table class="walk" id="walk"></table></div>
@@ -137,28 +137,27 @@ td.neg{color:var(--r);font-weight:700}td.pos{color:var(--a);font-weight:700}
   </section>
   <section class="card hide" id="soon"><h2>🗓 Coming next</h2>
     <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
-      <div class="soon"><h3>🧾 Sales invoices (debtors)</h3><p>The same walk for every open customer invoice, credit note and receipt: Access → the file sent to Acuity → Sage X3's open items.</p></div>
+      <div class="soon"><h3>🧾 Sales invoices (debtors)</h3><p>The same comparison for every open customer invoice, credit note and receipt: Access against Sage X3's open items.</p></div>
       <div class="soon"><h3>📦 Stock</h3><p>Quantity and value by product and location, Access against Sage X3, with each difference named (the made-stock costs Jim raised, SCRUM-414).</p></div>
       <div class="soon"><h3>📊 Trial balance</h3><p>Each ledger's total against its control account in the opening trial balance, so the three tie to Finance's figures.</p></div>
       <div class="soon"><h3>🔁 After go-live</h3><p>Sage X3's purchase invoices against Access's last open items, until every Access item is paid or matched.</p></div>
     </div></section>
   <section class="card hide help" id="help"><h2>📖 How it works</h2>
     <ul>
-      <li><b>What it checks:</b> every open supplier invoice, credit note and payment Access held at the extract, item by item, three ways: Access → the file sent to Acuity → Sage X3.</li>
-      <li><b>Access side:</b> the load's extract (<code>extract_transactions.txt</code>) and the supplier open-items file sent to Acuity (YA004BISY, plus the fix-first file if any). They're copied to the server after each regenerate.</li>
-      <li><b>Sage X3 side:</b> Sage X3's supplier invoices, as the portal reads them every day (the same data as Purchase Invoice Match). Only the migrated types count.</li>
+      <li><b>What it checks:</b> two data sets, item by item: every open supplier invoice, credit note and payment Access held at the extract, against what Sage X3 holds. No load file, nothing from Acuity.</li>
+      <li><b>Access:</b> the extract (<code>extract_transactions.txt</code>), copied to the server after each run. It already holds each item's Sage X3 supplier code, document number, supplier's invoice number, dates and amounts.</li>
+      <li><b>Sage X3:</b> its supplier invoices, as the portal reads them every day (the same data as Purchase Invoice Match). Only the migrated types count.</li>
+      <li><b>Pairing:</b> the same supplier and document number first; then the supplier's invoice number and date; then supplier, amount and date; then supplier and amount. The note says when a pair wasn't made on the document number.</li>
       <li><b>Statuses:</b>
         <ul>
-          <li><span class="pill p-ok">Matched</span> in Sage X3 at the amount sent.</li>
-          <li><span class="pill p-am">Sage X3 differs</span> in Sage X3 with a different amount, date or type. The note says which.</li>
-          <li><span class="pill p-no">Not in Sage X3</span> sent, but Sage X3 doesn't hold it: refused by the import, or under another supplier.</li>
-          <li><span class="pill p-am">Held (fix-first)</span> kept out of the load until the supplier's account is put right.</li>
-          <li><span class="pill p-no">Not sent</span> in Access, but in no load file.</li>
-          <li><span class="pill p-am">Sent amount differs</span> in the load file at a different amount from Access.</li>
-          <li><span class="pill p-in">In the load file only</span> / <span class="pill p-in">In Sage X3 only</span> found on one side only: left from an earlier load, or keyed by hand.</li>
+          <li><span class="pill p-ok">Matched</span> in Sage X3 at the same amount. An item Access dates after the extract is matched too: the load moves it to the extract date, amount unchanged, and the note says so.</li>
+          <li><span class="pill p-no">Amount differs</span> in Sage X3 at a different amount. The note gives both.</li>
+          <li><span class="pill p-am">Date differs</span> the same amount on a different date. No money effect.</li>
+          <li><span class="pill p-no">Not in Sage X3</span> in Access, not found in Sage X3.</li>
+          <li><span class="pill p-in">In Sage X3 only</span> in Sage X3, not in Access's extract: keyed by hand, or left from an earlier load.</li>
         </ul></li>
       <li><b>Difference GBP</b> is always Sage X3 less Access, as it lands in the creditors ledger. A supplier's items net off in <b>By supplier</b>.</li>
-      <li><b>The walk</b> adds up: Access, less what wasn't sent, equals what was sent; less what Sage X3 doesn't hold, plus any amounts that moved, equals Sage X3. It's the same walk as Finance's reconciliation workbook, so the two always agree.</li>
+      <li><b>The walk</b> adds up: Access, less what Sage X3 doesn't hold, plus or minus the amounts that differ, plus what's only in Sage X3, equals Sage X3.</li>
       <li><b>⬇ Excel</b> saves what's shown. Nothing here changes Access or Sage X3.</li>
     </ul></section>
 </main>
@@ -177,20 +176,18 @@ const fmt=(v,d=2)=>v===''||v==null?'':Number(v).toLocaleString('en-GB',{minimumF
 const gbp=v=>v==null?'–':(+v<0?'−£'+fmt(-v):'£'+fmt(v));
 const dd=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}`:'';
 let D=null,ROWS=[],SUP=[],VIEW='sum',SORT=null,GEN=0,LIST='diff';
-const NUM=new Set(['Access GBP','Sent GBP','Sage X3 amount','Sage X3 GBP','Difference GBP','Fix-first GBP','Items to look at']);
+const NUM=new Set(['Access amount','Sage X3 amount','Access GBP','Sage X3 GBP','Difference GBP','Items to look at']);
 const DATE=new Set(['Date','Due']);
-const PILL={'Matched':'p-ok','Sage X3 differs':'p-am','Not in Sage X3':'p-no','Held (fix-first)':'p-am','Not sent':'p-no',
-  'Sent amount differs':'p-am','In the load file only':'p-in','In Sage X3 only':'p-in','Sent':'p-gr'};
-const ORDER=['Not sent','Not in Sage X3','Sent amount differs','Sage X3 differs','Held (fix-first)','In the load file only','In Sage X3 only','Sent','Matched'];
-const WALKSTATUS=[[/^Not sent/,'Not sent'],[/^Held/,'Held (fix-first)'],[/^Sent at a different/,'Sent amount differs'],[/^In the load file/,'In the load file only'],
-  [/^Sent, not in Sage X3/,'Not in Sage X3'],[/^In Sage X3 at a different/,'Sage X3 differs'],[/^In Sage X3, not sent/,'In Sage X3 only']];
+const PILL={'Matched':'p-ok','Amount differs':'p-no','Date differs':'p-am','Not in Sage X3':'p-no','In Sage X3 only':'p-in','Sage X3 not read':'p-gr'};
+const ORDER=['Not in Sage X3','Amount differs','In Sage X3 only','Date differs','Sage X3 not read','Matched'];
+const WALKSTATUS=[[/^In Access, not found/,'Not in Sage X3'],[/^In Sage X3 at a different/,'Amount differs'],[/^In Sage X3, not in Access/,'In Sage X3 only']];
 const LISTS={
   diff:{t:'⚠ Differences',n:'Every item that is not simply matched: what it is, why, and what it does to the balance.',keep:r=>r.Status!=='Matched',
-        cols:['Status','Note','Supplier','Sage code','Name','Type','Access document',"Supplier's invoice",'Date','Currency','Access GBP','Sent GBP','Sage X3 GBP','Difference GBP','Sage X3 document']},
+        cols:['Status','Note','Supplier','Sage code','Name','Type','Access document',"Supplier's invoice",'Date','Currency','Access amount','Sage X3 amount','Access GBP','Sage X3 GBP','Difference GBP','Sage X3 document']},
   all:{t:'📄 All items',n:'Every open supplier item, matched or not.',keep:r=>true,
-        cols:['Status','Note','Supplier','Sage code','Name','Type','Access document',"Supplier's invoice",'Date','Due','Currency','Access GBP','Sent GBP','Sage X3 amount','Sage X3 GBP','Difference GBP','Sage X3 document']},
-  sup:{t:'🏢 By supplier',n:'Each supplier\'s total in Access, in the file sent and in Sage X3, largest difference first. Click a supplier to see its items.',sup:true,
-        cols:['Supplier','Sage code','Name','Access GBP','Sent GBP','Fix-first GBP','Sage X3 GBP','Difference GBP','Items to look at']}};
+        cols:['Status','Note','Supplier','Sage code','Name','Type','Access document',"Supplier's invoice",'Date','Due','Currency','Access amount','Sage X3 amount','Access GBP','Sage X3 GBP','Difference GBP','Sage X3 document']},
+  sup:{t:'🏢 By supplier',n:'Each supplier\'s total in Access and in Sage X3, largest difference first. Click a supplier to see its items.',sup:true,
+        cols:['Supplier','Sage code','Name','Access GBP','Sage X3 GBP','Difference GBP','Items to look at']}};
 function pill(v){return `<span class="pill ${PILL[v]||'p-gr'}">${esc(v)}</span>`}
 function cell(c,r){const v=r[c];
   if(c==='Difference GBP'){const x=+v||0;return `<td class="n ${v==null?'':Math.abs(x)<0.005?'':x<0?'neg':'pos'}">${v==null?'':fmt(v)}</td>`}
@@ -218,18 +215,18 @@ function drawList(){const L=LISTS[LIST];$('#ltitle').textContent=L.t;$('#lnote')
      `<tr><td colspan="${cols.length}" class="muted" style="padding:14px">${LIST==='diff'&&ROWS.length&&!$('#q').value&&!$('#fst').value?'✅ Nothing to look at: every item matches.':'Nothing here with these filters.'}</td></tr>`)+'</tbody></table>'}
 function drawSum(){if(!D)return;const t=D.totals,c=D.counts||{},look=ROWS.filter(r=>r.Status!=='Matched').length;
   const diff=t.diff;
-  $('#verdict').innerHTML=!D.sage_read?`<div class="verdict wait"><span class="ico">⏳</span><div><b>Sage X3 hasn't been read for ${esc(ENVS[ENV])} yet.</b> The walk stops at the file sent to Acuity.</div></div>`:
-    (Math.abs(diff)<0.005&&!look)?`<div class="verdict ok"><span class="ico">✅</span><div><b>Reconciled.</b> All ${fmt(ROWS.length,0)} items match: Access, the file sent and Sage X3 each hold ${gbp(t.access)}.</div></div>`:
+  $('#verdict').innerHTML=!D.sage_read?`<div class="verdict wait"><span class="ico">⏳</span><div><b>Sage X3's supplier invoices haven't been read for ${esc(ENVS[ENV])} yet,</b> so there's only Access's side to show.</div></div>`:
+    (Math.abs(diff)<0.005&&!look)?`<div class="verdict ok"><span class="ico">✅</span><div><b>Reconciled.</b> All ${fmt(ROWS.length,0)} items match: Access and Sage X3 each hold ${gbp(t.access)}.</div></div>`:
     `<div class="verdict bad"><span class="ico">⚠</span><div><b>${fmt(look,0)} item${look==1?'':'s'} to look at; Sage X3 is ${gbp(Math.abs(diff))} ${diff<0?'below':'above'} Access.</b> Each step below names where the difference comes from.</div></div>`;
   const tl=[],add=(b,s,cls,st)=>tl.push(`<div class="tile ${cls||''}"${st?` data-s="${esc(st)}"`:''}><b>${b}</b><span>${s}</span></div>`);
-  add(gbp(t.access),'Access at the extract');add(gbp(t.sent),'sent to Acuity');add(D.sage_read?gbp(t.sage):'not read','in Sage X3');
+  add(gbp(t.access),'Access at the extract');add(D.sage_read?gbp(t.sage):'not read','in Sage X3');
   add(D.sage_read?gbp(diff):'–','Sage X3 less Access',!D.sage_read?'':Math.abs(diff)<0.005?'g':'r');
-  add(fmt(c['Matched']||0,0),'items matched','g','Matched');add(fmt(look,0),'items to look at',look?'r':'g',look?'*':'');
-  ORDER.filter(s=>s!=='Matched'&&c[s]).forEach(s=>add(fmt(c[s],0),s,PILL[s]==='p-no'?'r':PILL[s]==='p-in'?'m':'a',s));
+  if(D.sage_read){add(fmt(c['Matched']||0,0),'items matched','g','Matched');add(fmt(look,0),'items to look at',look?'r':'g',look?'*':'')}
+  if(D.sage_read)ORDER.filter(s=>s!=='Matched'&&c[s]).forEach(s=>add(fmt(c[s],0),s,PILL[s]==='p-no'?'r':PILL[s]==='p-in'?'m':'a',s));
   $('#tiles').innerHTML=tl.join('');
   $('#walk').innerHTML=(D.walk||[]).map(([txt,n,g,k])=>{const st=(WALKSTATUS.find(([re])=>re.test(txt))||[])[1]||'';
     return `<tr class="${k}"${st?` data-s="${esc(st)}" title="Show these items"`:''}><td>${k==='total'?'= ':''}${esc(txt)}<small class="cn">${fmt(n,0)} item${n==1?'':'s'}</small></td><td class="n cnt">${fmt(n,0)} item${n==1?'':'s'}</td><td class="n ${k==='step'?(g<0?'neg':'pos'):''}">${k==='step'&&g>0?'+':''}${gbp(g)}</td></tr>`}).join('');
-  const f=D.files||{};$('#files').innerHTML=`Access: <code>${esc((f.extract||'').split(/[\\/]/).pop())}</code> at ${esc(D.asat||'?')} · sent: <code>${esc(f.load||'')}</code>${f.fix?` and <code>${esc(f.fix)}</code>`:''} · Sage X3: ${D.sage_read?`supplier invoices read ${esc(D.sage_day)}`:'not read yet'} · worked out ${esc((D.made||'').replace('T',' '))}`}
+  const f=D.files||{};$('#files').innerHTML=`Access: <code>${esc((f.extract||'').split(/[\\/]/).pop())}</code> at ${esc(D.asat||'?')} · Sage X3: ${D.sage_read?`supplier invoices read ${esc(D.sage_day)}`:'not read yet'} · worked out ${esc((D.made||'').replace('T',' '))}`}
 function counts(){const look=ROWS.filter(r=>r.Status!=='Matched').length;$('#n-diff').textContent=look?fmt(look,0):'';
   $('#n-sup').textContent=SUP.length?fmt(SUP.length,0):'';$('#n-all').textContent=ROWS.length?fmt(ROWS.length,0):''}
 function draw(){if(VIEW==='sum')drawSum();else if(LISTS[VIEW])drawList()}

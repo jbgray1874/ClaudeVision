@@ -11362,3 +11362,17 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Chromium: 20 checks pass (walk, differences, supplier drill-down, filters, sort, Excel, environment switch, theme,
     phone width, no errors). One bug fixed on the way: We are SDI could pick up SDI Mig's files from the folder above.
   - Menu: "Reconciliation Sage X3", just above the Tracker; in the Tracker email's screen links. Jira not updated (James).
+- **10:52 – Reconciliation: two data sets only, Access against Sage X3 - no load file, nothing for Acuity (James: "why do
+  we need to create the mapping file ? we don't need to load into sage x3.. We have 2 different data sets that we
+  essentially have to compare and this should be done in as optimal a way as possible. we don't need to involve acuity
+  at all").**
+  - Nothing was ever created or sent: the 10:24 version only READ the YA004BISY file already sent, as a middle step.
+    That step is gone. The Access extract already holds each item in Sage X3's terms (supplier code, document number,
+    supplier's invoice number, dates, currency amount, GBP), so it's compared with Sage X3's supplier invoices directly.
+  - Pairing, most certain first: supplier + document number; supplier's invoice number + date; supplier + amount + date;
+    supplier + amount. Statuses: Matched, Amount differs, Date differs, Not in Sage X3, In Sage X3 only.
+  - The one input on the server is the extract: `C:\ProgramData\SDI\recon\mig\extract_transactions.txt` (or `\uat`).
+  - Real data (7 Dec extract vs SDI Mig 10 Dec): all 2,212 items pair on the document number, £5,787,046.55 both sides.
+    4 items Access dates after the extract (17-26 Dec) are in Sage X3 at the extract date, amount unchanged - the load's
+    rule F11 - so they count as Matched, each with a note saying so. Planted test (one removed, one +£100, one keyed by
+    hand): each found and named, walk −£180.00 / +£100.00 / +£12.34 = −£67.66. Browser: 20 checks pass.
