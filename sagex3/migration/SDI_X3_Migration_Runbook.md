@@ -11561,3 +11561,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - step by step for every tab;
     - the morning email;
     - still to come: invoice emails, orders on hold, prototype order template, pallets and box sizes on commercial invoices, multi-site orders in We are SDI, how-to guides after Marc's answers.
+
+- **13:10 – Invoice emails on Customer Services Sage X3 (CSQ-37; James: "Build the invoice emails for customer services").**
+  - New tab ✉ **Invoice emails**. The team saves the invoice PDFs Sage X3 prints, with the invoice number in each file name, and drops them on the tab.
+  - Each PDF is matched to its Sage X3 invoice (`x3Sales.salesInvoice`, as last read; the longest invoice number that fits, one only) and grouped by bill-to customer, with the date, the customer's reference and the amount.
+  - **Addresses:** each customer's invoice address(es) are set once on the tab and kept, with who and when.
+  - **Send:** one email per customer, all their PDFs attached, with a short covering note listing them. It goes through Microsoft Graph from SDI Intelligence's sender, with the portal's own token, as the Tracker email does. Named, and confirmed by typing the number of customers. Logged; sent PDFs move to `sent/<date>`.
+  - **Test mode until the server sets `INV_MAIL_LIVE=1` and `INV_MAIL_REPLY_TO`:** every email goes to the person's own @wearesdi.com address, marked TEST and saying where it would have gone. Nothing reaches a customer, and the PDFs stay in the list. Optional settings: `INV_MAIL_FROM`, `INV_MAIL_CC` (a copy of every live email), `INV_MAIL_COMPANY`.
+  - The PDFs are Sage X3's own, so nothing is re-drawn. Routes: `/cs/inv/{what}`, read afresh when the file changes. **A restart is needed** because the routes are new.
+  - **Tests:** `test_cs_invoice_mail.py`, 23 checks, ALL PASS; browser test with the real routes and Graph recorded, 8 checks, ALL PASS.
+- **13:10 – Walk-through page: `user_guides/Customer_Services_walkthrough.html`.** It sets Selina's 10 Dec plan and every CSQ question against what's built. Each question is either answered by a screen, already answered, with Marc (a Sage X3 process), an SDI decision, or still to build. It ends with a 35-minute walk-through agenda.
+- **13:10 – Product descriptions, as asked:** the group label fix was **not** in the 11 Dec set. That set's ZSDIITM carried only the 11 new products, built with the rule. The fix for the products already in SDI Mig is the 882-product update file from today, sent with the Ethan email.

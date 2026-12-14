@@ -2901,7 +2901,7 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question. 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer.",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question. 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer. 14 Dec 13:10: answered by us - ✉ Invoice emails on Customer Services Sage X3: Sage X3's invoice PDFs, one email per customer with all their invoices attached, logged. Test mode until INV_MAIL_LIVE and a reply-to address are set on the server.",
    "finance_only": false,
    "kind": "Question",
    "jira_updated": "2026-12-09",

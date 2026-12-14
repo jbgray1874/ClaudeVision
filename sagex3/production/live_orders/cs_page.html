@@ -101,6 +101,7 @@ body.sideopen #sdiChrome{display:none}
   <button data-v="pf">💷 Pro formas<span class="n" id="n-pf"></span></button>
   <button data-v="chk">✅ Order checks<span class="n" id="n-chk"></span></button>
   <button data-v="ms">🏬 Multi-site order</button>
+  <button data-v="inv">✉ Invoice emails<span class="n" id="n-inv"></span></button>
   <button data-v="work">📚 Book of work<span class="n" id="n-work"></span></button>
   <button data-v="soon">🗓 Coming next</button>
   <button data-v="help">📖 How it works</button>
@@ -150,10 +151,20 @@ body.sideopen #sdiChrome{display:none}
     <div id="msres"></div>
     <h2 style="margin-top:14px">Orders made here</h2><div class="tbl" id="mshist"></div>
   </section>
+  <section class="card hide" id="invsec"><h2>✉ Invoice emails</h2>
+    <p class="note">Save the invoice PDFs Sage X3 prints and drop them here. Each is matched to its Sage X3 invoice by the invoice number in its file name, grouped by customer, and sent as <b>one email per customer</b> with all their invoices attached, to the customer's invoice address. Every email is logged.</p>
+    <div id="invmode"></div>
+    <div class="tools">
+      <label class="upbtn" style="cursor:pointer"><input type="file" id="invfiles" accept=".pdf,application/pdf" multiple hidden>📄 Add invoice PDFs</label>
+      <button id="invread" title="Read Sage X3's invoices and customers again">⟳ Read invoices now</button>
+      <span class="cnt" id="invdata"></span>
+    </div>
+    <div id="invlist"></div>
+    <h2 style="margin-top:14px">Emails sent</h2><div class="tbl" id="invhist"></div>
+  </section>
   <section class="card hide" id="soon"><h2>🗓 Coming next</h2>
     <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
       <div class="soon"><h3>📧 Morning email, 8am</h3><p>Late lines, this week's lines not yet delivered, what's ready to ship, delivered but not invoiced, and lines to put right - sent to the team every weekday.</p><p><b>Built:</b> switched on once the recipients are agreed.</p></div>
-      <div class="soon"><h3>✉ Invoice emails</h3><p>One email per customer with all that day's invoices attached, logged.</p><p><b>Being built</b> (CSQ-37).</p></div>
     </div></section>
   <section class="card hide" id="help"><h2>📖 How it works</h2>
     <ul>
@@ -167,6 +178,7 @@ body.sideopen #sdiChrome{display:none}
       <li><b>To invoice from Access - more:</b> <b>On Selina's list</b> says whether a line was on her list of 10 Dec; the others are delivered and not invoiced in Access too (they're in Finance's accrual), so they need invoicing or a decision - the filter <b>Not on Selina's list</b> shows just those. <b>By order</b> adds each Access order up: its lines, what's still to invoice and its value. Each line's quantity is delivered less invoiced on the order line itself, so a despatch note reversed in Access is already taken off - it can't be counted twice.</li>
       <li><b>Pro formas:</b> each pro forma order - its customer reference says PROFORMA, or someone added it here - with its value (with VAT at 20% for UK customers), the money received and what's still to pay. Money received is the customer's receipts in Sage X3 not yet allocated to an invoice, shared out to their open pro formas oldest first. <b>✓ Mark paid</b> is Finance's word that the money is in (it counts as paid whatever the receipts say; <b>Undo paid</b> takes it off). <b>Paid - release</b> means the order can go. <b>⟳ Read payments now</b> reads Sage X3's receipts and invoices again. Every mark keeps who and when.</li>
       <li><b>Multi-site order:</b> the customer's store list (Excel or CSV, as the ⬇ Template lays it out: the customer, their PO and the required date, then a row per store and product, or a column per product) becomes one Sage X3 sales order with a line per store, each delivered to that store's address. <b>Check the list</b> reads it and checks every line against Sage X3; a line that can't go says why. Then type the customer PO and press <b>Create</b>. Creating is switched on for SDI Mig (test) first.</li>
+      <li><b>Invoice emails:</b> drop the invoice PDFs Sage X3 prints; each is matched to its invoice by the number in its file name and grouped by customer. Set each customer's invoice email once, then send: one email per customer, all their invoices attached, logged. Test mode sends every email to your own address until it's switched on for customers.</li>
       <li><b>Book of work:</b> every Customer Services item on the Sage X3 Tracker - the team's questions and requests, the screens being built for you, and the questions with Marc - with its status, who it's with and the latest note. Click an item to open it in the Tracker. It's the same list Jira holds, kept in step.</li>
       <li><b>Order checks:</b> lines to put right - a zero price, or no customer PO on the order. (Project code isn't checked until it's decided whether it's mandatory - CSQ-27.)</li>
       <li><b>⬇ Excel</b> saves the lines shown. <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates itself from Sage X3.</li>
@@ -325,7 +337,7 @@ function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loadin
     const m=d.meta||{};$('#asat').textContent=`Sage X3 order lines as at ${(m.days||{}).so_lines||'?'} · ${fmt(ROWS.length)} lines to deliver or invoice`;
     counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the order book: ${esc(e.message)}</div>`})}
 function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
-  $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#mssec').classList.toggle('hide',v!=='ms');if(v==='ms')msLoad();$('#help').classList.toggle('hide',v!=='help');
+  $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#mssec').classList.toggle('hide',v!=='ms');if(v==='ms')msLoad();$('#invsec').classList.toggle('hide',v!=='inv');if(v==='inv')invLoad();$('#help').classList.toggle('hide',v!=='help');
   $$('.fx').forEach(el=>el.classList.toggle('hide',v==='dni'||v==='chk'||v==='acc'));$('#fready').classList.toggle('hide',v!=='out');
   $('#fstat').classList.toggle('hide',v!=='acc');$('#byordl').classList.toggle('hide',v!=='acc');$('#dniupl').classList.toggle('hide',v!=='acc');$('#fwork').classList.toggle('hide',v!=='work');$('#fpf').classList.toggle('hide',v!=='pf');$('#pftools').classList.toggle('hide',v!=='pf');
   if(v==='pf')$$('.fx').forEach(el=>el.classList.add('hide'));
@@ -363,6 +375,46 @@ $('#mscheck').onclick=()=>{const f=$('#msfile').files[0];if(!f){$('#msres').inne
     .then(msShow).catch(e=>{$('#msres').innerHTML=`<div class="err">${esc(e.message)}</div>`}).finally(()=>{$('#mscheck').disabled=false})};rd.readAsDataURL(f)};
 $('#msread').onclick=()=>{$('#msread').disabled=true;msPost('read').then(msStatus).catch(e=>{$('#msread').disabled=false;$('#msdata').textContent=e.message})};
 $('#mstpl').onclick=()=>{fetch(U('/api/live-orders/cs/ms/template'),{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Multi-site store list template.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}).catch(e=>alert('Template not available: '+e.message))};
+
+// ---- 14 Dec (CSQ-37): invoice emails - Sage X3's invoice PDFs, one email per customer, logged; test mode until switched on
+let INV=null,INVPOLL=null;
+const invPost=(p,body)=>fetch(U('/api/live-orders/cs/inv/'+p),{method:'POST',headers:Object.assign({'Content-Type':'application/json'},HD()),body:JSON.stringify(body||{})}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
+function testTo(){try{return localStorage.getItem('sdiInvTestTo')||''}catch(e){return ''}}
+function invLoad(){get('/api/live-orders/cs/inv/list').then(d=>{INV=d;invShow()}).catch(e=>{$('#invlist').innerHTML=`<div class="err">${esc(e.message)}</div>`});invHist();invStatus()}
+function invStatus(){get('/api/live-orders/cs/inv/status').then(st=>{const r=st.read||{};$('#invread').disabled=!!r.running;$('#invread').textContent=r.running?'Reading Sage X3…':'⟳ Read invoices now';
+  $('#invdata').textContent=r.running?"Reading Sage X3's invoices…":`Sage X3's invoices as read: ${st.invoices_read||'not read yet'}`+(r.finished&&r.ok===false?' · last read failed: '+(r.lines||[]).join(' '):'');
+  clearTimeout(INVPOLL);if(r.running)INVPOLL=setTimeout(()=>{invStatus();},4000);else if(r.finished&&INV&&INV.invoices_read!==st.invoices_read)invLoad()}).catch(()=>{})}
+function invHist(){get('/api/live-orders/cs/inv/history').then(h=>{const rs=h.rows||[];
+  $('#invhist').innerHTML=rs.length?`<table><thead><tr><th>When</th><th>By</th><th>Customer</th><th>To</th><th>Invoices</th><th>Result</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc((r.at||'').replace('T',' ').slice(0,16))}</td><td>${esc(r.by)}</td><td>${esc(r.customer)} ${esc(r.name||'')}</td><td>${esc(r.to)}</td><td>${esc((r.invoices||[]).join(', '))}</td><td>${r.ok?(r.test?'Sent (TEST)':'<b>Sent</b>'):'<span class="late">'+esc(r.error||'failed')+'</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="note">None yet in this environment.</p>'}).catch(()=>{})}
+function invShow(){const d=INV,gs=d.groups||[];const n=gs.reduce((a,g)=>a+g.invoices.length,0);$('#n-inv').textContent=n?fmt(n):'';
+  $('#invmode').innerHTML=d.live?`<div class="ok"><b>LIVE:</b> emails go to customers, from ${esc(d.sender)}; replies go to ${esc(d.reply_to)}.</div>`:
+    `<div class="err" style="border-left-color:#f59e0b;background:rgba(245,158,11,.1)"><b>TEST MODE:</b> every email goes to your address below, marked TEST with the customer address it would have gone to. Nothing reaches a customer. <label style="margin-left:8px">Your address <input id="invtest" size="30" placeholder="you@wearesdi.com" value="${esc(testTo())}"></label></div>`;
+  let h='';
+  if((d.unknown||[]).length)h+=`<div class="err"><b>Can't tell which invoice:</b> rename each to its Sage X3 invoice number, or press ⟳ Read invoices now if it's new.<ul>${d.unknown.map(u=>`<li>${esc(u.file)} - ${esc(u.why)} <button data-ivrm="${esc(u.file)}">Remove</button></li>`).join('')}</ul></div>`;
+  if(!gs.length)h+='<p class="note">No invoices waiting. Add the PDFs Sage X3 prints.</p>';
+  else{const ready=gs.filter(g=>g.ready);
+    h+=`<div class="tools"><button id="invall" class="y" ${ready.length?'':'disabled'}>Send all ready (${fmt(ready.length)} customers)</button></div>`;
+    h+=gs.map(g=>`<div class="card" style="margin:8px 0;padding:10px 12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+      <div><b>${esc(g.customer)}</b> ${esc(g.name)} · ${fmt(g.invoices.length)} invoice${g.invoices.length>1?'s':''}</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input data-ivto="${esc(g.customer)}" size="36" placeholder="invoice email(s), ; between" value="${esc(g.to)}"><button data-ivsave="${esc(g.customer)}">Save address</button>
+      <button class="y" data-ivsend="${esc(g.customer)}" ${g.ready?'':'disabled'} title="${esc(g.why)}">Send</button></div></div>
+      ${g.ready?'':`<p class="note late">${esc(g.why)}</p>`}
+      <div class="tbl"><table><thead><tr><th>Invoice</th><th>Date</th><th>Their reference</th><th>Amount (excl. VAT)</th><th>File</th><th></th></tr></thead><tbody>${g.invoices.map(r=>`<tr><td><b>${esc(r.invoice)}</b>${r.credit?' (credit note)':''}${r.sent_before?`<br><span class="note">sent before: ${esc(r.sent_before)}</span>`:''}</td><td>${dd(r.date)}</td><td>${esc(r.ref)}</td><td class="n">${r.amount==null?'':esc(r.currency)+' '+fmt(r.amount,2)}</td><td><a href="#" data-ivview="${esc(r.file)}">${esc(r.file)}</a></td><td><button data-ivrm="${esc(r.file)}">Remove</button></td></tr>`).join('')}</tbody></table></div></div>`).join('');}
+  $('#invlist').innerHTML=h;const t=$('#invtest');if(t)t.onchange=()=>{try{localStorage.setItem('sdiInvTestTo',t.value.trim())}catch(e){}};
+  const all=$('#invall');if(all)all.onclick=()=>invSend(gs.filter(g=>g.ready).map(g=>g.customer))}
+function invSend(custs){const by=myName();if(!by)return;const tt=$('#invtest')?$('#invtest').value.trim():'';
+  const c=prompt(`Send ${custs.length} email${custs.length>1?'s':''} (${custs.join(', ')})${INV.live?' to the customers':' - TEST, to '+tt}? Type ${custs.length} to confirm:`);if(c===null)return;
+  invPost('send',{customers:custs,by,confirm:c,test_to:tt}).then(r=>{const bad=r.results.filter(x=>!x.ok);
+    $('#msgs').innerHTML=`<div class="${bad.length?'err':'ok'}">${r.results.map(x=>`${esc(x.customer)}: ${x.ok?`sent ${x.test?'(TEST) ':''}to ${esc(x.to)} - ${fmt(x.invoices)} invoice(s)`:'not sent - '+esc(x.why)}`).join('<br>')}</div>`;invLoad()})
+  .catch(e=>{$('#msgs').innerHTML=`<div class="err">${esc(e.message)}</div>`})}
+$('#invlist').addEventListener('click',e=>{const b=e.target.closest('button,a');if(!b)return;
+  if(b.dataset.ivsend)invSend([b.dataset.ivsend]);
+  else if(b.dataset.ivsave){const by=myName();if(!by)return;const v=$(`input[data-ivto="${b.dataset.ivsave}"]`).value;invPost('address',{customer:b.dataset.ivsave,to:v,by}).then(invLoad).catch(x=>alert(x.message))}
+  else if(b.dataset.ivrm){if(confirm('Take '+b.dataset.ivrm+' off the list? (It is kept on the server, not sent.)'))invPost('remove',{name:b.dataset.ivrm}).then(invLoad).catch(x=>alert(x.message))}
+  else if(b.dataset.ivview){e.preventDefault();fetch(U('/api/live-orders/cs/inv/pdf?name='+encodeURIComponent(b.dataset.ivview)),{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(bl=>window.open(URL.createObjectURL(bl),'_blank')).catch(x=>alert('Not available: '+x.message))}});
+$('#invfiles').onchange=()=>{const fs=[...$('#invfiles').files];if(!fs.length)return;Promise.all(fs.map(f=>new Promise(res=>{const rd=new FileReader();rd.onload=()=>res({name:f.name,file:String(rd.result).split(',')[1]||''});rd.readAsDataURL(f)})))
+  .then(files=>invPost('upload',{files})).then(r=>{$('#msgs').innerHTML=r.refused.length?`<div class="err">Not added: ${r.refused.map(esc).join('; ')}</div>`:'';$('#invfiles').value='';invLoad()}).catch(e=>{$('#msgs').innerHTML=`<div class="err">${esc(e.message)}</div>`})};
+$('#invread').onclick=()=>{$('#invread').disabled=true;invPost('read').then(invStatus).catch(e=>{$('#invread').disabled=false;$('#invdata').textContent=e.message})};
 $('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 $('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const f=JSON.parse(t.dataset.f||'{}');if(!Object.keys(f).length)return;Object.entries(f).forEach(([k,v])=>$('#'+k).value=v);draw()});
 $('#tbl').addEventListener('click',e=>{const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
@@ -387,9 +439,9 @@ $('#dnifile').onchange=()=>{const f=$('#dnifile').files[0];if(!f)return;const en
 $('#feedbtn').onclick=()=>{const c=$('#feedcard');if(!c.classList.contains('hide')){c.classList.add('hide');return}c.classList.remove('hide');$('#feed').innerHTML='<span class="muted">Getting the link…</span>';
   get('/api/live-orders/cs/feed-link').then(j=>{$('#feed').innerHTML=j.url?`<code>${esc(location.origin+j.url)}</code><p class="note" style="margin-top:6px">${esc(ENVS[ENV])}. Switch the environment above for the other one's link.</p>`:`<span class="muted">${esc(j.detail||'Not switched on on the server yet.')}</span>`})
     .catch(e=>{$('#feed').innerHTML=`<span class="muted">Not switched on on the server yet (${esc(e.message)}).</span>`})};
-$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}$('#feedcard').classList.add('hide');MSP=null;$('#msres').innerHTML='';load();if(VIEW==='ms')msLoad()});
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}$('#feedcard').classList.add('hide');MSP=null;$('#msres').innerHTML='';load();if(VIEW==='ms')msLoad();if(VIEW==='inv')invLoad()});
 $('#reload').onclick=load;
-try{const t=sessionStorage.getItem('csTab');if(t&&(VIEWS[t]||t==='soon'||t==='help'||t==='ms'))go(t);else go('out')}catch(e){go('out')}
+try{const t=sessionStorage.getItem('csTab');if(t&&(VIEWS[t]||t==='soon'||t==='help'||t==='ms'||t==='inv'))go(t);else go('out')}catch(e){go('out')}
 load();
 // 14 Dec (James: "all new pages in SDI Intelligence Sagex3 need a user guide and an architecture button"): beside the
 // screen, as on the other Sage X3 screens. The guide has no data in it; the architecture page is the portal's.

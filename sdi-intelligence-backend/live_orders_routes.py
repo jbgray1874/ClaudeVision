@@ -1031,6 +1031,53 @@ async def cs_ms_post(what: str, request: Request, x_sdi_key: str | None = Header
         raise HTTPException(status_code=400, detail=str(e))
 
 
+# 14 Dec (CSQ-37): invoice emails - the same generic pair as the multi-site loader (cs_invoice_mail.py read afresh when it
+# changes). Its only outward action is sending the emails, test mode until the server's INV_MAIL_LIVE / INV_MAIL_REPLY_TO.
+_inv = {}
+
+
+def _inv_mod():
+    import importlib.util
+    f = HOME / "cs_invoice_mail.py"
+    if not f.exists():
+        raise HTTPException(status_code=503, detail=f"cs_invoice_mail.py not found in {HOME} - pull and robocopy")
+    m = f.stat().st_mtime
+    if _inv.get("m") != m:
+        spec = importlib.util.spec_from_file_location("cs_invoice_mail", f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _inv.update(m=m, mod=mod)
+    return _inv["mod"]
+
+
+@router.get("/cs/inv/{what}")
+def cs_inv_get(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _inv_mod()
+    if what not in getattr(mod, "GETS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env", "name")}
+    try:
+        return _pinv_answer(getattr(mod, "get_" + what)(**q))
+    except mod.MailError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/cs/inv/{what}")
+async def cs_inv_post(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _inv_mod()
+    if what not in getattr(mod, "POSTS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env",)}
+    body = await request.body()
+    from starlette.concurrency import run_in_threadpool        # sending never holds up the other screens
+    try:
+        return await run_in_threadpool(getattr(mod, "post_" + what), body=body, **q)
+    except mod.MailError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 CS_GUIDE = Path(os.getenv("CS_GUIDE", str(HOME.parent.parent / "user_guides" / "Customer_Services_how_to.html")))
 
 

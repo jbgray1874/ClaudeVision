@@ -114,8 +114,8 @@ invoices and credit notes; product groups by customer</td><td>Live</td><td><a hr
 <td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#dailysales">Daily Sales</a> · <a href="https://sdi-app01.sdi.local:8443/#comminv">Commercial Invoices</a></td></tr>
 <tr><td>⚖ Reconciliation</td><td>Access against Sage X3, item by item: supplier invoices now; customer invoices and
 stock next</td><td>Live (supplier invoices)</td><td><a href="https://sdi-app01.sdi.local:8443/#recon">Reconciliation Sage X3</a></td></tr>
-<tr><td>✉ Invoice emails</td><td>After invoicing, one email per customer with that day's invoices attached, logged</td>
-<td>To build</td><td>-</td></tr>
+<tr><td>✉ Invoice emails</td><td>Sage X3's invoice PDFs, one email per customer with all their invoices attached,
+logged</td><td>Live - test mode until switched on for customers</td><td><a href="{P}/#csorders">Customer Services Sage X3</a></td></tr>
 <tr><td>⏸ Orders on hold</td><td>Orders on hold, in the screen and the morning email</td><td>To build</td><td>-</td></tr>
 <tr><td>🧪 Prototype order template</td><td>Prototype orders entered the same way every time (CSQ-30, 31)</td>
 <td>To build</td><td>-</td></tr>
@@ -220,6 +220,21 @@ again: press it after an address or product is added in Sage X3.</li>
 on there.</li>
 <li>For the big supermarket account, the store's address code becomes its store number once the renumbered
 addresses are loaded (SCRUM-369). Until then, use the address code Sage X3 shows.</li></ul>"""),
+    ("Invoice emails, step by step", """<ol><li>In Sage X3, print the day's invoices and save each PDF with its
+invoice number in the file name (e.g. <code>SIN-S01A000123.pdf</code>).</li>
+<li>Open <b>✉ Invoice emails</b> and press <b>📄 Add invoice PDFs</b>. Each PDF is matched to its Sage X3 invoice by
+that number and grouped by customer, with the date, the customer's reference and the amount from Sage X3. A PDF it
+can't place is listed with what to do (rename it, or <b>⟳ Read invoices now</b> if the invoice is new).</li>
+<li>The first time, type the customer's invoice email address(es) and press <b>Save address</b>; it's kept for next
+time.</li>
+<li>Press <b>Send</b> for one customer, or <b>Send all ready</b>, and type the number of customers to confirm. Each
+customer gets <b>one email</b> with all their invoices attached and a short covering note listing them. Every send is
+in <b>Emails sent</b>, and the PDFs move out of the list.</li></ol>
+<ul><li><b>Test mode</b> (until it's switched on for customers): every email goes to your own @wearesdi.com address,
+marked TEST and saying which address it would have gone to. Nothing reaches a customer, and the PDFs stay in the list.</li>
+<li>An invoice that was emailed before says so, with when and to whom, if its PDF is dropped in again.</li>
+<li><b>View</b> opens a PDF; <b>Remove</b> takes it off the list (it's kept on the server, not deleted).</li>
+<li>The PDFs are Sage X3's own: nothing on them is changed.</li></ul>"""),
     ("Book of work", """<p>The list comes straight from the Tracker, so it's always as current as the Tracker, which is
 kept in step with Jira. Open items come first, newest change first. Filter <b>still open</b>, <b>all</b>, <b>with
 Marc / Acuity</b> or <b>with SDI</b>. Click an item's number to open it in the Tracker, where you can add a note or
@@ -228,8 +243,8 @@ change its status.</p>"""),
 lines not yet delivered, what's ready to ship, delivered but not invoiced (including the Access list), pro formas
 paid and ready to release, pro formas still waiting for payment, and lines to put right.</p>"""),
     ("Still to come", """<div class="tw"><table><tr><th>What</th><th>For</th><th>Needs</th></tr>
-<tr><td>Invoice emails: one email per customer, that day's invoices attached</td><td>CSQ-37</td><td>Sage X3's invoice
-PDFs, or our own as Commercial Invoices makes them</td></tr>
+<tr><td>Invoice emails to customers (test mode until then)</td><td>CSQ-37</td><td>A reply-to address for customers'
+replies, set on the server, and a test run in SDI Mig</td></tr>
 <tr><td>Orders on hold, on the screen and in the morning email</td><td>The 10 Dec list</td><td>Sage X3's hold status,
 which the portal can read</td></tr>
 <tr><td>Prototype order template</td><td>CSQ-30, 31</td><td>An agreed layout for prototype orders</td></tr>
