@@ -1460,6 +1460,12 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
     now = dt.datetime.now()
     st = dict(last_run=now.isoformat(timespec="seconds"), state="", why="", read=0, would_read=0, already=0, gave_up=0,
               errors=0, found=0, source="", days=days, max_run=max_run, max_day=max_day, today=0, dry_run=bool(dry))
+    if not dry and not F["off"].exists():         # 14 Dec: the screen says "reading now" while a run is under way
+        try:
+            _jsave(F["status"], dict(_jload(F["status"], {}) or {}, state="running", last_run=st["last_run"],
+                                     why="reading the newest PDFs now - they appear in the list as each is done"))
+        except OSError:
+            pass
 
     def finish(state, why="", save=True):
         st.update(state=state, why=why)
