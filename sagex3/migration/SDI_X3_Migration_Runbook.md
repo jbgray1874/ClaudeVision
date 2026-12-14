@@ -11362,7 +11362,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     Chromium: 20 checks pass (walk, differences, supplier drill-down, filters, sort, Excel, environment switch, theme,
     phone width, no errors). One bug fixed on the way: We are SDI could pick up SDI Mig's files from the folder above.
   - Menu: "Reconciliation Sage X3", just above the Tracker; in the Tracker email's screen links. Jira not updated (James).
-- **10:52 – Reconciliation: two data sets only, Access against Sage X3 - no load file, nothing for Acuity (James: "why do
+- **10:38 – Reconciliation: two data sets only, Access against Sage X3 - no load file, nothing for Acuity (James: "why do
   we need to create the mapping file ? we don't need to load into sage x3.. We have 2 different data sets that we
   essentially have to compare and this should be done in as optimal a way as possible. we don't need to involve acuity
   at all").**
