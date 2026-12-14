@@ -44,7 +44,8 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/pinv/<what>       info | folder | list | detail | pdf | csv  (x3_invoice_match.py GETS)
     POST /api/live-orders/pinv/<what>       upload (a PDF) | read (one invoice: Claude reads it, matched to Sage X3)
     GET  /api/live-orders/recon/page        Reconciliation Sage X3 (14 Dec): Access -> file sent -> Sage X3, item by item
-    GET  /api/live-orders/recon/<what>      info | data | csv  (recon.py GETS)
+    GET  /api/live-orders/recon/<what>      info | data | csv | status  (recon.py GETS)
+    POST /api/live-orders/recon/run         Reconcile now: read Access and Sage X3 now, then compare (in the background)
     GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
     GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
@@ -1071,6 +1072,19 @@ def recon_get(what: str, request: Request, x_sdi_key: str | None = Header(defaul
     q = {k: v for k, v in request.query_params.items() if k in ("env", "kind")}
     try:
         return _pinv_answer(getattr(mod, "get_" + what)(**q))
+    except mod.ReadError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/recon/{what}")
+def recon_post(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _recon_mod()
+    if what not in getattr(mod, "POSTS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env",)}
+    try:
+        return getattr(mod, "post_" + what)(**q)
     except mod.ReadError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

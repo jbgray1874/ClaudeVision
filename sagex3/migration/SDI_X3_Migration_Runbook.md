@@ -11396,3 +11396,25 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     natural voice -> MP3 (48 kbps, 22 kHz mono); without it, Windows' voice; the command lines and preview run.
   - **Server set-up (once):** `pip install piper-tts lameenc` into the portal's venv, then download one British voice
     (en_GB-cori-high) into `C:\ProgramData\SDI\voices`.
+- **10:54 – Reconciliation on demand: reads Access and Sage X3 live, then compares - no files to copy (James: "it needs to
+  be a new report in SD Sage x3 intelligence that extracts a latest set of data from both systems and reconciles on
+  demand").**
+  - **⟳ Reconcile now** (POST `/api/live-orders/recon/run`, in the background; the page follows `/recon/status`):
+    1. Access, read live through the portal's own read-only connection (SDI_DB_* in .env; readonly, ApplicationIntent
+       =ReadOnly, READ UNCOMMITTED as the extract): `migration.vw_BISX_V2` - the view the load is made from - and the
+       suppliers' names. Saved as a snapshot in `C:\ProgramData\SDI\recon\<env>\access_<date>_<time>.txt` in the
+       extract's layout (the last 20 kept), so every result can be traced to what was read.
+    2. Sage X3: `x3_api.py pull supplier_invoices --env <env>` - the same read-only pull the other screens use. If it
+       fails, the comparison uses Sage X3's last read and says so.
+    3. Compare, as before.
+  - **Since the load:** Access carries on until go-live, so a live read shows the activity since: an item raised after
+    the load's date (the accounting date Sage X3's migrated items carry) is "New in Access since the load"; an item Sage
+    X3 holds that's no longer open in Access is "No longer open in Access" (paid or allocated since); a smaller open
+    amount in Access says "part-paid or allocated since the load?". Rule F11 items match on the load's date.
+  - The 10:24 file drop (`C:\ProgramData\SDI\recon\mig`) isn't needed; the zip sent for it can be deleted. A load
+    extract dropped there is still read the same way, the newest file winning.
+  - Checked with a stand-in Access database (the real 7 Dec items, two paid since, one part-paid, one new) and a
+    stand-in Sage X3 pull (SDI Mig's real 2,212 invoices): each change found and named; walk £5,780,926.62 − £250.00 +
+    £5,782.34 + £585.53 = £5,787,044.49. The Access connection is opened read-only (the stand-in refuses otherwise).
+    Browser: Reconcile now, progress, result, drill-down, reload keeps the last run, other environment untouched -
+    all pass; the earlier 20 checks still pass. Run without the portal key: 401.

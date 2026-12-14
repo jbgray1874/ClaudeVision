@@ -20,14 +20,28 @@ amount. Each gets one status:
     Not in Sage X3   in Access, not found in Sage X3
     In Sage X3 only  in Sage X3, not in Access's extract (keyed by hand, or left from an earlier load)
 
-Input: RECON_HOME (default C:\\ProgramData\\SDI\\recon) - the environment's own folder (recon\\mig, recon\\uat), else
-RECON_HOME itself: the load's extract_transactions.txt, the newest one found. Read-only: nothing changes Access or Sage X3.
+On demand (James, 14 Dec: "it needs to be a new report in SD Sage x3 intelligence that extracts a latest set of data from
+both systems and reconciles on demand"): Reconcile now reads both systems at that moment, in the background -
+  Access   the portal's own read-only connection to Access's database (SDI_DB_* in .env): the open supplier items
+           (migration.vw_BISX_V2, the view the load is made from) and the suppliers' names, saved as a snapshot in
+           RECON_HOME\\<env> (access_<date>_<time>.txt, the last 20 kept) so each result can be traced to what was read
+  Sage X3  x3_api.py pull supplier_invoices for the environment - the same read-only pull every Sage X3 screen uses
+then compares them. With Access read live, what's happened in Access since the load shows up as such: an item raised
+after the load's date is "New in Access since the load", one Sage X3 holds that is no longer open in Access is "No
+longer open in Access" (paid or allocated since), and a smaller open amount in Access says so in its note. An
+extract_transactions.txt dropped in the same folder is read the same way (the newest file wins).
+Read-only throughout: nothing changes Access or Sage X3.
 """
 import csv
 import datetime as dt
 import io
+import json
 import os
+import re
+import subprocess
 import sys
+import threading
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -38,7 +52,9 @@ for p in (HERE, HERE.parent.parent / "integration" / "x3_api", SCRIPTS, SCRIPTS.
         sys.path.insert(0, str(p))
 
 RECON_HOME = Path(os.getenv("RECON_HOME", r"C:\ProgramData\SDI\recon"))
-GETS = ("info", "data", "csv")
+GETS = ("info", "data", "csv", "status")
+POSTS = ("run",)
+KEEP_SNAPSHOTS = 20
 ENVS = ("mig", "uat")
 KINDS = {"creditors": dict(label="Purchase invoices (creditors)", node="supplier_invoices")}
 
@@ -73,8 +89,8 @@ def inputs(env):
     for base, own in ((RECON_HOME / env, True), (RECON_HOME, False)):
         if not base.is_dir():
             continue
-        ex = [f for f in base.rglob("extract_transactions.txt")
-              if own or not set(f.relative_to(base).parts[:-1]) & set(ENVS)]
+        ex = [f for f in base.rglob("*.txt") if (f.name == "extract_transactions.txt" or f.name.startswith("access_"))
+              and (own or not set(f.relative_to(base).parts[:-1]) & set(ENVS))]
         if ex:
             return base, max(ex, key=lambda f: f.stat().st_mtime)
     return RECON_HOME / env, None
@@ -102,10 +118,11 @@ def creditors(env):
     env = _env(env)
     base, ex = inputs(env)
     if not ex:
-        return dict(ready=False, why=(f"Access's side isn't on the server for this environment yet: put the load's "
-                                      f"extract_transactions.txt in {RECON_HOME / env} (or {RECON_HOME})."),
-                    folder=str(base))
+        return dict(ready=False, why="Nothing read yet for this environment: press Reconcile now - it reads Access and "
+                                     "Sage X3 as they are this minute, then compares them.", folder=str(base),
+                    run=last_run(env))
     items, asat = access_items(ex)
+    live = ex.name.startswith("access_")
     folder = x3_folder(env, "supplier_invoices")
     held = FR.read_pull(folder, "creditors") if folder else None
     if held is not None and not held:
@@ -116,7 +133,8 @@ def creditors(env):
     name = {i["account"]: i["name"] for i in items}
     acc_of_sage = {i["sage"]: i["account"] for i in items}
     rows, per = [], defaultdict(lambda: defaultdict(float))
-    base_info = dict(kind="creditors", label=KINDS["creditors"]["label"], cols=COLS, asat=asat, env=env,
+    base_info = dict(kind="creditors", label=KINDS["creditors"]["label"], cols=COLS, asat=asat, env=env, live=live,
+                     access_from="Access, read live" if live else "the load's extract", run=last_run(env),
                      sage_day=folder.name if folder else "", files=dict(extract=str(ex)), folder=str(base),
                      made=dt.datetime.now().isoformat(timespec="seconds"))
     tot_access = r2(sum(i["balance"] for i in items))
@@ -141,7 +159,11 @@ def creditors(env):
         else ((r["acc"], r["src"], r["date"]) if r["src"] else (id(r),)),
         lambda r: (r["sage"], r["amt"], r["date"]) if "balance" in r else (r["acc"], r["amt"], r["date"]),
         lambda r: (r["sage"], r["amt"]) if "balance" in r else (r["acc"], r["amt"])])
-    cut = asat.replace("-", "")[:8]                   # the extract date
+    # the load's date in Sage X3 (the accounting date its migrated items carry): an Access item raised after it can't be
+    # in Sage X3's migrated items yet - it's new since the load, not missing
+    acd = Counter(h["acdate"].replace("-", "")[:8] for h in held if h.get("acdate"))
+    load_day = acd.most_common(1)[0][0] if acd else ""
+    cut = load_day or asat.replace("-", "")[:8]       # the load's date (else the extract's): rule F11 moves later items to it
     how = ("", "paired on the supplier's invoice number and date", "paired on supplier, amount and date",
            "paired on supplier and amount")
     for i, j, lv in pairs:
@@ -155,11 +177,14 @@ def creditors(env):
             notes.append(f"Sage X3 document {h['id']}")
         if not same_amt:
             status = "Amount differs"
-            notes.insert(0, f"Access {it['ccy']} {it['amt']:,.2f}, Sage X3 {h['ccy'] or it['ccy']} {h['amt']:,.2f}")
+            less = abs(it["amt"]) < abs(h["amt"]) and (it["amt"] < 0) == (h["amt"] < 0)
+            notes.insert(0, f"Access {it['ccy']} {it['amt']:,.2f}, Sage X3 {h['ccy'] or it['ccy']} {h['amt']:,.2f}"
+                         + (" - less is open in Access now: part-paid or allocated since the load?" if less and live
+                            else ""))
         elif h["date"] and it["date"] and h["date"] != it["date"]:
-            if it["date"] > cut and h["date"] == cut:     # the load's rule F11: a later item moves to the extract date
+            if it["date"] > cut and h["date"] == cut:     # the load's rule F11: a later item moves to the load's date
                 status = "Matched"
-                notes.insert(0, f"dated {_uk(it['date'])} in Access, after the extract: loaded at the extract date "
+                notes.insert(0, f"dated {_uk(it['date'])} in Access, after the load: loaded at the load's date "
                                 f"{_uk(cut)}, amount unchanged (rule F11)")
             else:
                 status = "Date differs"
@@ -175,24 +200,31 @@ def creditors(env):
         it = items[i]
         a_gbp = r2(it["balance"])
         per[it["account"]]["access"] += a_gbp
-        rows.append(["Not in Sage X3", "in Access, not found in Sage X3", it["account"], it["sage"], it["name"],
-                     it["type"], it["doc"], it["src"], _d(it["date"]), _d(it["due"]), it["ccy"], it["amt"], None,
-                     a_gbp, None, -a_gbp, ""])
+        new = bool(load_day and it["date"] > load_day)
+        rows.append(["New in Access since the load" if new else "Not in Sage X3",
+                     f"raised in Access after the load ({_uk(load_day)})" if new else "in Access, not found in Sage X3",
+                     it["account"], it["sage"], it["name"], it["type"], it["doc"], it["src"], _d(it["date"]),
+                     _d(it["due"]), it["ccy"], it["amt"], None, a_gbp, None, -a_gbp, ""])
     for j in only_s:
         h = held[j]
         g = h["gbp"] if h.get("gbp") is not None else (h["amt"] if h["ccy"] in ("GBP", "") else None)
         acc = acc_of_sage.get(h["acc"], h["acc"])
         per[acc]["sage"] += g or 0.0
-        rows.append(["In Sage X3 only", "in Sage X3, not in Access's extract - keyed by hand, or left from an earlier "
-                     "load" + ("" if g is not None else f" ({h['ccy']}: no GBP, not counted)"), acc, h["acc"],
-                     name.get(acc, ""), h["type"], "", h["src"], _d(h["date"]), "", h["ccy"], None, h["amt"], None, g,
-                     g, h["id"]])
+        gone = live and acc in name                  # a supplier Access knows: its item is no longer open there
+        rows.append(["No longer open in Access" if gone else "In Sage X3 only",
+                     ("in Sage X3, no longer open in Access - paid or allocated in Access since the load, or keyed by "
+                      "hand in Sage X3" if gone else "in Sage X3, not in Access's extract - keyed by hand, or left from "
+                      "an earlier load") + ("" if g is not None else f" ({h['ccy']}: no GBP, not counted)"), acc,
+                     h["acc"], name.get(acc, ""), h["type"], "", h["src"], _d(h["date"]), "", h["ccy"], None, h["amt"],
+                     None, g, g, h["id"]])
     st = Counter(r[0] for r in rows)
     col = {c: k for k, c in enumerate(COLS)}
     tot_sage = r2(sum(r[col["Sage X3 GBP"]] or 0.0 for r in rows))
-    walk = [("Access: open supplier items at the extract", len(items), tot_access, "total")]
-    for s_, txt in (("Not in Sage X3", "In Access, not found in Sage X3"),
+    walk = [("Access: open supplier items " + ("now" if live else "at the extract"), len(items), tot_access, "total")]
+    for s_, txt in (("New in Access since the load", "Raised in Access since the load"),
+                    ("Not in Sage X3", "In Access, not found in Sage X3"),
                     ("Amount differs", "In Sage X3 at a different amount"),
+                    ("No longer open in Access", "In Sage X3, no longer open in Access (paid or allocated since)"),
                     ("In Sage X3 only", "In Sage X3, not in Access (keyed by hand, or an earlier load)")):
         if st[s_]:
             walk.append((txt, st[s_], r2(sum(r[col["Difference GBP"]] or 0.0 for r in rows if r[0] == s_)), "step"))
@@ -203,10 +235,164 @@ def creditors(env):
         sup.append([acc, sage, name.get(acc, ""), r2(v["access"]), r2(v["sage"]), r2(v["sage"] - v["access"]),
                     sum(1 for r in rows if r[2] == acc and r[0] != "Matched")])
     sup.sort(key=lambda x: (-abs(x[5]), -x[6], x[0]))
-    return dict(ready=True, sage_read=True, rows=rows, walk=walk, counts=dict(st),
+    return dict(ready=True, sage_read=True, rows=rows, walk=walk, counts=dict(st), load_day=_d(load_day),
                 totals=dict(access=tot_access, sage=tot_sage, diff=r2(tot_sage - tot_access)),
                 suppliers=dict(cols=["Supplier", "Sage code", "Name", "Access GBP", "Sage X3 GBP", "Difference GBP",
                                      "Items to look at"], rows=sup), **base_info)
+
+
+# ------------------------------------------------------------------------------------------------ on demand
+# The Access read: the same view the load is made from, and the suppliers' names, as the extract reads them - written
+# in the extract's own layout, so one reader serves both. Read-only (ApplicationIntent=ReadOnly, readonly=True,
+# READ UNCOMMITTED, as the extract).
+ACCESS_SQL = {
+    "AGEDCR": """SELECT LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))) AS access_account, ISNULL(xs.SAGE_CODE, '') AS sage_code,
+       ISNULL(n.name, '') AS name
+FROM dbo.PL_TRANSACTIONS t
+LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
+OUTER APPLY (SELECT TOP 1 LTRIM(RTRIM(a.SUNAME)) AS name FROM dbo.PL_ACCOUNTS a
+             WHERE LTRIM(RTRIM(a.SUCODE)) COLLATE DATABASE_DEFAULT = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT) n
+WHERE t.PT_UNALLOCATED <> 0
+GROUP BY LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))), ISNULL(xs.SAGE_CODE, ''), ISNULL(n.name, '')""",
+    "BISX": "SELECT * FROM migration.vw_BISX_V2",
+}
+_RUN = {}                                   # env -> the Reconcile now in progress
+_lock = threading.Lock()
+
+
+def _cell(v):
+    if v is None:
+        return ""
+    if isinstance(v, (dt.datetime, dt.date)):
+        return v.strftime("%Y%m%d")
+    return str(v).replace("\t", " ").replace("\r", " ").replace("\n", " ").strip()
+
+
+def _connect():
+    """The portal's own Access connection (SDI_DB_* in .env), read-only."""
+    try:
+        import config                                     # the portal's settings (this runs inside the portal)
+        if not getattr(config, "DB_CONFIGURED", False):
+            raise ReadError("The portal has no Access database connection set (SDI_DB_SERVER / SDI_DB_NAME in .env).")
+        conn = config.db_connection_string()
+    except ImportError:
+        conn = os.getenv("RECON_ACCESS_CONN", "")
+        if not conn:
+            raise ReadError("No Access connection: run inside the portal, or set RECON_ACCESS_CONN.")
+    import pyodbc
+    if "applicationintent" not in conn.lower():
+        conn = conn.rstrip(";") + ";ApplicationIntent=ReadOnly;"
+    cn = pyodbc.connect(conn, readonly=True, timeout=20, autocommit=True)
+    cn.timeout = 300
+    return cn
+
+
+def read_access_live(env):
+    """Read Access now -> the snapshot file (extract layout), and how many supplier items."""
+    folder = RECON_HOME / _env(env)
+    folder.mkdir(parents=True, exist_ok=True)
+    cn = _connect()
+    try:
+        cur = cn.cursor()
+        cur.execute("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED")
+        cur.execute("SELECT CONVERT(varchar(19), GETDATE(), 120)")
+        asat = cur.fetchone()[0]
+        blocks = [f"CHECK\tas at\t{asat}"]
+        n = 0
+        for grid, sql in ACCESS_SQL.items():
+            cur.execute(sql)
+            rows = cur.fetchall()
+            if grid == "BISX":
+                n = len(rows)
+            blocks.append("\n".join(grid + "\t" + "\t".join(_cell(v) for v in r) for r in rows) or "")
+    finally:
+        cn.close()
+    out = folder / f"access_{dt.datetime.now():%Y%m%d_%H%M%S}.txt"
+    tmp = out.with_suffix(".part")
+    tmp.write_text("\n\n".join(b for b in blocks if b) + "\n", encoding="utf-8")
+    tmp.replace(out)
+    for old in sorted(folder.glob("access_*.txt"))[:-KEEP_SNAPSHOTS]:   # the last 20 kept
+        old.unlink(missing_ok=True)
+    return out, n, asat
+
+
+def pull_sage(env):
+    """Sage X3's supplier invoices, read now (x3_api.py pull - read-only) -> (ok, line)."""
+    api = Path(os.getenv("RECON_X3_API", str(HERE.parent.parent / "integration" / "x3_api" / "x3_api.py")))
+    r = subprocess.run([sys.executable, str(api), "pull", "supplier_invoices", "--env", _env(env)], capture_output=True,
+                       text=True, timeout=1200, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    got = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.startswith("supplier_invoices:")]
+    ok = r.returncode == 0 and bool(got) and not any("FAILED" in x for x in got)
+    if ok:
+        m = re.search(r"(\d[\d,]*) rows", got[-1])
+        return True, f"{int(m[1].replace(',', '')):,} supplier invoices read" if m else got[-1]
+    return False, (got[-1] if got else ((r.stderr or r.stdout or "").strip().splitlines() or ["no output"])[-1][:300])
+
+
+def _state_file(env):
+    return RECON_HOME / _env(env) / "last_run.json"
+
+
+def last_run(env):
+    cur = _RUN.get(_env(env))
+    if cur and cur.get("running"):
+        return cur
+    try:
+        return json.loads(_state_file(env).read_text(encoding="utf-8"))
+    except Exception:                                     # noqa: BLE001 - never run yet
+        return {}
+
+
+def run(env):
+    """Reconcile now: read Access, read Sage X3, compare - in the background. -> the state."""
+    env = _env(env)
+    with _lock:
+        if _RUN.get(env, {}).get("running"):
+            return _RUN[env]
+        st = dict(running=True, step="Reading Access…", started=dt.datetime.now().isoformat(timespec="seconds"),
+                  t0=time.time())
+        _RUN[env] = st
+
+    def go():
+        res = dict(st, running=False)
+        try:
+            snap, n, asat = read_access_live(env)
+            res.update(access=f"{n:,} open supplier items at {asat}", access_file=snap.name)
+            _RUN[env] = dict(res, running=True, step="Reading Sage X3…")
+            if os.getenv("RECON_NO_PULL"):
+                ok, line = True, "not read again (RECON_NO_PULL)"
+            else:
+                ok, line = pull_sage(env)
+            res.update(sage=line, sage_ok=ok)
+            _RUN[env] = dict(res, running=True, step="Comparing…")
+            d = get_data(env)
+            res.update(ok=True, summary=(f"{d.get('counts', {}).get('Matched', 0):,} matched, "
+                                         f"{sum(v for k, v in d.get('counts', {}).items() if k != 'Matched'):,} to look at")
+                       if d.get("ready") else d.get("why", ""))
+            if not ok:
+                res["warning"] = f"Sage X3 couldn't be read just now ({line}) - compared with its last read."
+        except Exception as e:                            # noqa: BLE001 - the screen says what went wrong
+            res.update(ok=False, error=f"{type(e).__name__}: {str(e)[:400]}")
+        res.update(step="Done" if res.get("ok") else "Stopped", finished=dt.datetime.now().isoformat(timespec="seconds"),
+                   seconds=round(time.time() - st["t0"]))
+        res.pop("t0", None)
+        try:
+            _state_file(env).parent.mkdir(parents=True, exist_ok=True)
+            _state_file(env).write_text(json.dumps(res, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+        _RUN[env] = res
+
+    threading.Thread(target=go, name=f"recon-run-{env}", daemon=True).start()
+    return {k: v for k, v in st.items() if k != "t0"}
+
+
+def post_run(body=b"", env="uat", **_):
+    return run(env)
+
+
+def get_status(env="uat", **_):
+    return {k: v for k, v in last_run(env).items() if k != "t0"}
 
 
 def _uk(s):
