@@ -11594,3 +11594,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - Where Live Orders reads the drawing from: James asked whether it can take it from Sage X3's SDI Drawing Number field. That depends on whether Sage X3's API offers the field; a check across the whole API is with James.
     - Rebuild the 882-product update file to option B.
     - The estimate tool: no "Drg … Rev …" in Description 2.
+
+- **14:11 – The drawing number: no field in Sage X3's API; the drawing register instead.**
+  - **API check (James, both environments, every type):** no drawing field anywhere. The only matches were document revision numbers and stockWithdrawalMode. Dave's SDI Drawing Number / SDI Revision Number can't be read by the portal unless Sage X3 makes them available to its API, which is on Acuity's side.
+  - **The register:** `C:\ProgramData\SDI\drawings\product_drawings.csv` (product, drawing, revision).
+    - Live Orders (`build_live_orders.py`) takes the drawing from it first. Description 2's old "Drg … Rev …" is read only for products loaded before today.
+    - The data load fills it from Access: `product_drawings.csv` from the product build, the same pairs that go into SDI Drawing Number / Revision through the template.
+    - Estimate → Sage X3 (`est_to_x3.py record_drawing`) adds each estimate's Drawing No. and Rev; the latest estimate wins.
+    - A drawing retyped by hand in Sage X3 isn't seen until the API offers the field.
+  - **Estimate → Sage X3 under option B:**
+    - no drawing or revision in Description 2;
+    - a description over 30 characters runs on into Description 2;
+    - a sub-part's "Sub-part of …" goes in Description 3.
+
+    `test_several_parts.py` passes; DAVE8 checked (Description 2 blank, register DAVE8 = 123456 rev A).
+  - **882-product update rebuilt to option B:** name in Description 1, Description 2 blank, group in Description 3. All 882 moved; nothing left out. Same zip name, for Ethan.
+  - **To deploy the register:** copy the product build's `product_drawings.csv` to the register path on SDI-APP01. The estimate tool adds to it from there.

@@ -89,7 +89,9 @@ def test_build_several_parts():
         assert all(x[3] == 2 for x in d["rou_rows"]), "use status 2 (available to use)"
         assert [x[1] for x in d["itm_rows"]] == r["parts"]
         assert [x[2] for x in d["itm_rows"]] == ["SIDE PANEL", "DOOR ASSY", "TEST UNIT"], d["itm_rows"]
-        assert d["itm_rows"][0][3] == "Sub-part of TESTP" and d["itm_rows"][2][3] == "Drg 999 Rev A"
+        # 14 Dec (option B; Dave): Description 2 only continues a name - "Sub-part of" in 3, no drawing in any description
+        assert d["itm_rows"][0][3] is None and d["itm_rows"][0][4] == "Sub-part of TESTP" and d["itm_rows"][2][3] is None
+        assert not any("Drg" in str(v) for r_ in d["itm_rows"] for v in r_[2:5])
         assert d["cost_row"] and d["cost_row"][2] == "TESTP"                         # the parent's cost only
         assert any(c[0] == "WARN" and "DELIVERY" in c[2] for c in r["checks"])       # a cost, not a STOP
         assert "TESTPSUB1" not in [m for m in r["missing"] if m not in r["parts"]]

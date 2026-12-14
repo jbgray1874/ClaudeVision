@@ -29,6 +29,7 @@ the board's own - in X3 the works order's allocations replace it.
 import argparse
 from openpyxl.worksheet.hyperlink import Hyperlink
 import csv
+import os
 import datetime as dt
 import html
 import json
@@ -288,6 +289,27 @@ def next_po_supplier(lines, names):
 DRG_RE = re.compile(r"^\s*Drg\s+(.+?)(?:\s+Rev\s+(\S{1,6}))?\s*$", re.I)
 REV_RE = re.compile(r"^\s*Rev\s+(\S{1,6})\s*$", re.I)
 _DRG = {}                                            # product code -> (drawing, rev), filled once the products are read
+# 14 Dec (Dave, via James: "dave doesn't want us taking the comment / description field"; Sage X3's API has no drawing
+# field - checked every type on SDI Mig and We are SDI): the drawing register - product, drawing, revision - is where
+# the drawing comes from first. The data load writes it from Access (product_drawings.csv, the pairs that go into Sage
+# X3's SDI Drawing Number / Revision through the import template) and Estimate -> Sage X3 adds each estimate's Drawing
+# No. and Rev. Description 2's "Drg ... Rev ..." is read only for products loaded before then.
+DRAWINGS_CSV = Path(os.environ.get("DRAWINGS_CSV", r"C:\ProgramData\SDI\drawings\product_drawings.csv"))
+
+
+def drawing_register(path=None):
+    f = Path(path or DRAWINGS_CSV)
+    out = {}
+    try:
+        with open(f, encoding="utf-8-sig") as fh:
+            for r in csv.DictReader(fh):
+                k = (r.get("product") or "").strip()
+                d, v = (r.get("drawing") or "").strip(), (r.get("revision") or "").strip()
+                if k and (d or v):
+                    out[k] = (d, v)
+    except OSError:                                  # no register on this machine: Description 2 only
+        pass
+    return out
 
 
 def drawing_rev(des2):
@@ -359,6 +381,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
     prods, boms, routes, wcnames = read_products(products_path), read_boms(boms_path), read_routes(routes_path), read_work_centres()
     _DRG.clear()
     _DRG.update({k: d for k, d in ((k, drawing_rev(v.get("des2"))) for k, v in prods.items()) if d != ("", "")})
+    _DRG.update(drawing_register())                  # 14 Dec: the register first (Description 2 only for older loads)
     wo_mats, wo_ops = read_wo_lines(wo_materials, wo_operations)       # 6 Dec: each works order's own (LO-13)
     today = day(as_at[:10]) or dt.date.today()
     checks = []

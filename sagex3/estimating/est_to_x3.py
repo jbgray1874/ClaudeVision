@@ -53,7 +53,9 @@ rule was a STOP (set it up in X3 by hand). A line whose description names a diff
 import argparse
 import collections
 import csv
+import datetime as dt
 import difflib
+import os
 import re
 import subprocess
 import sys
@@ -161,6 +163,34 @@ def part_no_box(ws):
                 return f"{c}{r}", f"{c}{r + 1}", code_text(below)
             return f"{c}{r}", COLS[i + 1] + str(r) if i + 1 < len(COLS) else "", ""
     return None
+
+
+DRAWINGS_CSV = os.environ.get("DRAWINGS_CSV", r"C:\ProgramData\SDI\drawings\product_drawings.csv")
+
+
+def record_drawing(code, drawing, rev, source):
+    """14 Dec: the drawing register - product, drawing, revision - that Live Orders reads (Sage X3's SDI Drawing Number /
+    Revision aren't in its API). The latest estimate for a part wins. Only on the server (or where DRAWINGS_CSV is set)."""
+    if not (os.environ.get("DRAWINGS_CSV") or os.name == "nt"):
+        return
+    import csv
+    f = Path(DRAWINGS_CSV)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        rows = {}
+        if f.exists():
+            for r in csv.DictReader(open(f, encoding="utf-8-sig")):
+                rows[(r.get("product") or "").strip()] = r
+        rows[code] = {"product": code, "drawing": drawing or "", "revision": rev or "",
+                      "goes_to": f"estimate {source} {dt.date.today().isoformat()}"}
+        tmp = f.with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=["product", "drawing", "revision", "goes_to"], extrasaction="ignore")
+            w.writeheader()
+            w.writerows(rows[k] for k in sorted(rows))
+        tmp.replace(f)
+    except OSError:                                          # the register is a help, never a reason to stop a build
+        pass
 
 
 def sdi_drawing_text(head):
@@ -683,22 +713,22 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                   "so the Drawing No. box isn't the part code")
         if head["drawing"]:
             check("INFO", dcell, f"SDI drawing number and revision: {sdi_drawing_text(head)}",
-                  "from the Drawing No. and Rev boxes; into Description 2 for now (taken by X3 only if the product is "
-                  "new), and Sage X3's SDI Drawing Number / SDI Revision Number once the import template has them")
+                  "from the Drawing No. and Rev boxes; kept in the drawing register Live Orders reads, and into Sage "
+                  "X3's SDI Drawing Number / SDI Revision Number once the import template has them - never a description")
         else:
             check("WARN", dcell, "The Drawing No. box is blank", "no SDI drawing number goes to Sage X3 for this part")
     elif parent:
         pass
     elif head["layout"] == "Compact estimate":
         check("INFO", "C5 / F5", f"Parent = the drawing number ({head['drawing'] or '(blank)'}), compact estimate layout",
-              f"rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
+              f"rev {head['rev']} goes in the drawing register (Live Orders), not a description")
     elif head["layout"] != "IMPORT":
         if head["labour_parent"]:
             check("INFO", "A63 / D5", f"Parent = the part code in the labour block ({head['labour_parent']})",
-                  f"drawing {head['drawing_full']} rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
+                  f"drawing {head['drawing_full']} rev {head['rev']} goes in the drawing register (Live Orders), not a description")
         else:                                                # 2 Dec: no labour-block code, so the base is the drawing number
             check("INFO", "D5", f"Parent = the drawing number ({head['drawing'] or '(blank)'})",
-                  f"rev {head['rev']} goes in Description 2 of ZSDIITM (taken by X3 only if the product is new)")
+                  f"rev {head['rev']} goes in the drawing register (Live Orders), not a description")
     if not box and not parent:
         check("INFO", "Part No.", "No Part No. box in this estimate, so the part code comes from the drawing number"
               + ("" if head["layout"] in ("IMPORT", "Compact estimate") else " or the labour block") + ", as before",
@@ -1013,14 +1043,17 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
         s.title = "Data with Headings"
         for h in (ITM_H1, ITM_H2, ITM_H3):
             s.append(h)
-        desc = x3_text(head["description"] or code)[:30].rstrip()
-        d2 = f"Rev {head['rev']}" if head["rev"] and not rev_in_code else None
-        if box and head["drawing"]:                           # 6 Dec (Dave): the SDI drawing number and revision
-            d2 = x3_text(sdi_drawing_text(head))
-            if len(d2) > 30:                                  # X3's descriptions are 30 characters
-                check("WARN", dcell, f"'{d2}' is longer than Description 2's 30 characters",
-                      "only the revision goes in Description 2; put the drawing number in Sage X3 by hand")
-                d2 = f"Rev {head['rev']}" if head["rev"] else None
+        # 14 Dec (James, option B; Dave: no drawing in a description): Description 2 only ever continues the name, so
+        # documents can print Description 1 + 2. The drawing number and revision go to the drawing register (Live
+        # Orders reads them there) and to Sage X3's SDI Drawing Number / Revision once the import template has them.
+        full = x3_text(head["description"] or code)
+        desc, d2 = full[:30].rstrip(), None
+        if len(full) > 30:                                    # runs on at a word break, as the product build does
+            cut = full.rfind(" ", 0, 31)
+            cut = cut if cut > 0 else 30
+            desc, d2 = full[:cut].rstrip(), full[cut:].strip()[:30].rstrip() or None
+        if head["drawing"] or head["rev"]:
+            record_drawing(code, head["drawing"] if (box or not parent) else "", head["rev"], Path(est_path).name)
         itm_row = [category, code, desc, d2, desc,
                    "EA", "EA", 1, "EA", 1, "KG", 0, 0]
         # 8 Dec: new materials first (bought in, used by the parts), then the sub-parts, then the parent (7 Dec)
@@ -1033,7 +1066,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                 itm_rows.append(itm_row)
             else:
                 sd = x3_text(i["description"])[:30].rstrip()
-                itm_rows.append([SUB_CATEGORY, i["code"], sd, x3_text(f"Sub-part of {code}")[:30].rstrip(), sd,
+                itm_rows.append([SUB_CATEGORY, i["code"], sd, None, x3_text(f"Sub-part of {code}")[:30].rstrip(),
                                  "EA", "EA", 1, "EA", 1, "KG", 0, 0])
         for r in itm_rows:
             s.append(r)
@@ -1046,7 +1079,7 @@ def build(est_path, out_dir, products_path, parent=None, category="FGML", rev_in
                              "Code = the part code in A63")
                     + "; revision in Description 2; category " + category
                     + (f"; sub-parts {SUB_CATEGORY} (sub-assemblies, Marc 8 Dec)" if multi else "")
-                    + ("; sub-parts: the codes in column A, 'Sub-part of <parent>' in Description 2" if multi else "")]],
+                    + ("; sub-parts: the codes in column A, 'Sub-part of <parent>' in Description 3 (Description 2 only continues a name, 14 Dec)" if multi else "")]],
               index=0)
         p = out / f"{stem}_ZSDIITM.xlsx"
         wb.save(p)
