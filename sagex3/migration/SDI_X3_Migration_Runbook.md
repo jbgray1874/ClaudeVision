@@ -11637,3 +11637,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - 2,027 where what Description 2 held moves to Description 3.
 
     Only descriptions change; category is kept as SDI Mig holds it for 62 products. 44 products whose Access text differs from SDI Mig's are listed for SDI, not in the file.
+
+- **15:01 – Ticking Sage X3 screens on the new server (James; Tracker R-LIVE-1).**
+  - The real-time cache exists (`x3_live`, 8 Dec), off on SDI-APP01 for memory.
+  - Plan for the new server:
+    - `X3_LIVE=1`;
+    - Live Orders rebuilt from the cache whenever its data changes, and the board refreshing itself (no Regenerate needed);
+    - then the other Sage X3 screens on the same cache.
+  - **Drawing register:** the 14:39 copy was run on the server, where Downloads isn't, so it found no file and wrote an empty register (harmless: Live Orders just finds no drawings in it). Run it on the PC.
+  - **James asked why Live Orders reloads from Access.** It doesn't: Live Orders reads Sage X3 only. The register is a one-off seed of the drawing numbers, because Sage X3's API doesn't offer the drawing fields.

@@ -4100,6 +4100,25 @@
    "raised_by": "Marc Davies (Acuity)",
    "title": "Customer Services: set each customer's invoicing method by hand in Sage X3 at go-live (agreed 9 Dec)",
    "answer": "11 Dec 13:48: the invoicing method isn't migrated (one of the Run 5 drop-in points, SCRUM-362). Agreed 9 Dec and confirmed by Marc: Customer Services sets it by hand in Sage X3 on the customers that need it, at go-live; nothing needed before. Told Selina 11 Dec. Related: SCRUM-377."
+  },
+  {
+   "parent": "",
+   "group": "SDI Intelligence",
+   "area": "Platform",
+   "status": "To Do",
+   "owner": "James Gray",
+   "raised_by": "James Gray",
+   "raised": "2026-12-14",
+   "finance_only": false,
+   "sdi_only": true,
+   "kind": "Item",
+   "jira_updated": "",
+   "id": "R-LIVE-1",
+   "ref": "LIVE-CACHE",
+   "jira": "",
+   "priority": "P2",
+   "title": "Ticking Sage X3 screens on the new server: real-time cache on, Live Orders and the reports update themselves",
+   "answer": "14 Dec 15:01 (James): once the new server is up. The cache exists (x3_live, 8 Dec: a worker per environment asks Sage X3 every 30 s only for what changed; one in-memory copy shared by the screens) but is off on SDI-APP01 for memory (~100-265 MB per environment). Plan: X3_LIVE=1 on the new server; Live Orders built from the cache when its data changes (no Regenerate button needed) and the board refreshing itself, as SDI Sage X3 Search already does; then Customer Services, Prototype Orders, Regional Revenue, Daily Sales and Commercial Invoices on the same cache."
   }
  ]
 }
