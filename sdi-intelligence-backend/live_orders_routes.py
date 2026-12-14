@@ -104,6 +104,43 @@ def _check_key(key):
         raise HTTPException(status_code=401, detail="Invalid or missing X-SDI-Key")
 
 
+# 14 Dec (James: "Need to be able to open the buttons from the email in a phone also outside of the network and vpn"):
+# as the Tracker does (tracker_routes.py), Purchase Invoice Match answers on the portal's outside address (App Proxy,
+# SDI_PUBLIC_HOSTS) to a person signed in with Microsoft - but only to the people named in PINV_OUTSIDE_USERS (their
+# email addresses, comma separated, in the portal's .env): the screen creates invoices in Sage X3, so it is not open to
+# everyone in the company the way the Tracker is. Empty = nobody from outside. In the office nothing changes (the key).
+def _outside(request):
+    try:
+        import auth
+        return bool(request is not None and auth.ENABLED and auth.PUBLIC_HOSTS
+                    and auth.request_host(request) in auth.PUBLIC_HOSTS)
+    except Exception:                                    # noqa: BLE001 - no sign-in module: the key, as before
+        return False
+
+
+def _outside_person(request, allowed_env):
+    """(person or None, allowed): the Microsoft-signed-in person on the outside address, and whether they're named in
+    the screen's list (allowed_env: the .env setting that names them)."""
+    if not _outside(request):
+        return None, False
+    import auth
+    u = auth.current_user(request)
+    if not u or u.get("kind") != "user":
+        return None, False
+    who = {x.strip().lower() for x in os.getenv(allowed_env, "").split(",") if x.strip()}
+    mail = str(u.get("email") or u.get("preferred_username") or "").strip().lower()
+    return u, bool(mail and mail in who)
+
+
+def _check_pinv(key, request):
+    person, ok = _outside_person(request, "PINV_OUTSIDE_USERS")
+    if ok:
+        return
+    if person:
+        raise HTTPException(status_code=403, detail="This screen isn't open to you from outside the office - ask James.")
+    _check_key(key)
+
+
 def _env(env):
     if env not in ENVS:
         raise HTTPException(status_code=400, detail="env is mig (SDI Mig) or uat (We are SDI)")
@@ -1159,7 +1196,15 @@ def _pinv_answer(out):
 
 
 @router.get("/pinv/page", response_class=HTMLResponse)
-def pinv_page():
+def pinv_page(request: Request):
+    if _outside(request):                             # from a phone / outside: Microsoft sign-in first, then the list
+        person, ok = _outside_person(request, "PINV_OUTSIDE_USERS")
+        if not person:
+            import auth
+            return auth.login_redirect(request)
+        if not ok:
+            return HTMLResponse("<p style='font:16px sans-serif;padding:24px'>Purchase Invoice Match isn't open to you "
+                                "from outside the office. Ask James Gray to add you.</p>", status_code=403)
     if not PINV_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Page not found: {PINV_PAGE} (set PINV_PAGE)")
     return FileResponse(PINV_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
@@ -1167,7 +1212,7 @@ def pinv_page():
 
 @router.get("/pinv/{what}")
 def pinv_get(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
-    _check_key(x_sdi_key)
+    _check_pinv(x_sdi_key, request)
     mod = _pinv_mod()
     if what not in getattr(mod, "GETS", ()):
         raise HTTPException(status_code=404, detail="not a request this screen answers")
@@ -1180,7 +1225,7 @@ def pinv_get(what: str, request: Request, x_sdi_key: str | None = Header(default
 
 @router.post("/pinv/{what}")
 async def pinv_post(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
-    _check_key(x_sdi_key)
+    _check_pinv(x_sdi_key, request)
     mod = _pinv_mod()
     if what not in getattr(mod, "POSTS", ()):
         raise HTTPException(status_code=404, detail="not a request this screen answers")

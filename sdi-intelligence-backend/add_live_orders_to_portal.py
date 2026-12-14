@@ -186,6 +186,9 @@ RC_FRAME_JS = ('  // Reconciliation Sage X3 (14 Dec): reads /api/live-orders/rec
 # list (tracker_routes.py lets in a person signed in with Microsoft there, and sends anyone else to sign in first), and
 # the Tracker is listed on the SDI Apps screen (services.json), so it's one tap from the app portal on a phone too.
 PUBLIC_ALLOW_LINE = '    "/api/tracker",            # the Tracker (14 Dec): Microsoft sign-in there (tracker_routes.py)\n'
+# 14 Dec (James: the email buttons on a phone outside the office): Purchase Invoice Match on the outside address too -
+# Microsoft sign-in, and only the people named in PINV_OUTSIDE_USERS (live_orders_routes._check_pinv)
+PUBLIC_ALLOW_PINV = '    "/api/live-orders/pinv",   # Purchase Invoice Match (14 Dec): sign-in + PINV_OUTSIDE_USERS\n'
 TRACKER_SERVICE = {
     "id": "tracker", "name": "SDI Tracker", "status": "Live", "cls": "c-done", "category": "Live & in-flight",
     "app_category": "Apps", "surface": "both",
@@ -378,6 +381,15 @@ def plan(target, runs, opts):
         if cur2 != cur:
             changes = [c for c in changes if c[0] != app]
             changes.append((app, cur2, None, "app.py: endpoints mounted; the Tracker allowed on the outside address"))
+    cur = next((c[1] for c in reversed(changes) if c[0] == app and c[1]), a)
+    if "_PUBLIC_ALLOW" in cur and '"/api/live-orders/pinv"' not in cur:   # 14 Dec: the invoice screen outside
+        if PUBLIC_ALLOW_LINE in cur:
+            cur2 = cur.replace(PUBLIC_ALLOW_LINE, PUBLIC_ALLOW_LINE + PUBLIC_ALLOW_PINV, 1)
+        else:
+            cur2 = re.sub(r"(_PUBLIC_ALLOW = \(\n)", lambda m: m.group(1) + PUBLIC_ALLOW_PINV, cur, count=1)
+        if cur2 != cur:
+            changes = [c for c in changes if c[0] != app]
+            changes.append((app, cur2, None, "app.py: Purchase Invoice Match allowed on the outside address"))
     svc = target / "services.json"
     if svc.exists():
         st = svc.read_text(encoding="utf-8")

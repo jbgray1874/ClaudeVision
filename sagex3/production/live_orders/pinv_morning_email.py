@@ -111,7 +111,11 @@ def data(env, now=None):
 
 def build(L, created, auto, waiting, env, since, today=None):
     T = _digest()
-    portal = PORTAL or T.PORTAL_BASE + "/#pinvmatch"
+    # 14 Dec (James: "open the buttons from the email in a phone also outside of the network and vpn"): when the portal
+    # is published outside (App Proxy, as the Tracker email uses), the button opens the screen there - on a phone
+    # anywhere or a PC in the office alike, after the usual Microsoft sign-in, for the people in PINV_OUTSIDE_USERS
+    outside = T.set_outside() if hasattr(T, "set_outside") else ""
+    portal = PORTAL or (f"{outside}/api/live-orders/pinv/page#env={env}" if outside else T.PORTAL_BASE + "/#pinvmatch")
     today = today or dt.date.today()
     esc = T.esc
     rows = L["rows"]
@@ -269,6 +273,9 @@ def run(T, a):
         r = recipients()
         print(f"Sage X3: {ENV_NAMES[a.env]}; {len(L['rows']):,} invoices read; counts {L['counts']}")
         print(f"Recipients ({len(r)}): " + (", ".join(r) or f"none yet - add them to {HOME / 'recipients.txt'}"))
+        out = T.set_outside() if hasattr(T, "set_outside") else ""
+        print("Button: " + (f"{out}/api/live-orders/pinv/page - the outside address (phones anywhere, Microsoft sign-in, "
+                            "people in PINV_OUTSIDE_USERS)" if out else f"{T.PORTAL_BASE}/#pinvmatch - the office address"))
         print(f"Subject today: {subject}")
         return 0
     if a.cmd == "preview":
