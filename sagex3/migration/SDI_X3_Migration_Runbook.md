@@ -11626,3 +11626,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Code: `build_live_orders.read_wo_progress`, the `rp` data, the dashboard's routeCell / routeTable, and How it works.
   - Checked on a real pull: 3 works orders, Done and To do read correctly. The page script parses.
   - Deploy: pull, robocopy, `--apply` (copies the dashboard), then **Regenerate** Live Orders.
+
+- **14:49 – Product extract of 14 Dec 14:40 (James): drawing register and the full description update.**
+  - **The extract:** ITEM 42,618 rows with 18 columns, so it includes the full description 3 and the drawing and revision.
+  - **The product build** (`products.build`, today, previous = the r8 file): 19,580 products, none with a drawing in a description; 9,410 names over 30 characters run on into Description 2.
+  - **`product_drawings.csv`:** 8,821 products with a drawing number or revision from Access. It goes to the server's drawing register (`C:\ProgramData\SDI\drawings\product_drawings.csv`), merged so that any estimate rows already there are kept.
+  - **`SDI_Mig_product_descriptions_update_14Dec.zip`** (replaces the 7 Dec ones): 11,531 products already in SDI Mig, compared with its 10 Dec products.
+    - 960 group labels replaced by the name;
+    - 8,544 names cut at 30 that now run on into Description 2;
+    - 2,027 where what Description 2 held moves to Description 3.
+
+    Only descriptions change; category is kept as SDI Mig holds it for 62 products. 44 products whose Access text differs from SDI Mig's are listed for SDI, not in the file.
