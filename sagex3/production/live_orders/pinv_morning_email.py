@@ -1,6 +1,6 @@
 """Supplier invoices morning email (14 Dec 2026, SCRUM-384): what's ready to go into Sage X3, what needs a look - weekdays.
 
-James: "build invoice email" - Farhana Khan and Debbie Freeth get the day's list without opening the screen first. The same
+James: "build invoice email" - Farhana Khan and Debbie Marshall get the day's list without opening the screen first. The same
 list as SDI Purchase Stock Invoice Match (x3_invoice_match.get_list): invoices Claude has read, matched against Sage X3's
 purchase orders and receipts. Read-only - nothing is created by the email; Create in Sage X3 stays on the screen.
 

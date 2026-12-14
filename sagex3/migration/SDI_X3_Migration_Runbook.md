@@ -11697,7 +11697,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 
 - **18:32 – Purchase Invoice Match: create every Matched invoice in one go; Finance switch automatic reading on / off
   (SCRUM-384).** James: "build create all matched in one go", "let's switch this on ... enable them to choose"; users
-  Farhana and Debbie Freeth.
+  Farhana and Debbie Marshall.
   - **Create ticked in Sage X3:** above the list, **Tick all Matched** (only Matched, not test-mode, not created yet) and
     **Create ticked in Sage X3 (n)**; the person types n to confirm; `POST pinv/create_all` (new, up to 25 ids a request,
     the page sends more in turn). Each invoice goes through `_create_one` - the same checks and the same single
@@ -11715,7 +11715,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     PDF read), `uploads\`, `marks.json` (work status and notes), `created.json` / `created_log.jsonl`, `settings.json`.
     The PDFs stay in Finance's folder.
 
-- **18:40 – Supplier invoices morning email for Farhana and Debbie Freeth (SCRUM-384; James: "build invoice email").**
+- **18:40 – Supplier invoices morning email for Farhana and Debbie Marshall (SCRUM-384; James: "build invoice email").**
   New `sagex3/production/live_orders/pinv_morning_email.py` (check / preview / send, `--env mig|uat`, `--pull`), built like
   the Customer Services email: the screen's own list (`x3_invoice_match.get_list`), so it says exactly what the screen
   says. Tiles: ready to create (with value), to check, no PO, created in Sage X3 since the last email (Monday: since
@@ -11726,3 +11726,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   `C:\ProgramData\SDI\pinv_morning\recipients.txt`; every run logged in runs.log beside it, and a failed scheduled send
   emails James. SDI Mig with TEST in the subject until go-live. Checked on made-up invoices (preview rendered). Guide
   and architecture updated. Scheduled weekdays 07:50.
+
+- **18:46 – Invoice reader switched on; email recipients (SCRUM-384).** James created the scheduled task "SDI Purchase invoice reader" (every 15 minutes, SYSTEM, `--work C:\ProgramData\SDI\LiveOrders\PurchaseInvoices`) after a dry run: 246 PDFs saved in the last 14 days in Finance's folder, none read yet - so it reads up to 10 a run and 150 a day until they're done. Farhana or Debbie switch it off / on on the screen's Auto-read tile; Read ticked and Upload always work. The second Finance user is **Debbie Marshall** (debbie.marshall@, who has rights on the PL Invoices folder), not Debbie Freeth - corrected in today's entries, the Tracker and the email's notes. Recipients: James, Farhana, Debbie Marshall (the first command failed on a typo, 'NNew-Item'). Where things happen: Goods In book the receipt in Sage X3 by hand against the PO, with the delivery note number; SDI Intelligence reads the supplier's invoice PDF, checks it against Sage X3's PO and receipt (read through the API) and, when Finance press Create, makes the purchase invoice in Sage X3 through the API, not posted; Finance check and post it in Sage X3 itself (Purchasing > Invoices) - the portal never posts.
