@@ -11299,3 +11299,26 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Deploy:** pull + robocopy (the page and module are read from the repo; no --apply, no restart). Then the list file
     to the server; it shows with the screen's next Sage X3 read. At the cut-over the build makes it again from the final
     extract.
+
+### 14 Dec 2026
+- **09:42 – Tracker: voice briefing, email reorganised, Jira and Tracker links (James; Jira left for now at his request).**
+  - **Tracker page:** 🔊 Listen reads the last two working days (Monday: since Thursday) - items raised, then items changed
+    in Jira or on the page: title, who it's with, the latest note (housekeeping notes skipped; no file names or paths).
+    Browser voice (British natural where there is one), PCs and phones; transcript with the current line, tap to play from
+    a line or open an item; pause, stop, speed. No regex look-behind (older iPhones).
+  - **Portal (`add_live_orders_to_portal.py --apply`):** `#tracker/<item>` opens the item in the Tracker, `#tracker/listen`
+    the briefing - from a fresh page (an email link) and inside the portal.
+  - **Email (`tracker_digest.py`):** header with the greeting, countdown, Open the Tracker and 🔊 Listen; key figures; At a
+    glance (in words); the checks; Waiting on you (owner = the reader's name from first.last@); then heads-up, what moved,
+    go-live, screens, progress, trend, workstreams, areas, age, raisers, questions, recent; Open the Tracker / Listen /
+    Open Jira at the end. An item's number opens Jira (James will give people Jira accounts), its title the Tracker.
+  - **The briefing in the email itself:** an email can't run a voice, so each email carries the briefing as a .wav (about 2
+    minutes), read by Windows' System.Speech on the server (en-GB voice if installed), 11025 Hz, re-made at 8000 Hz or
+    shorter if over 2.5 MB (Graph's limit per send); sent with the portal's own app-only token through Graph sendMail. If
+    the speech or the send with a file fails, the email goes as before and sent.log says why. `tracker_digest.py briefing
+    [--wav file]` prints / makes it without sending. DIGEST_AUDIO=0 switches it off.
+  - **Tests:** browser (page, portal deep links on an installer-run copy, phone width) and Python (sizes, wording, links,
+    Graph send with the file, fallback without a token): ALL PASS. Speech itself can only run on Windows - check on the
+    server with the briefing command.
+  - **HTTPS (SCRUM-410):** no more Group Policy work - the GPO is linked to the whole domain; PCs apply it themselves. Next:
+    Jack's PC padlock, then the email links to https, then `-Forward`.
