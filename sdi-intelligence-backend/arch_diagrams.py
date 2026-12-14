@@ -404,16 +404,19 @@ CS_SECTION = ("<!-- customer-services -->\n<h2 id=\"customer-services\">How Cust
 <li><b>The order lists</b> (Outstanding orders, Ready to ship, Delivered not invoiced, Order checks) are the Search module's <code>cs</code> list (<code>/api/live-orders/search/data?what=cs</code>, <code>x3_search.cs()</code>): Sage X3's sales order lines, stock, works orders, purchase orders and invoice lines, as the real-time copy and the 5-minute top-up keep them. Free stock (status A, less allocated) is shared out to open lines in required-date order.</li>
 <li><b>To invoice from Access</b> (<code>what=dni</code>, <code>x3_search.dni()</code>): the order lines delivered but not invoiced in Access at the cut-over (<code>dni_lines.csv</code>, built by <code>dni_exceptions.py</code> from the extract's SO_DNI grid and Selina's list; each line delivered less invoiced on the Access order line, so reversed despatch notes are already off). Uploaded from the screen (<code>POST /cs/dni-upload</code>, checked first, one file per environment). Each line is ticked off against the chosen environment's Sage X3 invoices dated from the cut-over: on the Sage X3 order made from the Access order (the Access-number register), or raised by hand (same customer and part); each invoice counted once, credit notes back.</li>
 <li><b>Book of work:</b> the Tracker's items (<code>/api/tracker/items</code>, the same portal key) for Customer Services - the group, or raised by / with Selina, Sue or Debbie, or a CSQ question - with the latest real note; read in the browser, nothing stored.</li>
+<li><b>Pro formas</b> (<code>what=pf</code>, <code>x3_search.pf()</code>, worked out fresh on every ask): an order is a pro forma when its customer reference matches <code>PRO FORMA</code> (any spacing), or someone added it. Its value is Σ gross price × quantity ordered, plus 20% VAT when the customer's tax rule is DOM. Money received is the customer's open receipts in Sage X3 (<code>x3FinanceData.openItem</code>, sign −1, not credit notes), amount less paid, shared across that customer's open pro formas oldest order first, per currency. Delivered and invoiced come from the order lines and Sage X3's invoice lines. Statuses: Invoiced, Released, Paid - release, No value - check the price, Part paid, Awaiting payment.</li>
+<li><b>Paid marks and notes</b> (<code>POST /cs/pf-mark</code>, <code>x3_search.pf_mark()</code>): kept by SDI Intelligence in <code>C:\ProgramData\SDI\cs\proforma_&lt;env&gt;.json</code>, each with who and when; every change is also added to <code>proforma_&lt;env&gt;_log.jsonl</code>. Sage X3 is not changed.</li>
+<li><b>⟳ Read payments now</b> (<code>POST /cs/pf-read</code>, <code>x3_search.pf_refresh()</code>): runs <code>x3_api.py pull open_items sales_invoices sales_invoice_lines</code> for the environment shown, in the background; the page asks <code>GET /cs/pf-read</code> until it has finished, then reads the list again.</li>
 <li><b>Excel that refreshes:</b> <code>/cs/feed.csv</code> with its own read-only token (<code>CS_FEED_TOKEN</code>), the order book only.</li>
-<li><b>The morning email</b> (<code>cs_morning_email.py</code>, 7:45 weekdays, scheduled on the server): the same lists, read fresh from Sage X3, sent by SDI Intelligence.</li>
-<li><b>Never:</b> nothing is written to Sage X3 or Access.</li>
+<li><b>The morning email</b> (<code>cs_morning_email.py</code>, 7:45 weekdays, scheduled on the server): the same lists, read fresh from Sage X3 (open items included), sent by SDI Intelligence; pro formas paid and ready to release, and those still waiting for payment.</li>
+<li><b>Never:</b> nothing is written to Sage X3 or Access. The only things written are the list upload, the paid marks and the notes, all on SDI-APP01.</li>
 </ol>
 <!-- /customer-services -->
 """)
 PART_RC = ("<tr><td>Reconciliation</td><td>Access's open supplier items, read live and read-only, against Sage X3's supplier "
            "invoices, item by item; a snapshot of each Access read kept</td><td>SDI-APP01</td></tr>")
 PART_CS = ("<tr><td>Customer Services</td><td>Sage X3's order book for the team; the Access delivered-not-invoiced lines ticked "
-           "off against Sage X3's invoices; the Tracker's Customer Services items</td><td>SDI-APP01</td></tr>")
+           "off against Sage X3's invoices; pro formas against the customer's receipts; the Tracker's Customer Services items</td><td>SDI-APP01</td></tr>")
 
 
 # ---------------------------------------------------------------- 9 Dec: "What it's built with", one per screen
@@ -572,12 +575,13 @@ BUILT += [
   ["<b>Not used:</b> nothing written to Access or Sage X3; no files to copy; Acuity not involved."])),
  ("How Customer Services works", "customer-services", _built(
   "Customer Services needs nothing installed beyond what SDI Sage X3 Search already uses: it is that module's <code>cs</code> and <code>dni</code> lists, read in the browser.",
-  [("<code>x3_search.py</code>", OWN, "the order lists (<code>cs</code>), the Access list ticked off against Sage X3's invoices (<code>dni</code>) and the upload check (<code>save_dni</code>)"),
+  [("<code>x3_search.py</code>", OWN, "the order lists (<code>cs</code>), the Access list ticked off against Sage X3's invoices (<code>dni</code>), the upload check (<code>save_dni</code>), and the pro formas (<code>pf</code>, <code>pf_mark</code>, <code>pf_refresh</code>)"),
    ("<code>dni_exceptions.py</code>", f"{OWN}, run with the build", "<code>dni_lines.csv</code> from the extract's SO_DNI grid and Selina's list"),
    ("<code>cs_morning_email.py</code>", OWN, "the 7:45 email, read fresh from Sage X3 and sent by SDI Intelligence"),
-   ("<code>csv</code>, <code>hmac</code>, <code>io</code>", STD, "the list file; the Excel link's own token"),
-   ("FastAPI, Starlette", WEB, "<code>/cs/page</code>, <code>/cs/guide</code>, <code>/cs/dni-upload</code>, <code>/cs/feed.csv</code>; the data comes through <code>/search/data</code>"),
-   ("the page", "plain HTML and JavaScript", "tabs, tiles, filters, by order, Book of work from the Tracker; no outside libraries")],
+   ("<code>x3_api.py</code>", f"{OWN}, run as its own process", "⟳ Read payments now: pulls Sage X3's open items and invoices"),
+   ("<code>csv</code>, <code>hmac</code>, <code>io</code>, <code>json</code>, <code>subprocess</code>, <code>threading</code>", STD, "the list file; the Excel link's own token; the paid marks and their log; the payment read in the background"),
+   ("FastAPI, Starlette", WEB, "<code>/cs/page</code>, <code>/cs/guide</code>, <code>/cs/dni-upload</code>, <code>/cs/pf-mark</code>, <code>/cs/pf-read</code>, <code>/cs/feed.csv</code>; the data comes through <code>/search/data</code>"),
+   ("the page", "plain HTML and JavaScript", "tabs, tiles, filters, by order, the pro forma buttons, Book of work from the Tracker; no outside libraries")],
   ["<b>Not used:</b> nothing written to Sage X3 or Access."])),
 ]
 

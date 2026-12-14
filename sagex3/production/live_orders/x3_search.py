@@ -38,7 +38,8 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
 
 # 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
 # route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
-WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni")
+WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni", "pf")
+FRESH = ("pf",)       # 14 Dec: worked out on every ask (light), so a payment read or a mark shows at once
 NOCACHE = ("live",)
 
 
@@ -673,6 +674,196 @@ def dni(D):
         left_by[ccy] += round(left * price, 2)
     return dict(base, rows=rows, as_at=as_at,
                 totals=dict(tot, lines=len(rows), still={k: round(v, 2) for k, v in sorted(left_by.items())}))
+
+
+# ---------------------------------------------------------------------------------------- the pro forma tracker
+# 14 Dec (Selina's list, CSQ-17 / 26 / 35 / 38; James: "build the pro forma tracker now" - "we don't wait for marc"):
+# each pro forma order, whether it's been paid, and which can now be released. From Sage X3's own data:
+#   * a pro forma order: its customer reference says so (PROFORMA / PRO FORMA - as Access's pro forma orders arrive),
+#     or someone marked it as one on the screen; an order marked "not a pro forma" is left out
+#   * its value: the order lines' price x quantity ordered; with VAT at 20% for a UK (DOM tax rule) customer
+#   * money received: the customer's receipts in Sage X3's open items not yet allocated to an invoice (open items on the
+#     customer's credit side that aren't credit notes: amount less what's been allocated), shared out to that
+#     customer's open pro forma orders oldest first, in the order's currency
+#   * a person can mark an order paid (Finance's word, with who and when) - it counts as paid whatever the receipts say
+# Status, in this order: Invoiced; Released (delivered in full); Paid - release (covered, or marked); No value -
+# check the price (nothing to pay: a zero-price order); Part paid; Awaiting payment. Marks are kept on the server (PF_HOME), one file per environment, every change logged.
+PF_HOME = Path(os.environ.get("PF_HOME", r"C:\ProgramData\SDI\cs"))
+PF_REF = re.compile(r"PRO\W*FORMA", re.I)
+VAT_UK = 0.20
+PF_COLS = [("Status", "t"), ("Order", "t"), ("Access SO", "t"), ("Customer", "t"), ("Customer name", "t"),
+           ("Customer ref", "t"), ("Order date", "d"), ("Lines", "n"), ("Currency", "t"), ("Order value", "n"),
+           ("With VAT", "n"), ("Received", "n"), ("Still to pay", "n"), ("Delivered yet", "t"), ("Invoiced yet", "t"),
+           ("How it's a pro forma", "t"), ("Paid by", "t"), ("Note", "t")]
+
+
+def _pf_file(env, name="proforma"):
+    return PF_HOME / f"{name}_{env or 'uat'}.json"
+
+
+def pf_marks(env):
+    import json
+    try:
+        return json.loads(_pf_file(env).read_text(encoding="utf-8"))
+    except Exception:                                    # noqa: BLE001 - nothing marked yet
+        return {}
+
+
+def pf_mark(env, body):
+    """A mark on one order: {"order", "what": "paid" | "unpaid" | "proforma" | "not_proforma" | "note", "by", "note"}."""
+    import json
+    order = str(body.get("order") or "").strip().upper()
+    what = str(body.get("what") or "")
+    by = str(body.get("by") or "").strip()[:60]
+    note = str(body.get("note") or "").strip()[:300]
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9_\-/]{0,29}", order):
+        raise ValueError("That isn't an order number.")
+    if what not in ("paid", "unpaid", "proforma", "not_proforma", "note"):
+        raise ValueError("Not a mark this screen knows.")
+    if not by:
+        raise ValueError("Your name is needed, so others can see who marked it.")
+    at = dt.datetime.now().isoformat(timespec="seconds")
+    PF_HOME.mkdir(parents=True, exist_ok=True)
+    m = pf_marks(env)
+    cur = m.setdefault(order, {})
+    if what == "paid":
+        cur["paid"] = dict(by=by, at=at, note=note)
+    elif what == "unpaid":
+        cur.pop("paid", None)
+    elif what == "proforma":
+        cur["kind"] = dict(v="yes", by=by, at=at)
+    elif what == "not_proforma":
+        cur["kind"] = dict(v="no", by=by, at=at)
+    else:
+        cur["note"] = dict(v=note, by=by, at=at)
+    tmp = _pf_file(env).with_suffix(".tmp")
+    tmp.write_text(json.dumps(m, indent=1, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(_pf_file(env))
+    with open(PF_HOME / f"proforma_{env or 'uat'}_log.jsonl", "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(dict(at=at, by=by, order=order, what=what, note=note), ensure_ascii=False) + "\n")
+    return dict(order=order, what=what, by=by, at=at)
+
+
+def pf_refresh(env):
+    """Read Sage X3's open items (receipts) and invoices again now, in the background (x3_api.py pull, read-only)."""
+    import json
+    import subprocess
+    import threading
+    st_file = _pf_file(env, "proforma_read")
+    try:
+        cur = json.loads(st_file.read_text(encoding="utf-8"))
+        if cur.get("running") and (dt.datetime.now() - dt.datetime.fromisoformat(cur["started"])).seconds < 1200:
+            return cur
+    except Exception:                                    # noqa: BLE001
+        pass
+    PF_HOME.mkdir(parents=True, exist_ok=True)
+    st = dict(running=True, started=dt.datetime.now().isoformat(timespec="seconds"))
+    st_file.write_text(json.dumps(st), encoding="utf-8")
+    api = Path(os.environ.get("PF_X3_API", str(HERE.parent.parent / "integration" / "x3_api" / "x3_api.py")))
+
+    def go():
+        res = dict(st, running=False)
+        try:
+            r = subprocess.run([sys.executable, str(api), "pull", "open_items", "sales_invoices", "sales_invoice_lines",
+                                "--env", env], capture_output=True, text=True, timeout=1200,
+                               env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            got = [ln.strip() for ln in (r.stdout or "").splitlines() if re.match(r"(open_items|sales_invoice\w*):", ln)]
+            res.update(ok=r.returncode == 0 and bool(got), lines=got[-3:] or [(r.stderr or r.stdout or "").strip()[-300:]])
+        except Exception as e:                           # noqa: BLE001
+            res.update(ok=False, lines=[str(e)[:300]])
+        res["finished"] = dt.datetime.now().isoformat(timespec="seconds")
+        st_file.write_text(json.dumps(res), encoding="utf-8")
+
+    threading.Thread(target=go, name=f"pf-read-{env}", daemon=True).start()
+    return st
+
+
+def pf_status(env):
+    import json
+    try:
+        return json.loads(_pf_file(env, "proforma_read").read_text(encoding="utf-8"))
+    except Exception:                                    # noqa: BLE001
+        return {}
+
+
+def pf(D):
+    env = getattr(D, "env", "")
+    marks = pf_marks(env)
+    tax = {}
+    f = D.files.get("customers")
+    for r in (rows_of(f) if f else []):
+        tax[str(g(r, "_id", "code"))] = str(g(r, "taxRule.code") or "")
+    # the orders, from their lines
+    orders = collections.OrderedDict()
+    for r in D.so:
+        so = str(g(r, "salesOrder.id")).strip()
+        if not so:
+            continue
+        o = orders.setdefault(so, dict(lines=[], cust=str(g(r, "soldToCustomer._id")).strip(),
+                                        ref=str(g(r, "salesOrder.customerOrderReference") or "").strip(),
+                                        ccy=str(g(r, "salesOrder.currency.code") or "GBP") or "GBP",
+                                        date=day(r.get("orderDate"))))
+        o["lines"].append(r)
+    inv = collections.Counter()
+    for r in D.inv_lines or []:
+        iid = str(g(r, "salesInvoice.id", "salesInvoice")).strip()
+        so = str(g(r, "salesOrder.id", "salesOrder")).strip()
+        if so:
+            inv[(so, str(g(r, "product.code")).strip())] += (-1 if iid in D.credit else 1) * num(r.get("quantityInSalesUnitInvoiced"))
+    picked = []
+    for so, o in orders.items():
+        k = (marks.get(so) or {}).get("kind", {}).get("v")
+        how = "customer ref" if PF_REF.search(o["ref"]) else ""
+        if k == "no" or (not how and k != "yes"):
+            continue
+        picked.append((so, o, how or "marked on the screen"))
+    # money received, per customer and currency: open receipts not yet allocated
+    recv = collections.defaultdict(float)
+    of = newest(D.root, "open_items")
+    for r in (rows_of(of) if of else []):
+        if "cust" not in str(r.get("businessPartnerType") or "").lower():
+            continue
+        t = str(g(r, "documentType.code") or "").upper()
+        if num(r.get("sign")) >= 0 or "CRN" in t or "CN" == t[-2:]:
+            continue
+        left = abs(num(r.get("amountInCurrency"))) - abs(num(r.get("paidAmountInCurrency")))
+        if left > 0.005:
+            recv[(str(g(r, "businessPartner.code")).strip(), str(g(r, "currency.code") or "GBP"))] += left
+    rows, tot = [], collections.Counter()
+    picked.sort(key=lambda t: (t[1]["date"] or "9999", t[0]))
+    left = dict(recv)
+    for so, o, how in picked:
+        net = round(sum(num(r.get("grossPrice")) * num(r.get("quantityInSalesUnitOrdered")) for r in o["lines"]), 2)
+        gross = round(net * (1 + VAT_UK) if tax.get(o["cust"], "").upper() == "DOM" else net, 2)
+        ordered = sum(num(r.get("quantityInSalesUnitOrdered")) for r in o["lines"])
+        delivered = sum(min(num(r.get("quantityInSalesUnitDelivered")), num(r.get("quantityInSalesUnitOrdered")))
+                        for r in o["lines"])
+        invd = sum(min(max(inv[(so, str(g(r, "product.code")).strip())], 0), num(r.get("quantityInSalesUnitOrdered")))
+                   for r in o["lines"])
+        m = marks.get(so) or {}
+        done_inv = ordered > 0 and invd >= ordered - 1e-6
+        done_del = ordered > 0 and delivered >= ordered - 1e-6
+        got = 0.0
+        if not done_inv:                                 # an invoiced order's money is allocated to its invoice
+            k = (o["cust"], o["ccy"])
+            got = round(min(left.get(k, 0.0), gross), 2)
+            left[k] = left.get(k, 0.0) - got
+        paid = m.get("paid")
+        status = ("Invoiced" if done_inv else "Released" if done_del
+                  else "Paid - release" if paid or (gross > 0.005 and got >= gross - 0.01)
+                  else "No value - check the price" if gross <= 0.005
+                  else "Part paid" if got > 0.005 else "Awaiting payment")
+        x3acc = D.access["SO"].get(so, "") if isinstance(D.access.get("SO"), dict) else ""
+        rows.append([status, so, str(x3acc or ""), o["cust"], D.cust.get(o["cust"], ""), o["ref"], o["date"],
+                     len(o["lines"]), o["ccy"], net, gross, got, round(max(gross - got, 0), 2) if not paid else 0.0,
+                     "all" if done_del else "part" if delivered > 0 else "none",
+                     "all" if done_inv else "part" if invd > 0 else "none", how,
+                     f"{paid['by']} {paid['at'][:10]}" + (f" - {paid['note']}" if paid.get("note") else "") if paid else "",
+                     (m.get("note") or {}).get("v", "")])
+        tot[status] += 1
+    return dict(cols=PF_COLS, rows=rows, totals=dict(tot), receipts=bool(of),
+                receipts_day=of.parent.name if of else "", read=pf_status(env),
+                unallocated={f"{c} {cc}": round(v, 2) for (c, cc), v in sorted(left.items()) if v > 0.005})
 
 
 INV_COLS = [("Invoice", "t"), ("Line", "t"), ("Date", "d"), ("Type", "t"), ("Customer", "t"), ("Customer name", "t"),

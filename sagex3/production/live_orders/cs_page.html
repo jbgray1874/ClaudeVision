@@ -97,6 +97,7 @@ body.sideopen #sdiChrome{display:none}
   <button data-v="ready">🚚 Ready to ship<span class="n" id="n-ready"></span></button>
   <button data-v="dni">🧾 Delivered, not invoiced<span class="n" id="n-dni"></span></button>
   <button data-v="acc">📋 To invoice from Access<span class="n" id="n-acc"></span></button>
+  <button data-v="pf">💷 Pro formas<span class="n" id="n-pf"></span></button>
   <button data-v="chk">✅ Order checks<span class="n" id="n-chk"></span></button>
   <button data-v="work">📚 Book of work<span class="n" id="n-work"></span></button>
   <button data-v="soon">🗓 Coming next</button>
@@ -119,6 +120,8 @@ body.sideopen #sdiChrome{display:none}
       <select id="fstat" class="hide"><option value="">Status: all</option><option>To invoice</option><option>Part invoiced</option><option>Invoiced</option><option value="open">Still to invoice (not fully invoiced)</option><option value="notlisted">Not on Selina's list</option></select>
       <label id="byordl" class="hide"><input type="checkbox" id="byord"> By order</label>
       <label id="dniupl" class="hide" title="Put a new copy of Selina's list (dni_lines.csv) on the server, for the environment shown"><input type="file" id="dnifile" accept=".csv,text/csv" hidden><span class="upbtn">⬆ Upload the list</span></label>
+      <select id="fpf" class="hide"><option value="">Pro formas: still open</option><option>Awaiting payment</option><option>Part paid</option><option>Paid - release</option><option>No value - check the price</option><option>Released</option><option>Invoiced</option><option value="all">All, done included</option></select>
+      <span id="pftools" class="hide" style="display:inline-flex;gap:6px;align-items:center"><input id="pfadd" placeholder="Order number" size="16" title="An order that is a pro forma but whose customer reference doesn't say so"><button id="pfaddb" title="Add this order to the pro forma list">＋ Add as pro forma</button><button id="pfread" title="Read Sage X3's receipts and invoices again now">⟳ Read payments now</button></span>
       <select id="fwork" class="hide"><option value="">Items: still open</option><option value="all">All, done included</option><option value="marc">With Marc / Acuity</option><option value="sdi">With SDI</option></select>
       <select id="fdue" class="fx"><option value="">Due: all</option><option>Late</option><option>This week</option><option>Next week</option><option>Later</option><option>No date</option></select>
       <button id="clr" title="Clear the filters">✕ Clear</button>
@@ -130,9 +133,8 @@ body.sideopen #sdiChrome{display:none}
   <section class="card hide" id="soon"><h2>🗓 Coming next</h2>
     <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
       <div class="soon"><h3>📧 Morning email, 8am</h3><p>Late lines, this week's lines not yet delivered, what's ready to ship, delivered but not invoiced, and lines to put right - sent to the team every weekday.</p><p><b>Built:</b> switched on once the recipients are agreed.</p></div>
-      <div class="soon"><h3>💷 Pro forma tracker</h3><p>Each pro forma, what's been paid, and which orders can be released.</p><p><b>Waiting on:</b> how Sage X3 marks a pro forma (CSQ-17, with Marc).</p></div>
-      <div class="soon"><h3>🏬 Multi-site orders</h3><p>Drop in the customer's store list; the order is created with a line per store, addresses checked first. Nobody types 70 lines.</p><p><b>Waiting on:</b> how Sage X3 should hold a multi-site order (CSQ-41, with Marc).</p></div>
-      <div class="soon"><h3>✉ Invoice emails</h3><p>One email per customer with all that day's invoices attached, logged.</p><p><b>Waiting on:</b> whether Sage X3 emails invoices itself (CSQ-37, with Marc).</p></div>
+      <div class="soon"><h3>🏬 Multi-site orders</h3><p>Drop in the customer's store list; the order is created with a line per store, addresses checked first. Nobody types 70 lines.</p><p><b>Being built</b> (CSQ-41).</p></div>
+      <div class="soon"><h3>✉ Invoice emails</h3><p>One email per customer with all that day's invoices attached, logged.</p><p><b>Being built</b> (CSQ-37).</p></div>
     </div></section>
   <section class="card hide" id="help"><h2>📖 How it works</h2>
     <ul>
@@ -144,6 +146,7 @@ body.sideopen #sdiChrome{display:none}
       <li><b>Made / bought:</b> made in-house or bought out, from the part's category in Sage X3; <b>Service</b> for carriage, delivery, installation, design and artwork codes (Access's "Ignored").</li>
       <li><b>To invoice from Access:</b> order lines delivered in Access but not invoiced there - Selina's list, as Access held them at the cut-over. Invoice each one by hand in Sage X3. It's ticked off here when its Sage X3 invoice appears: an invoice on the Sage X3 order made from the Access order (same part), or one raised by hand with no order (same customer and part), dated on or after the cut-over. Each invoice is counted once; a credit note counts back. <b>Status</b>: To invoice, Part invoiced or Invoiced. What's still to invoice is also what's left of Finance's delivered-not-invoiced accrual.</li>
       <li><b>To invoice from Access - more:</b> <b>On Selina's list</b> says whether a line was on her list of 10 Dec; the others are delivered and not invoiced in Access too (they're in Finance's accrual), so they need invoicing or a decision - the filter <b>Not on Selina's list</b> shows just those. <b>By order</b> adds each Access order up: its lines, what's still to invoice and its value. Each line's quantity is delivered less invoiced on the order line itself, so a despatch note reversed in Access is already taken off - it can't be counted twice.</li>
+      <li><b>Pro formas:</b> each pro forma order - its customer reference says PROFORMA, or someone added it here - with its value (with VAT at 20% for UK customers), the money received and what's still to pay. Money received is the customer's receipts in Sage X3 not yet allocated to an invoice, shared out to their open pro formas oldest first. <b>✓ Mark paid</b> is Finance's word that the money is in (it counts as paid whatever the receipts say; <b>Undo paid</b> takes it off). <b>Paid - release</b> means the order can go. <b>⟳ Read payments now</b> reads Sage X3's receipts and invoices again. Every mark keeps who and when.</li>
       <li><b>Book of work:</b> every Customer Services item on the Sage X3 Tracker - the team's questions and requests, the screens being built for you, and the questions with Marc - with its status, who it's with and the latest note. Click an item to open it in the Tracker. It's the same list Jira holds, kept in step.</li>
       <li><b>Order checks:</b> lines to put right - a zero price, or no customer PO on the order. (Project code isn't checked until it's decided whether it's mandatory - CSQ-27.)</li>
       <li><b>⬇ Excel</b> saves the lines shown. <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates itself from Sage X3.</li>
@@ -179,15 +182,30 @@ const VIEWS={
   acc:{t:'📋 To invoice from Access',n:'Order lines delivered in Access but not invoiced there, brought over at the cut-over from Selina\'s list. Invoice each one by hand in Sage X3; it is ticked off here when its Sage X3 invoice appears. What is still to invoice is also what is left of Finance\'s delivered-not-invoiced accrual.',
        cols:['Status','On Selina\'s list','Access SO','Access line','Sage X3 SO','Customer','Customer name','Customer PO','Project','Part','Description','To invoice','Invoiced in Sage X3','Still to invoice','Unit price','Currency','Value still to invoice','Sage X3 invoices','Matched by','Order date','Checks','Access part'],
        keep:r=>true,src:'acc'},
+  pf:{t:'💷 Pro formas',n:'Each pro forma order, whether it has been paid, and which can now be released. An order is a pro forma when its customer reference says so (PROFORMA), or when someone adds it here. Money received is the customer\'s receipts in Sage X3 not yet allocated to an invoice, shared out to their open pro formas oldest first; Finance can also mark an order paid. Once delivered it shows Released, once invoiced Invoiced.',
+       cols:['Status','Order','Access SO','Customer name','Customer ref','Order date','Currency','Order value','With VAT','Received','Still to pay','Delivered yet','Invoiced yet','Paid by','Note','Act'],keep:r=>true,src:'pf'},
   work:{t:'📚 Book of work',n:'Every Customer Services item on the Sage X3 Tracker - Selina\'s and Sue\'s questions and requests, the screens being built for the team, and the questions with Marc - where each stands, who it\'s with and the latest note. Kept in step with Jira; click an item to open it in the Tracker.',
        cols:['Item','Title','Status','With','Raised by','Latest','Changed'],keep:r=>true,src:'work'},
   chk:{t:'✅ Order checks',n:'Order lines to put right: a zero price, or no customer PO on the order.',
        cols:['Checks','SO','Line','Customer name','Customer PO','Part','Description','Outstanding','Price','Currency','Order date','Loaded by'],
        keep:r=>!!r.Checks}};
-const NUM=new Set(['Ordered','Delivered','Outstanding','Invoiced','Delivered not invoiced','Price','Outstanding value','DNI value','Can go now',
+const NUM=new Set(['Order value','With VAT','Received','Still to pay','Lines','Ordered','Delivered','Outstanding','Invoiced','Delivered not invoiced','Price','Outstanding value','DNI value','Can go now',
   'To invoice','Invoiced in Sage X3','Still to invoice','Unit price','Value','Value still to invoice','Still to deliver']);
 const DATE=new Set(['Order date','Required','Ship date','As at']);
-let AD=null,AROWS=[],WD=null,WROWS=[];
+let AD=null,AROWS=[],WD=null,WROWS=[],PD=null,PROWS=[];
+// 14 Dec (James: "build the pro forma tracker now"): Sage X3's pro forma orders, paid or not (x3_search.pf)
+const PF_OPEN=s=>s!=='Invoiced'&&s!=='Released';
+function myName(){let n='';try{n=localStorage.getItem('sdiCsName')||''}catch(e){}if(!n){n=(prompt('Your name (kept with each mark, so others can see who marked it):')||'').trim();try{if(n)localStorage.setItem('sdiCsName',n)}catch(e){}}return n}
+function loadPf(gen,env){PD=null;PROWS=[];get('/api/live-orders/search/data?what=pf').then(d=>{if(gen!==GEN||env!==ENV)return;PD=d;
+    PROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});counts();if(VIEW==='pf')draw()})
+  .catch(e=>{if(gen!==GEN)return;PD={error:e.message,rows:[]};if(VIEW==='pf')draw()})}
+function pfMark(order,what,note){const by=myName();if(!by)return;
+  fetch(U('/api/live-orders/cs/pf-mark'),{method:'POST',headers:Object.assign({'Content-Type':'application/json'},HD()),body:JSON.stringify({order,what,by,note:note||''})})
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})).then(()=>loadPf(GEN,ENV))
+    .catch(e=>{$('#msgs').innerHTML=`<div class="err">Not saved: ${esc(e.message)}</div>`})}
+let PFPOLL=null;
+function pfPoll(env){clearTimeout(PFPOLL);get('/api/live-orders/cs/pf-read').then(st=>{if(env!==ENV)return;if(st.running){$('#pfread').disabled=true;$('#pfread').textContent='Reading payments…';PFPOLL=setTimeout(()=>pfPoll(env),3000)}
+    else{$('#pfread').disabled=false;$('#pfread').textContent='⟳ Read payments now';if(st.finished&&PD&&(!PD.read||PD.read.finished!==st.finished))loadPf(GEN,ENV)}}).catch(()=>{})}
 // 14 Dec (James: "Customer services book of work items"): the team's items from the Tracker (the same key)
 const CS_PEOPLE=/selina|sue rogers|\bsue\b|debbie|customer serv/i;
 function isCS(i){return i.group==='Customer Services'||CS_PEOPLE.test(i.raised_by||'')||CS_PEOPLE.test(i.owner||'')||/^CSQ-/.test(i.ref||'')}
@@ -202,16 +220,20 @@ function loadWork(gen){WD=null;WROWS=[];fetch('/api/tracker/items',{headers:HD()
       'Raised by':i.raised_by||'',Latest:latest(i.answer||i.next_action||''),Changed:(i.changed||i.jira_updated||i.raised||'').slice(0,10)}))
       .sort((a,b)=>(DONE.test(a.Status)-DONE.test(b.Status))||String(b.Changed).localeCompare(String(a.Changed)));counts();if(VIEW==='work')draw()})
   .catch(e=>{if(gen!==GEN)return;WD={error:e.message};if(VIEW==='work')draw()})}
-function pill(v){if(/^(done|closed)$/i.test(v))return `<span class="pill p-ready">${esc(v)}</span>`;if(/^answered$/i.test(v))return `<span class="pill p-made">${esc(v)}</span>`;
+function pill(v){const pfc={'Paid - release':'p-ready','Part paid':'p-part','Awaiting payment':'p-no','Released':'p-made','Invoiced':'p-po','No value - check the price':'p-part'}[v];if(pfc)return `<span class="pill ${pfc}">${esc(v)}</span>`;
+  if(/^(done|closed)$/i.test(v))return `<span class="pill p-ready">${esc(v)}</span>`;if(/^answered$/i.test(v))return `<span class="pill p-made">${esc(v)}</span>`;
   if(/^in progress$/i.test(v))return `<span class="pill p-part">${esc(v)}</span>`;if(/^(to do|open)$/i.test(v))return `<span class="pill p-po">${esc(v)}</span>`;if(/^blocked$/i.test(v))return `<span class="pill p-no">${esc(v)}</span>`;
   const c={'Ready - in stock':'p-ready','Part ready':'p-part','Being made':'p-made','On order (PO)':'p-po','No works order':'p-no','Not in stock':'p-no','Invoiced':'p-ready','Part invoiced':'p-part','To invoice':'p-no'}[v];return c?`<span class="pill ${c}">${esc(v)}</span>`:esc(v)}
-function cell(c,r){const v=r[c];if(NUM.has(c))return `<td class="n">${fmt(v,/price|value/i.test(c)?2:(Number.isInteger(+v)?0:2))}</td>`;
+function cell(c,r){const v=r[c];if(NUM.has(c))return `<td class="n">${fmt(v,/price|value|vat|received|to pay/i.test(c)?2:(Number.isInteger(+v)?0:2))}</td>`;
   if(DATE.has(c))return `<td>${dd(v)}</td>`;if(c==='Ready'||c==='Status')return `<td>${pill(v)}</td>`;
   if(c==='Due')return `<td class="${v==='Late'?'late':v==='This week'?'wk':''}">${esc(v)}</td>`;
   if(c==='Item')return `<td><a href="#" data-item="${esc(r._id)}">${esc(v)}</a></td>`;
+  if(c==='Act'){if(!PF_OPEN(r.Status))return '<td></td>';const paidByHand=!!r['Paid by'];
+    return `<td style="white-space:nowrap">${paidByHand?`<button data-pf="unpaid" data-o="${esc(r.Order)}" title="Take the paid mark off">Undo paid</button>`:`<button data-pf="paid" data-o="${esc(r.Order)}" title="Finance confirms the money is in">✓ Mark paid</button>`} <button data-pf="note" data-o="${esc(r.Order)}" title="A note others can see">✎ Note</button> <button data-pf="not_proforma" data-o="${esc(r.Order)}" title="Take it off this list">Not a pro forma</button></td>`}
   if(c==='Description'||c==='Works orders'||c==='Customer name'||c==='Title'||c==='Latest')return `<td class="wrap">${esc(v)}</td>`;return `<td>${esc(v)}</td>`}
 function filtered(view){const V=VIEWS[view],q=$('#q').value.trim().toLowerCase(),od1=$('#od1').value,od2=$('#od2').value,rd1=$('#rd1').value,rd2=$('#rd2').value,
   fs=$('#fship').value,fr=$('#fready').value,fd=$('#fdue').value,ft=$('#fstat').value;
+  if(V.src==='pf'){const fp=$('#fpf').value;return PROWS.filter(r=>(fp==='all'||(fp?r.Status===fp:PF_OPEN(r.Status)))&&(!q||[r.Order,r['Access SO'],r.Customer,r['Customer name'],r['Customer ref'],r.Note,r['Paid by']].some(x=>String(x||'').toLowerCase().includes(q))))}
   if(V.src==='work'){const fw=$('#fwork').value;return WROWS.filter(r=>(fw==='all'||!DONE.test(r.Status))&&(fw!=='marc'||/marc|acuity|ethan/i.test(r.With+' '+r.Latest))&&(fw!=='sdi'||!/marc|acuity|ethan/i.test(r.With))
     &&(!q||[r.Item,r.Title,r.Status,r.With,r['Raised by'],r.Latest].some(x=>String(x||'').toLowerCase().includes(q))))}
   if(V.src==='acc')return AROWS.filter(r=>(!ft||(ft==='open'?r.Status!=='Invoiced':ft==='notlisted'?r["On Selina's list"]==='No':r.Status===ft))&&(!q||[r['Access SO'],r['Sage X3 SO'],r.Customer,r['Customer name'],r['Customer PO'],r.Project,r.Part,r.Description,r['Sage X3 invoices']].some(x=>String(x||'').toLowerCase().includes(q))));
@@ -232,12 +254,15 @@ function tiles(rows){const t=[],add=(b,s,cls,f)=>t.push(`<div class="tile ${cls|
     add(money(open,'Value still to invoice'),'still to invoice');add(money(rows,'Value'),'brought over from Access');
     const np=rows.filter(r=>r.Checks).length;if(np)add(fmt(np),'part not in Sage X3','r');
     const nl=AROWS.filter(r=>r["On Selina's list"]==='No').length;if(nl)add(fmt(nl),'delivered, not invoiced in Access but not on Selina\'s list','a',{fstat:'notlisted'})}
+  else if(VIEW==='pf'){const aw=PROWS.filter(r=>r.Status==='Awaiting payment'),pp=PROWS.filter(r=>r.Status==='Part paid'),pr=PROWS.filter(r=>r.Status==='Paid - release');
+    add(fmt(aw.length),'awaiting payment','r',{fpf:'Awaiting payment'});add(money(aw,'Still to pay'),'still to pay (awaiting)');add(fmt(pp.length),'part paid','a',{fpf:'Part paid'});
+    add(fmt(pr.length),'paid - can be released','g',{fpf:'Paid - release'});add(fmt(PROWS.filter(r=>!PF_OPEN(r.Status)).length),'released or invoiced','',{fpf:'all'})}
   else if(VIEW==='work'){const open=WROWS.filter(r=>!DONE.test(r.Status));add(fmt(open.length),'items still open','a');
     add(fmt(open.filter(r=>/marc|acuity|ethan/i.test(r.With+' '+r.Latest)).length),'with Marc / Acuity','',{fwork:'marc'});
     add(fmt(WROWS.filter(r=>DONE.test(r.Status)).length),'answered or done','g',{fwork:'all'})}
   else if(VIEW==='chk'){add(fmt(rows.filter(r=>r.Checks.includes('zero price')).length),'zero price','r');add(fmt(rows.filter(r=>r.Checks.includes('no customer PO')).length),'no customer PO','a')}
   $('#tiles').innerHTML=t.join('')}
-function draw(){if(!D&&VIEW!=='acc'&&VIEW!=='work')return;const V=VIEWS[VIEW];$('#vtitle').textContent=V.t;$('#vnote').textContent=V.n;
+function draw(){if(!D&&VIEW!=='acc'&&VIEW!=='work'&&VIEW!=='pf')return;const V=VIEWS[VIEW];$('#vtitle').textContent=V.t;$('#vnote').textContent=V.n;
   $('#msgs').innerHTML=(VIEW==='dni'&&!D.invoices)?`<div class="warn"><b>Sage X3's invoice lines aren't in the data for ${esc(ENVS[ENV])} yet</b>, so nothing can be counted as invoiced. Daily Sales' Build pulls them; then this list fills in.</div>`:'';
   if(VIEW==='acc'){if(!AD){$('#msgs').innerHTML='<div class="warn">Reading the list from Access…</div>';$('#tiles').innerHTML='';$('#tbl').innerHTML='';$('#cnt').textContent='';return}
     $('#msgs').innerHTML=(AD.error?`<div class="err">Couldn't read the list from Access: ${esc(AD.error)}</div>`:!AD.file?`<div class="warn"><b>The list from Access isn't on the server for ${esc(ENVS[ENV])} yet.</b> Press <b>⬆ Upload the list</b> above and pick <code>dni_lines.csv</code> (the build's <code>5_dni_exceptions</code> file) - it goes straight onto the server for ${esc(ENVS[ENV])}.</div>`:'')
@@ -250,6 +275,9 @@ function draw(){if(!D&&VIEW!=='acc'&&VIEW!=='work')return;const V=VIEWS[VIEW];$(
         <li>On the lines, type the <b>Part</b>, the quantity <b>Still to invoice</b> and the <b>Unit price</b> from this list.</li>
         <li>Validate it. The line is ticked off here at the next Sage X3 read (same customer and part).</li></ol></details>`:'')
       +(AD.file?`<p class="note">As Access held them on ${esc(dd(AD.as_at))}. Sage X3 invoices from that day on count: on the Sage X3 order made from the Access order (same part), or raised by hand with no order (same customer and part).${AD.register?'':' The Access-to-Sage X3 order register isn\'t on the server for this environment, so only invoices raised by hand are matched.'}</p>`:'')}
+  if(VIEW==='pf'){$('#msgs').innerHTML=PD&&PD.error?`<div class="err">Couldn't read the pro formas: ${esc(PD.error)}</div>`:!PD?'<div class="warn">Reading the pro formas…</div>':
+      (!PD.receipts?`<div class="warn"><b>Sage X3's receipts haven't been read for ${esc(ENVS[ENV])} yet,</b> so nothing can show as paid except by a mark. Press <b>⟳ Read payments now</b>.</div>`:'')
+      +(PD.receipts?`<p class="note">Receipts read ${esc(PD.receipts_day)}${PD.read&&PD.read.finished?` (last read now: ${esc(PD.read.finished.replace('T',' ').slice(0,16))}${PD.read.ok===false?' - it didn\'t finish: '+esc((PD.read.lines||[]).join(' ')):''})`:''}. With VAT: 20% added for UK (DOM tax rule) customers.</p>`:'')}
   if(VIEW==='work'){$('#msgs').innerHTML=WD&&WD.error?`<div class="err">Couldn't read the Tracker: ${esc(WD.error)}</div>`:!WD?'<div class="warn">Reading the Tracker…</div>':''}
   let rows=filtered(VIEW);tiles(rows);
   if(VIEW==='acc'&&$('#byord').checked){const by={};rows.forEach(r=>{const k=r['Access SO'];const o=by[k]=by[k]||{'Access SO':k,'Sage X3 SO':r['Sage X3 SO'],Customer:r.Customer,'Customer name':r['Customer name'],Lines:0,'Lines still to invoice':0,Currency:r.Currency,Value:0,'Value still to invoice':0,_st:new Set(),"On Selina's list":r["On Selina's list"]};
@@ -265,12 +293,13 @@ function draw(){if(!D&&VIEW!=='acc'&&VIEW!=='work')return;const V=VIEWS[VIEW];$(
     (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${ROWS.length?' with these filters':''}.</td></tr>`)+'</tbody></table>'}
 function counts(){[['out'],['ready'],['dni'],['chk']].forEach(([v])=>{const n=ROWS.filter(VIEWS[v].keep).length;$('#n-'+v).textContent=n?fmt(n):''});
   const w=WROWS.filter(r=>!DONE.test(r.Status)).length;$('#n-work').textContent=w?fmt(w):'';
+  const pfo=PROWS.filter(r=>PF_OPEN(r.Status)).length;$('#n-pf').textContent=pfo?fmt(pfo):'';
   const a=AROWS.filter(r=>r.Status!=='Invoiced').length;$('#n-acc').textContent=a?fmt(a):''}
 function loadAcc(gen,env){AD=null;AROWS=[];get('/api/live-orders/search/data?what=dni').then(d=>{if(gen!==GEN||env!==ENV)return;AD=d;
     AROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});counts();if(VIEW==='acc')draw()})
   .catch(e=>{if(gen!==GEN)return;AD={error:e.message,rows:[]};if(VIEW==='acc')draw()})}
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
-function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';loadAcc(gen,env);loadWork(gen);
+function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';loadAcc(gen,env);loadWork(gen);loadPf(gen,env);pfPoll(env);
   get('/api/live-orders/search/data?what=cs').then(d=>{if(gen!==GEN||env!==ENV)return;D=d;COL={};(d.cols||[]).forEach((c,i)=>COL[c[0]]=i);
     ROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});
     const m=d.meta||{};$('#asat').textContent=`Sage X3 order lines as at ${(m.days||{}).so_lines||'?'} · ${fmt(ROWS.length)} lines to deliver or invoice`;
@@ -278,16 +307,23 @@ function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loadin
 function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
   $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#help').classList.toggle('hide',v!=='help');
   $$('.fx').forEach(el=>el.classList.toggle('hide',v==='dni'||v==='chk'||v==='acc'));$('#fready').classList.toggle('hide',v!=='out');
-  $('#fstat').classList.toggle('hide',v!=='acc');$('#byordl').classList.toggle('hide',v!=='acc');$('#dniupl').classList.toggle('hide',v!=='acc');$('#fwork').classList.toggle('hide',v!=='work');
+  $('#fstat').classList.toggle('hide',v!=='acc');$('#byordl').classList.toggle('hide',v!=='acc');$('#dniupl').classList.toggle('hide',v!=='acc');$('#fwork').classList.toggle('hide',v!=='work');$('#fpf').classList.toggle('hide',v!=='pf');$('#pftools').classList.toggle('hide',v!=='pf');
+  if(v==='pf')$$('.fx').forEach(el=>el.classList.add('hide'));
   $$('.fx').forEach(el=>{if(v==='work')el.classList.add('hide')});
   try{sessionStorage.setItem('csTab',v)}catch(e){}if(data)draw()}
 $('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 $('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const f=JSON.parse(t.dataset.f||'{}');if(!Object.keys(f).length)return;Object.entries(f).forEach(([k,v])=>$('#'+k).value=v);draw()});
 $('#tbl').addEventListener('click',e=>{const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
-['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#byord','#fwork'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
-$('#tbl').addEventListener('click',e=>{const a=e.target.closest('a[data-item]');if(!a)return;e.preventDefault();const id=a.dataset.item;
+['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#byord','#fwork','#fpf'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
+$('#tbl').addEventListener('click',e=>{const b=e.target.closest('button[data-pf]');if(b){const w=b.dataset.pf,o=b.dataset.o;
+    if(w==='note'){const n=prompt('Note on '+o+' (others see it):');if(n!==null)pfMark(o,'note',n);return}
+    if(w==='paid'){const n=prompt('Mark '+o+' as paid. A note for Finance (optional - e.g. where the money came in):','');if(n!==null)pfMark(o,'paid',n);return}
+    if(w==='not_proforma'&&!confirm('Take '+o+' off the pro forma list?'))return;pfMark(o,w);return}
+  const a=e.target.closest('a[data-item]');if(!a)return;e.preventDefault();const id=a.dataset.item;
   try{if(window.top!==window&&window.top.location.pathname)window.top.location.hash='tracker/'+encodeURIComponent(id);else throw 0}catch(x){window.open('/api/tracker/page?open='+encodeURIComponent(id),'_blank')}});
-$('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#fwork'].forEach(s=>$(s).value='');$('#byord').checked=false;draw()};
+$('#pfaddb').onclick=()=>{const o=$('#pfadd').value.trim().toUpperCase();if(!o)return;pfMark(o,'proforma');$('#pfadd').value=''};
+$('#pfread').onclick=()=>{const env=ENV;$('#pfread').disabled=true;fetch(U('/api/live-orders/cs/pf-read'),{method:'POST',headers:HD()}).then(r=>r.json()).then(()=>pfPoll(env)).catch(e=>{$('#pfread').disabled=false;$('#msgs').innerHTML=`<div class="err">${esc(e.message)}</div>`})};
+$('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#fwork','#fpf'].forEach(s=>$(s).value='');$('#byord').checked=false;draw()};
 $('#csv').onclick=()=>{const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`Customer_Services_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};

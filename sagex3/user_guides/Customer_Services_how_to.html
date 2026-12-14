@@ -47,6 +47,8 @@ Sage X3's invoice lines (Daily Sales' Build pulls them).</td></tr>
 <tr><td>📋 To invoice from Access</td><td>Order lines delivered in Access before go-live but not invoiced there. They
 aren't brought into Sage X3 as orders, so each one is invoiced by hand; it's ticked off here when its Sage X3
 invoice appears.</td></tr>
+<tr><td>💷 Pro formas</td><td>Each pro forma order: its value with VAT, the money received against it, what's
+still to pay, and whether it can be released. Finance can mark one paid, and anyone can add a note.</td></tr>
 <tr><td>✅ Order checks</td><td>Lines to put right: a zero price, or no customer PO on the order.</td></tr>
 <tr><td>📚 Book of work</td><td>Every Customer Services item on the Sage X3 Tracker: the team's questions and requests,
 the screens being built, and the questions with Marc, each with its status, who it's with and the latest
@@ -68,16 +70,37 @@ Selina's list</b> shows just those.</li>
 Access is already taken off and can't be counted twice.</li>
 <li><b>⬆ Upload the list</b> puts a new copy of the list (<code>dni_lines.csv</code>) on the server for the
 environment shown. It's checked first; a wrong file is turned away with the reason.</li></ul></section>
-<section class="card"><h2><span class="n">4</span>Book of work</h2><p>The list comes straight from the Tracker, so it's always as current as the Tracker, which is
+<section class="card"><h2><span class="n">4</span>Pro formas, step by step</h2><p>An order is on the list when its customer reference says pro forma
+(PROFORMA, PRO FORMA, PROFORMA EU and so on), or when someone adds it with <b>＋ Add as pro forma</b>.</p>
+<ol><li>Open <b>💷 Pro formas</b>. Each order shows its value, the value <b>With VAT</b> (20% added for UK
+customers), what's <b>Received</b>, what's <b>Still to pay</b>, and whether it's been delivered or invoiced yet.</li>
+<li>Press <b>⟳ Read payments now</b> to read Sage X3's receipts and invoices again. It takes about a minute, and the
+list updates itself when it's done.</li>
+<li>When an order shows <b>Paid - release</b>, the money is in: release it for production or despatch.</li>
+<li>If Finance confirms a payment that Sage X3 doesn't show yet, press <b>✓ Mark paid</b> and add a note, such as
+"paid by card, 14 Dec". Your name and the time are recorded. <b>Undo paid</b> takes the mark off.</li></ol>
+<div class="tw"><table><tr><th>Status</th><th>What it means</th></tr>
+<tr><td>Awaiting payment</td><td>Nothing received yet.</td></tr>
+<tr><td>Part paid</td><td>Some money is in; <b>Still to pay</b> shows the rest.</td></tr>
+<tr><td>Paid - release</td><td>Paid in full, or marked paid: release the order.</td></tr>
+<tr><td>No value - check the price</td><td>The order adds up to nothing, so there's nothing to pay: check its
+prices.</td></tr>
+<tr><td>Released</td><td>Everything on the order has been delivered.</td></tr>
+<tr><td>Invoiced</td><td>Everything on the order has been invoiced.</td></tr></table></div>
+<ul><li>Money received is the customer's receipts in Sage X3 that aren't yet allocated to an invoice. It's shared
+across that customer's open pro formas, oldest order first, in the order's currency.</li>
+<li><b>✎ Note</b> leaves a note everyone sees. <b>Not a pro forma</b> takes an order off the list.</li>
+<li>The filter shows the orders still open by default; pick a status, or <b>all</b>, to see the rest.</li></ul></section>
+<section class="card"><h2><span class="n">5</span>Book of work</h2><p>The list comes straight from the Tracker, so it's always as current as the Tracker, which is
 kept in step with Jira. Open items come first, newest change first. Filter <b>still open</b>, <b>all</b>, <b>with
 Marc / Acuity</b> or <b>with SDI</b>. Click an item's number to open it in the Tracker, where you can add a note or
 change its status.</p></section>
-<section class="card"><h2><span class="n">5</span>The morning email</h2><p>At 7:45 on weekdays the team gets the same picture by email: late lines, this week's
-lines not yet delivered, what's ready to ship, delivered but not invoiced (including the Access list), and lines to
-put right.</p></section>
-<section class="card"><h2><span class="n">6</span>Good to know</h2><ul><li>Nothing on this screen changes Sage X3.</li>
-<li><b>Made / bought</b>: made in-house or bought out, from the part's category; <i>Service</i> for carriage,
+<section class="card"><h2><span class="n">6</span>The morning email</h2><p>At 7:45 on weekdays the team gets the same picture by email: late lines, this week's
+lines not yet delivered, what's ready to ship, delivered but not invoiced (including the Access list), pro formas
+paid and ready to release, pro formas still waiting for payment, and lines to put right.</p></section>
+<section class="card"><h2><span class="n">7</span>Good to know</h2><ul><li><b>Made / bought</b>: made in-house or bought out, from the part's category; <i>Service</i> for carriage,
 delivery, installation, design and artwork codes.</li>
-<li>Coming next, once Marc answers how Sage X3 should do them: the pro forma tracker, the multi-site order loader
-and the invoice mailer.</li></ul></section>
+<li>Nothing on this screen changes Sage X3. The paid marks and notes on pro formas are kept by SDI
+Intelligence.</li>
+<li>Being built now: the multi-site order loader and the invoice mailer.</li></ul></section>
 </main></body></html>

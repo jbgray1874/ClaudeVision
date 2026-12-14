@@ -11490,3 +11490,16 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     TEC116 = the German VAT number, load with country DE (Marc to confirm).
   - **Customer Services:** the pro forma tracker, the multi-site order loader and the invoice mailer are built by us,
     not waiting on Marc's how-to answers.
+
+- **11:52 – Pro forma tracker on Customer Services Sage X3 (James: "build the pro forma tracker now"; "we don't wait for marc").**
+  - New 💷 **Pro formas** tab. An order is a pro forma when its customer reference says pro forma (PROFORMA, PRO FORMA, PROFORMA EU and so on), or someone adds it with **＋ Add as pro forma**.
+  - Each order shows its value, the value with VAT (20% for customers on tax rule DOM), the money received, what's still to pay, and whether it's been delivered or invoiced yet.
+  - Money received = the customer's open receipts in Sage X3 (open items, sign −1, not credit notes; amount less paid), shared across that customer's open pro formas oldest order first, per currency.
+  - Statuses: Awaiting payment, Part paid, Paid - release, No value - check the price, Released (all delivered), Invoiced (all invoiced).
+  - **✓ Mark paid** (with a note), **Undo paid**, **✎ Note** and **Not a pro forma**. These are kept by SDI Intelligence in `C:\ProgramData\SDI\cs\proforma_<env>.json`, with who and when, and every change is logged. Sage X3 is not changed.
+  - **⟳ Read payments now** pulls Sage X3's open items and invoices for the environment shown, in the background (`x3_api.py pull open_items sales_invoices sales_invoice_lines`).
+  - The 7:45 Customer Services email now also pulls open items and adds two sections: pro formas paid and ready to release, and pro formas waiting for payment.
+  - The user guide (Customer Services) and the architecture page (How Customer Services works) cover it.
+  - Tested on SDI Mig's 10 Dec data: 5 pro forma orders, 4 awaiting payment, 1 at zero value. Browser test from a clean state 10/10. `test_cs_dni.py` ALL PASS.
+  - Deploy: pull, robocopy, `add_live_orders_to_portal.py --apply`, then **Restart-Service SDIIntelligence** (new routes `/cs/pf-mark` and `/cs/pf-read`). Then press ⟳ Read payments now on the tab, once per environment.
+- **11:52 – Product descriptions in SDI Mig (James: "we had rebuilt this?").** The rules are in the build (9–10 Dec: no group label in Description 1; a name over 30 characters runs on into Descriptions 2 and 3; drawing number and revision), and SDI Search and Customer Services hide the group label. SDI Mig's product records were never reloaded with them: the 11 Dec set carried only the new products. Needed: a fresh product extract (`extract_products.sql` of 10 Dec, with desc3_full and the drawing), regenerate ZSDIITM, and load it as an update. `x3_verify.py descriptions` shows when it's done.

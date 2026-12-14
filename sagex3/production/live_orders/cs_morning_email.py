@@ -71,7 +71,8 @@ def pull(env):
     logged and the email goes out from the data already there, saying how old it is."""
     py = os.getenv("LIVE_ORDERS_PYTHON") or sys.executable
     api = REPO / "sagex3" / "integration" / "x3_api" / "x3_api.py"
-    sets = ["so_lines", "stock", "wo_products", "sales_invoices", "sales_invoice_lines", "customers"]
+    sets = ["so_lines", "stock", "wo_products", "sales_invoices", "sales_invoice_lines", "customers",
+            "open_items"]                     # 14 Dec: the pro formas - customers' receipts not yet allocated
     try:
         r = subprocess.run([py, str(api), "pull", *sets, "--env", env], capture_output=True, text=True,
                            timeout=int(os.getenv("CS_PULL_TIMEOUT", "1200")))
@@ -96,10 +97,12 @@ def data(env):
     rows = [dict(zip(cols, r)) for r in cs["rows"]]
     # 11 Dec (SCRUM-398): Selina's lines brought over from Access, still to invoice by hand in Sage X3
     acc = x3_search.dni(D) if hasattr(x3_search, "dni") else None
-    return rows, cs, D.days.get("so_lines", ""), acc
+    D.env = env
+    pf = x3_search.pf(D) if hasattr(x3_search, "pf") else None    # 14 Dec: the pro forma tracker
+    return rows, cs, D.days.get("so_lines", ""), acc, pf
 
 
-def build(rows, cs, asat, env, today=None, acc=None):
+def build(rows, cs, asat, env, today=None, acc=None, pf=None):
     T = _digest()
     portal = PORTAL or T.PORTAL_BASE + "/#csorders"
     today = today or dt.date.today()
@@ -172,6 +175,22 @@ def build(rows, cs, asat, env, today=None, acc=None):
                                  ("Still to invoice", qty("Still to invoice"), True),
                                  ("Value", lambda r: f'{esc(r["Currency"])} {float(r["Value still to invoice"] or 0):,.2f}', True)],
                          "lines to invoice from Access"))
+    # 14 Dec: the pro forma tracker - what's waiting for money, and what can now be released
+    pf_section = ""
+    if pf and pf.get("rows"):
+        pc = [c for c, _ in pf["cols"]]
+        prows = [dict(zip(pc, r)) for r in pf["rows"]]
+        release = [r for r in prows if r["Status"] == "Paid - release"]
+        waiting = [r for r in prows if r["Status"] in ("Awaiting payment", "Part paid")]
+        pcols = [("Order", lambda r: esc(r["Order"]) + (f' <span style="color:#94A3B8">({esc(r["Access SO"])})</span>'
+                                                         if r["Access SO"] else ""), False),
+                 ("Customer", lambda r: esc(r["Customer name"] or r["Customer"]), False),
+                 ("Status", lambda r: esc(r["Status"]), False),
+                 ("With VAT", lambda r: f'{esc(r["Currency"])} {float(r["With VAT"] or 0):,.2f}', True),
+                 ("Still to pay", lambda r: f'{esc(r["Currency"])} {float(r["Still to pay"] or 0):,.2f}', True)]
+        pf_section = (T.section("Pro formas paid - these orders can be released", table(release, pcols, "to release"))
+                      + T.section("Pro formas waiting for payment",
+                                  table(sorted(waiting, key=lambda r: r["Order date"] or ""), pcols, "waiting")))
     body = T.T(
         f'<tr><td style="background:#111827;border-bottom:4px solid #F5D947;padding:18px 28px">'
         f'<div style="font:800 12px {T.FONT};color:#F5D947;letter-spacing:.08em">WE.ARE.SDI · SAGE X3</div>'
@@ -193,6 +212,7 @@ def build(rows, cs, asat, env, today=None, acc=None):
                           "lines ready to ship"))
         + T.section("Delivered, not invoiced - the invoicing to do", dni_body)
         + acc_section
+        + pf_section
         + T.section("Order checks - lines to put right",
                     table(chk, base + [("What's wrong", lambda r: esc(r["Checks"]), False)], "lines to check"))
         + T.section("Go straight to your screen", T.screens_block(), "Each link opens that screen in SDI Intelligence.")
@@ -245,8 +265,8 @@ def run(T, a):
         T._portal(lambda mr: None)          # loads the portal's .env: where the Sage X3 data is (X3_EXPORT_DIR)
     if a.pull:
         pull(a.env)
-    rows, cs, asat, acc = data(a.env)
-    subject, body = build(rows, cs, asat, a.env, acc=acc)
+    rows, cs, asat, acc, pf = data(a.env)
+    subject, body = build(rows, cs, asat, a.env, acc=acc, pf=pf)
     if a.cmd == "check":
         r = recipients()
         print(f"Sage X3: {ENV_NAMES[a.env]}, order lines as at {asat or '?'}; {len(rows):,} lines to deliver or invoice")

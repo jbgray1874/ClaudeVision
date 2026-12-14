@@ -867,6 +867,8 @@ def search_data(env: str = "uat", what: str = "parts", x_sdi_key: str | None = H
     if what in tuple(getattr(mod, "NOCACHE", ())):
         return getattr(mod, what)(_env(env))
     mod, D = _search(_env(env))
+    if what in tuple(getattr(mod, "FRESH", ())):          # 14 Dec: light lists worked out on every ask (pro formas)
+        return {"meta": dict(mod.meta(D, env), label=ENVS[env]["label"]), **getattr(mod, what)(D)}
     if what not in D.cache:
         D.cache[what] = getattr(mod, what)(D)
     return {"meta": dict(mod.meta(D, env), label=ENVS[env]["label"]), **D.cache[what]}
@@ -948,6 +950,32 @@ async def cs_dni_upload(request: Request, env: str = "uat", x_sdi_key: str | Non
     if hit:
         hit[2].cache.pop("dni", None)
     return out
+
+
+# 14 Dec (James: "build the pro forma tracker now"): marks on a pro forma order (paid, a pro forma or not, a note - with
+# who and when), and reading Sage X3's receipts and invoices again now. The list itself is /search/data?what=pf.
+@router.post("/cs/pf-mark")
+def cs_pf_mark(body: dict = Body(...), env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod, _ = _search_mod()
+    try:
+        return mod.pf_mark(_env(env), body)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/cs/pf-read")
+def cs_pf_read(env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod, _ = _search_mod()
+    return mod.pf_refresh(_env(env))
+
+
+@router.get("/cs/pf-read")
+def cs_pf_read_status(env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod, _ = _search_mod()
+    return mod.pf_status(_env(env))
 
 
 CS_GUIDE = Path(os.getenv("CS_GUIDE", str(HOME.parent.parent / "user_guides" / "Customer_Services_how_to.html")))

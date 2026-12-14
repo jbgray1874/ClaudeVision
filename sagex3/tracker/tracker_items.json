@@ -2521,7 +2521,7 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "07.10.26",
-   "answer": "Update payment terms on orders - but how do we know if an invoice has been paid and the order can be released 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question. 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer.",
+   "answer": "Update payment terms on orders - but how do we know if an invoice has been paid and the order can be released 9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question. 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer. 14 Dec: answered on our side - the 💷 Pro formas tab on Customer Services Sage X3 shows each pro forma, whether it's paid, and which orders can be released (SCRUM-406).",
    "finance_only": false,
    "kind": "Question",
    "jira_updated": "2026-12-09",
@@ -2920,7 +2920,7 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question. 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer.",
+   "answer": "9 Dec: in the Customer Services how-to list for Acuity (Marc) - a Sage X3 process question. 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer. 14 Dec: for pro formas, yes - the 💷 Pro formas tab on Customer Services Sage X3 shows the money received and what's still to pay (SCRUM-406). Invoices: SDI Sage X3 Search's customer invoices list.",
    "finance_only": false,
    "kind": "Question",
    "jira_updated": "2026-12-09",
@@ -3747,7 +3747,7 @@
    "parent": "",
    "group": "Customer Services",
    "area": "Sales",
-   "status": "To Do",
+   "status": "In Progress",
    "owner": "James Gray",
    "raised_by": "Selina Kuddus",
    "raised": "2026-12-10",
@@ -3760,7 +3760,7 @@
    "jira": "SCRUM-406",
    "priority": "P2",
    "title": "Pro forma and payment tracker: which pro formas are paid and which orders can be released",
-   "answer": "Proposed 10 Dec (CSQ-17, 26, 35, 38): pro formas raised, paid so far, outstanding, the orders each holds, flagged when paid so the order can be released; feeds the morning email. From Sage X3's open items. About a day once Marc says how Sage X3 marks a pro forma (CSQ-17). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered."
+   "answer": "Proposed 10 Dec (CSQ-17, 26, 35, 38): pro formas raised, paid so far, outstanding, the orders each holds, flagged when paid so the order can be released; feeds the morning email. From Sage X3's open items. About a day once Marc says how Sage X3 marks a pro forma (CSQ-17). Sent to Selina (cc Charlotte) 10 Dec 15:15 with a 30-minute walk-through offered. 14 Dec 11:52: built by us, not waiting for Marc. Customer Services Sage X3 has a 💷 Pro formas tab: each pro forma (customer ref says pro forma, or added on the screen) with its value with VAT, the money received from Sage X3's open receipts, what's still to pay, and Paid - release when the money is in. Finance can mark one paid with a note; ⟳ Read payments now reads Sage X3 again. The 7:45 email lists the ones to release and the ones waiting. Live once deployed (restart needed)."
   },
   {
    "parent": "",
