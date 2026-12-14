@@ -11686,3 +11686,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     BOM lines and how many short) that opens on a click; the route table only as wide as it needs. Chromium: 9 checks
     pass, no page errors. Guides updated (the User guide tab; `Live_Orders_Route_how_to.html` with two new pictures).
     Deploy: pull, robocopy, `--apply`; no restart.
+
+- **16:15 – Stock costs: waiting on the decision; master data regenerated tomorrow (SCRUM-414).** James (16:14, after catching up with Marc) asked Finance and Production for a decision on the outstanding critical-path questions by tomorrow morning. The cost update for option (a) stays held until then. Tomorrow: regenerate the master data (with `--made-stock-at-lot-cost` if (a) is chosen; without it if (b)), then hand the set to Marc, who plans to bring the master data over tomorrow and the costs after. Jira: SCRUM-414 and SCRUM-411 comments added (in step with this runbook and the Tracker).
