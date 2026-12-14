@@ -42,7 +42,7 @@ def load(live=False):
     for k in ("INV_MAIL_LIVE", "INV_MAIL_REPLY_TO"):
         os.environ.pop(k, None)
     if live:
-        os.environ.update(INV_MAIL_LIVE="1", INV_MAIL_REPLY_TO="customer.services@wearesdi.com")
+        os.environ.update(INV_MAIL_LIVE="1", INV_MAIL_REPLY_TO="reply.test@wearesdi.com")
     import cs_invoice_mail
     return importlib.reload(cs_invoice_mail)
 
@@ -74,19 +74,19 @@ ok(M.get_list(env="mig")["groups"][0]["to"] == "accounts@a.com; ap@a.com", "two 
 
 M._graph_send = lambda to, subject, body, files: SENT.append((to, subject, body, [n for n, _ in files]))
 for body, want in (({"customers": ["AAA100"], "by": "Selina", "confirm": "1", "test_to": "someone@gmail.com"}, "Test mode: give your own @wearesdi.com"),
-                   ({"customers": ["AAA100"], "by": "Selina", "confirm": "2", "test_to": "selina@wearesdi.com"}, "Type 1"),
-                   ({"customers": ["AAA100"], "by": "", "confirm": "1", "test_to": "selina@wearesdi.com"}, "Say who you are")):
+                   ({"customers": ["AAA100"], "by": "Selina", "confirm": "2", "test_to": "test.user@wearesdi.com"}, "Type 1"),
+                   ({"customers": ["AAA100"], "by": "", "confirm": "1", "test_to": "test.user@wearesdi.com"}, "Say who you are")):
     try:
         M.post_send(env="mig", body=json.dumps(body).encode())
         ok(False, f"send refused: {want}")
     except M.MailError as e:
         ok(want in str(e), f"send refused: {want}")
 r = M.post_send(env="mig", body=json.dumps({"customers": ["AAA100", "BBB100"], "by": "Selina", "confirm": "2",
-                                             "test_to": "selina@wearesdi.com"}).encode())
+                                             "test_to": "test.user@wearesdi.com"}).encode())
 ok(r["results"][0]["ok"] and r["results"][0]["test"] and not r["results"][1]["ok"]
    and r["results"][1]["why"] == "no invoice email address yet", "test send: AAA100 sent, BBB100 refused (no address)")
 to, subj, body, files = SENT[0]
-ok(to == ["selina@wearesdi.com"] and subj.startswith("TEST - Invoices from") and "would have gone to accounts@a.com; ap@a.com" in body,
+ok(to == ["test.user@wearesdi.com"] and subj.startswith("TEST - Invoices from") and "would have gone to accounts@a.com; ap@a.com" in body,
    "test: to the person, marked TEST, says where it would have gone")
 ok(sorted(files) == ["Invoice SIN-S01A000102 copy.pdf", "SIN-S01A000101.pdf"] and "PO-1" in body and "GBP 120.50" in body,
    "one email, both PDFs attached, the invoices listed with reference and amount")
