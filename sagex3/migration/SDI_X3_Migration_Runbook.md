@@ -11714,3 +11714,15 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Where the readings live: on SDI-APP01 in `C:\ProgramData\SDI\LiveOrders\PurchaseInvoices` - `reads\` (one file per
     PDF read), `uploads\`, `marks.json` (work status and notes), `created.json` / `created_log.jsonl`, `settings.json`.
     The PDFs stay in Finance's folder.
+
+- **18:40 – Supplier invoices morning email for Farhana and Debbie Freeth (SCRUM-384; James: "build invoice email").**
+  New `sagex3/production/live_orders/pinv_morning_email.py` (check / preview / send, `--env mig|uat`, `--pull`), built like
+  the Customer Services email: the screen's own list (`x3_invoice_match.get_list`), so it says exactly what the screen
+  says. Tiles: ready to create (with value), to check, no PO, created in Sage X3 since the last email (Monday: since
+  Friday). Tables: ready to create; matched in test mode (shown apart - can't be created until deliveries are booked);
+  to check and no PO with the reasons and the work status (Done ones left out); couldn't be read; created since, with
+  Sage X3's number and who. Then whether the reader is on and how many PDFs of the last 14 days aren't read, a button to
+  the screen and the screen links. Read-only. Sent as SDI Intelligence (Tracker email's Graph sender); recipients in
+  `C:\ProgramData\SDI\pinv_morning\recipients.txt`; every run logged in runs.log beside it, and a failed scheduled send
+  emails James. SDI Mig with TEST in the subject until go-live. Checked on made-up invoices (preview rendered). Guide
+  and architecture updated. Scheduled weekdays 07:50.
