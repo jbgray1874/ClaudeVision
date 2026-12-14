@@ -263,7 +263,7 @@ def main():
     xout = out / f"DNI_exceptions_{stamp}.xlsx"
     wb._sheets = [wb[n] for n in ("Read me", "Summary", "Listed lines", "Not on the list", "For the load")]
     wb.save(xout)
-    cout = write_screen_list(out, stamp, listed, access, pairs)
+    cout = write_screen_list(out, stamp, listed, access, pairs, others)
     print(f"Her list: {len(listed)} lines, {len({r['so'] for r in listed})} orders, "
           f"value {sum(r['value'] for r in listed):,.2f}")
     print(f"Matched to Access: {len(pairs)} ({lv[0]} same quantities, {lv[1]} ordered changed, {lv[2]} moved since); "
@@ -277,9 +277,12 @@ def main():
 # 11 Dec (James: "yes, build the DNI list for Selina" - SCRUM-398, the fallback if Sage X3 can't take her lines as
 # deliveries): her matched lines as a plain file for the Customer Services screen's "To invoice from Access" list
 # (x3_search.py dni()), which ticks each one off as its Sage X3 invoice appears. Codes only - no names.
+# 14 Dec (James: "Selina's DNI screen with all the various features she needs"): every Access line delivered and not
+# invoiced goes in, not only those on her list - "On the list" says which (the 54 not on it, GBP 47,871.55 on 10 Dec,
+# are in Finance's accrual too and still need invoicing, or a decision). Older files without the column: all on it.
 SCREEN_COLS = ["As at", "Sage customer", "Access customer", "Access SO", "Access line", "Product", "Access part",
                "Order date", "Customer PO", "Project", "Delivered not invoiced", "Unit price", "Currency", "Value",
-               "Still to deliver"]
+               "Still to deliver", "On the list"]
 
 
 def iso(s):
@@ -287,19 +290,19 @@ def iso(s):
     return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if len(s) == 8 and s.isdigit() else s[:10]
 
 
-def write_screen_list(out, stamp, listed, access, pairs):
+def write_screen_list(out, stamp, listed, access, pairs, others=()):
     import csv
     path = out / "dni_lines.csv"
-    order = sorted(pairs, key=lambda i: (access[pairs[i][0]]["so"], num(access[pairs[i][0]]["line"])))
+    rows = [(access[j], listed[i], "Yes") for i, (j, _) in pairs.items()] + [(access[j], {}, "No") for j in others]
+    rows.sort(key=lambda t: (t[0]["so"], num(t[0]["line"])))
     with open(path, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(SCREEN_COLS)
-        for i in order:
-            x, r = access[pairs[i][0]], listed[i]
+        for x, r, on in rows:
             # Product: the Sage X3 code, by the build's own rule (runbook 4.1: "12436-00-GA1 OS" -> 12436-00-GA1OS)
             w.writerow([stamp, x["sage"], x["account"], x["so_text"], x["line"], product_code(x["part"]), x["part"],
-                        iso(x["order_date"]), r["po"], r["project"], x["dni"], x["price"], x["ccy"], x["value"],
-                        x["to_deliver"]])
+                        iso(x["order_date"]), r.get("po", ""), r.get("project", ""), x["dni"], x["price"], x["ccy"],
+                        x["value"], x["to_deliver"], on])
     return path
 
 

@@ -82,7 +82,41 @@ PORTAL = os.getenv("TRACKER_URL", PORTAL_BASE + "/#tracker")
 LISTEN = PORTAL_BASE + "/#tracker/listen"
 
 
+# 14 Dec (James: "able to view the tracker from phone if you click on the SDI Intelligence Tracker link from within
+# outlook on your phone and it resolves permissions, and also can play the .wav file"): when the portal is published
+# outside (SDI_PUBLIC_HOSTS in its .env - the App Proxy address, as the SDI Apps screen uses), every Tracker link in the
+# email goes there: it works on a phone anywhere and in the office alike, after the usual Microsoft sign-in. The
+# Tracker page opens on its own (no portal menu needed), and the briefing gets a play link as well as the attachment.
+# SDI_TRACKER_PUBLIC_URL sets the address outright; nothing published: the links stay on the office address.
+OUTSIDE = ""
+
+
+def set_outside():
+    """Point the Tracker links at the portal's outside address, when it has one (read from the portal's .env)."""
+    global OUTSIDE, PORTAL, LISTEN
+    u = os.getenv("SDI_TRACKER_PUBLIC_URL", "").strip()
+    if not u and not os.getenv("SDI_PUBLIC_HOSTS", "").strip() and (BACKEND / "config.py").exists():
+        try:
+            _portal(lambda mr: None)                     # loads the portal's .env, as sending does
+        except Exception:                                # noqa: BLE001 - no portal here: the office address it is
+            pass
+    if not u:
+        hosts = [h.strip() for h in os.getenv("SDI_PUBLIC_HOSTS", "").split(",") if h.strip()]
+        u = f"https://{hosts[0]}" if hosts else ""
+    OUTSIDE = u.rstrip("/")
+    if OUTSIDE:
+        PORTAL = OUTSIDE + "/api/tracker/page"
+        LISTEN = OUTSIDE + "/api/tracker/page?open=listen"
+    return OUTSIDE
+
+
+def audio_link(view="internal"):
+    return f"{OUTSIDE}/api/tracker/briefing?v={urllib.parse.quote(view or 'internal')}" if OUTSIDE else ""
+
+
 def item_link(i):
+    if OUTSIDE:
+        return f"{OUTSIDE}/api/tracker/page?open={urllib.parse.quote(str(i['id']))}"
     return f"{PORTAL_BASE}/#tracker/{urllib.parse.quote(str(i['id']))}"
 # 11 Dec (James): "I like the links to all the other services" - every screen, linked, in the emails users get
 SCREENS = [
@@ -378,7 +412,7 @@ def screens_block(base=None):
     cell = lambda l, v, d: (f'<td valign="top" width="50%" style="padding:5px">'
                             f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" '
                             f'style="border:1px solid {LINE};border-radius:10px;background:#FFFFFF"><tr>'
-                            f'<td style="padding:12px 14px"><a href="{esc(base)}/#{v}" target="_blank" '
+                            f'<td style="padding:12px 14px"><a href="{esc(PORTAL if v == "tracker" and OUTSIDE else base + "/#" + v)}" target="_blank" '
                             f'style="font:700 14px/1.3 {FONT};color:{BLUE};text-decoration:none">{esc(l)} &rarr;</a>'
                             f'<div style="font:400 12px/1.45 {FONT};color:{MUTED};margin-top:3px">{esc(d)}</div>'
                             f'</td></tr></table></td>')
@@ -793,8 +827,9 @@ def minutes(lines):
 
 
 # ---------------------------------------------------------------------------------------------------------- the email
-def build(items, doc, state, reader="", today=None, history=None, reader_full="", audio=None):
-    """audio: (file name, minutes) of the spoken briefing attached to this email, or None."""
+def build(items, doc, state, reader="", today=None, history=None, reader_full="", audio=None, view="internal"):
+    """audio: (file name, minutes) of the spoken briefing attached to this email, or None. view: the email's view
+    (internal / finance), for the briefing's play link."""
     today = today or dt.date.today()
     history = history if history is not None else _read_json("history.json", [])
     jira_url = doc.get("jira_url") or "https://wearesdi.atlassian.net/browse/"
@@ -841,7 +876,9 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
             f'{button("🔊 Listen: the last 2 days", LISTEN, "#F5D947", NAVY, width=250)}</div>'
             + (f'<div style="font:400 13px/19px {FONT};color:#CBD5E1;margin-top:12px">&#128264; The spoken briefing is also '
                f'<b style="color:#FFFFFF">attached to this email</b> ({esc(audio[0])}, about {audio[1]} min) - tap it to '
-               f'listen on your phone or PC, wherever you are.</div>' if audio else "")
+               f'listen on your phone or PC, wherever you are'
+               + (f', or <a href="{esc(audio_link(view))}" style="color:#F5D947;font-weight:700">&#9654; play it here</a>'
+                  if audio_link(view) else "") + '.</div>' if audio else "")
             + '</td></tr>')
 
     # ---- things to check (the HR summary's amber bar)
@@ -1226,6 +1263,8 @@ def main(argv=None):
     bp.add_argument("--tags", default="")
     a = ap.parse_args(argv)
     doc, items = merged()
+    if a.cmd in ("send", "preview"):
+        set_outside()                                # the Tracker links: the outside address, when published
     state = _read_json("state.json", {})
     today = dt.date.today()
     if a.cmd == "preview":
@@ -1265,6 +1304,8 @@ def main(argv=None):
         except SystemExit as e:
             print(f"Mail: NOT SET - {e}")
         print("Voice: " + voice_info())
+        print("Tracker links: " + (f"{set_outside()} - the outside address (phones anywhere, after Microsoft sign-in)"
+                                   if set_outside() else f"{PORTAL_BASE} - the office address (nothing published outside)"))
         print("Last sent: " + (state.get("at") or "never") + f"; days in the trend: {len(_read_json('history.json', []))}")
         return 0
     conf = mail_conf()
@@ -1286,7 +1327,7 @@ def main(argv=None):
                                                                  else f"not attached - {note}"))
         a_file, a_note = audio[k]
         subject, body = build(view, doc, state, first_name(to), today, reader_full=full_name(to),
-                              audio=(a_file[0], a_file[1]) if a_file else None)
+                              audio=(a_file[0], a_file[1]) if a_file else None, view="_".join(k) or "internal")
         miss = send_one(conf, to, subject, body, [(a_file[0], a_file[3], a_file[2])] if a_file else None)
         with open(HOME / "sent.log", "a", encoding="utf-8") as f:
             f.write(f"{dt.datetime.now().isoformat(timespec='seconds')}\t{to}\t{subject}"

@@ -39,6 +39,7 @@ Every changed file is backed up first as <name>.bak-<date time>. Safe to run twi
 Nothing else is touched. Restart the SDIIntelligence service afterwards so app.py is re-read.
 """
 import argparse
+import json
 import os
 import re
 import datetime as dt
@@ -179,6 +180,23 @@ RC_SECTION = ('    <section class="view" id="recon">\n'
 RC_FRAME_JS = ('  // Reconciliation Sage X3 (14 Dec): reads /api/live-orders/recon/data with the portal key (after #)\n'
                '  (function(){const f=document.getElementById("rc-frame");'
                'if(f)f.src="/api/live-orders/recon/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+# 14 Dec (James: "able to view the tracker from phone if you click on the SDI Intelligence Tracker link from within
+# outlook on your phone and it resolves permissions"): on the portal's outside address (App Proxy, SDI_PUBLIC_HOSTS)
+# its guard lets only the app portal's own paths through - the Tracker came back "Not Found". /api/tracker joins that
+# list (tracker_routes.py lets in a person signed in with Microsoft there, and sends anyone else to sign in first), and
+# the Tracker is listed on the SDI Apps screen (services.json), so it's one tap from the app portal on a phone too.
+PUBLIC_ALLOW_LINE = '    "/api/tracker",            # the Tracker (14 Dec): Microsoft sign-in there (tracker_routes.py)\n'
+TRACKER_SERVICE = {
+    "id": "tracker", "name": "SDI Tracker", "status": "Live", "cls": "c-done", "category": "Live & in-flight",
+    "app_category": "Apps", "surface": "both",
+    "desc": "Every Sage X3 programme item, where it stands and who it's with - with a spoken briefing of the last two "
+            "days.",
+    "detail": "The programme tracker, kept in step with Jira: every item, its status, owner and latest note. "
+              "<b>🔊 Listen</b> reads out what's new and what's changed in the last two working days. The 9am and 5pm "
+              "Tracker email links straight here, and carries the briefing as a sound file.",
+    "invoke": "Tap <b>Open</b>, or any link in the Tracker email. Sign in with your Microsoft account if asked.",
+    "app_url": "/api/tracker/page",
+}
 RR_NAV = ('      <a data-view="regrevenue"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
           'stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/>'
           '<path d="M12 3a14 14 0 0 0 0 18"/></svg>Regional Revenue Generation</a>\n')
@@ -349,6 +367,27 @@ def plan(target, runs, opts):
             a2 = a[:i] + CI_MOUNT + "\n\n" + a[i:]
         changes = [c for c in changes if c[0] != app]
         changes.append((app, a2, None, "app.py: mount the portal endpoints (incl. Commercial Invoices)"))
+
+    cur = next((c[1] for c in reversed(changes) if c[0] == app and c[1]), a)
+    if "_PUBLIC_ALLOW" in cur and '"/api/tracker"' not in cur:   # 14 Dec: the Tracker on the outside address
+        anchor = '    "/api/voicecrm",           # Nick\'s app\n'
+        if anchor in cur:
+            cur2 = cur.replace(anchor, anchor + PUBLIC_ALLOW_LINE, 1)
+        else:
+            cur2 = re.sub(r"(_PUBLIC_ALLOW = \(\n)", lambda m: m.group(1) + PUBLIC_ALLOW_LINE, cur, count=1)
+        if cur2 != cur:
+            changes = [c for c in changes if c[0] != app]
+            changes.append((app, cur2, None, "app.py: endpoints mounted; the Tracker allowed on the outside address"))
+    svc = target / "services.json"
+    if svc.exists():
+        st = svc.read_text(encoding="utf-8")
+        if '"id": "tracker"' not in st:
+            body = json.dumps(TRACKER_SERVICE, indent=2, ensure_ascii=False).replace("\n", "\n    ")
+            i = st.rstrip().rfind("]")
+            j = st.rfind("}", 0, i)
+            st2 = st[:j + 1] + ",\n    " + body + st[j + 1:]
+            json.loads(st2)                                  # stays valid JSON, or nothing is written
+            changes.append((svc, st2, None, "services.json: the Tracker on the SDI Apps screen"))
 
     p = page.read_text(encoding="utf-8")
     p2 = relabel(p, new=False)                               # base names, so the steps below work as written

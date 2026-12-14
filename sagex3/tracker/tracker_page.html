@@ -167,7 +167,7 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
 <div id="scrim" class="hide"></div>
 <div class="panel hide" id="panel"></div>
 <script>
-let key='',VIEW='',OPEN='';try{const v=location.hash.match(/view=([a-z]+)/);if(v)VIEW=v[1];const o=location.hash.match(/open=([^&]+)/);if(o)OPEN=decodeURIComponent(o[1])}catch(e){}
+let key='',VIEW='',OPEN='';try{const v=location.hash.match(/view=([a-z]+)/);if(v)VIEW=v[1];const o=location.hash.match(/open=([^&]+)/);if(o)OPEN=decodeURIComponent(o[1]);const qo=new URLSearchParams(location.search).get('open');if(qo&&!OPEN)OPEN=qo}catch(e){}
 try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
 const API='/api/tracker',HD=()=>key?{'X-SDI-Key':key}:{},$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

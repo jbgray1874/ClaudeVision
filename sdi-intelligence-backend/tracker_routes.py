@@ -12,7 +12,13 @@ the repo copy (robocopy). What people type on the page (status, priority, owner,
 on the server in TRACKER_RUNS\\edits.json, newest per item and field, with who and when, and every change is appended to
 changes.jsonl. Nothing here touches Jira, Access or Sage X3: James brings the changes back to Jira (Download changes).
 
-Endpoints (X-SDI-Key on all but the page):
+14 Dec (James: "able to view the tracker from phone if you click on the SDI Intelligence Tracker link from within outlook
+on your phone and it resolves permissions, and also can play the .wav file"): on the portal's outside address (the App
+Proxy one, SDI_PUBLIC_HOSTS) a person signed in with Microsoft is let in without the key - the page sends anyone not
+signed in to Microsoft's sign-in first, then back. Inside the office nothing changes (the key, as before). The
+portal's outside guard lets /api/tracker through (add_live_orders_to_portal.py adds it to app.py's allow-list).
+
+Endpoints (X-SDI-Key, or a Microsoft sign-in on the outside address, on all but the page):
     GET  /api/tracker/page                     the page (shown in the portal's frame)
     GET  /api/tracker/items                    the items, with what was typed on top
     POST /api/tracker/edit                     {id, field, value, by}
@@ -23,6 +29,7 @@ Endpoints (X-SDI-Key on all but the page):
     POST /api/tracker/import?name=             body = an edited copy: the changes it holds, not yet taken in
     POST /api/tracker/import/apply             {token, take: [n, ...], by}: take those changes in
     GET  /api/tracker/changes?since=           every change typed or imported (?xlsx=1 for Excel)
+    GET  /api/tracker/briefing?v=internal      the latest spoken briefing (the Tracker email's sound file), to play
 """
 import datetime as dt
 import io
@@ -55,9 +62,33 @@ _lock = threading.Lock()
 _imports = {}                                    # token -> {"at", "name", "changes": [...]}
 
 
-def _check_key(key):
+DIGEST_HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
+
+
+def _outside(request):
+    """True when the request came in on the portal's outside address (SDI_PUBLIC_HOSTS) with sign-in set up."""
+    try:
+        import auth
+        return bool(request is not None and auth.ENABLED and auth.PUBLIC_HOSTS
+                    and auth.request_host(request) in auth.PUBLIC_HOSTS)
+    except Exception:                                    # noqa: BLE001 - no sign-in module: the key, as before
+        return False
+
+
+def _person(request):
+    """The person signed in with Microsoft on the outside address, or None."""
+    if not _outside(request):
+        return None
+    import auth
+    u = auth.current_user(request)
+    return u if u and u.get("kind") != "anonymous" else None
+
+
+def _check_key(key, request=None):
+    if _person(request):
+        return
     if config.API_KEY and key != config.API_KEY:
-        raise HTTPException(status_code=401, detail="Invalid or missing X-SDI-Key")
+        raise HTTPException(status_code=401, detail="Sign in, or present a valid X-SDI-Key")
 
 
 def _now():
@@ -135,15 +166,18 @@ def _set(ed, iid, field, value, by, how):
 
 # ------------------------------------------------------------------ page and items
 @router.get("/page")
-def page():
+def page(request: Request):
+    if _outside(request) and not _person(request):     # from a phone / outside: Microsoft sign-in first, then back
+        import auth
+        return auth.login_redirect(request)
     if not PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Page not found: {PAGE}")
     return FileResponse(PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/items")
-def items(x_sdi_key: str = Header(default="")):
-    _check_key(x_sdi_key)
+def items(request: Request, x_sdi_key: str = Header(default="")):
+    _check_key(x_sdi_key, request)
     doc, its = _merged()
     return {"built": doc.get("built"), "sources": doc.get("sources", []), "jira_url": doc.get("jira_url", ""),
             "items": its, "editable": list(EDITABLE)}
@@ -151,7 +185,7 @@ def items(x_sdi_key: str = Header(default="")):
 
 @router.post("/edit")
 async def edit(request: Request, x_sdi_key: str = Header(default="")):
-    _check_key(x_sdi_key)
+    _check_key(x_sdi_key, request)
     b = await request.json()
     field, by = b.get("field"), _clean(b.get("by"), 60)
     if field not in EDITABLE:
@@ -169,7 +203,7 @@ async def edit(request: Request, x_sdi_key: str = Header(default="")):
 @router.post("/new")
 async def new(request: Request, x_sdi_key: str = Header(default="")):
     """An item that isn't in Jira yet (e.g. raised in a meeting): kept here until James adds it to Jira."""
-    _check_key(x_sdi_key)
+    _check_key(x_sdi_key, request)
     b = await request.json()
     by, title = _clean(b.get("by"), 60), _clean(b.get("title"), 300)
     if not by or not title:
@@ -226,8 +260,8 @@ def _xlsx(rows, cols, title, readme, yellow=()):
 
 
 @router.get("/export")
-def export(x_sdi_key: str = Header(default=""), audience: str = "acuity", format: str = "xlsx"):
-    _check_key(x_sdi_key)
+def export(request: Request, x_sdi_key: str = Header(default=""), audience: str = "acuity", format: str = "xlsx"):
+    _check_key(x_sdi_key, request)
     doc, its = _merged()
     if audience != "sdi":
         its = [i for i in its if not (i.get("finance_only") or i.get("sdi_only"))]   # sdi_only: 1 Dec
@@ -249,7 +283,7 @@ def export(x_sdi_key: str = Header(default=""), audience: str = "acuity", format
 @router.post("/import")
 async def import_copy(request: Request, x_sdi_key: str = Header(default=""), name: str = ""):
     """Read an edited copy and list what it changes. Nothing is taken in yet."""
-    _check_key(x_sdi_key)
+    _check_key(x_sdi_key, request)
     body = await request.body()
     if not body or len(body) > MAX_BYTES:
         raise HTTPException(status_code=400, detail="Empty file, or over 20 MB")
@@ -301,7 +335,7 @@ async def import_copy(request: Request, x_sdi_key: str = Header(default=""), nam
 
 @router.post("/import/apply")
 async def import_apply(request: Request, x_sdi_key: str = Header(default="")):
-    _check_key(x_sdi_key)
+    _check_key(x_sdi_key, request)
     b = await request.json()
     by = _clean(b.get("by"), 60)
     if not by:
@@ -337,8 +371,8 @@ async def import_apply(request: Request, x_sdi_key: str = Header(default="")):
 
 
 @router.get("/changes")
-def changes(x_sdi_key: str = Header(default=""), since: str = "", xlsx: int = 0):
-    _check_key(x_sdi_key)
+def changes(request: Request, x_sdi_key: str = Header(default=""), since: str = "", xlsx: int = 0):
+    _check_key(x_sdi_key, request)
     out = []
     f = RUNS / "changes.jsonl"
     if f.exists():
@@ -359,3 +393,21 @@ def changes(x_sdi_key: str = Header(default=""), since: str = "", xlsx: int = 0)
     name = f"SDI_SageX3_tracker_changes_{dt.datetime.now():%Y-%m-%d_%H%M}.xlsx"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+# 14 Dec: the spoken briefing the Tracker email carries, as a link anyone can tap on a phone (signed in with Microsoft
+# on the outside address, or with the key). v = the email's view: internal (default) or finance.
+@router.get("/briefing")
+def briefing(request: Request, v: str = "internal", x_sdi_key: str = Header(default="")):
+    if _outside(request) and not _person(request):
+        import auth
+        return auth.login_redirect(request)
+    _check_key(x_sdi_key, request)
+    v = re.sub(r"[^a-z_]", "", (v or "internal").lower()) or "internal"
+    got = [f for f in (DIGEST_HOME / f"briefing_{v}.mp3", DIGEST_HOME / f"briefing_{v}.wav") if f.exists()]
+    if not got:
+        raise HTTPException(status_code=404, detail="No briefing has been made yet - it comes with the 9am and 5pm email")
+    f = max(got, key=lambda x: x.stat().st_mtime)
+    return FileResponse(f, media_type="audio/mpeg" if f.suffix == ".mp3" else "audio/wav",
+                        headers={"Cache-Control": "no-store", "Content-Disposition": f'inline; filename="{f.name}"'})
+

@@ -528,7 +528,7 @@ DNI_COLS = [("Status", "t"), ("Customer", "t"), ("Customer name", "t"), ("Access
             ("Order date", "d"), ("To invoice", "n"), ("Invoiced in Sage X3", "n"), ("Still to invoice", "n"),
             ("Unit price", "n"), ("Currency", "t"), ("Value", "n"), ("Value still to invoice", "n"),
             ("Sage X3 invoices", "t"), ("Matched by", "t"), ("Still to deliver", "n"), ("Access part", "t"),
-            ("Checks", "t"), ("As at", "d")]
+            ("Checks", "t"), ("As at", "d"), ("On Selina's list", "t")]
 
 
 def dni_file(env):
@@ -636,8 +636,9 @@ def dni(D):
                      r.get("Order date", ""), q(need), q(inv), q(left), price, ccy, round(need * price, 2),
                      round(left * price, 2), ", ".join(m["refs"]), " + ".join(m["how"]),
                      q(num(r.get("Still to deliver"))), r.get("Access part", "") if r.get("Access part", "") != p else "",
-                     chk, r.get("As at", "")])
+                     chk, r.get("As at", ""), r.get("On the list") or "Yes"])
         tot[status] += 1
+        tot["not_listed"] += (r.get("On the list") or "Yes") == "No"
         tot["no_part"] += bool(chk)
         left_by[ccy] += round(left * price, 2)
     return dict(base, rows=rows, as_at=as_at,

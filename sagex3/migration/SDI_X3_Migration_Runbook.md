@@ -11418,3 +11418,33 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     £5,782.34 + £585.53 = £5,787,044.49. The Access connection is opened read-only (the stand-in refuses otherwise).
     Browser: Reconcile now, progress, result, drill-down, reload keeps the last run, other environment untouched -
     all pass; the earlier 20 checks still pass. Run without the portal key: 401.
+- **11:13 – Tracker on a phone from Outlook; Customer Services book of work; Selina's DNI list (James: "able to view the
+  tracker from phone if you click on the SDI Intelligence Tracker link from within outlook on your phone and it resolves
+  permissions, and also can play the .wav file"; "Selina's DNI screen with all the various features she needs";
+  "Customer services book of work items").**
+  - **Why the Tracker didn't open outside:** the portal's outside address (App Proxy, SDI_PUBLIC_HOSTS) lets only the SDI
+    Apps portal's own paths through (`_PUBLIC_ALLOW` in app.py), so the Tracker answered "Not Found" there; and the email
+    linked to the office address, which a phone off-site can't reach.
+  - **Now:** `tracker_routes.py` lets in a person signed in with Microsoft on the outside address (the portal's own
+    sign-in, `auth.py`), and sends anyone not signed in to Microsoft's sign-in first and straight back to the item;
+    the office is unchanged (the key). `add_live_orders_to_portal.py --apply` adds `/api/tracker` to app.py's outside
+    allow-list and lists **SDI Tracker** on the SDI Apps screen (services.json). The Tracker email's links go to the
+    outside address when the portal has one (read from its .env at send time): they work on a phone anywhere and in
+    the office, after the usual Microsoft sign-in; `check` prints which. The page opens an item from the link
+    (`?open=`), so it survives the sign-in round trip. New `GET /api/tracker/briefing`: the latest spoken briefing as
+    a link - the email adds "play it here" beside the attachment.
+  - Checked (stand-in sign-in): outside not signed in -> sign-in and back to the item; items, edits and the briefing
+    refused without sign-in; signed in: page, items, edits and the briefing (audio/mpeg); office: key as before. The
+    installer on copies of the live app.py / services.json: both changed, valid, second run changes nothing. The email
+    with an outside address: 58 Tracker links there, no office Tracker links left; without one: as before.
+  - **Customer Services screen - Book of work:** a new tab listing every Customer Services item on the Tracker (group
+    Customer Services, or raised by / with Selina, Sue or Debbie, or a CSQ question): status, who it's with, the latest
+    real note (housekeeping notes skipped), newest first; filters still open / all / with Marc / with SDI; click to open
+    it in the Tracker. Read from the Tracker with the portal key - always as current as the Tracker.
+  - **To invoice from Access (Selina's DNI):** every Access line delivered and not invoiced at the cut-over now goes in
+    (`dni_exceptions.py` writes the lines not on her list too, "On the list" = No) - the 54 not on her 10 Dec list
+    (GBP 47,871.55) are in Finance's accrual and need invoicing or a decision. New column "On Selina's list", filter
+    "Not on Selina's list", a tile for them, and **By order** (each Access order's lines, still to invoice and value).
+    The quantity is the order line's delivered less invoiced, so a despatch note reversed in Access is already off -
+    the double counting in her 3 Nov Bodycare query can't happen here. Takes effect when the DNI file is rebuilt.
+  - Checked: Book of work and DNI features in Chromium with stand-in data, 11 checks pass.
