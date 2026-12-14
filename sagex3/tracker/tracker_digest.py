@@ -70,9 +70,11 @@ def _runs_default():
 
 RUNS = Path(os.getenv("TRACKER_RUNS") or _runs_default())
 HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
-# 11 Dec (SCRUM-410): the one address every link to users starts from. The old address until the HTTPS move is finished
-# (it then forwards); switch it to https://sdi-app01.sdi.local:8443 here, or set SDI_PORTAL_URL, when it is.
-PORTAL_BASE = os.getenv("SDI_PORTAL_URL", "http://10.0.0.5:8071").rstrip("/")
+# 11 Dec (SCRUM-410): the one address every link to users starts from. 14 Dec (James: "the e-mail still points to the old
+# http:// can we change to point to https://"): the secure address - every domain PC trusts it by Group Policy since 11 Dec.
+# SDI_PORTAL_URL overrides it (http://10.0.0.5:8071 puts the old address back).
+PORTAL_BASE = os.getenv("SDI_PORTAL_URL", "https://sdi-app01.sdi.local:8443").rstrip("/")
+OLD_BASE = "http://10.0.0.5:8071"
 PORTAL = os.getenv("TRACKER_URL", PORTAL_BASE + "/#tracker")
 # 14 Dec (James: "a voice button that talks out the last 2 days"; "Jira link should still be on there. i can set up jira
 # accounts"): an item's number opens it in Jira, its title opens it in the Tracker (in the portal, which everyone can
@@ -405,20 +407,20 @@ def secure_notice(today=None):
         f'<div style="font:700 11px/15px {FONT};color:{colour};margin-top:3px">{badge}</div></td></tr></table></td>')
     li = lambda t: f'<li style="margin:0 0 5px;font:400 13px/19px {FONT};color:{INK}">{t}</li>'
     body = card(
-        f'<div style="font:700 14px/20px {FONT};color:{INK}">SDI Intelligence is moving to a secure (https) address</div>'
+        f'<div style="font:700 14px/20px {FONT};color:{INK}">SDI Intelligence now has a secure (https) address</div>'
         f'<div style="font:400 13px/19px {FONT};color:{SLATE};margin:4px 0 8px">Encrypted, with the padlock in your '
-        f'browser. Nothing else changes, and <b>every link in this email works on every PC today</b>.</div>'
-        + T("<tr>" + addr("Today", esc(PORTAL_BASE), MUTED, "#FFFFFF", LINE, "Not secure")
+        f'browser. <b>Every link in this email now opens the secure address.</b> Nothing else changes.</div>'
+        + T("<tr>" + addr("Old", esc(OLD_BASE), MUTED, "#FFFFFF", LINE, "Not secure")
             + addr("New, secure", "https://<wbr>sdi&#8209;app01.sdi.local:8443", GREEN, "#F0FBF4", "#BBE5C8",
                    "&#128274; Secure") + "</tr>")
         + '<ul style="margin:10px 0 4px 18px;padding:0">'
-        + li("<b>Nothing to do.</b> Use SDI Intelligence as you do now, or the links in this email.")
+        + li("<b>Nothing to do.</b> Use the links in this email, or SDI Intelligence as you do now.")
         + li("<b>Your PC is ready:</b> it was updated last week to trust the new address (a restart picks it up if it "
              "has been off).")
         + li("<b>This week:</b> your usual link and bookmarks start forwarding you to the secure address, on the same "
              "screen.")
-        + li("<b>If you see &ldquo;Your connection isn&rsquo;t private&rdquo;</b>, your PC hasn't updated yet: restart it "
-             "or use the links in this email. Please don't click past the warning.")
+        + li("<b>If you see &ldquo;Your connection isn&rsquo;t private&rdquo;</b>, your PC hasn't updated yet: restart it, "
+             f"or use the old address ({esc(OLD_BASE)}) for now and tell James Gray. Please don't click past the warning.")
         + "</ul>", accent="#F5C518", bg="#FFFBEB")
     return section("A secure address for SDI Intelligence", body, "", "Heads-up")
 
@@ -590,8 +592,9 @@ def speak_wav(lines, out):
     work = Path(tempfile.mkdtemp(prefix="briefing_"))
     try:
         (work / "speak.ps1").write_text(SPEAK_PS1, encoding="utf-8")
-        for hz, n_up in ((11025, None), (8000, None), (8000, 4)):
-            ls = lines if n_up is None else _trim(lines, n_up)
+        for hz, n_new, n_up in ((11025, None, None), (8000, None, None), (8000, None, 4), (8000, 4, 3), (8000, 3, 2),
+                                (8000, 2, 1)):
+            ls = lines if n_up is None else _trim(lines, n_up, n_new)
             (work / "text.txt").write_text("\n\n".join(ls), encoding="utf-8")
             r = subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(work / "speak.ps1"),
                                 "-Text", str(work / "text.txt"), "-Out", str(out), "-Hz", str(hz)],
@@ -600,7 +603,7 @@ def speak_wav(lines, out):
                 return None, "Windows speech failed: " + " | ".join((r.stderr or r.stdout or "").strip().splitlines()[-2:])
             if Path(out).stat().st_size <= AUDIO_MAX:
                 return Path(out), (r.stdout or "").strip() + f"; {hz} Hz"
-        return None, f"too long to attach ({Path(out).stat().st_size:,} bytes even shortened)"
+        return None, f"too long to attach ({Path(out).stat().st_size:,} bytes even shortened; the file is there to play)"
     except Exception as e:                       # noqa: BLE001 - the email goes without it, and says why in the log
         return None, f"{type(e).__name__}: {e}"
     finally:
@@ -609,14 +612,34 @@ def speak_wav(lines, out):
         work.rmdir()
 
 
-def _trim(lines, n_up):
-    """Fewer updated items (for a briefing too long to attach)."""
-    try:
-        k = next(n for n, x in enumerate(lines) if re.match(r"Updated, \d+\.$", x))
-    except StopIteration:
-        return lines
-    end = next((n for n in range(k + 1, len(lines)) if lines[n].startswith(("And ", "That is the briefing"))), len(lines))
-    return lines[:k + 1 + n_up] + [x for x in lines[end:] if not x.startswith("And ")]
+def _trim(lines, n_up, n_new=None):
+    """Fewer updated (and new) items, for a briefing too long to attach; each section says how many more there are."""
+    out, sec, kept, extra = [], None, 0, 0
+
+    def close():
+        if sec and extra:
+            out.append(f"And {extra} more {'new' if sec == 'New items' else 'updated'} items on the Tracker.")
+    for x in lines:
+        m = re.match(r"(New items|Updated), (\d+)\.$", x)
+        more = re.match(r"And (\d+) more ", x)
+        if m:
+            close()
+            sec, kept, extra = m.group(1), 0, 0
+            out.append(x)
+        elif more and sec:
+            extra += int(more.group(1))
+        elif x.startswith("That is the briefing"):
+            close()
+            sec = None
+            out.append(x)
+        else:
+            cap = n_up if sec == "Updated" else n_new if sec == "New items" else None
+            if sec and cap is not None and kept >= cap:
+                extra += 1
+            else:
+                kept += sec is not None
+                out.append(x)
+    return out
 
 
 def shutil_which(x):
@@ -1077,7 +1100,9 @@ def main(argv=None):
         print(f"-- {len(lines)} lines, about {minutes(lines)} min")
         if a.wav:
             wav, note = speak_wav(lines, Path(a.wav))
-            print(f"{wav} ({wav.stat().st_size:,} bytes; {note})" if wav else f"No sound file: {note}")
+            print(f"{wav} ({wav.stat().st_size:,} bytes; {note})" if wav else f"Not attachable: {note}")
+            if not wav and Path(a.wav).exists():
+                print(f"To listen anyway: {a.wav} ({Path(a.wav).stat().st_size:,} bytes)")
         return 0
     if a.cmd == "check":
         r = recipients()

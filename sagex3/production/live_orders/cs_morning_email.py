@@ -158,7 +158,8 @@ def build(rows, cs, asat, env, today=None, acc=None):
         aopen = [r for r in arows if r["Status"] != "Invoiced"]
         done = len(arows) - len(aopen)
         lead = (f'<p style="margin:0 0 8px;font:400 13px {T.FONT};color:#334155">{len(aopen):,} of {len(arows):,} lines still '
-                f'to invoice by hand in Sage X3 ({money(aopen, "Value still to invoice")}); {done:,} invoiced since '
+                f'to invoice by hand in Sage X3 - Full entry invoice, Stock Transaction = No '
+                f'({money(aopen, "Value still to invoice")}); {done:,} invoiced since '
                 f'{esc(d(acc.get("as_at", "")))}. What\'s still to invoice is also what\'s left of Finance\'s '
                 f'delivered-not-invoiced accrual.</p>')
         acc_section = T.section(

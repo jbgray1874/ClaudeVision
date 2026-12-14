@@ -11322,3 +11322,21 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     server with the briefing command.
   - **HTTPS (SCRUM-410):** no more Group Policy work - the GPO is linked to the whole domain; PCs apply it themselves. Next:
     Jack's PC padlock, then the email links to https, then `-Forward`.
+- **10:01 – Email links to https; briefing fits the email; Customer Services: Marc's DNI invoicing steps and Made / bought.**
+  - **STANDING (replaces 11 Dec 09:16): links to users use https://sdi-app01.sdi.local:8443** (James: "the e-mail still
+    points to the old http:// can we change to point to https://"). `tracker_digest.PORTAL_BASE` (and so the Customer
+    Services email) defaults to it; SDI_PORTAL_URL=http://10.0.0.5:8071 puts the old one back. The heads-up now says the
+    links use the secure address and, if a PC warns, to restart it or use the old address and tell James.
+  - **Briefing size (server, 09:47):** Windows speech made it but at 2,629,150 bytes (8000 Hz, 4 updated items) - over the
+    2.5 MB limit, so it wasn't attachable (the file was there to play). It now shortens further step by step (new 4 /
+    updated 3, then 3 / 2, then 2 / 1), each section saying how many more are on the Tracker; the briefing command says
+    where to listen even when it's too long.
+  - **DNI (SCRUM-398) - Marc's route, 10 Dec:** the DNI lines are NOT brought into Sage X3 as orders / deliveries; Finance
+    brings in the GL balance (Jim: the 31/12 accrual and its January reversal posted by hand in Sage X3); Customer Services
+    invoice each line by hand when due - Sales invoice ALL: Full entry invoice, Controls tab, Stock Transaction = No - from
+    Selina's list. The "To invoice from Access" tab (built 11 Dec) is that list: it now shows those steps, and ticks a line
+    off when its hand-raised invoice appears (same customer and part). The morning email's section says the same.
+  - **SCRUM-365 (Selina 17 Nov):** the Customer Services lists now show **Made / bought** (Made in-house / Bought out by
+    the part's category; Service for carriage, delivery, installation, design, artwork codes - Access's "Ignored"). With
+    the screen's date filters, customer PO, part-shipped and Excel, all her 17 Nov asks are covered.
+  - Tests: test_cs_dni.py ALL PASS; Customer Services page in Chromium (15 checks) ALL PASS; email links: 64 https, 0 old.

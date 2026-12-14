@@ -411,10 +411,22 @@ def sos(D):
 # date order, so two lines never count the same stock. Read-only.
 CS_COLS = [("SO", "t"), ("Line", "t"), ("Access SO", "t"), ("Customer", "t"), ("Customer name", "t"), ("Customer PO", "t"),
            ("Order date", "d"), ("Required", "d"), ("Ship date", "d"), ("Part", "t"), ("Description", "t"),
+           ("Made / bought", "t"),
            ("Ordered", "n"), ("Delivered", "n"), ("Outstanding", "n"), ("Invoiced", "n"), ("Delivered not invoiced", "n"),
            ("Unit", "t"), ("Price", "n"), ("Currency", "t"), ("Outstanding value", "n"), ("DNI value", "n"),
            ("Shipped", "t"), ("Ready", "t"), ("Can go now", "n"), ("Works orders", "t"), ("Due", "t"), ("Project", "t"),
            ("Loaded by", "t"), ("Checks", "t")]
+
+
+# 14 Dec (SCRUM-365, Selina 17 Nov: "show whether the part is Manufactured, Purchased or Ignored (design / installation
+# lines), as Access does"): made / bought by the product's category (_mb), and a service line - carriage, delivery,
+# installation, design or artwork, the codes Marc listed (SCRUM-412) - shown as Service, as Access's "Ignored".
+SERVICE = re.compile(r"CARRIAGE|DELIVERY|INSTALL|DESIGN|ARTWORK", re.I)
+
+
+def made_label(D, p):
+    """By the part code only (a description can mention "delivery" on a real product)."""
+    return "Service" if SERVICE.search(p or "") else _mb(D.prod.get(p, {}))
 
 
 def _due_bucket(req, today):
@@ -483,7 +495,7 @@ def cs(D, today=None):
         # project code left out of the checks until it's decided whether it's mandatory (CSQ-27)
         checks = [t for t, bad in (("zero price", price == 0 and out > 0), ("no customer PO", not ref)) if bad]
         rows.append([so, ln, D.access["SO"].get(so, ""), cust, D.cust.get(cust, ""), ref, day(r.get("orderDate")), req,
-                     day(r.get("shipmentDate")), p, line_description(D, r), q(ordered), q(delivered), q(out),
+                     day(r.get("shipmentDate")), p, line_description(D, r), made_label(D, p), q(ordered), q(delivered), q(out),
                      "" if inv is None else q(inv), q(dni), g(r, "salesUnit.code"), price,
                      g(r, "salesOrder.currency.code", "currency.code"), round(out * price, 2), round(dni * price, 2),
                      ("Part shipped" if delivered > 0 and out > 0 else "Not started" if out > 0 else "All delivered"),

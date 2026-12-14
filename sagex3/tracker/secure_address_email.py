@@ -39,7 +39,7 @@ def _digest():
 
 def build(T, name=""):
     F, INK, MUTED, LINE, BLUE, GREEN, AMBER, RED = T.FONT, T.INK, T.MUTED, T.LINE, T.BLUE, T.GREEN, T.AMBER, T.RED
-    old = T.PORTAL_BASE
+    old = getattr(T, "OLD_BASE", T.PORTAL_BASE)          # 14 Dec: the emails' own links are on the new address now
     p = lambda text, size=15, color=INK, margin="0 0 14px": (
         f'<p style="margin:{margin};font:400 {size}px/1.55 {F};color:{color}">{text}</p>')
     tag = lambda text, bg, fg: (f'<span style="display:inline-block;background:{bg};color:{fg};font:700 11px/1 {F};'

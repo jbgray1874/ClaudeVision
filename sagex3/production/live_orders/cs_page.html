@@ -69,6 +69,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{b
 .soon h3{margin:0 0 4px;font-size:14px}.soon p{margin:4px 0;color:var(--muted);font-size:13px}
 #feed{margin-top:8px}#feed code{display:block;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px;word-break:break-all;font-size:12px}
 .hide{display:none!important}.muted{color:var(--muted)}
+details.howto{border:1px solid var(--line);border-left:4px solid var(--y);border-radius:10px;padding:10px 14px;margin:0 0 10px;background:var(--card)}
+details.howto summary{cursor:pointer}details.howto ol{margin:8px 0 2px 18px;padding:0}details.howto li{margin:3px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -126,6 +128,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{b
       <li><b>Ready:</b> free stock (status A, less what's allocated) is shared out to the open lines in required-date order, so two lines never count the same stock. <b>Ready - in stock</b>: all of it can go; <b>Part ready</b>: some of it can (the <b>Can go now</b> column says how many); <b>Being made</b>: a works order is open for it; <b>On order (PO)</b>: a purchase order is due in; <b>No works order</b>: a made part with nothing in progress.</li>
       <li><b>Due:</b> Late (required date passed), This week, Next week, Later.</li>
       <li><b>Delivered, not invoiced:</b> lines where more has been delivered than invoiced - the invoicing to do. It needs Sage X3's invoice lines (Daily Sales' Build pulls them).</li>
+      <li><b>Made / bought:</b> made in-house or bought out, from the part's category in Sage X3; <b>Service</b> for carriage, delivery, installation, design and artwork codes (Access's "Ignored").</li>
       <li><b>To invoice from Access:</b> order lines delivered in Access but not invoiced there - Selina's list, as Access held them at the cut-over. Invoice each one by hand in Sage X3. It's ticked off here when its Sage X3 invoice appears: an invoice on the Sage X3 order made from the Access order (same part), or one raised by hand with no order (same customer and part), dated on or after the cut-over. Each invoice is counted once; a credit note counts back. <b>Status</b>: To invoice, Part invoiced or Invoiced. What's still to invoice is also what's left of Finance's delivered-not-invoiced accrual.</li>
       <li><b>Order checks:</b> lines to put right - a zero price, or no customer PO on the order. (Project code isn't checked until it's decided whether it's mandatory - CSQ-27.)</li>
       <li><b>⬇ Excel</b> saves the lines shown. <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates itself from Sage X3.</li>
@@ -148,13 +151,13 @@ const dd=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}`:'';
 let D=null,ROWS=[],COL={},VIEW='out',SORT=null,GEN=0;
 const VIEWS={
   out:{t:'📦 Outstanding orders',n:'Every sales order line with something still to deliver, oldest required date first. Filter by date, customer PO, how much has shipped, whether it can go now, and when it is due.',
-       cols:['Due','Required','SO','Line','Access SO','Customer name','Customer PO','Part','Description','Ordered','Delivered','Outstanding','Shipped','Ready','Can go now','Works orders','Outstanding value','Currency','Order date','Loaded by'],
+       cols:['Due','Required','SO','Line','Access SO','Customer name','Customer PO','Part','Description','Made / bought','Ordered','Delivered','Outstanding','Shipped','Ready','Can go now','Works orders','Outstanding value','Currency','Order date','Loaded by'],
        keep:r=>r.Outstanding>0},
   ready:{t:'🚚 Ready to ship',n:'Order lines that can go out now: the stock is in (free, status A) - all of it, or part. Free stock is shared out in required-date order.',
-       cols:['Required','Due','SO','Line','Customer name','Customer PO','Part','Description','Outstanding','Can go now','Ready','Shipped','Outstanding value','Currency'],
+       cols:['Required','Due','SO','Line','Customer name','Customer PO','Part','Description','Made / bought','Outstanding','Can go now','Ready','Shipped','Outstanding value','Currency'],
        keep:r=>r.Outstanding>0&&(r.Ready==='Ready - in stock'||r.Ready==='Part ready')},
   dni:{t:'🧾 Delivered, not invoiced',n:'Lines where more has been delivered than invoiced - the invoicing to do.',
-       cols:['SO','Line','Access SO','Customer name','Customer PO','Part','Description','Delivered','Invoiced','Delivered not invoiced','DNI value','Currency','Required'],
+       cols:['SO','Line','Access SO','Customer name','Customer PO','Part','Description','Made / bought','Delivered','Invoiced','Delivered not invoiced','DNI value','Currency','Required'],
        keep:r=>r['Delivered not invoiced']>0},
   acc:{t:'📋 To invoice from Access',n:'Order lines delivered in Access but not invoiced there, brought over at the cut-over from Selina\'s list. Invoice each one by hand in Sage X3; it is ticked off here when its Sage X3 invoice appears. What is still to invoice is also what is left of Finance\'s delivered-not-invoiced accrual.',
        cols:['Status','Access SO','Access line','Sage X3 SO','Customer','Customer name','Customer PO','Project','Part','Description','To invoice','Invoiced in Sage X3','Still to invoice','Unit price','Currency','Value still to invoice','Sage X3 invoices','Matched by','Order date','Checks','Access part'],
@@ -174,7 +177,7 @@ function cell(c,r){const v=r[c];if(NUM.has(c))return `<td class="n">${fmt(v,/pri
 function filtered(view){const V=VIEWS[view],q=$('#q').value.trim().toLowerCase(),od1=$('#od1').value,od2=$('#od2').value,rd1=$('#rd1').value,rd2=$('#rd2').value,
   fs=$('#fship').value,fr=$('#fready').value,fd=$('#fdue').value,ft=$('#fstat').value;
   if(V.src==='acc')return AROWS.filter(r=>(!ft||(ft==='open'?r.Status!=='Invoiced':r.Status===ft))&&(!q||[r['Access SO'],r['Sage X3 SO'],r.Customer,r['Customer name'],r['Customer PO'],r.Project,r.Part,r.Description,r['Sage X3 invoices']].some(x=>String(x||'').toLowerCase().includes(q))));
-  return ROWS.filter(r=>V.keep(r)&&(!q||[r.SO,r['Customer'],r['Customer name'],r['Customer PO'],r.Part,r['Access SO'],r.Description].some(x=>String(x||'').toLowerCase().includes(q)))
+  return ROWS.filter(r=>V.keep(r)&&(!q||[r.SO,r['Customer'],r['Customer name'],r['Customer PO'],r.Part,r['Access SO'],r.Description,r['Made / bought']].some(x=>String(x||'').toLowerCase().includes(q)))
     &&(!od1||r['Order date']>=od1)&&(!od2||(r['Order date']&&r['Order date']<=od2))&&(!rd1||r.Required>=rd1)&&(!rd2||(r.Required&&r.Required<=rd2))
     &&(!fs||r.Shipped===fs)&&(!fr||r.Ready===fr)&&(!fd||r.Due===fd))}
 function sum(rows,c){return rows.reduce((a,r)=>a+(+r[c]||0),0)}
@@ -197,6 +200,13 @@ function draw(){if(!D&&VIEW!=='acc')return;const V=VIEWS[VIEW];$('#vtitle').text
   if(VIEW==='acc'){if(!AD){$('#msgs').innerHTML='<div class="warn">Reading the list from Access…</div>';$('#tiles').innerHTML='';$('#tbl').innerHTML='';$('#cnt').textContent='';return}
     $('#msgs').innerHTML=(AD.error?`<div class="err">Couldn't read the list from Access: ${esc(AD.error)}</div>`:!AD.file?`<div class="warn"><b>The list from Access isn't on the server for ${esc(ENVS[ENV])} yet.</b> It goes in <code>${esc(AD.expected||'')}</code> (the build's <code>5_dni_exceptions\\dni_lines.csv</code>), and shows here with the next Sage X3 read.</div>`:'')
       +(AD.file&&!AD.invoices?`<div class="warn"><b>Sage X3's invoice lines aren't in the data for ${esc(ENVS[ENV])} yet</b>, so nothing can be ticked off. Daily Sales' Build pulls them.</div>`:'')
+      +(AD.file?`<details class="howto" open><summary><b>How to invoice one of these in Sage X3</b> (Marc, Acuity, 10 Dec)</summary><ol>
+        <li>These lines are <b>not</b> brought into Sage X3 as orders or deliveries at go-live - the goods went before it. This list is the record of them; Finance brings in their value as the delivered-not-invoiced balance.</li>
+        <li>When a line is due to be invoiced, open <b>Sales &gt; Invoices &gt; Sales invoice ALL: Full entry invoice</b>.</li>
+        <li>Enter the customer (the <b>Customer</b> column) and, if the invoice needs it, their <b>Customer PO</b>.</li>
+        <li>On the <b>Controls</b> tab, under Stock, set <b>Stock Transaction</b> to <b>No</b>, so the invoice doesn't move stock again.</li>
+        <li>On the lines, type the <b>Part</b>, the quantity <b>Still to invoice</b> and the <b>Unit price</b> from this list.</li>
+        <li>Validate it. The line is ticked off here at the next Sage X3 read (same customer and part).</li></ol></details>`:'')
       +(AD.file?`<p class="note">As Access held them on ${esc(dd(AD.as_at))}. Sage X3 invoices from that day on count: on the Sage X3 order made from the Access order (same part), or raised by hand with no order (same customer and part).${AD.register?'':' The Access-to-Sage X3 order register isn\'t on the server for this environment, so only invoices raised by hand are matched.'}</p>`:'')}
   let rows=filtered(VIEW);tiles(rows);
   if(SORT&&SORT.v===VIEW){const c=SORT.c,s=SORT.d;rows=rows.slice().sort((a,b)=>{const x=a[c],y=b[c];return (NUM.has(c)?(+x||0)-(+y||0):String(x||'').localeCompare(String(y||'')))*s})}
