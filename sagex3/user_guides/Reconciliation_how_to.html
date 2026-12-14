@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Reconciliation Sage X3 - how to use it</title>
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#5f6460;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;
+  --card:#1c1d1c;--soft:#222322;--g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1040px;margin:0 auto;padding:0 16px}header .w{padding-top:24px;padding-bottom:20px}
+.brand{color:var(--y);font-weight:800;font-size:12px}h1{margin:4px 0 6px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#d2d4d0;margin:0}main.w{padding-top:22px;padding-bottom:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+h2{font-size:18px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+.n{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--y);font-weight:800;font-size:14px}
+.where{background:var(--soft);border-left:4px solid var(--y);padding:8px 12px;border-radius:6px;margin:8px 0}
+figure{margin:12px 0 4px}figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px}ul,ol{margin:6px 0 0 20px;padding:0}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}th,td{border-top:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:var(--ink);color:#fff;font-weight:600}.tw{overflow-x:auto}
+.st{font-weight:700;border-radius:99px;padding:1px 8px;font-size:12px;white-space:nowrap}.r{background:var(--rb);color:var(--r)}.a{background:var(--ab);color:var(--a)}.g{background:var(--gb);color:var(--g)}
+.state{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.state div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.state .t{display:block;font-weight:700}
+.ok{border-top:4px solid var(--g)!important}.next{border-top:4px solid var(--a)!important}.later{border-top:4px solid var(--muted)!important}
+@media (max-width:700px){.state{grid-template-columns:1fr}}
+.muted{color:var(--muted)}code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:13px}
+footer{color:var(--muted);font-size:13px;padding:0 16px 30px}
+@page{size:A4;margin:12mm}
+@media print{body{background:#fff;font-size:12.5px}.card{break-inside:avoid;border:0;padding:0 0 10px}figure{break-inside:avoid}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head><body>
+<header><div class="w"><div class="brand">we.are.sdi · Sage X3 · user guide</div><h1>Reconciliation Sage X3</h1><p class="sub">Access Supply Chain against Sage X3, item by item, every difference named - read from both systems when you press one button.</p></div></header>
+<main class="w">
+<section class="card"><h2><span class="n">1</span>What it&#x27;s for</h2><p>Before go-live, Finance needs to know that what was loaded into Sage X3 matches what Access
+holds, item by item. This screen does it for the <b>purchase ledger</b> first: every open supplier invoice, credit note
+and payment.</p><p>It compares <b>two data sets</b>, nothing else: Access and Sage X3. There are no files to copy, no
+mapping files, and nothing for Acuity.</p><div class="where">Find it: SDI Intelligence menu → <b>Reconciliation Sage
+X3</b> (just above the Tracker). Sales invoices and stock are next on the same screen.</div></section>
+<section class="card"><h2><span class="n">2</span>Reconcile now</h2><ol><li>Pick the environment at the top: <b>SDI Mig (test)</b> or <b>We are SDI (UAT)</b>.</li>
+<li>Press <b>⟳ Reconcile now</b>. A bar shows each step: <i>Reading Access…</i>, <i>Reading Sage X3…</i>,
+<i>Comparing…</i>. It takes a minute or two, and you can keep working meanwhile.</li>
+<li>When it's done, the bar turns green with the time and a one-line summary, and the result fills in.</li></ol>
+<p><b>Access</b> is read live, through the portal's own read-only connection: the open supplier items, from the same
+view the load is made from. <b>Sage X3</b> is read through its API, the same read-only read every Sage X3 screen uses.
+Opening the screen again shows the last result and when it was made.</p></section>
+<section class="card"><h2><span class="n">3</span>Reading the summary</h2><ul><li><b>The verdict</b> at the top: green when everything matches, red with the number of
+items to look at and how far Sage X3 is from Access.</li>
+<li><b>The tiles</b>: Access's total, Sage X3's total, the difference, how many items matched and how many need a look.
+Click a tile to list those items.</li>
+<li><b>The walk</b>: Access's total, then each kind of difference with its count and value, down to Sage X3's total.
+It always adds up. Click a step to see the items behind it.</li></ul></section>
+<section class="card"><h2><span class="n">4</span>What each status means</h2><div class="tw"><table><tr><th>Status</th><th>What it means</th><th>What to do</th></tr>
+<tr><td><span class="st g">Matched</span></td><td>In Sage X3 at the same amount. An item Access dates after the load is
+matched too: the load moves it to the load's date with the amount unchanged, and the note says so.</td><td>Nothing.</td></tr>
+<tr><td><span class="st r">Not in Sage X3</span></td><td>Open in Access, not found in Sage X3.</td><td>Check the load's
+import log for it; it may be held back or under another supplier.</td></tr>
+<tr><td><span class="st r">Amount differs</span></td><td>In Sage X3 at a different amount; the note gives both. If less
+is open in Access now, the note says it may have been part-paid since the load.</td><td>Compare the two; part-payments
+since the load are expected.</td></tr>
+<tr><td><span class="st a">Date differs</span></td><td>The same amount on a different date. No money effect.</td>
+<td>Usually nothing.</td></tr>
+<tr><td><span class="st g">New in Access since the load</span></td><td>Raised in Access after the load's date. Sage X3's
+migrated items can't hold it.</td><td>Nothing now: it goes over at the final load.</td></tr>
+<tr><td><span class="st g">No longer open in Access</span></td><td>Sage X3 holds it, but it's been paid or allocated in
+Access since the load (or keyed by hand in Sage X3).</td><td>Expected while Access carries on; cleared at the final
+load.</td></tr>
+<tr><td><span class="st a">In Sage X3 only</span></td><td>In Sage X3 for a supplier with nothing open in Access: keyed by
+hand, or left from an earlier load.</td><td>Check who keyed it, or whether an old load left it.</td></tr></table></div>
+<p>Access carries on until go-live, so a live read always shows some <i>new since the load</i> and <i>no longer
+open</i> items. They're named so they aren't mistaken for errors. The ones to chase are <b>Not in Sage X3</b>,
+<b>Amount differs</b> without a part-payment, and <b>In Sage X3 only</b>.</p></section>
+<section class="card"><h2><span class="n">5</span>The lists</h2><ul><li><b>⚠ Differences</b>: every item that isn't simply matched, the most serious first.</li>
+<li><b>🏢 By supplier</b>: each supplier's total in Access and in Sage X3, the largest difference first. Click a supplier
+to see its items.</li><li><b>📄 All items</b>: everything, matched or not.</li></ul>
+<p>Search by supplier, name, document, supplier's invoice or Sage X3 document; filter by status, type and currency;
+click a column heading to sort. <b>⬇ Excel</b> saves what's on screen.</p></section>
+<section class="card"><h2><span class="n">6</span>How items are paired</h2><p>Each Access item is paired with Sage X3's, the most certain way first:</p><ol>
+<li>the same supplier and document number (Sage X3 keeps Access's document number);</li><li>the same supplier's
+invoice number and date;</li><li>the same supplier, amount and date;</li><li>the same supplier and amount.</li></ol>
+<p>The note says when a pair wasn't made on the document number. <b>Difference GBP</b> is always Sage X3 less Access,
+as it lands in the creditors ledger.</p></section>
+<section class="card"><h2><span class="n">7</span>Good to know</h2><ul><li>Read-only throughout: nothing here changes Access or Sage X3.</li>
+<li>Each Access read is kept on the server (the last 20), so any result can be traced to what was read.</li>
+<li>If Sage X3 can't be read at that moment, the comparison uses its last read and the bar says so.</li>
+<li>If Access can't be read (for example the portal's database login can't see the migration view), the bar says
+exactly why.</li></ul></section>
+</main></body></html>

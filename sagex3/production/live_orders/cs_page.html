@@ -70,8 +70,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{b
 #feed{margin-top:8px}#feed code{display:block;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px;word-break:break-all;font-size:12px}
 .hide{display:none!important}.muted{color:var(--muted)}
 td a{color:var(--m);font-weight:700;text-decoration:none}td a:hover{text-decoration:underline}
+.upbtn{display:inline-block;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;font-weight:600}.upbtn:hover{border-color:var(--y)}
 details.howto{border:1px solid var(--line);border-left:4px solid var(--y);border-radius:10px;padding:10px 14px;margin:0 0 10px;background:var(--card)}
 details.howto summary{cursor:pointer}details.howto ol{margin:8px 0 2px 18px;padding:0}details.howto li{margin:3px 0;font-size:13px}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+body.sideopen #sdiChrome{display:none}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side iframe{flex:1;border:0;width:100%;background:var(--bg)}
 </style>
 </head>
 <body>
@@ -80,6 +86,8 @@ details.howto summary{cursor:pointer}details.howto ol{margin:8px 0 2px 18px;padd
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
   <div class="bar">
     <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+      <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
+      <button id="archbtn" class="ghost" title="How it's built: where the data comes from and how it connects">🏗 Architecture</button>
     <button id="feedbtn" class="ghost" title="A link Excel can read, so a spreadsheet refreshes itself from Sage X3">🔗 Excel that refreshes</button>
     <button id="reload" class="ghost" title="Read the latest Sage X3 data again">⟳ Refresh</button>
   </div>
@@ -110,6 +118,7 @@ details.howto summary{cursor:pointer}details.howto ol{margin:8px 0 2px 18px;padd
       <select id="fready"><option value="">Ready: all</option><option>Ready - in stock</option><option>Part ready</option><option>Being made</option><option>On order (PO)</option><option>No works order</option><option>Not in stock</option></select>
       <select id="fstat" class="hide"><option value="">Status: all</option><option>To invoice</option><option>Part invoiced</option><option>Invoiced</option><option value="open">Still to invoice (not fully invoiced)</option><option value="notlisted">Not on Selina's list</option></select>
       <label id="byordl" class="hide"><input type="checkbox" id="byord"> By order</label>
+      <label id="dniupl" class="hide" title="Put a new copy of Selina's list (dni_lines.csv) on the server, for the environment shown"><input type="file" id="dnifile" accept=".csv,text/csv" hidden><span class="upbtn">⬆ Upload the list</span></label>
       <select id="fwork" class="hide"><option value="">Items: still open</option><option value="all">All, done included</option><option value="marc">With Marc / Acuity</option><option value="sdi">With SDI</option></select>
       <select id="fdue" class="fx"><option value="">Due: all</option><option>Late</option><option>This week</option><option>Next week</option><option>Later</option><option>No date</option></select>
       <button id="clr" title="Clear the filters">✕ Clear</button>
@@ -141,6 +150,8 @@ details.howto summary{cursor:pointer}details.howto ol{margin:8px 0 2px 18px;padd
       <li>The tiles are clickable: each one filters the list.</li>
     </ul></section>
 </main>
+<div id="scrim" class="hide" title="Close"></div>
+<div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -229,7 +240,7 @@ function tiles(rows){const t=[],add=(b,s,cls,f)=>t.push(`<div class="tile ${cls|
 function draw(){if(!D&&VIEW!=='acc'&&VIEW!=='work')return;const V=VIEWS[VIEW];$('#vtitle').textContent=V.t;$('#vnote').textContent=V.n;
   $('#msgs').innerHTML=(VIEW==='dni'&&!D.invoices)?`<div class="warn"><b>Sage X3's invoice lines aren't in the data for ${esc(ENVS[ENV])} yet</b>, so nothing can be counted as invoiced. Daily Sales' Build pulls them; then this list fills in.</div>`:'';
   if(VIEW==='acc'){if(!AD){$('#msgs').innerHTML='<div class="warn">Reading the list from Access…</div>';$('#tiles').innerHTML='';$('#tbl').innerHTML='';$('#cnt').textContent='';return}
-    $('#msgs').innerHTML=(AD.error?`<div class="err">Couldn't read the list from Access: ${esc(AD.error)}</div>`:!AD.file?`<div class="warn"><b>The list from Access isn't on the server for ${esc(ENVS[ENV])} yet.</b> It goes in <code>${esc(AD.expected||'')}</code> (the build's <code>5_dni_exceptions\\dni_lines.csv</code>), and shows here with the next Sage X3 read.</div>`:'')
+    $('#msgs').innerHTML=(AD.error?`<div class="err">Couldn't read the list from Access: ${esc(AD.error)}</div>`:!AD.file?`<div class="warn"><b>The list from Access isn't on the server for ${esc(ENVS[ENV])} yet.</b> Press <b>⬆ Upload the list</b> above and pick <code>dni_lines.csv</code> (the build's <code>5_dni_exceptions</code> file) - it goes straight onto the server for ${esc(ENVS[ENV])}.</div>`:'')
       +(AD.file&&!AD.invoices?`<div class="warn"><b>Sage X3's invoice lines aren't in the data for ${esc(ENVS[ENV])} yet</b>, so nothing can be ticked off. Daily Sales' Build pulls them.</div>`:'')
       +(AD.file?`<details class="howto" open><summary><b>How to invoice one of these in Sage X3</b> (Marc, Acuity, 10 Dec)</summary><ol>
         <li>These lines are <b>not</b> brought into Sage X3 as orders or deliveries at go-live - the goods went before it. This list is the record of them; Finance brings in their value as the delivered-not-invoiced balance.</li>
@@ -267,7 +278,7 @@ function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loadin
 function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
   $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#help').classList.toggle('hide',v!=='help');
   $$('.fx').forEach(el=>el.classList.toggle('hide',v==='dni'||v==='chk'||v==='acc'));$('#fready').classList.toggle('hide',v!=='out');
-  $('#fstat').classList.toggle('hide',v!=='acc');$('#byordl').classList.toggle('hide',v!=='acc');$('#fwork').classList.toggle('hide',v!=='work');
+  $('#fstat').classList.toggle('hide',v!=='acc');$('#byordl').classList.toggle('hide',v!=='acc');$('#dniupl').classList.toggle('hide',v!=='acc');$('#fwork').classList.toggle('hide',v!=='work');
   $$('.fx').forEach(el=>{if(v==='work')el.classList.add('hide')});
   try{sessionStorage.setItem('csTab',v)}catch(e){}if(data)draw()}
 $('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
@@ -280,6 +291,11 @@ $('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fd
 $('#csv').onclick=()=>{const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`Customer_Services_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+$('#dnifile').onchange=()=>{const f=$('#dnifile').files[0];if(!f)return;const env=ENV;$('#msgs').innerHTML='<div class="warn">Uploading the list…</div>';
+  f.arrayBuffer().then(buf=>fetch(U('/api/live-orders/cs/dni-upload'),{method:'POST',headers:Object.assign({'Content-Type':'text/csv'},HD()),body:buf}))
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}))
+    .then(j=>{$('#dnifile').value='';if(env!==ENV)return;loadAcc(GEN,ENV);setTimeout(()=>{$('#msgs').insertAdjacentHTML('afterbegin',`<div class="warn" style="border-left-color:var(--g);background:var(--gb)">✅ List uploaded for ${esc(ENVS[env])}: ${fmt(j.lines)} lines (${fmt(j.on_list)} on Selina's list, ${fmt(j.not_on_list)} not).</div>`)},600)})
+    .catch(e=>{$('#dnifile').value='';$('#msgs').innerHTML=`<div class="err">The list wasn't uploaded: ${esc(e.message)}</div>`})};
 $('#feedbtn').onclick=()=>{const c=$('#feedcard');if(!c.classList.contains('hide')){c.classList.add('hide');return}c.classList.remove('hide');$('#feed').innerHTML='<span class="muted">Getting the link…</span>';
   get('/api/live-orders/cs/feed-link').then(j=>{$('#feed').innerHTML=j.url?`<code>${esc(location.origin+j.url)}</code><p class="note" style="margin-top:6px">${esc(ENVS[ENV])}. Switch the environment above for the other one's link.</p>`:`<span class="muted">${esc(j.detail||'Not switched on on the server yet.')}</span>`})
     .catch(e=>{$('#feed').innerHTML=`<span class="muted">Not switched on on the server yet (${esc(e.message)}).</span>`})};
@@ -287,6 +303,15 @@ $('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-e
 $('#reload').onclick=load;
 try{const t=sessionStorage.getItem('csTab');if(t&&(VIEWS[t]||t==='soon'||t==='help'))go(t);else go('out')}catch(e){go('out')}
 load();
+// 14 Dec (James: "all new pages in SDI Intelligence Sagex3 need a user guide and an architecture button"): beside the
+// screen, as on the other Sage X3 screens. The guide has no data in it; the architecture page is the portal's.
+let GUIDEURL='';
+function side(url,title,html){const f=$('#sideframe');if(html!=null){f.removeAttribute('src');f.srcdoc=html}else{f.removeAttribute('srcdoc');f.src=url}
+  $('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide');document.body.classList.add('sideopen')}
+function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide');document.body.classList.remove('sideopen')}
+$('#sx').onclick=sideClose;$('#scrim').onclick=sideClose;document.addEventListener('keydown',e=>{if(e.key==='Escape')sideClose()});
+$('#ugbtn').onclick=()=>side('/api/live-orders/cs/guide','📖 Customer Services Sage X3 - user guide');
+$('#archbtn').onclick=()=>side('/api/live-orders/architecture#customer-services','🏗 System architecture - Customer Services');
 </script>
 <!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
 <style>

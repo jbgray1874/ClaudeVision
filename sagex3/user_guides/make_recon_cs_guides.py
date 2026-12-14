@@ -1,0 +1,137 @@
+"""The user guides for two Sage X3 screens added in December: Reconciliation Sage X3 and Customer Services Sage X3.
+
+James (14 Dec): "all new pages in SDI Intelligence Sagex3 need a user guide and an architecture button". Each screen's
+📖 User guide button shows its guide beside the screen (no data in it). The look is the other guides' own (the style is
+taken from Prototype_Orders_how_to.html, so the guides stay alike).
+
+    python make_recon_cs_guides.py        -> Reconciliation_how_to.html, Customer_Services_how_to.html (this folder)
+"""
+import html
+import re
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STYLE = re.search(r"<style>.*?</style>", (HERE / "Prototype_Orders_how_to.html").read_text(encoding="utf-8"), re.S)[0]
+
+
+def page(title, sub, cards):
+    body = "".join(f'<section class="card"><h2><span class="n">{n}</span>{html.escape(h)}</h2>{c}</section>\n'
+                   for n, (h, c) in enumerate(cards, 1))
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">\n<meta name="viewport" content="width=device-width,'
+            f'initial-scale=1"><title>{html.escape(title)} - how to use it</title>\n{STYLE}\n</head><body>\n<header><div class="w">'
+            f'<div class="brand">we.are.sdi · Sage X3 · user guide</div><h1>{html.escape(title)}</h1><p class="sub">{sub}</p>'
+            f'</div></header>\n<main class="w">\n{body}</main></body></html>\n')
+
+
+RECON = page("Reconciliation Sage X3", "Access Supply Chain against Sage X3, item by item, every difference named - "
+             "read from both systems when you press one button.", [
+    ("What it's for", """<p>Before go-live, Finance needs to know that what was loaded into Sage X3 matches what Access
+holds, item by item. This screen does it for the <b>purchase ledger</b> first: every open supplier invoice, credit note
+and payment.</p><p>It compares <b>two data sets</b>, nothing else: Access and Sage X3. There are no files to copy, no
+mapping files, and nothing for Acuity.</p><div class="where">Find it: SDI Intelligence menu → <b>Reconciliation Sage
+X3</b> (just above the Tracker). Sales invoices and stock are next on the same screen.</div>"""),
+    ("Reconcile now", """<ol><li>Pick the environment at the top: <b>SDI Mig (test)</b> or <b>We are SDI (UAT)</b>.</li>
+<li>Press <b>⟳ Reconcile now</b>. A bar shows each step: <i>Reading Access…</i>, <i>Reading Sage X3…</i>,
+<i>Comparing…</i>. It takes a minute or two, and you can keep working meanwhile.</li>
+<li>When it's done, the bar turns green with the time and a one-line summary, and the result fills in.</li></ol>
+<p><b>Access</b> is read live, through the portal's own read-only connection: the open supplier items, from the same
+view the load is made from. <b>Sage X3</b> is read through its API, the same read-only read every Sage X3 screen uses.
+Opening the screen again shows the last result and when it was made.</p>"""),
+    ("Reading the summary", """<ul><li><b>The verdict</b> at the top: green when everything matches, red with the number of
+items to look at and how far Sage X3 is from Access.</li>
+<li><b>The tiles</b>: Access's total, Sage X3's total, the difference, how many items matched and how many need a look.
+Click a tile to list those items.</li>
+<li><b>The walk</b>: Access's total, then each kind of difference with its count and value, down to Sage X3's total.
+It always adds up. Click a step to see the items behind it.</li></ul>"""),
+    ("What each status means", """<div class="tw"><table><tr><th>Status</th><th>What it means</th><th>What to do</th></tr>
+<tr><td><span class="st g">Matched</span></td><td>In Sage X3 at the same amount. An item Access dates after the load is
+matched too: the load moves it to the load's date with the amount unchanged, and the note says so.</td><td>Nothing.</td></tr>
+<tr><td><span class="st r">Not in Sage X3</span></td><td>Open in Access, not found in Sage X3.</td><td>Check the load's
+import log for it; it may be held back or under another supplier.</td></tr>
+<tr><td><span class="st r">Amount differs</span></td><td>In Sage X3 at a different amount; the note gives both. If less
+is open in Access now, the note says it may have been part-paid since the load.</td><td>Compare the two; part-payments
+since the load are expected.</td></tr>
+<tr><td><span class="st a">Date differs</span></td><td>The same amount on a different date. No money effect.</td>
+<td>Usually nothing.</td></tr>
+<tr><td><span class="st g">New in Access since the load</span></td><td>Raised in Access after the load's date. Sage X3's
+migrated items can't hold it.</td><td>Nothing now: it goes over at the final load.</td></tr>
+<tr><td><span class="st g">No longer open in Access</span></td><td>Sage X3 holds it, but it's been paid or allocated in
+Access since the load (or keyed by hand in Sage X3).</td><td>Expected while Access carries on; cleared at the final
+load.</td></tr>
+<tr><td><span class="st a">In Sage X3 only</span></td><td>In Sage X3 for a supplier with nothing open in Access: keyed by
+hand, or left from an earlier load.</td><td>Check who keyed it, or whether an old load left it.</td></tr></table></div>
+<p>Access carries on until go-live, so a live read always shows some <i>new since the load</i> and <i>no longer
+open</i> items. They're named so they aren't mistaken for errors. The ones to chase are <b>Not in Sage X3</b>,
+<b>Amount differs</b> without a part-payment, and <b>In Sage X3 only</b>.</p>"""),
+    ("The lists", """<ul><li><b>⚠ Differences</b>: every item that isn't simply matched, the most serious first.</li>
+<li><b>🏢 By supplier</b>: each supplier's total in Access and in Sage X3, the largest difference first. Click a supplier
+to see its items.</li><li><b>📄 All items</b>: everything, matched or not.</li></ul>
+<p>Search by supplier, name, document, supplier's invoice or Sage X3 document; filter by status, type and currency;
+click a column heading to sort. <b>⬇ Excel</b> saves what's on screen.</p>"""),
+    ("How items are paired", """<p>Each Access item is paired with Sage X3's, the most certain way first:</p><ol>
+<li>the same supplier and document number (Sage X3 keeps Access's document number);</li><li>the same supplier's
+invoice number and date;</li><li>the same supplier, amount and date;</li><li>the same supplier and amount.</li></ol>
+<p>The note says when a pair wasn't made on the document number. <b>Difference GBP</b> is always Sage X3 less Access,
+as it lands in the creditors ledger.</p>"""),
+    ("Good to know", """<ul><li>Read-only throughout: nothing here changes Access or Sage X3.</li>
+<li>Each Access read is kept on the server (the last 20), so any result can be traced to what was read.</li>
+<li>If Sage X3 can't be read at that moment, the comparison uses its last read and the bar says so.</li>
+<li>If Access can't be read (for example the portal's database login can't see the migration view), the bar says
+exactly why.</li></ul>"""),
+])
+
+CS = page("Customer Services Sage X3", "The order book in one place: what to deliver, what can go now, what to "
+          "invoice, and every Customer Services item on the Tracker.", [
+    ("What it's for", """<p>One screen for Customer Services, built on Selina's list of what the team needs once Sage X3
+is live. It reads Sage X3's own data (the same data SDI Sage X3 Search and Live Orders use) and changes nothing in
+Sage X3.</p><div class="where">Find it: SDI Intelligence menu → <b>Customer Services Sage X3</b>. Switch between
+<b>SDI Mig (test)</b> and <b>We are SDI (UAT)</b> at the top.</div>"""),
+    ("The tabs", """<div class="tw"><table><tr><th>Tab</th><th>What's on it</th></tr>
+<tr><td>📦 Outstanding orders</td><td>Every sales order line with something still to deliver, oldest required date first.
+Filter by order date, required date, customer PO, part-shipped, whether it can go now, and when it's due.</td></tr>
+<tr><td>🚚 Ready to ship</td><td>Lines that can go out now: the stock is in, all of it or part. Free stock is shared out
+in required-date order, so two lines never count the same stock.</td></tr>
+<tr><td>🧾 Delivered, not invoiced</td><td>Sage X3 lines delivered but not yet invoiced: the invoicing to do. Needs
+Sage X3's invoice lines (Daily Sales' Build pulls them).</td></tr>
+<tr><td>📋 To invoice from Access</td><td>Order lines delivered in Access before go-live but not invoiced there. They
+aren't brought into Sage X3 as orders, so each one is invoiced by hand; it's ticked off here when its Sage X3
+invoice appears.</td></tr>
+<tr><td>✅ Order checks</td><td>Lines to put right: a zero price, or no customer PO on the order.</td></tr>
+<tr><td>📚 Book of work</td><td>Every Customer Services item on the Sage X3 Tracker: the team's questions and requests,
+the screens being built, and the questions with Marc, each with its status, who it's with and the latest
+note.</td></tr></table></div><p>The tiles at the top of each tab are clickable: each one filters the list.
+<b>⬇ Excel</b> saves the lines shown; <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates
+itself.</p>"""),
+    ("To invoice from Access, step by step", """<ol><li>Open <b>📋 To invoice from Access</b>. Each line shows the
+Access order, the Sage X3 order made from it (where there is one), the customer, the part, what's still to invoice,
+and its value.</li>
+<li>To invoice a line in Sage X3: <b>Sales &gt; Invoices &gt; Sales invoice ALL: Full entry invoice</b>; enter the
+customer and their PO; on the <b>Controls</b> tab set <b>Stock Transaction</b> to <b>No</b> (the goods have already
+gone); type the part, the quantity <b>Still to invoice</b> and the <b>Unit price</b>; validate.</li>
+<li>At the next Sage X3 read the line is ticked off: <i>Invoiced</i>, or <i>Part invoiced</i> if some is left.</li></ol>
+<ul><li><b>On Selina's list</b> says whether the line was on her list of 10 December. The others are delivered and
+not invoiced in Access too: they're in Finance's accrual, so they need invoicing or a decision. The filter <b>Not on
+Selina's list</b> shows just those.</li>
+<li><b>By order</b> adds each Access order up: its lines, what's still to invoice and its value.</li>
+<li>A line's quantity is delivered less invoiced on the Access order line itself, so a despatch note reversed in
+Access is already taken off and can't be counted twice.</li>
+<li><b>⬆ Upload the list</b> puts a new copy of the list (<code>dni_lines.csv</code>) on the server for the
+environment shown. It's checked first; a wrong file is turned away with the reason.</li></ul>"""),
+    ("Book of work", """<p>The list comes straight from the Tracker, so it's always as current as the Tracker, which is
+kept in step with Jira. Open items come first, newest change first. Filter <b>still open</b>, <b>all</b>, <b>with
+Marc / Acuity</b> or <b>with SDI</b>. Click an item's number to open it in the Tracker, where you can add a note or
+change its status.</p>"""),
+    ("The morning email", """<p>At 7:45 on weekdays the team gets the same picture by email: late lines, this week's
+lines not yet delivered, what's ready to ship, delivered but not invoiced (including the Access list), and lines to
+put right.</p>"""),
+    ("Good to know", """<ul><li>Nothing on this screen changes Sage X3.</li>
+<li><b>Made / bought</b>: made in-house or bought out, from the part's category; <i>Service</i> for carriage,
+delivery, installation, design and artwork codes.</li>
+<li>Coming next, once Marc answers how Sage X3 should do them: the pro forma tracker, the multi-site order loader
+and the invoice mailer.</li></ul>"""),
+])
+
+if __name__ == "__main__":
+    for name, text in (("Reconciliation_how_to.html", RECON), ("Customer_Services_how_to.html", CS)):
+        (HERE / name).write_text(text, encoding="utf-8")
+        print(HERE / name)

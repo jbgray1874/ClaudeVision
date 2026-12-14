@@ -11448,3 +11448,24 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     The quantity is the order line's delivered less invoiced, so a despatch note reversed in Access is already off -
     the double counting in her 3 Nov Bodycare query can't happen here. Takes effect when the DNI file is rebuilt.
   - Checked: Book of work and DNI features in Chromium with stand-in data, 11 checks pass.
+- **11:31 – User guide and Architecture on every new Sage X3 screen; Selina's list uploaded from the screen; the portal
+  .env out of git (James: "all new pages in SDI Intelligence Sagex3 need a user guid and an architecture button";
+  the copy of dni_lines.csv to the server failed; "selina's requirements should be met"; "yes" to the .env).**
+  - **Reconciliation and Customer Services:** 📖 User guide and 🏗 Architecture buttons, beside the screen as on the
+    others. Guides: `sagex3/user_guides/Reconciliation_how_to.html`, `Customer_Services_how_to.html` (made by
+    `make_recon_cs_guides.py`, the other guides' look). Architecture: new sections "How Reconciliation works" and "How
+    Customer Services works" (with what each is built with), and the Tracker section updated for Listen, the MP3 and
+    phones (`arch_diagrams.py`, `system_architecture.html`). Routes: `/recon/guide`, `/cs/guide`.
+  - Fixed on the way (all three screens with the side panel, Purchase Invoice Match included): the Light / Full screen
+    buttons sat on top of the panel's Close button; they now step aside while it's open.
+  - **Selina's list onto the server from the screen:** "To invoice from Access" has **⬆ Upload the list**: pick
+    `dni_lines.csv` and it goes to the server for the environment shown (`POST /cs/dni-upload`, checked first - an
+    Excel file, an empty file or another CSV is turned away with the reason - one file per environment, the screen's
+    list made again). No more copy command. Kept as James chose: the Access list, ticked off against the chosen
+    environment's Sage X3 invoices; "Delivered, not invoiced" is Sage X3's own.
+  - **Settings file:** `sdi-intelligence-backend/.env` (committed 7cad3637 "Complete sync") is no longer tracked, and
+    `.gitignore` keeps every `.env` out (example files excepted). The file on disk is untouched. It held the database
+    password and a client secret in a public repository: both need changing (James).
+  - Checked: upload check (real file 423 lines taken; empty, Excel and other CSV refused; per environment); real routes
+    (guides 200, architecture 200, upload 401 without the key); Chromium: both screens' guide and architecture open
+    beside the screen, Close works, upload from the page, no errors.

@@ -531,6 +531,36 @@ DNI_COLS = [("Status", "t"), ("Customer", "t"), ("Customer name", "t"), ("Access
             ("Checks", "t"), ("As at", "d"), ("On Selina's list", "t")]
 
 
+DNI_NEEDS = ("Access SO", "Product", "Delivered not invoiced", "Unit price")
+
+
+def save_dni(env, body):
+    """14 Dec (James: the copy to the server failed - "fix the copy step so the file lands on the server"): the list
+    uploaded from the Customer Services screen itself, for one environment. Checked before it replaces anything."""
+    import csv
+    import io
+    if not body or len(body) > 5 * 1024 * 1024:
+        raise ValueError("That's not a list file (empty, or over 5 MB).")
+    try:
+        text = body.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError("That isn't the list file: send dni_lines.csv as it was built (a CSV, not the Excel copy).")
+    rows = list(csv.DictReader(io.StringIO(text)))
+    missing = [c for c in DNI_NEEDS if not rows or c not in rows[0]]
+    if missing:
+        raise ValueError("That isn't the list file - it has no " + ", ".join(missing) + " column. Use dni_lines.csv.")
+    n = sum(1 for r in rows if (r.get("Access SO") or "").strip() and (r.get("Product") or "").strip())
+    if not n:
+        raise ValueError("The file has no lines.")
+    target = DNI_LINES.with_name(f"{DNI_LINES.stem}_{env}{DNI_LINES.suffix}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".part")
+    tmp.write_bytes(body)
+    tmp.replace(target)
+    on = sum(1 for r in rows if (r.get("On the list") or "Yes") == "Yes")
+    return dict(saved=str(target), lines=n, on_list=on, not_on_list=n - on, env=env)
+
+
 def dni_file(env):
     files = ([DNI_LINES.with_name(f"{DNI_LINES.stem}_{env}{DNI_LINES.suffix}")] if env else []) + [DNI_LINES]
     return next((f for f in files if f.exists()), None), files[0]

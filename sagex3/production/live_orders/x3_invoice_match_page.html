@@ -68,6 +68,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}tr.sel td{backg
 .wtiles{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.wtiles .tile{min-width:96px;padding:5px 12px}.wtiles .tile b{font-size:17px}
 .si.amber b{color:var(--a)}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+body.sideopen #sdiChrome{display:none}
 #side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
 #side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
 #side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side iframe{flex:1;border:0;width:100%;background:var(--bg)}
@@ -321,8 +322,8 @@ $('#reload').onclick=load;
 // other Sage X3 screens. The guide comes through the screen's own requests (no data in it); the architecture page is the portal's.
 let GUIDEURL='';
 function side(url,title,html){const f=$('#sideframe');if(html!=null){f.removeAttribute('src');f.srcdoc=html}else{f.removeAttribute('srcdoc');f.src=url}
-  $('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide')}
-function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide')}
+  $('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide');document.body.classList.add('sideopen')}
+function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide');document.body.classList.remove('sideopen')}
 $('#ugbtn').onclick=()=>get('guide').then(g=>{if(GUIDEURL)URL.revokeObjectURL(GUIDEURL);GUIDEURL=URL.createObjectURL(new Blob([g.html],{type:'text/html'}));side(GUIDEURL,'📖 SDI Purchase Stock Invoice Match Sage X3 - user guide',g.html)})
   .catch(e=>side('about:blank','📖 User guide',`<p style="font:14px Segoe UI,Arial;padding:16px">${esc(e.message)}</p>`));
 $('#archbtn').onclick=()=>side('/api/live-orders/architecture#purchase-invoices','🏗 System architecture - SDI Purchase Stock Invoice Match');

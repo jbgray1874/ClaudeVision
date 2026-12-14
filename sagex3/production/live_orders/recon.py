@@ -52,7 +52,8 @@ for p in (HERE, HERE.parent.parent / "integration" / "x3_api", SCRIPTS, SCRIPTS.
         sys.path.insert(0, str(p))
 
 RECON_HOME = Path(os.getenv("RECON_HOME", r"C:\ProgramData\SDI\recon"))
-GETS = ("info", "data", "csv", "status")
+GETS = ("info", "data", "csv", "status", "guide")
+GUIDE = HERE.parent.parent / "user_guides" / "Reconciliation_how_to.html"
 POSTS = ("run",)
 KEEP_SNAPSHOTS = 20
 ENVS = ("mig", "uat")
@@ -389,6 +390,14 @@ def run(env):
 
 def post_run(body=b"", env="uat", **_):
     return run(env)
+
+
+def get_guide(**_):
+    """The screen's user guide (HTML, no data in it): the page shows it beside the screen."""
+    try:
+        return dict(html=GUIDE.read_text(encoding="utf-8"))
+    except OSError:
+        raise ReadError("The user guide isn't on the server yet - pull and robocopy.")
 
 
 def get_status(env="uat", **_):

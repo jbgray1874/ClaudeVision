@@ -93,6 +93,11 @@ td.neg{color:var(--r);font-weight:700}td.pos{color:var(--a);font-weight:700}
 @keyframes sp{to{transform:rotate(360deg)}}
 #runbtn[disabled]{opacity:.6;cursor:wait}
 .help li{margin:5px 0}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+body.sideopen #sdiChrome{display:none}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side iframe{flex:1;border:0;width:100%;background:var(--bg)}
 </style>
 </head>
 <body>
@@ -102,6 +107,8 @@ td.neg{color:var(--r);font-weight:700}td.pos{color:var(--a);font-weight:700}
       <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
     <div class="bar">
       <span class="envsw" id="envsw" title="Which Sage X3 environment to reconcile against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+      <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
+      <button id="archbtn" class="ghost" title="How it's built: where the data comes from and how it connects">🏗 Architecture</button>
       <button id="runbtn" class="y" title="Read Access and Sage X3 as they are now, then compare them">⟳ Reconcile now</button>
     </div>
   </div>
@@ -174,6 +181,8 @@ td.neg{color:var(--r);font-weight:700}td.pos{color:var(--a);font-weight:700}
       <li><b>⬇ Excel</b> saves what's shown. Nothing here changes Access or Sage X3.</li>
     </ul></section>
 </main>
+<div id="scrim" class="hide" title="Close"></div>
+<div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -287,6 +296,16 @@ $('#runbtn').onclick=()=>{const env=ENV;$('#runbtn').disabled=true;
     .then(st=>{runbar(st);poll(env)}).catch(e=>{$('#runbtn').disabled=false;runbar({finished:'x',ok:false,error:e.message})})};
 try{const t=sessionStorage.getItem('reconTab');go(t&&(t==='sum'||LISTS[t]||t==='soon'||t==='help')?t:'sum')}catch(e){go('sum')}
 load();poll(ENV);
+// 14 Dec (James: "all new pages in SDI Intelligence Sagex3 need a user guide and an architecture button"): beside the
+// screen, as on the other Sage X3 screens. The guide has no data in it; the architecture page is the portal's.
+let GUIDEURL='';
+function side(url,title,html){const f=$('#sideframe');if(html!=null){f.removeAttribute('src');f.srcdoc=html}else{f.removeAttribute('srcdoc');f.src=url}
+  $('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide');document.body.classList.add('sideopen')}
+function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide');document.body.classList.remove('sideopen')}
+$('#sx').onclick=sideClose;$('#scrim').onclick=sideClose;document.addEventListener('keydown',e=>{if(e.key==='Escape')sideClose()});
+$('#ugbtn').onclick=()=>get('/api/live-orders/recon/guide').then(g=>{if(GUIDEURL)URL.revokeObjectURL(GUIDEURL);GUIDEURL=URL.createObjectURL(new Blob([g.html],{type:'text/html'}));side(GUIDEURL,'📖 Reconciliation Sage X3 - user guide',g.html)})
+  .catch(e=>side('about:blank','📖 User guide',`<p style="font:14px Segoe UI,Arial;padding:16px">${esc(e.message)}</p>`));
+$('#archbtn').onclick=()=>side('/api/live-orders/architecture#reconciliation','🏗 System architecture - Reconciliation');
 </script>
 <!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
 <style>

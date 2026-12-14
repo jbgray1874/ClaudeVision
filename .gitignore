@@ -34,3 +34,9 @@ sagex3/production/live_orders/runs/
 
 # X3 UI automation: copied browser profile (holds sign-ins) - never in git
 sagex3/integration/browser_profile/
+
+# Settings and secrets never go in git (14 Dec 2026: the portal .env had been committed - rotate what it held)
+.env
+*.env
+!*.example.env
+!env/common.env

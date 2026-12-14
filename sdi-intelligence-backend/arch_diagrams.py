@@ -366,6 +366,7 @@ TR_SECTION = ("<!-- tracker -->\n<h2 id=\"tracker\">How the Tracker works</h2>\n
 <li><b>What people type</b> (status, priority, owner, next action, answer, notes, and new items) is kept on the server in <code>edits.json</code> - the newest per item and field, with who and when (a name asked once on each PC) - and every change is added to <code>changes.jsonl</code>. The list is shown with the edits on top.</li>
 <li><b>Exports:</b> a presentable Excel workbook (Summary, Tracker, Reports, Read me; colours by status, drop-down lists for Status and Priority; its yellow columns are the ones to edit) and a self-contained web page that prints on A4 landscape. Acuity's copy leaves out the finance-only items.</li>
 <li><b>Coming back:</b> Import reads an edited copy (in memory, never saved as a file), lists every change it holds against what the page has, and takes in only the ones ticked - with a one-off token, so only the copy that was reviewed can be taken in. Download changes gives James the list to bring back into Jira.</li>
+<li><b>Listen and phones (14 Dec):</b> 🔊 Listen reads out the last two working days in the browser's own voice (Web Speech; the most natural voice the device has; a word list fixes pronunciation). The 9am / 5pm email carries the same briefing as an MP3, made on the server by a natural voice that runs there (Piper, offline) or Windows' speech, and served at <code>/api/tracker/briefing</code>. On the portal's outside address (App Proxy) a person signed in with Microsoft is let in (<code>auth.py</code>); app.py's outside allow-list includes <code>/api/tracker</code>, and the Tracker is on the SDI Apps screen. The email's links go there, so they open on a phone anywhere.</li>
 <li><b>Never:</b> the Tracker doesn't touch Jira, Access or Sage X3.</li>
 </ol>
 <!-- /tracker -->
@@ -379,6 +380,40 @@ PART_PI = ("<tr><td>SDI Purchase Stock Invoice Match</td><td>Supplier invoice PD
            "matched by SDI's code to Sage X3's purchase orders and receipts, and the matched ones created in Sage X3 as purchase "
            "invoices, not posted, through Sage X3's own API (on Finance's click); Finance's work status; a background reader, off "
            "until switched on</td><td>SDI-APP01 · Anthropic · Sage X3</td></tr>")
+
+# 14 Dec (James: "all new pages in SDI Intelligence Sagex3 need a user guide and an architecture button"): the two
+# screens added in December. Written from recon.py / cs_page.html / x3_search.py as they stand.
+RC_SECTION = ("<!-- reconciliation -->\n<h2 id=\"reconciliation\">How Reconciliation works</h2>\n"
+              '<p class="muted">Reconciliation Sage X3 (14 Dec): Access Supply Chain against Sage X3, item by item, read from both '
+              "systems when someone presses Reconcile now. Purchase invoices first; sales invoices and stock next.</p>\n"
+              """<ol class="flow bw">
+<li><b>Why:</b> James (14 Dec): "a new reconciliation screen and start with Purchase Invoice reconciliations across Access Supply Chain and Sagex3" - "2 different data sets that we essentially have to compare ... we don't need to involve acuity at all" - "extracts a latest set of data from both systems and reconciles on demand".</li>
+<li><b>Reconcile now</b> (<code>POST /api/live-orders/recon/run</code>) starts a background job; the page follows it (<code>/recon/status</code>) and shows each step.</li>
+<li><b>Access, read live:</b> the portal's own database connection (<code>SDI_DB_*</code> in its .env), opened read-only (<code>readonly</code>, <code>ApplicationIntent=ReadOnly</code>, READ UNCOMMITTED as the extract). It reads <code>migration.vw_BISX_V2</code> - the view the supplier load is made from, so each item already carries its Sage X3 supplier code, document number, supplier's invoice number, dates, currency amount and GBP - and the suppliers' names. Saved as a snapshot in <code>C:\\ProgramData\\SDI\\recon\\&lt;env&gt;</code> in the extract's own layout (the last 20 kept), so every result can be traced to what was read.</li>
+<li><b>Sage X3, read now:</b> <code>x3_api.py pull supplier_invoices --env &lt;env&gt;</code>, the read-only GraphQL pull every Sage X3 screen uses. Only the migrated invoice types count. If it fails, the comparison uses the last read and says so.</li>
+<li><b>Compare</b> (<code>recon.py</code>, with <code>finance_reconciliation.py</code>'s readers): each Access item paired with Sage X3's - supplier and document number, then supplier's invoice and date, then supplier, amount and date, then supplier and amount. Statuses: Matched; Amount differs; Date differs; Not in Sage X3; New in Access since the load (dated after the load's date, read from the migrated items' accounting date); No longer open in Access; In Sage X3 only. The walk adds up from Access's total to Sage X3's.</li>
+<li><b>The result</b> is worked out again only when an input changes (cached by file times); the page shows the summary, differences, by supplier and all items, with Excel of what's shown.</li>
+<li><b>Never:</b> nothing is written to Access or Sage X3; no files to copy; nothing for Acuity.</li>
+</ol>
+<!-- /reconciliation -->
+""")
+CS_SECTION = ("<!-- customer-services -->\n<h2 id=\"customer-services\">How Customer Services works</h2>\n"
+              '<p class="muted">Customer Services Sage X3 (10 Dec, Selina Kuddus\'s team - SCRUM-405 / 407 / 409 / 398): the order '
+              "book in one place, from the Sage X3 data the portal already reads. Changes nothing in Sage X3.</p>\n"
+              """<ol class="flow bw">
+<li><b>The order lists</b> (Outstanding orders, Ready to ship, Delivered not invoiced, Order checks) are the Search module's <code>cs</code> list (<code>/api/live-orders/search/data?what=cs</code>, <code>x3_search.cs()</code>): Sage X3's sales order lines, stock, works orders, purchase orders and invoice lines, as the real-time copy and the 5-minute top-up keep them. Free stock (status A, less allocated) is shared out to open lines in required-date order.</li>
+<li><b>To invoice from Access</b> (<code>what=dni</code>, <code>x3_search.dni()</code>): the order lines delivered but not invoiced in Access at the cut-over (<code>dni_lines.csv</code>, built by <code>dni_exceptions.py</code> from the extract's SO_DNI grid and Selina's list; each line delivered less invoiced on the Access order line, so reversed despatch notes are already off). Uploaded from the screen (<code>POST /cs/dni-upload</code>, checked first, one file per environment). Each line is ticked off against the chosen environment's Sage X3 invoices dated from the cut-over: on the Sage X3 order made from the Access order (the Access-number register), or raised by hand (same customer and part); each invoice counted once, credit notes back.</li>
+<li><b>Book of work:</b> the Tracker's items (<code>/api/tracker/items</code>, the same portal key) for Customer Services - the group, or raised by / with Selina, Sue or Debbie, or a CSQ question - with the latest real note; read in the browser, nothing stored.</li>
+<li><b>Excel that refreshes:</b> <code>/cs/feed.csv</code> with its own read-only token (<code>CS_FEED_TOKEN</code>), the order book only.</li>
+<li><b>The morning email</b> (<code>cs_morning_email.py</code>, 7:45 weekdays, scheduled on the server): the same lists, read fresh from Sage X3, sent by SDI Intelligence.</li>
+<li><b>Never:</b> nothing is written to Sage X3 or Access.</li>
+</ol>
+<!-- /customer-services -->
+""")
+PART_RC = ("<tr><td>Reconciliation</td><td>Access's open supplier items, read live and read-only, against Sage X3's supplier "
+           "invoices, item by item; a snapshot of each Access read kept</td><td>SDI-APP01</td></tr>")
+PART_CS = ("<tr><td>Customer Services</td><td>Sage X3's order book for the team; the Access delivered-not-invoiced lines ticked "
+           "off against Sage X3's invoices; the Tracker's Customer Services items</td><td>SDI-APP01</td></tr>")
 
 
 # ---------------------------------------------------------------- 9 Dec: "What it's built with", one per screen
@@ -524,6 +559,26 @@ BUILT += [
    ("FastAPI, Starlette", WEB, "the <code>/api/tracker/</code> routes"),
    ("the page", "plain HTML and JavaScript", "search and filters; your name remembered on the PC; no outside libraries")],
   ["<b>Not used:</b> no connection to Jira, Access or Sage X3."])),
+ ("How Reconciliation works", "reconciliation", _built(
+  "Reconciliation needs one installed library beyond the web framework: <code>pyodbc</code>, the database driver the portal's own database check (<code>/api/db/ping</code>) uses, for the read-only Access connection. If it isn't installed, Reconcile now says so.",
+  [("<code>pyodbc</code>", "installed", "Access read live: <code>migration.vw_BISX_V2</code> and the suppliers' names, read-only (<code>recon.read_access_live</code>)"),
+   ("<code>subprocess</code>", STD, "Sage X3 read now: <code>x3_api.py pull supplier_invoices</code>, in its own process"),
+   ("<code>threading</code>, <code>time</code>", STD, "Reconcile now runs in the background; its progress is what the page follows"),
+   ("<code>json</code>, <code>csv</code>, <code>io</code>, <code>re</code>, <code>collections</code>, <code>datetime</code>", STD, "the last run's state, the Excel (CSV) download, the walk and the counts"),
+   ("<code>finance_reconciliation.py</code>, <code>common.py</code>", OWN, "the extract layout's reader, the Sage X3 supplier-invoice reader and the pairing - the same as Finance's reconciliation workbook"),
+   ("<code>x3_api.py</code>", OWN, "the Sage X3 read (GraphQL)"),
+   ("FastAPI, Starlette", WEB, "the <code>/api/live-orders/recon/</code> routes"),
+   ("the page", "plain HTML and JavaScript", "summary, walk, lists, filters, Excel; no outside libraries")],
+  ["<b>Not used:</b> nothing written to Access or Sage X3; no files to copy; Acuity not involved."])),
+ ("How Customer Services works", "customer-services", _built(
+  "Customer Services needs nothing installed beyond what SDI Sage X3 Search already uses: it is that module's <code>cs</code> and <code>dni</code> lists, read in the browser.",
+  [("<code>x3_search.py</code>", OWN, "the order lists (<code>cs</code>), the Access list ticked off against Sage X3's invoices (<code>dni</code>) and the upload check (<code>save_dni</code>)"),
+   ("<code>dni_exceptions.py</code>", f"{OWN}, run with the build", "<code>dni_lines.csv</code> from the extract's SO_DNI grid and Selina's list"),
+   ("<code>cs_morning_email.py</code>", OWN, "the 7:45 email, read fresh from Sage X3 and sent by SDI Intelligence"),
+   ("<code>csv</code>, <code>hmac</code>, <code>io</code>", STD, "the list file; the Excel link's own token"),
+   ("FastAPI, Starlette", WEB, "<code>/cs/page</code>, <code>/cs/guide</code>, <code>/cs/dni-upload</code>, <code>/cs/feed.csv</code>; the data comes through <code>/search/data</code>"),
+   ("the page", "plain HTML and JavaScript", "tabs, tiles, filters, by order, Book of work from the Tracker; no outside libraries")],
+  ["<b>Not used:</b> nothing written to Sage X3 or Access."])),
 ]
 
 
@@ -578,12 +633,15 @@ def main(argv=None):
         s = s[:s.index(a6)] + s[s.index(b6) + len(b6):]
     s = s.replace(anchor, PI_SECTION + anchor, 1)
     for ma, mb, sec in (("<!-- commercial-invoices -->", "<!-- /commercial-invoices -->\n", CI_SECTION),   # 9 Dec
-                        ("<!-- tracker -->", "<!-- /tracker -->\n", TR_SECTION)):
+                        ("<!-- tracker -->", "<!-- /tracker -->\n", TR_SECTION),
+                        ("<!-- reconciliation -->", "<!-- /reconciliation -->\n", RC_SECTION),         # 14 Dec
+                        ("<!-- customer-services -->", "<!-- /customer-services -->\n", CS_SECTION)):
         if ma in s:
             s = s[:s.index(ma)] + s[s.index(mb) + len(mb):]
         s = s.replace(anchor, sec + anchor, 1)
     for td, row in (("<td>Commercial Invoices</td>", PART_CI), ("<td>Tracker</td>", PART_TR),
-                    ("<td>SDI Purchase Stock Invoice Match</td>", PART_PI)):
+                    ("<td>SDI Purchase Stock Invoice Match</td>", PART_PI), ("<td>Reconciliation</td>", PART_RC),
+                    ("<td>Customer Services</td>", PART_CS)):
         if td not in s:
             s = s.replace("<tr><td>Access-number register</td>", row + "\n<tr><td>Access-number register</td>", 1)
     s = s.replace("Commercial Invoices, Daily Sales and Regional Revenue Generation screens, user guides, this page",

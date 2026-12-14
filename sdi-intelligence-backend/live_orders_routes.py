@@ -44,7 +44,7 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/pinv/<what>       info | folder | list | detail | pdf | csv  (x3_invoice_match.py GETS)
     POST /api/live-orders/pinv/<what>       upload (a PDF) | read (one invoice: Claude reads it, matched to Sage X3)
     GET  /api/live-orders/recon/page        Reconciliation Sage X3 (14 Dec): Access -> file sent -> Sage X3, item by item
-    GET  /api/live-orders/recon/<what>      info | data | csv | status  (recon.py GETS)
+    GET  /api/live-orders/recon/<what>      info | data | csv | status | guide  (recon.py GETS)
     POST /api/live-orders/recon/run         Reconcile now: read Access and Sage X3 now, then compare (in the background)
     GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
     GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
@@ -930,6 +930,35 @@ def cs_page():
     if not CS_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Customer Services page not found: {CS_PAGE} (set CS_PAGE)")
     return FileResponse(CS_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+# 14 Dec (James: the copy of Selina's list to the server failed): the list is uploaded from the screen itself, for the
+# environment shown (x3_search.save_dni checks it first); the screen's copy of the list is then made again.
+@router.post("/cs/dni-upload")
+async def cs_dni_upload(request: Request, env: str = "uat", x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    env = _env(env)
+    body = await request.body()
+    mod, _ = _search_mod()
+    try:
+        out = mod.save_dni(env, body)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    hit = _search_cache.get(env)
+    if hit:
+        hit[2].cache.pop("dni", None)
+    return out
+
+
+CS_GUIDE = Path(os.getenv("CS_GUIDE", str(HOME.parent.parent / "user_guides" / "Customer_Services_how_to.html")))
+
+
+@router.get("/cs/guide", response_class=HTMLResponse)
+def cs_guide():
+    """14 Dec: the Customer Services screen's user guide (no data in it)."""
+    if not CS_GUIDE.exists():
+        raise HTTPException(status_code=404, detail=f"User guide not found: {CS_GUIDE} - pull and robocopy")
+    return FileResponse(CS_GUIDE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/cs/feed-link")
