@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- SDI_SCREEN_THEME (11 Dec; screen_chrome.py) -->
+<script>(function(){var t='dark';try{var q=new URLSearchParams(location.search).get('theme'),s=localStorage.getItem('sdi.view.theme');
+t=(q==='light'||q==='dark')?q:(s==='light'||s==='dark')?s:'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t)})();</script>
+<!-- /SDI_SCREEN_THEME -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reconciliation Sage X3</title>
+<!--
+  Reconciliation Sage X3 (14 Dec 2026; James: "a new reconciliation screen and start with Purchase Invoice
+  reconciliations across Access Supply Chain and Sagex3"). Every open supplier invoice, credit note and payment in
+  Access, walked through the file sent to Acuity to what Sage X3 holds, each with a status and every difference named.
+  Reads /api/live-orders/recon/data (recon.py, which uses finance_reconciliation.py - the same walk as Finance's
+  reconciliation workbook, SCRUM-393). Read-only: nothing here changes Access or Sage X3. The portal key comes after #
+  and is never sent in the address.
+-->
+<style>
+:root{--y:#F5D947;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--mb:#e4edf8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:2200px;margin:0 auto;padding:0 16px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.brand{color:var(--y);font-weight:800;letter-spacing:.3px;font-size:13px}h1{margin:2px 0 2px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#cfd1ce;font-size:13px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
+button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
+.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
+.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+.ledgers{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:12px}
+.ledgers button{border:1px solid rgba(255,255,255,.3);background:transparent;color:#e9eae7;font-weight:700;border-radius:99px;padding:6px 13px}
+.ledgers button.on{background:#fff;color:#1c1c1c;border-color:#fff}.ledgers button[disabled]{opacity:.55;cursor:default}
+.ledgers small{font-weight:600;opacity:.8}
+nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button.on{background:#1d1e1d;color:#fff}nav.tabs button:hover:not(.on){background:var(--card)}
+:root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
+nav.tabs .n{display:inline-block;margin-left:6px;padding:0 7px;border-radius:99px;background:var(--soft);color:var(--t);font-size:11.5px;font-weight:700}
+main{padding:16px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0;box-shadow:var(--sh);margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}.note{color:var(--muted);font-size:12.5px;margin:0 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:8px 0 12px}
+.tile{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tile[data-s]{cursor:pointer}.tile[data-s]:hover{border-color:var(--y)}
+.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+.tile.r b{color:var(--r)}.tile.g b{color:var(--g)}.tile.a b{color:var(--a)}.tile.m b{color:var(--m)}
+.verdict{display:flex;gap:12px;align-items:center;border-radius:12px;padding:12px 16px;margin:4px 0 12px;font-size:15px}
+.verdict.ok{background:var(--gb);color:var(--g)}.verdict.bad{background:var(--rb);color:var(--r)}.verdict.wait{background:var(--ab);color:var(--a)}
+.verdict b{font-size:16px}.verdict .ico{font-size:24px}
+.walk{width:100%;max-width:980px;border-collapse:collapse;font-size:13.5px}
+.walk td{padding:7px 10px;border-top:1px solid var(--line)}.walk td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.walk tr.total td{font-weight:800;background:var(--soft)}.walk tr.step td:first-child{padding-left:30px;color:var(--muted)}
+.walk tr.step td.n.neg{color:var(--r)}.walk tr.step td.n.pos{color:var(--a)}
+.walk tr.step{cursor:pointer}.walk tr.step:hover td{background:var(--soft)}.walk small.cn{display:none;color:var(--muted);font-weight:600}
+@media (max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile b{font-size:17px}.walk{font-size:12.5px}
+  .walk td{padding:6px 6px}.walk tr.step td:first-child{padding-left:14px}.walk td.cnt{display:none}.walk small.cn{display:block}
+  .ledgers button{padding:5px 10px}.verdict{font-size:13.5px}.verdict b{font-size:14px}}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}.tools .cnt{color:var(--muted);font-size:12.5px;margin-left:auto}
+.tbl{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px}
+table.d{border-collapse:collapse;width:100%;font-size:12.8px}
+table.d th,table.d td{padding:5px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
+table.d thead th{position:sticky;top:0;background:#7fbfc4;color:#102022;font-weight:700;z-index:2;cursor:pointer;user-select:none}
+:root[data-theme="dark"] table.d thead th{background:#2d5a5e;color:#e9f5f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) table.d thead th{background:#2d5a5e;color:#e9f5f5}}
+table.d td.n,table.d th.n{text-align:right;font-variant-numeric:tabular-nums}table.d tbody tr:hover td{background:var(--soft)}
+table.d td.wrap{white-space:normal;min-width:240px}table.d tr.click{cursor:pointer}
+td.neg{color:var(--r);font-weight:700}td.pos{color:var(--a);font-weight:700}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.p-ok{background:var(--gb);color:var(--g)}.p-am{background:var(--ab);color:var(--a)}.p-no{background:var(--rb);color:var(--r)}.p-in{background:var(--mb);color:var(--m)}
+.p-gr{background:var(--soft);color:var(--t);border:1px solid var(--line)}
+.warn{border-left:4px solid var(--a);background:var(--ab);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.warn code,.err code{word-break:break-all}
+.soon{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}
+.soon h3{margin:0 0 4px;font-size:14px}.soon p{margin:4px 0;color:var(--muted);font-size:13px}
+.files{font-size:12.5px;color:var(--muted);margin-top:10px}.files code{font-size:12px}
+.hide{display:none!important}.muted{color:var(--muted)}
+.help li{margin:5px 0}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <div class="hd">
+    <div><div class="brand">we.are.sdi · Sage X3</div><h1>Reconciliation</h1>
+      <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
+    <div class="bar">
+      <span class="envsw" id="envsw" title="Which Sage X3 environment to reconcile against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+      <button id="reload" class="ghost" title="Read the files and Sage X3's data again">⟳ Refresh</button>
+    </div>
+  </div>
+  <div class="ledgers">
+    <button class="on" data-l="creditors">💷 Purchase invoices <small>creditors</small></button>
+    <button disabled title="Next: the same walk for customer invoices">🧾 Sales invoices <small>next</small></button>
+    <button disabled title="Next: stock by product and location">📦 Stock <small>next</small></button>
+  </div>
+</div></header>
+<nav class="tabs"><div class="w">
+  <button data-v="sum" class="on">🧭 Summary</button>
+  <button data-v="diff">⚠ Differences<span class="n" id="n-diff"></span></button>
+  <button data-v="sup">🏢 By supplier<span class="n" id="n-sup"></span></button>
+  <button data-v="all">📄 All items<span class="n" id="n-all"></span></button>
+  <button data-v="soon">🗓 Coming next</button>
+  <button data-v="help">📖 How it works</button>
+</div></nav>
+<main class="w">
+  <div id="msgs"></div>
+  <section class="card" id="sum">
+    <h2>Purchase invoices: Access Supply Chain → Sage X3</h2>
+    <p class="note">Every open supplier invoice, credit note and payment in Access at the extract, followed through the file sent to Acuity to what Sage X3 holds. Each step is a number you can click to see the items behind it.</p>
+    <div id="verdict"></div>
+    <div class="tiles" id="tiles"></div>
+    <div style="overflow-x:auto"><table class="walk" id="walk"></table></div>
+    <div class="files" id="files"></div>
+  </section>
+  <section class="card hide" id="list">
+    <h2 id="ltitle"></h2><p class="note" id="lnote"></p>
+    <div class="tools">
+      <input id="q" placeholder="Search: supplier, name, document, supplier's invoice, Sage X3 document" size="46">
+      <select id="fst"><option value="">Status: all</option></select>
+      <select id="fty"><option value="">Type: all</option></select>
+      <select id="fcy"><option value="">Currency: all</option></select>
+      <button id="clr" title="Clear the filters">✕ Clear</button>
+      <button id="csv" class="y" title="Download what's shown, for Excel">⬇ Excel</button>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="tbl" id="tbl"></div>
+  </section>
+  <section class="card hide" id="soon"><h2>🗓 Coming next</h2>
+    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
+      <div class="soon"><h3>🧾 Sales invoices (debtors)</h3><p>The same walk for every open customer invoice, credit note and receipt: Access → the file sent to Acuity → Sage X3's open items.</p></div>
+      <div class="soon"><h3>📦 Stock</h3><p>Quantity and value by product and location, Access against Sage X3, with each difference named (the made-stock costs Jim raised, SCRUM-414).</p></div>
+      <div class="soon"><h3>📊 Trial balance</h3><p>Each ledger's total against its control account in the opening trial balance, so the three tie to Finance's figures.</p></div>
+      <div class="soon"><h3>🔁 After go-live</h3><p>Sage X3's purchase invoices against Access's last open items, until every Access item is paid or matched.</p></div>
+    </div></section>
+  <section class="card hide help" id="help"><h2>📖 How it works</h2>
+    <ul>
+      <li><b>What it checks:</b> every open supplier invoice, credit note and payment Access held at the extract, item by item, three ways: Access → the file sent to Acuity → Sage X3.</li>
+      <li><b>Access side:</b> the load's extract (<code>extract_transactions.txt</code>) and the supplier open-items file sent to Acuity (YA004BISY, plus the fix-first file if any). They're copied to the server after each regenerate.</li>
+      <li><b>Sage X3 side:</b> Sage X3's supplier invoices, as the portal reads them every day (the same data as Purchase Invoice Match). Only the migrated types count.</li>
+      <li><b>Statuses:</b>
+        <ul>
+          <li><span class="pill p-ok">Matched</span> in Sage X3 at the amount sent.</li>
+          <li><span class="pill p-am">Sage X3 differs</span> in Sage X3 with a different amount, date or type. The note says which.</li>
+          <li><span class="pill p-no">Not in Sage X3</span> sent, but Sage X3 doesn't hold it: refused by the import, or under another supplier.</li>
+          <li><span class="pill p-am">Held (fix-first)</span> kept out of the load until the supplier's account is put right.</li>
+          <li><span class="pill p-no">Not sent</span> in Access, but in no load file.</li>
+          <li><span class="pill p-am">Sent amount differs</span> in the load file at a different amount from Access.</li>
+          <li><span class="pill p-in">In the load file only</span> / <span class="pill p-in">In Sage X3 only</span> found on one side only: left from an earlier load, or keyed by hand.</li>
+        </ul></li>
+      <li><b>Difference GBP</b> is always Sage X3 less Access, as it lands in the creditors ledger. A supplier's items net off in <b>By supplier</b>.</li>
+      <li><b>The walk</b> adds up: Access, less what wasn't sent, equals what was sent; less what Sage X3 doesn't hold, plus any amounts that moved, equals Sage X3. It's the same walk as Finance's reconciliation workbook, so the two always agree.</li>
+      <li><b>⬇ Excel</b> saves what's shown. Nothing here changes Access or Sage X3.</li>
+    </ul></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search);const m=hp.get('key');
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
+  if(m||HENV)history.replaceState(null,'',location.pathname);sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let ENV='mig';try{const e=localStorage.getItem('sdiReconEnv');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiReconEnv',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
+const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
+const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
+const fmt=(v,d=2)=>v===''||v==null?'':Number(v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const gbp=v=>v==null?'–':(+v<0?'−£'+fmt(-v):'£'+fmt(v));
+const dd=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}`:'';
+let D=null,ROWS=[],SUP=[],VIEW='sum',SORT=null,GEN=0,LIST='diff';
+const NUM=new Set(['Access GBP','Sent GBP','Sage X3 amount','Sage X3 GBP','Difference GBP','Fix-first GBP','Items to look at']);
+const DATE=new Set(['Date','Due']);
+const PILL={'Matched':'p-ok','Sage X3 differs':'p-am','Not in Sage X3':'p-no','Held (fix-first)':'p-am','Not sent':'p-no',
+  'Sent amount differs':'p-am','In the load file only':'p-in','In Sage X3 only':'p-in','Sent':'p-gr'};
+const ORDER=['Not sent','Not in Sage X3','Sent amount differs','Sage X3 differs','Held (fix-first)','In the load file only','In Sage X3 only','Sent','Matched'];
+const WALKSTATUS=[[/^Not sent/,'Not sent'],[/^Held/,'Held (fix-first)'],[/^Sent at a different/,'Sent amount differs'],[/^In the load file/,'In the load file only'],
+  [/^Sent, not in Sage X3/,'Not in Sage X3'],[/^In Sage X3 at a different/,'Sage X3 differs'],[/^In Sage X3, not sent/,'In Sage X3 only']];
+const LISTS={
+  diff:{t:'⚠ Differences',n:'Every item that is not simply matched: what it is, why, and what it does to the balance.',keep:r=>r.Status!=='Matched',
+        cols:['Status','Note','Supplier','Sage code','Name','Type','Access document',"Supplier's invoice",'Date','Currency','Access GBP','Sent GBP','Sage X3 GBP','Difference GBP','Sage X3 document']},
+  all:{t:'📄 All items',n:'Every open supplier item, matched or not.',keep:r=>true,
+        cols:['Status','Note','Supplier','Sage code','Name','Type','Access document',"Supplier's invoice",'Date','Due','Currency','Access GBP','Sent GBP','Sage X3 amount','Sage X3 GBP','Difference GBP','Sage X3 document']},
+  sup:{t:'🏢 By supplier',n:'Each supplier\'s total in Access, in the file sent and in Sage X3, largest difference first. Click a supplier to see its items.',sup:true,
+        cols:['Supplier','Sage code','Name','Access GBP','Sent GBP','Fix-first GBP','Sage X3 GBP','Difference GBP','Items to look at']}};
+function pill(v){return `<span class="pill ${PILL[v]||'p-gr'}">${esc(v)}</span>`}
+function cell(c,r){const v=r[c];
+  if(c==='Difference GBP'){const x=+v||0;return `<td class="n ${v==null?'':Math.abs(x)<0.005?'':x<0?'neg':'pos'}">${v==null?'':fmt(v)}</td>`}
+  if(c==='Items to look at')return `<td class="n">${v?fmt(v,0):''}</td>`;
+  if(NUM.has(c))return `<td class="n">${fmt(v)}</td>`;
+  if(DATE.has(c))return `<td>${dd(v)}</td>`;
+  if(c==='Status')return `<td>${pill(v)}</td>`;
+  if(c==='Note'||c==='Name')return `<td class="wrap">${esc(v)}</td>`;
+  return `<td>${esc(v)}</td>`}
+function objs(cols,rows){return rows.map(a=>{const o={};cols.forEach((c,i)=>o[c]=a[i]);return o})}
+function opts(sel,vals,label){const cur=$(sel).value;$(sel).innerHTML=`<option value="">${label}: all</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
+function filtered(){const L=LISTS[LIST],q=$('#q').value.trim().toLowerCase(),fs=$('#fst').value,ft=$('#fty').value,fc=$('#fcy').value;
+  if(L.sup)return SUP.filter(r=>!q||[r.Supplier,r['Sage code'],r.Name].some(x=>String(x||'').toLowerCase().includes(q)));
+  return ROWS.filter(r=>L.keep(r)&&(!fs||r.Status===fs)&&(!ft||r.Type===ft)&&(!fc||r.Currency===fc)&&
+    (!q||[r.Supplier,r['Sage code'],r.Name,r['Access document'],r["Supplier's invoice"],r['Sage X3 document'],r.Note].some(x=>String(x||'').toLowerCase().includes(q))))}
+function drawList(){const L=LISTS[LIST];$('#ltitle').textContent=L.t;$('#lnote').textContent=L.n;
+  ['#fst','#fty','#fcy'].forEach(s=>$(s).classList.toggle('hide',!!L.sup));
+  let rows=filtered();
+  if(SORT&&SORT.l===LIST){const c=SORT.c,s=SORT.d;rows=rows.slice().sort((a,b)=>{const x=a[c],y=b[c];return (NUM.has(c)?(+x||0)-(+y||0):String(x||'').localeCompare(String(y||'')))*s})}
+  else if(!L.sup)rows=rows.slice().sort((a,b)=>ORDER.indexOf(a.Status)-ORDER.indexOf(b.Status)||Math.abs(+b['Difference GBP']||0)-Math.abs(+a['Difference GBP']||0));
+  const cols=L.cols,show=rows.slice(0,3000),net=rows.reduce((a,r)=>a+(+r['Difference GBP']||0),0);
+  $('#cnt').textContent=`${fmt(rows.length,0)} ${L.sup?'supplier':'item'}${rows.length==1?'':'s'} · net difference ${gbp(net)}`+(rows.length>3000?' (first 3,000 shown - filter, or use ⬇ Excel)':'');
+  $('#tbl').innerHTML=`<table class="d"><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.l===LIST&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (show.map(r=>`<tr${L.sup?` class="click" data-sup="${esc(r.Supplier)}"`:''}>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||
+     `<tr><td colspan="${cols.length}" class="muted" style="padding:14px">${LIST==='diff'&&ROWS.length&&!$('#q').value&&!$('#fst').value?'✅ Nothing to look at: every item matches.':'Nothing here with these filters.'}</td></tr>`)+'</tbody></table>'}
+function drawSum(){if(!D)return;const t=D.totals,c=D.counts||{},look=ROWS.filter(r=>r.Status!=='Matched').length;
+  const diff=t.diff;
+  $('#verdict').innerHTML=!D.sage_read?`<div class="verdict wait"><span class="ico">⏳</span><div><b>Sage X3 hasn't been read for ${esc(ENVS[ENV])} yet.</b> The walk stops at the file sent to Acuity.</div></div>`:
+    (Math.abs(diff)<0.005&&!look)?`<div class="verdict ok"><span class="ico">✅</span><div><b>Reconciled.</b> All ${fmt(ROWS.length,0)} items match: Access, the file sent and Sage X3 each hold ${gbp(t.access)}.</div></div>`:
+    `<div class="verdict bad"><span class="ico">⚠</span><div><b>${fmt(look,0)} item${look==1?'':'s'} to look at; Sage X3 is ${gbp(Math.abs(diff))} ${diff<0?'below':'above'} Access.</b> Each step below names where the difference comes from.</div></div>`;
+  const tl=[],add=(b,s,cls,st)=>tl.push(`<div class="tile ${cls||''}"${st?` data-s="${esc(st)}"`:''}><b>${b}</b><span>${s}</span></div>`);
+  add(gbp(t.access),'Access at the extract');add(gbp(t.sent),'sent to Acuity');add(D.sage_read?gbp(t.sage):'not read','in Sage X3');
+  add(D.sage_read?gbp(diff):'–','Sage X3 less Access',!D.sage_read?'':Math.abs(diff)<0.005?'g':'r');
+  add(fmt(c['Matched']||0,0),'items matched','g','Matched');add(fmt(look,0),'items to look at',look?'r':'g',look?'*':'');
+  ORDER.filter(s=>s!=='Matched'&&c[s]).forEach(s=>add(fmt(c[s],0),s,PILL[s]==='p-no'?'r':PILL[s]==='p-in'?'m':'a',s));
+  $('#tiles').innerHTML=tl.join('');
+  $('#walk').innerHTML=(D.walk||[]).map(([txt,n,g,k])=>{const st=(WALKSTATUS.find(([re])=>re.test(txt))||[])[1]||'';
+    return `<tr class="${k}"${st?` data-s="${esc(st)}" title="Show these items"`:''}><td>${k==='total'?'= ':''}${esc(txt)}<small class="cn">${fmt(n,0)} item${n==1?'':'s'}</small></td><td class="n cnt">${fmt(n,0)} item${n==1?'':'s'}</td><td class="n ${k==='step'?(g<0?'neg':'pos'):''}">${k==='step'&&g>0?'+':''}${gbp(g)}</td></tr>`}).join('');
+  const f=D.files||{};$('#files').innerHTML=`Access: <code>${esc((f.extract||'').split(/[\\/]/).pop())}</code> at ${esc(D.asat||'?')} · sent: <code>${esc(f.load||'')}</code>${f.fix?` and <code>${esc(f.fix)}</code>`:''} · Sage X3: ${D.sage_read?`supplier invoices read ${esc(D.sage_day)}`:'not read yet'} · worked out ${esc((D.made||'').replace('T',' '))}`}
+function counts(){const look=ROWS.filter(r=>r.Status!=='Matched').length;$('#n-diff').textContent=look?fmt(look,0):'';
+  $('#n-sup').textContent=SUP.length?fmt(SUP.length,0):'';$('#n-all').textContent=ROWS.length?fmt(ROWS.length,0):''}
+function draw(){if(VIEW==='sum')drawSum();else if(LISTS[VIEW])drawList()}
+function showList(l,status,q){LIST=l;$('#q').value=q||'';$('#fst').value=status&&status!=='*'?status:'';$('#fty').value='';$('#fcy').value='';SORT=null;go(l)}
+function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(LISTS[v])LIST=v;
+  $('#sum').classList.toggle('hide',v!=='sum');$('#list').classList.toggle('hide',!LISTS[v]);$('#soon').classList.toggle('hide',v!=='soon');$('#help').classList.toggle('hide',v!=='help');
+  try{sessionStorage.setItem('reconTab',v)}catch(e){}draw()}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Working it out…';$('#msgs').innerHTML='';
+  get('/api/live-orders/recon/data').then(d=>{if(gen!==GEN||env!==ENV)return;
+    if(!d.ready){D=null;ROWS=[];SUP=[];counts();$('#asat').textContent='Not ready';$('#verdict').innerHTML='';$('#tiles').innerHTML='';$('#walk').innerHTML='';$('#files').innerHTML='';
+      $('#msgs').innerHTML=`<div class="warn"><b>Nothing to reconcile for ${esc(ENVS[ENV])} yet.</b> ${esc(d.why||'')}</div>`;if(LISTS[VIEW])drawList();return}
+    D=d;ROWS=objs(d.cols,d.rows);SUP=objs(d.suppliers.cols,d.suppliers.rows);
+    opts('#fst',ORDER.filter(s=>(d.counts||{})[s]),'Status');opts('#fty',[...new Set(ROWS.map(r=>r.Type).filter(Boolean))].sort(),'Type');
+    opts('#fcy',[...new Set(ROWS.map(r=>r.Currency).filter(Boolean))].sort(),'Currency');
+    $('#asat').textContent=`Access at ${d.asat||'?'} · Sage X3 ${d.sage_read?'read '+d.sage_day:'not read yet'} · ${fmt(ROWS.length,0)} supplier items`;
+    counts();draw()}).catch(e=>{if(gen!==GEN)return;D=null;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't work out the reconciliation: ${esc(e.message)}</div>`})}
+$('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;if(LISTS[b.dataset.v]&&b.dataset.v!==LIST){SORT=null;$('#fst').value=''}go(b.dataset.v)});
+$('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile[data-s]');if(t)showList(t.dataset.s==='Matched'?'all':'diff',t.dataset.s)});
+$('#walk').addEventListener('click',e=>{const t=e.target.closest('tr[data-s]');if(t)showList('diff',t.dataset.s)});
+$('#tbl').addEventListener('click',e=>{const th=e.target.closest('th[data-c]');if(th){const c=th.dataset.c;SORT=SORT&&SORT.l===LIST&&SORT.c===c?{l:LIST,c,d:-SORT.d}:{l:LIST,c,d:NUM.has(c)?-1:1};drawList();return}
+  const tr=e.target.closest('tr[data-sup]');if(tr)showList('all','',tr.dataset.sup)});
+['#q','#fst','#fty','#fcy'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',drawList));
+$('#clr').onclick=()=>{['#q','#fst','#fty','#fcy'].forEach(s=>$(s).value='');drawList()};
+$('#csv').onclick=()=>{const cols=LISTS[LIST].cols,rows=filtered(),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));
+  a.download=`Purchase_invoice_reconciliation_${LIST}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiReconEnv',ENV)}catch(x){}load()});
+$('#reload').onclick=load;
+try{const t=sessionStorage.getItem('reconTab');go(t&&(t==='sum'||LISTS[t]||t==='soon'||t==='help')?t:'sum')}catch(e){go('sum')}
+load();
+</script>
+<!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
+<style>
+#sdiChrome{position:fixed;right:12px;top:8px;z-index:2147483000;display:flex;gap:6px;
+  font:600 12px/1 "Segoe UI",system-ui,Arial,sans-serif}
+#sdiChrome button{padding:6px 11px;border-radius:7px;border:1px solid rgba(128,128,128,.6);background:#262726;color:#f1f1ee;
+  cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35);font:inherit}
+:root[data-theme="light"] #sdiChrome button{background:#fff;color:#1c1c1c}
+#sdiChrome button:hover{border-color:#f5d947}
+#sdiChrome button[hidden]{display:none}
+@media print{#sdiChrome{display:none}}
+</style>
+<div id="sdiChrome"><button type="button" id="sdiTheme"></button><button type="button" id="sdiFull"></button></div>
+<script>
+(function(){
+  var R=document.documentElement,K='sdi.view.theme',framed;try{framed=window.top!==window.self}catch(e){framed=true}
+  var tb=document.getElementById('sdiTheme'),fb=document.getElementById('sdiFull');if(!tb||!fb)return;
+  function cur(){return R.getAttribute('data-theme')==='light'?'light':'dark'}
+  function label(){var l=cur()==='light',fs=!!document.fullscreenElement;
+    tb.textContent=l?'\u263E Dark':'\u2600 Light';tb.title=l?'Switch to a dark background':'Switch to a white background';
+    fb.textContent=fs?'\u2921 Exit full screen':'\u26F6 Full screen';
+    fb.title=framed?'Open this screen on its own, filling the window (a new tab)':(fs?'Leave full screen (or press Esc)':'Fill the whole screen (Esc to leave)')}
+  function set(t,save){R.setAttribute('data-theme',t);if(save){try{localStorage.setItem(K,t)}catch(e){}}label();
+    try{window.dispatchEvent(new CustomEvent('sdi-theme',{detail:t}))}catch(e){}}
+  tb.onclick=function(){var pb=null;if(framed){try{pb=window.parent.document.getElementById('theme-btn')}catch(e){}}
+    if(pb){pb.click();set(cur()==='light'?'dark':'light',false)}else set(cur()==='light'?'dark':'light',true)};
+  fb.onclick=function(){if(framed){window.open(location.pathname+location.search+location.hash,'_blank');return}
+    if(document.fullscreenElement){document.exitFullscreen()}else if(R.requestFullscreen){R.requestFullscreen().catch(function(){})}};
+  document.addEventListener('fullscreenchange',label);
+  window.addEventListener('storage',function(e){if(e.key===K&&(e.newValue==='light'||e.newValue==='dark'))set(e.newValue,false)});
+  label();
+})();
+</script>
+<!-- /SDI_SCREEN_CHROME -->
+</body>
+</html>

@@ -167,6 +167,18 @@ CS_SECTION = ('    <section class="view" id="csorders">\n'
 CS_FRAME_JS = ('  // Customer Services Sage X3 (10 Dec): reads /api/live-orders/search/data?what=cs with the portal key (after #)\n'
                '  (function(){const f=document.getElementById("cs-frame");'
                'if(f)f.src="/api/live-orders/cs/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+# 14 Dec (James: "a new reconciliation screen and start with Purchase Invoice reconciliations"): Reconciliation Sage X3,
+# under Purchase Invoice Match (just above the Tracker). Served by live_orders_routes.py (/recon/page, /recon/data).
+RC_NAV = ('      <a data-view="recon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><path d="M12 3v18"/><path d="M7 21h10"/><path d="M4 7h16"/><path d="M7 7l-3 7a3 3 0 0 0 6 0z"/>'
+          '<path d="M17 7l-3 7a3 3 0 0 0 6 0z"/></svg>Reconciliation Sage X3</a>\n')
+RC_SECTION = ('    <section class="view" id="recon">\n'
+              '      <iframe id="rc-frame" title="Reconciliation Sage X3" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+RC_FRAME_JS = ('  // Reconciliation Sage X3 (14 Dec): reads /api/live-orders/recon/data with the portal key (after #)\n'
+               '  (function(){const f=document.getElementById("rc-frame");'
+               'if(f)f.src="/api/live-orders/recon/page#key="+encodeURIComponent(API_KEY||"");})();\n')
 RR_NAV = ('      <a data-view="regrevenue"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
           'stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/>'
           '<path d="M12 3a14 14 0 0 0 0 18"/></svg>Regional Revenue Generation</a>\n')
@@ -247,7 +259,7 @@ SIDE_COLLAPSE = """<!-- SDI_SIDE_COLLAPSE (10 Dec, v2) -->
 </script>
 """
 
-WIDE = ["liveorders", "protoorders", "x3search", "csorders", "estx3", "comminv", "dailysales", "regrevenue", "tracker"]
+WIDE = ["liveorders", "protoorders", "x3search", "csorders", "estx3", "comminv", "dailysales", "regrevenue", "tracker", "recon"]
 
 
 def relabel(p, new=True):
@@ -455,6 +467,18 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',regrevenue:'Regional Revenue Generation',", 1)
     if 'getElementById("rr-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", RR_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="recon"' not in p2:                       # Reconciliation Sage X3, just above the Tracker (14 Dec)
+        anchor = '<a data-view="tracker">'
+        if anchor in p2:
+            p2 = p2.replace(anchor, RC_NAV.strip() + "\n      " + anchor, 1)
+        else:
+            p2 = p2.replace('<div class="grp">AI Services</div>', RC_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="recon"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', RC_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "recon:'Reconciliation Sage X3'" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',recon:'Reconciliation Sage X3',", 1)
+    if 'getElementById("rc-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", RC_FRAME_JS + "  function _hdr(){", 1)
     if "SDI_X3_GUARD" not in p2:                             # 4 Dec: say so when the endpoints are missing
         p2 = p2.replace("  function _hdr(){", X3_GUARD_JS + "  function _hdr(){", 1)
     for v in WIDE:                                           # 2 Dec: use the whole width, not the portal's 1,180px
@@ -470,7 +494,7 @@ def plan(target, runs, opts):
         p2 = p2[:i] + SIDE_COLLAPSE + p2[i:]
     p2 = relabel(p2, new=True)                               # 2 Dec: "... Sage X3" names
     if p2 != p:
-        changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Regional Revenue Generation / Reports / Tracker menu items, pages and labels; the hide-the-menu button"))
+        changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Regional Revenue Generation / Reconciliation / Reports / Tracker menu items, pages and labels; the hide-the-menu button"))
 
     e = env.read_text(encoding="utf-8") if env.exists() else ""
     want = {"LIVE_ORDERS_RUNS": runs, "LIVE_ORDERS_SHARE": opts.share, "LIVE_ORDERS_SHARE_USER": opts.share_user,

@@ -95,6 +95,7 @@ SCREENS = [
     ("Daily Sales", "dailysales", "The daily sales and invoice report"),
     ("Regional Revenue", "regrevenue", "Revenue by where the product comes from"),
     ("Purchase Invoice Match", "pinvmatch", "Supplier invoices against what was received"),
+    ("Reconciliation", "recon", "Access against Sage X3, every difference named"),
     ("Tracker", "tracker", "Every Sage X3 item and where it stands"),
 ]
 GO_LIVE = dt.date.fromisoformat(os.getenv("GO_LIVE", "2027-01-04"))

@@ -34,6 +34,7 @@ PAGES = [
     "sagex3/production/live_orders/cs_page.html",
     "sagex3/production/live_orders/regional_revenue_page.html",
     "sagex3/production/live_orders/x3_invoice_match_page.html",
+    "sagex3/production/live_orders/recon_page.html",
     "sagex3/estimating/est_x3_page.html",
     "sagex3/reports/daily_sales/daily_sales_page.html",
     "sagex3/reports/commercial_invoice/commercial_invoice_page.html",

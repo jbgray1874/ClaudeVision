@@ -43,6 +43,8 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/pinv/page         SDI Purchase Stock Invoice Match Sage X3 (8 Dec, SCRUM-384): its page
     GET  /api/live-orders/pinv/<what>       info | folder | list | detail | pdf | csv  (x3_invoice_match.py GETS)
     POST /api/live-orders/pinv/<what>       upload (a PDF) | read (one invoice: Claude reads it, matched to Sage X3)
+    GET  /api/live-orders/recon/page        Reconciliation Sage X3 (14 Dec): Access -> file sent -> Sage X3, item by item
+    GET  /api/live-orders/recon/<what>      info | data | csv  (recon.py GETS)
     GET  /api/live-orders/search/part       ?code= - one part: its BOM through every level, where used, route, orders
     GET  /api/live-orders/search/page       its page; /search/guide its user guide (no data)
     POST /api/live-orders/prototypes/pull   pull the invoice and delivery lines (the projects' history), read-only
@@ -1027,6 +1029,48 @@ async def pinv_post(what: str, request: Request, x_sdi_key: str | None = Header(
     q = {k: v for k, v in request.query_params.items() if k in ("env", "name", "force")}
     try:        # a read takes Claude 10-60 seconds: in a worker thread, so the rest of the portal carries on
         return await run_in_threadpool(getattr(mod, "post_" + what), body=body, **q)
+    except mod.ReadError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# 14 Dec (James: "a new reconciliation screen and start with Purchase Invoice reconciliations across Access Supply Chain
+# and Sagex3"): recon.py walks every open Access supplier item through the file sent to Acuity to Sage X3, the same walk
+# as Finance's reconciliation workbook. Read-only. Like /pinv, the module says which requests it answers (GETS), and
+# it's loaded again when its file changes.
+RECON_PAGE = Path(os.getenv("RECON_PAGE", str(HOME / "recon_page.html")))
+_recon = {}
+
+
+def _recon_mod():
+    import importlib.util
+    f = HOME / "recon.py"
+    if not f.exists():
+        raise HTTPException(status_code=503, detail=f"recon.py not found in {HOME} - pull and robocopy")
+    m = f.stat().st_mtime
+    if _recon.get("m") != m:
+        spec = importlib.util.spec_from_file_location("recon", f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _recon.update(m=m, mod=mod)
+    return _recon["mod"]
+
+
+@router.get("/recon/page", response_class=HTMLResponse)
+def recon_page():
+    if not RECON_PAGE.exists():
+        raise HTTPException(status_code=404, detail=f"Page not found: {RECON_PAGE} (set RECON_PAGE)")
+    return FileResponse(RECON_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/recon/{what}")
+def recon_get(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _recon_mod()
+    if what not in getattr(mod, "GETS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env", "kind")}
+    try:
+        return _pinv_answer(getattr(mod, "get_" + what)(**q))
     except mod.ReadError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

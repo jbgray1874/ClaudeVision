@@ -11340,3 +11340,25 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     the part's category; Service for carriage, delivery, installation, design, artwork codes - Access's "Ignored"). With
     the screen's date filters, customer PO, part-shipped and Excel, all her 17 Nov asks are covered.
   - Tests: test_cs_dni.py ALL PASS; Customer Services page in Chromium (15 checks) ALL PASS; email links: 64 https, 0 old.
+- **10:24 – Reconciliation Sage X3: a new portal screen, starting with purchase invoices (James: "a new reconciliation
+  screen and start with Purchase Invoice reconciliations across Access Supply Chain and Sagex3"; SCRUM-393).**
+  - **What it does:** every open supplier invoice, credit note and payment in Access at the extract, walked through the
+    file sent to Acuity (YA004BISY, plus the fix-first file) to what Sage X3 holds, item by item. Each item gets a status
+    (Matched; Sage X3 differs; Not in Sage X3; Held (fix-first); Not sent; Sent amount differs; In the load file only;
+    In Sage X3 only) and a note saying why. Difference GBP is always Sage X3 less Access.
+  - **The screen:** Summary (a verdict, tiles, and the walk Access -> sent -> Sage X3, each step clickable to its items);
+    Differences; By supplier (largest difference first; click for that supplier's items); All items; Excel of what's
+    shown; SDI Mig / We are SDI switch; Light / Dark and Full screen; fits a phone. Sales invoices and stock are next.
+  - **How:** `recon.py` uses `finance_reconciliation.py`'s own readers and matching, so the screen and Finance's
+    reconciliation workbook always agree. Routes `/api/live-orders/recon/page` and `/recon/{info|data|csv}` (key
+    checked; the module reloads when its file changes); worked out again only when an input file changes. Read-only.
+  - **Inputs on the server:** the Access side goes in `C:\ProgramData\SDI\recon\mig` (or `\uat`) - the run's
+    `extract_transactions.txt` and its YA004BISY workbook (and FIX_FIRST if any); the newest of each wins, and one
+    environment never reads the other's folder. The Sage X3 side is the supplier invoices the portal already pulls.
+  - **Checked:** on the real 7 Dec extract, the set sent to Acuity and SDI Mig's 10 Dec pull: 2,212 items, £5,787,046.55
+    at every stage, all 2,212 Matched. With four differences planted (one removed from Sage X3, one changed by £100, one
+    keyed by hand, one left out of the load file) each was found, named and walked: −£6,784.40, −£180.00, +£100.00,
+    +£12.34. The real routes run locally: key checked (401 without), unknown request 404, Excel download. The page in
+    Chromium: 20 checks pass (walk, differences, supplier drill-down, filters, sort, Excel, environment switch, theme,
+    phone width, no errors). One bug fixed on the way: We are SDI could pick up SDI Mig's files from the folder above.
+  - Menu: "Reconciliation Sage X3", just above the Tracker; in the Tracker email's screen links. Jira not updated (James).
