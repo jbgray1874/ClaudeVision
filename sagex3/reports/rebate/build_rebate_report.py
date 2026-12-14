@@ -3,7 +3,8 @@
 Reads invoiced lines (a CSV or the tab-delimited output of rebate_rolling.sql), keeps the parts in
 rebate_parts.csv, and writes an SDI-branded HTML report and Excel workbook:
   * one row per invoiced line: customer, part, description, price per, value in its month
-  * a rolling 12 months ending with --end (default: the month of the run date)
+  * a rolling 12 months ending with --end (default: the month before the run - the 12 complete months, as Nick
+    Garrish's agreed November report: run in November 2026, it covers November 2025 - October 2026)
   * monthly totals, a rebate of --rate (default 6%) on each month's total, grand totals
   * invoice, due and order dates are carried on every line; --basis picks which one puts a line in
     a month. Default due - the order line's customer due date (COR_CUSTOMER_DUE): that is what the
@@ -67,7 +68,7 @@ def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=No
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     today = dt.date.today()
-    end = end or (today.year, today.month)
+    end = end or ((today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1))   # 12 complete months
     rate = Decimal(str(rate))
     window = months_ending(end)
     labels = [dt.date(y, m, 1).strftime("%B") for y, m in window]
@@ -317,7 +318,7 @@ def notes(meta):
         "",
         "Source: Access SupplyChain (SDILive), read-only (rebate_rolling.sql): invoice lines (TBI_TBL) joined to their order "
         "lines (COR_TBL) for the price, as Access's own invoiced-sales view does. Run on any day and the 12 months roll with it.",
-        f"Period: {meta['period']} – the 12 months ending with the month of the run.",
+        f"Period: {meta['period']} – the 12 complete months before the month of the run.",
         f"Selection: by part code only, any customer – the {len(meta['parts'])} codes in rebate_parts.csv (the codes on the "
         "November 2026 report, less the installation line HHA-INSTALL M&M, removed at Nick Garrish's request on 15 Nov: the rebate is on goods only). Add or remove a code there; no code change is needed.",
         "Value = quantity x price per, to the penny; a credit note is a negative line.",
@@ -326,7 +327,7 @@ def notes(meta):
         "re-run by invoice or order date.",
         f"Rebate: {meta['rate'] * 100:.0f}% of each month's total, rounded to the penny per month; the rebate total is the sum "
         "of the twelve. The rate is one cell (Summary!B5) – change it and every rebate follows.",
-        "Lines with no value in any month fall outside the 12 months (on the November report: due in November 2025). "
+        "Lines with no value in any month fall outside the 12 months (due after the last of the twelve months). "
         "They are listed so the report shows the same lines as the Access report; they add nothing to the totals.",
         "Prices are as on the invoice line, in GBP.",
         "",

@@ -11572,3 +11572,16 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Tests:** `test_cs_invoice_mail.py`, 23 checks, ALL PASS; browser test with the real routes and Graph recorded, 8 checks, ALL PASS.
 - **13:10 – Walk-through page: `user_guides/Customer_Services_walkthrough.html`.** It sets Selina's 10 Dec plan and every CSQ question against what's built. Each question is either answered by a screen, already answered, with Marc (a Sage X3 process), an SDI decision, or still to build. It ends with a 35-minute walk-through agenda.
 - **13:10 – Product descriptions, as asked:** the group label fix was **not** in the 11 Dec set. That set's ZSDIITM carried only the 11 new products, built with the rule. The fix for the products already in SDI Mig is the 882-product update file from today, sent with the Ethan email.
+
+- **13:32 – CWU01, BAL500, Marc's reply, the rebate report.**
+  - **CWU01 (Kate can't find it):** it is in Access Supply Chain, in the 7 Dec extract.
+    - Customer account CWU01 (the Costco account, Loanhead, Edinburgh), address 1, created 3 Dec 2026 11:57 by Access user FK2.
+    - It is the Access code behind Sage X3's COS101 (`migration.XREF_SAGE_BPC`).
+    - To confirm it's still there today: `SELECT * FROM dbo.SL_ADDRESSES WHERE AD_ACC_CODE = 'CWU01'`.
+  - **BAL500 (Kate):** the address on the account is French (Arthon). Proposed: load it as a UK supplier (country GB, UK VAT number from Kate, GBP, tax rule DOM per Claire 6 Dec) with the French address, as CRC100 follows its VAT registration. A French-country account would need a French VAT number and a SIRET, which Sage X3 makes mandatory.
+  - **Marc (14 Dec 13:25):**
+    - Bardon first is **sales allocation only**. Still open with Selina: leave external stock and goods in out of "anywhere else"?
+    - The TES101 address codes he was shown are in a screenshot in the joint chat.
+    - **Documents:** once the descriptions are in, which customer and supplier documents (purchase order, sales order, shipment, sales invoice) need their reports changed, e.g. to print Description 1 + 2? The answer depends on the description rule: today a short name has the group label (STANDARD LINE) or the drawing in Description 2, so printing 1 + 2 would bring the label back. To decide with James.
+  - **Rebate report (REP-22):** Nick's agreed "SDI version" (19 Nov) covers the 12 complete months before the run: run in November, it covers November 2025 – October 2026, by due date, £930,229.23 sales, £55,813.76 rebate. Our builder, recomputed from his own Lines tab, gives exactly that. One line falls outside: £19,080, due November 2026.
+    - The builder, the SQL and the web app now default to the month before the run (they used the run's own month, which gave December 2025 – November 2026).

@@ -44,7 +44,7 @@ def db_ready():
 
 def sql_for(end):
     sql = (HERE / "rebate_rolling.sql").read_text(encoding="utf-8")
-    old = "DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)"
+    old = "DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))"
     assert old in sql, "rebate_rolling.sql has changed - the end month can no longer be set"
     return sql.replace(old, f"'{end[0]:04d}-{end[1]:02d}-01'", 1)
 
@@ -113,11 +113,12 @@ a{{color:#2b5c99}}.n{{text-align:right;font-variant-numeric:tabular-nums}}
 
 def home(msg=""):
     today = dt.date.today()
+    last = (today.replace(day=1) - dt.timedelta(days=1))          # the 12 complete months before the run
     why = db_ready()
     hist = "".join(f"<tr><td><a href='/report/{e(n)}'>{e(n)}</a></td><td>{e(m)}</td>"
                    f"<td><a href='/report/{e(n)}/xlsx'>Excel</a></td></tr>" for n, m in runs())
     form = f"""<div class="row">
-<div><label>Last month of the 12</label><input type="month" name="end" value="{today:%Y-%m}" required></div>
+<div><label>Last month of the 12</label><input type="month" name="end" value="{last:%Y-%m}" required></div>
 <div><label>Month by</label><select name="basis"><option value="due" selected>Due date (as the Access report)</option>
 <option value="invoice">Invoice date</option><option value="order">Order date</option></select></div>
 <div><label>Rebate %</label><input type="number" name="rate" value="6" step="0.1" min="0" max="100" style="width:90px"></div></div>"""

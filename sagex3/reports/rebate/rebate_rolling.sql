@@ -9,7 +9,7 @@
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 
-DECLARE @end_month date = DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1);   -- last month of the 12 (the web app sets it)
+DECLARE @end_month date = DATEADD(MONTH, -1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1));   -- last month of the 12: the month before the run (the web app sets it)
 DECLARE @from date = DATEADD(month, -12, @end_month);    -- 13 months: the Access report also lists the month before
 DECLARE @to   date = DATEADD(month, 1, @end_month);
 
