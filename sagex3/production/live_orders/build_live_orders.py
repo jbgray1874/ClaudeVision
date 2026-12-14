@@ -236,6 +236,35 @@ def read_wo_lines(mat_path=None, ops_path=None):
     return mats, ops
 
 
+def read_wo_progress(ops_path=None):
+    """14 Dec (Simon: "where we are with manufacturing routes", the work centres - without losing the exploded BOMs):
+    every operation on each works order, done or not, from Sage X3's workOrderOperationLine (the same pull as above):
+    {wo: [(op, work centre, description, expected, completed, status, hours left)]}. Status: Done when the completed
+    quantity reaches the expected one; Started when some is completed or set-up time is booked; else To do."""
+    from x3_source import read_rows
+    def g(r, *keys):
+        return next((r[k] for k in keys if r.get(k) not in (None, "")), "")
+    out = defaultdict(list)
+    if not (ops_path and Path(ops_path).exists()):
+        return out
+    for r in read_rows(ops_path):
+        wo = str(g(r, "workOrder.number", "workOrder")).strip()
+        if not wo:
+            continue
+        expected, made = num(g(r, "expectedQuantity")), num(g(r, "completedQuantity"))
+        left = max(expected - made, 0.0)
+        f, base, unit = _to_minutes(g(r, "timeUnit")), num(g(r, "baseQuantity")) or 1, num(g(r, "unitTime"))
+        per = unit / base * f if unit else (num(g(r, "runTime")) * f / expected if expected else 0.0)
+        started = made > 0 or num(g(r, "completedSetupTime")) > 0
+        status = "Done" if expected > 0 and made >= expected - 1e-9 else "Started" if started else "To do"
+        hours = 0.0 if status == "Done" else ((0.0 if started else num(g(r, "setupTime")) * f) + per * left) / 60
+        out[wo].append((int(num(g(r, "operationNumber"))), str(g(r, "expectedWorkCenter.code")).strip(),
+                        str(g(r, "operationDescription") or ""), expected, made, status, round(hours, 2)))
+    for wo in out:
+        out[wo].sort()
+    return out
+
+
 def read_work_centres():
     """X3 work centre -> the Access department codes Production knows it by (LASM, FOLD ...)."""
     names = defaultdict(list)
@@ -383,6 +412,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
     _DRG.update({k: d for k, d in ((k, drawing_rev(v.get("des2"))) for k, v in prods.items()) if d != ("", "")})
     _DRG.update(drawing_register())                  # 14 Dec: the register first (Description 2 only for older loads)
     wo_mats, wo_ops = read_wo_lines(wo_materials, wo_operations)       # 6 Dec: each works order's own (LO-13)
+    wo_prog = read_wo_progress(wo_operations)                          # 14 Dec (Simon): route progress, every operation
     today = day(as_at[:10]) or dt.date.today()
     checks = []
 
@@ -537,6 +567,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
             checks.append(["INFO", w["wo"], f"{w['code']}: no route of its own - the works order's own operations used",
                            "e.g. a prototype made on Sage X3's standard route"])
         w["has_route"] = bool(rt)
+        w["route_prog"] = wo_prog.get(w["wo"], [])
         w["families"] = sorted({family(wc) for wc in w["hours"] if family(wc)})
         if not rt:
             checks.append(["WARN", w["wo"], f"{w['code']}: no route in X3", "no work-centre hours for this works order"])
@@ -823,7 +854,10 @@ def write_html(path, meta, wos, wc_cols, wcnames, load, sug, compare, po_sug=Non
                           pa=w["parent"], dr=drawing_of(w["code"]), cat=w.get("cat", ""), ns=w.get("subs", 0),
                           n={k: v for k, v in (w.get("carry") or {}).items() if v},     # Production's notes
                           x=[[e_["level"], e_["comp"], e_["des"], round(e_["need"], 3), e_["stock"], e_["on_po"], e_["po_due"],
-                              e_["on_wo"], e_["make"], e_.get("po_sup", "")] for e_ in w["explode"]]) for w in wos],
+                              e_["on_wo"], e_["make"], e_.get("po_sup", "")] for e_ in w["explode"]],
+                          # 14 Dec (Simon): the route, operation by operation - work centre, done / started / to do
+                          rp=[[op, wc_label(wc, wcnames), d_, round(ex, 3), round(mq, 3), st_, hl]
+                              for op, wc, d_, ex, mq, st_, hl in w.get("route_prog", [])]) for w in wos],
                 load=[[k.isoformat(), {c: round(v, 1) for c, v in load[k].items()}] for k in sorted(k for k in load if k)],
                 sug=[[s["code"], s["des"], s["so"], s["mrp_qty"], s["due"].isoformat() if s["due"] else "", s["bom"], s["route"],
                       s["account"], s["start"].isoformat() if s["start"] else "", [f[:1] for f in s["families"]],

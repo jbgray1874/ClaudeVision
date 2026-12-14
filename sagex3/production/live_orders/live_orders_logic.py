@@ -96,6 +96,13 @@ LOGIC = [
      "BOM report - tab 3 of Production's sheet (one part at a time).",
      "BOM lines, stock, PO lines, works orders.",
      "-"),
+    ("Route",
+     "Where each works order is on its route (Sage X3's work centres): operations done out of all, with the work centre "
+     "it's at (Started) or next; click the line for every operation - work centre, expected, completed, Done / Started / "
+     "To do, hours left - above the exploded BOM.",
+     "Simon (14 Dec): the overall picture of where manufacturing is, by route.",
+     "Works order operations (workOrderOperationLine: operation, work centre, expected and completed quantity, set-up booked).",
+     "New (14 Dec)."),
     ("REV",
      "The product's version.",
      "Typed by Production (blank on 757 of 769 Access works orders).",

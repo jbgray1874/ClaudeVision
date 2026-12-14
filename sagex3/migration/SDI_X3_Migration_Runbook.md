@@ -11616,3 +11616,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Changed:** the description is now kept as Access has it, "TESCO STORES - 2526", not title case. That matches the screenshot and SCRUM-369's "descriptions as Access".
   - Still waiting on Selina for the 59 store numbers on two addresses.
 - **14:21 – Rebate:** Debbie (to Nick) checked the Heinz, Haribo, Tetley, Kenco and Cadbury lines on the Lines tab: correct to the system. The SDI version's file is the same one as before; our builder now gives its figures (see 13:32).
+
+- **14:38 – Live Orders: route progress (Simon: "the overall where we are with manufacturing routes" - the work centres - without losing the exploded BOMs).**
+  - New **Route** column: operations done out of all, with a bar, and the work centre the order is at (Started) or next.
+  - Click a line: a **Route** table (operation, work centre, operation, expected, completed, Done / Started / To do, hours left) sits above the exploded BOM, which is unchanged.
+  - From Sage X3's works order operations (`workOrderOperationLine`, already pulled at each Regenerate):
+    - Done = the completed quantity reaches the expected quantity;
+    - Started = some is completed, or set-up time is booked.
+  - Code: `build_live_orders.read_wo_progress`, the `rp` data, the dashboard's routeCell / routeTable, and How it works.
+  - Checked on a real pull: 3 works orders, Done and To do read correctly. The page script parses.
+  - Deploy: pull, robocopy, `--apply` (copies the dashboard), then **Regenerate** Live Orders.
