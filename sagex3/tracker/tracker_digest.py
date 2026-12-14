@@ -38,6 +38,7 @@ is read or printed by this file. mail.json, if present, overrides both ({"method
 Read-only on the Tracker, Jira and Sage X3: it reads files and sends an email.
 """
 import argparse
+import base64
 import datetime as dt
 import html
 import json
@@ -46,6 +47,7 @@ import re
 import smtplib
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
@@ -72,9 +74,9 @@ HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
 # (it then forwards); switch it to https://sdi-app01.sdi.local:8443 here, or set SDI_PORTAL_URL, when it is.
 PORTAL_BASE = os.getenv("SDI_PORTAL_URL", "http://10.0.0.5:8071").rstrip("/")
 PORTAL = os.getenv("TRACKER_URL", PORTAL_BASE + "/#tracker")
-# 14 Dec (James: "set up a read only to jira as currently I don't think users can see the jira page when they click the
-# button"; "a voice button that talks out the last 2 days"): an item's number opens it in the Tracker, in the portal,
-# which everyone can read - Jira needs a licence per person. LISTEN opens the Tracker's voice briefing.
+# 14 Dec (James: "a voice button that talks out the last 2 days"; "Jira link should still be on there. i can set up jira
+# accounts"): an item's number opens it in Jira, its title opens it in the Tracker (in the portal, which everyone can
+# read). LISTEN opens the Tracker's voice briefing; the email also carries the briefing as a sound file (below).
 LISTEN = PORTAL_BASE + "/#tracker/listen"
 
 
@@ -433,8 +435,8 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
     for n, (i, prev) in enumerate(rows[:limit]):
         ref = i.get("ref") or i["id"]
         key = i.get("jira") if i.get("jira") and i.get("jira") == i.get("id") else ""
-        link = (f'<a href="{esc(item_link(i))}" target="_blank" style="color:{BLUE};text-decoration:none;'
-                f'font-weight:600">{esc(key or i["id"])}</a>')
+        link = (f'<a href="{esc(jira_url + key if key else item_link(i))}" target="_blank" style="color:{BLUE};'
+                f'text-decoration:none;font-weight:600">{esc(key or i["id"])}</a>')
         frm = (f'<span style="color:{MUTED};font:400 11px/16px {FONT}">{esc(prev or "new")} &rarr;</span> '
                if show_from else "")
         who = " · ".join(x for x in (i.get("owner") or "", i.get("raised_by") and f"raised by {i['raised_by']}") if x)
@@ -459,11 +461,180 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
     return T("".join(out))
 
 
+# ------------------------------------------------------------------------------------------- the spoken briefing
+# 14 Dec (James: "The voice button should also appear on the e-mail so that people don't have to access from the tracker
+# page"): an email can't run a voice, so the briefing travels with it as a sound file. The same words as the Tracker
+# page's Listen button (the last two working days: new items, then changed ones), shorter, read by Windows' own speech
+# (System.Speech, on the server - nothing leaves it) into a .wav that every phone and PC plays. DIGEST_AUDIO=0: none.
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+          "December"]
+ROUTINE = re.compile(r"^(owner set to|jira (title|in step)|tracker and jira|jira and tracker)", re.I)
+NOTE_AT = re.compile(r"\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: \d{1,2}:\d\d)?: ")
+AUDIO_MAX = int(os.getenv("DIGEST_AUDIO_MAX", str(2_500_000)))      # Graph: under 4 MB per send, base64 included
+
+
+def since_day(today):
+    d, n = today, 0
+    while n < 2:
+        d -= dt.timedelta(days=1)
+        n += d.weekday() < 5
+    return d
+
+
+def day_of(v):
+    v = str(v or "").strip()
+    m = re.match(r"^(\d{4})-(\d\d)-(\d\d)", v)
+    if m:
+        return m.group(0)
+    m = re.match(r"^(\d{1,2})[./](\d{1,2})[./](\d{2,4})", v)
+    if m:
+        y = m.group(3) if len(m.group(3)) == 4 else "20" + m.group(3)
+        return f"{y}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
+    return ""
+
+
+def spoken(t):
+    """What a voice can read: no brackets, paths, file names, quotes or underscores."""
+    t = re.sub(r"\([^)]*\)", " ", str(t or ""))
+    t = re.sub(r"`[^`]*`|https?://\S+", " ", t)
+    t = " ".join(w for w in t.split() if not re.search(r"[\\/]", w)
+                 and not re.search(r"\.(py|csv|json|xlsx|txt|html|sql|ps1|md)\b", w, re.I))
+    t = re.sub(r'["“”]', "", t)
+    t = re.sub(r"(^|\s)['‘’]+|['‘’]+(?=\s|$|[.,;:])", r"\1", t)
+    t = t.replace("->", " to ").replace("→", " to ").replace("·", ",").replace("&", " and ").replace("_", " ")
+    return re.sub(r"\s+", " ", re.sub(r"\s+([,.;:])", r"\1", t)).strip()
+
+
+def sentences(t):
+    return [x for x in re.split(r"(?<=[.!?])\s+", str(t or "")) if x]
+
+
+def last_note(a):
+    a = str(a or "")
+    cuts = [(m.start(), m.end()) for m in NOTE_AT.finditer(a)]
+    notes = [a[e:(cuts[n + 1][0] if n + 1 < len(cuts) else len(a))] for n, (_, e) in enumerate(cuts)] or sentences(a)[-1:]
+    for x in reversed(notes):
+        first = (sentences(spoken(x)) or [""])[0]
+        if first and not ROUTINE.match(first):
+            return first if len(first) <= 230 else first[:227].rsplit(" ", 1)[0] + "…"
+    return ""
+
+
+def briefing_lines(items, today=None, max_new=6, max_up=8):
+    """The spoken briefing, line by line: the same rules as the Tracker page's Listen button."""
+    today = today or dt.date.today()
+    since = since_day(today)
+    s0 = since.isoformat()
+    changed = lambda i: max(str(i.get("changed_at") or "")[:10], str(i.get("jira_updated") or "")[:10])
+    pr = lambda i: {"P1": 0, "P2": 1}.get(i.get("priority"), 2)
+    nw = sorted([i for i in items if day_of(i.get("raised")) >= s0], key=lambda i: day_of(i.get("raised")), reverse=True)
+    nw.sort(key=pr)                                   # go-live items first, newest first within each
+    ids = {i["id"] for i in nw}
+    up = sorted([i for i in items if i["id"] not in ids and changed(i) >= s0], key=lambda i: changed(i), reverse=True)
+    up.sort(key=pr)
+    stop = lambda t: t if re.search(r"[.!?…]$", t) else t + "."
+    who = lambda o: ("" if not (o or "").strip() or re.fullmatch(r"(?i)sdi|-", o.strip())
+                     else re.sub(r"\s*\(([^)]*)\)", r", \1", re.sub(r"\s*/\s*", " and ", o.strip())))
+    days = (GO_LIVE - today).days
+    part = "morning" if dt.datetime.now().hour < 12 else "afternoon"
+    L = [f"Good {part}. This is the Sage X3 programme briefing for the last two working days, since "
+         f"{since.strftime('%A')} {since.day} {MONTHS[since.month - 1]}. {len(nw)} new item{'s' if len(nw) != 1 else ''} "
+         f"and {len(up)} updated." + (f" Go-live is in {days} day{'s' if days != 1 else ''}." if days > 0 else "")]
+    if nw:
+        L.append(f"New items, {len(nw)}.")
+        for i in nw[:max_new]:
+            w = who(i.get("owner"))
+            L.append(("Needed for go-live: " if i.get("priority") == "P1" else "") + stop(spoken(i.get("title")))
+                     + (f" With {spoken(w)}." if w else ""))
+        if len(nw) > max_new:
+            L.append(f"And {len(nw) - max_new} more new items on the Tracker.")
+    if up:
+        L.append(f"Updated, {len(up)}.")
+        for i in up[:max_up]:
+            w, n = who(i.get("owner")), last_note(i.get("answer"))
+            L.append(stop(spoken(i.get("title"))) + (" Now done." if done(i.get("status")) else
+                                                      f" Status: {str(i.get('status') or 'to do').lower()}.")
+                     + (f" With {spoken(w)}." if w else "") + (f" Latest: {n}" if n else ""))
+        if len(up) > max_up:
+            L.append(f"And {len(up) - max_up} more updated items on the Tracker.")
+    if not nw and not up:
+        L.append("Nothing new or changed in that time.")
+    L.append("That is the briefing. The detail is on the Tracker, and in this email.")
+    return L
+
+
+SPEAK_PS1 = r"""param([string]$Text, [string]$Out, [int]$Hz = 11025)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+$all = @($s.GetInstalledVoices() | Where-Object { $_.Enabled })
+$v = $all | Where-Object { $_.VoiceInfo.Culture.Name -eq 'en-GB' } | Select-Object -First 1
+if (-not $v) { $v = $all | Where-Object { $_.VoiceInfo.Culture.Name -like 'en-*' } | Select-Object -First 1 }
+if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }
+$fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo($Hz, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+$s.SetOutputToWaveFile($Out, $fmt)
+$s.Speak([System.IO.File]::ReadAllText($Text, [System.Text.Encoding]::UTF8))
+$s.SetOutputToNull()
+$s.Dispose()
+Write-Output ('voice=' + $(if ($v) { $v.VoiceInfo.Name } else { 'default' }))
+"""
+
+
+def speak_wav(lines, out):
+    """-> (path, note): the briefing read into a .wav by Windows' speech, or (None, why not). Never raises."""
+    if os.getenv("DIGEST_AUDIO", "1") == "0":
+        return None, "switched off (DIGEST_AUDIO=0)"
+    ps = next((x for x in ("powershell.exe", "powershell") if shutil_which(x)), None)
+    if not ps:
+        return None, "no Windows PowerShell here (the server makes it)"
+    work = Path(tempfile.mkdtemp(prefix="briefing_"))
+    try:
+        (work / "speak.ps1").write_text(SPEAK_PS1, encoding="utf-8")
+        for hz, n_up in ((11025, None), (8000, None), (8000, 4)):
+            ls = lines if n_up is None else _trim(lines, n_up)
+            (work / "text.txt").write_text("\n\n".join(ls), encoding="utf-8")
+            r = subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(work / "speak.ps1"),
+                                "-Text", str(work / "text.txt"), "-Out", str(out), "-Hz", str(hz)],
+                               capture_output=True, text=True, timeout=300)
+            if r.returncode != 0 or not Path(out).exists():
+                return None, "Windows speech failed: " + " | ".join((r.stderr or r.stdout or "").strip().splitlines()[-2:])
+            if Path(out).stat().st_size <= AUDIO_MAX:
+                return Path(out), (r.stdout or "").strip() + f"; {hz} Hz"
+        return None, f"too long to attach ({Path(out).stat().st_size:,} bytes even shortened)"
+    except Exception as e:                       # noqa: BLE001 - the email goes without it, and says why in the log
+        return None, f"{type(e).__name__}: {e}"
+    finally:
+        for f in work.glob("*"):
+            f.unlink(missing_ok=True)
+        work.rmdir()
+
+
+def _trim(lines, n_up):
+    """Fewer updated items (for a briefing too long to attach)."""
+    try:
+        k = next(n for n, x in enumerate(lines) if re.match(r"Updated, \d+\.$", x))
+    except StopIteration:
+        return lines
+    end = next((n for n in range(k + 1, len(lines)) if lines[n].startswith(("And ", "That is the briefing"))), len(lines))
+    return lines[:k + 1 + n_up] + [x for x in lines[end:] if not x.startswith("And ")]
+
+
+def shutil_which(x):
+    import shutil
+    return shutil.which(x)
+
+
+def minutes(lines):
+    return max(1, round(sum(len(x.split()) for x in lines) / 165))
+
+
 # ---------------------------------------------------------------------------------------------------------- the email
-def build(items, doc, state, reader="", today=None, history=None, reader_full=""):
+def build(items, doc, state, reader="", today=None, history=None, reader_full="", audio=None):
+    """audio: (file name, minutes) of the spoken briefing attached to this email, or None."""
     today = today or dt.date.today()
     history = history if history is not None else _read_json("history.json", [])
     jira_url = doc.get("jira_url") or "https://wearesdi.atlassian.net/browse/"
+    jira_home = jira_url.rsplit("/browse/", 1)[0] + "/jira/software/projects/SCRUM/boards"
     c = counts(items)
     open_ = [i for i in items if not done(i.get("status"))]
     p1_all = [i for i in items if i.get("priority") == "P1"]
@@ -504,6 +675,9 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
                 f'</span></td></tr>', width="auto", extra=";margin-top:18px")
             + f'<div style="padding-top:20px">{button("Open the Tracker  →", PORTAL, BLUE, width=220)}&nbsp;&nbsp;'
             f'{button("🔊 Listen: the last 2 days", LISTEN, "#F5D947", NAVY, width=250)}</div>'
+            + (f'<div style="font:400 13px/19px {FONT};color:#CBD5E1;margin-top:12px">&#128264; The spoken briefing is also '
+               f'<b style="color:#FFFFFF">attached to this email</b> ({esc(audio[0])}, about {audio[1]} min) - tap it to '
+               f'listen on your phone or PC, wherever you are.</div>' if audio else "")
             + '</td></tr>')
 
     # ---- things to check (the HR summary's amber bar)
@@ -563,9 +737,11 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
         pts.append(f"<b>{len(mine)}</b> item{'s are' if len(mine) != 1 else ' is'} waiting on you - listed below.")
     if qs:
         pts.append(f"<b>{len(qs)}</b> Customer Services questions open; the longest has waited <b>{oldest_q}</b> days.")
-    pts.append(f"Every item number opens the item in the Tracker - no Jira login needed. "
-               f"<a href=\"{esc(LISTEN)}\" style=\"color:{BLUE};font-weight:700;text-decoration:none\">🔊 Listen</a> to the "
-               f"last two working days on your phone or PC.")
+    pts.append("Click an item's title to open it in the Tracker, or its number to open it in Jira. "
+               + (f"&#128264; <b>Listen</b>: the spoken briefing of the last two working days is attached "
+                  f"(<b>{esc(audio[0])}</b>)." if audio else
+                  f"<a href=\"{esc(LISTEN)}\" style=\"color:{BLUE};font-weight:700;text-decoration:none\">🔊 Listen</a> to "
+                  f"the last two working days on your phone or PC."))
     intro = (f'<tr><td style="padding:22px 28px 0">'
              + card(f'<div style="font:700 10px/14px {FONT};color:{BLUE};letter-spacing:1.6px;text-transform:uppercase;'
                     f'margin-bottom:6px">At a glance</div>'
@@ -691,11 +867,12 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
         + section("Updated in the last 7 days", item_rows([(i, None) for i in recent], jira_url, limit=8),
                   "Changed in Jira or on the Tracker page.", "Recent")
         + f'<tr><td align="center" style="padding:28px 28px 10px">{button("Open the Tracker  →", PORTAL, BLUE, width=230)}'
-        f'&nbsp;&nbsp;{button("🔊 Listen: the last 2 days", LISTEN, "#F5D947", NAVY, width=250)}</td></tr>'
+        f'&nbsp;&nbsp;{button("🔊 Listen: the last 2 days", LISTEN, "#F5D947", NAVY, width=250)}'
+        f'&nbsp;&nbsp;{button("Open Jira", jira_home, NAVY, width=150)}</td></tr>'
         f'<tr><td style="padding:18px 28px 26px;font:400 11px/17px {FONT};color:{MUTED};border-top:1px solid {LINE}">'
         f'Sent at 9am and 5pm every weekday by SDI Intelligence from the Tracker\'s own list (Jira, Customer Services\' questions '
-        f'and the data-migration fixes), with what people typed on the Tracker page. Item numbers are the Jira numbers; each '
-        f'opens the item in the Tracker, so no Jira login is needed. The Tracker opens on the SDI network: '
+        f'and the data-migration fixes), with what people typed on the Tracker page. An item\'s number opens it in Jira, '
+        f'its title opens it in the Tracker. The Tracker opens on the SDI network: '
         f'<a href="{esc(PORTAL)}" style="color:{BLUE}">{esc(PORTAL)}</a>. To be added or taken off this email, email '
         f'James Gray.</td></tr>'
         '</table></td></tr></table></body></html>')
@@ -766,12 +943,36 @@ def _portal(call):
         os.chdir(here)
 
 
-def send_one(conf, to, subject, body):
+def _graph_send(token, sender, to, subject, body, attachments):
+    """Microsoft Graph sendMail with files attached ([(name, content type, bytes)])."""
+    msg = {"message": {"subject": subject, "body": {"contentType": "HTML", "content": body},
+                       "toRecipients": [{"emailAddress": {"address": to}}],
+                       "attachments": [{"@odata.type": "#microsoft.graph.fileAttachment", "name": n, "contentType": ct,
+                                        "contentBytes": base64.b64encode(data).decode("ascii")}
+                                       for n, ct, data in attachments]},
+           "saveToSentItems": True}
+    urllib.request.urlopen(urllib.request.Request(
+        f"https://graph.microsoft.com/v1.0/users/{urllib.parse.quote(sender)}/sendMail", data=json.dumps(msg).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}, method="POST"), timeout=90)
+
+
+def send_one(conf, to, subject, body, attachments=None):
+    """-> "" when sent as asked, or why the attachment couldn't go (the email itself is then sent without it)."""
+    if conf.get("method") == "portal" and attachments:
+        try:                                          # the portal's own app-only token, its own mailbox
+            tok, why = _portal(lambda mr: mr.app_only_token())
+            if not tok:
+                raise RuntimeError(f"no token: {why}")
+            _graph_send(tok, os.getenv("SDI_REVIEW_FROM") or SENDER_ADDR, to, subject, body, attachments)
+            return ""
+        except Exception as e:                        # noqa: BLE001 - send it as before, without the file
+            send_one(conf, to, subject, body)
+            return f"sent without the briefing file ({type(e).__name__}: {e})"
     if conf.get("method") == "portal":
         res = _portal(lambda mr: mr.send_via_graph([to], subject, body))
         if not res.get("sent"):
             raise SystemExit(f"Not sent to {to}: {res.get('reason')}")
-        return
+        return ""
     if conf.get("method", "smtp") == "graph":
         secret = os.environ.get(conf.get("client_secret_env", "SDI_GRAPH_SECRET"), "")
         if not secret:
@@ -784,15 +985,21 @@ def send_one(conf, to, subject, body):
         access = json.loads(tok.read())["access_token"]
         msg = {"message": {"subject": subject, "body": {"contentType": "HTML", "content": body},
                            "toRecipients": [{"emailAddress": {"address": to}}]}, "saveToSentItems": False}
+        if attachments:
+            msg["message"]["attachments"] = [{"@odata.type": "#microsoft.graph.fileAttachment", "name": n,
+                                              "contentType": ct, "contentBytes": base64.b64encode(d).decode("ascii")}
+                                             for n, ct, d in attachments]
         urllib.request.urlopen(urllib.request.Request(
             f"https://graph.microsoft.com/v1.0/users/{urllib.parse.quote(conf['sender'])}/sendMail",
             data=json.dumps(msg).encode(), headers={"Authorization": f"Bearer {access}",
                                                     "Content-Type": "application/json"}), timeout=30)
-        return
+        return ""
     m = EmailMessage()
     m["Subject"], m["From"], m["To"] = subject, conf.get("from") or SENDER, to
     m.set_content("The SDI Daily Tracker is an HTML email - open it in Outlook, or open the Tracker: " + PORTAL)
     m.add_alternative(body, subtype="html")
+    for n, ct, d in attachments or []:
+        m.add_attachment(d, maintype=ct.split("/")[0], subtype=ct.split("/")[1], filename=n)
     with smtplib.SMTP(conf["host"], int(conf.get("port", 587)), timeout=60) as s:
         if conf.get("starttls", True):
             s.starttls()
@@ -800,6 +1007,7 @@ def send_one(conf, to, subject, body):
         if conf.get("user") and pw:
             s.login(conf["user"], pw)
         s.send_message(m)
+    return ""
 
 
 def full_name(addr):
@@ -848,6 +1056,9 @@ def main(argv=None):
     s = sp.add_parser("send")
     s.add_argument("--to", help="one address only (a test): today isn't remembered")
     sp.add_parser("check")
+    bp = sp.add_parser("briefing", help="print the spoken briefing; --wav also reads it into a sound file")
+    bp.add_argument("--wav", default="")
+    bp.add_argument("--tags", default="")
     a = ap.parse_args(argv)
     doc, items = merged()
     state = _read_json("state.json", {})
@@ -859,6 +1070,14 @@ def main(argv=None):
         Path(a.out).write_text(body, encoding="utf-8")
         print(subject)
         print(a.out)
+        return 0
+    if a.cmd == "briefing":
+        lines = briefing_lines(visible(items, {t for t in a.tags.split(",") if t}), today)
+        print("\n".join(lines))
+        print(f"-- {len(lines)} lines, about {minutes(lines)} min")
+        if a.wav:
+            wav, note = speak_wav(lines, Path(a.wav))
+            print(f"{wav} ({wav.stat().st_size:,} bytes; {note})" if wav else f"No sound file: {note}")
         return 0
     if a.cmd == "check":
         r = recipients()
@@ -886,12 +1105,25 @@ def main(argv=None):
     if not targets:
         raise SystemExit(f"Nobody to send to - add an address to {HOME / 'recipients.txt'}")
     HOME.mkdir(parents=True, exist_ok=True)
+    audio = {}                                        # 14 Dec: the spoken briefing, made once per view
     for to, tags in targets:
-        subject, body = build(visible(items, tags), doc, state, first_name(to), today, reader_full=full_name(to))
-        send_one(conf, to, subject, body)
+        view = visible(items, tags)
+        k = tuple(sorted(tags))
+        if k not in audio:
+            lines = briefing_lines(view, today, max_new=5, max_up=6)   # about 2 minutes
+            name = f"SDI Tracker briefing - {today:%a} {today.day} {today:%b}.wav"
+            wav, note = speak_wav(lines, HOME / f"briefing_{'_'.join(k) or 'internal'}.wav")
+            audio[k] = ((name, minutes(lines), wav.read_bytes()) if wav else None, note)
+            print(f"briefing ({'/'.join(k) or 'internal'}): " + (f"{name}, {len(audio[k][0][2]):,} bytes; {note}" if wav
+                                                                 else f"not attached - {note}"))
+        a_file, a_note = audio[k]
+        subject, body = build(view, doc, state, first_name(to), today, reader_full=full_name(to),
+                              audio=(a_file[0], a_file[1]) if a_file else None)
+        miss = send_one(conf, to, subject, body, [(a_file[0], "audio/wav", a_file[2])] if a_file else None)
         with open(HOME / "sent.log", "a", encoding="utf-8") as f:
-            f.write(f"{dt.datetime.now().isoformat(timespec='seconds')}\t{to}\t{subject}\n")
-        print(f"sent to {to}: {subject}")
+            f.write(f"{dt.datetime.now().isoformat(timespec='seconds')}\t{to}\t{subject}"
+                    + (f"\t{miss}" if miss else ("\twith the briefing" if a_file else f"\tno briefing: {a_note}")) + "\n")
+        print(f"sent to {to}: {subject}" + (f" - {miss}" if miss else ""))
     if not a.to:
         remember(items, today)
     return 0
