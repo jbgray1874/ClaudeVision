@@ -98,6 +98,9 @@ aren't brought into Sage X3 as orders, so each one is invoiced by hand; it's tic
 invoice appears.</td></tr>
 <tr><td>💷 Pro formas</td><td>Each pro forma order: its value with VAT, the money received against it, what's
 still to pay, and whether it can be released. Finance can mark one paid, and anyone can add a note.</td></tr>
+<tr><td>🏬 Multi-site order</td><td>The customer's store list becomes one Sage X3 sales order, with a line per store
+and product, each delivered to that store's address. Every line is checked against Sage X3 before anything is
+sent.</td></tr>
 <tr><td>✅ Order checks</td><td>Lines to put right: a zero price, or no customer PO on the order.</td></tr>
 <tr><td>📚 Book of work</td><td>Every Customer Services item on the Sage X3 Tracker: the team's questions and requests,
 the screens being built, and the questions with Marc, each with its status, who it's with and the latest
@@ -140,6 +143,30 @@ prices.</td></tr>
 across that customer's open pro formas, oldest order first, in the order's currency.</li>
 <li><b>✎ Note</b> leaves a note everyone sees. <b>Not a pro forma</b> takes an order off the list.</li>
 <li>The filter shows the orders still open by default; pick a status, or <b>all</b>, to see the rest.</li></ul>"""),
+    ("Multi-site order, step by step", """<ol><li>Open <b>🏬 Multi-site order</b> and press <b>⬇ Template</b>. At the
+top: the customer's Sage X3 code, their PO and the required date. Below, a row per store and product: <b>Store</b>
+(the store's delivery address code in Sage X3), <b>Product</b>, <b>Quantity</b>, and optionally <b>Price</b> and a
+line's own <b>Required date</b>. Or use the second sheet: a column per product code, with the quantities under it.
+Paste in the customer's store list.</li>
+<li>Press <b>📄 Choose the store list</b>, then <b>Check the list</b>. Each line shows the Sage X3 address it
+found (code, name, postcode) and ✓, or why it can't go.</li>
+<li>When all the lines check out, type the customer PO and press <b>Create the order in Sage X3</b>. The Sage X3
+order number appears, and the order is listed under <b>Orders made here</b>, with your name.</li></ol>
+<div class="tw"><table><tr><th>Checked</th><th>Why it stops</th></tr>
+<tr><td>Customer</td><td>Not in Sage X3.</td></tr>
+<tr><td>Customer PO</td><td>Missing, or already on an order for this customer (so nothing is ordered twice).</td></tr>
+<tr><td>Store</td><td>Not one of the customer's delivery addresses, or matches more than one. A store number
+finds its address with or without leading zeros (345 = 0345); else the store name is tried.</td></tr>
+<tr><td>Product</td><td>Not in Sage X3, or not active.</td></tr>
+<tr><td>Quantity, price, dates</td><td>Not more than 0; not a price; a date that has passed; the same store and
+product twice.</td></tr></table></div>
+<ul><li><b>⟳ Read Sage X3 now</b> reads the customers, their delivery addresses, the products and the orders
+again: press it after an address or product is added in Sage X3.</li>
+<li>Without a price, Sage X3 prices the line from its price list.</li>
+<li>Creating is switched on for <b>SDI Mig (test)</b> first. In We are SDI you can check lists until it's switched
+on there.</li>
+<li>For the big supermarket account, the store's address code becomes its store number once the renumbered
+addresses are loaded (SCRUM-369). Until then, use the address code Sage X3 shows.</li></ul>"""),
     ("Book of work", """<p>The list comes straight from the Tracker, so it's always as current as the Tracker, which is
 kept in step with Jira. Open items come first, newest change first. Filter <b>still open</b>, <b>all</b>, <b>with
 Marc / Acuity</b> or <b>with SDI</b>. Click an item's number to open it in the Tracker, where you can add a note or
@@ -151,7 +178,7 @@ paid and ready to release, pro formas still waiting for payment, and lines to pu
 delivery, installation, design and artwork codes.</li>
 <li>Nothing on this screen changes Sage X3. The paid marks and notes on pro formas are kept by SDI
 Intelligence.</li>
-<li>Being built now: the multi-site order loader and the invoice mailer.</li></ul>"""),
+<li>Being built now: the invoice mailer.</li></ul>"""),
 ])
 
 if __name__ == "__main__":

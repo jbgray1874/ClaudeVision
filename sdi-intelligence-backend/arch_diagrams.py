@@ -407,16 +407,19 @@ CS_SECTION = ("<!-- customer-services -->\n<h2 id=\"customer-services\">How Cust
 <li><b>Pro formas</b> (<code>what=pf</code>, <code>x3_search.pf()</code>, worked out fresh on every ask): an order is a pro forma when its customer reference matches <code>PRO FORMA</code> (any spacing), or someone added it. Its value is Σ gross price × quantity ordered, plus 20% VAT when the customer's tax rule is DOM. Money received is the customer's open receipts in Sage X3 (<code>x3FinanceData.openItem</code>, sign −1, not credit notes), amount less paid, shared across that customer's open pro formas oldest order first, per currency. Delivered and invoiced come from the order lines and Sage X3's invoice lines. Statuses: Invoiced, Released, Paid - release, No value - check the price, Part paid, Awaiting payment.</li>
 <li><b>Paid marks and notes</b> (<code>POST /cs/pf-mark</code>, <code>x3_search.pf_mark()</code>): kept by SDI Intelligence in <code>C:\ProgramData\SDI\cs\proforma_&lt;env&gt;.json</code>, each with who and when; every change is also added to <code>proforma_&lt;env&gt;_log.jsonl</code>. Sage X3 is not changed.</li>
 <li><b>⟳ Read payments now</b> (<code>POST /cs/pf-read</code>, <code>x3_search.pf_refresh()</code>): runs <code>x3_api.py pull open_items sales_invoices sales_invoice_lines</code> for the environment shown, in the background; the page asks <code>GET /cs/pf-read</code> until it has finished, then reads the list again.</li>
+<li><b>Multi-site order</b> (<code>cs_multisite.py</code>, through <code>GET/POST /cs/ms/{what}</code> - one generic pair, read afresh when the file changes, so no restart for later changes): the customer's store list (Excel or CSV; a row per store and product, or a column per product) is read and checked against Sage X3's customers, <code>customerAddress</code> (each store's delivery address), products and order lines (the PO not already used). The checked order is kept under its id in <code>C:\ProgramData\SDI\cs\multisite\plans</code>.</li>
+<li><b>The one write - Create the order:</b> <code>x3Sales.salesOrder.create</code> with <code>SalesOrder_Input</code>, through Estimate → Sage X3's write route (<code>x3_load.send_create</code>: create only, test environments only by its guard, no retry), and only where <code>MS_CREATE_ENVS</code> allows (SDI Mig). Header: salesSite / shippingSite S01A, salesOrderType SON, soldToCustomer, customerOrderReference, orderDate, requestedDeliveryDate. A line per store and product: product, quantityInSalesUnitOrdered, <code>shipToCustomerAddress</code> = <code>CUSTOMER|ADDRESS</code> (as Sage X3 keys it on its pick tickets), requestedDeliveryDate, grossPrice when given. Every field name is Sage X3's own (<code>x3_load.py create-fields salesorder</code>, 10 Dec). The person is named and types the PO to confirm; the PO is checked once more just before the write; a list is created once; every attempt goes to <code>created_log.jsonl</code>.</li>
+<li><b>⟳ Read Sage X3 now</b> (<code>POST /cs/ms/read</code>): <code>x3_api.py pull customers customer_addresses products so_lines</code> in the background, read-only.</li>
 <li><b>Excel that refreshes:</b> <code>/cs/feed.csv</code> with its own read-only token (<code>CS_FEED_TOKEN</code>), the order book only.</li>
 <li><b>The morning email</b> (<code>cs_morning_email.py</code>, 7:45 weekdays, scheduled on the server): the same lists, read fresh from Sage X3 (open items included), sent by SDI Intelligence; pro formas paid and ready to release, and those still waiting for payment.</li>
-<li><b>Never:</b> nothing is written to Sage X3 or Access. The only things written are the list upload, the paid marks and the notes, all on SDI-APP01.</li>
+<li><b>Writes:</b> to Sage X3, only the multi-site order create above (SDI Mig). On SDI-APP01: the list upload, the paid marks and notes, the checked lists and the created-orders log. Nothing is written to Access.</li>
 </ol>
 <!-- /customer-services -->
 """)
 PART_RC = ("<tr><td>Reconciliation</td><td>Access's open supplier items, read live and read-only, against Sage X3's supplier "
            "invoices, item by item; a snapshot of each Access read kept</td><td>SDI-APP01</td></tr>")
 PART_CS = ("<tr><td>Customer Services</td><td>Sage X3's order book for the team; the Access delivered-not-invoiced lines ticked "
-           "off against Sage X3's invoices; pro formas against the customer's receipts; the Tracker's Customer Services items</td><td>SDI-APP01</td></tr>")
+           "off against Sage X3's invoices; pro formas against the customer's receipts; multi-site orders created from a store list; the Tracker's Customer Services items</td><td>SDI-APP01</td></tr>")
 
 
 # ---------------------------------------------------------------- 9 Dec: "What it's built with", one per screen
@@ -578,11 +581,14 @@ BUILT += [
   [("<code>x3_search.py</code>", OWN, "the order lists (<code>cs</code>), the Access list ticked off against Sage X3's invoices (<code>dni</code>), the upload check (<code>save_dni</code>), and the pro formas (<code>pf</code>, <code>pf_mark</code>, <code>pf_refresh</code>)"),
    ("<code>dni_exceptions.py</code>", f"{OWN}, run with the build", "<code>dni_lines.csv</code> from the extract's SO_DNI grid and Selina's list"),
    ("<code>cs_morning_email.py</code>", OWN, "the 7:45 email, read fresh from Sage X3 and sent by SDI Intelligence"),
-   ("<code>x3_api.py</code>", f"{OWN}, run as its own process", "⟳ Read payments now: pulls Sage X3's open items and invoices"),
+   ("<code>cs_multisite.py</code>", OWN, "the multi-site order loader: reads and checks the store list, creates the order"),
+   ("<code>x3_load.py</code>", OWN, "the one write: <code>send_create</code> (create only, test environments only) - the route Estimate → Sage X3 uses"),
+   ("<code>openpyxl</code>", "installed (already used by the portal)", "reads the store list and writes its template"),
+   ("<code>x3_api.py</code>", f"{OWN}, run as its own process", "⟳ Read payments now and ⟳ Read Sage X3 now: pulls from Sage X3, read-only"),
    ("<code>csv</code>, <code>hmac</code>, <code>io</code>, <code>json</code>, <code>subprocess</code>, <code>threading</code>", STD, "the list file; the Excel link's own token; the paid marks and their log; the payment read in the background"),
-   ("FastAPI, Starlette", WEB, "<code>/cs/page</code>, <code>/cs/guide</code>, <code>/cs/dni-upload</code>, <code>/cs/pf-mark</code>, <code>/cs/pf-read</code>, <code>/cs/feed.csv</code>; the data comes through <code>/search/data</code>"),
+   ("FastAPI, Starlette", WEB, "<code>/cs/page</code>, <code>/cs/guide</code>, <code>/cs/dni-upload</code>, <code>/cs/pf-mark</code>, <code>/cs/pf-read</code>, <code>/cs/ms/{what}</code>, <code>/cs/feed.csv</code>; the data comes through <code>/search/data</code>"),
    ("the page", "plain HTML and JavaScript", "tabs, tiles, filters, by order, the pro forma buttons, Book of work from the Tracker; no outside libraries")],
-  ["<b>Not used:</b> nothing written to Sage X3 or Access."])),
+  ["<b>Not used:</b> nothing written to Access; Sage X3 is written only by the multi-site order create, on SDI Mig."])),
 ]
 
 

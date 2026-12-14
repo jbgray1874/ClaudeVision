@@ -14,6 +14,7 @@ written from it (rule 1c), and a Notes sheet stating the extract it came from (r
     YA004BPC_customers_load_first      YA004BPCDL_delivery_addresses_load_first      YA004BPS_suppliers_load_first
 Anything for Finance (tax rule, VAT number, address) is on each workbook's 'Check' sheet. Names never go into git.
 """
+import re
 import csv
 import sys
 import tempfile
@@ -174,6 +175,31 @@ def build(run):
         acc_note = (f"From Finance's list ({tl.name}, column T, by Access account): {ch} rows set; "
                     f"{len(prov)} provisional (on 'Check')")
 
+    # ---- Finance's answers on accounts Sage X3 refused (Claire, 11 Dec; Ethan's Run 7 log, CRC100) - every customer row:
+    #  * an EU accounting code (Finance's list) is a zero-rated EU supply, so the account is ROW / ROWC like every other
+    #    overseas customer, never DOM / DOM from a UK VAT code left in Access ("invoiced against their Swedish VAT
+    #    registration"; X3 has no EU tax rule, its overseas customers are ROW / ROWC)
+    #  * a company registration number that is the account's VAT number is no company number: Access keeps the VAT
+    #    number in both fields, and Sage X3 refuses it where the country checks the format (Sweden). It is blanked; the
+    #    VAT number stays in its own field
+    fin_note = "no change needed"
+    if bpc_rows:
+        fixed = []
+        for r in bpc_rows:
+            if r[16].strip().upper() == "EU" and r[14].strip().upper() == "DOM":
+                c_report.append([r[1], r[17], "Tax rule", f"{r[0]} / {r[14]}", "ROW / ROWC",
+                                 "Finance's accounting code is EU: zero-rated EU supply (Claire, 11 Dec)"])
+                r[0], r[14] = "ROW", "ROWC"
+                fixed.append(r[1])
+            crn, eec = re.sub(r"\s", "", r[10]).upper(), re.sub(r"\s", "", r[12]).upper()
+            if crn and crn == eec and r[24].strip().upper() not in ("GB", "XI"):
+                c_report.append([r[1], r[17], "Co. Reg. No. (CRN)", r[10], "",
+                                 "it held the VAT number, which stays in the VAT field (Ethan's Run 7 log)"])
+                r[10] = ""
+                fixed.append(r[1])
+        if fixed:
+            fin_note = f"{len(set(fixed))} accounts set from Finance's answers (on 'Check')"
+
     notes = lambda title, what: [[title], [], src,
                                  ["What", what],
                                  ["Why", "The target X3 doesn't hold these accounts yet; the set's orders and open items "
@@ -182,7 +208,8 @@ def build(run):
                                            "Ethan's character rule, tax rule from the Access VAT code, a VAT number only "
                                            "when valid, UK postcodes tidied. Anything to confirm is on 'Check'"],
                                  ["Accounting code", acc_note],
-                                 ["Supplier VAT / company no.", ids_note]]
+                                 ["Supplier VAT / company no.", ids_note],
+                                 ["Finance's account answers", fin_note]]
     made = []
     if bpc_rows:
         made.append(sheet(out / "YA004BPC_customers_load_first.xlsx", "Customers", bp.CUSTOMER, bpc_rows,

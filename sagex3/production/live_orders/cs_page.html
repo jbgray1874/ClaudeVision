@@ -64,6 +64,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{b
 .p-no{background:var(--rb);color:var(--r)}.p-po{background:var(--soft);color:var(--t);border:1px solid var(--line)}
 .late{color:var(--r);font-weight:700}.wk{color:var(--a);font-weight:700}
 .warn{border-left:4px solid var(--a);background:var(--ab);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.ok{border-left:4px solid #16a34a;background:rgba(22,163,74,.08);border-radius:10px;padding:10px 14px;margin-bottom:12px}
 .err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:10px 14px;margin-bottom:12px}
 .soon{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}
 .soon h3{margin:0 0 4px;font-size:14px}.soon p{margin:4px 0;color:var(--muted);font-size:13px}
@@ -99,6 +100,7 @@ body.sideopen #sdiChrome{display:none}
   <button data-v="acc">📋 To invoice from Access<span class="n" id="n-acc"></span></button>
   <button data-v="pf">💷 Pro formas<span class="n" id="n-pf"></span></button>
   <button data-v="chk">✅ Order checks<span class="n" id="n-chk"></span></button>
+  <button data-v="ms">🏬 Multi-site order</button>
   <button data-v="work">📚 Book of work<span class="n" id="n-work"></span></button>
   <button data-v="soon">🗓 Coming next</button>
   <button data-v="help">📖 How it works</button>
@@ -130,10 +132,27 @@ body.sideopen #sdiChrome{display:none}
     </div>
     <div class="tbl" id="tbl"></div>
   </section>
+  <section class="card hide" id="mssec"><h2>🏬 Multi-site order</h2>
+    <p class="note">Drop in the customer's store list. It becomes <b>one Sage X3 sales order</b> with a line per store and product, each line delivered to that store's address. Everything is checked against Sage X3 first: the customer, each store's address, each product, and that the PO isn't on an order already. Nothing is sent until you confirm.</p>
+    <div class="tools">
+      <button id="mstpl" title="An Excel template: the order details, then a row per store and product (or a column per product)">⬇ Template</button>
+      <button id="msread" title="Read the customers, their delivery addresses, the products and the order lines from Sage X3 again">⟳ Read Sage X3 now</button>
+      <span class="cnt" id="msdata"></span>
+    </div>
+    <div class="tools">
+      <label class="upbtn" style="cursor:pointer"><input type="file" id="msfile" accept=".xlsx,.xlsm,.csv" hidden>📄 Choose the store list</label>
+      <span id="msfname" class="cnt"></span>
+      <input id="mscust" placeholder="Customer (if not in the list)" size="22">
+      <input id="mspo" placeholder="Customer PO (if not in the list)" size="24">
+      <label>Required <input type="date" id="msreq"></label>
+      <button id="mscheck" class="y">Check the list</button>
+    </div>
+    <div id="msres"></div>
+    <h2 style="margin-top:14px">Orders made here</h2><div class="tbl" id="mshist"></div>
+  </section>
   <section class="card hide" id="soon"><h2>🗓 Coming next</h2>
     <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
       <div class="soon"><h3>📧 Morning email, 8am</h3><p>Late lines, this week's lines not yet delivered, what's ready to ship, delivered but not invoiced, and lines to put right - sent to the team every weekday.</p><p><b>Built:</b> switched on once the recipients are agreed.</p></div>
-      <div class="soon"><h3>🏬 Multi-site orders</h3><p>Drop in the customer's store list; the order is created with a line per store, addresses checked first. Nobody types 70 lines.</p><p><b>Being built</b> (CSQ-41).</p></div>
       <div class="soon"><h3>✉ Invoice emails</h3><p>One email per customer with all that day's invoices attached, logged.</p><p><b>Being built</b> (CSQ-37).</p></div>
     </div></section>
   <section class="card hide" id="help"><h2>📖 How it works</h2>
@@ -147,6 +166,7 @@ body.sideopen #sdiChrome{display:none}
       <li><b>To invoice from Access:</b> order lines delivered in Access but not invoiced there - Selina's list, as Access held them at the cut-over. Invoice each one by hand in Sage X3. It's ticked off here when its Sage X3 invoice appears: an invoice on the Sage X3 order made from the Access order (same part), or one raised by hand with no order (same customer and part), dated on or after the cut-over. Each invoice is counted once; a credit note counts back. <b>Status</b>: To invoice, Part invoiced or Invoiced. What's still to invoice is also what's left of Finance's delivered-not-invoiced accrual.</li>
       <li><b>To invoice from Access - more:</b> <b>On Selina's list</b> says whether a line was on her list of 10 Dec; the others are delivered and not invoiced in Access too (they're in Finance's accrual), so they need invoicing or a decision - the filter <b>Not on Selina's list</b> shows just those. <b>By order</b> adds each Access order up: its lines, what's still to invoice and its value. Each line's quantity is delivered less invoiced on the order line itself, so a despatch note reversed in Access is already taken off - it can't be counted twice.</li>
       <li><b>Pro formas:</b> each pro forma order - its customer reference says PROFORMA, or someone added it here - with its value (with VAT at 20% for UK customers), the money received and what's still to pay. Money received is the customer's receipts in Sage X3 not yet allocated to an invoice, shared out to their open pro formas oldest first. <b>✓ Mark paid</b> is Finance's word that the money is in (it counts as paid whatever the receipts say; <b>Undo paid</b> takes it off). <b>Paid - release</b> means the order can go. <b>⟳ Read payments now</b> reads Sage X3's receipts and invoices again. Every mark keeps who and when.</li>
+      <li><b>Multi-site order:</b> the customer's store list (Excel or CSV, as the ⬇ Template lays it out: the customer, their PO and the required date, then a row per store and product, or a column per product) becomes one Sage X3 sales order with a line per store, each delivered to that store's address. <b>Check the list</b> reads it and checks every line against Sage X3; a line that can't go says why. Then type the customer PO and press <b>Create</b>. Creating is switched on for SDI Mig (test) first.</li>
       <li><b>Book of work:</b> every Customer Services item on the Sage X3 Tracker - the team's questions and requests, the screens being built for you, and the questions with Marc - with its status, who it's with and the latest note. Click an item to open it in the Tracker. It's the same list Jira holds, kept in step.</li>
       <li><b>Order checks:</b> lines to put right - a zero price, or no customer PO on the order. (Project code isn't checked until it's decided whether it's mandatory - CSQ-27.)</li>
       <li><b>⬇ Excel</b> saves the lines shown. <b>🔗 Excel that refreshes</b> gives a link for a spreadsheet that updates itself from Sage X3.</li>
@@ -305,12 +325,44 @@ function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loadin
     const m=d.meta||{};$('#asat').textContent=`Sage X3 order lines as at ${(m.days||{}).so_lines||'?'} · ${fmt(ROWS.length)} lines to deliver or invoice`;
     counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the order book: ${esc(e.message)}</div>`})}
 function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
-  $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#help').classList.toggle('hide',v!=='help');
+  $('#view').classList.toggle('hide',!data);$('#soon').classList.toggle('hide',v!=='soon');$('#mssec').classList.toggle('hide',v!=='ms');if(v==='ms')msLoad();$('#help').classList.toggle('hide',v!=='help');
   $$('.fx').forEach(el=>el.classList.toggle('hide',v==='dni'||v==='chk'||v==='acc'));$('#fready').classList.toggle('hide',v!=='out');
   $('#fstat').classList.toggle('hide',v!=='acc');$('#byordl').classList.toggle('hide',v!=='acc');$('#dniupl').classList.toggle('hide',v!=='acc');$('#fwork').classList.toggle('hide',v!=='work');$('#fpf').classList.toggle('hide',v!=='pf');$('#pftools').classList.toggle('hide',v!=='pf');
   if(v==='pf')$$('.fx').forEach(el=>el.classList.add('hide'));
   $$('.fx').forEach(el=>{if(v==='work')el.classList.add('hide')});
   try{sessionStorage.setItem('csTab',v)}catch(e){}if(data)draw()}
+
+// ---- 14 Dec (SCRUM-404, CSQ-41): the multi-site order loader - one order, a line per store, checked against Sage X3
+let MSP=null,MSPOLL=null;
+const msPost=(p,body)=>fetch(U('/api/live-orders/cs/ms/'+p),{method:'POST',headers:Object.assign({'Content-Type':'application/json'},HD()),body:JSON.stringify(body||{})}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
+function msLoad(){msStatus();msHist()}
+function msStatus(){get('/api/live-orders/cs/ms/status').then(st=>{const d=st.data||{},r=st.read||{};
+  $('#msread').disabled=!!r.running;$('#msread').textContent=r.running?'Reading Sage X3…':'⟳ Read Sage X3 now';
+  $('#msdata').textContent=r.running?'Reading customers, addresses, products and orders from Sage X3…':
+    `Sage X3 as read: customers ${d.customers||'not read'} · addresses ${d.customer_addresses||'not read'} · products ${d.products||'not read'} · orders ${d.so_lines||'not read'}`+
+    (r.finished&&r.ok===false?' · last read failed: '+(r.lines||[]).join(' '):'')+(st.can_create?'':` · creating orders is switched on for ${(st.create_envs||[]).join(', ')}`);
+  clearTimeout(MSPOLL);if(r.running)MSPOLL=setTimeout(msStatus,4000)}).catch(e=>{$('#msdata').textContent='Not available: '+e.message})}
+function msHist(){get('/api/live-orders/cs/ms/history').then(h=>{const rs=h.rows||[];
+  $('#mshist').innerHTML=rs.length?`<table><thead><tr><th>When</th><th>By</th><th>Customer</th><th>Customer PO</th><th>Stores</th><th>Lines</th><th>Sage X3 order</th><th>List</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r.at.replace('T',' ').slice(0,16))}</td><td>${esc(r.by)}</td><td>${esc(r.customer)}</td><td>${esc(r.po)}</td><td class="n">${fmt(r.stores)}</td><td class="n">${fmt(r.lines)}</td><td><b>${esc(r.order)}</b></td><td>${esc(r.file)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">None yet in this environment.</p>'}).catch(()=>{})}
+function msShow(p){MSP=p;const ok=p.lines.filter(x=>x.ok).length;
+  const tile=(v,l,c)=>`<div class="tile" style="cursor:default"><b class="${c||''}">${v}</b><span>${esc(l)}</span></div>`;
+  let h=`<div class="tiles">${tile(esc(p.customer||'?'),p.customer_name||'customer')}${tile(esc(p.po||'?'),'customer PO')}${tile(fmt(p.stores),'stores')}${tile(fmt(p.lines.length),'order lines')}${tile(fmt(p.qty),'quantity')}${tile(p.priced?'£'+fmt(p.value,2):'Sage X3 prices it',p.priced?`value of the ${fmt(p.priced)} priced lines`:'no prices in the list')}${tile(fmt(p.bad),'lines to put right',p.bad?'late':'')}</div>`;
+  if(p.stops.length)h+=`<div class="err"><b>Can't go yet:</b><ul>${p.stops.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  h+=`<div class="tbl"><table><thead><tr><th>Row</th><th>Store</th><th>Sage X3 address</th><th>Product</th><th>Description</th><th>Quantity</th><th>Price</th><th>Required</th><th>Check</th></tr></thead><tbody>${p.lines.map(x=>`<tr${x.ok?'':' style="background:rgba(220,38,38,.08)"'}><td class="n">${x.row}</td><td>${esc(x.store)}</td><td>${x.address?`<b>${esc(x.address)}</b> ${esc(x.address_name)}`:''}</td><td>${esc(x.product)}</td><td class="wrap">${esc(x.description)}</td><td class="n">${fmt(x.qty)}</td><td class="n">${x.price==null?'':fmt(x.price,2)}</td><td>${dd(x.required)}</td><td>${x.ok?'✓':esc(x.why)}</td></tr>`).join('')}</tbody></table></div>`;
+  if(p.ready)h+=`<div class="ok" style="margin-top:10px">All ${fmt(p.lines.length)} lines check out. Type the customer PO to confirm, then create the order in ${esc(ENVS[ENV])}:
+    <input id="msconf" placeholder="${esc(p.po)}" size="20"> <button id="mscreate" class="y">Create the order in Sage X3</button> <span id="msout"></span></div>`;
+  else if(!p.can_create&&!p.stops.length&&!p.bad)h+=`<div class="note" style="margin-top:10px">The list checks out. Creating orders is switched on for SDI Mig (test) first - switch to it at the top to create this one there.</div>`;
+  $('#msres').innerHTML=h;
+  const b=$('#mscreate');if(b)b.onclick=()=>{const by=myName();if(!by)return;b.disabled=true;$('#msout').textContent='Creating…';
+    msPost('create',{id:p.id,by,confirm:$('#msconf').value}).then(r=>{$('#msout').innerHTML=`<b>Created: Sage X3 order ${esc(r.order)}</b> - ${fmt(r.lines)} lines to ${fmt(r.stores)} stores.`;msHist()})
+    .catch(e=>{b.disabled=false;$('#msout').innerHTML=`<span class="late">${esc(e.message)}</span>`})}}
+$('#msfile').onchange=()=>{const f=$('#msfile').files[0];$('#msfname').textContent=f?f.name:''};
+$('#mscheck').onclick=()=>{const f=$('#msfile').files[0];if(!f){$('#msres').innerHTML='<div class="err">Choose the store list first.</div>';return}
+  const rd=new FileReader();$('#mscheck').disabled=true;$('#msres').innerHTML='<p class="note">Checking against Sage X3…</p>';
+  rd.onload=()=>{const b64=String(rd.result).split(',')[1]||'';msPost('check',{name:f.name,file:b64,customer:$('#mscust').value,po:$('#mspo').value,required:$('#msreq').value})
+    .then(msShow).catch(e=>{$('#msres').innerHTML=`<div class="err">${esc(e.message)}</div>`}).finally(()=>{$('#mscheck').disabled=false})};rd.readAsDataURL(f)};
+$('#msread').onclick=()=>{$('#msread').disabled=true;msPost('read').then(msStatus).catch(e=>{$('#msread').disabled=false;$('#msdata').textContent=e.message})};
+$('#mstpl').onclick=()=>{fetch(U('/api/live-orders/cs/ms/template'),{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Multi-site store list template.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}).catch(e=>alert('Template not available: '+e.message))};
 $('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 $('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const f=JSON.parse(t.dataset.f||'{}');if(!Object.keys(f).length)return;Object.entries(f).forEach(([k,v])=>$('#'+k).value=v);draw()});
 $('#tbl').addEventListener('click',e=>{const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
@@ -335,9 +387,9 @@ $('#dnifile').onchange=()=>{const f=$('#dnifile').files[0];if(!f)return;const en
 $('#feedbtn').onclick=()=>{const c=$('#feedcard');if(!c.classList.contains('hide')){c.classList.add('hide');return}c.classList.remove('hide');$('#feed').innerHTML='<span class="muted">Getting the link…</span>';
   get('/api/live-orders/cs/feed-link').then(j=>{$('#feed').innerHTML=j.url?`<code>${esc(location.origin+j.url)}</code><p class="note" style="margin-top:6px">${esc(ENVS[ENV])}. Switch the environment above for the other one's link.</p>`:`<span class="muted">${esc(j.detail||'Not switched on on the server yet.')}</span>`})
     .catch(e=>{$('#feed').innerHTML=`<span class="muted">Not switched on on the server yet (${esc(e.message)}).</span>`})};
-$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}$('#feedcard').classList.add('hide');load()});
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}$('#feedcard').classList.add('hide');MSP=null;$('#msres').innerHTML='';load();if(VIEW==='ms')msLoad()});
 $('#reload').onclick=load;
-try{const t=sessionStorage.getItem('csTab');if(t&&(VIEWS[t]||t==='soon'||t==='help'))go(t);else go('out')}catch(e){go('out')}
+try{const t=sessionStorage.getItem('csTab');if(t&&(VIEWS[t]||t==='soon'||t==='help'||t==='ms'))go(t);else go('out')}catch(e){go('out')}
 load();
 // 14 Dec (James: "all new pages in SDI Intelligence Sagex3 need a user guide and an architecture button"): beside the
 // screen, as on the other Sage X3 screens. The guide has no data in it; the architecture page is the portal's.

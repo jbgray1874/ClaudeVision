@@ -978,6 +978,59 @@ def cs_pf_read_status(env: str = "uat", x_sdi_key: str | None = Header(default=N
     return mod.pf_status(_env(env))
 
 
+# 14 Dec (SCRUM-404, Selina's CSQ-41): the multi-site order loader - one generic pair of routes, so later changes to
+# cs_multisite.py need no restart (pull + robocopy is enough). Its one write is the Sage X3 sales order create.
+_ms = {}
+
+
+def _ms_mod():
+    import importlib.util
+    f = HOME / "cs_multisite.py"
+    if not f.exists():
+        raise HTTPException(status_code=503, detail=f"cs_multisite.py not found in {HOME} - pull and robocopy")
+    m = f.stat().st_mtime
+    if _ms.get("m") != m:
+        spec = importlib.util.spec_from_file_location("cs_multisite", f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _ms.update(m=m, mod=mod)
+    return _ms["mod"]
+
+
+@router.get("/cs/ms/{what}")
+def cs_ms_get(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _ms_mod()
+    if what not in getattr(mod, "GETS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env", "id")}
+    try:
+        out = getattr(mod, "get_" + what)(**q)
+    except mod.MsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if what == "template":
+        return Response(out, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": 'attachment; filename="Multi-site store list template.xlsx"'})
+    if what == "guide":
+        return HTMLResponse(out, headers={"Cache-Control": "no-store"})
+    return out
+
+
+@router.post("/cs/ms/{what}")
+async def cs_ms_post(what: str, request: Request, x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    mod = _ms_mod()
+    if what not in getattr(mod, "POSTS", ()):
+        raise HTTPException(status_code=404, detail="not a request this screen answers")
+    q = {k: v for k, v in request.query_params.items() if k in ("env",)}
+    body = await request.body()
+    from starlette.concurrency import run_in_threadpool        # the Sage X3 call never holds up the other screens
+    try:
+        return await run_in_threadpool(getattr(mod, "post_" + what), body=body, **q)
+    except mod.MsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 CS_GUIDE = Path(os.getenv("CS_GUIDE", str(HOME.parent.parent / "user_guides" / "Customer_Services_how_to.html")))
 
 

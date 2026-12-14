@@ -11503,3 +11503,49 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Tested on SDI Mig's 10 Dec data: 5 pro forma orders, 4 awaiting payment, 1 at zero value. Browser test from a clean state 10/10. `test_cs_dni.py` ALL PASS.
   - Deploy: pull, robocopy, `add_live_orders_to_portal.py --apply`, then **Restart-Service SDIIntelligence** (new routes `/cs/pf-mark` and `/cs/pf-read`). Then press ⟳ Read payments now on the tab, once per environment.
 - **11:52 – Product descriptions in SDI Mig (James: "we had rebuilt this?").** The rules are in the build (9–10 Dec: no group label in Description 1; a name over 30 characters runs on into Descriptions 2 and 3; drawing number and revision), and SDI Search and Customer Services hide the group label. SDI Mig's product records were never reloaded with them: the 11 Dec set carried only the new products. Needed: a fresh product extract (`extract_products.sql` of 10 Dec, with desc3_full and the drawing), regenerate ZSDIITM, and load it as an update. `x3_verify.py descriptions` shows when it's done.
+
+- **12:37 – Multi-site order loader on Customer Services Sage X3 (SCRUM-404; Selina's CSQ-41; James: "build the multi-site order loader now").**
+  - New tab 🏬 **Multi-site order**. The customer's store list (Excel or CSV) becomes **one Sage X3 sales order, with a line per store and product, each delivered to that store's address**. That answers CSQ-41's open question (one order with a line per store, or an order per store): Sage X3's own `SalesOrderLine_Input` takes a `shipToCustomerAddress` on every line (from `x3_load.py create-fields salesorder`, the field list James pulled from SDI Mig on 10 Dec), so it's one order.
+  - **The list:** the template (⬇ Template) has the customer, the PO and the required date at the top, then a row per store and product (Store, Store name, Product, Quantity, optional Price and Required date). A second sheet takes a column per product code instead.
+  - **Checks, all against Sage X3:**
+    - the customer exists;
+    - the PO isn't already on one of the customer's orders, checked once more just before the write;
+    - each store is one of the customer's delivery addresses (`customerAddress`): by code, ignoring leading zeros, else by name; exactly one match;
+    - the product exists and is active;
+    - each quantity is above 0, and no date has passed;
+    - no store and product appears twice.
+  - **The one write:** `x3Sales.salesOrder.create` through `x3_load.send_create`, the route Estimate → Sage X3 uses (create only, test environments only by its guard), and only where `MS_CREATE_ENVS` allows (SDI Mig). The person is named and types the PO to confirm. A list is created once, and every attempt is logged.
+  - **The order sent:**
+    - header: site S01A, type SON, customer, customer order reference, order date, required date;
+    - each line: product, quantity, `CUSTOMER|ADDRESS` (Sage X3's own key for a ship-to address, as on its pick tickets), date, and the price if one is given (otherwise Sage X3 prices the line).
+  - **⟳ Read Sage X3 now** pulls the customers, `customer_addresses`, products and order lines (read-only).
+  - **Routes:** one generic pair, `/cs/ms/{what}`, read afresh when `cs_multisite.py` changes, so later changes need no restart. This time a **restart is needed** because the routes are new.
+  - **Tests:**
+    - `test_cs_multisite.py`: 27 checks, ALL PASS;
+    - browser test with the real routes and a recorded write: 10 checks, ALL PASS, and the payload is as above.
+
+    It hasn't been run against Sage X3 yet: the first real order goes into SDI Mig after the deploy.
+  - **TES101:** a store's address code becomes its store number once the renumbered addresses load (SCRUM-369). Until then the screen shows which Sage X3 address each store matched.
+- **12:37 – CRC100 (Claire, 11 Dec) into the account build.**
+  - **What Ethan held:** the customer file and delivery address file, for CRC100 only. It was the one account in those files, and it sat in fix-first.
+  - **Why Sage X3 refused it:** Access holds its Swedish VAT number in the company registration field too, and Sweden checks that field's format. It also came out DOM / DOM from its Access VAT code.
+  - **New rules in `build_accounts_load_first.py`, for every customer:**
+    - Finance's accounting code EU means ROW / ROWC, like every other overseas customer (Sage X3 has no EU tax rule);
+    - a company number that only repeats the VAT number, on a non-UK account, is blanked.
+  - **CRC100 now:** ROW / ROWC / EU, country SE, Swedish VAT number, company number blank, Belgian address. It passes every refusal rule (`x3_refusals.py`).
+  - Files for Ethan: `SDI_Mig_CRC100_customer_and_address_14Dec.zip` (1 customer, 1 delivery address).
+- **12:37 – Product descriptions update for SDI Mig, as at the 7 Dec send.**
+  - **Built from:** the 7 Dec 22:06 extract, with the build's rules, compared product by product with SDI Mig's 10 Dec products.
+  - **In the load file:** 882 products whose Description 1 only repeated their group (e.g. STANDARD LINE) get their name in Description 1. Only their descriptions change; category is kept as SDI Mig holds it.
+  - **Not in the load file:** 25 products whose Access text changed since SDI Mig was loaded, listed for SDI to decide.
+  - **Needs the fresh extract:** names over 30 characters running on into Description 2 / 3, because the 7 Dec extract has no full description 3.
+  - **Drawing numbers:** not put in descriptions. Live Orders reads them from Sage X3; the migration fills Sage X3's SDI Drawing Number / Revision fields once Ethan adds them to ZSDIITM.
+  - File: `SDI_Mig_product_descriptions_update_7Dec.zip`.
+- **12:37 – Ethan's 11 Dec loads, in rows.** The 11 Dec set as loaded without errors:
+  - ZSDIITM: 11 products;
+  - YITC: 11 standard costs;
+  - YA004BOM: 14 BOMs, 180 lines;
+  - ZSDIROU2: 16 new routes, 265 operations, plus 6,667 routes set to use status 2 (32,698 operation rows);
+  - YA004BPS: 1 supplier (PLS500).
+
+  Not loaded: the customer and delivery address files, now answered (CRC100, above).
