@@ -845,7 +845,8 @@ def _search_mod():
 def _search(env):
     mod, f = _search_mod()
     root = mod.exports_root(env)
-    key = (env, f.stat().st_mtime, tuple((str(x), x.stat().st_mtime) for x in (mod.newest(root, n) for n in mod.SETS) if x))
+    key = (env, f.stat().st_mtime, tuple((str(x), x.stat().st_mtime) for x in (mod.newest(root, n) for n in mod.SETS) if x),
+           getattr(mod, "drawings_mtime", lambda: None)())       # 14 Dec: a new drawing register shows at once (Dave)
     hit = _search_cache.get(env)
     if hit and hit[0] == key:
         return hit[1], hit[2]

@@ -114,8 +114,8 @@ line's own text and the part's other descriptions, repeats left out and <b>witho
 The Parts list and the BOM &amp; route explorer leave the grouping label out too (9 Dec) - to list a group's parts, use
 Product groups.</p>
 {F("s1b_description.png", "Typing gloss in the Description box finds it in Description 3 of one part and Description 2 of another; the repeated WHITE GLOSS FINISH shows once.", "The parts list searched on one Description box")}
-<p class="muted" style="margin:6px 0 0">The columns: Part, Description (Sage X3's three description boxes in one), Category, Drawing, Rev (the revision on its open
-orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical,
+<p class="muted" style="margin:6px 0 0">The columns: Part, Description (Sage X3's three description boxes in one), Category, Drawing and Rev (the drawing number and revision, as on Live Orders: from Access for existing parts, from
+the estimate for new ones; where there's no drawing revision, Rev is the version on its open orders), Made / bought (from the category: FGML and PHANT are made in-house, FGSL and RAWML bought out), Unit, Physical,
 Free, Due in on POs, Needed for sales, Needed for works orders, Due in on works orders, BOM, Route (Y when it has one) and
 Status. A wide list has a scroll bar above it as well as below.</p></section>
 
@@ -252,7 +252,7 @@ suggested ones left out)</td></tr>
 <tr><td>BOM, where used</td><td>Bills of materials (each part's first BOM code, as on Live Orders)</td></tr>
 <tr><td>Route</td><td>Routing operations</td></tr>
 <tr><td>Rev</td><td>The product version on the part's open sales and works orders</td></tr>
-<tr><td>Drawing</td><td>Worked out from the part code, as on Live Orders</td></tr>
+<tr><td>Drawing</td><td>SDI Intelligence's drawing register, as on Live Orders: Access's part master for existing parts, the estimate's Drawing No. and Rev for new ones (Sage X3's API can't read the SDI Drawing Number / SDI Revision Number boxes). Type a drawing number in the Drawing column's filter to find its part.</td></tr>
 <tr><td>Product groups</td><td>The product's statistical groups (with each group's description)</td></tr>
 <tr><td>Sold last 3 / 12 months; customers</td><td>Sales invoice lines (a credit note counts back) and open sales order
 lines</td></tr>

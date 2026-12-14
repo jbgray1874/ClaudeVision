@@ -19,6 +19,7 @@ and suggested works orders left out). Material cost isn't in the Sage X3 data we
 """
 import argparse
 import collections
+import csv
 import datetime as dt
 import json
 import os
@@ -58,10 +59,54 @@ def live_start():
     return x3_live.start_all()
 
 
+# 14 Dec (Dave: drawing number and revision from the product's SDI Drawing Number / SDI Revision Number boxes, not from
+# the code or a description): Sage X3's API has no drawing fields, so - as Live Orders - Search reads SDI Intelligence's
+# drawing register: Access's part master for existing parts (drawings_from_access.py), the estimate's Drawing No. and
+# Rev for new ones (Estimate -> Sage X3). Read again whenever the file changes. Blank when the part has no drawing.
+# The portal loads this file afresh on every call, so the copy read is kept outside it (in sys.modules) and only read
+# again when the file's time changes; the portal's Search cache key includes that time, so a new register shows at once.
+DRAWINGS_CSV = Path(os.environ.get("DRAWINGS_CSV", r"C:\ProgramData\SDI\drawings\product_drawings.csv"))
+_HOLD = sys.modules.get("_sdi_drawing_register")
+if _HOLD is None:
+    import types
+    _HOLD = sys.modules["_sdi_drawing_register"] = types.ModuleType("_sdi_drawing_register")
+    _HOLD.state = {"mtime": None, "rows": {}}
+_DRG = _HOLD.state
+
+
+def drawings_mtime():
+    try:
+        return DRAWINGS_CSV.stat().st_mtime
+    except OSError:
+        return None
+
+
+def drawing_register():
+    m = drawings_mtime()
+    if m is None:
+        return {}
+    if _DRG["mtime"] != m:
+        out = {}
+        try:
+            with open(DRAWINGS_CSV, encoding="utf-8-sig", newline="") as f:
+                for r in csv.DictReader(f):
+                    k = (r.get("product") or "").strip()
+                    d, v = (r.get("drawing") or "").strip(), (r.get("revision") or "").strip()
+                    if k and (d or v):
+                        out[k] = (d, v)
+        except OSError:
+            return _DRG["rows"]
+        _DRG.update(mtime=m, rows=out)
+    return _DRG["rows"]
+
+
 def drawing_of(code):
-    """As Live Orders: a customer prefix comes off the code (ABC-9149-00-GA1 -> 9149-00-GA1)."""
-    m = re.match(r"^[A-Z&]{2,5}-(\d.*)$", code)
-    return m.group(1) if m else code
+    return drawing_register().get(code, ("", ""))[0]
+
+
+def rev_of(D, code):
+    """The drawing's revision; where it has none, the version on the part's open works / sales orders."""
+    return drawing_register().get(code, ("", ""))[1] or D.rev.get(code, "")
 
 
 # 10 Dec (Selina: "being able to see the Access Supply Chain purchase and sales order numbers still through our search
@@ -343,7 +388,7 @@ def _group_labels(D):
 
 
 PART_COLS = [("Part", "t"), ("Description", "t"), ("Category", "t"),
-             ("Drawing", "t"), ("Rev (open orders)", "t"), ("Made / bought", "t"), ("Unit", "t"), ("Physical", "n"),
+             ("Drawing", "t"), ("Rev", "t"), ("Made / bought", "t"), ("Unit", "t"), ("Physical", "n"),
              ("Free", "n"), ("Due in on POs", "n"), ("Needed for sales", "n"), ("Needed for works orders", "n"),
              ("Due in on works orders", "n"), ("BOM", "t"), ("Route", "t"), ("Status", "t")]
 
@@ -353,7 +398,7 @@ def parts(D):
     rows = []
     for c in sorted(codes):
         p = D.prod.get(c, {})
-        rows.append([c, " · ".join(shown(D, p)), g(p, "productCategory.code"), drawing_of(c), D.rev.get(c, ""), _mb(p), g(p, "stockUnit.code"),
+        rows.append([c, " · ".join(shown(D, p)), g(p, "productCategory.code"), drawing_of(c), rev_of(D, c), _mb(p), g(p, "stockUnit.code"),
                      q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
                      "Y" if D.bom.get(c) else "", "Y" if D.route.get(c) else "",
                      g(p, "productStatus") if p else "not in the product list"])
@@ -1042,7 +1087,7 @@ def _explore(D, code, max_levels=12):
     total_setup = sum(num(r.get("setupTime")) for r in D.route.get(code, []))
     return dict(found=True, code=code, desc=shown(D, p),
                 cat=g(p, "productCategory.code"), mb=_mb(p), unit=g(p, "stockUnit.code"), status=g(p, "productStatus"),
-                drawing=drawing_of(code), rev=D.rev.get(code, ""), stock=_stock(D, code), bom=tree,
+                drawing=drawing_of(code), rev=rev_of(D, code), stock=_stock(D, code), bom=tree,
                 levels=max((t["level"] for t in tree), default=0), route=route,
                 route_totals=dict(setup=q(total_setup), run=q(total_run), ops=len(route)), used_in=used, wos=wos,
                 so_cols=SO_COLS, so=so_rows, po_cols=PO_COLS, po=po_rows)
