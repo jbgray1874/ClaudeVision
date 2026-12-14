@@ -16,6 +16,13 @@ the same connections the portal uses. Nothing here writes anything to X3.
         For an estimate's load files (an Estimate run or saved folder, or the .txt files themselves): is each of the
         product, BOM and route in X3, and is it the same as the file? - "loaded / already there / different / missing".
 
+    python x3_verify.py descriptions [--env mig] [--dir <a pull's day folder>]
+        14 Dec (James: "Product Descriptions have been updated, before Friday am they had not?"): what Sage X3's product
+        descriptions look like now, from the newest products pull (x3_api.py pull products --env mig first): how many
+        still carry the old rule's marks - Description 1 only repeating the group (e.g. STANDARD LINE), a name cut at
+        30 with nothing run on - against the new rule's (a name run on into Description 2 / 3, the drawing number in
+        Description 2). Read-only; prints counts and a few examples of each.
+
 Settings: the same as the portal (X3_LOAD_CONFIG for the Estimate loader connection, x3_api.json for Live Orders).
 Test environments only, like the loader. Nothing secret is printed.
 """
@@ -301,21 +308,70 @@ def files(a):
     return worst
 
 
+def _norm(v):
+    return " ".join(str(v or "").upper().split())
+
+
+def descriptions(a):
+    root = Path(a.dir) if a.dir else None
+    if root is None:
+        base = x3_api.exports_root(a.env)
+        days = sorted((d for d in base.glob("*") if (d / "products.json").exists()), key=lambda d: d.name)
+        if not days:
+            print(f"No products pull in {base} - run: x3_api.py pull products --env {a.env}")
+            return 1
+        root = days[-1]
+    rows = json.loads((root / "products.json").read_text(encoding="utf-8-sig"))
+    rows = rows if isinstance(rows, list) else rows.get("rows", [])
+    groups = {"STANDARD LINE", "PRICE EACH"}
+    old_group, cut30, drawing, ok = [], [], [], 0
+    for r in rows:
+        code = str(r.get("code") or "")
+        d1, d2, d3 = (str(r.get(f"localizedDescription{i}") or "") for i in (1, 2, 3))
+        n1, n2 = _norm(d1), _norm(d2)
+        if n1 and (n1 == n2 or n1 in groups or any(n1.endswith(" " + g) and n1.startswith("BOM-") for g in groups)):
+            old_group.append((code, d1, d2, d3))
+        elif len(d1) == 30 and d1[-1:].isalnum() and (not n2 or n2 in groups or n2.startswith("DRG ")):
+            cut30.append((code, d1, d2, d3))      # a name cut mid-word at 30 and nothing after it: the new rule never leaves that
+        else:
+            ok += 1
+        if n2.startswith("DRG "):
+            drawing.append((code, d1, d2, d3))
+    print(f"Sage X3 {x3_api.ENVS.get(a.env, {}).get('label', a.env)} - products read {root.name} ({root}): {len(rows):,}")
+    for title, lst, what in (
+            ("OLD RULE - Description 1 only repeats the group (e.g. STANDARD LINE)", old_group,
+             "the new build puts the name in Description 1 (Sue, CSQ-51)"),
+            ("OLD RULE - name cut at 30, nothing run on", cut30, "the new build runs the name on into Description 2 / 3"),
+            ("NEW RULE - drawing number in Description 2", drawing, "the drawing rule is in (Live Orders reads it)")):
+        print(f"\n{title}: {len(lst):,}  ({what})")
+        for code, d1, d2, d3 in lst[:5]:
+            print(f"   {code:<22} 1: {d1!r:34} 2: {d2!r:34} 3: {d3!r}")
+    marks = len(old_group) + len(cut30)
+    verdict = (f"UPDATED - none of the old rule's marks are left ({ok:,} products read clean)" if not marks
+               else f"NOT UPDATED - {marks:,} products still carry the old rule's descriptions" if not drawing
+               else f"PART UPDATED - the drawing rule is in, but {marks:,} products still carry the old descriptions")
+    print(f"\nVerdict: {verdict}.")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("connections", "part", "files", "stock"):
+    for name in ("connections", "part", "files", "stock", "descriptions"):
         s = sub.add_parser(name)
         s.add_argument("--env", choices=sorted(x3_api.ENVS), default="uat", help="mig = SDI Mig, uat = We are SDI")
         if name == "part":
             s.add_argument("part", help="the part code")
         if name == "stock":
             s.add_argument("parts", nargs="+", help="part codes - e.g. components of a works order that shows RED")
+        if name == "descriptions":
+            s.add_argument("--dir", help="a pull's day folder (default: the newest with products.json)")
         if name == "files":
             s.add_argument("items", nargs="+", help="a part code (its newest saved folder), an Estimate run / saved folder, "
                                                     "or the .txt load files")
     a = ap.parse_args(argv)
-    return {"connections": connections, "part": part, "files": files, "stock": stock}[a.cmd](a)
+    return {"connections": connections, "part": part, "files": files, "stock": stock,
+            "descriptions": descriptions}[a.cmd](a)
 
 
 if __name__ == "__main__":

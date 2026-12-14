@@ -11469,3 +11469,24 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Checked: upload check (real file 423 lines taken; empty, Excel and other CSV refused; per environment); real routes
     (guides 200, architecture 200, upload 401 without the key); Chromium: both screens' guide and architecture open
     beside the screen, Close works, upload from the page, no errors.
+- **11:39 – SDI Mig certainty list; Claire's answers (11 Dec); Bardon first; the three Customer Services builds go ahead
+  (James: "we don't wait for marc. we build this. he is a software vendor only").**
+  - **Product descriptions in SDI Mig - not updated as of the 10 Dec pull.** New: `x3_verify.py descriptions --env mig`
+    (after `x3_api.py pull products --env mig`) counts the old rule's marks in Sage X3's products: 20,773 read; 1,010
+    with Description 1 only repeating the group (e.g. STANDARD LINE); 5,588 names cut mid-word at 30 with nothing run on;
+    0 drawing numbers in Description 2. The new rule needs the 10 Dec product extract (`extract_products.sql`: full
+    description 3, drawing and revision), a regenerate, and ZSDIITM loaded as an update. Verdict printed; target 0.
+  - **TES101 store codes (SCRUM-369):** ready once Selina marks which address to keep for the 59 store numbers on two
+    addresses; then the delivery-address file is built with store numbers as codes.
+  - **Bardon first (Marc's allocation rule):** from the 7 Dec stock build - 4,854 products with stock; 979 in Bardon (BARD
+    type: 821 only there, 158 there and elsewhere: WH01 145, EXT 31, GDSIN 4); 3,875 never in Bardon. "Bardon first, else
+    FIFO anywhere" changes nothing for the 3,875 and the 821, so a blanket product-site update is safe; it changes only
+    the 158 (Bardon stock used before older stock elsewhere). To confirm: sales order allocation only, not works order
+    issues; EXT (external, 83 products, ~£349k) kept out of the FIFO fallback. 1,213 Access bins still fall back to A001
+    until the TUNN / WH02 locations list arrives.
+  - **Claire (11 Dec), on the Tracker:** CRC100 load as Access (SE, Swedish VAT, Belgian address, EU tax rule); BAL500 UK
+    account fine, UK VAT from Kate, UK address open; GRO500 SIRET - Claire has asked the supplier; LKW500 IBAN given (on
+    the Access account - read it from there); ECO100 / KAO100 = ID, TEC126 = EU, COS101 (Access CWU01) - Kate to check;
+    TEC116 = the German VAT number, load with country DE (Marc to confirm).
+  - **Customer Services:** the pro forma tracker, the multi-site order loader and the invoice mailer are built by us,
+    not waiting on Marc's how-to answers.
