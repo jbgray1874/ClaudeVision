@@ -388,6 +388,40 @@ log = [json.loads(x) for x in (TMP / "work" / "created_log.jsonl").read_text().s
 ok(len(log) == 2 and log[0]["ok"] and not log[1]["ok"] and log[0]["by"] == "Tester" and log[0]["payload"]["invoiceType"] == "PINV",
    "every attempt is logged: who, when, what was sent, Sage X3's answer")
 
+print("== 14 Dec: create every ticked Matched invoice in one go; the background reader switched on / off from the screen")
+ok("Type the invoice number" in refused({"id": r04, "by": "Tester"}), "one invoice with no number typed: still refused")
+
+
+def refused_all(body, env="mig"):
+    try:
+        M.post_create_all(json.dumps(body).encode(), env=env)
+        return ""
+    except M.ReadError as e:
+        return str(e)
+
+
+rows_now = M.get_list("mig")["rows"]
+matched = [r["id"] for r in rows_now if r["status"] == "matched"]
+ids = matched + [r01, r02]
+ok("Type " + str(len(ids)) in refused_all({"ids": ids, "by": "Tester", "confirm": "1"}), "the wrong count typed: refused")
+ok("who you are" in refused_all({"ids": [r02], "confirm": "1"}), "no name: refused, nothing sent")
+n_sent = len(SENT)
+out = M.post_create_all(json.dumps({"ids": ids, "by": "Tester", "confirm": str(len(ids))}).encode(), env="mig")
+res = {x["id"]: x for x in out["results"]}
+good = [i for i in matched if i != r04]
+ok(out["created"] == len(good) and all(res[i]["ok"] and res[i]["x3_id"].startswith("PIH-TEST") for i in good),
+   f"every Matched invoice ticked is created ({out['created']}), each with its Sage X3 number")
+ok(not res[r04]["ok"] and "not allowed" in res[r04]["error"], "  ... one Sage X3 refuses is reported, and the rest still go")
+ok(not res[r01]["ok"] and "Already created" in res[r01]["error"], "  ... one already created is skipped, not sent twice")
+ok(not res[r02]["ok"] and "Only a Matched" in res[r02]["error"], "  ... a Check invoice ticked by mistake is refused")
+ok(len(SENT) - n_sent == len(good) + (1 if r04 in matched else 0), "  ... Sage X3 is called only for the Matched ones")
+ok("At most" in refused_all({"ids": ["%064x" % k for k in range(M.CREATE_ALL_MAX + 1)], "by": "Tester",
+                            "confirm": str(M.CREATE_ALL_MAX + 1)}), f"more than {M.CREATE_ALL_MAX} at once: refused")
+M.post_setting(json.dumps({"auto_read": False, "by": "Tester"}).encode(), env="mig")
+ok((TMP / "work" / "_auto_off").exists() and M.get_info("mig")["auto"]["paused"], "the reader switched off from the screen")
+M.post_setting(json.dumps({"auto_read": True, "by": "Tester"}).encode(), env="mig")
+ok(not (TMP / "work" / "_auto_off").exists() and not M.get_info("mig")["auto"]["paused"], "  ... and on again")
+
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED'} - SDI Purchase Stock Invoice Match tests")
 sys.exit(1 if FAILS else 0)

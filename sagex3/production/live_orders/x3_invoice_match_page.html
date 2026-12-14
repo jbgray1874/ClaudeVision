@@ -110,7 +110,8 @@ body.sideopen #sdiChrome{display:none}
     <div class="tiles" id="tiles"></div>
     <div class="wtiles" id="wtiles"></div>
     <div class="tools"><input id="q" placeholder="Search supplier, invoice, PO, reason, note…" style="min-width:280px" aria-label="Search"><button id="csv">⬇ Excel (CSV)</button>
-      <span id="bulk"><span class="muted">Mark ticked as:</span> <button data-mk="">To do</button> <button data-mk="query">Query</button> <button data-mk="done">Done</button> <span class="muted" id="nsel"></span></span><span class="muted" id="rcnt"></span></div>
+      <span id="bulk"><span class="muted">Mark ticked as:</span> <button data-mk="">To do</button> <button data-mk="query">Query</button> <button data-mk="done">Done</button> <span class="muted" id="nsel"></span></span>
+      <span id="mk3"><button id="tickm" title="Tick every Matched invoice shown that can go into Sage X3 (not a test-mode match, not created yet)">Tick all Matched</button> <button id="mkall" style="background:var(--g);color:#fff;border-color:var(--g)" title="Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them">Create ticked in Sage X3</button></span><span class="muted" id="rcnt"></span></div>
     <div class="tbl"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selall" title="Tick every invoice shown" aria-label="Tick every invoice shown"></th><th>Status</th><th>Invoice</th><th>Date</th><th>Supplier (as printed)</th><th>Sage X3 supplier</th><th>PO on invoice</th><th>Sage X3 PO</th><th class="n">Net</th><th class="n">VAT</th><th class="n">Gross</th><th>Cur</th><th>Why</th><th>Work</th><th>PDF</th></tr></thead><tbody id="rows"><tr><td colspan="15" class="muted">Nothing read yet.</td></tr></tbody></table></div>
   </section>
 
@@ -150,9 +151,10 @@ function status(i){INFO=i;
   const u=i.usage||{},tok=n=>n.toLocaleString('en-GB');
   const use=u.reads?` · ${tok(u.reads)} read so far${u.avg_in?`, about ${tok(u.avg_in)} tokens in and ${tok(u.avg_out)} out each, ${u.avg_seconds}s`:''}${u.cost!=null&&u.avg_in?` · about $${u.cost.toFixed(2)} so far ($${u.per_invoice.toFixed(3)} each; list price $${u.prices[0]} / $${u.prices[1]} per million tokens)`:''}`:'';
   const a=i.auto||{},when=a.age_min==null?'':a.age_min<90?`${a.age_min} min ago`:`${Math.round(a.age_min/60)} h ago`,good=!a.paused&&a.age_min!=null&&a.age_min<=45&&['ok','idle'].includes(a.state);
-  const auto=(!a.state||a.state==='not set up')?(a.paused?`<div class="si amber"><b>~ Auto-read: paused</b><span class="muted">The _auto_off file is in the work folder.</span></div>`
-      :`<div class="si"><b class="muted">— Auto-read: not switched on</b><span class="muted">Invoices are read when someone presses Read ticked, or uploads them.</span></div>`)
-    :`<div class="si ${good?'':'amber'}"><b class="${good?'ok':'wa'}">${good?'✓ Auto-read: on':a.paused?'~ Auto-read: paused':a.state==='stopped'?'~ Auto-read: stopped':a.state==='capped'?'~ Auto-read: daily cap reached':'~ Auto-read: last ran '+when}</b><span class="muted">Last run ${when}: ${a.read||0} read${a.errors?`, ${a.errors} couldn't be read`:''}; today ${a.today||0} of ${a.max_day}. Newest PDFs of the last ${a.days} days first, from ${esc(a.source||'')}. ${esc(a.why||'')}</span></div>`;
+  const sw=`<span style="display:block;margin-top:6px">${a.paused?'<button id="autoon">Switch automatic reading on</button>':'<button id="autooff">Switch automatic reading off</button>'}</span>`;
+  const auto=((!a.state||a.state==='not set up')?(a.paused?`<div class="si"><b class="muted">— Auto-read: off</b><span class="muted">Switched off on this screen. Invoices are read when someone presses Read ticked, or uploads them.</span></div>`
+      :`<div class="si"><b class="muted">— Auto-read: switched on, not running yet</b><span class="muted">It starts reading new invoices once its scheduled task is on the server (James sets this up once). Until then invoices are read when someone presses Read ticked, or uploads them.</span></div>`)
+    :`<div class="si ${good?'':'amber'}"><b class="${good?'ok':'wa'}">${good?'✓ Auto-read: on':a.paused?'— Auto-read: off (switched off on this screen)':a.state==='stopped'?'~ Auto-read: stopped':a.state==='capped'?'~ Auto-read: daily cap reached':'~ Auto-read: last ran '+when}</b><span class="muted">Last run ${when}: ${a.read||0} read${a.errors?`, ${a.errors} couldn't be read`:''}; today ${a.today||0} of ${a.max_day}. Newest PDFs of the last ${a.days} days first, from ${esc(a.source||'')}. ${esc(a.why||'')}</span></div>`).replace(/<\/div>$/,sw+'</div>');
   $('#status').innerHTML=it(i.claude,'Claude reads the PDFs',i.claude?esc(i.model)+esc(use):'Not switched on: '+esc(i.claude_why||'no ANTHROPIC_API_KEY in the portal\'s .env')+' - tell James.')+auto
    +(i.folder_ok?it(true,'PL Invoices folder',esc(i.folder)):i.copy_pdfs?`<div class="si amber"><b>~ PL Invoices: the copy on the server</b><span class="muted">${i.copy_pdfs.toLocaleString('en-GB')} PDFs, newest ${esc(i.copy_newest)}. The server can't open ${esc(i.folder)} itself (${esc(i.folder_why||'no access')}) - IT can give it read access.</span></div>`
       :it(false,'PL Invoices folder',`The server can't open ${esc(i.folder)} (${esc(i.folder_why||'no access')}) and there's no copy on it yet. Upload PDFs below, or copy the folder to the server (see the user guide), or ask IT to give the server read access.`))
@@ -196,7 +198,28 @@ function testban(){$('#testban').innerHTML=TEST.on?`<div class="testban">⚠ TES
 function setTest(on){const by=who();if(!by)return;
   if(on&&!confirm(`Switch TEST MODE on for ${ENVS[ENV]}?\n\nInvoiced quantities will be compared with the PO line's quantity instead of what's been received, for everyone using this screen on ${ENVS[ENV]}, until you switch it off or go-live (${ukday(TEST.until)}).`))return;
   post('setting',JSON.stringify({test_qty_ordered:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
-$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false);if(e.target.id==='itypeset')setType()});
+$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false);if(e.target.id==='itypeset')setType();
+  if(e.target.id==='autoon'||e.target.id==='autooff')setAuto(e.target.id==='autoon')});
+// 14 Dec (James: "let them choose"): read new invoices automatically (the background reader, every 15 minutes) or only
+// when someone presses Read ticked / uploads. For everyone using the screen; who and when kept.
+function setAuto(on){const by=who();if(!by)return;
+  if(!confirm(on?'Switch automatic reading ON?\n\nNew invoices saved in PL Invoices are read every 15 minutes (the last 14 days, up to 10 a run and 150 a day), for everyone.':'Switch automatic reading OFF?\n\nInvoices will be read only when someone presses Read ticked or uploads them.'))return;
+  post('setting',JSON.stringify({auto_read:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
+// 14 Dec (James: "build create all matched in one go"): tick the Matched invoices, one confirm (the number typed), each
+// created in Sage X3 not posted, as Create does for one; what Sage X3 refuses is listed with its reason.
+function creatable(r){return r.status==='matched'&&!r.test&&!r.x3_id}
+$('#tickm').onclick=()=>{SHOWN.filter(creatable).forEach(r=>SEL.add(r.id));rows()};
+$('#mkall').onclick=async()=>{const ids=ROWS.filter(r=>SEL.has(r.id)&&creatable(r)).map(r=>r.id);if(!ids.length)return;const by=who();if(!by)return;
+  const typed=prompt(`Create ${ids.length} purchase invoice${ids.length>1?'s':''} in Sage X3 (${ENVS[ENV]}), NOT posted - each against its receipts, for Finance to check and post?\n\nType ${ids.length} to confirm:`);
+  if(typed==null)return;if(typed.trim()!==String(ids.length)){alert(`Not created: type ${ids.length} to confirm.`);return}
+  BUSY=true;rows();const ok=[],bad=[];
+  for(let i=0;i<ids.length;i+=25){const part=ids.slice(i,i+25);$('#mkall').textContent=`Creating ${Math.min(i+25,ids.length)} of ${ids.length}…`;
+    try{const o=await post('create_all',JSON.stringify({ids:part,by,confirm:String(part.length)}));
+      o.results.forEach(x=>{if(x.ok){ok.push(x);put(x.row);SEL.delete(x.id)}else bad.push(x)})}
+    catch(e){part.forEach(id=>bad.push({invoice_number:(ROWS.find(r=>r.id===id)||{}).invoice_number||id,error:e.message}))}}
+  BUSY=false;rows();
+  $('#msgs').insertAdjacentHTML('beforeend',`<div class="msg ${bad.length?'warn':'info'}"><b>${ok.length} created in Sage X3</b>, not posted${ok.length?': '+ok.map(x=>`${esc(x.invoice_number)} → ${esc(x.x3_id)}`).join(', '):''}.`
+    +(bad.length?`<br><b>${bad.length} not created:</b><br>`+bad.map(x=>`${esc(x.invoice_number)}: ${esc(x.error)}`).join('<br>'):'')+'</div>')};
 
 // ---------------------------------------------------------------- the PL Invoices folder
 function folder(path){FPATH=path||'';get('folder?path='+encodeURIComponent(FPATH)).then(f=>{
@@ -242,6 +265,9 @@ function rows(){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c
   $('#wtiles').innerHTML=`<span class="muted">Work:</span><div class="tile ${WF==='*'?'on':''}" data-w="*"><b>${ROWS.length}</b>Any</div>`+['todo','query','done'].map(k=>`<div class="tile ${WF===k?'on':''}" data-w="${k}"><b>${wc[k]}</b><span class="pill ${k==='todo'?'p-not_read':'p-w-'+k}">${WS[wst(k)]}</span></div>`).join('');
   const q=$('#q').value.trim().toLowerCase(),v=ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(WF==='*'||wk(r)===WF)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
   SHOWN=v;[...SEL].forEach(id=>{if(!ROWS.some(r=>r.id===id))SEL.delete(id)});
+  {const c=INFO.create||{},can=c.allowed&&c.write&&c.type,n=ROWS.filter(r=>SEL.has(r.id)&&creatable(r)).length;
+   $('#mkall').textContent=`Create ticked in Sage X3 (${n})`;$('#mkall').disabled=!can||!n||BUSY;$('#tickm').disabled=!can;
+   $('#mkall').title=can?'Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them':'Creating in Sage X3 isn\'t ready for this environment - see the Ready panel'}
   $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked`:'';$$('#bulk button').forEach(b=>b.disabled=!SEL.size);
   $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><input type="checkbox" data-sel="${r.id}" ${SEL.has(r.id)?'checked':''} aria-label="Tick this invoice"></td><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}${r.test&&r.status==='matched'?' · TEST':''}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
     <td>${esc(r.invoice_number)}</td><td>${ukd(r.invoice_date)}</td><td>${esc(r.supplier_name)}</td><td>${esc(r.x3_supplier)}</td><td>${esc((r.po_numbers||[]).join(', '))}</td><td>${esc((r.pos||[]).join(', '))}</td>

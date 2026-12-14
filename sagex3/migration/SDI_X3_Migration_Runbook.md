@@ -11694,3 +11694,23 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **17:23 – Sue (17:19): a TTI pick ticket in SDI Mig still shows STANDARD LINE (CSQ-51).** SDI Mig still has the products as first loaded; the fix (option B: the name in Description 1 running on into 2, the group to 3) is in the build and in tomorrow's master data. Measured on the 14 Dec build: 266 products carry an EAN in their name; 99 fit in Description 1 + 2 (60 characters), so the article number and EAN print once documents print 1 + 2; 167 are longer, so their end (usually the EAN) falls into Description 3. For those the full name has to come from the product's sales text, which Sage X3 copies onto each order line and prints. Writing that through the API still fails inside Sage X3 (9 Dec, ours to solve) - on the Customer Services list after invoice matching. Also: the icacls grant for SDI-APP01$ failed in PowerShell on '$:' (single quotes needed) and was run on SDI-App01; it and the share check go on SDI-DC01.
 
 - **17:46 – PL Invoices: the server can read Finance's folder (SCRUM-384).** Share SharedData$ on SDI-DC01 (E:\Shares\Shared Data) allows Everyone Full at share level; the folder's own permissions were the block. James granted `SDI\SDI-APP01$` read-only (`(OI)(CI)(RX)`) on `\\sdi-dc01\shareddata$\Shared\Finance\Purchase Ledger\PL Invoices` with icacls from SDI-App01 (single quotes round the account name in PowerShell). The Purchase Invoice Match screen now reads the folder itself (it re-checks once a minute); the robocopy copy is no longer needed.
+
+- **18:32 – Purchase Invoice Match: create every Matched invoice in one go; Finance switch automatic reading on / off
+  (SCRUM-384).** James: "build create all matched in one go", "let's switch this on ... enable them to choose"; users
+  Farhana and Debbie Freeth.
+  - **Create ticked in Sage X3:** above the list, **Tick all Matched** (only Matched, not test-mode, not created yet) and
+    **Create ticked in Sage X3 (n)**; the person types n to confirm; `POST pinv/create_all` (new, up to 25 ids a request,
+    the page sends more in turn). Each invoice goes through `_create_one` - the same checks and the same single
+    `purchaseInvoice.create` as one invoice, logged the same way - and one Sage X3 refuses doesn't stop the rest; the
+    screen lists created (with Sage X3's numbers) and refused (with the reason). A single create still needs its invoice
+    number typed (never skipped when the confirm is missing).
+  - **Automatic reading switch:** the Auto-read tile has Switch automatic reading on / off, for everyone, who and when in
+    `settings_log.jsonl` (`post_setting` `auto_read`: removes or writes `_auto_off`, which each reader run checks first).
+    Read ticked and Upload always work too. The reader itself starts once its scheduled task is on the server.
+  - Checked: `test_x3_invoice_match.py` ALL PASS (13 new checks: wrong count, no name, Matched created, a refusal reported
+    and the rest go, already-created skipped, a Check invoice refused, more than 25 refused, the switch off and on);
+    Chromium on made-up invoices: 9 checks pass, no page errors. Guide (section 6 'Several at once', section 7 'you
+    choose', two new pictures) and architecture page updated.
+  - Where the readings live: on SDI-APP01 in `C:\ProgramData\SDI\LiveOrders\PurchaseInvoices` - `reads\` (one file per
+    PDF read), `uploads\`, `marks.json` (work status and notes), `created.json` / `created_log.jsonl`, `settings.json`.
+    The PDFs stay in Finance's folder.

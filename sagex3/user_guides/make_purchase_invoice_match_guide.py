@@ -235,6 +235,12 @@ its receipt, quantity and price.</li>
 <li>Sage X3 creates the purchase invoice, <b>not posted</b>, each line against its receipt line. The screen shows <b>Created in
 Sage X3</b> with Sage X3's number, who created it and when, and an <b>Open it in Sage X3</b> link.</li>
 <li>In Sage X3 (<b>Purchasing &gt; Invoices</b>), Finance checks it and posts it - the release and post step, as today.</li></ol>
+<p style="margin:8px 0 4px"><b>Several at once</b> (14 Dec): press <b>Tick all Matched</b> above the list (or tick the ones you
+want), then <b>Create ticked in Sage X3</b>. Type the number of invoices to confirm. Each is created exactly as above, with the
+same checks; the screen then lists what was created, with Sage X3's numbers, and any Sage X3 refused, with its reason. Up to 25
+are sent at a time; more are sent in turn. Invoices that aren't Matched, test-mode matches and ones already created are never
+counted, even if ticked.</p>
+{fig(D, "p13_create_ticked.png", "After Create ticked: the Matched invoice is now Created in Sage X3, and the button is back to 0. Test copy with a stand-in for Sage X3.", "The list after creating the ticked Matched invoices")}
 {fig(D, "p10_create_button.png", "A matched invoice ready to create: the button, the invoice type, and what will go into Sage X3. Test copy with a stand-in for Sage X3.", "The Create in Sage X3 button")}
 {fig(D, "p11_created.png", "After creating: Sage X3's number for the new purchase invoice, not posted, with who and when.", "The created banner")}
 <p style="margin:8px 0 0"><b>It won't create</b> an invoice that isn't Matched, a test-mode match (no receipts behind it), one
@@ -256,16 +262,19 @@ download has the status, note, who and when.</li>
 <li>A status is only a marker for Finance: it doesn't change how an invoice matches, and nothing goes to Sage X3. It stays when
 Sage X3's data changes.</li></ul></section>
 
-<section class="card"><h2><span class="n">7</span>Reading automatically - switched off for now</h2>
-<p style="margin:0 0 6px">Today an invoice is read when someone ticks it and presses <b>Read ticked</b>, or uploads it. A
-<b>background reader</b> can do it for the invoices that arrive, so the list is ready when Finance opens it. <b>It is off, and
-stays off until James says.</b> When it's on:</p><ul>
+<section class="card"><h2><span class="n">7</span>Reading automatically - you choose</h2>
+<p style="margin:0 0 6px">An invoice can be read when someone ticks it and presses <b>Read ticked</b>, or uploads it. The
+<b>background reader</b> can also do it for the invoices that arrive, so the list is ready when Finance opens it. <b>You choose
+on the screen</b> (14 Dec): the <b>Auto-read</b> tile in the Ready panel has <b>Switch automatic reading on / off</b>, for
+everyone, with who and when kept. Read ticked and Upload always work as well. The reader runs once its scheduled task is on the
+server (James sets it up once). When it's on:</p><ul>
 <li>Every 15 minutes the server looks at the PL Invoices folder (or its copy) and reads the <b>newest PDFs nobody has read</b>,
 from the <b>last 14 days</b>: up to <b>10 a run and 150 a day</b>, one at a time. Anything already read is skipped.</li>
 <li>It stops if Claude's key is refused or three reads in a row fail, and leaves a PDF Claude couldn't read after two tries
 (open it and press <b>↻ Read again</b>).</li>
 <li>It only <b>reads and keeps</b> the reading. The match to Sage X3 is still worked out when you open the screen.</li>
-<li>The <b>Auto-read</b> tile in the Ready panel says whether it's on, when it last ran and how many it has read today.</li>
+<li>The <b>Auto-read</b> tile in the Ready panel says whether it's on, when it last ran and how many it has read today, and
+has the switch.</li>
 <li><b>Cost:</b> every reading is a paid call to Claude. The Claude tile shows the tokens and the cost so far, so the cost of a
 day's invoices is known after the first few.</li>
 <li><b>Memory:</b> it's a short-lived program (about 90 MB while it runs, nothing in between), and the heavy work happens at

@@ -54,7 +54,7 @@ REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_num
 ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
 GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide")   # what the portal's route may ask for (no restart)
 GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
-POSTS = ("upload", "read", "mark", "setting", "create")
+POSTS = ("upload", "read", "mark", "setting", "create", "create_all")
 _lock = threading.Lock()
 # 9 Dec (James: "build both, keep the reader off until I say"): the background reader is a command (`auto`) that a
 # scheduled task runs every 15 minutes - a short-lived process that reads PDFs and nothing else, so nothing stays in the
@@ -433,6 +433,18 @@ def post_setting(body=b"", env="uat", **_):
     by = " ".join(str(d.get("by") or "").split())[:60]
     if not by:
         raise ReadError("Say who you are - your name is asked once on each PC.")
+    if "auto_read" in d:                             # 14 Dec (James: "let them choose"): the background reader on / off
+        on = bool(d.get("auto_read"))
+        F = _auto_files()
+        at = dt.datetime.now().isoformat(timespec="seconds")
+        with _lock:
+            if on:
+                F["off"].unlink(missing_ok=True)
+            else:
+                F["off"].write_text(f"switched off by {by} at {at}\n", encoding="utf-8")
+            with open(work_dir() / "settings_log.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(dict(at=at, by=by, auto_read=on)) + "\n")
+        return dict(ok=True, auto=_auto_info())
     if "invoice_type" in d:                          # 9 Dec: the Sage X3 invoice type the portal creates invoices with
         code = str(d.get("invoice_type") or "").strip().upper()[:20]
         known = [t["code"].upper() for t in _x3(env).get("itypes") or []]
@@ -1194,9 +1206,49 @@ def post_create(body=b"", env="mig", **_):
         d = json.loads(body or b"{}")
     except ValueError:
         raise ReadError("Say which invoice.")
+    return _create_one(_env(env), str(d.get("id") or ""), " ".join(str(d.get("by") or "").split())[:60],
+                       confirm=str(d.get("confirm") or ""))     # never None: one invoice always needs its number typed
+
+
+CREATE_ALL_MAX = 25                                   # at most this many in one press (each is one Sage X3 call)
+
+
+def post_create_all(body=b"", env="mig", **_):
+    """14 Dec (James: "build create all matched in one go"): create the ticked Matched invoices in Sage X3, not posted,
+    one after another, with every check post_create makes except the typed invoice number - instead the person types how
+    many invoices they're creating. Each is logged as if created on its own; one refused doesn't stop the rest."""
+    try:
+        d = json.loads(body or b"{}")
+    except ValueError:
+        raise ReadError("Say which invoices.")
     env = _env(env)
-    sha = re.sub(r"[^0-9a-f]", "", str(d.get("id") or ""))
     by = " ".join(str(d.get("by") or "").split())[:60]
+    ids = [re.sub(r"[^0-9a-f]", "", str(i)) for i in (d.get("ids") or []) if str(i).strip()]
+    ids = list(dict.fromkeys(i for i in ids if i))
+    if not by:
+        raise ReadError("Say who you are - your name is asked once on each PC.")
+    if not ids:
+        raise ReadError("Tick the Matched invoices to create.")
+    if len(ids) > CREATE_ALL_MAX:
+        raise ReadError(f"At most {CREATE_ALL_MAX} at a time - tick fewer.")
+    if str(d.get("confirm") or "").strip() != str(len(ids)):
+        raise ReadError(f"Type {len(ids)} (the number of invoices) to confirm.")
+    done = []
+    for sha in ids:
+        rec = _load_read(sha) or {}
+        num = ((rec.get("data") or {}).get("invoice_number")) or rec.get("name") or sha[:8]
+        try:
+            out = _create_one(env, sha, by, confirm=None)
+            done.append(dict(id=sha, invoice_number=num, ok=True, x3_id=out["x3_id"], row=out["row"]))
+        except ReadError as e:
+            done.append(dict(id=sha, invoice_number=num, ok=False, error=str(e)))
+    return dict(ok=True, created=sum(1 for x in done if x["ok"]), refused=sum(1 for x in done if not x["ok"]),
+                results=done)
+
+
+def _create_one(env, sha, by, confirm=None):
+    """One invoice into Sage X3 (see post_create). confirm=None: the batch, confirmed by the count instead."""
+    sha = re.sub(r"[^0-9a-f]", "", sha)
     if env not in CREATE_ENVS:
         raise ReadError(f"Creating invoices in Sage X3 isn't available for {ENVS[env]}.")
     if not by:
@@ -1217,7 +1269,9 @@ def post_create(body=b"", env="mig", **_):
             raise ReadError("A test-mode match has no receipts behind it - it can't be created in Sage X3. Book the "
                             "deliveries in Sage X3 first.")
         same = lambda s: re.sub(r"\s", "", str(s or "")).upper()
-        if not data.get("invoice_number") or same(d.get("confirm")) != same(data.get("invoice_number")):
+        if not data.get("invoice_number"):
+            raise ReadError("Claude found no invoice number on it - create it by hand in Sage X3.")
+        if confirm is not None and same(confirm) != same(data.get("invoice_number")):
             raise ReadError(f"Type the invoice number ({data.get('invoice_number')}) to confirm.")
         if not invoice_type(env, X):
             raise ReadError(f"Sage X3 doesn't make clear which invoice type to use for {ENVS[env]} - choose it in the "
