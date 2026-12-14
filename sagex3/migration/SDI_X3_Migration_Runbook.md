@@ -11164,7 +11164,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   October / November (Run 3/4 YITC loaded with 0 errors; costs.py keeps loaded costs, so our file still holds those
   values) and now sit at a median 2.1x ours - changed in SDI Mig after loading, most likely by a standard cost
   calculation from BOMs and routes. Who and when is Jim's question.
-- **11:45 – Why Sage X3 has different costs (SCRUM-414; correction to the last entry).** Not because they were sent earlier:
+- **11:45 – Why Sage X3 has different costs (SCRUM-414; correction to the last entry).** *(14 Dec: Marc says these standards were an ITMCOST import of Access's standard costs done by Acuity, not a Sage X3 calculation - see 14 Dec 16:14.)* Not because they were sent earlier:
   the December-loaded products match because 98% of them have no route (S copies), so that says nothing about timing.
   What decides it is the route. Our YITC fills only Sage X3's **Material cost** field (MATCST, calculation quantity
   100). Old products that still carry exactly our cost have almost no route time (median 0.002 minutes); the ones that
@@ -11656,3 +11656,33 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **15:39 – SDI Sage X3 Search reads the drawing register too (Dave).** James asked whether Dave can look up old drawings. Live Orders only lists open works orders, so the place to look a part up is SDI Sage X3 Search, which still worked the drawing out from the part code (customer prefix off). It now reads the same register as Live Orders (`x3_search.drawing_register`, re-read when the file changes): Drawing and Rev on the parts list and the part page; Rev falls back to the version on the part's open orders. Every part in Sage X3 with a drawing in Access shows it, and a drawing number typed in the Drawing column's filter finds its part. Search guide updated (wording only; the screenshots are unchanged). The register's read copy is kept across the portal's per-call reloads of x3_search.py (in sys.modules, re-read only when the file's time changes), and the portal's Search cache key now includes that time (`live_orders_routes._search`), so a drawing added by an estimate shows straight away. Deploy: pull, robocopy, `--apply`, then restart SDIIntelligence (the route file changed).
 
 - **15:50 – Route guide for Simon; route table made compact.** James: "a small HTML guide with screenshots for simon". New `sagex3/user_guides/make_live_orders_route_guide.py` → `Live_Orders_Route_how_to.html` (pictures inside the file, so it works as an email attachment): what's new, the Route column (bar colours, 2/5, at / next / done, Production's work-centre names), the route table and its columns, where it comes from (route from Sage X3; progress only when work is recorded against each operation; read at each Regenerate - the overnight run refreshes parts, BOMs and routes only), and tips. Screenshots on a test copy with made-up works orders (light mode, Route column outlined). Found while taking them: the route table stretched across the whole board, so Completed, Status and Hours left sat off the right of the screen; it is now only as wide as it needs to be. Deploy: pull, robocopy, `--apply` (copies the page; no restart).
+
+- **16:14 – Stock take-on costs (SCRUM-414): Marc's clarification, the decision for Simon / James Ryan, the update file
+  ready and held; Live Orders tick boxes and closed sections.**
+  - **Marc, 11 Dec 14:05:** the standard Sage X3 used for made stock was not calculated by Sage X3; Acuity imported it
+    from Access separately (ITMCOST), deliberately, taking Access's standards (from the estimating sheets) as the
+    definitive standard at go-live. Sage X3 can calculate standards from BOM and routes (proven in UAT). Live, product
+    is booked at standard and the differences go to variance accounts. This corrects the 11 Dec 11:45 entry.
+  - **Our check:** Access's part-master standard fields in our extract (PMA_COST, PMA_WORKS_COST) don't hold those
+    values: MS-0347061 is £0 there against £1,022.61 in Sage X3; of the 739 made products in stock, 20 match PMA_COST and
+    33 PMA_WORKS_COST. They do follow the routes: JRL01-11640-09's £48,377.50 is £844.93 material plus the placeholder
+    route's 1,666.67 hours at £28.52. Which Access source the import used is a question for Marc.
+  - **Decision (Simon Foister / James Ryan; Finance's choice in the 11 Dec email):** made stock (739 products) at take-on:
+    (a) Access's full lot cost, £578,402.87 - equal to Access's stock valuation and the trial balance; or (b) the
+    imported standard, £1,403,373.64 - £824,970.77 above Access, so a cut-over revaluation, and the placeholder-route
+    and outlier standards (MS-0347061, JRL01-11640-09, 25 placeholder products £116,964.27) fixed first. Recommended (a).
+  - **Option (a) is ready, held until they decide:** `migration/scripts/yitc_takeon_update.py` (new) reads Jim's workbook
+    and writes the YITC (ITMCOST) update: 669 cost lines, each made product's standard = its stock value / quantity in
+    the take-on file (2026, fiscal year 3, as SDI Mig holds). Sage X3 would then post £4,523,848.08 against our file's
+    £4,520,871.43; the £2,976.65 left: bought-in +£3,134.08, lots at £0 in our file +£8,247.70 (16 made £1,925.24, 11
+    bought-in £6,322.46 - Finance to decide), 15 powder-coat products not posted -£8,405.04, rounding -£0.09. To load:
+    replace these products' cost records (or clear the labour / machine / overhead on them), no standard cost
+    calculation before take-on, then revalue or reload the made stock. Scratchpad `takeon/SDI_Mig_YITC_takeon_update_14Dec.zip`.
+  - **Build:** the same rule in `rebuild/costs.py`, behind `--made-stock-at-lot-cost` (run.py, regenerate.py), OFF until
+    the decision. Tested on the 7 Dec extract with it on: 741 made products take it; all 739 in Jim's file match within
+    5p (£578,402.84 against £578,402.87). Off, the build is as before.
+  - **Live Orders (James):** two ticks in the filter bar, **Manufacturing routes** and **Exploded BOMs**, both on to start,
+    remembered on the PC; an opened works order shows each as one closed heading (how far the route has got; how many
+    BOM lines and how many short) that opens on a click; the route table only as wide as it needs. Chromium: 9 checks
+    pass, no page errors. Guides updated (the User guide tab; `Live_Orders_Route_how_to.html` with two new pictures).
+    Deploy: pull, robocopy, `--apply`; no restart.

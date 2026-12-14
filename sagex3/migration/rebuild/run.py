@@ -35,6 +35,9 @@ def main():
     ap.add_argument("--cost-year", type=int, default=2026,
                     help="the year the YITC costs are dated for: 2026 (fiscal year 3) for test loads, 2027 (fiscal "
                          "year 4) for the go-live run (Acuity, 30 Nov)")
+    ap.add_argument("--made-stock-at-lot-cost", action="store_true",
+                    help="14 Dec, SCRUM-414 option (a): each made (FGML) product in stock gets its average full lot cost "
+                         "as its standard, so Sage X3 posts the take-on at Access's value. Off until Finance decides")
     ap.add_argument("--include", default="", help="8 Dec (scripts/bring_across.py): product codes, Access's or Sage "
                                                   "X3's, comma-separated, brought in whatever their activity")
     a = ap.parse_args()
@@ -65,7 +68,8 @@ def main():
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
-    path, summary = costs.build(run, rows, code, a.previous_costs, products.S_COPIES, a.cost_year)
+    path, summary = costs.build(run, rows, code, a.previous_costs, products.S_COPIES, a.cost_year,
+                                made_at_lot_cost=a.made_stock_at_lot_cost)
     print(f"Costs: {path.name}")
     for k, v in summary.items():
         print(f"  {k}: {v}")

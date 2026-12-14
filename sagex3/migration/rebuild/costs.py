@@ -11,6 +11,14 @@ product, the ones the product build has just brought in among them, takes the be
   5. nothing in Access: loaded at 0 and listed on Check, never left out (James, 2 Nov)
 Costs are per unit: MATCST = MATLEVCST, CLCQTY 100, as the loaded file.
 
+14 Dec (SCRUM-414; Marc: "the only thing left is the stock figures ... a ITMCOST update"), ON ONLY WITH
+--made-stock-at-lot-cost (run.py / regenerate.py) - Finance's option (a), for Simon Foister / James Ryan to decide:
+ahead of all of that, a made product in stock - FGML, or a PHANT whose stock goes to its S copy - takes the average FULL lot cost of its stock (value /
+quantity, the take-on file's own price: material + labour + overhead + other, as Access booked it). Sage X3 values FGML
+stock at standard, so this standard is what the take-on posts; anything else (Access's material cost alone, or a
+standard Sage X3 recalculates from routes) posts a different stock value from Access and the trial balance. It
+overrides a cost kept from the previous file. Made products not in stock keep the order above.
+
 Usage: called by run.py after products.py. Writes <run>/out/YITC_product_costs_MAPPED.xlsx and .txt.
 """
 import os
@@ -42,7 +50,7 @@ def previous_costs(path):
             for r in wb["YITC"].iter_rows(min_row=3, values_only=True) if r and r[2]}
 
 
-def build(run_dir, rows, code, previous=None, s_copies=None, year=2026):
+def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_lot_cost=False):
     """rows: {x3 code: ZSDIITM row} from products.build; code: {Access code: x3 code}.
     s_copies: {PHANT code: its S copy} - the S copy costs the same as its PHANT (Run 5, 20 Nov).
     year: the calendar year the costs are dated for (Acuity, 30 Nov: 2026 = fiscal year 3, 2027 = 4). The go-live
@@ -113,10 +121,13 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026):
 
     out, check = [], []
     of_s = {s: x for x, s in (s_copies or {}).items()}
+    made = ({x for x in rows if rows[x][0] == "FGML"} | set(s_copies or {})) if made_at_lot_cost else set()
     for x in sorted(rows):
         if x in of_s and x not in prev:
             continue                                       # costed below, from its PHANT
-        if x in prev and prev[x][0] > 0:
+        if x in made and lot[x][0] > 0 and lot[x][1] > 0:
+            v, why = lot[x][1] / lot[x][0], "take-on: average full lot cost of its stock (made, valued at standard)"
+        elif x in prev and prev[x][0] > 0:
             v, why = prev[x]
             why = f"{why} (kept from the previous file)" if "kept" not in why else why
         else:
@@ -162,6 +173,11 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026):
                ["Rows", f"{len(out):,}: one cost line for every product in the product file. A complete file, not a "
                         "top-up (rule 1b)"],
                ["Where costs come from", ", ".join(f"{k} {v:,}" for k, v in kinds.most_common())],
+               ["Made stock (14 Dec)", ("ON: a made product in stock (FGML, or a PHANT whose S copy holds its stock) "
+                                        "takes the average full lot cost of its stock, so Sage X3 - which values made "
+                                        "stock at standard - posts the take-on at Access's value (SCRUM-414, option a)")
+                                       if made_at_lot_cost else "OFF (option (a) not chosen yet, SCRUM-414): made "
+                                       "products follow the order below"],
                ["Order of sources", "A cost already in the previous file is kept. Otherwise: 1 Access material cost "
                                     "(per unit); 2 the average cost of the stock lots; 3 the last purchase price (EUR / "
                                     "USD at Access's own ledger rate); 4 the BOM material roll-up; 5 loaded at 0"],

@@ -3,7 +3,11 @@
 The screenshots are taken on a test copy with made-up works orders, parts and customers - no real data. It works as an
 email attachment (the pictures are inside the file).
 
-    python make_live_orders_route_guide.py <folder with s1_route_column.png, s2_route_table.png> <out.html>
+14 Dec (James: tick boxes for exploded BOMs and manufacturing routes, both on by default, and each section closed with
+an option to open it): section 2 shows the ticks and the closed sections (s0_ticks.png, s2a_closed.png).
+
+    python make_live_orders_route_guide.py <folder with s0_ticks.png, s1_route_column.png, s2a_closed.png,
+                                            s2_route_table.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -42,9 +46,13 @@ Sage X3 work centre covers two of them, both are shown (BENC/MANJ).</li>
 </section>
 
 <section class="card"><h2>2. Click a works order for its route</h2>
-<p>Click anywhere on a works order's line. Under it you'll see the material status, then <b>Route</b>, then the
-<b>Exploded BOM</b>. Click the line again to close it.</p>
-{fig(D, "s2_route_table.png", "Works order WOMOCK70000: two operations done, welding under way, powder coat and assembly still to do. The exploded BOM follows.", "A works order opened, showing its route table above the exploded BOM")}
+<p>Click anywhere on a works order's line. Under it you'll see the material status, then two closed headings:
+<b>Manufacturing route</b> (with how far it's got) and <b>Exploded BOM</b> (with how many lines, and how many are short).
+A BOM can run to many lines, so each one stays closed until you click its heading. Click the works order's line again to
+close it all.</p>
+{fig(D, "s2a_closed.png", "A works order opened: both sections closed. The headings already say 2 of 5 operations done, at DRES, and 1 BOM line short.", "A works order opened with its route and BOM sections closed")}
+<p>Click <b>▸ Manufacturing route</b> to open it:</p>
+{fig(D, "s2_route_table.png", "The route opened: two operations done, welding under way, powder coat and assembly still to do. The exploded BOM stays closed below.", "The route section opened, showing every operation")}
 <table><tr><th>Column</th><th>What it shows</th></tr>
 <tr><td>Op</td><td>The operation number on the route (10, 20, 30 ...), in order.</td></tr>
 <tr><td>Work centre</td><td>Where the operation is done.</td></tr>
@@ -68,6 +76,7 @@ operation in Sage X3. Until that's done, every operation shows <b>To do</b>.</li
 </ul></section>
 
 <section class="card"><h2>4. Handy with it</h2>
+{fig(D, "s0_ticks.png", "Untick Manufacturing routes or Exploded BOMs to leave that section out when you open a works order. Both are ticked to start with, and your choice is remembered on your PC.", "The two tick boxes in the Live Orders filter bar", narrow=True)}
 <ul>
 <li>Use the week filter (<b>All weeks</b>) and the shop filter (<b>All shops</b>) to see one week or one shop's orders and
 how far through each one is.</li>

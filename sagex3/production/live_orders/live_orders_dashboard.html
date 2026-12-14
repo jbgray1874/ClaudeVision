@@ -133,6 +133,7 @@ table.cptab td.cpc small.co{color:var(--r);font-weight:700}tr.cptot td{backgroun
 .cpbuild{margin:0 0 10px 18px;padding:0}.cpbuild li{margin:3px 0}.cpform{margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:10px}.cpform input{margin-top:6px}
 .cpgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.cpgrid2 label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
 p.note.cpwarn{color:var(--a)}
+label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer}details.sec{margin:6px 0}details.sec>summary{cursor:pointer;list-style:none;padding:4px 0}details.sec>summary::-webkit-details-marker{display:none}details.sec>summary::before{content:'\25B8  ';color:var(--muted)}details.sec[open]>summary::before{content:'\25BE  '}
 </style>
 </head>
 <body>
@@ -179,6 +180,8 @@ p.note.cpwarn{color:var(--a)}
       <select id="fwk"><option value="">All weeks</option></select>
       <select id="flv"><option value="">Top level and subs</option><option value="Top" selected>Top level only</option></select>
       <input id="fq" placeholder="Search part, WO, SO, account, description" size="34">
+      <label class="tick" title="Show each works order's manufacturing route (its operations and work centres) when you click its line"><input type="checkbox" id="showRoute" checked> Manufacturing routes</label>
+      <label class="tick" title="Show each works order's exploded BOM when you click its line"><input type="checkbox" id="showBom" checked> Exploded BOMs</label>
       <button id="csv1">Export CSV</button><span class="muted" id="count"></span>
     </div>
     <p class="note" style="margin:0 0 6px">↔ Drag the right-hand edge of any column heading to make the column wider (or narrower); double-click the edge to put it back. Remembered on this PC, on every tab.</p>
@@ -279,7 +282,7 @@ p.note.cpwarn{color:var(--a)}
       <li><b>⛶ Full screen</b> opens Live Orders in its own browser tab, using the whole window (no portal menu). In that tab, F11 hides the browser's own bars too.</li>
       <li><b>More room (10 Dec, Adam):</b> the silver square with the yellow arrow at the left of the tabs hides the top section (the heading and the tabs) - press it again to bring them back. The one at the top of the portal's menu hides the menu. Both are remembered on this PC.</li>
       <li><b>Drawing</b> and <b>Rev</b> (14 Dec, Dave): the drawing number and revision from SDI Intelligence's drawing register - for existing parts, the drawing and revision on Access's part master; for new parts, the Drawing No. and Rev boxes on the estimate, recorded when it is loaded through Estimate → Sage X3 (the latest estimate wins). Sage X3's API can't read the SDI Drawing Number and SDI Revision Number boxes on the product, so the register stands in for them. Where a part has no drawing revision, Rev shows the works order's product version. In a line's exploded BOM, <b>Supplier</b> (after Next PO) says who the next purchase order is with; it is blank until a PO is raised.</li>
-      <li><b>Route</b> (14 Dec, Simon; after Shops): where each works order is on its route in Sage X3 - a bar and operations done of the total (2/5), and the work centre it is at now. <b>Click the line</b> for the route table, above the exploded BOM: every operation with its work centre, expected and completed quantity, status and hours left. <b>Done</b> = the completed quantity has reached the expected one; <b>Started</b> = some is completed or set-up time is booked; <b>To do</b> = nothing booked yet. Hours left = the set-up still to do plus the run time for the balance. It moves as production is booked against the operations in Sage X3, and refreshes with each Regenerate. The route is in the CSV download too.</li>
+      <li><b>Route</b> (14 Dec, Simon; after Shops): where each works order is on its route in Sage X3 - a bar and operations done of the total (2/5), and the work centre it is at now. <b>Click the line</b> and open <b>▸ Manufacturing route</b> (14 Dec: the route and the exploded BOM each show as one closed heading - how far it's got, how many BOM lines and how many are short - until you click it; the <b>Manufacturing routes</b> and <b>Exploded BOMs</b> ticks above the table leave either out, remembered on this PC) for the route table: every operation with its work centre, expected and completed quantity, status and hours left. <b>Done</b> = the completed quantity has reached the expected one; <b>Started</b> = some is completed or set-up time is booked; <b>To do</b> = nothing booked yet. Hours left = the set-up still to do plus the run time for the balance. It moves as production is booked against the operations in Sage X3, and refreshes with each Regenerate. The route is in the CSV download too.</li>
       <li>The Live Orders table fills the screen below the tabs: scroll the page down a little to use all of it. The column headings stay at the top as you scroll the table.</li></ul>
     <h3>Late POs and chasing suppliers</h3>
     <ol><li>Open <b>Late POs</b>. It shows the open purchase-order lines past their expected date, most overdue first; choose <b>Late and due this week</b> to see what's coming up too.</li>
@@ -505,17 +508,28 @@ function routeText(w){const rs=w.rp||[];if(!rs.length)return '';const d=rs.filte
 function routeCell(w){if(w.res)return '<td></td>';const rs=w.rp||[];if(!rs.length)return '<td class="muted">-</td>';const d=rs.filter(s=>s[5]==='Done').length,nx=rs.find(s=>s[5]!=='Done');
   const pct=Math.round(100*d/rs.length),col=d===rs.length?'var(--g)':nx&&nx[5]==='Started'?'var(--a)':'var(--muted)';
   return `<td title="${esc(rs.map(s=>`${s[0]} ${s[1]}: ${s[5]}`).join('\n'))}"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="display:inline-block;width:46px;height:6px;border-radius:3px;background:var(--line);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:${col}"></span></span><span>${d}/${rs.length}</span><span class="muted">${nx?esc((nx[5]==='Started'?'at ':'next ')+nx[1]):'done'}</span></div></td>`}
-function routeTable(w){const rs=w.rp||[];if(!rs.length)return '';const d=rs.filter(s=>s[5]==='Done').length;
+// 14 Dec (James: "a selectable tick box for exploded boms and manufacturing routes (both selected by default) plus each
+// section collapsed with an option to expand them - because each section per bom can have a lot of items"): an opened
+// line shows each section as one heading line, closed; click it to open. The ticks (remembered on this PC) leave a
+// section out altogether.
+function sec(kind,head,body){return `<details class="sec" data-sec="${kind}"><summary>${head}</summary>${body}</details>`}
+function routeTable(w){const rs=w.rp||[];if(!rs.length)return '<p class="muted" style="margin:4px 0">No manufacturing route in Sage X3 for this works order.</p>';const d=rs.filter(s=>s[5]==='Done').length;
   const pill=s=>`<span class="st ${s==='Done'?'GREEN':s==='Started'?'AMBER':''}">${esc(s)}</span>`;
-  return `<b>Route · ${d} of ${rs.length} operations done</b><table style="margin:6px 0 12px;width:auto;min-width:760px"><tr><th>Op</th><th>Work centre</th><th>Operation</th><th class="n">Expected</th><th class="n">Completed</th><th>Status</th><th class="n">Hours left</th></tr>`+
-    rs.map(s=>`<tr><td>${s[0]}</td><td>${esc(s[1])}</td><td class="wrap">${esc(s[2])}</td><td class="n">${fmtN(s[3],2)}</td><td class="n">${fmtN(s[4],2)}</td><td>${pill(s[5])}</td><td class="n">${fmtN(s[6],2)}</td></tr>`).join('')+'</table>'}
+  return sec('route',`<b>Manufacturing route</b> · ${d} of ${rs.length} operations done`+(rs.find(s=>s[5]!=='Done')?` · ${rs.find(s=>s[5]!=='Done')[5]==='Started'?'at':'next'} ${esc(rs.find(s=>s[5]!=='Done')[1])}`:''),`<table style="margin:6px 0 12px;width:auto;min-width:760px"><tr><th>Op</th><th>Work centre</th><th>Operation</th><th class="n">Expected</th><th class="n">Completed</th><th>Status</th><th class="n">Hours left</th></tr>`+
+    rs.map(s=>`<tr><td>${s[0]}</td><td>${esc(s[1])}</td><td class="wrap">${esc(s[2])}</td><td class="n">${fmtN(s[3],2)}</td><td class="n">${fmtN(s[4],2)}</td><td>${pill(s[5])}</td><td class="n">${fmtN(s[6],2)}</td></tr>`).join('')+'</table>')}
+function bomTable(w){if(!(w.x||[]).length)return '<p class="muted" style="margin:4px 0">No BOM in Sage X3 for this part.</p>';
+  const short=e=>e[8]==='Purchased'&&e[3]>e[4]+e[5]+e[7],ns=w.x.filter(short).length;
+  return sec('bom',`<b>Exploded BOM</b> · ${esc(w.p)} × ${fmtN(w.bal,0)} · ${w.x.length} line${w.x.length===1?'':'s'}`+(ns?` · <span style="color:var(--r);font-weight:700">${ns} short</span>`:''),
+    `<table style="margin-top:6px"><tr><th>Level</th><th>Component</th><th>Description</th><th class="n">Required</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th title="Who the next PO is with (Sage X3's purchase order line) - blank until a PO is raised (Adam, 10 Dec)">Supplier</th><th class="n">On WO</th><th>Make / buy</th></tr>`+
+    w.x.map(e=>{const sh=short(e);return `<tr><td>${'·&nbsp;'.repeat(Math.max(0,e[0]-1))}${e[0]}</td><td style="${sh?'color:var(--r);font-weight:700':''}">${esc(e[1])}</td><td class="wrap">${esc(e[2])}</td><td class="n">${fmtN(e[3],2)}</td><td class="n">${fmtN(e[4],2)}</td><td class="n">${fmtN(e[5],2)}</td><td>${esc(e[6])}</td><td>${e[5]>0?esc(e[9]||''):''}</td><td class="n">${fmtN(e[7],2)}</td><td>${esc(e[8])}</td></tr>`}).join('')+'</table>')}
 $('#t1').addEventListener('click',e=>{const wh=e.target.closest('tr.wkh');if(wh){const k=wh.dataset.wkh;WKHIDE.has(k)?WKHIDE.delete(k):WKHIDE.add(k);table();return}
   const ed=e.target.closest('td.ed');if(ed){editNote(ed);return}
   const t=e.target.closest('tr.main');if(!t)return;const n=t.nextElementSibling;if(n&&n.classList.contains('x')){n.remove();return}
   const w=D.wos.find(x=>x.wo===t.dataset.wo);const x=document.createElement('tr');x.className='x';
-  x.innerHTML=`<td colspan="${LOH.length}">${w.mt?`<p style="margin:0 0 6px"><b>Material:</b> <span class="st ${esc(w.st)}">${esc(w.st)}</span> ${esc(w.mt)}</p>`:''}${routeTable(w)}${(w.x||[]).length?`<b>Exploded BOM · ${esc(w.p)} × ${fmtN(w.bal,0)}</b><table style="margin-top:6px"><tr><th>Level</th><th>Component</th><th>Description</th><th class="n">Required</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th title="Who the next PO is with (Sage X3's purchase order line) - blank until a PO is raised (Adam, 10 Dec)">Supplier</th><th class="n">On WO</th><th>Make / buy</th></tr>`+
-    w.x.map(e=>{const sh=e[8]==='Purchased'&&e[3]>e[4]+e[5]+e[7];return `<tr><td>${'·&nbsp;'.repeat(Math.max(0,e[0]-1))}${e[0]}</td><td style="${sh?'color:var(--r);font-weight:700':''}">${esc(e[1])}</td><td class="wrap">${esc(e[2])}</td><td class="n">${fmtN(e[3],2)}</td><td class="n">${fmtN(e[4],2)}</td><td class="n">${fmtN(e[5],2)}</td><td>${esc(e[6])}</td><td>${e[5]>0?esc(e[9]||''):''}</td><td class="n">${fmtN(e[7],2)}</td><td>${esc(e[8])}</td></tr>`}).join('')+'</table>':'<span class="muted">No BOM in Sage X3 for this part.</span>'}</td>`;t.after(x)});
-['#fst','#ffam','#fwk','#flv'].forEach(s=>$(s).onchange=table);$('#fq').oninput=table;
+  x.innerHTML=`<td colspan="${LOH.length}">${w.mt?`<p style="margin:0 0 6px"><b>Material:</b> <span class="st ${esc(w.st)}">${esc(w.st)}</span> ${esc(w.mt)}</p>`:''}${$('#showRoute').checked?routeTable(w):''}${$('#showBom').checked?bomTable(w):''}</td>`;t.after(x)});
+['#fst','#ffam','#fwk','#flv'].forEach(s=>$(s).onchange=table);
+[['#showRoute','sdi.lo.showRoute'],['#showBom','sdi.lo.showBom']].forEach(([s,k])=>{try{const v=localStorage.getItem(k);if(v!==null)$(s).checked=v==='1'}catch(e){}
+  $(s).onchange=()=>{try{localStorage.setItem(k,$(s).checked?'1':'0')}catch(e){}table()}});$('#fq').oninput=table;
 $('#csv1').onclick=()=>csv(`Live_Orders_${today}.csv`,LOH,
   filtered().map(w=>[w.due,w.wo,w.lv,w.so,w.ac,w.p,w.d,w.dr||'',w.rev,w.st,w.q,w.b,w.bal,w.F.join(' '),routeText(w),Math.round(w.H*10)/10,...NK.map(([k])=>nv(w,k).v)]));
 

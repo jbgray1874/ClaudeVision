@@ -140,6 +140,8 @@ def main(argv=None):
                                                         "go-live: 20261231)")
     ap.add_argument("--target", default="SDI Mig", help="the Sage X3 the set is for (default SDI Mig)")
     ap.add_argument("--env", default="", help="its x3_api.py --env name (default: mig for SDI Mig, else uat)")
+    ap.add_argument("--made-stock-at-lot-cost", action="store_true",
+                    help="SCRUM-414 option (a): made stock's standard = its Access full lot cost (passed to run.py)")
     ap.add_argument("--cost-year", type=int, default=None, help="YITC cost year (default 2027 if the stock is dated "
                                                                 "31 Dec 2026 or later, else 2026)")
     ap.add_argument("--previous", default="", help="a previous run's out folder, for rebuild's WHAT_CHANGED.md")
@@ -167,6 +169,8 @@ def main(argv=None):
         cmd = [py, REBUILD / "run.py", run, "--today", today, "--cost-year", a.cost_year]
         if a.previous:
             cmd += ["--previous", a.previous]
+        if a.made_stock_at_lot_cost:
+            cmd += ["--made-stock-at-lot-cost"]
         step(1, "Products, costs, BOMs, routes, product-suppliers (rebuild/run.py)", cmd, log)
         step(2, "The six transaction files + the accounts to load first (run_transactions.py --load-all)",
              [py, HERE / "run_transactions.py", run, "--load-all", "--stock-date", a.stock_date,
