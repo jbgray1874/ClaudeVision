@@ -4138,7 +4138,7 @@
    "jira": "",
    "priority": "P2",
    "title": "Live Orders: where each works order is on its route (work centres), alongside the exploded BOMs",
-   "next_action": "Simon: check the Route column and route table; is it what he needs?",
+   "next_action": "Simon: check the Route column and route table; and will the shop floor book work against each operation in Sage X3 from go-live? (Without that, every order shows To do.)",
    "answer": "14 Dec 15:19: built. Route column after Shops (bar, operations done of total, work centre it's at); click a works order for every operation (work centre, expected, completed, Done / Started / To do, hours left) above the exploded BOM, which is unchanged. From Sage X3's works-order operations at each Regenerate; in the CSV too. A missing Route heading (columns shifted) was found in a browser check and fixed. Email to Simon drafted."
   }
  ]
