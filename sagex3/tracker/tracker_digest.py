@@ -72,6 +72,14 @@ HOME = Path(os.getenv("DIGEST_HOME", r"C:\ProgramData\SDI\tracker_digest"))
 # (it then forwards); switch it to https://sdi-app01.sdi.local:8443 here, or set SDI_PORTAL_URL, when it is.
 PORTAL_BASE = os.getenv("SDI_PORTAL_URL", "http://10.0.0.5:8071").rstrip("/")
 PORTAL = os.getenv("TRACKER_URL", PORTAL_BASE + "/#tracker")
+# 14 Dec (James: "set up a read only to jira as currently I don't think users can see the jira page when they click the
+# button"; "a voice button that talks out the last 2 days"): an item's number opens it in the Tracker, in the portal,
+# which everyone can read - Jira needs a licence per person. LISTEN opens the Tracker's voice briefing.
+LISTEN = PORTAL_BASE + "/#tracker/listen"
+
+
+def item_link(i):
+    return f"{PORTAL_BASE}/#tracker/{urllib.parse.quote(str(i['id']))}"
 # 11 Dec (James): "I like the links to all the other services" - every screen, linked, in the emails users get
 SCREENS = [
     ("Live Orders", "liveorders", "The production board: works orders, materials, capacity"),
@@ -402,10 +410,11 @@ def secure_notice(today=None):
             + addr("New, secure", "https://<wbr>sdi&#8209;app01.sdi.local:8443", GREEN, "#F0FBF4", "#BBE5C8",
                    "&#128274; Secure") + "</tr>")
         + '<ul style="margin:10px 0 4px 18px;padding:0">'
-        + li("<b>Today:</b> nothing to do. Use SDI Intelligence as you do now, or the links below.")
-        + li("<b>Today and tomorrow:</b> your PC updates itself so it trusts the new address (a restart does it "
-             "straight away).")
-        + li("<b>Next week:</b> your usual link and bookmarks forward you to the secure address, on the same screen.")
+        + li("<b>Nothing to do.</b> Use SDI Intelligence as you do now, or the links in this email.")
+        + li("<b>Your PC is ready:</b> it was updated last week to trust the new address (a restart picks it up if it "
+             "has been off).")
+        + li("<b>This week:</b> your usual link and bookmarks start forwarding you to the secure address, on the same "
+             "screen.")
         + li("<b>If you see &ldquo;Your connection isn&rsquo;t private&rdquo;</b>, your PC hasn't updated yet: restart it "
              "or use the links in this email. Please don't click past the warning.")
         + "</ul>", accent="#F5C518", bg="#FFFBEB")
@@ -424,8 +433,8 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
     for n, (i, prev) in enumerate(rows[:limit]):
         ref = i.get("ref") or i["id"]
         key = i.get("jira") if i.get("jira") and i.get("jira") == i.get("id") else ""
-        link = (f'<a href="{esc(jira_url + key)}" target="_blank" style="color:{BLUE};text-decoration:none;'
-                f'font-weight:600">{esc(key)}</a>') if key else f'<span style="color:{MUTED}">{esc(i["id"])}</span>'
+        link = (f'<a href="{esc(item_link(i))}" target="_blank" style="color:{BLUE};text-decoration:none;'
+                f'font-weight:600">{esc(key or i["id"])}</a>')
         frm = (f'<span style="color:{MUTED};font:400 11px/16px {FONT}">{esc(prev or "new")} &rarr;</span> '
                if show_from else "")
         who = " · ".join(x for x in (i.get("owner") or "", i.get("raised_by") and f"raised by {i['raised_by']}") if x)
@@ -435,7 +444,8 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
         bg = "#FAFBFD" if n % 2 else PAPER
         out.append(
             f'<tr><td bgcolor="{bg}" style="background:{bg};padding:10px 12px;border-bottom:1px solid {LINE}">'
-            + T(f'<tr><td valign="top" style="font:600 13px/19px {FONT};color:{INK}">{p1}{esc(i.get("title", ""))}'
+            + T(f'<tr><td valign="top" style="font:600 13px/19px {FONT};color:{INK}">{p1}<a href="{esc(item_link(i))}" '
+                f'target="_blank" style="color:{INK};text-decoration:none">{esc(i.get("title", ""))}</a>'
                 f'<div style="font:400 11px/16px {FONT};color:{MUTED};margin-top:3px">{link} &nbsp;·&nbsp; {esc(ref)}'
                 f' &nbsp;·&nbsp; {esc(i.get("group", ""))}{(" &nbsp;·&nbsp; " + esc(who)) if who else ""}</div>'
                 + (f'<div style="font:400 12px/17px {FONT};color:{SLATE};margin-top:4px">Next: {esc(nxt[:180])}</div>'
@@ -450,11 +460,10 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
 
 
 # ---------------------------------------------------------------------------------------------------------- the email
-def build(items, doc, state, reader="", today=None, history=None):
+def build(items, doc, state, reader="", today=None, history=None, reader_full=""):
     today = today or dt.date.today()
     history = history if history is not None else _read_json("history.json", [])
     jira_url = doc.get("jira_url") or "https://wearesdi.atlassian.net/browse/"
-    jira_home = jira_url.rsplit("/browse/", 1)[0] + "/jira/software/projects/SCRUM/boards"
     c = counts(items)
     open_ = [i for i in items if not done(i.get("status"))]
     p1_all = [i for i in items if i.get("priority") == "P1"]
@@ -471,6 +480,7 @@ def build(items, doc, state, reader="", today=None, history=None):
     typed = page_changes(since or (dt.datetime.now() - dt.timedelta(days=1)).isoformat())
     age = {i["id"]: (today - d).days for i in open_ for d in [raised_date(i.get("raised"))] if d}
 
+    hello = f"Good {part}{(' ' + reader) if reader else ''}."
     # ---- header
     when = today.strftime("%A %d %B %Y").replace(" 0", " ")
     count = (f"{days} days to go-live" if days > 1 else "Go-live tomorrow" if days == 1 else
@@ -482,8 +492,8 @@ def build(items, doc, state, reader="", today=None, history=None):
                 f'<td align="right" style="font:600 12px/16px {FONT};color:#CBD5E1">{esc(when)}</td></tr>')
             + f'<div style="font:800 30px/36px {FONT};color:#FFFFFF;margin-top:14px;letter-spacing:-0.5px">'
             f'Daily Tracker</div>'
-            f'<div style="font:400 15px/22px {FONT};color:#CBD5E1;margin-top:6px">Where every Sage X3 item stands this '
-            f'{part}, what moved since the last email, and where the work is.</div>'
+            f'<div style="font:400 15px/22px {FONT};color:#CBD5E1;margin-top:6px">{esc(hello)} Here is where every Sage X3 '
+            f'item stands this {part}, what has moved since the last email, and what is waiting on whom.</div>'
             + T(f'<tr><td bgcolor="#13284B" style="background:#13284B;border:1px solid #1E3A66;border-radius:10px;'
                 f'padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">{esc(count.split(" ")[0])}'
                 f'</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">{esc(" ".join(count.split(" ")[1:]))}'
@@ -492,6 +502,8 @@ def build(items, doc, state, reader="", today=None, history=None):
                 f'border-radius:10px;padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">'
                 f'{p1_pct:.0f}%</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">of go-live items done'
                 f'</span></td></tr>', width="auto", extra=";margin-top:18px")
+            + f'<div style="padding-top:20px">{button("Open the Tracker  →", PORTAL, BLUE, width=220)}&nbsp;&nbsp;'
+            f'{button("🔊 Listen: the last 2 days", LISTEN, "#F5D947", NAVY, width=250)}</div>'
             + '</td></tr>')
 
     # ---- things to check (the HR summary's amber bar)
@@ -525,23 +537,44 @@ def build(items, doc, state, reader="", today=None, history=None):
     st = Counter(norm_status(i.get("status")) for i in items)
     segs = [(st[s], STATUS_COL[s]) for s in STATUS_ORDER]
     leg = legend([(STATUS_COL[s], s, st[s]) for s in STATUS_ORDER if st[s]])
-    glance = (f'<tr><td bgcolor="{BG}" style="background:{BG};padding:8px 28px 22px">'
-              + card(T(f'<tr><td style="font:700 13px/18px {FONT};color:{INK};padding-bottom:8px">Every item by status'
+    glance = (card(T(f'<tr><td style="font:700 13px/18px {FONT};color:{INK};padding-bottom:8px">Every item by status'
                        f'</td><td align="right" style="font:800 13px/18px {FONT};color:{GREEN};padding-bottom:8px">'
                        f'{pct:.0f}% done</td></tr><tr><td colspan="2">{stacked(segs, 16)}</td></tr>'
                        f'<tr><td colspan="2" style="padding-top:10px">{leg}</td></tr>'
                        f'<tr><td style="font:700 13px/18px {FONT};color:{INK};padding:14px 0 8px">Go-live items (P1)</td>'
                        f'<td align="right" style="font:800 13px/18px {FONT};color:{INK};padding:14px 0 8px">'
                        f'{len(p1_all) - len(p1)} of {len(p1_all)} done</td></tr>'
-                       f'<tr><td colspan="2">{bar(p1_pct, RED, 12, "#F3D5D5")}</td></tr>'), BLUE, PAPER)
-              + f'<div style="text-align:center;padding-top:20px">{button("Open the Tracker  →", PORTAL, BLUE)}'
-              f'&nbsp;&nbsp;{button("Open Jira", jira_home, NAVY, width=150)}</div></td></tr>')
+                       f'<tr><td colspan="2">{bar(p1_pct, RED, 12, "#F3D5D5")}</td></tr>'), BLUE, PAPER))
 
-    hello = f"Good {part}{(' ' + reader) if reader else ''},"
-    intro = (f'<tr><td style="padding:24px 28px 0;font:400 15px/23px {FONT};color:{INK}">{esc(hello)}<br>'
-             f'This {part} the Sage X3 Tracker has <b>{c["open"]}</b> items open, <b>{c["p1_open"]}</b> of them needed '
-             f'for go-live, and <b>{len(qs)}</b> Customer Services questions waiting for an answer. Click any Jira '
-             f'number to open it, or the button to work in the Tracker.</td></tr>')
+    # ---- 14 Dec (James: "better organise and make the e-mail even more professional"): the summary first, in words
+    mine = []
+    if reader_full:
+        rf = reader_full.lower()
+        mine = sorted([i for i in open_ if rf in (i.get("owner") or "").lower()],
+                      key=lambda i: ({"P1": 0, "P2": 1}.get(i.get("priority"), 2), -age.get(i["id"], 0)))
+    oldest_q = max((age.get(i["id"], 0) for i in qs), default=0)
+    pts = []
+    if not first:
+        pts.append(f"<b>{len(new)}</b> new, <b>{len(started)}</b> started and <b>{len(finished)}</b> finished since the "
+                   f"last email.")
+    pts.append(f"<b>{c['p1_open']}</b> go-live items still open: <b>{len(todo_p1)}</b> not started"
+               + (f", <b>{len(blocked)}</b> blocked" if blocked else "") + f", {count.lower()}.")
+    if mine:
+        pts.append(f"<b>{len(mine)}</b> item{'s are' if len(mine) != 1 else ' is'} waiting on you - listed below.")
+    if qs:
+        pts.append(f"<b>{len(qs)}</b> Customer Services questions open; the longest has waited <b>{oldest_q}</b> days.")
+    pts.append(f"Every item number opens the item in the Tracker - no Jira login needed. "
+               f"<a href=\"{esc(LISTEN)}\" style=\"color:{BLUE};font-weight:700;text-decoration:none\">🔊 Listen</a> to the "
+               f"last two working days on your phone or PC.")
+    intro = (f'<tr><td style="padding:22px 28px 0">'
+             + card(f'<div style="font:700 10px/14px {FONT};color:{BLUE};letter-spacing:1.6px;text-transform:uppercase;'
+                    f'margin-bottom:6px">At a glance</div>'
+                    + "".join(f'<div style="font:400 14px/21px {FONT};color:{INK};padding:3px 0 3px 14px;'
+                              f'text-indent:-14px">&#9656;&nbsp; {x}</div>' for x in pts), BLUE, "#F5F8FF")
+             + '</td></tr>')
+    mine_sec = (section(f"Waiting on you &nbsp;<span style=\"color:{BLUE}\">{len(mine)}</span>",
+                        item_rows([(i, None) for i in mine], jira_url, limit=10),
+                        "Items with your name as the owner, go-live items first.", "For you") if mine else "")
 
     # ---- since yesterday
     if first:
@@ -636,14 +669,16 @@ def build(items, doc, state, reader="", today=None, history=None):
         f'<tr><td align="center" style="padding:24px 10px">'
         f'<table role="presentation" class="wrap" width="680" cellpadding="0" cellspacing="0" bgcolor="{PAPER}" '
         f'style="width:680px;max-width:680px;background:{PAPER};border-radius:14px;box-shadow:0 2px 14px rgba(15,23,42,.08)">'
-        + head + alert + tiles + glance + intro + secure_notice(today)
-        + section("Go straight to your screen", screens_block(), "Each link opens that screen in SDI Intelligence.",
-                  "SDI Intelligence")
+        + head + tiles + intro + alert + mine_sec + secure_notice(today)
         + section("Since the last email", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.",
                   "What moved")
         + section(f"Needed for go-live &nbsp;<span style=\"color:{RED}\">{len(p1)}</span>",
                   item_rows([(i, None) for i in p1s], jira_url, limit=12),
                   "P1 items not done yet - blocked and in-progress first.", "Go-live")
+        + section("Go straight to your screen", screens_block(), "Each link opens that screen in SDI Intelligence.",
+                  "SDI Intelligence")
+        + section("The programme at a glance", glance,
+                  "Every item by status, and how far the go-live items have come.", "Progress")
         + trend
         + section("Every workstream", workstreams, "Each bar is a workstream's items by status; open items on the right.",
                   "Progress")
@@ -653,13 +688,14 @@ def build(items, doc, state, reader="", today=None, history=None):
         + section(f"Customer Services questions &nbsp;<span style=\"color:{AMBER}\">{len(qs)}</span>",
                   item_rows([(i, None) for i in qss], jira_url, limit=8), "Open questions, longest waiting first.",
                   "Questions")
-        + section("Updated in the last 7 days", item_rows([(i, None) for i in recent], jira_url, limit=10),
+        + section("Updated in the last 7 days", item_rows([(i, None) for i in recent], jira_url, limit=8),
                   "Changed in Jira or on the Tracker page.", "Recent")
-        + f'<tr><td align="center" style="padding:28px 28px 10px">{button("Open the Tracker  →", PORTAL, BLUE, width=260)}'
-        f'</td></tr>'
+        + f'<tr><td align="center" style="padding:28px 28px 10px">{button("Open the Tracker  →", PORTAL, BLUE, width=230)}'
+        f'&nbsp;&nbsp;{button("🔊 Listen: the last 2 days", LISTEN, "#F5D947", NAVY, width=250)}</td></tr>'
         f'<tr><td style="padding:18px 28px 26px;font:400 11px/17px {FONT};color:{MUTED};border-top:1px solid {LINE}">'
         f'Sent at 9am and 5pm every weekday by SDI Intelligence from the Tracker\'s own list (Jira, Customer Services\' questions '
-        f'and the data-migration fixes), with what people typed on the Tracker page. The Tracker opens on the SDI network: '
+        f'and the data-migration fixes), with what people typed on the Tracker page. Item numbers are the Jira numbers; each '
+        f'opens the item in the Tracker, so no Jira login is needed. The Tracker opens on the SDI network: '
         f'<a href="{esc(PORTAL)}" style="color:{BLUE}">{esc(PORTAL)}</a>. To be added or taken off this email, email '
         f'James Gray.</td></tr>'
         '</table></td></tr></table></body></html>')
@@ -766,6 +802,12 @@ def send_one(conf, to, subject, body):
         s.send_message(m)
 
 
+def full_name(addr):
+    """first.last@ -> "First Last" (for "Waiting on you"); "" when the address isn't first.last."""
+    parts = addr.split("@")[0].split(".")
+    return " ".join(x[:1].upper() + x[1:] for x in parts) if len(parts) >= 2 and all(x.isalpha() for x in parts) else ""
+
+
 def first_name(addr):
     n = addr.split("@")[0].split(".")[0]
     return n[:1].upper() + n[1:] if n.isalpha() else ""
@@ -802,6 +844,7 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     p.add_argument("--tags", default="finance", help="whose view: finance (all), '' (internal), external")
     p.add_argument("--name", default="")
+    p.add_argument("--to", default="", help="whose email to preview (their name and 'Waiting on you')")
     s = sp.add_parser("send")
     s.add_argument("--to", help="one address only (a test): today isn't remembered")
     sp.add_parser("check")
@@ -811,7 +854,8 @@ def main(argv=None):
     today = dt.date.today()
     if a.cmd == "preview":
         tags = {t for t in a.tags.split(",") if t}
-        subject, body = build(visible(items, tags), doc, state, a.name, today)
+        subject, body = build(visible(items, tags), doc, state, a.name or (first_name(a.to) if a.to else ""), today,
+                              reader_full=full_name(a.to) if a.to else "")
         Path(a.out).write_text(body, encoding="utf-8")
         print(subject)
         print(a.out)
@@ -843,7 +887,7 @@ def main(argv=None):
         raise SystemExit(f"Nobody to send to - add an address to {HOME / 'recipients.txt'}")
     HOME.mkdir(parents=True, exist_ok=True)
     for to, tags in targets:
-        subject, body = build(visible(items, tags), doc, state, first_name(to), today)
+        subject, body = build(visible(items, tags), doc, state, first_name(to), today, reader_full=full_name(to))
         send_one(conf, to, subject, body)
         with open(HOME / "sent.log", "a", encoding="utf-8") as f:
             f.write(f"{dt.datetime.now().isoformat(timespec='seconds')}\t{to}\t{subject}\n")

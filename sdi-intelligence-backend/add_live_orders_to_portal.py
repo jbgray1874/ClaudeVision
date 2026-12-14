@@ -104,6 +104,15 @@ TR_SECTION = ('    <section class="view" id="tracker">\n'
 TR_FRAME_JS = ('  // Tracker: the page calls /api/tracker with the portal key (after #, never sent to the server)\n'
                '  (function(){const f=document.getElementById("tr-frame");'
                'if(f)f.src="/api/tracker/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+# 14 Dec (James: "set up a read only to jira as currently I don't think users can see the jira page when they click the
+# button"): the emails link each item to the portal - #tracker/<item> opens it in the Tracker (readable by everyone in
+# the portal, no Jira licence needed) and #tracker/listen opens the voice briefing.
+TR_DEEP_JS = ('  // 14 Dec: #tracker/<item> opens that item in the Tracker; #tracker/listen opens the voice briefing\n'
+              '  (function(){function deep(){const m=location.hash.match(/^#tracker\\/([A-Za-z0-9_.-]+)$/);if(!m)return;'
+              'const f=document.getElementById("tr-frame"),a=document.querySelector(\'.nav a[data-view="tracker"]\');'
+              'if(f)f.src="/api/tracker/page#key="+encodeURIComponent(API_KEY||"")+"&open="+encodeURIComponent(m[1]);'
+              'if(a)a.click();}window.addEventListener("hashchange",deep);'
+              'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",deep);else setTimeout(deep,0);})();\n')
 CI_MOUNT = ('# -- Commercial Invoices (several sales orders / pick notes on one; read-only) --\n'
             'from commercial_invoice_routes import router as commercial_invoice_router\n'
             'app.include_router(commercial_invoice_router)\n')
@@ -372,6 +381,8 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',tracker:'Tracker',", 1)
     if 'getElementById("tr-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", TR_FRAME_JS + "  function _hdr(){", 1)
+    if "#tracker/<item> opens" not in p2:                 # 14 Dec: item and briefing links from the emails
+        p2 = p2.replace("  function _hdr(){", TR_DEEP_JS + "  function _hdr(){", 1)
     if 'data-view="reports"' not in p2:                     # Reports (30 Nov): the Tracker's Reports view, before Tracker
         anchor = '<a data-view="tracker">'
         if anchor in p2:

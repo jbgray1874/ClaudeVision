@@ -71,6 +71,22 @@ nav.tabs button.on{background:var(--ink);color:#fff}
 :root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
 details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px 0 0 18px;padding:0}
+/* 14 Dec (James): the voice briefing - the last two working days of new and changed items, read aloud */
+.listen{background:var(--y);color:#1c1c1c;border:0;font-weight:800;border-radius:99px;padding:9px 16px;white-space:nowrap}
+.brief{border-left:4px solid var(--y)}
+.brief .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.brief .ctl button{width:auto}.brief .ctl select{width:auto}
+.brief .big{font-size:15px;padding:10px 18px}
+.brief ol{margin:6px 0 0;padding:0;list-style:none;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.brief li{padding:8px 12px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.45;cursor:pointer}
+.brief li:first-child{border-top:0}.brief li.h{font-weight:800;background:var(--soft);cursor:default}
+.brief li.now{background:var(--ab);box-shadow:inset 4px 0 0 var(--y)}
+.brief li .k{color:var(--muted);font-size:12px;margin-left:6px}
+.brief .wave{display:inline-flex;gap:3px;align-items:flex-end;height:16px;vertical-align:middle;margin-left:6px}
+.brief .wave i{width:3px;background:var(--y);border-radius:2px;height:4px}
+.brief.playing .wave i{animation:wv 1s ease-in-out infinite}.brief.playing .wave i:nth-child(2){animation-delay:.15s}
+.brief.playing .wave i:nth-child(3){animation-delay:.3s}.brief.playing .wave i:nth-child(4){animation-delay:.45s}
+@keyframes wv{0%,100%{height:4px}50%{height:16px}}
 </style>
 </head>
 <body>
@@ -78,9 +94,23 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
   <div><div class="brand">we.are.sdi · Sage X3 programme</div><h1>Programme tracker</h1>
     <div class="sub">Every Sage X3 item in one list: Jira, reports, Customer Services' questions and the data-migration fixes.
       Type the status, next action and answers here. <b>Export</b> an Excel copy or a web page, then <b>import</b> Acuity's edited Excel copy and take in the changes.</div></div>
-  <div style="min-width:220px"><label for="me" style="color:#cfd1ce">Your name (kept with each change)</label><input id="me" placeholder="e.g. James"></div>
+  <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+    <button class="listen" id="listen" title="The last two working days - new and changed items - read aloud (works on phones too)">🔊 Listen: the last 2 days</button>
+    <div style="min-width:220px"><label for="me" style="color:#cfd1ce">Your name (kept with each change)</label><input id="me" placeholder="e.g. James"></div></div>
 </div></header>
 <main><div class="w">
+  <section class="card brief hide" id="brief">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+      <div><h2>🔊 The last two working days <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></h2>
+        <p class="note" id="bsub" style="margin:2px 0 0"></p></div>
+      <button id="bclose" title="Stop and close">✕ Close</button></div>
+    <div class="ctl">
+      <button class="y big" id="bplay">▶ Play</button><button id="bpause" disabled>⏸ Pause</button><button id="bstop" disabled>■ Stop</button>
+      <label style="display:flex;gap:6px;align-items:center;margin:0">Speed <select id="brate"><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select></label>
+      <span class="muted" id="bvoice"></span></div>
+    <ol id="blines"></ol>
+    <p class="note" style="margin:8px 0 0">Read out by your own browser's voice - nothing leaves this PC or phone. Tap a line to hear it from there; tap an item's name to open it.</p>
+  </section>
   <div class="tiles" id="tiles"></div>
   <div class="card">
     <nav class="tabs" id="tabs"><button data-t="list" class="on">Items</button><button data-t="rep">Reports</button><button data-t="imp">Import Acuity's copy</button><button data-t="chg">Changes</button><button data-t="help">How it works</button></nav>
@@ -136,7 +166,7 @@ details.guide summary{cursor:pointer;font-weight:700}details.guide ol{margin:8px
 <div id="scrim" class="hide"></div>
 <div class="panel hide" id="panel"></div>
 <script>
-let key='',VIEW='';try{const v=location.hash.match(/view=([a-z]+)/);if(v)VIEW=v[1]}catch(e){}
+let key='',VIEW='',OPEN='';try{const v=location.hash.match(/view=([a-z]+)/);if(v)VIEW=v[1];const o=location.hash.match(/open=([^&]+)/);if(o)OPEN=decodeURIComponent(o[1])}catch(e){}
 try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
 const API='/api/tracker',HD=()=>key?{'X-SDI-Key':key}:{},$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -151,7 +181,8 @@ function stCls(s){s=(s||'').toLowerCase();return s==='done'?'s-done':s==='answer
 async function api(path,opt={}){const r=await fetch(API+path,{...opt,headers:{...HD(),...(opt.headers||{})}});
   if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r}
 async function load(){try{D=await (await api('/items')).json();ITEMS=D.items;fill();render();if(!$('#v-rep').classList.contains('hide'))renderRep();
-  if(VIEW==='reports'){VIEW='';$('#tabs [data-t="rep"]').click()}}catch(e){$('#rows').innerHTML=`<tr><td colspan="10" class="err">${esc(e.message)}</td></tr>`}}
+  if(VIEW==='reports'){VIEW='';$('#tabs [data-t="rep"]').click()}
+  if(OPEN){const o=OPEN;OPEN='';if(o==='listen')openBrief();else{const it=ITEMS.find(x=>x.id===o||x.jira===o||x.ref===o);if(it)openItem(it.id)}}}catch(e){$('#rows').innerHTML=`<tr><td colspan="10" class="err">${esc(e.message)}</td></tr>`}}
 function fill(){const gs=[...new Set(ITEMS.map(i=>i.group))].sort(),os=[...new Set(ITEMS.map(i=>i.owner).filter(Boolean))].sort();
   const keep=(sel,list,first)=>{const v=sel.value;sel.innerHTML=first+list.map(x=>`<option>${esc(x)}</option>`).join('');sel.value=v};
   keep($('#fg'),gs,'<option value="">All groups</option>');keep($('#fo'),os,'<option value="">Anyone</option>');
@@ -247,6 +278,84 @@ function showImp(){const c=IMP.changes;
     try{const r=await (await api('/import/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:IMP.token,take,by:me()})})).json();
       $('#impres').innerHTML=`<p class="ok">Taken in: ${r.taken} change${r.taken===1?'':'s'}. They show on the items and under Changes.</p>`;$('#impf').value='';await load()}
     catch(e){$('#tmsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}}}
+// ---- 14 Dec (James): "a voice button that talks out the last 2 days work of new Jira's and also any jira's that have
+// been modified". The last two working days (Monday: Thursday and Friday too), from the Tracker's own list, which James
+// keeps in step with Jira: items raised in that time, then items changed in Jira or on this page. Spoken by the browser
+// (speechSynthesis), sentence by sentence; the transcript shows what's being read.
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function sinceDay(today){const d=new Date(today);let n=0;while(n<2){d.setDate(d.getDate()-1);if(d.getDay()>0&&d.getDay()<6)n++}return d}
+function dayOf(v){v=String(v||'').trim();let m=v.match(/^(\d{4})-(\d\d)-(\d\d)/);if(m)return m[0];
+  m=v.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}return ''}
+function spoken(t){return String(t||'').replace(/\([^)]*\)/g,' ').replace(/`[^`]*`/g,' ').replace(/https?:\/\/\S+/g,' ')
+  .split(/\s+/).filter(w=>!/[\\/]/.test(w)&&!/\.(py|csv|json|xlsx|txt|html|sql|ps1|md)\b/i.test(w)).join(' ')
+  .replace(/["“”]/g,'').replace(/(^|\s)['‘’]+|['‘’]+(?=\s|$|[.,;:])/g,'$1').replace(/->|→/g,' to ').replace(/·/g,',').replace(/&/g,' and ').replace(/_/g,' ').replace(/\s+([,.;:])/g,'$1').replace(/\s+/g,' ').trim()}
+const sentences=t=>String(t||'').replace(/([.!?])\s+/g,'$1\u0001').split('\u0001');
+// the newest dated note ("11 Dec 13:48: ..."), skipping housekeeping ones (owner set, Jira title / labels)
+const ROUTINE=/^(owner set to|jira (title|in step)|tracker and jira|jira and tracker)/i;
+function lastNote(a){a=String(a||'');const re=/\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: \d{1,2}:\d\d)?: /g;let m,cuts=[];
+  while((m=re.exec(a)))cuts.push([m.index,m[0].length]);
+  const notes=cuts.length?cuts.map(([i,l],n)=>a.slice(i+l,n+1<cuts.length?cuts[n+1][0]:a.length)):[sentences(a).slice(-1)[0]||''];
+  let t='';for(let n=notes.length-1;n>=0;n--){const x=sentences(spoken(notes[n]))[0]||'';if(x&&!ROUTINE.test(x)){t=x;break}}
+  return t.length>230?t.slice(0,227).replace(/\s+\S*$/,'')+'…':t}
+const stop=t=>/[.!?…]$/.test(t)?t:t+'.';
+function who(o){o=String(o||'').trim();return o&&!/^(sdi|-)$/i.test(o)?o.replace(/\s*\/\s*/g,' and ').replace(/\s*\(([^)]*)\)/g,', $1'):''}
+function brief(){const today=new Date(),since=sinceDay(today),s=iso(since);
+  const changed=i=>[String(i.changed_at||'').slice(0,10),String(i.jira_updated||'').slice(0,10)].sort().pop()||'';
+  const pr=i=>i.priority==='P1'?0:i.priority==='P2'?1:2;
+  const nw=ITEMS.filter(i=>dayOf(i.raised)>=s).sort((a,b)=>pr(a)-pr(b)||dayOf(b.raised).localeCompare(dayOf(a.raised)));
+  const ids=new Set(nw.map(i=>i.id));
+  const up=ITEMS.filter(i=>!ids.has(i.id)&&changed(i)>=s).sort((a,b)=>pr(a)-pr(b)||changed(b).localeCompare(changed(a)));
+  const days=Math.round((new Date('2027-01-04')-new Date(iso(today)))/864e5);
+  const part=today.getHours()<12?'Good morning':today.getHours()<18?'Good afternoon':'Good evening';
+  const L=[],add=(text,o)=>L.push(Object.assign({text,say:spoken(text)},o||{}));
+  const sinceTxt=`${DAYS[since.getDay()]} ${since.getDate()} ${MON[since.getMonth()]}`;
+  add(`${part}. This is the Sage X3 programme briefing for the last two working days, since ${sinceTxt}. `+
+      `${nw.length} new item${nw.length===1?'':'s'} and ${up.length} updated. `+(days>0?`Go-live is in ${days} day${days===1?'':'s'}.`:''),{h:1});
+  const NMAX=10,UMAX=14;
+  if(nw.length){add(`New items, ${nw.length}.`,{h:1});
+    nw.slice(0,NMAX).forEach(i=>{const w=who(i.owner);add(`${i.priority==='P1'?'Needed for go-live: ':''}${stop(i.title)}${w?` With ${w}.`:''}`,{id:i.id,key:i.jira||i.ref||i.id})});
+    if(nw.length>NMAX)add(`And ${nw.length-NMAX} more new items on the Tracker.`)}
+  if(up.length){add(`Updated, ${up.length}.`,{h:1});
+    up.slice(0,UMAX).forEach(i=>{const w=who(i.owner),n=lastNote(i.answer);
+      add(`${stop(i.title)} ${done(i.status)?'Now done.':`Status: ${String(i.status||'to do').toLowerCase()}.`}${w?` With ${w}.`:''}${n?` Latest: ${n}`:''}`,{id:i.id,key:i.jira||i.ref||i.id})});
+    if(up.length>UMAX)add(`And ${up.length-UMAX} more updated items on the Tracker.`)}
+  if(!nw.length&&!up.length)add('Nothing new or changed in that time.');
+  add('That is the briefing. Open any item on the Tracker for the full detail.',{h:1});
+  return {lines:L,sinceTxt,n:nw.length,u:up.length}}
+const synth=window.speechSynthesis;let B=null,BI=0,BPLAY=false,VOICE=null;
+function pickVoice(){if(!synth)return null;const v=synth.getVoices(),en=v.filter(x=>/^en[-_]GB/i.test(x.lang)),any=v.filter(x=>/^en/i.test(x.lang));
+  const good=x=>/natural|neural|online|premium|enhanced/i.test(x.name);
+  return en.find(good)||en.find(x=>/google/i.test(x.name))||en[0]||any.find(good)||any[0]||null}
+if(synth)synth.onvoiceschanged=()=>{VOICE=pickVoice();showVoice()};
+function showVoice(){$('#bvoice').textContent=!synth?'This browser can\'t read aloud - the transcript is below.':VOICE?`Voice: ${VOICE.name}`:''}
+function markNow(){$$('#blines li').forEach((li,n)=>li.classList.toggle('now',BPLAY&&n===BI));const c=$('#blines li.now');if(c)c.scrollIntoView({block:'nearest'})}
+function btns(){$('#bplay').textContent=BPLAY?'▶ Playing…':'▶ Play';$('#bplay').disabled=!!(BPLAY&&synth&&!synth.paused);$('#bpause').disabled=!BPLAY;
+  $('#bpause').textContent=synth&&synth.paused?'⏵ Resume':'⏸ Pause';$('#bstop').disabled=!BPLAY;$('#brief').classList.toggle('playing',BPLAY&&!(synth&&synth.paused))}
+function speakFrom(n){if(!synth)return;synth.cancel();BI=n;BPLAY=true;next()}
+function next(){if(!BPLAY||!B||BI>=B.lines.length){BPLAY=false;markNow();btns();return}
+  const u=new SpeechSynthesisUtterance(B.lines[BI].say);u.lang='en-GB';try{if(VOICE){u.voice=VOICE;u.lang=VOICE.lang}}catch(e){}
+  u.rate=+$('#brate').value||1;u.onend=()=>{if(BPLAY){BI++;next()}};u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled'){BI++;next()}};
+  markNow();btns();synth.speak(u)}
+function stopB(){BPLAY=false;if(synth)synth.cancel();markNow();btns()}
+function openBrief(){B=brief();BI=0;VOICE=VOICE||pickVoice();showVoice();$('#brief').classList.remove('hide');
+  $('#bsub').textContent=`Since ${B.sinceTxt}: ${B.n} new, ${B.u} updated - from the Tracker, which is kept in step with Jira.`;
+  $('#blines').innerHTML=B.lines.map((l,n)=>`<li data-n="${n}" class="${l.h?'h':''}">${l.id?`<a href="#" data-open="${esc(l.id)}">${esc(l.text.split('. ')[0])}</a>. ${esc(l.text.split('. ').slice(1).join('. '))}<span class="k">${esc(l.key||'')}</span>`:esc(l.text)}</li>`).join('');
+  btns();$('#brief').scrollIntoView({behavior:'smooth',block:'start'})}
+$('#listen').onclick=()=>{openBrief();if(synth)speakFrom(0)};
+$('#bplay').onclick=()=>{if(!B)openBrief();if(synth&&synth.paused){synth.resume();btns();return}speakFrom(BPLAY?BI:0)};
+$('#bpause').onclick=()=>{if(!synth)return;if(synth.paused)synth.resume();else synth.pause();btns()};
+$('#bstop').onclick=stopB;$('#bclose').onclick=()=>{stopB();$('#brief').classList.add('hide')};
+$('#brate').onchange=()=>{if(BPLAY)speakFrom(BI)};
+$('#blines').addEventListener('click',e=>{const a=e.target.closest('a[data-open]');if(a){e.preventDefault();openItem(a.dataset.open);return}
+  const li=e.target.closest('li[data-n]');if(li&&synth)speakFrom(+li.dataset.n)});
+window.addEventListener('beforeunload',()=>{if(synth)synth.cancel()});
+// the portal opens another item (or the briefing) in this same page by changing the address after #
+window.addEventListener('hashchange',()=>{const h=location.hash,o=h.match(/open=([^&]+)/),k=h.match(/key=([^&]+)/);
+  try{if(k){sessionStorage.setItem('sdiKey',decodeURIComponent(k[1]));key=decodeURIComponent(k[1])}}catch(e){}
+  if(!o&&!k)return;history.replaceState(null,'',location.pathname+location.search);if(!o)return;const v=decodeURIComponent(o[1]);
+  if(!ITEMS.length){OPEN=v;return}if(v==='listen')openBrief();else{const it=ITEMS.find(x=>x.id===v||x.jira===v||x.ref===v);if(it)openItem(it.id)}});
 load();
 </script>
 <!-- 2 Dec: a scroll bar above wide tables too (shared by every Sage X3 screen) -->
