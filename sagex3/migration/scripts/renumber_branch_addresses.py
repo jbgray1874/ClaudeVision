@@ -14,7 +14,8 @@ Inputs:
   * --customer: the account's X3 code(s) in those files (BPCNUM), e.g. TES100.
 For each address of those accounts:
   * the Contact field starts with the branch number ("2526 <STORE NAME> - 2526") -> address code 2526 (column R),
-    description "<Store Name> - 2526" (column S: the Contact without its leading number, in title case);
+    description "<STORE NAME> - 2526" (column S: the Contact without its leading number, as Access has it - Marc's
+    screenshot, 14 Dec);
   * an address with no branch number (head office, invoice address) keeps its code;
   * the default-address columns (F-I: BPAINV, BPAPYR, BPAADD, BPDADD) follow the default address if it is renumbered;
   * YA004BPCDL: the address code, and the delivery name (BPDNAM) becomes the same description.
@@ -65,7 +66,7 @@ def title(s):
 
 
 def branch_of(contact):
-    """'2526 STORE NAME - 2526' -> ('2526', 'Store Name - 2526'); no leading number -> (None, None).
+    """'2526 STORE NAME - 2526' -> ('2526', 'STORE NAME - 2526'); no leading number -> (None, None).
     9 Dec (the 7 Dec extract: 3,751 addresses): a leading number is a branch only when it is repeated at the end
     ("2526 ... - 2526", 3,424 of them) or has 4 or 5 digits ("6730 <STORE NAME>"); a short one is something else
     ("7 <a business>", "16 <a person>") and that address keeps its code."""
@@ -76,7 +77,7 @@ def branch_of(contact):
     if not ((end and end.group(1) == m.group(1)) or len(m.group(1)) in (4, 5)):
         return None, None
     rest = m.group(2).strip()
-    desc = title(rest) if rest else m.group(1)
+    desc = " ".join(rest.split()) if rest else m.group(1)   # 14 Dec (Marc's screenshot; SCRUM-369): as Access has it
     if rest and not end:
         desc = f"{desc} - {m.group(1)}"                    # "<Store Name> - 6730", as the others read
     return m.group(1), desc[:30].rstrip()

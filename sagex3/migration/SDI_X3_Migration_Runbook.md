@@ -11610,3 +11610,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     `test_several_parts.py` passes; DAVE8 checked (Description 2 blank, register DAVE8 = 123456 rev A).
   - **882-product update rebuilt to option B:** name in Description 1, Description 2 blank, group in Description 3. All 882 moved; nothing left out. Same zip name, for Ethan.
   - **To deploy the register:** copy the product build's `product_drawings.csv` to the register path on SDI-APP01. The estimate tool adds to it from there.
+
+- **14:21 – Marc's TES101 screenshot (14 Dec 14:01: "We need this description added and this 4 digit code to be the address code").**
+  - It shows Access address numbers 461–470 with Contact "2526 TESCO STORES - 2526" and so on. That is the rule built on 30 Nov (`renumber_branch_addresses.py`): the code is the leading branch number, the description is the Contact without it.
+  - **Changed:** the description is now kept as Access has it, "TESCO STORES - 2526", not title case. That matches the screenshot and SCRUM-369's "descriptions as Access".
+  - Still waiting on Selina for the 59 store numbers on two addresses.
+- **14:21 – Rebate:** Debbie (to Nick) checked the Heinz, Haribo, Tetley, Kenco and Cadbury lines on the Lines tab: correct to the system. The SDI version's file is the same one as before; our builder now gives its figures (see 13:32).
