@@ -257,7 +257,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                 else "RAWML" if parents.get(x) else "FGSL")
 
     rows, held, codes_only, grouped, desc_check, run_ons, full_names = {}, [], [], [], [], [], {}
-    drawings = {}                                     # product -> (drawing, revision, in Description 2), SCRUM-411
+    drawings = {}                                     # product -> (drawing, revision, where it goes), SCRUM-411
+    d2_moved, d2_kept_out = [], []                    # 14 Dec (option B): what Description 2 held, moved to 3 / left out
     for x in sorted(why):
         cands = [(c, r) for c in raws[x] for r in item.get(c, [])]
         if cands:
@@ -339,16 +340,27 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             full_names[x] = full3
             d1, d2, d3 = parts[0], parts[1], parts[2] if len(parts) > 2 else moved
         # 10 Dec (Dave, SCRUM-411): the SDI drawing number and revision (Access PMA_DRAWING / PMA_DRAWING_REV, the
-        # product's Page 4). Sage X3's own SDI Drawing Number / SDI Revision Number are in neither its import template nor
-        # its web service yet, so they go in Description 2 as the estimate loader writes them - "Drg 5247-00 Rev B" -
-        # where Description 2 is free (Live Orders reads them there). At most 4 + 16 + 5 + 4 = 29 characters, so never
-        # cut. Every product's pair is also listed in product_drawings.csv, for the two Sage X3 fields later.
+        # product's Page 4). 14 Dec (Dave, via James: "dave doesn't want us taking the comment / description field"):
+        # never in a description. They go to Sage X3's own SDI Drawing Number / SDI Revision Number through the import
+        # template (Ethan to add both to ZSDIITM), and product_drawings.csv lists every product's pair - the file Live
+        # Orders reads them from (its drawing register) until Sage X3's API offers the two fields.
         dwg, drev = x3_text(dwg).strip(), x3_text(drev).strip()
         if dwg or drev:
-            drg = clip(((f"Drg {dwg}" if dwg else "") + (f" Rev {drev}" if drev else "")).strip(), 30)
-            if not d2:
-                d2 = drg
-            drawings[x] = (dwg, drev, "yes" if d2 == drg else "no - Description 2 holds the name or group")
+            drawings[x] = (dwg, drev, "SDI Drawing Number / SDI Revision Number (import template)")
+        # 14 Dec (James, option B; Marc: which documents print Description 1 + 2?): Description 2 only ever continues
+        # the name, so every customer and supplier document can print Description 1 followed by Description 2. What
+        # Description 2 held (the group, e.g. STANDARD LINE, or other text from Access) moves to Description 3 when that
+        # is free or only repeats the name; otherwise Description 3 keeps its own text and the group stays with the
+        # product group (Selina, SCRUM-382). A name over 30 has already run on into Description 2 above.
+        if x not in full_names and d2:
+            n1_, n2_, n3_ = (" ".join((v or "").upper().split()) for v in (d1, d2, d3))
+            if n2_ != n1_:
+                if not n3_ or n3_ in (n1_, n2_):
+                    d2_moved.append([x, d2])
+                    d3 = d2
+                else:
+                    d2_kept_out.append([x, d2, d3])
+            d2 = ""
         rows[x] = [cat, x, d1, d2, d3] + units
 
     # ---- PHANT: the usage test --------------------------------------------------------------
@@ -520,7 +532,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     add_sheet(wb, "Name over 30 runs on", ["Product", "Description 1", "Description 2", "Description 3",
                                            "Name length (description 3 in Access)", "Description 2 before (moved to 3)",
                                            "Over 90 characters"], run_ons, [20, 32, 32, 32, 12, 40, 18])
-    add_sheet(wb, "Drawing and revision", ["Product", "Drawing number", "Revision", "In Description 2"],
+    add_sheet(wb, "Drawing and revision", ["Product", "Drawing number", "Revision", "Goes to"],
               [[x, *drawings[x]] for x in sorted(drawings)], [20, 20, 10, 44])
     add_sheet(wb, "Not migrated", ["Product", "Access code(s)", "Description", "Grade", "Last sale", "Last purchase",
                                    "Last works order", "Why not"], not_migrated, [20, 20, 32, 12, 10, 10, 10, 90])
@@ -556,17 +568,19 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                          f"(9 Dec, CSQ-51) - it takes description 3, the name: {len(grouped):,} products ('Description 1 "
                          f"was a group'); {len(desc_check):,} more hold the group and something else in description 1 "
                          "and are left as they are for SDI to decide ('Description 1 to check'). "
+                         f"Description 2 only ever continues the name (14 Dec, option B - documents print "
+                         f"Description 1 + 2): what it held moves to Description 3 for {len(d2_moved):,} products; "
+                         f"for {len(d2_kept_out):,} Description 3 has its own text, so Description 2's goes to the "
+                         "product group. Drawing numbers are never in a description (Dave, 14 Dec). "
                          f"A name over 30 characters runs on into Description 2, then 3, at word breaks (9 Dec, CSQ-51): "
                          f"{len(run_ons):,} products ('Name over 30 runs on'); what Description 2 held moves to "
                          f"Description 3 when the name fits in two"
                          + ("" if run_ons else " - none in this extract: run the 9 Dec extract_products.sql, which carries "
                                                 "description 3 in full")],
-        ["Drawing and revision", f"{sum(1 for v in drawings.values() if v[2] == 'yes'):,} products carry their Access "
-                                 "drawing number and revision in Description 2 ('Drg 5247-00 Rev B', as the estimate "
-                                 f"loader writes it; SCRUM-411); {sum(1 for v in drawings.values() if v[2] != 'yes'):,} "
-                                 "have one but Description 2 already holds the name or group. product_drawings.csv lists "
-                                 f"all {len(drawings):,}, for Sage X3's SDI Drawing Number / SDI Revision Number once the "
-                                 "template carries them ('Drawing and revision')"],
+        ["Drawing and revision", f"{len(drawings):,} products have a drawing number or revision in Access. None goes in "
+                                 "a description (Dave, 14 Dec): they go to Sage X3's SDI Drawing Number / SDI Revision "
+                                 "Number through the import template, and product_drawings.csv lists them all - Live "
+                                 "Orders' drawing register ('Drawing and revision')"],
         ["Units", "EA, conversion 1, as the template's guide records SDI's decision"],
         ["Merged codes", f"{len(held):,} Access products whose code becomes the same X3 code as another: one X3 product, "
                          "and both codes' stock, orders and BOM lines load on it ('Merged codes')"],
@@ -603,7 +617,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     assert n == len(data), (n, len(data))
     with open(out.parent / "product_drawings.csv", "w", encoding="utf-8", newline="") as f:   # SCRUM-411
         w = csv.writer(f)
-        w.writerow(["product", "drawing", "revision", "in_description_2"])
+        w.writerow(["product", "drawing", "revision", "goes_to"])
         for x in sorted(drawings):
             w.writerow([x, *drawings[x]])
             if x in S_COPIES:                                # a PHANT's S copy carries the same drawing

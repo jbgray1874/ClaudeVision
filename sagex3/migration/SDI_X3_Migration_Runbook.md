@@ -11585,3 +11585,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - **Documents:** once the descriptions are in, which customer and supplier documents (purchase order, sales order, shipment, sales invoice) need their reports changed, e.g. to print Description 1 + 2? The answer depends on the description rule: today a short name has the group label (STANDARD LINE) or the drawing in Description 2, so printing 1 + 2 would bring the label back. To decide with James.
   - **Rebate report (REP-22):** Nick's agreed "SDI version" (19 Nov) covers the 12 complete months before the run: run in November, it covers November 2025 – October 2026, by due date, £930,229.23 sales, £55,813.76 rebate. Our builder, recomputed from his own Lines tab, gives exactly that. One line falls outside: £19,080, due November 2026.
     - The builder, the SQL and the web app now default to the month before the run (they used the run's own month, which gave December 2025 – November 2026).
+
+- **13:56 – Descriptions, option B (James): Description 2 only ever continues the name.** Marc asked which documents print Description 1 + 2.
+  - `rebuild/products.py`: what Description 2 held (the group, e.g. STANDARD LINE, or other text from Access) moves to Description 3 when that is free or only repeats the name; otherwise it goes to the product group (SCRUM-382). A name over 30 characters runs on into 2 then 3, as before.
+  - So the purchase order, sales order, pro forma, delivery note and invoice can all print Description 1 + 2.
+  - **Drawing numbers are never in a description** (Dave, via James). `product_drawings.csv` lists every product's drawing and revision for Sage X3's SDI Drawing Number / SDI Revision Number, through the import template (Ethan to add both to ZSDIITM).
+  - **Still to do:**
+    - Where Live Orders reads the drawing from: James asked whether it can take it from Sage X3's SDI Drawing Number field. That depends on whether Sage X3's API offers the field; a check across the whole API is with James.
+    - Rebuild the 882-product update file to option B.
+    - The estimate tool: no "Drg … Rev …" in Description 2.
