@@ -4124,7 +4124,7 @@
    "jira": "",
    "priority": "P2",
    "title": "Ticking Sage X3 screens on the new server: real-time cache on, Live Orders and the reports update themselves",
-   "answer": "14 Dec 15:01 (James): once the new server is up. The cache exists (x3_live, 8 Dec: a worker per environment asks Sage X3 every 30 s only for what changed; one in-memory copy shared by the screens) but is off on SDI-APP01 for memory (~100-265 MB per environment). Plan: X3_LIVE=1 on the new server; Live Orders built from the cache when its data changes (no Regenerate button needed) and the board refreshing itself, as SDI Sage X3 Search already does; then Customer Services, Prototype Orders, Regional Revenue, Daily Sales and Commercial Invoices on the same cache."
+   "answer": "14 Dec 15:01 (James): once the new server is up. The cache exists (x3_live, 8 Dec: a worker per environment asks Sage X3 every 30 s only for what changed; one in-memory copy shared by the screens) but is off on SDI-APP01 for memory (~100-265 MB per environment). Plan: X3_LIVE=1 on the new server; Live Orders built from the cache when its data changes (no Regenerate button needed) and the board refreshing itself, as SDI Sage X3 Search already does; then Customer Services, Prototype Orders, Regional Revenue, Daily Sales and Commercial Invoices on the same cache. 15 Dec 15:21: named SDI Cache - one shared copy of the Sage X3 data SDI Intelligence uses, topped up every 30 s (changes only, read-only), on the new server; feeds the ticking screens, Monday2Friday (CRM) and Dave's MRP. Paragraph to Dave drafted."
   },
   {
    "parent": "",
