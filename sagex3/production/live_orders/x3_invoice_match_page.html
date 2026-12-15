@@ -44,7 +44,11 @@ h2{margin:0 0 6px;font-size:18px}h3{font-size:14px;margin:12px 0 6px}.note{color
 .ok{color:var(--g)}.bad{color:var(--r)}.wa{color:var(--a)}
 .tiles{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
 .tile{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:var(--soft);cursor:pointer;min-width:120px}
-.tile b{display:block;font-size:22px;line-height:1.1}.tile.on{outline:3px solid var(--y)}
+.tile b{display:block;font-size:22px;line-height:1.1}.tile.on{outline:3px solid var(--y);background:color-mix(in srgb,var(--y) 22%,var(--soft))}
+.showing{margin:0 0 8px;font-size:13px}.showing b{color:var(--y)}
+th.sk{cursor:pointer;white-space:nowrap}th.sk:hover{text-decoration:underline}th.sk .ar{opacity:.8;margin-left:3px}
+tr.cfrow th{padding:2px 3px;top:31px}tr.cfrow input{width:100%;min-width:56px;box-sizing:border-box;font-size:12px;padding:3px 5px}
+tr.cfrow input.on{outline:2px solid var(--y)}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-weight:700;font-size:12px;white-space:nowrap}
 .p-matched{background:var(--gb);color:var(--g)}.p-created{background:var(--g);color:#fff}.p-check{background:var(--ab);color:var(--a)}.p-no_po{background:var(--rb);color:var(--r)}.p-not_read{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
 .tbl{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
@@ -109,10 +113,12 @@ body.sideopen #sdiChrome{display:none}
     <div id="testban"></div>
     <div class="tiles" id="tiles"></div>
     <div class="wtiles" id="wtiles"></div>
+    <div class="showing" id="showing"></div>
     <div class="tools"><input id="q" placeholder="Search supplier, invoice, PO, reason, note…" style="min-width:280px" aria-label="Search"><button id="csv">⬇ Excel (CSV)</button>
-      <span id="bulk"><span class="muted">Mark ticked as:</span> <button data-mk="">To do</button> <button data-mk="query">Query</button> <button data-mk="done">Done</button> <span class="muted" id="nsel"></span></span>
-      <span id="mk3"><button id="tickm" title="Tick every Matched invoice shown that can go into Sage X3 (not a test-mode match, not created yet)">Tick all Matched</button> <button id="mkall" style="background:var(--g);color:#fff;border-color:var(--g)" title="Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them">Create ticked in Sage X3</button></span><span class="muted" id="rcnt"></span></div>
-    <div class="tbl"><table><thead><tr><th style="width:30px"><input type="checkbox" id="selall" title="Tick every invoice shown" aria-label="Tick every invoice shown"></th><th>Status</th><th>Invoice</th><th>Date</th><th>Supplier (as printed)</th><th>Sage X3 supplier</th><th>PO on invoice</th><th>Sage X3 PO</th><th class="n">Net</th><th class="n">VAT</th><th class="n">Gross</th><th>Cur</th><th>Why</th><th>Work</th><th>PDF</th></tr></thead><tbody id="rows"><tr><td colspan="15" class="muted">Nothing read yet.</td></tr></tbody></table></div>
+      <span id="me" title="Your name goes on each status you set, so everyone can see who dealt with an invoice - kept on this PC"></span>
+      <span id="bulk" style="display:none"><b id="nsel"></b> <span class="muted">→ set them to:</span> <button data-mk="">To do</button> <button data-mk="query">Query</button> <button data-mk="done">Done</button> <button id="untick" title="Untick them all">✕</button></span>
+      <span id="mk3"><button id="tickm" title="Tick every Matched invoice shown that can go into Sage X3 (not a test-mode match, not created yet)">Tick all Matched</button> <button id="mkall" style="background:var(--g);color:#fff;border-color:var(--g)" title="Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them">Create ticked in Sage X3</button></span><span class="muted" id="rcnt"></span> <button id="cfclear" style="display:none" title="Clear every column search and the sort">✕ Clear filters</button></div>
+    <div class="tbl"><table><thead id="thead"></thead><tbody id="rows"><tr><td colspan="15" class="muted">Nothing read yet.</td></tr></tbody></table></div>
   </section>
 
   <section class="card hide" id="detail"><h2 id="dtitle">Invoice</h2>
@@ -272,16 +278,54 @@ function put(r){if(r.env&&r.env!==ENV)return;const k=ROWS.findIndex(x=>x.id===r.
 
 // ---------------------------------------------------------------- results
 function list(){const gen=GEN,env=ENV;get('list').then(L=>{if(gen!==GEN||L.env!==env)return;ROWS=L.rows;rows()}).catch(e=>{$('#rows').innerHTML=`<tr><td colspan="15" class="bad">${esc(e.message)}</td></tr>`})}
-function rows(){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
+// 15 Dec (James: "supplier, sage x3 supplier, date, PO on invoice, etc. all need to be queriable like the sagex3 search or
+// the live orders changes"): a search box under every column heading (text: contains; several with commas = any of them;
+// !text = not; numbers: >100, <50, =12.5), click a heading to sort, Clear filters
+const COLS=[
+ {k:'status',t:'Status',v:r=>(ST[r.status]||r.status)+(r.test&&r.status==='matched'?' TEST':'')},
+ {k:'inv',t:'Invoice',v:r=>r.invoice_number},
+ {k:'date',t:'Date',v:r=>ukd(r.invoice_date),s:r=>r.invoice_date||''},
+ {k:'sup',t:'Supplier (as printed)',v:r=>r.supplier_name},
+ {k:'x3sup',t:'Sage X3 supplier',v:r=>r.x3_supplier},
+ {k:'po',t:'PO on invoice',v:r=>(r.po_numbers||[]).join(', ')},
+ {k:'x3po',t:'Sage X3 PO',v:r=>(r.pos||[]).join(', ')},
+ {k:'net',t:'Net',n:1,v:r=>r.net},{k:'vat',t:'VAT',n:1,v:r=>r.vat},{k:'gross',t:'Gross',n:1,v:r=>r.gross},
+ {k:'cur',t:'Cur',v:r=>r.currency},
+ {k:'why',t:'Why',v:r=>(r.reasons||[]).join(' | ')||'all checks passed'},
+ {k:'work',t:'Work',v:r=>WS[wst(wk(r))]+(r.work&&r.work.auto?' auto':'')+(r.work&&r.work.note?' '+r.work.note:'')},
+ {k:'pdf',t:'PDF',v:r=>r.rel||r.name||''}];
+const CF={};let SORT={k:'',d:1};
+function thead(){$('#thead').innerHTML=`<tr><th style="width:30px" rowspan="2"><input type="checkbox" id="selall" title="Tick every invoice shown" aria-label="Tick every invoice shown"></th>${COLS.map(c=>`<th class="sk${c.n?' n':''}" data-sk="${c.k}" title="Click to sort">${c.t}<span class="ar">${SORT.k===c.k?(SORT.d>0?'▲':'▼'):''}</span></th>`).join('')}</tr>
+  <tr class="cfrow">${COLS.map(c=>`<th><input data-cf="${c.k}" class="${CF[c.k]?'on':''}" value="${esc(CF[c.k]||'')}" placeholder="${c.n?'>100':'search'}" aria-label="Search ${c.t}" title="Contains this. Several with commas = any of them; !text = not it${c.n?'; numbers: >100, <50, =12.5':''}"></th>`).join('')}</tr>`;
+  $('#selall').onchange=e=>{SHOWN.forEach(r=>e.target.checked?SEL.add(r.id):SEL.delete(r.id));rows()}}
+function cfOk(val,q){val=String(val==null?'':val).toLowerCase();
+  return q.split(',').map(x=>x.trim()).filter(Boolean).some(t=>{
+    const m=t.match(/^([<>=])\s*(-?[\d.,]+)$/);if(m){const a=parseFloat(String(val).replace(/,/g,'')),b=parseFloat(m[2].replace(/,/g,''));
+      return !isNaN(a)&&(m[1]==='>'?a>b:m[1]==='<'?a<b:Math.abs(a-b)<0.005)}
+    return t[0]==='!'?!val.includes(t.slice(1)):val.includes(t)})}
+function cfApply(v){const on=COLS.filter(c=>(CF[c.k]||'').trim());
+  if(on.length)v=v.filter(r=>on.every(c=>cfOk(c.v(r),CF[c.k].toLowerCase())));
+  if(SORT.k){const c=COLS.find(x=>x.k===SORT.k),key=c.s||c.v;
+    v=[...v].sort((a,b)=>{let x=key(a),y=key(b);if(c.n){x=parseFloat(x)||0;y=parseFloat(y)||0;return (x-y)*SORT.d}
+      return String(x||'').localeCompare(String(y||''),'en',{numeric:true})*SORT.d})}
+  $('#cfclear').style.display=on.length||SORT.k?'':'none';return v}
+$('#thead').addEventListener('input',e=>{const k=e.target.dataset.cf;if(!k)return;CF[k]=e.target.value;e.target.classList.toggle('on',!!e.target.value.trim());rows(true)});
+$('#thead').addEventListener('click',e=>{const h=e.target.closest('[data-sk]');if(!h)return;const k=h.dataset.sk;
+  SORT=SORT.k!==k?{k,d:1}:SORT.d>0?{k,d:-1}:{k:'',d:1};thead();rows(true)});
+$('#cfclear').onclick=()=>{Object.keys(CF).forEach(k=>delete CF[k]);SORT={k:'',d:1};thead();rows()};
+function rows(keepHead){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
   $('#tiles').innerHTML=`<div class="tile ${FILTER?'':'on'}" data-f=""><b>${ROWS.length}</b>All read</div>`+Object.keys(ST).map(s=>`<div class="tile ${FILTER===s?'on':''}" data-f="${s}"><b>${c[s]||0}</b><span class="pill p-${s}">${ST[s]}</span></div>`).join('');
   const wc={todo:0,query:0,done:0};ROWS.forEach(r=>wc[wk(r)]++);
-  $('#wtiles').innerHTML=`<span class="muted">Work:</span><div class="tile ${WF==='*'?'on':''}" data-w="*"><b>${ROWS.length}</b>Any</div>`+['todo','query','done'].map(k=>`<div class="tile ${WF===k?'on':''}" data-w="${k}"><b>${wc[k]}</b><span class="pill ${k==='todo'?'p-not_read':'p-w-'+k}">${WS[wst(k)]}</span></div>`).join('');
-  const q=$('#q').value.trim().toLowerCase(),v=ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(WF==='*'||wk(r)===WF)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+  $('#wtiles').innerHTML=`<span class="muted">Work status:</span><div class="tile ${WF==='*'?'on':''}" data-w="*"><b>${ROWS.length}</b>All</div>`+['todo','query','done'].map(k=>`<div class="tile ${WF===k?'on':''}" data-w="${k}"><b>${wc[k]}</b><span class="pill ${k==='todo'?'p-not_read':'p-w-'+k}">${WS[wst(k)]}</span></div>`).join('');
+  const q=$('#q').value.trim().toLowerCase(),v=cfApply(ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(WF==='*'||wk(r)===WF)&&(!q||JSON.stringify(r).toLowerCase().includes(q))));
+  if(!keepHead||!$('#thead').children.length)thead();
+  {const parts=[FILTER?ST[FILTER]:'',WF!=='*'?WS[wst(WF)]:'',...COLS.filter(x=>(CF[x.k]||'').trim()).map(x=>`${x.t}: ${CF[x.k].trim()}`),q?`search: ${q}`:''].filter(Boolean);
+   $('#showing').innerHTML=parts.length?`Showing <b>${v.length}</b> of ${ROWS.length}: ${parts.map(esc).join(' · ')} <button id="showall" style="margin-left:6px">Show all</button>`:`<span class="muted">Showing all ${ROWS.length} - click a tile or type under a column heading to narrow the list</span>`}
   SHOWN=v;[...SEL].forEach(id=>{if(!ROWS.some(r=>r.id===id))SEL.delete(id)});
   {const c=INFO.create||{},can=c.allowed&&c.write&&c.type,n=ROWS.filter(r=>SEL.has(r.id)&&creatable(r)).length;
    $('#mkall').textContent=`Create ticked in Sage X3 (${n})`;$('#mkall').disabled=!can||!n||BUSY;$('#tickm').disabled=!can;
    $('#mkall').title=can?'Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them':'Creating in Sage X3 isn\'t ready for this environment - see the Ready panel'}
-  $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked`:'';$$('#bulk button').forEach(b=>b.disabled=!SEL.size);
+  $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked`:'';$('#bulk').style.display=SEL.size?'':'none';meBox();
   $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><input type="checkbox" data-sel="${r.id}" ${SEL.has(r.id)?'checked':''} aria-label="Tick this invoice"></td><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}${r.test&&r.status==='matched'?' · TEST':''}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
     <td>${esc(r.invoice_number)}</td><td>${ukd(r.invoice_date)}</td><td>${esc(r.supplier_name)}</td><td>${esc(r.x3_supplier)}</td><td>${esc((r.po_numbers||[]).join(', '))}</td><td>${esc((r.pos||[]).join(', '))}</td>
     <td class="n">${money(r.net)}</td><td class="n">${money(r.vat)}</td><td class="n">${money(r.gross)}</td><td>${esc(r.currency)}</td>
@@ -292,15 +336,25 @@ function rows(){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c
 $('#tiles').onclick=e=>{const t=e.target.closest('[data-f]');if(t){FILTER=t.dataset.f;rows()}};$('#q').oninput=rows;
 $('#wtiles').onclick=e=>{const t=e.target.closest('[data-w]');if(t){WF=t.dataset.w;rows()}};
 $('#rows').onclick=e=>{const c=e.target.closest('[data-sel]');if(c){c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);rows();return}const tr=e.target.closest('tr[data-id]');if(tr)detail(tr.dataset.id)};
-$('#selall').onchange=e=>{SHOWN.forEach(r=>e.target.checked?SEL.add(r.id):SEL.delete(r.id));rows()};
+$('#showing').onclick=e=>{if(e.target.id!=='showall')return;FILTER='';WF='*';$('#q').value='';Object.keys(CF).forEach(k=>delete CF[k]);SORT={k:'',d:1};thead();rows()};
 // ---------------------------------------------------------------- the work status: what Finance has done with each invoice (kept on the server, shared, with who and when)
-function who(){let n='';try{n=localStorage.getItem('sdiName')||''}catch(e){}
-  if(!n){n=(prompt('Your name, so others can see who dealt with each invoice (asked once on this PC):')||'').trim().slice(0,60);if(n)try{localStorage.setItem('sdiName',n)}catch(e){}}return n}
-function mark(ids,state,note){const by=who();if(!by)return Promise.resolve();const b={ids,state,by};if(note!==undefined)b.note=note;
+// 15 Dec (James: "The To do isn't intuitive asking for a name"): no pop-up - the name is in a "Working as" box beside the
+// search, typed once on each PC (the portal doesn't know who is signed in inside the office); the status buttons only
+// appear once invoices are ticked, saying how many
+function myName(){try{return localStorage.getItem('sdiName')||''}catch(e){return ''}}
+function meBox(edit){const n=myName(),b=$('#me');if(!b)return;
+  b.innerHTML=n&&!edit?`<span class="muted">Working as</span> <b>${esc(n)}</b> <button id="mechg" title="Change the name">✎</button>`
+    :`<input id="mename" placeholder="Your name - once on this PC" value="${esc(n)}" maxlength="60" style="width:190px" aria-label="Your name"><button id="mesave">Save</button>`}
+function who(){const n=myName();if(n)return n;meBox(true);const i=$('#mename');if(i){i.focus();i.style.outline='2px solid var(--a)'}
+  $('#msgs').insertAdjacentHTML('beforeend','<div class="msg warn">Type your name in the box beside the search (once on this PC), then press the button again.</div>');return ''}
+$('#me').onclick=e=>{if(e.target.id==='mechg'){meBox(true);$('#mename').focus()}
+  if(e.target.id==='mesave'){const v=$('#mename').value.trim().slice(0,60);if(!v)return;try{localStorage.setItem('sdiName',v)}catch(x){}meBox()}};
+$('#me').onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='mename')$('#mesave').click()};
+function mark(ids,state,note){const by=who();if(!by)return Promise.resolve(false);const b={ids,state,by};if(note!==undefined)b.note=note;
   return post('mark',JSON.stringify(b)).then(j=>{ROWS.forEach(r=>{if(j.work&&j.work[r.id])r.work=j.work[r.id]});rows();workbox();return j})
     .catch(e=>{$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`)})}
-$('#bulk').onclick=e=>{const b=e.target.closest('[data-mk]');if(!b||!SEL.size)return;const ids=[...SEL],st=b.dataset.mk;
-  if(ids.length>1&&!confirm(`Mark ${ids.length} invoices as "${WS[st]}"?`))return;mark(ids,st).then(()=>{SEL.clear();rows()})};
+$('#bulk').onclick=e=>{if(e.target.id==='untick'){SEL.clear();rows();return}const b=e.target.closest('[data-mk]');if(!b||!SEL.size)return;const ids=[...SEL],st=b.dataset.mk;
+  if(ids.length>1&&!confirm(`Mark ${ids.length} invoices as "${WS[st]}"?`))return;mark(ids,st).then(ok=>{if(ok===false)return;SEL.clear();rows()})};
 function workbox(){const r=ROWS.find(x=>x.id===CUR),b=$('#wbox');if(!r||!b)return;const w=r.work||{state:'',note:'',by:'',at:''};
   b.innerHTML=`<div class="wbox"><b>Work status</b>${['','query','done'].map(s=>`<button data-st="${s}" class="${(w.state||'')===s?'y':''}">${WS[s]}</button>`).join('')}
     <input id="wnote" placeholder="Note: what you did, who you asked…" value="${esc(w.note)}" maxlength="500" style="min-width:240px;flex:1" aria-label="Note"><button id="wsave">Save note</button>
