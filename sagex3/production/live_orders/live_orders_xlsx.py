@@ -312,20 +312,16 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
     ws.sheet_properties.tabColor = "1E8E3E"
     sh = ["Part code", "Description", "Order No", "MRP Qty", "Metal", "Joinery", "Acrylics", "Live order date",
           "SO Due Date", "BOM", "Route", "SO Qty", "Drawing No", "SO Created", "SO Loaded By", "Cus Code", "Flag",
-          "Comments", "Drawing Rev", "Type", "Supplier"]
-    _banner(ws, "WO Suggestions", f"sales-order lines for made parts with no works order or stock to cover them, and FGSL "
-                                  f"stock lines with no stock or PO to cover them (Type; filter it) · "
-                                  f"red = made part with no BOM or no route · live order date = the ship date in Sage X3 (≈ estimated: due less 14 days) · "
+          "Comments", "Drawing Rev"]
+    _banner(ws, "WO Suggestions", f"sales-order lines for made parts with no works order or stock to cover them · "
+                                  f"red = no BOM or no route · live order date = the ship date in Sage X3 (≈ estimated: due less 14 days) · "
                                   f"lines due over {stale_days} days ago are on Checks", len(sh))
-    _header(ws, 5, sh, [20, 32, 14, 8, 6, 7, 8, 11, 11, 6, 6, 7, 16, 10, 10, 9, 8, 40, 9, 7, 28])
+    _header(ws, 5, sh, [20, 32, 14, 8, 6, 7, 8, 11, 11, 6, 6, 7, 16, 10, 10, 9, 8, 40, 9])
     for i, s in enumerate(sug, 6):
-        made = s.get("kind", "Made") == "Made"          # 15 Dec (James): FGSL stock lines too, switchable
-        yn = (lambda v: "Yes" if v else "No") if made else (lambda v: "–")
         vals = [s["code"], s["des"], s["so"], s["mrp_qty"], *["●" if f in s["families"] else "" for f in FAMILY],
-                s["start"], s["due"], yn(s["bom"]), yn(s["route"]), s["so_qty"],
-                s["drawing"], s["ordered"], s.get("by", ""), s["account"],
-                "RED" if made and not (s["bom"] and s["route"]) else "",
-                s.get("comment", ""), s.get("rev", ""), s.get("kind", "Made"), s.get("supplier", "")]
+                s["start"], s["due"], "Yes" if s["bom"] else "No", "Yes" if s["route"] else "No", s["so_qty"],
+                s["drawing"], s["ordered"], s.get("by", ""), s["account"], "RED" if not (s["bom"] and s["route"]) else "",
+                s.get("comment", ""), s.get("rev", "")]
         for j, v in enumerate(vals, 1):
             ws.cell(i, j, v).font = Font(size=9)
         for j, fam in zip((5, 6, 7), FAMILY):
@@ -338,12 +334,12 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
             ws.cell(i, 8).font = Font(size=9, italic=True, color="8A8F8B")
     if sug:
         e = 5 + len(sug)
-        ws.conditional_formatting.add(f"A6:U{e}", FormulaRule(formula=['$Q6="RED"'], fill=F(RAG["RED"][1])))
+        ws.conditional_formatting.add(f"A6:S{e}", FormulaRule(formula=['$Q6="RED"'], fill=F(RAG["RED"][1])))
         ws.conditional_formatting.add(f"H6:H{e}", FormulaRule(formula=["AND(ISNUMBER(H6),H6<TODAY())"],
                                                               font=Font(bold=True, color=RAG["RED"][0])))
         ws.conditional_formatting.add(f"J6:K{e}", CellIsRule(operator="equal", formula=['"No"'],
                                                              font=Font(bold=True, color=RAG["RED"][0])))
-        ws.auto_filter.ref = f"A5:U{e}"
+        ws.auto_filter.ref = f"A5:S{e}"
     ws.freeze_panes = "B6"
     _print(ws, 5)
 
@@ -352,20 +348,25 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
     ps.sheet_properties.tabColor = "C5221F"
     ph = ["Status", "Order by", "Needed by", "Part", "Description", "To order", "Unit", "Call-off", "Last supplier",
           "Last price", "Currency", "Per", "Est. value", "Lead time (days)", "Lead time from", "Last ordered",
-          "In stock", "On PO", "Next PO due", "Needed (all WOs)", "Works orders"]
-    _banner(ps, "PO Suggestions", "bought-in parts the open works orders are short of: how many to order, by when, who "
-                                  "from last time · read-only - raise the orders in Sage X3 as now", len(ph))
-    _header(ps, 5, ph, [20, 10, 10, 20, 32, 9, 6, 7, 12, 9, 7, 6, 10, 8, 22, 10, 8, 8, 10, 9, 40])
+          "In stock", "On PO", "Next PO due", "Needed (all orders)", "Works orders", "For", "Sales orders (FGSL)",
+          "Supplier name"]
+    _banner(ps, "PO Suggestions", "bought-in parts the open works orders and FGSL sales orders are short of: how many to "
+                                  "order, by when, who from last time · 'For' says works orders, FGSL sales orders or both "
+                                  "(filter it) · read-only - raise the orders in Sage X3 as now", len(ph))
+    _header(ps, 5, ph, [20, 10, 10, 20, 32, 9, 6, 7, 12, 9, 7, 6, 10, 8, 22, 10, 8, 8, 10, 9, 40, 16, 30, 26])
     fill = {"LATE": RAG["RED"][1], "NOW": RAG["RED"][1], "WEEK": RAG["AMBER"][1]}
     for i, x in enumerate(po_sug, 6):
         vals = [x["label"], x["order_by"], x["needed_by"], x["part"], x["des"], x["short"], x["unit"],
                 "Yes" if x["call_off"] else "", x["supplier"], x["price"], x["cur"], x["pu"], x["value"], x["lead"],
                 x["lead_from"], x["last_order"], x["stock"], x["on_po"], x["next_po"], x["need"],
-                ", ".join(x["wos"][:12]) + (f" +{len(x['wos']) - 12}" if len(x["wos"]) > 12 else "")]
+                ", ".join(x["wos"][:12]) + (f" +{len(x['wos']) - 12}" if len(x["wos"]) > 12 else ""),
+                x.get("kind", "Works orders"),
+                ", ".join(x.get("sos", [])[:12]) + (f" +{len(x['sos']) - 12}" if len(x.get("sos", [])) > 12 else ""),
+                x.get("supplier_name", "")]
         for j, v in enumerate(vals, 1):
             c = ps.cell(i, j, v)
             c.font = Font(size=9, bold=j in (1, 4, 6))
-            c.alignment = Alignment(vertical="top", wrap_text=j in (5, 21))
+            c.alignment = Alignment(vertical="top", wrap_text=j in (5, 21, 23))
         if x["status"] in fill:
             ps.cell(i, 1).fill = F(fill[x["status"]])
         for j in (2, 3, 16, 19):
@@ -375,7 +376,7 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
         e = 5 + len(po_sug)
         ps.conditional_formatting.add(f"B6:B{e}", FormulaRule(formula=["AND(ISNUMBER(B6),B6<=TODAY())"],
                                                               font=Font(bold=True, color=RAG["RED"][0])))
-        ps.auto_filter.ref = f"A5:U{e}"
+        ps.auto_filter.ref = f"A5:X{e}"
     else:
         ps.cell(6, 1, "Nothing to order: stock, open POs and works orders cover every bought-in part.").font = \
             Font(italic=True, color=MUTED)

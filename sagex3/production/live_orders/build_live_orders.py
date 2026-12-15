@@ -594,20 +594,20 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
                        "is still open", f"due more than {STALE_DAYS} days ago - not suggested; close it or re-date it before go-live"])
     stale_ids = {id(s) for s in stale}
     sug, cover_left = [], {k: stock.get(k, 0) + on_wo.get(k, 0) for k in set(stock) | set(on_wo)}
-    # 15 Dec (James: "WO suggestions is supposed to allow us to flip between FGSL and non FGSL ... add in supplier"):
-    # the FGSL lines too - parts bought in and sold as they are, which need a PO, not a works order. Their cover is
-    # stock and what's on open POs; the page switches between Made parts and FGSL. Made lines are as before.
-    fg_left = {k: stock.get(k, 0) + on_po.get(k, 0) for k in set(stock) | set(on_po)}
+    # 15 Dec (James: "it's Purchase orders in live orders that needs to have Finished products and not work orders as
+    # works orders is for non finished products"): an open line on an FGSL part - bought in and sold as it is - is a
+    # need for PO Suggestions (with the works orders' materials), never a works order to raise.
+    fg_so = defaultdict(list)
     for s in sorted(grids["SOH"], key=lambda s: day(s["DEMDLVDAT"]) or dt.date.max):
         code, qty = s["ITMREF"], num(s["QTY"])
         made = code in boms or code in routes or (prods.get(code, {}).get("cat") in ("FGML",))
-        fgsl = not made and prods.get(code, {}).get("cat") == "FGSL"
-        if not (made or fgsl) or qty <= 0 or id(s) in stale_ids:
+        if not made and qty > 0 and id(s) not in stale_ids and prods.get(code, {}).get("cat") == "FGSL":
+            fg_so[code].append((day(s["DEMDLVDAT"]), qty, s["order_no"], s["ITMDES"] or prods.get(code, {}).get("des", "")))
+        if not made or qty <= 0 or id(s) in stale_ids:
             continue
-        pool = cover_left if made else fg_left
-        have = pool.get(code, 0)
+        have = cover_left.get(code, 0)
         use = min(have, qty)
-        pool[code] = have - use
+        cover_left[code] = have - use
         if qty - use <= 1e-9:
             continue
         due = day(s["DEMDLVDAT"])
@@ -621,8 +621,7 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
                         mrp_qty=qty - use, so_qty=qty, due=due, start=start, start_est=bool(start and not ship),
                         bom=code in boms, route=bool(rt), account=s["BPCORD"], ordered=day(s["ORDDAT"]),
                         families=sorted({family(o[1]) for o in rt if family(o[1])}), drawing=drawing_of(code),
-                        by=s.get("CREUSR", ""), rev=rev_of(code, s.get("SOREV", "")), kind="Made" if made else "FGSL",
-                        supplier=""))
+                        by=s.get("CREUSR", ""), rev=rev_of(code, s.get("SOREV", ""))))
 
     # exploded BOMs, all levels
     costs = read_costs(costs_path) if costs_path else None
@@ -657,14 +656,12 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
         hist = history(read_rows(po_lines))
     else:
         hist = history(grids["POH"])
-    po_sug = suggest(wos, stock, pos, on_wo, prods, hist, today, CALL_OFF)
-    for s_ in sug:                                  # 15 Dec: an FGSL line's supplier - its last PO's (as PO Suggestions)
-        if s_["kind"] == "FGSL":
-            c_ = (hist.get(s_["code"]) or {}).get("supplier", "") or next_po_supplier(pos.get(s_["code"], []), {}).strip()
-            s_["supplier"] = f"{c_} · {sup_names[c_]}" if c_ and sup_names.get(c_) else c_
+    po_sug = suggest(wos, stock, pos, on_wo, prods, hist, today, CALL_OFF, so_demand=fg_so)
+    for s_ in po_sug:                               # 15 Dec: the last supplier's name beside its code
+        s_["supplier_name"] = sup_names.get(s_["supplier"], "") if s_["supplier"] else ""
     # Late POs (Purchasing), Order lookup (Customer Services), Go-live data checks (26 Nov) - read-only lists
     from daily_lists import data_checks, late_pos, order_lookup
-    lists = dict(lpo=late_pos(grids["POH"], wos, prods, today), sol=order_lookup(grids["SOH"], wos, [x for x in sug if x.get("kind", "Made") == "Made"], prods, today))
+    lists = dict(lpo=late_pos(grids["POH"], wos, prods, today), sol=order_lookup(grids["SOH"], wos, sug, prods, today))
     lists["dchk"], dchk_n = data_checks(prods, boms, routes, wcnames)
 
     compare = compare_dave(dave, wos) if dave else None
@@ -675,11 +672,11 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
                 green=sum(w["status"] == GREEN for w in wos), amber=sum(w["status"] == AMBER for w in wos),
                 red=sum(w["status"] == RED for w in wos), no_bom=sum(not boms.get(w["code"]) for w in wos),
                 no_route=sum(not w["has_route"] for w in wos), suggestions=len(sug),
-                sug_red=sum(not (s["bom"] and s["route"]) for s in sug if s["kind"] == "Made"), stale_so=len(stale),
-                sug_fgsl=sum(s["kind"] == "FGSL" for s in sug),
+                sug_red=sum(not (s["bom"] and s["route"]) for s in sug), stale_so=len(stale),
                 overdue=sum(1 for w in wos if w["due"] and w["due"] < today),
                 hours=round(sum(sum(w["hours"].values()) for w in wos), 1),
                 po_sug=len(po_sug), po_now=sum(s["status"] in ("LATE", "NOW") for s in po_sug),
+                po_fgsl=sum(bool(s.get("sos")) for s in po_sug),
                 po_late=sum(x["status"] == "LATE" for x in lists["lpo"]), so_lines=len(lists["sol"]),
                 so_late=sum(x["late"] for x in lists["sol"]), data_checks=dchk_n)
     name = f"SDI_Live_Orders_{stamp[:10]}"
@@ -822,12 +819,10 @@ def write_xlsx_plain(path, meta, wos, wc_cols, wcnames, load, sug, checks, compa
 
     rows = [[s_["code"], s_["des"], s_["so"], s_["mrp_qty"], *["Y" if f in s_["families"] else "" for f in ("Metal", "Joinery", "Acrylics")],
              s_["start"], s_["due"], "Yes" if s_["bom"] else "No", "Yes" if s_["route"] else "No", s_["so_qty"], s_["drawing"],
-             s_["ordered"], s_["account"], RED if s_.get("kind", "Made") == "Made" and not (s_["bom"] and s_["route"]) else "",
-             s_.get("kind", "Made"), s_.get("supplier", "")] for s_ in sug]
+             s_["ordered"], s_["account"], RED if not (s_["bom"] and s_["route"]) else ""] for s_ in sug]
     s = sheet(wb, "WO Suggestions", ["Part code", "Description", "Order No", "MRP Qty", "Metal", "Joinery", "Acrylics",
                                      "WO Suggested date", "SO Due Date", "BOM", "Route", "SO Qty", "Drawing No", "SO Created",
-                                     "Cus Code", "Flag", "Type", "Supplier"], rows,
-              [20, 34, 15, 8, 6, 7, 8, 12, 12, 6, 6, 7, 16, 11, 9, 7, 7, 26], status_col=15)
+                                     "Cus Code", "Flag"], rows, [20, 34, 15, 8, 6, 7, 8, 12, 12, 6, 6, 7, 16, 11, 9, 7], status_col=15)
     for r in range(2, s.max_row + 1):
         for c in (8, 9, 14):
             s.cell(r, c).number_format = "dd/mm/yy"
@@ -876,8 +871,7 @@ def write_html(path, meta, wos, wc_cols, wcnames, load, sug, compare, po_sug=Non
                 sug=[[s["code"], s["des"], s["so"], s["mrp_qty"], s["due"].isoformat() if s["due"] else "", s["bom"], s["route"],
                       s["account"], s["start"].isoformat() if s["start"] else "", [f[:1] for f in s["families"]],
                       s["so_qty"], s["drawing"], s["ordered"].isoformat() if s.get("ordered") else "",
-                      s.get("comment", ""), s.get("by", ""), bool(s.get("start_est")), s.get("rev", ""),
-                      s.get("kind", "Made"), s.get("supplier", "")] for s in sug],
+                      s.get("comment", ""), s.get("by", ""), bool(s.get("start_est")), s.get("rev", "")] for s in sug],
                 # PO Suggestions (26 Nov): dates as ISO text, works orders listed
                 pos=[{**s, "needed_by": s["needed_by"].isoformat() if s["needed_by"] else "",
                       "order_by": s["order_by"].isoformat() if s["order_by"] else "",

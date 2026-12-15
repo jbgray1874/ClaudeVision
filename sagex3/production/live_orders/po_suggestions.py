@@ -13,6 +13,10 @@ For each bought-in component the open works orders need (every BOM level - the s
   * Est. value = to order x last price, only when the purchase unit is the stock unit
   * Call-off materials (sheet, powder, packing, pallets, wire, carriage) are listed and marked: they're called off
     against an agreement rather than ordered per job.
+  * 15 Dec (Dave: "Sales order for FGSL in PO Suggestions as well as BP = supplier"; James: "Purchase orders in live
+    orders needs to have Finished products and not work orders"): FGSL parts - bought in and sold as they are - with
+    their open sales order lines as needs beside the works orders', so a part's stock and POs are shared out once,
+    earliest date first. Each row says what it's for: Works orders, FGSL sales orders, or both.
 """
 import datetime as dt
 import statistics
@@ -79,14 +83,19 @@ def history(rows):
     return out
 
 
-def suggest(wos, stock, pos, on_wo, prods, hist, today, call_off=()):
+def suggest(wos, stock, pos, on_wo, prods, hist, today, call_off=(), so_demand=None):
     """The suggestions, most urgent first. wos: the board's works orders (with 'explode' and 'due'); stock / on_wo:
-    {part: qty}; pos: {part: [[expected date, qty, order], ...]}; prods: {part: {des, unit}}; hist: history()."""
+    {part: qty}; pos: {part: [[expected date, qty, order], ...]}; prods: {part: {des, unit}}; hist: history();
+    so_demand: {FGSL part: [(required date, open qty, sales order, description), ...]}."""
     demand = defaultdict(list)
     for w in wos:
         for e in w.get("explode", []):
             if e["make"] == "Purchased" and e["need"] > 1e-9:
-                demand[e["comp"]].append((w["due"], e["need"], w["wo"], e["des"]))
+                demand[e["comp"]].append((w["due"], e["need"], w["wo"], e["des"], "WO"))
+    for part, ev in (so_demand or {}).items():
+        for due, q, so, des in ev:
+            if q > 1e-9:
+                demand[part].append((due, q, so, des, "SO"))
     out = []
     for comp, ev in demand.items():
         ev.sort(key=lambda x: (x[0] or dt.date.max, x[2]))
@@ -96,7 +105,7 @@ def suggest(wos, stock, pos, on_wo, prods, hist, today, call_off=()):
         if short <= 1e-6:
             continue
         have, cum, needed_by = st + po + wo, 0.0, None
-        for due, q, _, _ in ev:
+        for due, q, _, _, _ in ev:
             cum += q
             if cum > have + 1e-9:
                 needed_by = due
@@ -112,13 +121,15 @@ def suggest(wos, stock, pos, on_wo, prods, hist, today, call_off=()):
         unit = (prods.get(comp) or {}).get("unit", "")
         value = (round(short * h["price"], 2) if h.get("price") is not None and h.get("unit") and unit
                  and h["unit"].upper() == unit.upper() else None)
-        wos_ = list(dict.fromkeys(x[2] for x in ev))
+        wos_ = list(dict.fromkeys(x[2] for x in ev if x[4] == "WO"))
+        sos_ = list(dict.fromkeys(x[2] for x in ev if x[4] == "SO"))
         out.append(dict(part=comp, des=(prods.get(comp) or {}).get("des") or ev[0][3] or "", short=round(short, 3),
                         unit=unit, need=round(need, 3), stock=round(st, 3), on_po=round(po, 3), on_wo=round(wo, 3),
                         next_po=next((x[0] for x in pos.get(comp, []) if x[0]), None), needed_by=needed_by,
                         order_by=order_by, lead=lead, lead_from=lead_from, status=status, label=LABEL[status],
                         call_off=comp.startswith(tuple(call_off)), supplier=h.get("supplier", ""),
                         price=h.get("price"), cur=h.get("cur", ""), pu=h.get("unit", ""), last_order=h.get("last_order"),
-                        orders=h.get("orders", 0), value=value, wos=wos_, first_wo=wos_[0] if wos_ else ""))
+                        orders=h.get("orders", 0), value=value, wos=wos_, first_wo=wos_[0] if wos_ else "", sos=sos_,
+                        kind="Both" if wos_ and sos_ else "FGSL sales orders" if sos_ else "Works orders"))
     out.sort(key=lambda s: (ORDER[s["status"]], s["order_by"] or dt.date.max, -s["short"]))
     return out

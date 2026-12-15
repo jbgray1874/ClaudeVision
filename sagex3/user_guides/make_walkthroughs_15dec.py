@@ -9,7 +9,7 @@ The screenshots are taken on made-up test data (no real customers, suppliers or 
 
     python make_walkthroughs_15dec.py <shots folder> [<out folder>]
 
-Shots expected: d1_mrp, d2_mrp_filter, d3_wo_both, d4_wo_fgsl, d5_wo_search, d6_po_search, s1_part, s2_part_order,
+Shots expected: d1_mrp, d2_mrp_filter, d3_po_both, d4_po_fgsl, d5_wo_search, d6_po_search, s1_part, s2_part_order,
 s3_part_status (.png). Each is embedded as a JPEG, so the page is one file that opens anywhere.
 """
 import base64
@@ -78,7 +78,7 @@ def dave(d):
 <table><tr><th>What</th><th>Where</th></tr>
 <tr><td><b>🧭 SDI MRP</b> - what to order for FGSL parts and for every bought-in material on open works orders, one row per need, in date order</td>
 <td>FGSL Stock Lines Sage X3 → <b>SDI MRP</b> tab</td></tr>
-<tr><td><b>FGSL on WO Suggestions</b> - a Made / FGSL / Both box, with Type and Supplier columns</td><td>Live Orders Sage X3 → <b>WO Suggestions</b></td></tr>
+<tr><td><b>FGSL on PO Suggestions</b> - FGSL parts to buy for their sales orders, beside the works orders' materials, with a box to show either or both, and the supplier's name</td><td>Live Orders Sage X3 → <b>PO Suggestions</b></td></tr>
 <tr><td><b>Search, sort, Clear filters, Excel</b> on every column, like SDI Sage X3 Search</td>
 <td>Live Orders: WO Suggestions, PO Suggestions, Late POs, Shortages. FGSL Stock Lines: every tab</td></tr></table>
 <div class="where">Open: <a href="{PORTAL}/#fgsl">{PORTAL}/#fgsl</a> (FGSL Stock Lines) ·
@@ -98,30 +98,30 @@ their own materials are listed instead.</li>
 <ol><li>The box beside the search shows <b>FGSL and works order materials</b>, <b>FGSL</b> (sales orders) only, or <b>works order materials</b> only.</li>
 <li>Type in the box under any heading to search that column - for example a supplier code under <b>Supplier</b>, or <code>&gt;0</code> under <b>Remaining qty</b>.</li>
 <li><b>✕ Clear</b> empties the searches; <b>⬇ Excel</b> saves the rows shown.</li></ol>"""),
-        ("Live Orders: WO Suggestions with FGSL", fig(d, "d3_wo_both", "Live Orders → WO Suggestions, set to Both and sorted by Type: the FGSL lines, then the made parts.") + """
-<ul><li>The box above the list shows <b>Made parts</b> (works orders to raise - as before), <b>FGSL</b> (bought in and sold: POs to raise)
-or <b>Both</b>. It starts on Made and remembers your choice on your PC. The numbers beside it say how many of each.</li>
-<li><b>Type</b> says Made or FGSL. <b>Supplier</b> is, for an FGSL line, the supplier of the part's last PO (else its next PO), code and name.</li>
-<li>FGSL lines are never red, and their BOM and Route show –. Red still means a made part with no BOM or route.</li>
-<li><b>🧭 SDI MRP - what to order ↗</b> opens FGSL Stock Lines on the SDI MRP tab.</li>
-<li>Comments, the live order date, drawing, SO qty and the rest work as before, and the workbook's WO Suggestions sheet gets Type and Supplier too.</li></ul>"""),
-        ("FGSL only", fig(d, "d4_wo_fgsl", "Set to FGSL: the bought-in lines with nothing to cover them, and who to buy from.") + """
-<p>An FGSL line is on the list when its stock and open POs don't cover it, earliest line first. <b>To make</b> is the quantity still to buy
-for that line.</p>"""),
-        ("Search any column, sort, Excel", fig(d, "d5_wo_search", "Part <code>1108</code> typed under Part: only those lines show; the count above the table says how many.") +
-         fig(d, "d6_po_search", "PO Suggestions works the same way: searched by Part and sorted by To order (▼).") + """
+        ("Live Orders: PO Suggestions with FGSL", fig(d, "d3_po_both", "Live Orders → PO Suggestions, all statuses, sorted by For: the FGSL parts, then the works orders' materials.") + """
+<ul><li>FGSL parts - bought in and sold as they are - need a purchase order, not a works order, so they're on <b>PO Suggestions</b>,
+beside the materials the open works orders need. <b>WO Suggestions</b> stays as it was: made parts only.</li>
+<li>Each part's open FGSL sales order lines count as needs, with the works orders', so its stock and open POs are shared out once,
+earliest date first. <b>To order</b> is what's left.</li>
+<li>The new box shows <b>Works orders and FGSL sales orders</b>, <b>Works order materials</b> or <b>FGSL - bought in and sold</b>. It remembers your choice on your PC.</li>
+<li><b>For</b> says Works orders, FGSL sales orders or Both; <b>Sales orders (FGSL)</b> lists the orders. <b>Last supplier</b> now shows the code and name.</li>
+<li>Order by, needed by, lead time, last price, the status and the call-off filter work as before, and the workbook's PO Suggestions sheet gets For, Sales orders and Supplier name too.</li></ul>"""),
+        ("FGSL only", fig(d, "d4_po_fgsl", "Set to FGSL: the bought-in parts the sales orders are short of, how many, by when and who to buy from.") + """
+<p>The status box beside it starts on <b>Order now (and late)</b>; choose <b>All</b> to see the later ones too.</p>"""),
+        ("Search any column, sort, Excel", fig(d, "d6_po_search", "PO Suggestions, works order materials: searched by Part and sorted by To order (▲).") +
+         fig(d, "d5_wo_search", "WO Suggestions (made parts) works the same way: <code>1108</code> typed under Part.") + """
 <ul><li><b>Click a heading to sort</b> by it (▲); click again to reverse (▼). Dates sort by date, numbers by value.</li>
 <li><b>Clear filters</b> empties every box (the sort stays). <b>⬇ Excel (CSV)</b> saves just the lines shown.</li>
-<li>Your searches and sort stay put when you switch Made / FGSL or after a Regenerate.</li>
-<li>The same on <b>PO Suggestions</b>, <b>Late POs</b> and <b>Shortages</b>.</li></ul>""" + SEARCH_RULES),
-        ("Good to know", """<ul><li><b>WO Suggestions</b> is worked out at each <b>Regenerate</b>. <b>SDI MRP</b> is live: the Sage X3 copy is a few minutes behind at most.
+<li>Your searches and sort stay put when you change the boxes above or after a Regenerate.</li>
+<li>The same on <b>WO Suggestions</b>, <b>PO Suggestions</b>, <b>Late POs</b> and <b>Shortages</b>.</li></ul>""" + SEARCH_RULES),
+        ("Good to know", """<ul><li><b>PO Suggestions</b> is worked out at each <b>Regenerate</b>. <b>SDI MRP</b> is live: the Sage X3 copy is a few minutes behind at most.
 Both share out stock first, then open POs, earliest date first, so they agree.</li>
 <li><b>SDI MRP</b> has one row per need. <b>PO Suggestions</b> has one row per part, all its needs added up.</li>
 <li>The 📖 <b>User guide</b> and 🏗 <b>Architecture</b> buttons on each screen have the full detail, updated for these changes.</li></ul>
 <div class="where q"><b>Is this what you need?</b> Anything missing from SDI MRP or WO Suggestions - a column, a filter, a different order - tell James and it goes on the Tracker.</div>"""),
     ]
     return page("SDI MRP and FGSL on Live Orders: walkthrough",
-                "For Dave Wright · 15 December 2026 · screenshots on made-up test data", cards,
+                "For Dave Wright · 15 December 2026, updated: FGSL is on PO Suggestions · screenshots on made-up test data", cards,
                 "SDI Intelligence · SCRUM-423 / SCRUM-425 · read-only: nothing here changes Sage X3")
 
 
