@@ -12,7 +12,8 @@ keyed that invoice in Access's purchase ledger (and whether the gross agrees). T
 
 It also picks real invoices for each scenario of the session with Farhana and Debbie (the training plan's table).
 
-Usage:  python pinv_selftest.py <the screen's CSV> [--out scorecard.xlsx]
+Usage:  python pinv_selftest.py <the screen's CSV> [--out scorecard.xlsx] [--show]
+        python pinv_selftest.py --env mig --show      (on the server: no download needed)
 Reads only the CSV; writes one workbook. Nothing else is touched.
 """
 import argparse
@@ -176,12 +177,49 @@ def write_book(s, out):
 
 
 
+def from_screen(env):
+    """The screen's own CSV, made on the server from what it has read - the same as pressing Excel (CSV) on the screen,
+    with whatever switch is on for that environment. Saved in the work folder's selftest\\ folder."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import x3_invoice_match as M
+    _, text, name = M.get_csv(env)
+    folder = M.work_dir() / "selftest"
+    folder.mkdir(parents=True, exist_ok=True)
+    f = folder / name
+    f.write_text(text, encoding="utf-8")
+    return f
+
+
+def show(s):
+    """One line per invoice to look at, for pasting into the chat."""
+    def line(r):
+        return (f"  {STATUS.get(r['status'], r['status']):9} | {r['supplier'][:28]:28} | inv {r['invoice'][:14]:14} | "
+                f"PO {r['po'][:16]:16} | {r['currency']} {r['gross']:>10} | keyed {r['keyed_on'] or '-':10} | "
+                f"{r['reasons'][:150]}")
+    print(f"\nKeyed in Access, screen differs ({len(s['differ'])}):")
+    for r in s["differ"][:60]:
+        print(line(r))
+    print(f"\nReadings to check - gross not as keyed ({len(s['misread'])}):")
+    for r in s["misread"][:40]:
+        print(line(r))
+    print("\nSession cases:")
+    for sid, name, _ in SCENARIOS:
+        found = s["cases"][sid]
+        print(f" {sid} {name}: " + ("none found" if not found else ""))
+        for r in found[:2]:
+            print(line(r))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("csv")
+    ap.add_argument("csv", nargs="?", help="the screen's CSV; leave out and give --env to make it on the server")
+    ap.add_argument("--env", choices=("mig", "uat"), help="make the CSV from the screen's own data (on the server)")
     ap.add_argument("--out", default="")
+    ap.add_argument("--show", action="store_true", help="also print each invoice to look at and the session cases")
     a = ap.parse_args(argv)
-    src = Path(a.csv)
+    if not a.csv and not a.env:
+        ap.error("give the CSV, or --env mig to make it from the screen's data on the server")
+    src = Path(a.csv) if a.csv else from_screen(a.env)
     rows = read_csv(src)
     if not rows:
         sys.exit("No rows in the CSV.")
@@ -189,9 +227,12 @@ def main(argv=None):
     s["rows"] = rows
     out = Path(a.out) if a.out else src.with_name(src.stem + "_scorecard.xlsx")
     write_book(s, out)
+    print(f"From: {src}")
     for line in summary_lines(s):
         print(line)
     print(f"Scorecard: {out}")
+    if a.show:
+        show(s)
 
 
 if __name__ == "__main__":
