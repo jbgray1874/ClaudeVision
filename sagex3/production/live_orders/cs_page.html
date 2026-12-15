@@ -79,6 +79,9 @@ body.sideopen #sdiChrome{display:none}
 #side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
 #side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
 #side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side iframe{flex:1;border:0;width:100%;background:var(--bg)}
+
+thead tr.flt td{background:var(--card);padding:3px 4px;border-bottom:2px solid var(--line)}
+thead tr.flt input{width:100%;min-width:56px;padding:3px 6px;font-size:12px;border-radius:6px}
 </style>
 </head>
 <body>
@@ -279,7 +282,16 @@ function cell(c,r){const v=r[c];if(NUM.has(c))return `<td class="n">${fmt(v,/pri
   if(c==='Act'){if(!PF_OPEN(r.Status))return '<td></td>';const paidByHand=!!r['Paid by'];
     return `<td style="white-space:nowrap">${paidByHand?`<button data-pf="unpaid" data-o="${esc(r.Order)}" title="Take the paid mark off">Undo paid</button>`:`<button data-pf="paid" data-o="${esc(r.Order)}" title="Finance confirms the money is in">✓ Mark paid</button>`} <button data-pf="note" data-o="${esc(r.Order)}" title="A note others can see">✎ Note</button> <button data-pf="not_proforma" data-o="${esc(r.Order)}" title="Take it off this list">Not a pro forma</button></td>`}
   if(c==='Description'||c==='Works orders'||c==='Customer name'||c==='Title'||c==='Latest')return `<td class="wrap">${esc(v)}</td>`;return `<td>${esc(v)}</td>`}
-function filtered(view){const V=VIEWS[view],q=$('#q').value.trim().toLowerCase(),od1=$('#od1').value,od2=$('#od2').value,rd1=$('#rd1').value,rd2=$('#rd2').value,
+// 15 Dec (James: "the same filtering on the main rows ... as we do in sagex3 search page"): a search box under every
+// heading, kept per tab. Text finds anything containing it; = for an exact match (= alone: empty); numbers >0, <10, =5, !=0.
+const CF={};
+function cfOk(c,v,f){f=String(f||'').trim();if(!f)return true;
+  if(NUM.has(c)||/^Lines/.test(c)){const m=f.match(/^(>=|<=|!=|>|<|=)?\s*(-?[\d.,]+)$/);if(m){const n=+m[2].replace(/,/g,''),x=+v||0;
+    return {'>':x>n,'<':x<n,'>=':x>=n,'<=':x<=n,'!=':x!==n,'=':x===n}[m[1]||'=']}}
+  const s=(DATE.has(c)?String(v||'')+' '+dd(v):String(v??'')).toLowerCase(),t=f.toLowerCase();
+  if(t==='=')return !String(v??'').trim();if(t.startsWith('!='))return !s.includes(t.slice(2).trim());if(t.startsWith('='))return s.split(' ').includes(t.slice(1).trim())||s===t.slice(1).trim();return s.includes(t)}
+function filtered(view){const cf=Object.entries(CF[view]||{}).filter(([c,f])=>String(f||'').trim());return cf.length?filtered0(view).filter(r=>cf.every(([c,f])=>cfOk(c,r[c],f))):filtered0(view)}
+function filtered0(view){const V=VIEWS[view],q=$('#q').value.trim().toLowerCase(),od1=$('#od1').value,od2=$('#od2').value,rd1=$('#rd1').value,rd2=$('#rd2').value,
   fs=$('#fship').value,fr=$('#fready').value,fd=$('#fdue').value,ft=$('#fstat').value;
   if(V.src==='pf'){const fp=$('#fpf').value;return PROWS.filter(r=>(fp==='all'||(fp?r.Status===fp:PF_OPEN(r.Status)))&&(!q||[r.Order,r['Access SO'],r.Customer,r['Customer name'],r['Customer ref'],r.Note,r['Paid by']].some(x=>String(x||'').toLowerCase().includes(q))))}
   if(V.src==='work'){const fw=$('#fwork').value;return WROWS.filter(r=>(fw==='all'||!DONE.test(r.Status))&&(fw!=='marc'||/marc|acuity|ethan/i.test(r.With+' '+r.Latest))&&(fw!=='sdi'||!/marc|acuity|ethan/i.test(r.With))
@@ -351,8 +363,11 @@ function draw(){if(!D&&VIEW!=='acc'&&VIEW!=='work'&&VIEW!=='pf'&&VIEW!=='part')r
   if(SORT&&SORT.v===VIEW){const c=SORT.c,s=SORT.d;rows=rows.slice().sort((a,b)=>{const x=a[c],y=b[c];return (NUM.has(c)?(+x||0)-(+y||0):String(x||'').localeCompare(String(y||'')))*s})}
   const cols=V.cols,show=rows.slice(0,3000);
   $('#cnt').textContent=`${fmt(rows.length)} line${rows.length==1?'':'s'}`+(rows.length>3000?' (first 3,000 shown - filter, or use ⬇ Excel)':'');
-  $('#tbl').innerHTML=`<table><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.v===VIEW&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
-    (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${ROWS.length?' with these filters':''}.</td></tr>`)+'</tbody></table>'}
+  const ae=document.activeElement,fc=ae&&ae.dataset&&ae.dataset.cf,cpos=fc?ae.selectionStart:0,cfv=CF[VIEW]||{};
+  $('#tbl').innerHTML=`<table><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.v===VIEW&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr>`+
+    `<tr class="flt">${cols.map(c=>c==='Act'?'<td></td>':`<td><input data-cf="${esc(c)}" value="${esc(cfv[c]||'')}" placeholder="${NUM.has(c)?'>0, =5':'contains…'}"></td>`).join('')}</tr></thead><tbody>`+
+    (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${ROWS.length?' with these filters':''}.</td></tr>`)+'</tbody></table>';
+  if(fc){const i=[...$$('#tbl input[data-cf]')].find(x=>x.dataset.cf===fc);if(i){i.focus();try{i.setSelectionRange(cpos,cpos)}catch(e){}}}}
 function counts(){[['out'],['ready'],['dni'],['chk']].forEach(([v])=>{const n=ROWS.filter(VIEWS[v].keep).length;$('#n-'+v).textContent=n?fmt(n):''});
   const w=WROWS.filter(r=>!DONE.test(r.Status)).length;$('#n-work').textContent=w?fmt(w):'';
   const pfo=PROWS.filter(r=>PF_OPEN(r.Status)).length;$('#n-pf').textContent=pfo?fmt(pfo):'';
@@ -448,6 +463,7 @@ $('#invfiles').onchange=()=>{const fs=[...$('#invfiles').files];if(!fs.length)re
 $('#invread').onclick=()=>{$('#invread').disabled=true;invPost('read').then(invStatus).catch(e=>{$('#invread').disabled=false;$('#invdata').textContent=e.message})};
 $('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 $('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const f=JSON.parse(t.dataset.f||'{}');if(!Object.keys(f).length)return;Object.entries(f).forEach(([k,v])=>$('#'+k).value=v);draw()});
+let CFT=null;$('#tbl').addEventListener('input',e=>{const i=e.target.closest('input[data-cf]');if(!i)return;(CF[VIEW]=CF[VIEW]||{})[i.dataset.cf]=i.value;clearTimeout(CFT);CFT=setTimeout(draw,150)});
 $('#tbl').addEventListener('click',e=>{const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
 ['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#byord','#fwork','#fpf','#fpart'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
 $('#tbl').addEventListener('click',e=>{const b=e.target.closest('button[data-pf]');if(b){const w=b.dataset.pf,o=b.dataset.o;
@@ -458,7 +474,7 @@ $('#tbl').addEventListener('click',e=>{const b=e.target.closest('button[data-pf]
   try{if(window.top!==window&&window.top.location.pathname)window.top.location.hash='tracker/'+encodeURIComponent(id);else throw 0}catch(x){window.open('/api/tracker/page?open='+encodeURIComponent(id),'_blank')}});
 $('#pfaddb').onclick=()=>{const o=$('#pfadd').value.trim().toUpperCase();if(!o)return;pfMark(o,'proforma');$('#pfadd').value=''};
 $('#pfread').onclick=()=>{const env=ENV;$('#pfread').disabled=true;fetch(U('/api/live-orders/cs/pf-read'),{method:'POST',headers:HD()}).then(r=>r.json()).then(()=>pfPoll(env)).catch(e=>{$('#pfread').disabled=false;$('#msgs').innerHTML=`<div class="err">${esc(e.message)}</div>`})};
-$('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#fwork','#fpf','#fpart'].forEach(s=>$(s).value='');$('#byord').checked=false;draw()};
+$('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#fwork','#fpf','#fpart'].forEach(s=>$(s).value='');$('#byord').checked=false;CF[VIEW]={};draw()};
 $('#csv').onclick=()=>{const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`Customer_Services_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
