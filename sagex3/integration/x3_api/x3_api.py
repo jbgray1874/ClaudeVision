@@ -655,7 +655,8 @@ OPTIONAL = {
                       "subcontract", "businessPartner { code }", "purchaseOrder", "subcontractWorkCenter { code }"],
     # 7 Dec (Marc Davies: the product accounting code - FG_MANUF / FG_OUTSRC / RAWMAT - sets the sales account):
     # confirmed by `fields x3MasterData.product` on We are SDI; for Regional Revenue's made / bought and ledger check
-    "products": ["accountingCode { _id localizedDescription }"],
+    "products": ["accountingCode { _id localizedDescription }",
+                 "intrastatCommodity"],      # 15 Dec (SCRUM-374): the commodity code, for Search and Commercial Invoices
     # 9 Dec (SCRUM-384): each receipt's and purchase invoice's own link into Sage X3's screens (recordUrl, listed by
     # find-fields) - so the invoice screen can open the record in Sage X3. Optional: a refusal fails nothing.
     "po_receipts": ["recordUrl"],

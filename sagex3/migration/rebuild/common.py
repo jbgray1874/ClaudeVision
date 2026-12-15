@@ -217,3 +217,18 @@ def write_load(xlsx, sheet, first_row, txt=None):
     with open(txt, "w", newline="", encoding=ENC, errors="replace") as f:
         f.write("".join(line + "\r\n" for line in lines))
     return txt, len(lines), lost
+
+
+# 15 Dec (SCRUM-374): shared by the product build and the customs register (drawings_from_access.py)
+def customs_pair(comm, orig):
+    """15 Dec (SCRUM-374): Access's commodity code and country of origin, checked. Returns ((code, why), (origin, why)):
+    a code keeps its digits only (Access has a stray character on one); 8 digits is the UK / EU tariff heading, 10 the
+    full import code - anything else is kept and named to check. Origin is the 2-letter country; Access's UK is GB."""
+    raw = str(comm or "").strip()
+    code = re.sub(r"[^0-9]", "", raw)
+    why = "" if not raw or len(code) in (8, 10) else (f"commodity code '{raw}': {len(code)} digits - 8 or 10 expected"
+                                                      if code else f"commodity code '{raw}' isn't a code")
+    o = str(orig or "").strip().upper()
+    o = {"UK": "GB", "ENGLAND": "GB", "GREAT BRITAIN": "GB", "CHINA": "CN", "POLAND": "PL"}.get(o, o)
+    owhy = "" if not o or re.fullmatch(r"[A-Z]{2}", o) else f"origin '{orig}' isn't a 2-letter country"
+    return (code, why), (o if not owhy else str(orig).strip(), owhy)

@@ -74,15 +74,21 @@ if _HOLD is None:
 _DRG = _HOLD.state
 
 
-def drawings_mtime():
+def _mtime(path):
     try:
-        return DRAWINGS_CSV.stat().st_mtime
+        return path.stat().st_mtime
     except OSError:
         return None
 
 
+def drawings_mtime():
+    """When the registers the screen reads beside Sage X3 last changed - the drawing register and (15 Dec) the customs
+    register. The portal's Search cache key includes it, so a new copy of either shows at once, with no restart."""
+    return (_mtime(DRAWINGS_CSV), _mtime(CUSTOMS_CSV))
+
+
 def drawing_register():
-    m = drawings_mtime()
+    m = _mtime(DRAWINGS_CSV)
     if m is None:
         return {}
     if _DRG["mtime"] != m:
@@ -98,6 +104,51 @@ def drawing_register():
             return _DRG["rows"]
         _DRG.update(mtime=m, rows=out)
     return _DRG["rows"]
+
+
+# 15 Dec (James Ryan, SCRUM-374: commodity codes for TTI): a part's commodity code and country of origin. Sage X3's own
+# commodity code on the product first (intrastatCommodity, in the product pull when this Sage X3 offers it); else the
+# customs register drawings_from_access.py writes from Access's part master (PMA_COMMODITY_CODE, PMA_ANAL_FIELD5), checked
+# (8 or 10 digits; a 2-letter country, UK as GB). Sage X3 holds no country of origin on the product, so origin is the
+# register's. Acuity's product template has no column for either yet, so most parts show Access's until it does.
+CUSTOMS_CSV = Path(os.environ.get("CUSTOMS_CSV", r"C:\ProgramData\SDI\customs\product_customs.csv"))
+if not hasattr(_HOLD, "cstate"):
+    _HOLD.cstate = {"mtime": None, "rows": {}}
+_CUS = _HOLD.cstate
+
+
+def customs_register():
+    m = _mtime(CUSTOMS_CSV)
+    if m is None:
+        return {}
+    if _CUS["mtime"] != m:
+        out = {}
+        try:
+            with open(CUSTOMS_CSV, encoding="utf-8-sig", newline="") as f:
+                for r in csv.DictReader(f):
+                    k = (r.get("product") or "").strip()
+                    cc, co = (r.get("commodity_code") or "").strip(), (r.get("origin") or "").strip()
+                    if k and (cc or co):
+                        out[k] = (cc, co, (r.get("check") or "").strip())
+        except OSError:
+            return _CUS["rows"]
+        _CUS.update(mtime=m, rows=out)
+    return _CUS["rows"]
+
+
+def customs_of(D, code):
+    """-> (commodity code, origin, where the code came from: "Sage X3" / "Access" / "")."""
+    x3 = str(g(D.prod.get(code, {}), "intrastatCommodity", "intrastatCommodity.code") or "").strip()
+    reg = customs_register().get(code, ("", "", ""))
+    if x3:
+        return x3, reg[1], "Sage X3"
+    return reg[0], reg[1], ("Access" if reg[0] or reg[1] else "")
+
+
+def customers_of(D, code, most=6):
+    """The customers on the part's open sales orders and those invoiced it in the last 12 months (codes)."""
+    c = sorted({x for x in (D.cust_open.get(code, set()) | D.sold_to.get(code, set())) if x})
+    return ", ".join(c[:most]) + (f" +{len(c) - most}" if len(c) > most else "")
 
 
 def drawing_of(code):
@@ -392,7 +443,9 @@ def _group_labels(D):
 PART_COLS = [("Part", "t"), ("Description", "t"), ("Category", "t"),
              ("Drawing", "t"), ("Rev", "t"), ("Made / bought", "t"), ("Unit", "t"), ("Physical", "n"),
              ("Free", "n"), ("Due in on POs", "n"), ("Needed for sales", "n"), ("Needed for works orders", "n"),
-             ("Due in on works orders", "n"), ("BOM", "t"), ("Route", "t"), ("Status", "t")]
+             ("Due in on works orders", "n"), ("BOM", "t"), ("Route", "t"), ("Status", "t"),
+             # 15 Dec (SCRUM-374): customs details, and who buys it - filter Commodity code with "=" for the blanks
+             ("Commodity code", "t"), ("Origin", "t"), ("Customs from", "t"), ("Customers", "t")]
 
 
 def parts(D):
@@ -403,7 +456,8 @@ def parts(D):
         rows.append([c, " · ".join(shown(D, p)), g(p, "productCategory.code"), drawing_of(c), rev_of(D, c), _mb(p), g(p, "stockUnit.code"),
                      q(D.phys[c]), q(D.free[c]), q(D.on_po[c]), q(D.for_sales[c]), q(D.for_wo[c]), q(D.on_wo[c]),
                      "Y" if D.bom.get(c) else "", "Y" if D.route.get(c) else "",
-                     g(p, "productStatus") if p else "not in the product list"])
+                     g(p, "productStatus") if p else "not in the product list",
+                     *customs_of(D, c), customers_of(D, c)])
     return dict(cols=PART_COLS, rows=rows)
 
 
@@ -1270,6 +1324,7 @@ def _explore(D, code, max_levels=12):
     return dict(found=True, code=code, desc=shown(D, p),
                 cat=g(p, "productCategory.code"), mb=_mb(p), unit=g(p, "stockUnit.code"), status=g(p, "productStatus"),
                 drawing=drawing_of(code), rev=rev_of(D, code), stock=_stock(D, code), bom=tree,
+                customs=dict(zip(("commodity", "origin", "source"), customs_of(D, code))), customers=customers_of(D, code, 12),
                 levels=max((t["level"] for t in tree), default=0), route=route,
                 route_totals=dict(setup=q(total_setup), run=q(total_run), ops=len(route)), used_in=used, wos=wos,
                 so_cols=SO_COLS, so=so_rows, po_cols=PO_COLS, po=po_rows)

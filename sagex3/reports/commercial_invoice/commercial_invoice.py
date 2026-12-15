@@ -174,7 +174,8 @@ def _address(r, pre):
 #   customers                     -> name, EORI, VAT number
 #   deliveries + their address lines -> delivery address, Incoterms, invoiced or not
 #   customer addresses + lines    -> invoice address (the customer's default), delivery address before a delivery
-# Country of origin isn't on the product in X3's data (SCRUM-374): it shows as missing for Lee to type.
+# Country of origin isn't on the product in X3's data (SCRUM-374): it comes from the customs register (15 Dec), else
+# it shows as missing for Lee to type.
 X3_ENV = os.getenv("CI_X3_ENV", "uat")                      # We are SDI until go-live
 PICK_SETS = ["pick_tickets", "pick_ticket_lines", "deliveries", "delivery_address_lines"]   # fresh at every Find
 REF_SETS = ["customers", "products_customs", "customer_addresses", "customer_address_lines", "ship_to_addresses"]
@@ -274,6 +275,34 @@ def _x3_context(data):
     return so, prods, custs, dels, fam
 
 
+# 15 Dec (James Ryan, SCRUM-374: commodity codes for TTI): where Sage X3's product has no commodity code - and it holds
+# no country of origin at all - the line takes them from the customs register drawings_from_access.py writes from
+# Access's part master (PMA_COMMODITY_CODE, PMA_ANAL_FIELD5, checked: 8 or 10 digits, a 2-letter country, UK as GB).
+# Logistics then types only what neither holds (the amber box). Read again whenever the file changes.
+CUSTOMS_CSV = Path(os.getenv("CUSTOMS_CSV", r"C:\ProgramData\SDI\customs\product_customs.csv"))
+_CUSTOMS = {"mtime": None, "rows": {}}
+
+
+def customs_register():
+    import csv
+    try:
+        m = CUSTOMS_CSV.stat().st_mtime
+    except OSError:
+        return {}
+    if _CUSTOMS["mtime"] != m:
+        out = {}
+        try:
+            with open(CUSTOMS_CSV, encoding="utf-8-sig", newline="") as f:
+                for r in csv.DictReader(f):
+                    k = _key(r.get("product"))
+                    if k:
+                        out[k] = ((r.get("commodity_code") or "").strip(), (r.get("origin") or "").strip())
+        except OSError:
+            return _CUSTOMS["rows"]
+        _CUSTOMS.update(mtime=m, rows=out)
+    return _CUSTOMS["rows"]
+
+
 def lines_x3(picks, env=X3_ENV, pull=True):
     """The lines of these pick tickets, from Sage X3 (read-only)."""
     notes = []
@@ -328,7 +357,8 @@ def lines_x3(picks, env=X3_ENV, pull=True):
         out.append(dict(
             pick=pick, so=son, customer_po=_txt(o.get("salesOrder.customerOrderReference")), part=part,
             description=_txt(r.get("productDescription")) or _txt(pr.get("localizedDescription1")),
-            commodity=_txt(pr.get("intrastatCommodity")), cpc="", origin="",       # origin: not in X3's data (SCRUM-374)
+            commodity=_txt(pr.get("intrastatCommodity")) or customs_register().get(part, ("", ""))[0], cpc="",
+            origin=customs_register().get(part, ("", ""))[1],     # Sage X3 holds no origin on the product (SCRUM-374)
             qty=_num(r.get("quantityInStockUnit")), weight_per=round(w, 4),
             currency=_txt(_first(o, "salesOrder.currency.code", "currency.code")) or "GBP",
             unit_value=_num(o.get("grossPrice")), customer=cus, customer_name=_txt(c.get("companyName1")),
