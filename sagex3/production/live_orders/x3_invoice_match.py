@@ -1404,6 +1404,13 @@ def match(rec, X, dups=None):
                                                 "invoices in pounds, so it isn't compared" if fx else "") if g_acc is not None else "")
                                              + ("" if same is None else " - the same as read" if same else
                                                 f" - read {g_read:,.2f}: check the reading")))
+            if same is False:
+                # 15 Dec (the self-test: Dice Display 8144 read as 249.48, keyed as 498.96 - two invoices in one PDF, read
+                # before Claude was asked for the others): while testing against Access, a gross that isn't what Finance
+                # keyed is never Matched - the PDF holds more than was read, or it was misread. The self-test still counts
+                # it as a wrong match (only Access caught it), so its score stays honest.
+                res["reasons"].append(f"Keyed in Access: Finance keyed a gross of {abs(g_acc):,.2f}, read {g_read:,.2f} - check "
+                                      "the reading (a second invoice in the PDF?) and read it again")
         else:
             res["access_keyed"] = dict(found=False)
             res["checks"].append(dict(ok=None, what="Keyed in Access", detail="not found in Access's purchase ledger (last 3 months)"))

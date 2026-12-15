@@ -102,7 +102,10 @@ def score(rows):
     misread = [r for r in rows if r["same_gross"] == "NO"]
     # 15 Dec (the test plan): the one result that must be 0 before go-live - Matched (it could be created in Sage X3 as
     # it stands) but its gross isn't what Finance keyed in Access for that invoice
-    wrong = [r for r in misread if r["status"] in ("matched", "created")]
+    # 15 Dec: a Check whose only reason is Access's different gross would have been Matched on the rules alone - still a
+    # wrong match (the screen only stops it while testing against Access)
+    wrong = [r for r in misread if r["status"] in ("matched", "created") or (r["status"] == "check" and all(
+        x.strip().startswith("Keyed in Access") for x in r["reasons"].split(" | ") if x.strip()))]
     kinds = Counter(k for r in rows for k in r["kinds"])
     nopo = Counter(re.sub(r"\d{3,}", "#", (r["reasons"].split("|")[0] if r["reasons"] else "no reason given")).strip()[:90]
                    for r in rows if r["status"] == "no_po")

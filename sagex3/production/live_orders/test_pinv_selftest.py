@@ -61,6 +61,10 @@ with tempfile.TemporaryDirectory() as d:
     s2 = T.score(r2)
     ok([r["invoice"] for r in s2["wrong"]] == ["INV1"], "Matched with a gross not as keyed = a wrong match (must be 0)")
     ok(any("must be 0): 1" in l for l in T.summary_lines(s2)), "and the summary says so")
+    r4 = copy.deepcopy(rows)
+    r4[0].update(status="check", same_gross="NO", reasons="Keyed in Access: Finance keyed a gross of 498.96, read 249.48 - check the reading")
+    ok([r["invoice"] for r in T.score(r4)["wrong"]] == ["INV1"],
+       "a Check only because Access's gross differs is still a wrong match (the rules alone would have Matched it)")
     ok(rows[1]["kinds"] == ["Price differs", "Carriage not on the PO"], "a Check's reasons sorted into kinds, in order")
     ok(rows[4]["kinds"] == ["Not booked in yet"], "no delivery booked = not booked in yet")
     ok([r["invoice"] for r in s["cases"]["S1"]] == ["INV1"], "S1 Matched and keyed")

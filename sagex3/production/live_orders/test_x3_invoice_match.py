@@ -563,7 +563,9 @@ ok(kc and kc[0]["ok"] is True and "the same as read" in kc[0]["detail"] and d["r
    f"an invoice Finance keyed in Access: found, same gross - shown, the result unchanged ({kc[0]['detail'] if kc else '-'})")
 d = look(read(inv("A22", po="5040001", lines=(("BOX06", 10, 5.00),))))
 kc = [c for c in d["match"]["checks"] if c["what"] == "Keyed in Access"]
-ok(kc and kc[0]["ok"] is False and "check the reading" in kc[0]["detail"], "  ... keyed with a different gross: flagged to check the reading")
+ok(kc and kc[0]["ok"] is False and "check the reading" in kc[0]["detail"] and d["row"]["status"] == "check"
+   and "Keyed in Access: Finance keyed a gross of 61.50" in reasons(d),
+   "  ... keyed with a different gross: a Check - check the reading (never Matched while testing against Access)")
 d = look(read(inv("A23", po="5040001", lines=(("BOX06", 10, 5.00),))))
 ok(any(c["what"] == "Keyed in Access" and "not found" in c["detail"] for c in d["match"]["checks"]), "  ... not keyed in Access: says so")
 d = look(read(inv("A24", po="5040001", currency="EUR", lines=(("BOX06", 10, 5.00),))))
