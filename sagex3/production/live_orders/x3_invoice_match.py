@@ -1158,15 +1158,11 @@ def match(rec, X, dups=None):
         c = sorted(inv_sup)[0]
         res["supplier"] = dict(code=c, name=X["sup"].get(c, {}).get("name", ""), how=f"the invoice's {how}")
     sup_c = (res.get("supplier") or {}).get("code", "")
-    if X.get("invoices_read"):
-        hit = _x3_dup(d, X, sup_c)
-        if hit:
-            chk(False, "Already in Sage X3", f"{sup_c}'s invoice {d.get('invoice_number')} is already in Sage X3: "
-                + "; ".join(f"{v['kind']} {k}" + (f" ({v['status']})" if v["status"] else "") for k, v in sorted(hit.items())))
-        elif sup_c and d.get("invoice_number"):
-            chk(True, "Already in Sage X3", f"no Sage X3 invoice from {sup_c} has the number {d.get('invoice_number')}")
-    else:
+    dup_hit = _x3_dup(d, X, sup_c) if X.get("invoices_read") else {}
+    if not X.get("invoices_read"):
         chk(None, "Already in Sage X3", "not checked yet - Sage X3's purchase and supplier invoices aren't read yet")
+    elif not dup_hit and sup_c and d.get("invoice_number"):
+        chk(True, "Already in Sage X3", f"no Sage X3 invoice from {sup_c} has the number {d.get('invoice_number')}")
     if X.get("pl_read") and d.get("invoice_number"):     # 15 Dec, Access test switch: what Finance keyed in Access
         n_ = _norm(d.get("invoice_number"))
         hits = X["pl_by_sup"].get((sup_c.upper(), n_)) or (X["pl_by_ref"].get(n_) if len(X["pl_by_ref"].get(n_, [])) == 1 else [])
@@ -1183,6 +1179,16 @@ def match(rec, X, dups=None):
         else:
             res["access_keyed"] = dict(found=False)
             res["checks"].append(dict(ok=None, what="Keyed in Access", detail="not found in Access's purchase ledger (last 3 months)"))
+    if dup_hit:
+        where = "; ".join(f"{v['kind']} {k}" + (f" ({v['status']})" if v["status"] else "") for k, v in sorted(dup_hit.items()))
+        # 15 Dec (the self-test: 125 of the 180 that differed): matching against Access, an invoice Finance has keyed in
+        # Access is in Sage X3 because the migration loaded Access's open supplier invoices - its migrated copy, not a
+        # second invoice. A note, not a reason to stop. Against Sage X3's own POs (and from go-live) it stays a Check.
+        if X.get("source") == "access" and (res.get("access_keyed") or {}).get("found"):
+            chk(None, "Already in Sage X3", f"{sup_c}'s invoice {d.get('invoice_number')} is in Sage X3 as the migrated copy "
+                f"of what Finance keyed in Access: {where} (test - not a reason to stop)")
+        else:
+            chk(False, "Already in Sage X3", f"{sup_c}'s invoice {d.get('invoice_number')} is already in Sage X3: {where}")
     if not pos:
         res["status"] = "no_po"
         res["reasons"].insert(0, "No Sage X3 PO found" + (f": {'; '.join(notes)}" if notes else

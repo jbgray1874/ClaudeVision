@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -507,6 +508,27 @@ d = look(read(inv("A23", po="5040001", lines=(("BOX06", 10, 5.00),))))
 ok(any(c["what"] == "Keyed in Access" and "not found" in c["detail"] for c in d["match"]["checks"]), "  ... not keyed in Access: says so")
 csv_text = M.get_csv("mig")[1]
 ok("Keyed in Access" in csv_text.splitlines()[0] and ",NO" in csv_text, "the Excel (CSV) has 'Keyed in Access' and 'Gross agrees with Access'")
+# 15 Dec (the self-test: 125 of 180): an invoice in Sage X3 because the migration loaded Access's open supplier invoices -
+# keyed in Access, so its Sage X3 copy is the migrated one: a note, not a Check. Not keyed in Access: still a Check.
+_pi = json.load(open(day / "purchase_invoices.json"))
+json.dump(_pi + [{"id": "SI-MIG1", "billBySupplier._id": "S1", "supplierSourceDocument": "MIG-501", "status": "toValidate",
+                  "invoiceType.code": "PINV"},
+                 {"id": "SI-MIG2", "billBySupplier._id": "S1", "supplierSourceDocument": "MIG-502", "status": "toValidate",
+                  "invoiceType.code": "PINV"}], open(day / "purchase_invoices.json", "w"))
+os.utime(day / "purchase_invoices.json", (time.time() + 5, time.time() + 5))
+M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 0, 5.0]],
+                deliveries=[[901, 7001, 1, "5040001", "BOX06", "20261125", 10, 0, 10, 50.0, "DN-A", "TPK01"]],
+                pl=[["TPK01", "S1", "MIG-501", "INV", "20261125", "GBP", 60.00, "5040001", "88077"]], say=lambda *_: None)
+d = look(read(inv("MIG-501", po="5040001", lines=(("BOX06", 10, 5.00),))))
+dc = [c for c in d["match"]["checks"] if c["what"] == "Already in Sage X3"]
+ok(d["row"]["status"] == "matched" and dc and dc[0]["ok"] is None and "migrated copy" in dc[0]["detail"],
+   f"Access test: keyed in Access and in Sage X3 as the migrated copy - a note, Matched ({dc[0]['detail'][:70] if dc else '-'})")
+M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 0, 5.0]],
+                deliveries=[[901, 7001, 1, "5040001", "BOX06", "20261125", 10, 0, 10, 50.0, "DN-A", "TPK01"]],
+                pl=[], say=lambda *_: None)
+d = look(read(inv("MIG-502", po="5040001", lines=(("BOX06", 10, 5.00),))))
+ok(d["row"]["status"] == "check" and "already in Sage X3" in reasons(d),
+   f"  ... not keyed in Access: in Sage X3 already is still a Check ({reasons(d)[:70]})")
 M.access_export(rows=[["5040003", 1, "20261120", "TPK01", "S1", "RAIL1", "EA", "GBP", 5, 0, 0, 0, 9.0]], deliveries=[], say=lambda *_: None)
 d = look(read(inv("A14", po="5040003", lines=(("RAIL1", 5, 9.00),))))
 ok(d["row"]["status"] == "check" and "only 0 received" in reasons(d), "no deliveries in the export: back to the PO line's delivered total (0): Check")
