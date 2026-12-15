@@ -2562,6 +2562,17 @@ def main(argv=None):
         return
     if getattr(a, "work", None):
         os.environ["PINV_WORK"] = a.work
+    if a.cmd in ("read", "reread", "match"):
+        # 15 Dec (reread 8144 looked in C:\Users\...\PurchaseInvoices): run by hand, take the portal's own settings first
+        # (as pinv_selftest.py does), so it uses the same work folder and Sage X3 exports as the screen
+        backend = Path(os.getenv("SDI_BACKEND_DIR", r"C:\ClaudeVision\sdi-intelligence-backend"))
+        if backend.is_dir() and str(backend) not in sys.path:
+            sys.path.insert(0, str(backend))
+        try:
+            import config  # noqa: F401
+        except ImportError:
+            pass
+        print(f"Work folder: {work_dir()}")
     if a.cmd in ("read", "reread"):
         _key_from_env_file()            # 15 Dec: as the screen and the background reader - the portal's key, never shown
     if a.cmd == "reread":
