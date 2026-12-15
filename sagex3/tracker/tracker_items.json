@@ -3326,7 +3326,8 @@
    "sdi_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-01",
-   "next_action": "Show them on SDI Sage X3 Search and use them on Commercial Invoices; James Ryan / Logistics to supply the 42 missing; ZSDIITM column."
+   "next_action": "Show them on SDI Sage X3 Search and use them on Commercial Invoices; James Ryan / Logistics to supply the 42 missing; ZSDIITM column.",
+   "actions": "\n15 Dec 17:56: guide section 5 explains why the codes come from Access for now (not in the data load); switches to Sage X3 per part once loaded. Email + guide ready for Sue."
   },
   {
    "id": "SCRUM-376",

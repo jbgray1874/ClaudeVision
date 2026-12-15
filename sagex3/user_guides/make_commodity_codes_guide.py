@@ -53,13 +53,15 @@ details show its commodity code (with where it came from), origin and customers.
 {fig(D, "c4_part.png", "One part: commodity code (from Access), origin and customers, with its stock, BOM, route and open orders.", "One part's details with commodity code and origin")}
 </section>
 
-<section class="card"><h2><span class="n">5</span>Where the codes come from</h2><ul>
-<li><b>Today they come from Access.</b> Sage X3 doesn't hold commodity codes yet, so the screen shows the code and origin
-Access holds on each part, and <b>Customs from</b> says <b>Access</b>.</li>
-<li><b>When Sage X3 holds a code</b> for a part, the screen uses Sage X3's instead, and Customs from says <b>Sage X3</b>.
-Nothing needs doing - it changes by itself.</li>
-<li><b>Country of origin</b> always comes from Access - Sage X3 has no place for it on the part.</li>
-<li>If a code is corrected in Access, the screen shows the new one after the next refresh from Access.</li>
+<section class="card"><h2><span class="n">5</span>Where the codes come from - and why Access</h2>
+<p>We're going live on Sage X3, so why Access? Sage X3 has a place for the commodity code on each part, but the codes
+weren't brought across in the data load. Until they are, the screen shows the codes from Access - from a copy SDI
+Intelligence keeps, so nothing in Sage X3 depends on Access.</p><ul>
+<li><b>Today:</b> the code and origin from Access, and <b>Customs from</b> says <b>Access</b>.</li>
+<li><b>Next:</b> we're arranging for the codes to be loaded into Sage X3. As each part gets its code there, the screen uses
+Sage X3's instead and Customs from says <b>Sage X3</b> - nothing for you to do. A code entered on a part in Sage X3 is used
+the same way.</li>
+<li><b>Country of origin</b> stays on SDI Intelligence's copy - Sage X3 has no place for it on the part.</li>
 <li>The screen lists the parts that are in Sage X3. Old parts that weren't brought across from Access aren't on it.</li>
 </ul></section>
 
