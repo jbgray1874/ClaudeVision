@@ -169,15 +169,65 @@ d = look(read(inv("I19", readable="partly")))
 ok(d["row"]["status"] == "check" and "Readable" in reasons(d), "a document Claude could only partly read: Check")
 d = look(read(inv("I20", lines=(("ZZZ99", 1, 5.00),), net=5.0)))
 print("      (I20:", d["row"]["status"], "-", reasons(d)[:150], ")")
-ok(d["row"]["status"] == "check" and ("matches no PO line" in reasons(d) or "isn't the PO line's" in reasons(d)),
-   "a part that's on no PO line - even at a PO line's price: Check, never Matched")
+# 15 Dec (fix 3): a code SDI doesn't have - the supplier's own - at the only PO line's price, the quantity in: taken as it
+pt = [c for L in d["match"]["lines"] for c in L["checks"] if c["what"] == "Part"]
+ok(d["row"]["status"] == "matched" and pt and pt[0]["ok"] is None and "taken as BOX06" in pt[0]["detail"],
+   "the supplier's own code (not an SDI part) at the only PO line's price, quantity in: taken as that line, noted")
+M._learn_codes(d["match"])                   # as Create in Sage X3 does once it has created the invoice
+ok(M._codes().get("S1", {}).get("ZZZ99") == "BOX06", "creating it remembers the pairing: S1's ZZZ99 is SDI's BOX06")
+mo = M.match({"id": "y", "data": dict(READS["I20"], lines=[dict(READS["I20"]["lines"][0], unit_price="5.5000", net_amount="5.50")],
+                                      net_total="5.50")}, M._xb("mig"), {})
+ok(any(c["what"] == "Part" and "paired before" in c["detail"] for L in mo["lines"] for c in L["checks"])
+   and "isn't the PO line's" not in " | ".join(mo["reasons"]) and "price 5.5" in " | ".join(mo["reasons"]),
+   "next time the remembered code pairs the line even at another price - and the price is a Check of its own")
+(M.work_dir() / "supplier_codes.json").unlink()   # the later tests start with nothing learned
+d = look(read(inv("I27", lines=(("RAIL1", 1, 5.00),), net=5.0)))
+ok(d["row"]["status"] == "check" and "isn't the PO line's" in reasons(d),
+   "another real SDI part at a PO line's price: Check, never Matched (a different product)")
+# 15 Dec (fix 2): the same goods priced in a different unit - the line's value is a whole number of the PO's units
+d = look(read(inv("I28", lines=(("BOX06", 100, 0.50),))))
+pr = [c for L in d["match"]["lines"] for c in L["checks"] if c["what"] == "Price"]
+ok(d["row"]["status"] == "matched" and "different unit" in pr[0]["detail"],
+   "100 at 0.50 against the PO's 10 at 5.00 (packs of 10): Matched, priced in a different unit")
+d = look(read(inv("I29", lines=(("BOX06", 4, 500.0),), net_amounts=[20.0])))
+pr = [c for L in d["match"]["lines"] for c in L["checks"] if c["what"] == "Price"]
+ok(d["row"]["status"] == "matched" and "priced per 100" in pr[0]["detail"] and "quantity x price" not in reasons(d),
+   "4 at 500.00 per 100 = 20.00, as 4 at the PO's 5.00: Matched, priced per 100")
+d = look(read(inv("I30", lines=(("BOX06", 5, 6.00),))))
+ok(d["row"]["status"] == "check" and "price 6" in reasons(d),
+   "a price rise (5 at 6.00 = 30.00, which is also 6 x 5.00) is never taken for a different unit: Check")
+# 15 Dec (fix 4): one line on the PO, invoice lines with no code or unit price: checked by value
+def lump(key, nets, gross=None):
+    k = inv(key, po="POH-T003", vat_no="DE999999999", supplier="OTHER SUPPLIES GMBH", currency="EUR",
+            lines=tuple(("", 1, x) for x in nets))
+    for i, ln in enumerate(READS[k]["lines"]):
+        ln.update(our_part_code="", description=f"Rail installation day {i + 1}", quantity="", unit_price="")
+    return k
+d = look(read(lump("I31", [200.0])))
+pr = [c for L in d["match"]["lines"] for c in L["checks"] if c["what"] == "Price"]
+ok(d["row"]["status"] == "matched" and "checked by value" in pr[0]["detail"],
+   "one lump-sum line on a one-line PO, its value = 2 x 100.00 received: Matched, checked by value")
+d = look(read(lump("I32", [120.0, 80.0])))
+ok(d["row"]["status"] == "matched" and any(c["what"] == "Lump sum" for L in d["match"]["lines"] for c in L["checks"]),
+   "two lines with no code on a one-line PO, 200.00 together: Matched as one lump")
+d = look(read(lump("I33", [150.0, 150.0])))
+ok(d["row"]["status"] == "check", "a lump worth more than is awaiting invoice (3 x 100.00, 2 received): Check")
+mo = M.match({"id": "x", "data": dict(READS["I31"])}, M._xb("mig"), {})
+ok(mo["x3_invoice"] and mo["x3_invoice"]["lines"][0]["qty"] == 2 and abs(mo["x3_invoice"]["lines"][0]["net"] - 200) < 0.01,
+   "the Sage X3 invoice line is in the PO's units: 2 at 100.00 = 200.00")
 d = look(read(inv("I26", lines=(("ZZZ99", 1, 7.77),), net=7.77)))
 ok(d["row"]["status"] == "check" and "matches no PO line" in reasons(d), "a line like nothing on the PO: Check ('matches no PO line')")
 # duplicates last - they change the first invoice's result too
 first = read(inv("I21", number="DUP-1"))
 second = read(inv("I22", number="DUP-1"))
-ok("Duplicate" in reasons(look(second)) and "Duplicate" in reasons(look(first)),
-   "the same supplier and invoice number read twice: both flagged Duplicate")
+both = [look(first), look(second)]
+copies = [x for x in both if "A copy" in reasons(x)]
+ok(len(copies) == 1 and copies[0]["row"]["status"] == "not_read" and all("Duplicate" not in reasons(x) for x in both),
+   "the same PDF saved twice (same supplier, number and total): one is the invoice, the other marked a copy")
+d1 = read(inv("I34", number="DUP-2"))
+d2 = read(inv("I35", number="DUP-2", lines=(("BOX06", 4, 5.00),)))
+ok("Duplicate" in reasons(look(d1)) and "Duplicate" in reasons(look(d2)) and "different total" in reasons(look(d2)),
+   "the same invoice number with a different total: both flagged Duplicate (a real question)")
 
 print("== the two environments never mix")
 d = look(read(inv("I23", po="5029998")), env="uat")

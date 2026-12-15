@@ -293,6 +293,17 @@ this environment with the same supplier.</li>
 PO line's net price (to the penny for now - Finance to set the tolerance); the quantity must be covered by the
 <b>receipts awaiting invoice</b> on that PO line - deliveries booked in and not yet invoiced. If the invoice shows SDI's part
 code and it isn't the PO line's, the line is flagged, even at the same price - a different product is never matched.</li>
+<li><b>Four rules added 15 December</b> (from the self-test against Finance's own keying):
+<ul><li><b>The same PDF saved twice</b> (same supplier, invoice number and total): the first one read is the invoice; the later one is
+marked <i>A copy</i> - nothing to do. The same number with a <i>different</i> total is still flagged.</li>
+<li><b>Priced in a different unit</b> - per pack, per 100, per 1000: matched when the line's value equals a whole number of the
+PO's units at the PO's price and the units differ by a clean factor (500 at 0.6235 = 10 at 31.18). The quantity is then checked in
+the PO's units. A price rise is never taken for this.</li>
+<li><b>The supplier's own part code:</b> taken as the PO line when price and quantity both agree and it can only be that line (the
+only one at that price, or a near-identical code). Once an invoice relying on it is created in Sage X3, the pairing is
+remembered for that supplier. A code that is another SDI part is always flagged.</li>
+<li><b>Lump sums on a one-line PO</b> - an install, storage, transport legs with no part code or unit price: the lines are
+added up and checked by value against what's awaiting invoice on that line. Carriage stays apart.</li></ul></li>
 <li><b>Lines with no value</b> (sizes, fittings, notes) are ignored, as Capture does. <b>Carriage</b> that isn't on the PO
 is flagged.</li>
 <li><b>The supplier:</b> the PO's, against the invoice's VAT number (or name). <b>Totals:</b> the lines add up to the net,

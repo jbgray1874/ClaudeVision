@@ -48,6 +48,13 @@ with tempfile.TemporaryDirectory() as d:
     ok(len(s["keyed"]) == 2 and len(s["agree"]) == 1 and len(s["differ"]) == 1, "keyed 2: agrees on 1, differs on 1")
     ok(len(s["misread"]) == 1 and s["misread"][0]["invoice"] == "INV2", "a gross not as keyed is a reading to check")
     ok(s["wrong"] == [], "a misread that isn't Matched isn't counted as a wrong match")
+    r3 = copy.deepcopy(rows) if "copy" in dir() else None
+    import copy as _cp
+    r3 = _cp.deepcopy(rows)
+    r3[0].update(status="not_read", reasons="A copy: the same invoice (INV1, same supplier and total) was read first from a.pdf")
+    s3 = T.score(r3)
+    ok(len(s3["copies"]) == 1 and len(s3["keyed"]) == 1 and "copies of a PDF" in T.summary_lines(s3)[1],
+       "a copy of a PDF already read is left out of keyed / agree / differ and counted apart")
     import copy
     r2 = copy.deepcopy(rows)
     r2[0]["same_gross"] = "NO"                       # INV1 is Matched: now with a gross Finance didn't key

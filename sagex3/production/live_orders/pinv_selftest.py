@@ -93,7 +93,9 @@ def score(rows):
     n = len(rows)
     access = sum(1 for r in rows if "Access" in r["basis"])
     by = Counter(r["status"] for r in rows)
-    keyed = [r for r in rows if r["keyed"] == "yes"]
+    # 15 Dec (fix 1): a copy of a PDF already read isn't an invoice to process - left out of the scoring, counted apart
+    copies = [r for r in rows if r["status"] == "not_read" and r["reasons"].startswith("A copy")]
+    keyed = [r for r in rows if r["keyed"] == "yes" and r not in copies]
     agree = [r for r in keyed if r["status"] in ("matched", "created")]
     differ = [r for r in keyed if r["status"] not in ("matched", "created")]
     misread = [r for r in rows if r["same_gross"] == "NO"]
@@ -109,7 +111,7 @@ def score(rows):
             if len(cases[sid]) < 3 and test(r):
                 cases[sid].append(r)
     return dict(n=n, access=access, by=by, keyed=keyed, agree=agree, differ=differ, misread=misread, kinds=kinds,
-                nopo=nopo, cases=cases, wrong=wrong)
+                nopo=nopo, cases=cases, wrong=wrong, copies=copies)
 
 
 def summary_lines(s):
@@ -117,7 +119,8 @@ def summary_lines(s):
     lines = [f"Invoices read: {s['n']}"
              + ("" if s["access"] else "  - NOTE: 'Match against Access (test)' was OFF for this download, so there is "
                                         "no answer key; switch it on and download again"),
-             "By result: " + ", ".join(f"{STATUS.get(x, x)} {c}" for x, c in s["by"].most_common()),
+             "By result: " + ", ".join(f"{STATUS.get(x, x)} {c}" for x, c in s["by"].most_common())
+             + (f" (of the Not read, {len(s['copies'])} are copies of a PDF read already - left out below)" if s.get("copies") else ""),
              f"Keyed in Access by Finance: {k}; the screen agrees (Matched) on {a}"
              + (f" ({a / k:.0%})" if k else "") + f"; differs on {len(s['differ'])}",
              f"Gross not as keyed in Access (readings to check): {len(s['misread'])}",
