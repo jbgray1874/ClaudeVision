@@ -322,9 +322,10 @@ download says which quantity was checked. It applies to everyone using that envi
 <div class="where"><b>Or match against Access itself (test).</b> Until the go-live load carries the Access order number, most
 invoices quote an Access PO that Sage X3 can't be led to, so they show <b>No PO</b>. To test the reading and the matching on real
 invoices now, press <b>Match against Access (test)</b> in the Ready panel. Each invoice is then matched to <b>Access's own purchase
-order</b>: the PO number as the supplier printed it, the part, the price, and the quantity Access says was <b>delivered</b> (less
-anything rejected). How much of the PO line Access has already invoiced is shown beside it, not taken off, because Finance still
-enter these invoices in Access. Access's PO lines for the last 18 months are copied to a file on the server when you switch it on,
+order</b> and the <b>deliveries Goods In booked in Access</b>: the PO number as the supplier printed it, the part, the price, and each
+delivery with the supplier's delivery note - so an invoice naming a delivery note is checked against that delivery, and a part
+delivery against what actually came in. How much Access has already invoiced is shown beside it, not taken off, because Finance
+still enter these invoices in Access. Access's PO lines and deliveries for the last 18 months are copied to files on the server when you switch it on,
 and refreshed every hour; nothing in Access is changed. A match made this way is <b>Matched · TEST</b> and <b>can't be created in
 Sage X3</b>. An amber banner shows while it's on, the Excel download says the quantity was checked against Access, and
 <b>Switch Access matching off</b> puts the screen back on Sage X3's purchase orders.</div>

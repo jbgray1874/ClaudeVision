@@ -459,6 +459,26 @@ ok("can't be created" in refused({"id": [r for r in M.get_list("mig")["rows"] if
 csv_text = M.get_csv("mig")[1]
 ok("Access PO line: delivered less rejected and invoiced (TEST)" in csv_text, "the Excel (CSV) says the quantity was checked against Access (TEST)")
 ok(M.get_info("mig")["access"]["on"] and M.get_info("mig")["access"]["pos"] == 2, "the screen's info shows the switch and the export (2 POs)")
+# 15 Dec: Access's goods-in deliveries (ASC_DVY_TBL, RS rows) - each delivery with the supplier's delivery note
+#              id, receipt, dvy_no, po, part, date, qty, invoiced, outstanding, value, del note, supplier
+M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 4, 5.0],
+                      ["5040001", 2, "20261120", "TPK01", "S1", "PNL02", "EA", "GBP", 4, 2, 0, 0, 12.5]],
+                deliveries=[[901, 7001, 1, "5040001", "BOX06", "20261125", 6, 4, 2, 30.0, "DN-A", "TPK01"],
+                            [902, 7002, 2, "5040001", "BOX06", "20261202", 4, 0, 4, 20.0, "DN-B", "TPK01"],
+                            [903, 7003, 3, "5040001", "PNL02", "20261202", 2, 0, 2, 25.0, "DN-B", "TPK01"]], say=lambda *_: None)
+ok(M.get_info("mig")["access"]["deliveries"] == 3, "the export holds Access's deliveries too (3)")
+d = look(read(inv("A11", po="5040001", lines=(("BOX06", 4, 5.00),), dn=("DN-B",))))
+ok(d["row"]["status"] == "matched" and "GRN 7002" in reasons(d) + json.dumps(d["match"]["lines"]),
+   f"an invoice naming delivery note DN-B matches that Access delivery (GRN 7002) ({reasons(d)})")
+d = look(read(inv("A12", po="5040001", lines=(("BOX06", 7, 5.00),), dn=("DN-A",))))
+ok(d["row"]["status"] == "check" and "only 6 awaiting invoice" in reasons(d) and "DN-A" in reasons(d),
+   f"7 invoiced against delivery note DN-A, which brought 6: Check, naming the delivery note ({reasons(d)[:90]})")
+d = look(read(inv("A13", po="5040001", lines=(("BOX06", 10, 5.00),))))
+ok(d["row"]["status"] == "matched" and "GRN 7001" in json.dumps(d["match"]["lines"]) and "GRN 7002" in json.dumps(d["match"]["lines"]),
+   "no delivery note on the invoice, 10 invoiced: taken from both deliveries, oldest first")
+M.access_export(rows=[["5040003", 1, "20261120", "TPK01", "S1", "RAIL1", "EA", "GBP", 5, 0, 0, 0, 9.0]], deliveries=[], say=lambda *_: None)
+d = look(read(inv("A14", po="5040003", lines=(("RAIL1", 5, 9.00),))))
+ok(d["row"]["status"] == "check" and "only 0 received" in reasons(d), "no deliveries in the export: back to the PO line's delivered total (0): Check")
 M.post_setting(json.dumps({"test_access": False, "by": "Tester"}).encode(), env="mig")
 d = look(read(inv("A06")))
 ok(d["match"]["pos"] == ["POH-T001"] and not d["row"]["test"] and "awaiting invoice" in reasons(d),

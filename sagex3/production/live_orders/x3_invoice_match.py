@@ -604,6 +604,28 @@ WHERE  p.POR_ORDER_DATE >= DATEADD(month, -18, GETDATE())
 """
 ACCESS_COLS = ["po", "line", "order_date", "access_supplier", "supplier", "part", "unit", "currency", "ordered",
                "delivered", "rejected", "invoiced", "price"]
+# 15 Dec (James's profile of ASC_DVY_TBL): Access keeps every goods-in booking, two rows each - RS (the receipt as the
+# purchase ledger sees it: quantity, the supplier's delivery note, how much is invoiced and still outstanding) and RE
+# (its mirror); RSV / REV are reversal pairs that net to nothing, RJ a handful of rejections. RS alone adds up to the PO
+# line's delivered quantity (7,997 of 7,999 PO lines, last 6 months), so the deliveries are the RS rows.
+ACCESS_DVY_SQL = """
+SELECT d.DVY_UNIQUE                                                            AS id,
+       ISNULL(d.DVY_RECEIPT_NO, 0)                                             AS receipt_no,
+       ISNULL(d.DVY_NO, 0)                                                     AS dvy_no,
+       LTRIM(RTRIM(ISNULL(d.DVY_PO_NUM, '')))                                  AS po,
+       LTRIM(RTRIM(ISNULL(d.DVY_PART_ONLY, '')))                               AS part,
+       CONVERT(char(8), d.DVY_DATE, 112)                                       AS dvy_date,
+       CAST(ISNULL(d.DVY_QTY, 0) AS decimal(18, 4))                            AS qty,
+       CAST(ISNULL(d.DVY_QTY_INVOICED, 0) AS decimal(18, 4))                   AS invoiced,
+       CAST(ISNULL(d.DVY_QTY_OS, 0) AS decimal(18, 4))                         AS outstanding,
+       CAST(ISNULL(d.DVY_VALUE, 0) AS decimal(18, 2))                          AS value,
+       LTRIM(RTRIM(ISNULL(d.DVY_DEL_NOTE, '')))                                AS del_note,
+       LTRIM(RTRIM(ISNULL(d.DVY_SUP, '')))                                     AS access_supplier
+FROM   dbo.ASC_DVY_TBL d
+WHERE  d.DVY_TRANS_TYPE = 'RS' AND d.DVY_DATE >= DATEADD(month, -18, GETDATE())
+"""
+ACCESS_DVY_COLS = ["id", "receipt_no", "dvy_no", "po", "part", "dvy_date", "qty", "invoiced", "outstanding", "value",
+                   "del_note", "access_supplier"]
 ACCESS_MAX_AGE = 3600                                # the reader refreshes the export when it's older than this (seconds)
 _ACC = {}
 
@@ -644,26 +666,37 @@ def _access_conn():
     return pyodbc.connect(conn, readonly=True, timeout=20, autocommit=True)
 
 
-def access_export(rows=None, say=print):
-    """Write Access's purchase order lines (last 18 months) to the export file - read-only on Access. rows: given in tests."""
+def access_dvy_file():
+    return work_dir() / "access" / "access_deliveries.csv"
+
+
+def _write_csv(f, cols, rows):
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(cols)
+        for r in rows:
+            w.writerow(["" if v is None else (f"{v:g}" if isinstance(v, float) else str(v).strip()) for v in r])
+    os.replace(tmp, f)
+
+
+def access_export(rows=None, deliveries=None, say=print):
+    """Write Access's purchase order lines and goods-in deliveries (last 18 months) to the export files - read-only on
+    Access. rows / deliveries: given in tests. The deliveries are written first, so the PO lines' time stamps both."""
     if rows is None:
         cn = _access_conn()
         try:
             cur = cn.cursor()
             cur.execute(ACCESS_EXPORT_SQL)
             rows = [list(r) for r in cur.fetchall()]
+            cur.execute(ACCESS_DVY_SQL)
+            deliveries = [list(r) for r in cur.fetchall()]
         finally:
             cn.close()
-    f = access_file()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")
-    with open(tmp, "w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        w.writerow(ACCESS_COLS)
-        for r in rows:
-            w.writerow(["" if v is None else (f"{v:g}" if isinstance(v, float) else str(v).strip()) for v in r])
-    os.replace(tmp, f)
-    say(f"Access export: {len(rows)} PO lines -> {f}")
+    _write_csv(access_dvy_file(), ACCESS_DVY_COLS, deliveries or [])
+    _write_csv(access_file(), ACCESS_COLS, rows)
+    say(f"Access export: {len(rows)} PO lines, {len(deliveries or [])} deliveries -> {access_file().parent}")
     return len(rows)
 
 
@@ -690,10 +723,31 @@ def _access_index():
                 # taking it off would turn every invoice already keyed there into "already invoiced"
                 gross=num(r.get("price")), invoiced=0.0, access_invoiced=inv_, pid=f"ACCESS:{n}/{r.get('line')}", tolerance="",
                 currency=(r.get("currency") or "GBP").strip(), date=(r.get("order_date") or "").strip(), closed=False, status=""))
-    idx = dict(po=po, by_norm={_norm(p): p for p in po}, legacy={}, legacy_cand=set(), receipts_read=False, rc_by_pid={},
-               rc_by_part={}, receipt_lines=0, receipts=0,
+    # each delivery Goods In booked in Access, as a receipt: the screen then matches an invoice delivery by delivery
+    # (the supplier's delivery note, partial deliveries) exactly as it will against Sage X3's receipts after go-live.
+    # Its quantity counts in full: what Access has invoiced of it is shown, not taken off (Finance still key invoices there).
+    rc_by_part, slips, n_dv = {}, set(), 0
+    fd = access_dvy_file()
+    if fd.exists():
+        with open(fd, encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                n, part = (r.get("po") or "").strip(), (r.get("part") or "").strip()
+                q = num(r.get("qty"))
+                if not n or not part or q <= 0:
+                    continue
+                n_dv += 1
+                rec = str(r.get("receipt_no") or "").strip()
+                rec = rec if rec not in ("", "0") else str(r.get("dvy_no") or r.get("id") or "").strip()
+                slips.add(rec)
+                rc_by_part.setdefault((n, part.upper()), []).append(dict(
+                    receipt=f"GRN {rec}", line=str(r.get("id") or ""), po=n, rid=f"ACCESS-DVY:{r.get('id')}", pid="",
+                    part=part, date=(r.get("dvy_date") or "").strip(), slip=(r.get("del_note") or "").strip(), url="",
+                    received=q, returned=0.0, rejected=0.0, invoiced=0.0, access_invoiced=num(r.get("invoiced")),
+                    awaiting=q, price=round(num(r.get("value")) / q, 5) if q else 0.0, supplier=""))
+    idx = dict(po=po, by_norm={_norm(p): p for p in po}, legacy={}, legacy_cand=set(), receipts_read=bool(n_dv), rc_by_pid={},
+               rc_by_part=rc_by_part, receipt_lines=n_dv, receipts=len(slips),
                access=dict(file=str(f), at=dt.datetime.fromtimestamp(key).strftime("%d/%m/%y %H:%M"),
-                           pos=len(po), lines=sum(len(v) for v in po.values())))
+                           pos=len(po), lines=sum(len(v) for v in po.values()), deliveries=n_dv))
     _ACC.update(key=key, idx=idx)
     return idx
 
@@ -703,7 +757,7 @@ def _access_info(env):
     A = _access_index()
     return dict(on=access_on(env), by=st.get("by", ""), at=st.get("at", ""), file=str(access_file()),
                 exported=(A or {}).get("access", {}).get("at", ""), pos=(A or {}).get("access", {}).get("pos", 0),
-                lines=(A or {}).get("access", {}).get("lines", 0))
+                lines=(A or {}).get("access", {}).get("lines", 0), deliveries=(A or {}).get("access", {}).get("deliveries", 0))
 
 
 def _x3(env):
@@ -1142,7 +1196,8 @@ def match(rec, X, dups=None):
                 out.append(dict(ok=True, what="Delivery", detail="; ".join(
                     f"{t['qty']:g} of {t['awaiting']:g} awaiting invoice on {t['receipt']}" for t in alloc)))
             elif not rl:
-                why = "no receipt in Sage X3 for this PO line - the goods aren't booked in yet"
+                why = ("no delivery booked in Access for this PO line" if X.get("source") == "access" else
+                       "no receipt in Sage X3 for this PO line - the goods aren't booked in yet")
                 out.append(dict(ok=False, what="Delivery", detail=why))
                 res["reasons"].append(f"{tag}: {why}")
             elif waiting <= 1e-9:
