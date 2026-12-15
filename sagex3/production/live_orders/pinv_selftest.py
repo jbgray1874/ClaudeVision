@@ -177,7 +177,7 @@ def write_book(s, out):
 
 
 
-def from_screen(env):
+def from_screen(env, as_screen=False):
     """The screen's own CSV, made on the server from what it has read - the same as pressing Excel (CSV) on the screen,
     with whatever switch is on for that environment. Saved in the work folder's selftest\\ folder."""
     import os
@@ -198,7 +198,15 @@ def from_screen(env):
     if not n:
         sys.exit(f"Nothing read in {reads}. If the screen shows invoices, its work folder is elsewhere: "
                  "add --work <the folder> (the reader's scheduled task uses C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices).")
+    if not as_screen:
+        # the self-test is about Access: match against Access's POs and deliveries in THIS run only - the screen's own
+        # switch (which everyone using that environment sees) is left as it is
+        M.access_on = lambda _env: True
+        if not M._access_index():
+            sys.exit("No Access export on the server yet - run: x3_invoice_match.py access-export")
     _, text, name = M.get_csv(env)
+    if not as_screen:
+        name = name.replace(".csv", "_ACCESS.csv")
     folder = M.work_dir() / "selftest"
     folder.mkdir(parents=True, exist_ok=True)
     f = folder / name
@@ -231,6 +239,8 @@ def main(argv=None):
     ap.add_argument("csv", nargs="?", help="the screen's CSV; leave out and give --env to make it on the server")
     ap.add_argument("--env", choices=("mig", "uat"), help="make the CSV from the screen's own data (on the server)")
     ap.add_argument("--work", help="the screen's work folder (default: as the portal has it)")
+    ap.add_argument("--as-screen", action="store_true",
+                    help="with --env: use the screen's own switches instead of matching against Access")
     ap.add_argument("--out", default="")
     ap.add_argument("--show", action="store_true", help="also print each invoice to look at and the session cases")
     a = ap.parse_args(argv)
@@ -239,7 +249,7 @@ def main(argv=None):
     if a.work:
         import os
         os.environ["PINV_WORK"] = a.work
-    src = Path(a.csv) if a.csv else from_screen(a.env)
+    src = Path(a.csv) if a.csv else from_screen(a.env, a.as_screen)
     rows = read_csv(src)
     if not rows:
         sys.exit(f"No invoices in {src}.")
