@@ -207,21 +207,21 @@ function draw(){if(!D||!VIEWS[VIEW])return;const V=VIEWS[VIEW];$('#vtitle').text
     (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${T[VIEW].length?' with these filters':''}.</td></tr>`)+'</tbody></table>';
   if(fc){const i=[...$$('#tbl input[data-cf]')].find(x=>x.dataset.cf===fc);if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}}
 function counts(){$('#n-lines').textContent=fmt(T.lines.filter(r=>r.Status==='Needed - not ordered'||r.Status==='Part covered - rest to order').length)||'';
-  $('#n-parts').textContent=fmt(T.parts.filter(r=>r.Status==='Order now').length)||'';$('#n-mrp').textContent=fmt(T.mrp.filter(r=>r.Status==='Order now').length)||'';$('#n-pos').textContent=fmt(T.pos.filter(r=>/^Overdue/.test(r.Status)).length)||''}
+  $('#n-parts').textContent=fmt(T.parts.filter(r=>r.Status==='Order now').length)||'';$('#n-mrp').textContent=fmt((T.mrp||[]).filter(r=>r.Status==='Order now').length)||'';$('#n-pos').textContent=fmt(T.pos.filter(r=>/^Overdue/.test(r.Status)).length)||''}
 function stOptions(){const v=$('#fst').value;$('#fst').innerHTML='<option value="">Status: all</option>'+(ST[VIEW]||[]).map(s=>`<option>${esc(s)}</option>`).join('');if((ST[VIEW]||[]).includes(v))$('#fst').value=v}
 const ORDER={parts:['Order now','PO overdue','On order','Stock order - no sales order','In stock']};
 function rowsOf(t){return (t.rows||[]).map(a=>{const o={};(t.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o})}
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
-function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';$('#msgs').innerHTML='';
+function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';$('#msgs').innerHTML='';T={lines:[],parts:[],pos:[],mrp:[]};
   get('/api/live-orders/search/data?what=fgsl').then(d=>{if(gen!==GEN||env!==ENV)return;D=d;
-    T={lines:rowsOf(d.lines||{}),parts:rowsOf(d.parts||{}),pos:rowsOf(d.pos||{})};
+    Object.assign(T,{lines:rowsOf(d.lines||{}),parts:rowsOf(d.parts||{}),pos:rowsOf(d.pos||{})});   // keeps T.mrp (loaded alongside)
     T.parts.sort((a,b)=>ORDER.parts.indexOf(a.Status)-ORDER.parts.indexOf(b.Status)||String(a['Order by']||'9').localeCompare(String(b['Order by']||'9'))||String(a.Part).localeCompare(String(b.Part)));
     const m=d.meta||{},days=m.days||{};
     $('#asat').textContent=`Sage X3 as at: orders ${days.so_lines||'?'} · POs ${days.po_lines||'?'} · stock ${days.stock||'?'} · ${fmt(T.lines.length)} FGSL order lines, ${fmt(T.parts.length)} parts, ${fmt(T.pos.length)} PO lines`;
     const miss=(m.missing||[]).filter(x=>['products','stock','po_lines','so_lines'].includes(x));
     $('#msgs').innerHTML=miss.length?`<div class="warn">Not in the data for ${esc(ENVS[ENV])} yet: <b>${esc(miss.join(', '))}</b>. The figures that depend on them are missing until Sage X3 is read again.</div>`:'';
     counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the FGSL lines: ${esc(e.message)}</div>`});
-  T.mrp=[];get('/api/live-orders/search/data?what=mrp').then(d=>{if(gen!==GEN||env!==ENV)return;MD=d;T.mrp=rowsOf(d);counts();if(VIEW==='mrp')draw()})
+  get('/api/live-orders/search/data?what=mrp').then(d=>{if(gen!==GEN||env!==ENV)return;MD=d;T.mrp=rowsOf(d);counts();if(VIEW==='mrp')draw()})
     .catch(e=>{if(gen!==GEN)return;if(VIEW==='mrp')$('#msgs').innerHTML=`<div class="err">Couldn't read the MRP lines: ${esc(e.message)}</div>`})}
 function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
   $('#view').classList.toggle('hide',!data);$('#help').classList.toggle('hide',v!=='help');$$('.fl').forEach(el=>el.classList.toggle('hide',v!=='lines'));$('#ftype').classList.toggle('hide',v!=='mrp');
