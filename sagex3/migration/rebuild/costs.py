@@ -81,6 +81,28 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_
             lot[x][1] += num(u[2])
         if num(u[13]) > 0 and (x not in buy or u[15] > buy[x][2]):
             buy[x] = (num(u[13]), u[14] or "GBP", u[15])
+    # 15 Dec (James: "do we have all the details updates in our build?"): a made product's stock is valued at its
+    # standard, not at the stock file's price, so Simon's value for a made lot Access holds at £0
+    # (<run>/ref/stock_values.csv, stock_values.py) has to go into the standard too, or the take-on ignores it.
+    # Those lots are already in the quantity at £0; their decided value is added. Only with option (a).
+    simon = {}
+    values_csv = run_dir / "ref" / "stock_values.csv"
+    if made_at_lot_cost and values_csv.exists():
+        import csv as _csv
+        import re as _re
+        key = lambda c: _re.sub(r"[^A-Z0-9]", "", str(c or "").upper())
+        by_key = {key(c): x for c, x in code.items() if x in rows}
+        for r in _csv.DictReader(open(values_csv, encoding="utf-8-sig")):
+            try:
+                price, q = float(r["Price"]), float(r["Quantity"] or 0)
+            except (KeyError, TypeError, ValueError):
+                continue
+            x = code.get(str(r["Part"]).strip()) or by_key.get(key(r["Part"]))
+            if x in rows and q > 0:
+                d = simon.setdefault(x, [0.0, 0.0, 0])
+                d[0] += q
+                d[1] += q * price
+                d[2] += 1
     bom = defaultdict(list)
     for r in grids["BOM"]:
         p, c, q = code.get(val(r[0])), code.get(val(r[1])), num(r[2]) if len(r) > 2 else 1
@@ -88,6 +110,7 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_
             bom[p].append((c, q))
 
     cost, source = {}, {}
+    out, check = [], []
 
     def direct(x):
         if x in cost:
@@ -119,14 +142,25 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_
             return total
         return None
 
-    out, check = [], []
     of_s = {s: x for x, s in (s_copies or {}).items()}
     made = ({x for x in rows if rows[x][0] == "FGML"} | set(s_copies or {})) if made_at_lot_cost else set()
+    zero_by_simon = set()
+    for x, (q, v, n) in simon.items():
+        if x in made and lot[x][0] > 0:
+            lot[x][1] += v
+            source[x + "#simon"] = f"; includes {n} lot(s) at £0 in Access valued by Simon (£{v:,.2f})"
+            if lot[x][1] == 0:
+                zero_by_simon.add(x) if q >= lot[x][0] else check.append(
+                    [x, rows[x][2], rows[x][0], "made stock: Simon valued some lots at £0, Access the rest at £0 - "
+                     "Sage X3 values made stock at standard, so it takes the standard below (Finance to note)"])
     for x in sorted(rows):
         if x in of_s and x not in prev:
             continue                                       # costed below, from its PHANT
         if x in made and lot[x][0] > 0 and lot[x][1] > 0:
-            v, why = lot[x][1] / lot[x][0], "take-on: average full lot cost of its stock (made, valued at standard)"
+            v, why = lot[x][1] / lot[x][0], ("take-on: average full lot cost of its stock (made, valued at standard)"
+                                              + source.get(x + "#simon", ""))
+        elif x in zero_by_simon:
+            v, why = 0, "take-on: Simon valued all its stock at £0 (made, valued at standard, so the standard is 0)"
         elif x in prev and prev[x][0] > 0:
             v, why = prev[x]
             why = f"{why} (kept from the previous file)" if "kept" not in why else why
