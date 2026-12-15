@@ -382,14 +382,16 @@ for tmpl, rows in DATA.items():
     # or on the line number going back to 1000.
     hdr_cols = {"YA004SOH": range(0, 13), "YA004POH": range(0, 6)}.get(tmpl)
     if hdr_cols is not None:
-        groups, last = [], None
+        # 15 Dec: 'order_blocks', not 'groups' - that name is the product -> group map the description rule reads;
+        # reusing it here emptied the map after the first file, so PO lines kept 'STANDARD LINE' (Sue, CSQ-51)
+        order_blocks, last = [], None
         for r, o in zip(good, good_oid):
             if o != last:
-                groups.append([])
+                order_blocks.append([])
                 last = o
-            groups[-1].append(r)
+            order_blocks[-1].append(r)
         hkey = lambda g: tuple(g[0][c] for c in hdr_cols)
-        arranged, pending = [], list(groups)
+        arranged, pending = [], list(order_blocks)
         while pending:
             for i, g in enumerate(pending):
                 if not arranged or hkey(g) != hkey(arranged[-1]):
@@ -397,7 +399,7 @@ for tmpl, rows in DATA.items():
                     break
             else:                      # only identical headers left - nothing to separate them with
                 arranged.append(pending.pop(0))
-        moved = sum(1 for a, b in zip(groups, arranged) if a is not b)
+        moved = sum(1 for a, b in zip(order_blocks, arranged) if a is not b)
         clash = sum(1 for a, b in zip(arranged, arranged[1:]) if hkey(a) == hkey(b))
         good = [r for g in arranged for r in g]
         good_oid = [i for i, g in enumerate(arranged) for _ in g]

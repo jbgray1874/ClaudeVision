@@ -258,6 +258,13 @@ def check(files, a):
         if k in ("YA004SMR", "YA004POH", "YA004SOHPJ", "YA004MFG"):
             ph = sorted({c for _, c in codes if cat_of.get(c) == "PHANT"})
             g.add("7 Dec", n, "no PHANT product (moved to its S code)", len(ph), ph)
+        # ---- 15 Dec (Sue, CSQ-51): an order line never carries only the product's group - Sage X3 prints the line's
+        # description on the pick ticket, delivery note and invoice. The 11 Dec PO file still had 60 (a build bug).
+        if k in ("YA004POH", "YA004SOHPJ"):
+            dcol = K["product"][0] + 1
+            bad = sorted({r[K["product"][0]] for r in rows if len(r) > dcol
+                          and re.sub(r"^BOM-\d+\s+", "", " ".join(r[dcol].upper().split())) == "STANDARD LINE"})
+            g.add("CSQ-51", n, "no order line described only as STANDARD LINE (the product's name instead)", len(bad), bad)
         # ---- 6.9 site
         if K.get("site"):
             bad = sum(1 for r in rows for c in K["site"] if len(r) > c and r[c] and r[c] != "S01A")
