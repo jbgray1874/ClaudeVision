@@ -349,7 +349,7 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
     ph = ["Status", "Order by", "Needed by", "Part", "Description", "To order", "Unit", "Call-off", "Last supplier",
           "Last price", "Currency", "Per", "Est. value", "Lead time (days)", "Lead time from", "Last ordered",
           "In stock", "On PO", "Next PO due", "Needed (all orders)", "Works orders", "For", "Sales orders (FGSL)",
-          "Supplier name"]
+          "Supplier code"]
     _banner(ps, "PO Suggestions", "bought-in parts the open works orders and FGSL sales orders are short of: how many to "
                                   "order, by when, who from last time · 'For' says works orders, FGSL sales orders or both "
                                   "(filter it) · read-only - raise the orders in Sage X3 as now", len(ph))
@@ -357,12 +357,12 @@ def write(path, meta, wos, wc_cols, wcnames, load, sug, checks, compare, wc_labe
     fill = {"LATE": RAG["RED"][1], "NOW": RAG["RED"][1], "WEEK": RAG["AMBER"][1]}
     for i, x in enumerate(po_sug, 6):
         vals = [x["label"], x["order_by"], x["needed_by"], x["part"], x["des"], x["short"], x["unit"],
-                "Yes" if x["call_off"] else "", x["supplier"], x["price"], x["cur"], x["pu"], x["value"], x["lead"],
+                "Yes" if x["call_off"] else "", x.get("supplier_name") or x["supplier"], x["price"], x["cur"], x["pu"], x["value"], x["lead"],
                 x["lead_from"], x["last_order"], x["stock"], x["on_po"], x["next_po"], x["need"],
                 ", ".join(x["wos"][:12]) + (f" +{len(x['wos']) - 12}" if len(x["wos"]) > 12 else ""),
                 x.get("kind", "Works orders"),
                 ", ".join(x.get("sos", [])[:12]) + (f" +{len(x['sos']) - 12}" if len(x.get("sos", [])) > 12 else ""),
-                x.get("supplier_name", "")]
+                x["supplier"]]
         for j, v in enumerate(vals, 1):
             c = ps.cell(i, j, v)
             c.font = Font(size=9, bold=j in (1, 4, 6))

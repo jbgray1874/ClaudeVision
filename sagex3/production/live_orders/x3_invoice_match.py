@@ -1498,7 +1498,7 @@ def get_csv(env="uat", **_):
     w = csv.writer(out)
     w.writerow(["Status", "Supplier (invoice)", "Sage X3 supplier", "Invoice", "Date", "PO numbers (invoice)",
                 "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "Work status", "Note", "By", "When", "Quantity checked against", "File", "Read",
-                "Keyed in Access", "Gross agrees with Access"])
+                "Keyed in Access", "Gross agrees with Access", "Gross keyed in Access"])
     for r in rows:
         w.writerow([r["status"], r["supplier_name"], r["x3_supplier"], r["invoice_number"], r["invoice_date"],
                     " ".join(r["po_numbers"]), " ".join(r["pos"]), r["currency"], r["net"], r["vat"], r["gross"],
@@ -1509,7 +1509,9 @@ def get_csv(env="uat", **_):
                     r["rel"] or r["name"], r["read_at"],
                     "" if not r.get("access_keyed") else ((r["access_keyed"].get("date") or "yes") if r["access_keyed"].get("found") else "no"),
                     "" if not (r.get("access_keyed") or {}).get("found") or r["access_keyed"].get("same_gross") is None
-                    else ("yes" if r["access_keyed"]["same_gross"] else "NO")])
+                    else ("yes" if r["access_keyed"]["same_gross"] else "NO"),
+                    "" if not (r.get("access_keyed") or {}).get("found") or r["access_keyed"].get("gross") in (None, "")
+                    else f"{abs(float(r['access_keyed']['gross'])):.2f}"])
     return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
 
 

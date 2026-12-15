@@ -84,6 +84,7 @@ def read_csv(path):
                 basis=r.get("Quantity checked against", ""),
                 keyed="" if keyed == "" else ("no" if keyed.lower() == "no" else "yes"), keyed_on=keyed,
                 same_gross=(r.get("Gross agrees with Access") or "").strip(),
+                acc_gross=(r.get("Gross keyed in Access") or "").strip(),
                 kinds=kinds_of(r.get("Reasons", "")) if st == "check" else []))
     return rows
 
@@ -144,11 +145,11 @@ def write_book(s, out):
         ws.append([t])
     ws.column_dimensions["A"].width = 140
     cols = ["Result", "Supplier (invoice)", "Sage X3 supplier", "Invoice", "Date", "PO (invoice)", "PO found", "Currency",
-            "Gross", "Keyed in Access", "Gross agrees", "Reasons", "File"]
+            "Gross", "Keyed in Access", "Gross agrees", "Gross in Access", "Reasons", "File"]
 
     def row(r):
         return [STATUS.get(r["status"], r["status"]), r["supplier"], r["x3_supplier"], r["invoice"], r["date"], r["po"],
-                r["pos"], r["currency"], r["gross"], r["keyed_on"], r["same_gross"], r["reasons"], r["file"]]
+                r["pos"], r["currency"], r["gross"], r["keyed_on"], r["same_gross"], r.get("acc_gross", ""), r["reasons"], r["file"]]
 
     def sheet(title, head, data, widths=None):
         w = wb.create_sheet(title)
@@ -222,7 +223,8 @@ def show(s):
     """One line per invoice to look at, for pasting into the chat."""
     def line(r):
         return (f"  {STATUS.get(r['status'], r['status']):9} | {r['supplier'][:28]:28} | inv {r['invoice'][:14]:14} | "
-                f"PO {r['po'][:16]:16} | {r['currency']} {r['gross']:>10} | keyed {r['keyed_on'] or '-':10} | "
+                f"PO {r['po'][:16]:16} | {r['currency']} {r['gross']:>10} | keyed {r['keyed_on'] or '-':10}"
+                + (f" {r['acc_gross']:>10}" if r.get("same_gross") == "NO" and r.get("acc_gross") else "") + " | "
                 f"{r['reasons'][:150]}")
     print(f"\nKeyed in Access, screen differs ({len(s['differ'])}):")
     for r in s["differ"][:60]:
