@@ -46,16 +46,16 @@ supply comes from. The number on the tab is the lines still short.</li>
 to order come first, most urgent order-by date first. The number on the tab is the parts to order now.</li>
 <li><b>🚚 On order (POs)</b> - every open purchase order line on an FGSL part, earliest expected date first, with what has
 arrived so far and how late it is. The number on the tab is the overdue lines.</li>
-<li><b>🧭 SDI MRP</b> - what to order for FGSL parts <i>and</i> raw materials, one row per need (see below). The number on
+<li><b>🧭 SDI MRP</b> - what to order for FGSL parts <i>and</i> works orders' bought-in materials, one row per need (see below). The number on
 the tab is the needs to order now.</li></ul>
 <p><b>Search any column:</b> under every heading there's a box. Text finds anything containing it; start with <b>=</b>
 for an exact match (<b>=</b> on its own finds the empty ones); numbers take <b>&gt;0</b>, <b>&lt;10</b>, <b>=5</b>,
 <b>!=0</b>. The boxes work together, and with the search box and filters above. <b>✕ Clear</b> empties them.</p></section>
-<section class="card"><h2><span class="n">3</span>SDI MRP - what to order (FGSL and raw materials)</h2><p>Dave's planning list (15 Dec): Sage X3's purchase / transfer
+<section class="card"><h2><span class="n">3</span>SDI MRP - what to order (FGSL and works order materials)</h2><p>Dave's planning list (15 Dec): Sage X3's purchase / transfer
 suggestions, made easy to search. One row per <b>need</b>:</p>
 <ul><li><b>FGSL</b> - each open sales order line on a part bought in and sold as it is.</li>
-<li><b>Raw materials (RAWML)</b> - each open works order's material line still to issue (required less consumed).</li></ul>
-<p>Switch between <b>FGSL and raw materials</b>, <b>FGSL</b> only or <b>Raw materials</b> only with the box above the list.
+<li><b>Works order materials</b> - each open works order's bought-in material line still to issue (required less consumed): raw materials, packing and everything else that is bought, the same parts as Live Orders' PO Suggestions. Parts SDI makes (with a BOM or route, FGML) and phantoms are left out: their own materials are listed instead.</li></ul>
+<p>Switch between <b>FGSL and works order materials</b>, <b>FGSL</b> (sales orders) only or <b>Works order materials</b> only with the box above the list. Live Orders' <b>PO Suggestions</b> shows the same materials one row per part; here it's one row per need.
 Each part's stock (status A) and then its open POs are shared out to its needs, earliest required date first, so nothing
 counts twice; what's left is <b>Remaining qty</b> - the quantity to order.</p>
 <table><tr><th>Column</th><th>What it is</th></tr>

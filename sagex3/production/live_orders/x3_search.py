@@ -1016,7 +1016,7 @@ def _supplier_names(D):
 # supplier"): SDI MRP - one row per source line, FGSL from open sales order lines and RAWML from the open works orders'
 # material lines, each part's stock (status A, allocated included) then its open PO lines shared out in required-date
 # order (a PO raised for that sales order first), so nothing is counted twice; what's left is to order.
-MRP_CATS = {"FGSL": "Sales order", "RAWML": "Works order"}
+MRP_CATS = {"FGSL": "Sales order", "Bought-in materials": "Works order"}
 MRP_COLS = [("Status", "t"), ("Type", "t"), ("Required", "d"), ("Order by", "d"), ("Supplier", "t"),
             ("Supplier name", "t"), ("Part", "t"), ("Description", "t"), ("Unit", "t"), ("Planned qty", "n"),
             ("From stock", "n"), ("From POs", "n"), ("Remaining qty", "n"), ("Source", "t"), ("Source document", "t"),
@@ -1056,7 +1056,10 @@ def mrp(D, today=None):
     for r in D.wom:
         wo = str(g(r, "number.number", "workOrder.number", "number"))
         p = str(g(r, "product.code")).strip()
-        if wo not in wo_info or closed(r.get("materialStatus")) or cat.get(p) != "RAWML":
+        # 15 Dec (James: "the row count seems less"): every BOUGHT-IN material the works orders need, as Live Orders'
+        # PO Suggestions counts them - not only category RAWML (packing, fixings, sub-con and other bought-in parts too)
+        if wo not in wo_info or closed(r.get("materialStatus")) or p in D.bom or p in D.route \
+                or cat.get(p) in ("FGML", "PHANT"):
             continue
         need = max(0.0, num(r.get("requiredQuantity")) - num(r.get("consumedQuantity")))
         if need > 1e-9:

@@ -34,7 +34,8 @@ def prod(code, cat, d2=""):
             "localizedDescription2": d2, "stockUnit.code": "EA"}
 
 
-put("products", [prod("A", "FGSL", "blue"), prod("R", "RAWML", "18mm"), prod("S", "RAWML"), prod("M", "FGML")])
+put("products", [prod("A", "FGSL", "blue"), prod("R", "RAWML", "18mm"), prod("S", "RAWML"), prod("M", "FGML"),
+                 prod("K", "PACKING"), prod("H", "PHANT")])
 put("stock", [{"product._id": "A|S01A", "quantityInStockUnit": 4, "allocatedQuantity": 0, "status.code": "A"},
               {"product._id": "R|S01A", "quantityInStockUnit": 10, "allocatedQuantity": 2, "status.code": "A"}])
 put("so_lines", [
@@ -53,6 +54,10 @@ put("wo_materials", [
      "requiredQuantity": 20, "consumedQuantity": 5, "materialStatus": "pending"},
     {"number.number": "WO1", "lineNumber._id": "20", "product.code": "S", "requirementDate": "2027-02-20",
      "requiredQuantity": 3, "consumedQuantity": 0, "materialStatus": "pending"},
+    {"number.number": "WO1", "lineNumber._id": "30", "product.code": "K", "requirementDate": "2026-12-19",
+     "requiredQuantity": 4, "consumedQuantity": 0, "materialStatus": "pending"},
+    {"number.number": "WO1", "lineNumber._id": "40", "product.code": "H", "requirementDate": "2026-12-19",
+     "requiredQuantity": 1, "consumedQuantity": 0, "materialStatus": "pending"},
     {"number.number": "WO9", "lineNumber._id": "10", "product.code": "R", "requirementDate": "2026-12-01",
      "requiredQuantity": 99, "consumedQuantity": 0, "materialStatus": "pending"}])
 put("po_lines", [
@@ -71,8 +76,8 @@ M = x3_search.mrp(D, dt.date(2026, 12, 15))
 cols = [c for c, _ in M["cols"]]
 rows = [dict(zip(cols, r)) for r in M["rows"]]
 by = {(r["Part"], r["Source document"]): r for r in rows}
-check("FGSL from sales orders and RAWML from works orders, nothing else (FGML, closed WOs left out)",
-      sorted(by) == [("A", "SO1/1000"), ("R", "WO1/10"), ("S", "WO1/20")], sorted(by))
+check("FGSL from sales orders; every bought-in works order material, not only RAWML (PACKING too); PHANT, FGML and closed WOs left out",
+      sorted(by) == [("A", "SO1/1000"), ("K", "WO1/30"), ("R", "WO1/10"), ("S", "WO1/20")], sorted(by))
 a = by[("A", "SO1/1000")]
 check("FGSL line: 6 needed, 4 from stock, 2 left to order", (a["Planned qty"], a["From stock"], a["Remaining qty"]) == (6, 4, 2),
       (a["Planned qty"], a["From stock"], a["Remaining qty"]))
@@ -92,6 +97,6 @@ check("  ... order by = required less lead time (14 days): 04/12, so Order now",
 s = by[("S", "WO1/20")]
 check("a later requirement with a lead time: To order, order by 10/02/27", s["Status"] == "To order" and s["Order by"] == "2027-02-10", s)
 check("rows in required-date order", [x["Required"] for x in rows] == sorted(x["Required"] for x in rows))
-check("totals by type", M["totals"].get("FGSL") == 1 and M["totals"].get("RAWML") == 2, M["totals"])
+check("totals by type", M["totals"].get("FGSL") == 1 and M["totals"].get("RAWML") == 2 and M["totals"].get("PACKING") == 1, M["totals"])
 print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
 sys.exit(1 if FAILS else 0)

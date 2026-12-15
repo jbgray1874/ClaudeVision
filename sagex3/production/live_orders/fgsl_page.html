@@ -92,7 +92,7 @@ body.sideopen #sdiChrome{display:none}
   <button data-v="lines" class="on">🧾 Order lines<span class="n" id="n-lines"></span></button>
   <button data-v="parts">🛒 Parts to buy<span class="n" id="n-parts"></span></button>
   <button data-v="pos">🚚 On order (POs)<span class="n" id="n-pos"></span></button>
-  <button data-v="mrp">🧭 SDI MRP - FGSL and raw materials<span class="n" id="n-mrp"></span></button>
+  <button data-v="mrp">🧭 SDI MRP - FGSL and materials<span class="n" id="n-mrp"></span></button>
   <button data-v="help">📖 How it works</button>
 </div></nav>
 <main class="w">
@@ -103,7 +103,7 @@ body.sideopen #sdiChrome{display:none}
     <div class="tools">
       <input id="q" placeholder="Search: part, description, order, customer, customer PO, supplier, PO" size="46">
       <select id="fst"></select>
-      <select id="ftype" class="hide" title="What to show"><option value="">FGSL and raw materials</option><option value="FGSL">FGSL - bought in and sold</option><option value="RAWML">Raw materials (RAWML) - for works orders</option></select>
+      <select id="ftype" class="hide" title="What to show"><option value="">FGSL and works order materials</option><option value="FGSL">FGSL - bought in and sold (sales orders)</option><option value="WO">Raw and bought-in materials (works orders)</option></select>
       <select id="fdue" class="fl"><option value="">Due: all</option><option>Late</option><option>This week</option><option>Next week</option><option>Later</option><option>No date</option></select>
       <label class="fl">Required <input type="date" id="rd1"> – <input type="date" id="rd2"></label>
       <button id="clr" title="Clear the filters">✕ Clear</button>
@@ -160,7 +160,7 @@ const VIEWS={
     cols:['Status','Part','Description','Outstanding on SOs','Stock','On PO','PO overdue','To order','Earliest short','Order by','Next PO due','Last supplier','Supplier name','Last PO','Last PO date','Last price','Currency','Lead time (days)','Open SO lines','Customers','Received so far','Sold 3 months','Sold 12 months']},
   pos:{t:'🚚 On order (POs)',n:'Every open purchase order line on an FGSL part, earliest expected date first: what has arrived so far, what is still to come, and how late it is.',
     cols:['Status','Expected','Days late','PO','Line','Access PO','Supplier','Supplier name','Part','Description','Ordered','Received','Left to receive','Price','Currency','Value left','For sales orders','Order date']},
-  mrp:{t:'🧭 SDI MRP - what to order',n:'Every open need for an FGSL part (its sales order lines) and for a raw material (the open works orders\' material lines), in required-date order: the part\'s stock and its open POs are shared out to them, earliest first, and what\'s left is to order - from the supplier of its last PO, by the required date less that PO\'s lead time. Switch between FGSL and raw materials above; type in the boxes under the headings to search any column.',
+  mrp:{t:'🧭 SDI MRP - what to order',n:'Every open need for an FGSL part (its sales order lines) and for a bought-in material (the open works orders\' material lines: raw materials, packing and everything bought, as PO Suggestions), in required-date order: the part\'s stock and its open POs are shared out to them, earliest first, and what\'s left is to order - from the supplier of its last PO, by the required date less that PO\'s lead time. Switch between FGSL and works order materials above; type in the boxes under the headings to search any column.',
     cols:['Status','Type','Required','Order by','Supplier','Supplier name','Part','Description','Unit','Planned qty','From stock','From POs','Remaining qty','Source','Source document','Customer / for','Project','POs','Last price','Currency','Value to order','Lead time (days)']}};
 const NUM=new Set(['Ordered','Delivered','Outstanding','From stock','From POs','Not ordered',"Part's stock",'Part on PO','Price','Outstanding value',
   'Open SO lines','Outstanding on SOs','Stock','Allocated','On PO','PO lines','PO overdue','Received so far','To order','Last price','Lead time (days)','Sold 3 months','Sold 12 months',
@@ -178,7 +178,7 @@ function cell(c,r){const v=r[c];
   if(c==='Description'||c==='Customer name'||c==='Customers'||c==='POs'||c==='For sales orders'||c==='Supplier name'||c==='Customer / for')return `<td class="wrap">${esc(v)}</td>`;
   return `<td>${esc(v)}</td>`}
 function filtered(view){const q=$('#q').value.trim().toLowerCase(),fs=$('#fst').value,fd=$('#fdue').value,r1=$('#rd1').value,r2=$('#rd2').value,ft=$('#ftype').value,cf=CF[view]||{};
-  return T[view].filter(r=>(!fs||r.Status===fs)&&(view!=='mrp'||!ft||r.Type===ft)&&Object.entries(cf).every(([c,f])=>cfOk(c,r[c],f))&&(!q||Object.values(r).some(x=>String(x??'').toLowerCase().includes(q)))
+  return T[view].filter(r=>(!fs||r.Status===fs)&&(view!=='mrp'||!ft||(ft==='FGSL'?r.Source==='Sales order':r.Source==='Works order'))&&Object.entries(cf).every(([c,f])=>cfOk(c,r[c],f))&&(!q||Object.values(r).some(x=>String(x??'').toLowerCase().includes(q)))
     &&(view!=='lines'||((!fd||r.Due===fd)&&(!r1||r.Required>=r1)&&(!r2||(r.Required&&r.Required<=r2)))))}
 function money(rows,c){const by={};rows.forEach(r=>{const k=r.Currency||'GBP';by[k]=(by[k]||0)+(+r[c]||0)});return Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${fmt(v)}`).join(' · ')||'0'}
 function tiles(rows){const t=[],add=(b,s,cls,st)=>t.push(`<div class="tile ${cls||''}" data-st="${esc(st||'')}"><b>${b}</b><span>${esc(s)}</span></div>`),n=s=>rows.filter(r=>r.Status===s).length;
