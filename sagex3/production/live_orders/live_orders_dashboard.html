@@ -70,6 +70,7 @@ svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:11
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
 th{position:sticky;top:0;background:var(--ink);color:#fff;font-weight:600;z-index:1;font-size:12px}
+th input.cf{display:block;width:calc(100% - 10px);min-width:44px;margin:4px 0 0;padding:2px 5px;font:400 11px/1.3 inherit;color:#fff;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);border-radius:5px}th input.cf::placeholder{color:rgba(255,255,255,.55)}th input.cf:focus{outline:2px solid var(--y,#f5d000);background:rgba(255,255,255,.18)}.cfbar{font-size:12px;margin:0 0 6px;min-height:16px}.cfbar a{cursor:pointer;text-decoration:underline;margin-left:6px}
 tbody tr:hover td{background:var(--soft)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td.wrap{white-space:normal;min-width:220px;max-width:420px}
 .st{font-weight:700;border-radius:99px;padding:1px 8px;font-size:11px;letter-spacing:.2px}
@@ -206,7 +207,7 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
 
   <section class="view" id="v-po"><div class="card">
     <h2>PO Suggestions</h2><p class="note">Purchasing's list: bought-in parts the open works orders are short of - how many to order, when they're needed, when to order by (the usual lead time on the part's Sage X3 purchase orders), and who it was bought from last. <b>Nothing is sent to Sage X3</b> - raise the orders in X3 as now. The quantities are the same as Shortages.
-      <b>FGSL parts and raw materials together</b> - each with its supplier, the sales or works order it's for and its project, searchable column by column and always current: <a href="#" id="tomrp" title="Open SDI MRP on the FGSL Stock Lines Sage X3 screen">🧭 SDI MRP</a>.</p>
+      <b>FGSL parts and raw materials together</b> - each with its supplier, the sales or works order it's for and its project, searchable column by column and always current: <a href="#" id="tomrp" style="color:inherit;font-weight:700;text-decoration:underline" title="Open SDI MRP on the FGSL Stock Lines Sage X3 screen">🧭 SDI MRP</a>.</p>
     <div class="bar"><select id="pst"><option value="now">Order now (and late)</option><option value="week">Now and this week</option><option value="">All</option></select>
       <select id="pco"><option value="">Orders and call-offs</option><option value="0">Orders only</option><option value="1">Call-offs only</option></select>
       <input id="pq" placeholder="Search part, description or supplier" size="30"><button id="csv3">Export CSV</button><span class="muted" id="pcount"></span></div>
@@ -224,7 +225,7 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
     <div class="tbl" id="t9"></div></div></section>
 
   <section class="view" id="v-sg"><div class="card">
-    <h2>WO Suggestions</h2><p class="note">Sales-order lines that no works order, stock or PO covers. <b>Made parts</b> need a works order (red = no BOM or no route); <b>FGSL</b> parts, bought in and sold as they are, need a purchase order - from the supplier shown (their last PO). Switch between them here: <select id="sgk" title="Which lines to show"><option value="Made">Made parts - works orders to raise</option><option value="FGSL">FGSL - bought in and sold: POs to raise</option><option value="">Both</option></select> <span id="sgn" class="muted"></span> Lines due over 60 days ago are left out for Customer Services to close.
+    <h2>WO Suggestions</h2><p class="note">Sales-order lines that no works order, stock or PO covers. <b>Made parts</b> need a works order (red = no BOM or no route); <b>FGSL</b> parts, bought in and sold as they are, need a purchase order - from the supplier shown (their last PO). Switch between them here: <select id="sgk" title="Which lines to show"><option value="Made">Made parts - works orders to raise</option><option value="FGSL">FGSL - bought in and sold: POs to raise</option><option value="">Both</option></select> <span id="sgn" class="muted"></span> <a href="#" data-tomrp class="btn" style="display:inline-block;margin:2px 4px;padding:3px 10px;border:1px solid #f5d000;border-radius:8px;font-weight:700;text-decoration:none;color:inherit;background:rgba(245,208,0,.16)" title="FGSL parts and works order materials to order, one row per need, with supplier, project and order-by date - on the FGSL Stock Lines Sage X3 screen">🧭 SDI MRP - what to order ↗</a> Type in the box under any heading to search that column. Lines due over 60 days ago are left out for Customer Services to close.
       <b>✎ Comments</b>: click the cell to type (for example "don't raise - customer is cancelling"); everyone sees it, with who and when, and it stays with the line after each Regenerate and goes into the workbook.</p>
     <div class="tbl" id="t4"></div></div></section>
 
@@ -269,7 +270,7 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
       <tr><td>Shortages</td><td>Every bought-in component the open works orders need, against stock, on order and on works orders - what's short and which orders it holds up.</td><td>Purchasing</td></tr>
       <tr><td>PO Suggestions</td><td>Bought-in parts to order: how many, when they're needed, when to order by, and who they were bought from last, at what price. Read-only - you raise the order in Sage X3. See below.</td><td>Purchasing</td></tr>
       <tr><td>Late POs</td><td>Open purchase-order lines past their expected date (and those due this week), with the works orders waiting on each part. Pick a supplier for chase text to copy into an email.</td><td>Purchasing</td></tr>
-      <tr><td>WO Suggestions</td><td>Sales-order lines that no works order, stock or PO covers. Switch between <b>Made</b> parts (need a works order; red = no BOM or no route), <b>FGSL</b> stock lines (bought in and sold as they are, need a PO - with the supplier of their last PO) or both. A ✎ Comments column for "don't raise" and other notes, shared and kept.</td><td>Production, Purchasing, Customer Services</td></tr>
+      <tr><td>WO Suggestions</td><td>Sales-order lines that no works order, stock or PO covers. Switch between <b>Made</b> parts (need a works order; red = no BOM or no route), <b>FGSL</b> stock lines (bought in and sold as they are, need a PO - with the supplier of their last PO) or both. A search box under every heading (also on PO Suggestions, Late POs and Shortages): text, =exact, = for empty, !=leave out, numbers >5 <5 =5. A 🧭 SDI MRP button opens what to order for FGSL and materials. A ✎ Comments column for "don't raise" and other notes, shared and kept.</td><td>Production, Purchasing, Customer Services</td></tr>
       <tr><td>Order lookup</td><td>Every open sales-order line: search by sales order, customer order reference, account or part to see the works orders making it, their status and due date.</td><td>Customer Services</td></tr>
       <tr><td>Customers</td><td>Works orders, red count, overdue and hours by account. Click an account to see its orders.</td><td>Customer Services</td></tr>
       <tr><td>Trends</td><td>Red / amber / green and hours across every saved run.</td><td>Managers</td></tr>
@@ -553,9 +554,38 @@ $('#csv2').onclick=()=>csv(`Shortages_${today}.csv`,['Component','Description','
   shortRows().map(a=>[a.c,a.d,Math.round(a.short*100)/100,Math.round(a.need*100)/100,a.stock,a.po,a.due,a.wo,a.n,a.first,[...a.ws].join(' ')]));
 
 // PO Suggestions (26 Nov, James: "suggest them for people to raise") - built by po_suggestions.py; read-only
+// 15 Dec (James: "we should add filterable columns also for part, drawing, rev etc."): a search box under every heading
+// of WO Suggestions, PO Suggestions, Late POs and Shortages, as on SDI Sage X3 Search - text finds anything containing it,
+// =x is an exact match, = alone finds empty cells, !=x leaves x out; number columns take >5 <5 >=5 <=5 =5 !=0. Typing
+// only hides rows (nothing is redrawn, so the cursor stays put); the searches are kept when the table is redrawn.
+const CFS={};
+function cfMatch(num,txt,f){f=String(f||'').trim();if(!f)return true;
+  if(num){const m=f.match(/^(>=|<=|!=|>|<|=)?\s*(-?[\d.,]+)$/);if(m){const n=+m[2].replace(/,/g,''),x=+String(txt).replace(/[^\d.\-]/g,'')||0;
+    return {'>':x>n,'<':x<n,'>=':x>=n,'<=':x<=n,'!=':x!==n,'=':x===n}[m[1]||'=']}}
+  const s=String(txt||'').replace(/\s+/g,' ').trim().toLowerCase(),t=f.toLowerCase();
+  if(t==='=')return !s;if(t.startsWith('!='))return !s.includes(t.slice(2).trim());
+  if(t.startsWith('='))return s===t.slice(1).trim()||s.split(' ').includes(t.slice(1).trim());return s.includes(t)}
+function cfAdd(id){const box=$('#'+id),t=box&&box.querySelector('table');if(!t||!t.tHead||!t.tBodies[0])return;const F=CFS[id]||(CFS[id]={});
+  [...t.tHead.rows[0].cells].forEach(th=>{const nm=cwName(th);if(!nm||th.querySelector('input.cf'))return;const i=document.createElement('input');
+    i.className='cf';i.dataset.t=id;i.dataset.h=nm;i.placeholder='search';i.value=F[nm]||'';i.autocomplete='off';
+    i.title='Search this column: text, =exact, = for empty, !=leave out'+(th.classList.contains('n')?', or >5 <5 >=5 <=5 =5 !=0':'');th.appendChild(i)});
+  let bar=document.getElementById('cfn-'+id);if(!bar){bar=document.createElement('div');bar.className='cfbar muted';bar.id='cfn-'+id;box.parentElement.insertBefore(bar,box)}
+  cfRun(id)}
+function cfRun(id){const box=$('#'+id),t=box&&box.querySelector('table');const bar=document.getElementById('cfn-'+id);if(!t||!t.tBodies[0]){if(bar)bar.textContent='';return}
+  const F=CFS[id]||{},hs=[...t.tHead.rows[0].cells].map(th=>[cwName(th),th.classList.contains('n')]);
+  const act=hs.map((h,k)=>[k,h[1],F[h[0]]]).filter(a=>String(a[2]||'').trim());let all=0,shown=0,prevOk=true;
+  [...t.tBodies[0].rows].forEach(tr=>{if(tr.classList.contains('x')){tr.style.display=prevOk?'':'none';return}all++;
+    const ok=act.every(([k,num,f])=>cfMatch(num,tr.cells[k]?tr.cells[k].textContent:'',f));tr.style.display=ok?'':'none';prevOk=ok;if(ok)shown++});
+  if(bar)bar.innerHTML=act.length?`Searching: <b>${shown}</b> of ${all} lines shown <a data-cfclear="${id}">Clear the searches</a>`:''}
+document.addEventListener('input',e=>{const i=e.target;if(!i.classList||!i.classList.contains('cf'))return;(CFS[i.dataset.t]=CFS[i.dataset.t]||{})[i.dataset.h]=i.value;cfRun(i.dataset.t)});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-cfclear]');if(!a)return;const id=a.dataset.cfclear;CFS[id]={};
+  document.querySelectorAll(`#${id} input.cf`).forEach(i=>i.value='');cfRun(id)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.classList&&e.target.classList.contains('cf')){e.target.value='';e.target.dispatchEvent(new Event('input',{bubbles:true}))}});
+for(const [fn,id] of [['sugView','t4'],['poView','t7'],['lateView','t8'],['shortView','t2']]){const f=window[fn];if(typeof f!=='function')continue;
+  window[fn]=function(){const r=f.apply(this,arguments);try{cfAdd(id)}catch(x){}return r}}
 // 15 Dec (Dave / James: "incorporate FGSL into PO Suggestions (SDI MRP)"): FGSL and raw materials, live, on the FGSL
 // screen's SDI MRP tab - one list in one place. In the portal the link switches screen; on its own it opens the portal there.
-document.addEventListener('click',e=>{const a=e.target.closest('#tomrp');if(!a)return;e.preventDefault();
+document.addEventListener('click',e=>{const a=e.target.closest('#tomrp,[data-tomrp]');if(!a)return;e.preventDefault();
   try{sessionStorage.setItem('fgslGo','mrp')}catch(x){}
   try{if(window.top!==window){window.top.location.hash='fgsl';return}}catch(x){}location.href='/#fgsl'});
 const PST={LATE:['Late','RED'],NOW:['Order now','RED'],WEEK:['This week','AMBER'],LATER:['Later','GREEN'],NODATE:['No date','']};
