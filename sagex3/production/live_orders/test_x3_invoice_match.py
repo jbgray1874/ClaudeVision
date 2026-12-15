@@ -519,6 +519,32 @@ ok("can't be created" in refused({"id": [r for r in M.get_list("mig")["rows"] if
 csv_text = M.get_csv("mig")[1]
 ok("Access PO line: delivered less rejected and invoiced (TEST)" in csv_text, "the Excel (CSV) says the quantity was checked against Access (TEST)")
 ok(M.get_info("mig")["access"]["on"] and M.get_info("mig")["access"]["pos"] == 2, "the screen's info shows the switch and the export (2 POs)")
+# 15 Dec (James: hourly is far too slow): every 5 minutes while the screen is open, a "Refresh from Access now" button,
+# and never two exports at once
+ok(M.ACCESS_MAX_AGE == 300 and M.get_info("mig")["access"]["every"] == 5, "the Access export is kept to within 5 minutes")
+_real = M.access_export
+M.access_export = lambda say=None, **k: 7
+r_ = M.post_access_refresh(b"{}", env="mig")
+ok(r_["ok"] and r_["lines"] == 7, "Refresh from Access now: reads Access at once and says how many PO lines")
+lk = M.access_file().parent / "_exporting"
+lk.write_text("x")
+ok(M._try_export() is None, "  ... not while another refresh is running (the lock file)")
+os.utime(lk, (time.time() - 700, time.time() - 700))
+ok(M._try_export() == 7 and not lk.exists(), "  ... a lock left by a run that died (over 10 minutes) is taken over, then removed")
+M.access_export = lambda say=None, **k: (_ for _ in ()).throw(RuntimeError("Access is down"))
+try:
+    M.post_access_refresh(b"{}", env="mig")
+    ok(False, "a failed refresh says why")
+except M.ReadError as e:
+    ok("Access is down" in str(e) and "Access is down" in M.get_info("mig")["access"]["error"], "a failed refresh says why, on the button and the tile")
+M.access_export = _real
+try:
+    M.post_access_refresh(b"{}", env="uat")
+    ok(False, "refresh refused where the switch is off")
+except M.ReadError:
+    ok(True, "Refresh from Access now is refused where Access matching is off (We are SDI)")
+M._access_refresh_bg()
+ok(not (M._BG.get("t") and M._BG["t"].is_alive()), "the background refresh never starts in tests (PINV_NO_PULL)")
 # 15 Dec: Access's goods-in deliveries (ASC_DVY_TBL, RS rows) - each delivery with the supplier's delivery note
 #              id, receipt, dvy_no, po, part, date, qty, invoiced, outstanding, value, del note, supplier
 M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 4, 5.0],

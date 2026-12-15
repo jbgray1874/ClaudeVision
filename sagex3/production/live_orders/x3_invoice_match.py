@@ -56,7 +56,7 @@ REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_num
 ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
 GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide")   # what the portal's route may ask for (no restart)
 GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
-POSTS = ("upload", "read", "mark", "setting", "create", "create_all")
+POSTS = ("upload", "read", "mark", "setting", "create", "create_all", "access_refresh")
 _lock = threading.Lock()
 # 9 Dec (James: "build both, keep the reader off until I say"): the background reader is a command (`auto`) that a
 # scheduled task runs every 15 minutes - a short-lived process that reads PDFs and nothing else, so nothing stays in the
@@ -642,16 +642,71 @@ WHERE  d.DVY_TRANS_TYPE = 'RS' AND d.DVY_DATE >= DATEADD(month, -18, GETDATE())
 """
 ACCESS_DVY_COLS = ["id", "receipt_no", "dvy_no", "po", "part", "dvy_date", "qty", "invoiced", "outstanding", "value",
                    "del_note", "access_supplier"]
-ACCESS_MAX_AGE = 3600                                # the reader refreshes the export when it's older than this (seconds)
+# 15 Dec (James: an hour "need to be a LOT more often than this"): the export is refreshed when it's older than this - by
+# the screen itself (in the background, while anyone has it open) and by the background reader every 15 minutes - and at
+# once with the screen's "Refresh from Access now". It's three read-only queries of a few seconds.
+ACCESS_MAX_AGE = int(os.environ.get("PINV_ACCESS_MAX_AGE") or 300)
 _ACC = {}
 
 
 def _try_export(say=lambda *_: None):
+    """One Access export at a time (the screen and the background reader may both want one): a lock file in the
+    access folder, taken over when it's older than 10 minutes (a run that died). None when another is running or it failed."""
+    lock = access_file().parent / "_exporting"
     try:
-        return access_export(say=say)
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except FileExistsError:
+            if time.time() - lock.stat().st_mtime < 600:
+                return None
+            lock.touch()
+    except OSError:
+        return None
+    try:
+        n = access_export(say=say)
+        try:
+            (access_file().parent / "export_error.json").unlink()
+        except OSError:
+            pass
+        return n
     except Exception as e:                           # noqa: BLE001 - shown on the screen, never stops anything
         _jsave(access_file().parent / "export_error.json", dict(at=dt.datetime.now().isoformat(timespec="seconds"), error=str(e)[:300]))
         return None
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+
+
+_BG = {}
+
+
+def _access_refresh_bg():
+    """While the Access test switch is on anywhere: when the screen is looked at and the export is older than
+    ACCESS_MAX_AGE, refresh it in the background - the screen answers at once with what it has; the next look has the new."""
+    if NO_PULL or not any(access_on(e) for e in ENVS):
+        return
+    f = access_file()
+    if f.exists() and time.time() - f.stat().st_mtime <= ACCESS_MAX_AGE:
+        return
+    t = _BG.get("t")
+    if t and t.is_alive():
+        return
+    _BG["t"] = threading.Thread(target=_try_export, name="pinv-access-export", daemon=True)
+    _BG["t"].start()
+
+
+def post_access_refresh(body=b"", env="uat", **_):
+    """The screen's "Refresh from Access now": the export, now (a few seconds), then what the screen shows of it."""
+    if not access_on(_env(env)):
+        raise ReadError("Matching against Access isn't switched on for this environment.")
+    n = _try_export()
+    if n is None:
+        err = _jload(access_file().parent / "export_error.json", {})
+        raise ReadError(f"Access wasn't read: {err.get('error') or 'another refresh is running - try again in a minute'}")
+    return dict(ok=True, lines=n, access=_access_info(_env(env)))
 
 
 def access_file():
@@ -828,7 +883,9 @@ def _access_index():
 def _access_info(env):
     st = (_settings().get("test_access") or {}).get(env) or {}
     A = _access_index()
+    err = _jload(access_file().parent / "export_error.json", {})
     return dict(on=access_on(env), by=st.get("by", ""), at=st.get("at", ""), file=str(access_file()), until=TEST_UNTIL,
+                every=round(ACCESS_MAX_AGE / 60), error=err.get("error", ""), error_at=err.get("at", ""),
                 expired=dt.date.today().isoformat() >= TEST_UNTIL,
                 exported=(A or {}).get("access", {}).get("at", ""), pos=(A or {}).get("access", {}).get("pos", 0),
                 lines=(A or {}).get("access", {}).get("lines", 0), deliveries=(A or {}).get("access", {}).get("deliveries", 0))
@@ -2150,6 +2207,7 @@ def capture_pull(env, force=False):
 
 
 def get_info(env="uat", **_):
+    _access_refresh_bg()
     X = _x3(_env(env))
     pull = capture_pull(env)
     folder_ok, folder_why = _share_ok()

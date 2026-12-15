@@ -379,7 +379,7 @@ delivery against what actually came in. It behaves as Sage X3 will: a delivery w
 a delivery with no invoice yet just waits, and an invoice for goods not yet booked in, or for a delivery already invoiced, is
 <b>Check</b>. The one exception: an invoice Finance has already keyed in Access counts in what Access has invoiced, so for that
 invoice its own delivery is counted back - the one it names by delivery note, else the newest - and the line says so. Access's PO lines and deliveries for the last 18 months are copied to files on the server when you switch it on,
-and refreshed every hour; nothing in Access is changed. A match made this way is <b>Matched · TEST</b> and <b>can't be created in
+and kept up to date - within 5 minutes while anyone has the screen open, and at once with <b>↻ Refresh from Access now</b> on the Access tile; nothing in Access is changed. A match made this way is <b>Matched · TEST</b> and <b>can't be created in
 Sage X3</b>. An amber banner shows while it's on, the Excel download says the quantity was checked against Access, and
 <b>Switch Access matching off</b> puts the screen back on Sage X3's purchase orders.</div>
 <ol>
