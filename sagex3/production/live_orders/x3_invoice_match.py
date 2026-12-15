@@ -1250,10 +1250,16 @@ def match(rec, X, dups=None):
             h = hits[0]
             g_read, g_acc = _n(d.get("gross_total")), _n(h["gross"])
             same = None if g_read is None or g_acc is None else abs(abs(g_read) - abs(g_acc)) <= 0.05
+            # 15 Dec (the self-test: Agence Marquise EUR 780.00 keyed as 674.16, EcoVadis EUR 1,949.00 as 1,684.53 - both
+            # x 0.8643): Access's ledger keeps the gross in pounds, so a foreign-currency invoice can't be compared with it
+            fx = (d.get("currency") or "GBP").strip().upper() not in ("", "GBP")
+            if fx:
+                same = None
             res["access_keyed"] = dict(found=True, date=h["date"], gross=h["gross"], same_gross=same, type=h["type"])
             res["checks"].append(dict(ok=same, what="Keyed in Access",
                                       detail=f"{h['type']} {h['ref']} on {h['date'][6:8]}/{h['date'][4:6]}/{h['date'][2:4]}"
-                                             + (f", gross {abs(g_acc):,.2f}" if g_acc is not None else "")
+                                             + (f", gross {abs(g_acc):,.2f}" + (" in GBP - Access keeps foreign-currency "
+                                                "invoices in pounds, so it isn't compared" if fx else "") if g_acc is not None else "")
                                              + ("" if same is None else " - the same as read" if same else
                                                 f" - read {g_read:,.2f}: check the reading")))
         else:

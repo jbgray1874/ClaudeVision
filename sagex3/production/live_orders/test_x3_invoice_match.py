@@ -546,7 +546,8 @@ ok(d["row"]["status"] == "matched" and "2 of 2 awaiting invoice on GRN 7001" in 
 M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 4, 5.0]],
                 deliveries=[[901, 7001, 1, "5040001", "BOX06", "20261125", 10, 0, 10, 50.0, "DN-A", "TPK01"]],
                 pl=[["TPK01", "S1", "A21", "INV", "20261210", "GBP", 60.00, "5040001", "88001"],
-                    ["TPK01", "S1", "A22", "INV", "20261210", "GBP", 61.50, "5040001", "88002"]], say=lambda *_: None)
+                    ["TPK01", "S1", "A22", "INV", "20261210", "GBP", 61.50, "5040001", "88002"],
+                    ["TPK01", "S1", "A24", "INV", "20261210", "EUR", 51.86, "5040001", "88003"]], say=lambda *_: None)
 d = look(read(inv("A21", po="5040001", lines=(("BOX06", 10, 5.00),))))
 kc = [c for c in d["match"]["checks"] if c["what"] == "Keyed in Access"]
 ok(kc and kc[0]["ok"] is True and "the same as read" in kc[0]["detail"] and d["row"]["status"] == "matched",
@@ -556,6 +557,10 @@ kc = [c for c in d["match"]["checks"] if c["what"] == "Keyed in Access"]
 ok(kc and kc[0]["ok"] is False and "check the reading" in kc[0]["detail"], "  ... keyed with a different gross: flagged to check the reading")
 d = look(read(inv("A23", po="5040001", lines=(("BOX06", 10, 5.00),))))
 ok(any(c["what"] == "Keyed in Access" and "not found" in c["detail"] for c in d["match"]["checks"]), "  ... not keyed in Access: says so")
+d = look(read(inv("A24", po="5040001", currency="EUR", lines=(("BOX06", 10, 5.00),))))
+kc = [c for c in d["match"]["checks"] if c["what"] == "Keyed in Access"]
+ok(kc and kc[0]["ok"] is None and "in GBP" in kc[0]["detail"],
+   "  ... a euro invoice: Access keeps it in pounds, so its gross isn't compared (not a reading to check)")
 csv_text = M.get_csv("mig")[1]
 ok("Keyed in Access" in csv_text.splitlines()[0] and ",NO" in csv_text, "the Excel (CSV) has 'Keyed in Access' and 'Gross agrees with Access'")
 # 15 Dec (the self-test: 125 of 180): an invoice in Sage X3 because the migration loaded Access's open supplier invoices -
