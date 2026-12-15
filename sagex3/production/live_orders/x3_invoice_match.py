@@ -37,6 +37,7 @@ import re
 import sys
 import threading
 import time
+from itertools import combinations
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -605,13 +606,20 @@ SELECT LTRIM(RTRIM(CAST(p.POR_NUMBER AS varchar(20))))                         A
        CAST(ISNULL(p.POR_QTY_REJECTED, 0) AS decimal(18, 4))                   AS rejected,
        CAST(ISNULL(p.POR_QTY_INVOICED, 0) AS decimal(18, 4))                   AS invoiced,
        CAST(ISNULL(p.POR_UOP_PRICE, 0) / NULLIF(CAST(NULLIF(p.POR_UOP_PRICE_PER, 0) AS decimal(18, 6)), 0)
-            AS decimal(18, 5))                                                 AS price
+            AS decimal(18, 5))                                                 AS price,
+       REPLACE(REPLACE(REPLACE(ISNULL(m.description, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS description
 FROM   dbo.ASC_POR_TBL p
 LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
+-- 15 Dec (the self-test's lines file): the part's description from Access's part master, so an invoice line with only
+-- the supplier's words (or SDI's drawing number) can be paired with the PO line - the PO line itself holds none
+LEFT JOIN (SELECT LTRIM(RTRIM(PMA_PART_ONLY)) AS part,
+                  MAX(LTRIM(RTRIM(ISNULL(NULLIF(LTRIM(RTRIM(PMA_DESC)), ''), PMA_DESC_1)))) AS description
+           FROM dbo.ASC_PMA_TBL GROUP BY LTRIM(RTRIM(PMA_PART_ONLY))) m
+       ON m.part = LTRIM(RTRIM(p.POR_PART_ONLY)) COLLATE DATABASE_DEFAULT
 WHERE  p.POR_ORDER_DATE >= DATEADD(month, -18, GETDATE())
 """
 ACCESS_COLS = ["po", "line", "order_date", "access_supplier", "supplier", "part", "unit", "currency", "ordered",
-               "delivered", "rejected", "invoiced", "price"]
+               "delivered", "rejected", "invoiced", "price", "description"]
 # 15 Dec (James's profile of ASC_DVY_TBL): Access keeps every goods-in booking, two rows each - RS (the receipt as the
 # purchase ledger sees it: quantity, the supplier's delivery note, how much is invoiced and still outstanding) and RE
 # (its mirror); RSV / REV are reversal pairs that net to nothing, RJ a handful of rejections. RS alone adds up to the PO
@@ -764,7 +772,7 @@ def _access_index():
             dlv, rej, inv_ = num(r.get("delivered")), num(r.get("rejected")), num(r.get("invoiced"))
             po.setdefault(n, []).append(dict(
                 po=n, line=str(r.get("line") or "").strip(), supplier=(r.get("supplier") or r.get("access_supplier") or "").strip(),
-                part=(r.get("part") or "").strip(), desc="", unit=(r.get("unit") or "").strip(), ordered=num(r.get("ordered")),
+                part=(r.get("part") or "").strip(), desc=(r.get("description") or "").strip(), unit=(r.get("unit") or "").strip(), ordered=num(r.get("ordered")),
                 received=max(0.0, dlv - rej), to_receive=max(0.0, num(r.get("ordered")) - dlv), price=num(r.get("price")),
                 # the PO line is only the fallback when the export has no deliveries file; then what Access has invoiced is
                 # shown, not taken off (no delivery to count an invoice keyed in Access back to). With deliveries, see below.
@@ -971,7 +979,7 @@ def _words(s):
     return {w for w in re.findall(r"[a-z0-9]+", str(s or "").lower()) if len(w) >= 3}
 
 
-CARRIAGE = re.compile(r"\b(carriage|delivery|freight|postage|shipping|transport|courier|haulage)\b", re.I)
+CARRIAGE = re.compile(r"\b(carriage|delivery|freight|frt|postage|shipping|transport|courier|haulage|p\s*&\s*p)\b", re.I)
 
 
 def _pick_candidate(d, X, cands):
@@ -1178,6 +1186,125 @@ def _x3_dup(d, X, sup):
     return X.get("xinv", {}).get((sup, n), {}) if sup and n else {}
 
 
+# 15 Dec (the self-test's lines file, round 3): helpers for pairing invoice lines with PO lines by value
+CARR_PART = re.compile(r"carriage|courier|freight|postage|delivery|transport|haulage", re.I)
+# Finance's price tolerance (D1, to confirm): an invoice price BELOW the PO's is taken, with a note, when the line is
+# certainly the PO line (the part code, the only line left, or within 2%) - Sage X3 books the invoice's price. Set
+# PINV_LOWER_PRICE=check on the server to make every price below the PO a Check again.
+LOWER_PRICE_OK = (os.environ.get("PINV_LOWER_PRICE") or "note").strip().lower() != "check"
+
+
+def _carr_po(b):
+    return bool(CARR_PART.search(b.get("part") or "") or CARRIAGE.search(b.get("desc") or ""))
+
+
+def _po_desc_norm(X, b):
+    return _norm(b.get("desc")) + "|" + _norm((X.get("prod") or {}).get((b.get("part") or "").upper(), ""))
+
+
+def _whole(x):
+    return x >= 0.999 and abs(x - round(x)) <= max(0.001, x * 1e-4)
+
+
+def _qmax(b):
+    return max(b.get("received") or 0, b.get("ordered") or 0)
+
+
+def _qopts(b):
+    """The quantities a PO line's value can stand for: awaiting invoice, delivered, ordered."""
+    aw = max(0.0, (b.get("received") or 0) - (b.get("invoiced") or 0))
+    return [x for x in dict.fromkeys((aw, b.get("received") or 0, b.get("ordered") or 0)) if x > 0]
+
+
+def _split(a, po_lines, cand):
+    """One invoice line for several PO lines: the only set of 2 to 6 of them whose value (each at its price for what's
+    awaiting invoice) is the line's value - and, when the line has a quantity, whose quantities add up to it.
+    -> [(PO line index, quantity, value)] or None."""
+    net, q = a["net"], a["q"]
+    tol = max(TOTAL_TOL, abs(net) * 0.001)
+    vals = []
+    for j in cand:
+        b = po_lines[j]
+        qs = _qopts(b)
+        if b["price"] > 0 and qs:
+            vals.append((j, qs[0], round(b["price"] * qs[0], 2)))
+    sols = []
+    for k in range(2, min(6, len(vals)) + 1):
+        for combo in combinations(vals, k):
+            if abs(sum(v for _j, _q, v in combo) - net) <= tol and (
+                    q in (None, 1) or abs(sum(x for _j, x, _v in combo) - q) <= 1e-6):
+                sols.append(list(combo))
+                if len(sols) > 1:
+                    return None
+    return sols[0] if sols else None
+
+
+def _qty_check(X, res, b, q_use, rl, notes_dn, basis, tag, out, d):
+    """The invoice quantity (in the PO line's units) against what's awaiting invoice: the deliveries booked in for the
+    PO line (Capture's match), or the PO line in test mode, or its totals before receipts are read. -> receipts taken."""
+    alloc = []
+    if X.get("receipts_read") and (rl or basis != "ordered"):
+        # 9 Dec: Capture's match - the invoice line against the DELIVERIES booked in for it, their quantity
+        # awaiting invoice (booked in, less returned / rejected / already invoiced), in Sage X3's purchase receipts
+        keyed = X.get("source") == "access" and (res.get("access_keyed") or {}).get("found")
+        ok, alloc, waiting, pool, by_dn = (_allocate_keyed if keyed else _allocate)(q_use, rl, notes_dn)
+        if keyed and not by_dn:
+            by_dn = bool([x for x in rl if x["slip"] and _norm(x["slip"]) in notes_dn])
+        on = f" for delivery note {', '.join(sorted({x['slip'] for x in pool}))}" if by_dn else ""
+        if ok:
+            out.append(dict(ok=True, what="Delivery", detail="; ".join(
+                (f"{t['qty']:g} on {t['receipt']} (invoiced in Access - by this invoice, keyed there)" if t.get("back")
+                 else f"{t['qty']:g} of {t['awaiting']:g} awaiting invoice on {t['receipt']}") for t in alloc)))
+        elif not rl:
+            why = ("no delivery booked in Access for this PO line" if X.get("source") == "access" else
+                   "no receipt in Sage X3 for this PO line - the goods aren't booked in yet")
+            out.append(dict(ok=False, what="Delivery", detail=why))
+            res["reasons"].append(f"{tag}: {why}")
+        elif waiting <= 1e-9:
+            inv_ = sum(x["invoiced"] for x in pool)
+            why = (f"already invoiced - every {'delivery' if X.get('source') == 'access' else 'receipt'}"
+                   f"{on or ' for this PO line'} is invoiced in {'Access' if X.get('source') == 'access' else 'Sage X3'} "
+                   f"({sum(x['received'] for x in pool):g} booked in, {inv_:g} invoiced)")
+            out.append(dict(ok=False, what="Delivery", detail=why))
+            res["reasons"].append(f"{tag}: {why}")
+        else:
+            why = (f"{q_use:g} invoiced, only {waiting:g} awaiting invoice on {len(pool)} receipt(s){on} "
+                   f"({sum(x['received'] for x in pool):g} booked in, {sum(x['invoiced'] for x in pool):g} already invoiced)")
+            out.append(dict(ok=False, what="Delivery", detail=why))
+            res["reasons"].append(f"{tag}: {why}")
+        if alloc and notes_dn:
+            slips = {_norm(t["slip"]) for t in alloc if t["slip"]}
+            if slips & notes_dn:
+                out.append(dict(ok=True, what="Delivery note", detail=", ".join(sorted({t['slip'] for t in alloc if t['slip']}))))
+            elif not slips:
+                out.append(dict(ok=None, what="Delivery note", detail="the invoice gives "
+                                + ", ".join(d.get("delivery_note_numbers") or []) + "; the receipt has none (Goods In "
+                                "didn't enter the supplier's delivery note)"))
+            else:
+                out.append(dict(ok=None, what="Delivery note", detail="the invoice gives "
+                                + ", ".join(d.get("delivery_note_numbers") or []) + "; the receipt has "
+                                + ", ".join(sorted({t['slip'] for t in alloc if t['slip']}))))
+    elif basis == "ordered":            # the pre-go-live test switch: the PO line's quantity, not receipts
+        if q_use <= b["ordered"] + 1e-9:
+            out.append(dict(ok=True, what="Ordered (TEST)", detail=f"{q_use:g} invoiced, {b['ordered']:g} on the PO "
+                                                                  f"line - receipts not checked ({b['received']:g} received)"))
+        else:
+            out.append(dict(ok=False, what="Ordered (TEST)", detail=f"{q_use:g} invoiced, only {b['ordered']:g} on the PO line"))
+            res["reasons"].append(f"{tag}: {q_use:g} invoiced, only {b['ordered']:g} on the PO line (test mode)")
+    elif q_use <= b["received"] - b.get("invoiced", 0) + 1e-9:      # receipts not read yet: the PO line's totals
+        out.append(dict(ok=True, what="Received", detail=f"{q_use:g} invoiced, {b['received']:g} received"
+                        + (f", {b['invoiced']:g} already invoiced" if b.get("invoiced") else "")
+                        + " - each receipt not read yet"))
+    elif b.get("invoiced"):
+        out.append(dict(ok=False, what="Received", detail=f"{q_use:g} invoiced, {b['received']:g} received of which "
+                                                          f"{b['invoiced']:g} already invoiced"))
+        res["reasons"].append(f"{tag}: {q_use:g} invoiced, {b['received']:g} received, {b['invoiced']:g} already invoiced")
+    else:
+        out.append(dict(ok=False, what="Received", detail=f"{q_use:g} invoiced, only {b['received']:g} received"))
+        res["reasons"].append(f"{tag}: {q_use:g} invoiced, only {b['received']:g} received")
+    return alloc
+
+
 def match(rec, X, dups=None):
     """Matched / check / no_po / not_read, with every check and its reason."""
     d = rec.get("data") or {}
@@ -1302,31 +1429,66 @@ def match(rec, X, dups=None):
     if cur and po_cur and cur not in po_cur:
         chk(False, "Currency", f"invoice {cur}, PO {', '.join(po_cur)}")
     # lines: each valued invoice line to its best PO line
+    # 15 Dec (the self-test's lines file, round 3 - 79 invoices Finance keyed in Access that the screen didn't match):
+    # suppliers print the same goods many ways. A list price with the discount in the line's value (72.37 net on a 103.38
+    # list = the PO's 72.365); a price per pack or per 100 m (3 x 5 litres at 13.85 = the PO's 15 litres; 500 m at 110.00
+    # per 100 m = 1.10 a metre); a charge with only a value (a surcharge, an install, a month's storage, carriage); each
+    # size on its own line (5 sizes of one polo shirt = the PO's 97); one line for several PO lines (two cut sizes, four
+    # installs); carriage left out of the lines but in the net total. Each is paired by its value only when the numbers
+    # leave one answer - otherwise it stays a Check, as before.
     inv = []
     for i, ln in enumerate(d.get("lines") or []):
         q, p, net = _n(ln.get("quantity")), _n(ln.get("unit_price")), _n(ln.get("net_amount"))
+        p_read = p
         if p is None and q and net is not None:
             p = round(net / q, 5)
         if net is None and q is not None and p is not None:
             net = round(q * p, 2)
-        inv.append(dict(i=i, ln=ln, q=q, p=p, net=net, valued=bool((net or 0) or ((q or 0) and (p or 0)))))
-    score = []
+        p_eff = (round(net / q, 5) if q and p is not None and net is not None
+                 and abs(q * p - net) > max(TOTAL_TOL, abs(net) * 0.001) else None)
+        charge = bool(net) and q in (None, 1) and (p_read is None or abs(p_read - net) <= TOTAL_TOL)
+        inv.append(dict(i=i, ln=ln, q=q, p=p, net=net, p_eff=p_eff, charge=charge,
+                        carr=bool(CARRIAGE.search(str(ln.get("description") or ""))),
+                        valued=bool((net or 0) or ((q or 0) and (p or 0)))))
+    net_t = _n(d.get("net_total"))
+    if net_t and not any(a["valued"] for a in inv):        # an install priced only in total (HUNTERDUNN)
+        inv.append(dict(i=len(inv), ln={"description": "the invoice's net total - its lines carry no prices",
+                                        "net_amount": net_t}, q=None, p=None, net=net_t, p_eff=None, charge=True,
+                        carr=False, valued=True, synth=True))
+    if net_t is not None and not any(a["carr"] for a in inv if a["valued"]):
+        diff = round(net_t - sum(a["net"] or 0 for a in inv if a["valued"]), 2)
+        if diff > TOTAL_TOL and [b for b in po_lines if _carr_po(b) and abs(b["price"] - diff) <= TOTAL_TOL]:
+            inv.append(dict(i=len(inv), ln={"description": "Carriage - in the invoice's net total, not read as a line",
+                                            "net_amount": diff, "quantity": 1, "unit_price": diff},
+                            q=1.0, p=diff, net=diff, p_eff=None, charge=True, carr=True, valued=True, synth=True))
+    ia = {a["i"]: a for a in inv}
+    score, code_hit = [], set()
     learned = _codes().get(sup_c, {}) if sup_c else {}
     for a in inv:
         if not a["valued"]:
             continue
         codes = {_norm(a["ln"].get("our_part_code")), _norm(a["ln"].get("supplier_code"))} - {""}
         codes |= {_norm(learned[c]) for c in list(codes) if c in learned}
+        dn_ = _norm(a["ln"].get("description"))
         aw = _words(a["ln"].get("description"))
+        prices = [x for x in (a["p"], a["p_eff"]) if x is not None]
         for j, b in enumerate(po_lines):
             s = 0.0
-            pc = _norm(b["part"])
-            if pc and (pc in codes or pc in _norm(a["ln"].get("description"))):
+            pc, pd = _norm(b["part"]), _po_desc_norm(X, b)
+            if pc and (pc in codes or pc in dn_ or any(len(c) >= 5 and c in pc for c in codes)
+                       or any(len(c) >= 6 and c in pd for c in codes)):
                 s += 5
-            if a["p"] is not None and abs(a["p"] - b["price"]) <= PRICE_TOL:
+                code_hit.add((a["i"], j))
+            if any(abs(x - b["price"]) <= PRICE_TOL for x in prices):
                 s += 3
-            elif a["p"] and b["price"] and abs(a["p"] - b["price"]) / max(b["price"], 1e-9) < 0.01:
+            elif any(x and b["price"] and abs(x - b["price"]) / max(b["price"], 1e-9) < 0.01 for x in prices):
                 s += 1
+            elif a["charge"] and b["price"] > 0 and _whole(a["net"] / b["price"]) and a["net"] / b["price"] <= _qmax(b) + 1e-6:
+                s += 3                                       # a charge that is a whole number of the PO line's units
+            if a["charge"] and b["price"] > 0 and any(abs(a["net"] / b["price"] - Q) <= 1e-6 for Q in _qopts(b)):
+                s += 1                                       # ... exactly what's on this PO line (of several alike)
+            if a["carr"] and _carr_po(b):
+                s += 2
             bw = _words(b["desc"]) | _words(X["prod"].get(b["part"].upper(), ""))
             if aw and bw:
                 s += 2 * len(aw & bw) / max(1, min(len(aw), len(bw)))
@@ -1337,6 +1499,32 @@ def match(rec, X, dups=None):
             score.append((s, a["i"], j))
     taken_a, taken_b, pairs = set(), set(), {}
     valued = [a for a in inv if a["valued"]]
+    lumps, splits, elim = [], {}, set()
+
+    def rem_a():
+        done = {k for L in lumps for k in L["idx"]} | set(splits) | set(pairs)
+        return [a for a in valued if a["i"] not in done]
+
+    def rem_b():
+        return [j for j in range(len(po_lines)) if j not in taken_b]
+
+    # each size on its own line: invoice lines at one price that together are exactly one PO line at that price
+    groups = {}
+    for a in valued:
+        if a["p"] is not None and a["q"] and not a["carr"] and not (a["charge"] and a["q"] is None):
+            groups.setdefault(round(a["p"], 4), []).append(a)
+    for pr, grp in sorted(groups.items()):
+        if len(grp) < 2:
+            continue
+        tq = round(sum(a["q"] for a in grp), 6)
+        hits = [j for j in rem_b() if abs(po_lines[j]["price"] - pr) <= PRICE_TOL
+                and any(abs(tq - Q) <= 1e-6 for Q in _qopts(po_lines[j]))]
+        if len(hits) == 1:
+            lumps.append(dict(j=hits[0], idx=[a["i"] for a in grp], net=round(sum(a["net"] or 0 for a in grp), 2), q=tq,
+                              how=f"{len(grp)} lines at {pr:g} ({' + '.join(format(a['q'], 'g') for a in grp)} = {tq:g}) - "
+                                  f"one PO line of {tq:g} at {po_lines[hits[0]]['price']:.4g}"))
+            taken_b.add(hits[0])
+            taken_a.update(a["i"] for a in grp)
     for s, i, j in sorted(score, reverse=True):
         if i in taken_a or j in taken_b:
             continue
@@ -1344,15 +1532,72 @@ def match(rec, X, dups=None):
             pairs[i] = j
             taken_a.add(i)
             taken_b.add(j)
-    # 15 Dec (the self-test, fix 4): a PO with ONE line - a service or a job at a lump-sum price - and invoice lines that
-    # pair with nothing (no part code, no unit price: an install, a month's storage, dated transport legs): together they
-    # are the invoice for that line, checked by value against what's awaiting invoice on it at the PO price. Carriage
-    # lines stay apart (Finance's carriage rule).
-    lump = None
-    if len(po_lines) == 1 and not pairs and po_lines[0]["price"] > 0:
-        lumped = [a for a in valued if not CARRIAGE.search(str(a["ln"].get("description") or ""))]
-        if lumped:
-            lump = dict(idx=[a["i"] for a in lumped], net=round(sum(a["net"] or 0 for a in lumped), 2))
+    # a line priced in parts: paired with a PO line at a different price, and with other lines of the same quantity
+    # their prices add up to the PO line's (a light box 626.07 + its graphic 89.00 = the PO's 715.07 each)
+    for i_, j in sorted(pairs.items()):
+        a, b = ia[i_], po_lines[j]
+        if (a["carr"] or not a["q"] or a["net"] is None or b["price"] <= 0
+                or any(abs(x - b["price"]) <= PRICE_TOL for x in (a["p"], a["p_eff"]) if x is not None)):
+            continue
+        same_q = [x for x in rem_a() if not x["carr"] and x["q"] and x["net"] is not None and abs(x["q"] - a["q"]) <= 1e-6]
+        target = b["price"] * a["q"]
+        sols = [c for k in range(1, min(4, len(same_q)) + 1) for c in combinations(same_q, k)
+                if abs(a["net"] + sum(x["net"] for x in c) - target) <= max(TOTAL_TOL, target * 0.001)]
+        if len(sols) == 1:
+            grp = [a] + list(sols[0])
+            del pairs[i_]
+            lumps.append(dict(j=j, idx=[x["i"] for x in grp], net=round(sum(x["net"] for x in grp), 2), q=a["q"],
+                              how=f"{len(grp)} lines priced apart ({' + '.join(format(x['p'], 'g') for x in grp)} = "
+                                  f"{b['price']:.4g} each, as the PO), {a['q']:g} of them"))
+    # the lines left over for the one PO line left (two lines priced apart that are one PO line; an install priced in
+    # parts); and the PO with one line and nothing paired, checked by value as before
+    ra = [a for a in rem_a() if not a["carr"]]
+    rb = [j for j in rem_b() if not _carr_po(po_lines[j])]
+    if len(rb) == 1 and ra and po_lines[rb[0]]["price"] > 0:
+        b = po_lines[rb[0]]
+        tot = round(sum(a["net"] or 0 for a in ra), 2)
+        qs = [Q for Q in _qopts(b) if abs(b["price"] * Q - tot) <= max(TOTAL_TOL, abs(tot) * 0.001)]
+        if qs or (len(po_lines) == 1 and not pairs):
+            how = (f"{len(ra)} lines with no part code, {tot:.2f} together" if len(ra) > 1 else f"{tot:.2f}")
+            lumps.append(dict(j=rb[0], idx=[a["i"] for a in ra], net=tot, q=qs[0] if qs else None,
+                              how=how + (f" = {qs[0]:g} x {b['price']:.4g}: the last line on the PO, checked by value" if qs
+                                         else f" = {round(tot / b['price'], 6):g} x {b['price']:.4g}: the only line on the PO, "
+                                              "checked by value")))
+            taken_b.add(rb[0])
+    # one invoice line for several PO lines: the only set of lines left whose value (and quantity) it is. A charge paired
+    # on words alone with a price that's wrong is tried too (a 650.00 job against a PO of 4 x 90 + 90 + 200), and a line
+    # paired with a PO line too small for it (5,706 sheets at 0.15 = the PO's 5,130 + 576 at 0.15).
+    for a in list(valued):
+        if not a["net"]:
+            continue
+        own = pairs.get(a["i"])
+        if own is not None:
+            P = po_lines[own]["price"]
+            wrong_price = a["charge"] and all(abs(x - P) > PRICE_TOL for x in (a["p"], a["p_eff"]) if x is not None)
+            too_many = bool(a["q"]) and a["q"] > _qmax(po_lines[own]) + 1e-6    # 5,706 pieces against a line of 576
+            if not (wrong_price or too_many):
+                continue
+        elif a["i"] not in {x["i"] for x in rem_a()}:
+            continue
+        cand = rem_b() + ([own] if own is not None else [])
+        if not 2 <= len(cand) <= 12:
+            continue
+        sol = _split(a, po_lines, cand)
+        if sol:
+            if own is not None:
+                del pairs[a["i"]]
+                taken_b.discard(own)
+            splits[a["i"]] = sol
+            taken_b.update(j for j, _q, _v in sol)
+    # the one line left on each side, with the same quantity
+    ra = [a for a in rem_a() if not a["carr"]]
+    rb = [j for j in rem_b() if not _carr_po(po_lines[j])]
+    if len(ra) == 1 and len(rb) == 1 and ra[0]["q"] and any(abs(ra[0]["q"] - Q) <= 1e-6 for Q in _qopts(po_lines[rb[0]])):
+        pairs[ra[0]["i"]] = rb[0]
+        taken_b.add(rb[0])
+        elim.add(ra[0]["i"])
+    lump_of = {k: L for L in lumps for k in L["idx"]}
+    j_of = {id(b): j for j, b in enumerate(po_lines)}
     lines_net = 0.0
     for a in inv:
         ln, out = a["ln"], []
@@ -1361,15 +1606,21 @@ def match(rec, X, dups=None):
                                                                    detail="not matched (as Capture)")]))
             continue
         lines_net += a["net"] or 0
-        in_lump = bool(lump) and a["i"] in lump["idx"]
-        if in_lump and a["i"] != lump["idx"][0]:
-            b = po_lines[0]
+        lm = lump_of.get(a["i"])
+        if lm and a["i"] != lm["idx"][0]:
+            b = po_lines[lm["j"]]
             res["lines"].append(dict(inv=ln, po=b, lumped=True, checks=[dict(
-                ok=None, what="Lump sum", detail=f"one of {len(lump['idx'])} lines, {lump['net']:.2f} together against "
+                ok=None, what="Lump sum", detail=f"one of {len(lm['idx'])} lines, {lm['net']:.2f} together against "
                                                  f"{b['part'] or b['po']} (PO {b['po']} line {b['line']}) - see the first")]))
             continue
-        if a["i"] not in pairs and not in_lump:
-            if CARRIAGE.search(str(ln.get("description") or "")):
+        if a["i"] in splits:
+            targets = [(po_lines[j], Q, v) for j, Q, v in splits[a["i"]]]
+        elif lm:
+            targets = [(po_lines[lm["j"]], None, None)]
+        elif a["i"] in pairs:
+            targets = [(po_lines[pairs[a["i"]]], None, None)]
+        else:
+            if a["carr"]:
                 out.append(dict(ok=False, what="Carriage", detail=f"{a['net']:.2f} - not on the PO"))
                 res["reasons"].append(f"Carriage {a['net']:.2f} isn't on the PO")
             else:
@@ -1378,144 +1629,132 @@ def match(rec, X, dups=None):
                                       "matches no PO line")
             res["lines"].append(dict(inv=ln, po=None, checks=out))
             continue
-        b = po_lines[0] if in_lump else po_lines[pairs[a["i"]]]
-        tag = f"{b['part'] or b['po']} (PO {b['po']} line {b['line']})"
-        # the quantity to check, in the PO line's units (fixes 2 and 4)
-        q_use, how_q = a["q"], None
-        if in_lump:
-            q_use = round(lump["net"] / b["price"], 6)
-            how_q = (f"{len(lump['idx'])} lines with no part code, {lump['net']:.2f} together" if len(lump["idx"]) > 1 else
-                     f"{lump['net']:.2f}") + f" = {q_use:g} x {b['price']:.4g}: the only line on the PO, checked by value"
-        elif (a["q"] is None or a["p"] is None) and a["net"] and len(po_lines) == 1 and b["price"] > 0:
-            q_use = round(a["net"] / b["price"], 6)
-            how_q = (f"no {'quantity' if a['q'] is None else 'unit price'} on the invoice: {a['net']:.2f} = {q_use:g} x "
-                     f"{b['price']:.4g}, the only line on the PO, checked by value")
-        elif a["p"] is not None and a["net"] and b["price"] > 0 and abs(a["p"] - b["price"]) > PRICE_TOL:
-            f_ = _unit_factor(a, b)
-            if f_:
-                q_use, how_q = f_
-        if b.get("access_invoiced"):                 # 15 Dec, Access test switch: what Access already has invoiced
-            out.append(dict(ok=None, what="Access", detail=f"{b['access_invoiced']:g} of {b['received']:g} delivered on this "
-                                                           "PO line already invoiced in Access"))
-        # 9 Dec (found by test_x3_invoice_match.py): a line can pair on its price alone - so when the invoice gives SDI's
-        # part code and it isn't the PO line's, say so (Check), rather than match a different product at the same price
-        ic, pc = _norm(ln.get("our_part_code")), _norm(b["part"])
-        code_differs = bool(ic and pc and ic != pc and pc not in _norm(ln.get("description")))
-        if ic and ic == pc:
-            out.append(dict(ok=True, what="Part", detail=b["part"]))
-        if how_q:
-            out.append(dict(ok=True, what="Price", detail=how_q))
-        elif a["p"] is None:
-            out.append(dict(ok=False, what="Price", detail="no unit price on the invoice"))
-            res["reasons"].append(f"{tag}: no unit price on the invoice")
-        elif abs(a["p"] - b["price"]) <= PRICE_TOL:
-            out.append(dict(ok=True, what="Price", detail=f"{a['p']:.4g} = PO"))
-        elif (b.get("gross") and abs(a["p"] - b["gross"]) <= PRICE_TOL and a["q"] and a["net"] is not None
-              and abs(a["net"] - a["q"] * b["price"]) <= max(TOTAL_TOL, abs(a["net"]) * 0.001)):
-            out.append(dict(ok=True, what="Price", detail=f"{a['p']:.4g} less discount = PO net {b['price']:.4g}"))
-        else:
-            out.append(dict(ok=False, what="Price", detail=f"invoice {a['p']:.4g}, PO {b['price']:.4g} "
-                                                           f"({a['p'] - b['price']:+.4g})"))
-            res["reasons"].append(f"{tag}: price {a['p']:.4g} on the invoice, {b['price']:.4g} on the PO")
-        rl = _receipt_lines(X, b) if X.get("receipts_read") else []
-        alloc = []
-        if q_use is None:
-            out.append(dict(ok=False, what="Quantity", detail="no quantity on the invoice"))
-            res["reasons"].append(f"{tag}: no quantity on the invoice")
-        elif X.get("receipts_read") and (rl or basis != "ordered"):
-            # 9 Dec: Capture's match - the invoice line against the DELIVERIES booked in for it, their quantity
-            # awaiting invoice (booked in, less returned / rejected / already invoiced), in Sage X3's purchase receipts
-            keyed = X.get("source") == "access" and (res.get("access_keyed") or {}).get("found")
-            ok, alloc, waiting, pool, by_dn = (_allocate_keyed if keyed else _allocate)(q_use, rl, notes_dn)
-            if keyed and not by_dn:
-                by_dn = bool([x for x in rl if x["slip"] and _norm(x["slip"]) in notes_dn])
-            on = f" for delivery note {', '.join(sorted({x['slip'] for x in pool}))}" if by_dn else ""
-            if ok:
-                out.append(dict(ok=True, what="Delivery", detail="; ".join(
-                    (f"{t['qty']:g} on {t['receipt']} (invoiced in Access - by this invoice, keyed there)" if t.get("back")
-                     else f"{t['qty']:g} of {t['awaiting']:g} awaiting invoice on {t['receipt']}") for t in alloc)))
-            elif not rl:
-                why = ("no delivery booked in Access for this PO line" if X.get("source") == "access" else
-                       "no receipt in Sage X3 for this PO line - the goods aren't booked in yet")
-                out.append(dict(ok=False, what="Delivery", detail=why))
-                res["reasons"].append(f"{tag}: {why}")
-            elif waiting <= 1e-9:
-                inv_ = sum(x["invoiced"] for x in pool)
-                why = (f"already invoiced - every {'delivery' if X.get('source') == 'access' else 'receipt'}"
-                       f"{on or ' for this PO line'} is invoiced in {'Access' if X.get('source') == 'access' else 'Sage X3'} "
-                       f"({sum(x['received'] for x in pool):g} booked in, {inv_:g} invoiced)")
-                out.append(dict(ok=False, what="Delivery", detail=why))
-                res["reasons"].append(f"{tag}: {why}")
+        for t_n, (b, Qs, vs) in enumerate(targets):
+            out = []
+            tag = f"{b['part'] or b['po']} (PO {b['po']} line {b['line']})"
+            # the quantity to check, in the PO line's units
+            q_use, how_q, net_po, eff_ok = a["q"], None, a["net"], False
+            if Qs is not None:
+                q_use, net_po = Qs, vs
+                how_q = (f"one line on the invoice ({a['net']:.2f}) for {len(targets)} PO lines: this one {Qs:g} x "
+                         f"{b['price']:.4g} = {vs:.2f}")
+            elif lm:
+                q_use = lm["q"] if lm["q"] is not None else round(lm["net"] / b["price"], 6)
+                how_q, net_po = lm["how"], lm["net"]
+            elif a["charge"] and b["price"] > 0 and _whole(a["net"] / b["price"]) and (
+                    a["q"] is None or a["p"] is None or abs(a["net"] / b["price"] - (a["q"] or 0)) > 1e-6):
+                q_use = float(round(a["net"] / b["price"]))
+                how_q = (f"a charge of {a['net']:.2f} = {q_use:g} x {b['price']:.4g} on the PO, checked by value")
+            elif (a["q"] is None or a["p"] is None) and a["net"] and len(po_lines) == 1 and b["price"] > 0:
+                q_use = round(a["net"] / b["price"], 6)
+                how_q = (f"no {'quantity' if a['q'] is None else 'unit price'} on the invoice: {a['net']:.2f} = {q_use:g} x "
+                         f"{b['price']:.4g}, the only line on the PO, checked by value")
+            elif a["p"] is not None and a["net"] and b["price"] > 0 and abs(a["p"] - b["price"]) > PRICE_TOL:
+                f_ = _unit_factor(a, b)
+                if f_:
+                    q_use, how_q = f_
+            if b.get("access_invoiced"):                 # 15 Dec, Access test switch: what Access already has invoiced
+                out.append(dict(ok=None, what="Access", detail=f"{b['access_invoiced']:g} of {b['received']:g} delivered on "
+                                                               "this PO line already invoiced in Access"))
+            # 9 Dec: a line can pair on its price alone - so when the invoice gives SDI's part code and it isn't the PO
+            # line's, say so (Check). 15 Dec: not when it IS the PO line's item - the supplier's code is the PO line's part
+            # (an SDI drawing number given as "our code"), SDI's code sits inside it (0346551 in M&S-0346551(25)), or the
+            # PO line's description names it (the drawing the timber is machined to)
+            ic, pc = _norm(ln.get("our_part_code")), _norm(b["part"])
+            sc, pd = _norm(ln.get("supplier_code")), _po_desc_norm(X, b)
+            same_item = ("the supplier's code is the PO line's part" if pc and sc == pc else
+                         "the PO line's part contains it" if pc and len(ic) >= 5 and ic in pc else
+                         "the PO line's description names it" if len(ic) >= 6 and ic in pd else
+                         "the invoice's description names the PO line's part" if pc and pc in _norm(ln.get("description"))
+                         else "")
+            code_differs = bool(ic and pc and ic != pc and not same_item)
+            if ic and ic == pc:
+                out.append(dict(ok=True, what="Part", detail=b["part"]))
+            elif ic and pc and same_item:
+                out.append(dict(ok=True, what="Part", detail=f"the invoice's {ln.get('our_part_code')} is {b['part']}: {same_item}"))
+            if a["i"] in elim:
+                out.append(dict(ok=None, what="Paired", detail="the only line left on the invoice and on the PO, with the "
+                                                               "same quantity"))
+            lower = False
+            if how_q:
+                out.append(dict(ok=True, what="Price", detail=how_q))
+            elif a["p"] is None:
+                out.append(dict(ok=False, what="Price", detail="no unit price on the invoice"))
+                res["reasons"].append(f"{tag}: no unit price on the invoice")
+            elif abs(a["p"] - b["price"]) <= PRICE_TOL:
+                out.append(dict(ok=True, what="Price", detail=f"{a['p']:.4g} = PO"))
+                if a["p_eff"] is not None and a["p"] > 0 and _whole(a["net"] / a["p"]) and a["q"] and _whole(a["net"] / a["p"] / a["q"]):
+                    q_use = float(round(a["net"] / a["p"]))          # counted in packs: 3 x 5 litres = 15 litres
+                    how_q = (f"{a['q']:g} {ln.get('unit') or 'packs'} on the invoice: {a['net']:.2f} / {a['p']:.4g} = "
+                             f"{q_use:g} of the PO's units")
+                    out.append(dict(ok=True, what="Quantity", detail=how_q))
+            elif a["p_eff"] is not None and abs(a["p_eff"] - b["price"]) <= PRICE_TOL:
+                eff_ok = True
+                out.append(dict(ok=True, what="Price", detail=f"{a['p_eff']:.4g} net each after the invoice's discount "
+                                                              f"(list {a['p']:.4g}) = PO"))
+            elif (b.get("gross") and abs(a["p"] - b["gross"]) <= PRICE_TOL and a["q"] and a["net"] is not None
+                  and abs(a["net"] - a["q"] * b["price"]) <= max(TOTAL_TOL, abs(a["net"]) * 0.001)):
+                out.append(dict(ok=True, what="Price", detail=f"{a['p']:.4g} less discount = PO net {b['price']:.4g}"))
+            elif (LOWER_PRICE_OK and min(x for x in (a["p"], a["p_eff"]) if x is not None) < b["price"] - PRICE_TOL
+                  and ((a["i"], j_of[id(b)]) in code_hit or a["i"] in elim
+                       or (b["price"] - min(x for x in (a["p"], a["p_eff"]) if x is not None)) / b["price"] <= 0.02)):
+                lower = True
+                pl_ = min(x for x in (a["p"], a["p_eff"]) if x is not None)
+                out.append(dict(ok=None, what="Price", detail=f"below the PO: invoice {pl_:.4g}, PO {b['price']:.4g} "
+                                                              f"({pl_ - b['price']:+.4g}) - the invoice's lower price is taken"))
             else:
-                why = (f"{q_use:g} invoiced, only {waiting:g} awaiting invoice on {len(pool)} receipt(s){on} "
-                       f"({sum(x['received'] for x in pool):g} booked in, {sum(x['invoiced'] for x in pool):g} already invoiced)")
-                out.append(dict(ok=False, what="Delivery", detail=why))
-                res["reasons"].append(f"{tag}: {why}")
-            if alloc and notes_dn:
-                slips = {_norm(t["slip"]) for t in alloc if t["slip"]}
-                if slips & notes_dn:
-                    out.append(dict(ok=True, what="Delivery note", detail=", ".join(sorted({t['slip'] for t in alloc if t['slip']}))))
-                elif not slips:
-                    out.append(dict(ok=None, what="Delivery note", detail="the invoice gives "
-                                    + ", ".join(d.get("delivery_note_numbers") or []) + "; the receipt has none (Goods In "
-                                    "didn't enter the supplier's delivery note)"))
+                out.append(dict(ok=False, what="Price", detail=f"invoice {a['p']:.4g}, PO {b['price']:.4g} "
+                                                               f"({a['p'] - b['price']:+.4g})"))
+                res["reasons"].append(f"{tag}: price {a['p']:.4g} on the invoice, {b['price']:.4g} on the PO")
+            rl = _receipt_lines(X, b) if X.get("receipts_read") else []
+            alloc = []
+            if q_use is None:
+                out.append(dict(ok=False, what="Quantity", detail="no quantity on the invoice"))
+                res["reasons"].append(f"{tag}: no quantity on the invoice")
+            else:
+                alloc = _qty_check(X, res, b, q_use, rl, notes_dn, basis, tag, out, d)
+            if code_differs:
+                # 15 Dec (the self-test, fix 3): the supplier's own code for SDI's part. Taken as the PO line only when
+                # price AND quantity agree and it can only be that line: the only one at that price, a near-identical
+                # code, or a pairing created in Sage X3 for this supplier before. Otherwise a Check, as before.
+                price_ok = any(x["what"] == "Price" and x["ok"] for x in out)
+                qty_ok = any(x["what"] in ("Delivery", "Ordered (TEST)", "Received") and x["ok"] for x in out)
+                only = a["p"] is not None and sum(1 for x in po_lines if abs(a["p"] - x["price"]) <= PRICE_TOL) == 1
+                near = difflib.SequenceMatcher(None, ic, pc).ratio() >= 0.8
+                known = _norm(learned.get(ic, "")) == pc
+                sdi_part = ic in _prod_norm(X)                 # another real SDI part: a different product - never taken
+                if (known and not sdi_part) or (price_ok and qty_ok and not sdi_part and (only or near)):
+                    why = ("paired before for this supplier" if known else "a near-identical code" if near
+                           else "the only line on the PO at that price")
+                    out.append(dict(ok=None, what="Part", learn=ic, detail=f"the invoice's {ln.get('our_part_code')} taken as "
+                                                                           f"{b['part']}: " + (why if known else f"same price and quantity, {why}")))
                 else:
-                    out.append(dict(ok=None, what="Delivery note", detail="the invoice gives "
-                                    + ", ".join(d.get("delivery_note_numbers") or []) + "; the receipt has "
-                                    + ", ".join(sorted({t['slip'] for t in alloc if t['slip']}))))
-        elif basis == "ordered":            # the pre-go-live test switch: the PO line's quantity, not receipts
-            if q_use <= b["ordered"] + 1e-9:
-                out.append(dict(ok=True, what="Ordered (TEST)", detail=f"{q_use:g} invoiced, {b['ordered']:g} on the PO "
-                                                                      f"line - receipts not checked ({b['received']:g} received)"))
-            else:
-                out.append(dict(ok=False, what="Ordered (TEST)", detail=f"{q_use:g} invoiced, only {b['ordered']:g} on the PO line"))
-                res["reasons"].append(f"{tag}: {q_use:g} invoiced, only {b['ordered']:g} on the PO line (test mode)")
-        elif q_use <= b["received"] - b.get("invoiced", 0) + 1e-9:      # receipts not read yet: the PO line's totals
-            out.append(dict(ok=True, what="Received", detail=f"{q_use:g} invoiced, {b['received']:g} received"
-                            + (f", {b['invoiced']:g} already invoiced" if b.get("invoiced") else "")
-                            + " - each receipt not read yet"))
-        elif b.get("invoiced"):
-            out.append(dict(ok=False, what="Received", detail=f"{q_use:g} invoiced, {b['received']:g} received of which "
-                                                              f"{b['invoiced']:g} already invoiced"))
-            res["reasons"].append(f"{tag}: {q_use:g} invoiced, {b['received']:g} received, {b['invoiced']:g} already invoiced")
-        else:
-            out.append(dict(ok=False, what="Received", detail=f"{q_use:g} invoiced, only {b['received']:g} received"))
-            res["reasons"].append(f"{tag}: {q_use:g} invoiced, only {b['received']:g} received")
-        if code_differs:
-            # 15 Dec (the self-test, fix 3): the supplier's own code for SDI's part (ELEC11367-28 for ELE11367-28, MISC
-            # MATERIAL053 for MISC MATL 053, a customer's drawing number for the sub-contract line). Taken as the PO line
-            # only when price AND quantity agree and it can only be that line: the only one at that price, a near-identical
-            # code, or a pairing created in Sage X3 for this supplier before. Otherwise a Check, as before.
-            price_ok = any(x["what"] == "Price" and x["ok"] for x in out)
-            qty_ok = any(x["what"] in ("Delivery", "Ordered (TEST)", "Received") and x["ok"] for x in out)
-            only = a["p"] is not None and sum(1 for x in po_lines if abs(a["p"] - x["price"]) <= PRICE_TOL) == 1
-            near = difflib.SequenceMatcher(None, ic, pc).ratio() >= 0.8
-            known = _norm(learned.get(ic, "")) == pc
-            sdi_part = ic in _prod_norm(X)                 # another real SDI part: a different product - never taken
-            # a pairing created in Sage X3 before stands on its own (its price and quantity are checked as usual, apart)
-            if (known and not sdi_part) or (price_ok and qty_ok and not sdi_part and (only or near)):
-                why = ("paired before for this supplier" if known else "a near-identical code" if near
-                       else "the only line on the PO at that price")
-                out.append(dict(ok=None, what="Part", learn=ic, detail=f"the invoice's {ln.get('our_part_code')} taken as "
-                                                                       f"{b['part']}: " + (why if known else f"same price and quantity, {why}")))
-            else:
-                out.insert(0, dict(ok=False, what="Part", detail=f"invoice {ln.get('our_part_code')}, PO line {b['part']}"))
-                res["reasons"].append(f"{tag}: the invoice's part {ln.get('our_part_code')} isn't the PO line's {b['part']}")
-        disc = any(x["what"] == "Price" and x["ok"] and "less discount" in x["detail"] for x in out)
-        if not disc and not how_q and a["q"] is not None and a["p"] is not None and a["net"] is not None and abs(
-                a["q"] * a["p"] - a["net"]) > max(TOTAL_TOL, abs(a["net"]) * 0.001):
-            out.append(dict(ok=False, what="Line sum", detail=f"{a['q']:g} x {a['p']:g} isn't {a['net']:.2f}"))
-            res["reasons"].append(f"{tag}: quantity x price isn't the line's value")
-        if b["closed"]:
-            out.append(dict(ok=None, what="PO line", detail="closed in Sage X3"))
-        L_ = dict(inv=ln, po=b, checks=out, receipts=alloc)
-        if how_q:                                   # the Sage X3 line is in the PO line's units, at the line's value
-            L_.update(q_po=q_use, net_po=lump["net"] if in_lump else a["net"])
-        res["lines"].append(L_)
+                    out.insert(0, dict(ok=False, what="Part", detail=f"invoice {ln.get('our_part_code')}, PO line {b['part']}"))
+                    res["reasons"].append(f"{tag}: the invoice's part {ln.get('our_part_code')} isn't the PO line's {b['part']}")
+            disc = any(x["what"] == "Price" and x["ok"] and "less discount" in x["detail"] for x in out)
+            if (not disc and not how_q and not eff_ok and not lower and a["q"] is not None and a["p"] is not None
+                    and a["net"] is not None and abs(a["q"] * a["p"] - a["net"]) > max(TOTAL_TOL, abs(a["net"]) * 0.001)):
+                out.append(dict(ok=False, what="Line sum", detail=f"{a['q']:g} x {a['p']:g} isn't {a['net']:.2f}"))
+                res["reasons"].append(f"{tag}: quantity x price isn't the line's value")
+            if b["closed"]:
+                out.append(dict(ok=None, what="PO line", detail="closed in Sage X3"))
+            L_ = dict(inv=ln, po=b, checks=out, receipts=alloc)
+            if t_n:
+                L_["split"] = True
+            if how_q:                                   # the Sage X3 line is in the PO line's units, at the line's value
+                L_.update(q_po=q_use, net_po=net_po)
+            res["lines"].append(L_)
     # totals
     net, vat, gross, rate = (_n(d.get(k)) for k in ("net_total", "vat_total", "gross_total", "vat_rate"))
     if net is not None and abs(lines_net - net) > max(TOTAL_TOL, abs(net) * 0.001):
-        chk(False, "Lines add up", f"lines {lines_net:.2f}, net total {net:.2f}")
+        if vat is not None and gross is not None and abs(lines_net + vat - gross) <= TOTAL_TOL:
+            # 15 Dec (the self-test: 17.42 read as the net of a 67.42 invoice - the first line's value): the lines and the
+            # VAT make the gross, so the net total was misread - the lines stand
+            chk(True, "Lines add up", f"{lines_net:.2f} (the net total read, {net:.2f}, is wrong: the lines {lines_net:.2f} + "
+                                      f"VAT {vat:.2f} = the gross {gross:.2f})")
+            net = round(lines_net, 2)
+        else:
+            chk(False, "Lines add up", f"lines {lines_net:.2f}, net total {net:.2f}")
     elif net is not None:
         chk(True, "Lines add up", f"{net:.2f}")
     if None not in (net, vat, gross):

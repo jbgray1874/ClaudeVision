@@ -324,6 +324,24 @@ remembered for that supplier. A code that is another SDI part is always flagged.
 added up and checked by value against what's awaiting invoice on that line. Carriage stays apart.</li></ul></li>
 <li><b>One invoice per PDF:</b> Claude says when a PDF holds more than one invoice. Then it's a Check (only the first was read):
 save each invoice as its own PDF, or enter them by hand. The same invoice printed twice (a copy page) is only noted.</li>
+<li><b>Paired by value, 15 December</b> (from the 79 invoices Finance keyed that the screen didn't match). A line is paired by
+its value only when the numbers leave one answer:
+<ul><li><b>Discounts:</b> a list price with the discount taken in the line's value is compared at its net price each.</li>
+<li><b>Packs:</b> 3 tins of 5 litres at the litre price is 15 litres; 500 m at 110.00 per 100 m is 1.10 a metre.</li>
+<li><b>Charges with only a value</b> (a surcharge, an install, storage, carriage): paired with the PO line of that value, or a
+whole number of its units (1,148.58 = 709 x 1.62).</li>
+<li><b>Sizes on their own lines:</b> lines at one price that add up to exactly one PO line's quantity are that line.</li>
+<li><b>One line for several PO lines:</b> when only one set of PO lines adds up to its value (and quantity), it is split across
+them in Sage X3.</li>
+<li><b>Priced in parts</b> (a light box and its graphic) against one PO line, and <b>the one line left</b> on the invoice and
+the PO with the same quantity.</li>
+<li><b>SDI's drawing number on the invoice</b> is accepted when the supplier's code is the PO line's part, or the part's
+description names the drawing.</li>
+<li><b>Carriage in the net total but not read as a line</b>, and <b>a net total misread</b> (when the lines and VAT make the
+gross, the lines stand).</li>
+<li><b>A price below the PO's</b> is taken, with a note, when the line is certainly the PO line (its part code, the only line
+left, or within 2%) - Sage X3 books the invoice's price. A dearer price is always a Check. <i>For Finance to confirm.</i></li>
+</ul></li>
 <li><b>Lines with no value</b> (sizes, fittings, notes) are ignored, as Capture does. <b>Carriage</b> that isn't on the PO
 is flagged.</li>
 <li><b>The supplier:</b> the PO's, against the invoice's VAT number (or name). <b>Totals:</b> the lines add up to the net,

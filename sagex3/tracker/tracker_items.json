@@ -1621,7 +1621,8 @@
    "kind": "Jira item",
    "jira_updated": "9 Dec 15:16",
    "sdi_only": false,
-   "next_action": "Self-test: deploy, re-export, switch Access matching on, download the Excel - score it; then Farhana and Debbie"
+   "next_action": "Self-test: deploy, re-export, switch Access matching on, download the Excel - score it; then Farhana and Debbie",
+   "actions": "\n15 Dec 18:20: round 3 - lines paired by value (discounts, packs, charges, sizes, one line split across PO lines, priced in parts, carriage in the total, misread net total; lower price taken with a note only when certain - Finance to confirm). Access export now carries part descriptions. Offline replay: 48 of the 68 Checks now match. Deploy + re-run the self-test next."
   },
   {
    "id": "SCRUM-332",
