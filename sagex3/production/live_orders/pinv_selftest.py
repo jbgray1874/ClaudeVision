@@ -180,8 +180,24 @@ def write_book(s, out):
 def from_screen(env):
     """The screen's own CSV, made on the server from what it has read - the same as pressing Excel (CSV) on the screen,
     with whatever switch is on for that environment. Saved in the work folder's selftest\\ folder."""
+    import os
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    # the portal's settings first (its .env: the exports folder, so the same work folder the screen uses) - as
+    # x3_invoice_match's Access export does; without them the work folder falls back to an empty one
+    backend = Path(os.getenv("SDI_BACKEND_DIR", r"C:\ClaudeVision\sdi-intelligence-backend"))
+    if backend.is_dir() and str(backend) not in sys.path:
+        sys.path.insert(0, str(backend))
+    try:
+        import config  # noqa: F401
+    except ImportError:
+        pass
     import x3_invoice_match as M
+    reads = M.work_dir() / "reads"
+    n = len(list(reads.glob("*.json")))
+    print(f"Work folder: {M.work_dir()} ({n} invoices read)")
+    if not n:
+        sys.exit(f"Nothing read in {reads}. If the screen shows invoices, its work folder is elsewhere: "
+                 "add --work <the folder> (the reader's scheduled task uses C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices).")
     _, text, name = M.get_csv(env)
     folder = M.work_dir() / "selftest"
     folder.mkdir(parents=True, exist_ok=True)
@@ -214,15 +230,19 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("csv", nargs="?", help="the screen's CSV; leave out and give --env to make it on the server")
     ap.add_argument("--env", choices=("mig", "uat"), help="make the CSV from the screen's own data (on the server)")
+    ap.add_argument("--work", help="the screen's work folder (default: as the portal has it)")
     ap.add_argument("--out", default="")
     ap.add_argument("--show", action="store_true", help="also print each invoice to look at and the session cases")
     a = ap.parse_args(argv)
     if not a.csv and not a.env:
         ap.error("give the CSV, or --env mig to make it from the screen's data on the server")
+    if a.work:
+        import os
+        os.environ["PINV_WORK"] = a.work
     src = Path(a.csv) if a.csv else from_screen(a.env)
     rows = read_csv(src)
     if not rows:
-        sys.exit("No rows in the CSV.")
+        sys.exit(f"No invoices in {src}.")
     s = score(rows)
     s["rows"] = rows
     out = Path(a.out) if a.out else src.with_name(src.stem + "_scorecard.xlsx")
