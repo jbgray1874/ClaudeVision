@@ -59,6 +59,8 @@ thead th{position:sticky;top:0;background:#7fbfc4;color:#102022;font-weight:700;
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) thead th{background:#2d5a5e;color:#e9f5f5}}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{background:var(--soft)}td.wrap{white-space:normal;min-width:220px}
 td.short{color:var(--r);font-weight:800}
+thead tr.flt td{background:var(--card);padding:3px 4px;border-bottom:2px solid var(--line)}
+thead tr.flt input{width:100%;min-width:56px;padding:3px 6px;font-size:12px;border-radius:6px}
 .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:700}
 .p-ready{background:var(--gb);color:var(--g)}.p-part{background:var(--ab);color:var(--a)}.p-made{background:var(--mb);color:var(--m)}
 .p-no{background:var(--rb);color:var(--r)}.p-po{background:var(--soft);color:var(--t);border:1px solid var(--line)}
@@ -90,6 +92,7 @@ body.sideopen #sdiChrome{display:none}
   <button data-v="lines" class="on">🧾 Order lines<span class="n" id="n-lines"></span></button>
   <button data-v="parts">🛒 Parts to buy<span class="n" id="n-parts"></span></button>
   <button data-v="pos">🚚 On order (POs)<span class="n" id="n-pos"></span></button>
+  <button data-v="mrp">🧭 SDI MRP - FGSL and raw materials<span class="n" id="n-mrp"></span></button>
   <button data-v="help">📖 How it works</button>
 </div></nav>
 <main class="w">
@@ -100,6 +103,7 @@ body.sideopen #sdiChrome{display:none}
     <div class="tools">
       <input id="q" placeholder="Search: part, description, order, customer, customer PO, supplier, PO" size="46">
       <select id="fst"></select>
+      <select id="ftype" class="hide" title="What to show"><option value="">FGSL and raw materials</option><option value="FGSL">FGSL - bought in and sold</option><option value="RAWML">Raw materials (RAWML) - for works orders</option></select>
       <select id="fdue" class="fl"><option value="">Due: all</option><option>Late</option><option>This week</option><option>Next week</option><option>Later</option><option>No date</option></select>
       <label class="fl">Required <input type="date" id="rd1"> – <input type="date" id="rd2"></label>
       <button id="clr" title="Clear the filters">✕ Clear</button>
@@ -135,35 +139,46 @@ const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
 const fmt=(v,d=0)=>v===''||v==null?'':Number(v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
 const dd=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}`:'';
-let D=null,T={lines:[],parts:[],pos:[]},VIEW='lines',SORT=null,GEN=0;
+let D=null,T={lines:[],parts:[],pos:[],mrp:[]},VIEW='lines',SORT=null,GEN=0,MD=null;
+// 15 Dec (Dave / James: "make the columns filterable like ... SDI Sage X3 Search"): a search box under every heading,
+// kept per tab. Text finds anything containing it; = for an exact match (= alone: empty); numbers take >0, <10, =5, !=0.
+const CF={};
+function cfOk(c,v,f){f=String(f||'').trim();if(!f)return true;
+  if(NUM.has(c)){const m=f.match(/^(>=|<=|!=|>|<|=)?\s*(-?[\d.,]+)$/);if(m){const n=+m[2].replace(/,/g,''),x=+v||0;
+    return {'>':x>n,'<':x<n,'>=':x>=n,'<=':x<=n,'!=':x!==n,'=':x===n}[m[1]||'=']}}
+  const s=(DATE.has(c)?String(v||'')+' '+dd(v):String(v??'')).toLowerCase(),t=f.toLowerCase();
+  if(t==='=')return !String(v??'').trim();if(t.startsWith('!='))return !s.includes(t.slice(2).trim());if(t.startsWith('='))return s.split(' ').includes(t.slice(1).trim())||s===t.slice(1).trim();return s.includes(t)}
 const ST={
   lines:['In stock','On order - due in time','On order - due after required','PO overdue - not arrived','Part covered - rest to order','Needed - not ordered'],
   parts:['Order now','PO overdue','On order','In stock','Stock order - no sales order'],
-  pos:['Due','Part arrived','Overdue - not arrived','Overdue - part arrived']};
+  pos:['Due','Part arrived','Overdue - not arrived','Overdue - part arrived'],
+  mrp:['Order now','To order','PO overdue','On order','In stock']};
 const VIEWS={
   lines:{t:'🧾 Order lines',n:'Every open sales order line on an FGSL part, earliest required date first, and where its supply comes from: stock, a purchase order due in, or nothing yet.',
     cols:['Status','Due','Required','SO','Line','Access SO','Customer name','Customer PO','Part','Description','Outstanding','From stock','From POs','Not ordered','POs','Latest PO due',"Part's stock",'Part on PO','Outstanding value','Currency','Order date','Last supplier']},
   parts:{t:'🛒 Parts to buy',n:'One row per FGSL part with an open sales order or purchase order: what the orders need, the stock, what is on order, and what is still to order. Parts to order first.',
     cols:['Status','Part','Description','Outstanding on SOs','Stock','On PO','PO overdue','To order','Earliest short','Order by','Next PO due','Last supplier','Supplier name','Last PO','Last PO date','Last price','Currency','Lead time (days)','Open SO lines','Customers','Received so far','Sold 3 months','Sold 12 months']},
   pos:{t:'🚚 On order (POs)',n:'Every open purchase order line on an FGSL part, earliest expected date first: what has arrived so far, what is still to come, and how late it is.',
-    cols:['Status','Expected','Days late','PO','Line','Access PO','Supplier','Supplier name','Part','Description','Ordered','Received','Left to receive','Price','Currency','Value left','For sales orders','Order date']}};
+    cols:['Status','Expected','Days late','PO','Line','Access PO','Supplier','Supplier name','Part','Description','Ordered','Received','Left to receive','Price','Currency','Value left','For sales orders','Order date']},
+  mrp:{t:'🧭 SDI MRP - what to order',n:'Every open need for an FGSL part (its sales order lines) and for a raw material (the open works orders\' material lines), in required-date order: the part\'s stock and its open POs are shared out to them, earliest first, and what\'s left is to order - from the supplier of its last PO, by the required date less that PO\'s lead time. Switch between FGSL and raw materials above; type in the boxes under the headings to search any column.',
+    cols:['Status','Type','Required','Order by','Supplier','Supplier name','Part','Description','Unit','Planned qty','From stock','From POs','Remaining qty','Source','Source document','Customer / for','Project','POs','Last price','Currency','Value to order','Lead time (days)']}};
 const NUM=new Set(['Ordered','Delivered','Outstanding','From stock','From POs','Not ordered',"Part's stock",'Part on PO','Price','Outstanding value',
   'Open SO lines','Outstanding on SOs','Stock','Allocated','On PO','PO lines','PO overdue','Received so far','To order','Last price','Lead time (days)','Sold 3 months','Sold 12 months',
-  'Days late','Received','Left to receive','Value left']);
+  'Days late','Received','Left to receive','Value left','Planned qty','Remaining qty','Value to order']);
 const DATE=new Set(['Required','Order date','Latest PO due','Earliest short','Order by','Next PO due','Last PO date','Expected']);
 const MONEY=/price|value/i;
 const PILL={'In stock':'p-ready','On order - due in time':'p-made','On order - due after required':'p-part','PO overdue - not arrived':'p-no','Part covered - rest to order':'p-part','Needed - not ordered':'p-no',
-  'Order now':'p-no','PO overdue':'p-no','On order':'p-made','Stock order - no sales order':'p-po','Due':'p-made','Part arrived':'p-ready','Overdue - not arrived':'p-no','Overdue - part arrived':'p-part'};
+  'Order now':'p-no','To order':'p-part','PO overdue':'p-no','On order':'p-made','Stock order - no sales order':'p-po','Due':'p-made','Part arrived':'p-ready','Overdue - not arrived':'p-no','Overdue - part arrived':'p-part'};
 function cell(c,r){const v=r[c];
-  if(NUM.has(c)){const hot=(c==='Not ordered'||c==='To order')&&+v>0;return `<td class="n${hot?' short':''}">${fmt(v,MONEY.test(c)?2:(Number.isInteger(+v)?0:2))}</td>`}
+  if(NUM.has(c)){const hot=(c==='Not ordered'||c==='To order'||c==='Remaining qty')&&+v>0;return `<td class="n${hot?' short':''}">${fmt(v,MONEY.test(c)?2:(Number.isInteger(+v)?0:2))}</td>`}
   if(DATE.has(c)){const past=(c==='Order by'||c==='Expected')&&v&&D&&v<D.today;return `<td class="${past?'late':''}">${dd(v)}</td>`}
   if(c==='Status')return `<td>${PILL[v]?`<span class="pill ${PILL[v]}">${esc(v)}</span>`:esc(v)}</td>`;
   if(c==='Due')return `<td class="${v==='Late'?'late':v==='This week'?'wk':''}">${esc(v)}</td>`;
   if(c==='Part')return `<td><a data-part="${esc(v)}" title="Show just this part">${esc(v)}</a></td>`;
-  if(c==='Description'||c==='Customer name'||c==='Customers'||c==='POs'||c==='For sales orders'||c==='Supplier name')return `<td class="wrap">${esc(v)}</td>`;
+  if(c==='Description'||c==='Customer name'||c==='Customers'||c==='POs'||c==='For sales orders'||c==='Supplier name'||c==='Customer / for')return `<td class="wrap">${esc(v)}</td>`;
   return `<td>${esc(v)}</td>`}
-function filtered(view){const q=$('#q').value.trim().toLowerCase(),fs=$('#fst').value,fd=$('#fdue').value,r1=$('#rd1').value,r2=$('#rd2').value;
-  return T[view].filter(r=>(!fs||r.Status===fs)&&(!q||Object.values(r).some(x=>String(x??'').toLowerCase().includes(q)))
+function filtered(view){const q=$('#q').value.trim().toLowerCase(),fs=$('#fst').value,fd=$('#fdue').value,r1=$('#rd1').value,r2=$('#rd2').value,ft=$('#ftype').value,cf=CF[view]||{};
+  return T[view].filter(r=>(!fs||r.Status===fs)&&(view!=='mrp'||!ft||r.Type===ft)&&Object.entries(cf).every(([c,f])=>cfOk(c,r[c],f))&&(!q||Object.values(r).some(x=>String(x??'').toLowerCase().includes(q)))
     &&(view!=='lines'||((!fd||r.Due===fd)&&(!r1||r.Required>=r1)&&(!r2||(r.Required&&r.Required<=r2)))))}
 function money(rows,c){const by={};rows.forEach(r=>{const k=r.Currency||'GBP';by[k]=(by[k]||0)+(+r[c]||0)});return Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${fmt(v)}`).join(' · ')||'0'}
 function tiles(rows){const t=[],add=(b,s,cls,st)=>t.push(`<div class="tile ${cls||''}" data-st="${esc(st||'')}"><b>${b}</b><span>${esc(s)}</span></div>`),n=s=>rows.filter(r=>r.Status===s).length;
@@ -174,6 +189,9 @@ function tiles(rows){const t=[],add=(b,s,cls,st)=>t.push(`<div class="tile ${cls
   else if(VIEW==='parts'){add(fmt(rows.length),'parts');add(fmt(n('Order now')),'to order now','r','Order now');
     add(fmt(rows.reduce((a,r)=>a+(+r['To order']||0),0)),'quantity to order','r','Order now');add(fmt(n('PO overdue')),'PO overdue','r','PO overdue');
     add(fmt(n('On order')),'on order','m','On order');add(fmt(n('In stock')),'in stock','g','In stock');add(fmt(n('Stock order - no sales order')),'stock order, no sales order','','Stock order - no sales order')}
+  else if(VIEW==='mrp'){add(fmt(rows.length),'needs');add(fmt(n('Order now')),'order now','r','Order now');add(fmt(n('To order')),'to order later','a','To order');
+    add(fmt(n('PO overdue')),'PO overdue','r','PO overdue');add(fmt(n('On order')),'on order','m','On order');add(fmt(n('In stock')),'in stock','g','In stock');
+    add(money(rows.filter(r=>+r['Remaining qty']>0),'Value to order'),'to order (at last price)')}
   else if(VIEW==='pos'){add(fmt(rows.length),'open PO lines');add(fmt(n('Overdue - not arrived')),'overdue - not arrived','r','Overdue - not arrived');
     add(fmt(n('Overdue - part arrived')),'overdue - part arrived','a','Overdue - part arrived');add(fmt(n('Part arrived')),'part arrived','g','Part arrived');
     add(fmt(n('Due')),'due','m','Due');add(money(rows,'Value left'),'still to come')}
@@ -183,10 +201,13 @@ function draw(){if(!D||!VIEWS[VIEW])return;const V=VIEWS[VIEW];$('#vtitle').text
   if(SORT&&SORT.v===VIEW){const c=SORT.c,s=SORT.d;rows=rows.slice().sort((a,b)=>{const x=a[c],y=b[c];return (NUM.has(c)?(+x||0)-(+y||0):String(x??'').localeCompare(String(y??'')))*s})}
   const cols=V.cols,show=rows.slice(0,3000);
   $('#cnt').textContent=`${fmt(rows.length)} row${rows.length==1?'':'s'}`+(rows.length>3000?' (first 3,000 shown - filter, or use ⬇ Excel)':'');
-  $('#tbl').innerHTML=`<table><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.v===VIEW&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
-    (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${T[VIEW].length?' with these filters':''}.</td></tr>`)+'</tbody></table>'}
+  const ae=document.activeElement,fc=ae&&ae.dataset&&ae.dataset.cf,pos=fc?ae.selectionStart:0,cf=CF[VIEW]||{};
+  $('#tbl').innerHTML=`<table><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.v===VIEW&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr>`+
+    `<tr class="flt">${cols.map(c=>`<td><input data-cf="${esc(c)}" value="${esc(cf[c]||'')}" placeholder="${NUM.has(c)?'>0, =5':'contains…'}"></td>`).join('')}</tr></thead><tbody>`+
+    (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${T[VIEW].length?' with these filters':''}.</td></tr>`)+'</tbody></table>';
+  if(fc){const i=[...$$('#tbl input[data-cf]')].find(x=>x.dataset.cf===fc);if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}}
 function counts(){$('#n-lines').textContent=fmt(T.lines.filter(r=>r.Status==='Needed - not ordered'||r.Status==='Part covered - rest to order').length)||'';
-  $('#n-parts').textContent=fmt(T.parts.filter(r=>r.Status==='Order now').length)||'';$('#n-pos').textContent=fmt(T.pos.filter(r=>/^Overdue/.test(r.Status)).length)||''}
+  $('#n-parts').textContent=fmt(T.parts.filter(r=>r.Status==='Order now').length)||'';$('#n-mrp').textContent=fmt(T.mrp.filter(r=>r.Status==='Order now').length)||'';$('#n-pos').textContent=fmt(T.pos.filter(r=>/^Overdue/.test(r.Status)).length)||''}
 function stOptions(){const v=$('#fst').value;$('#fst').innerHTML='<option value="">Status: all</option>'+(ST[VIEW]||[]).map(s=>`<option>${esc(s)}</option>`).join('');if((ST[VIEW]||[]).includes(v))$('#fst').value=v}
 const ORDER={parts:['Order now','PO overdue','On order','Stock order - no sales order','In stock']};
 function rowsOf(t){return (t.rows||[]).map(a=>{const o={};(t.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o})}
@@ -199,16 +220,19 @@ function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loadin
     $('#asat').textContent=`Sage X3 as at: orders ${days.so_lines||'?'} · POs ${days.po_lines||'?'} · stock ${days.stock||'?'} · ${fmt(T.lines.length)} FGSL order lines, ${fmt(T.parts.length)} parts, ${fmt(T.pos.length)} PO lines`;
     const miss=(m.missing||[]).filter(x=>['products','stock','po_lines','so_lines'].includes(x));
     $('#msgs').innerHTML=miss.length?`<div class="warn">Not in the data for ${esc(ENVS[ENV])} yet: <b>${esc(miss.join(', '))}</b>. The figures that depend on them are missing until Sage X3 is read again.</div>`:'';
-    counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the FGSL lines: ${esc(e.message)}</div>`})}
+    counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the FGSL lines: ${esc(e.message)}</div>`});
+  T.mrp=[];get('/api/live-orders/search/data?what=mrp').then(d=>{if(gen!==GEN||env!==ENV)return;MD=d;T.mrp=rowsOf(d);counts();if(VIEW==='mrp')draw()})
+    .catch(e=>{if(gen!==GEN)return;if(VIEW==='mrp')$('#msgs').innerHTML=`<div class="err">Couldn't read the MRP lines: ${esc(e.message)}</div>`})}
 function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
-  $('#view').classList.toggle('hide',!data);$('#help').classList.toggle('hide',v!=='help');$$('.fl').forEach(el=>el.classList.toggle('hide',v!=='lines'));
+  $('#view').classList.toggle('hide',!data);$('#help').classList.toggle('hide',v!=='help');$$('.fl').forEach(el=>el.classList.toggle('hide',v!=='lines'));$('#ftype').classList.toggle('hide',v!=='mrp');
   stOptions();try{sessionStorage.setItem('fgslTab',v)}catch(e){}if(data)draw()}
 $('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 $('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t||!t.dataset.st)return;$('#fst').value=t.dataset.st;draw()});
 $('#tbl').addEventListener('click',e=>{const a=e.target.closest('a[data-part]');if(a){$('#q').value=a.dataset.part;$('#fst').value='';draw();return}
   const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
-['#q','#fst','#fdue','#rd1','#rd2'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
-$('#clr').onclick=()=>{['#q','#fst','#fdue','#rd1','#rd2'].forEach(s=>$(s).value='');draw()};
+['#q','#fst','#fdue','#rd1','#rd2','#ftype'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
+let CFT=null;$('#tbl').addEventListener('input',e=>{const i=e.target.closest('input[data-cf]');if(!i)return;(CF[VIEW]=CF[VIEW]||{})[i.dataset.cf]=i.value;clearTimeout(CFT);CFT=setTimeout(draw,150)});
+$('#clr').onclick=()=>{['#q','#fst','#fdue','#rd1','#rd2','#ftype'].forEach(s=>$(s).value='');CF[VIEW]={};draw()};
 $('#csv').onclick=()=>{if(!VIEWS[VIEW])return;const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),qt=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>qt(r[c])).join(','))).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`FGSL_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
@@ -220,6 +244,11 @@ $('#sx').onclick=sideClose;$('#scrim').onclick=sideClose;document.addEventListen
 $('#ugbtn').onclick=()=>side('/api/live-orders/fgsl/guide','📖 FGSL Stock Lines Sage X3 - user guide');
 $('#archbtn').onclick=()=>side('/api/live-orders/architecture#fgsl','🏗 System architecture - FGSL Stock Lines');
 try{const t=sessionStorage.getItem('fgslTab');go(VIEWS[t]||t==='help'?t:'lines')}catch(e){go('lines')}
+// 15 Dec: Live Orders' PO Suggestions asks for the SDI MRP tab (sessionStorage fgslGo, shared by the portal's frames)
+function goAsked(){try{const v=sessionStorage.getItem('fgslGo');if(v&&VIEWS[v]){sessionStorage.removeItem('fgslGo');go(v)}}catch(e){}}
+goAsked();setInterval(goAsked,1500);
+// ... or #mrp / ?tab=mrp in the address
+try{if(/(^|[#&?])(tab=)?mrp\b/.test(location.hash+location.search))go('mrp')}catch(e){}
 load();
 </script>
 <!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->

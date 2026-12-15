@@ -205,7 +205,8 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
     <div class="tbl" id="t2"></div></div></section>
 
   <section class="view" id="v-po"><div class="card">
-    <h2>PO Suggestions</h2><p class="note">Purchasing's list: bought-in parts the open works orders are short of - how many to order, when they're needed, when to order by (the usual lead time on the part's Sage X3 purchase orders), and who it was bought from last. <b>Nothing is sent to Sage X3</b> - raise the orders in X3 as now. The quantities are the same as Shortages.</p>
+    <h2>PO Suggestions</h2><p class="note">Purchasing's list: bought-in parts the open works orders are short of - how many to order, when they're needed, when to order by (the usual lead time on the part's Sage X3 purchase orders), and who it was bought from last. <b>Nothing is sent to Sage X3</b> - raise the orders in X3 as now. The quantities are the same as Shortages.
+      <b>FGSL parts and raw materials together</b> - each with its supplier, the sales or works order it's for and its project, searchable column by column and always current: <a href="#" id="tomrp" title="Open SDI MRP on the FGSL Stock Lines Sage X3 screen">🧭 SDI MRP</a>.</p>
     <div class="bar"><select id="pst"><option value="now">Order now (and late)</option><option value="week">Now and this week</option><option value="">All</option></select>
       <select id="pco"><option value="">Orders and call-offs</option><option value="0">Orders only</option><option value="1">Call-offs only</option></select>
       <input id="pq" placeholder="Search part, description or supplier" size="30"><button id="csv3">Export CSV</button><span class="muted" id="pcount"></span></div>
@@ -552,6 +553,11 @@ $('#csv2').onclick=()=>csv(`Shortages_${today}.csv`,['Component','Description','
   shortRows().map(a=>[a.c,a.d,Math.round(a.short*100)/100,Math.round(a.need*100)/100,a.stock,a.po,a.due,a.wo,a.n,a.first,[...a.ws].join(' ')]));
 
 // PO Suggestions (26 Nov, James: "suggest them for people to raise") - built by po_suggestions.py; read-only
+// 15 Dec (Dave / James: "incorporate FGSL into PO Suggestions (SDI MRP)"): FGSL and raw materials, live, on the FGSL
+// screen's SDI MRP tab - one list in one place. In the portal the link switches screen; on its own it opens the portal there.
+document.addEventListener('click',e=>{const a=e.target.closest('#tomrp');if(!a)return;e.preventDefault();
+  try{sessionStorage.setItem('fgslGo','mrp')}catch(x){}
+  try{if(window.top!==window){window.top.location.hash='fgsl';return}}catch(x){}location.href='/#fgsl'});
 const PST={LATE:['Late','RED'],NOW:['Order now','RED'],WEEK:['This week','AMBER'],LATER:['Later','GREEN'],NODATE:['No date','']};
 function poRows(){const st=$('#pst').value,co=$('#pco').value,q=$('#pq').value.trim().toLowerCase();
   return (D.pos||[]).filter(x=>(!st||(st==='now'?['LATE','NOW'].includes(x.status):['LATE','NOW','WEEK'].includes(x.status)))&&(!co||String(+!!x.call_off)===co)&&

@@ -39,7 +39,7 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
 
 # 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
 # route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
-WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni", "pf", "fgsl", "partso")
+WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni", "pf", "fgsl", "partso", "mrp")
 FRESH = ("pf", "partso")   # 15 Dec: partso too - its Access copy refreshes on its own clock       # 14 Dec: worked out on every ask (light), so a payment read or a mark shows at once
 NOCACHE = ("live",)
 
@@ -1007,6 +1007,127 @@ def _supplier_names(D):
         f = newest(D.root, "suppliers")
         D._sup = {str(g(r, "_id", "code")).strip(): g(r, "companyName1", "shortCompanyName") for r in (rows_of(f) if f else [])}
     return D._sup
+
+
+# 15 Dec (Dave: "MRP = Enterprise Planning. Suggests orders for FGSL (buy and sell top level parts) and RAWML (materials
+# for manufactured units) ... BP = supplier, Product, Product Description (1, 2, 3), Planned Qty, Remaining Qty,
+# Required Date, Source Document = Sales Order or Works Order, Project ... a search function like PARTS LIST ... in date
+# order. MAYBE THIS IS JUST PO SUGGESTIONS - BUT WITH THE EXTRA INFO"; James: "can switch between the 2 and add in
+# supplier"): SDI MRP - one row per source line, FGSL from open sales order lines and RAWML from the open works orders'
+# material lines, each part's stock (status A, allocated included) then its open PO lines shared out in required-date
+# order (a PO raised for that sales order first), so nothing is counted twice; what's left is to order.
+MRP_CATS = {"FGSL": "Sales order", "RAWML": "Works order"}
+MRP_COLS = [("Status", "t"), ("Type", "t"), ("Required", "d"), ("Order by", "d"), ("Supplier", "t"),
+            ("Supplier name", "t"), ("Part", "t"), ("Description", "t"), ("Unit", "t"), ("Planned qty", "n"),
+            ("From stock", "n"), ("From POs", "n"), ("Remaining qty", "n"), ("Source", "t"), ("Source document", "t"),
+            ("Customer / for", "t"), ("Project", "t"), ("POs", "t"), ("Last price", "n"), ("Currency", "t"),
+            ("Value to order", "n"), ("Lead time (days)", "n")]
+MRP_ORDER_NOW, MRP_TO_ORDER, MRP_OVERDUE, MRP_ON_ORDER, MRP_IN_STOCK = (
+    "Order now", "To order", "PO overdue", "On order", "In stock")
+
+
+def mrp(D, today=None):
+    today = today or dt.date.today()
+    tday = str(today)
+    cat = {c: str(g(p, "productCategory.code")).strip().upper() for c, p in D.prod.items()}
+    sup = _supplier_names(D)
+    demand = collections.defaultdict(list)
+    # FGSL: open sales order lines
+    for r in D.so:
+        p = str(g(r, "product.code")).strip()
+        if cat.get(p) != "FGSL" or closed(r.get("lineStatus")):
+            continue
+        out = max(0.0, num(r.get("quantityInSalesUnitOrdered")) - num(r.get("quantityInSalesUnitDelivered")))
+        if out > 1e-9:
+            so, ln = str(g(r, "salesOrder.id", "salesOrder")).strip(), str(g(r, "lineNumber")).strip()
+            cu = str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer")).strip()
+            demand[p].append(dict(req=day(r.get("requestedDeliveryDate")) or "", qty=out, kind="Sales order",
+                                  doc=f"{so}/{ln}", so=so, who=D.cust.get(cu) or cu, proj=str(g(r, "project.id") or ""),
+                                  unit=g(r, "salesUnit.code")))
+    # RAWML: the open works orders' material lines (required less consumed)
+    so_proj = {str(g(r, "salesOrder.id", "salesOrder")).strip(): str(g(r, "project.id") or "") for r in D.so}
+    wo_info = {}
+    for r in D.wo:
+        st = str(g(r, "workOrderStatus")).lower()
+        if closed(r.get("lineStatus")) or closed(st) or st in ("planned", "suggested", "2", "3"):
+            continue
+        wo_info.setdefault(str(g(r, "workOrder.number", "workOrder")),
+                           (str(g(r, "product.code")).strip(), str(g(r, "salesOrder") or "").strip()))
+    for r in D.wom:
+        wo = str(g(r, "number.number", "workOrder.number", "number"))
+        p = str(g(r, "product.code")).strip()
+        if wo not in wo_info or closed(r.get("materialStatus")) or cat.get(p) != "RAWML":
+            continue
+        need = max(0.0, num(r.get("requiredQuantity")) - num(r.get("consumedQuantity")))
+        if need > 1e-9:
+            made, so = wo_info[wo]
+            demand[p].append(dict(req=day(r.get("requirementDate")) or "", qty=need, kind="Works order",
+                                  doc=f"{wo}/{g(r, 'lineNumber._id', 'lineNumber')}", so=so,
+                                  who=f"{made}" + (f" (SO {so})" if so else ""), proj=so_proj.get(so, ""),
+                                  unit=g(D.prod.get(p, {}), "stockUnit.code")))
+    # the parts' open PO lines and their last PO (supplier, price, lead time)
+    po_open, last, leads = collections.defaultdict(list), {}, collections.defaultdict(list)
+    for r in D.po:
+        p = str(g(r, "product.code")).strip()
+        if p not in demand:
+            continue
+        od = day(r.get("orderDate")) or ""
+        if p not in last or od > (day(last[p].get("orderDate")) or ""):
+            last[p] = r
+        ex = day(r.get("expectedReceiptDate")) or ""
+        if od and ex:
+            n = (dt.date.fromisoformat(ex) - dt.date.fromisoformat(od)).days
+            if 0 <= n <= FG_MAX_LEAD:
+                leads[p].append(n)
+        if yes(r.get("isClosed")) or closed(r.get("lineStatus")):
+            continue
+        left = max(0.0, _po_left(r))
+        if left > 1e-9:
+            po_open[p].append(dict(use=left, no=str(g(r, "purchaseOrder.id", "purchaseOrder")).strip(),
+                                   ln=str(g(r, "lineNumber")).strip(), exp=day(r.get("expectedReceiptDate")) or "",
+                                   so=str(g(r, "salesOrder.id", "salesOrder") or "").strip()))
+    rows, tot = [], collections.Counter()
+    for p in sorted(demand):
+        pr = D.prod.get(p, {})
+        desc = " · ".join(shown(D, pr)) if pr else ""
+        left_stock = max(0.0, D.free[p] + D.alloc[p])
+        pos_ = sorted(po_open.get(p, []), key=lambda x: (x["exp"] or "9999-99-99", x["no"], num(x["ln"])))
+        lr = last.get(p, {})
+        lsup = str(g(lr, "orderFromSupplier._id", "orderFromSupplier") or "").strip()
+        price, cur = (num(lr.get("grossPrice")), g(lr, "currency.code")) if lr else ("", "")
+        lv = sorted(leads.get(p, []))
+        lead = lv[len(lv) // 2] if lv else ""
+        sos_on = {d["so"] for d in demand[p] if d["kind"] == "Sales order"}
+        for d in sorted(demand[p], key=lambda d: (d["req"] or "9999-99-99", d["doc"])):
+            fs = min(d["qty"], left_stock)
+            left_stock -= fs
+            need, used = d["qty"] - fs, []
+            for x in sorted(pos_, key=lambda x: (not (d["so"] and x["so"] == d["so"]),)):
+                if need <= 1e-9:
+                    break
+                if x["use"] <= 1e-9 or (x["so"] and x["so"] != d["so"] and x["so"] in sos_on):
+                    continue
+                t = min(need, x["use"])
+                x["use"] -= t
+                need -= t
+                used.append((x, t))
+            order_by = str(dt.date.fromisoformat(d["req"]) - dt.timedelta(days=lead or 0)) if need > 1e-9 and d["req"] else ""
+            if need > 1e-9:
+                st = MRP_ORDER_NOW if (not order_by or order_by <= tday) else MRP_TO_ORDER
+            elif not used:
+                st = MRP_IN_STOCK
+            elif any(x["exp"] and x["exp"] < tday for x, _ in used):
+                st = MRP_OVERDUE
+            else:
+                st = MRP_ON_ORDER
+            rows.append([st, cat.get(p, ""), d["req"], order_by, lsup, sup.get(lsup, ""), p, desc, d["unit"], q(d["qty"]),
+                         q(fs), q(d["qty"] - fs - need), q(need), d["kind"], d["doc"], d["who"], d["proj"],
+                         "; ".join(f"{x['no']}/{x['ln']} {q(t)} due {x['exp'] or '?'}" for x, t in used),
+                         price, cur, round(need * price, 2) if price != "" else "", lead])
+            tot[st] += 1
+            tot[cat.get(p, "")] += 1
+    rows.sort(key=lambda r: (r[2] or "9999-99-99", r[6], r[14]))
+    return dict(cols=MRP_COLS, rows=rows, totals=dict(tot), today=tday, cats=MRP_CATS)
 
 
 def fgsl(D, today=None):

@@ -4185,6 +4185,26 @@
    "jira_updated": "15 Dec 16:16",
    "sdi_only": "False",
    "next_action": "Deploy (pull, robocopy, apply); Selina to try it and say what's missing."
+  },
+  {
+   "id": "SCRUM-425",
+   "ref": "",
+   "jira": "SCRUM-425",
+   "parent": "SCRUM-40",
+   "group": "Screens",
+   "area": "Production",
+   "title": "SDI MRP: what to order for FGSL and raw materials, searchable by column (Dave)",
+   "status": "In progress",
+   "priority": "",
+   "owner": "James Gray",
+   "raised_by": "Dave Wright",
+   "raised": "2026-12-15",
+   "answer": "15 Dec 16:34: built - 🧭 SDI MRP tab on FGSL Stock Lines Sage X3: one row per need (FGSL from open sales order lines, raw materials from open works orders' material lines), stock then open POs shared out in date order, Remaining qty to order, supplier (last PO), order-by date, source document, customer / made-for part, project; FGSL / raw materials switch; a search box under every heading on all four tabs. Live Orders' PO Suggestions links to it. Tests pass; browser check on made-up data, no errors.",
+   "finance_only": "False",
+   "kind": "Jira item",
+   "jira_updated": "15 Dec 16:34",
+   "sdi_only": "False",
+   "next_action": "Deploy (pull, robocopy, apply); Dave to try it on SDI Mig / We are SDI and say what's missing."
   }
  ]
 }

@@ -25,7 +25,34 @@ supply comes from. The number on the tab is the lines still short.</li>
 <li><b>🛒 Parts to buy</b> - one row per part: what the orders need, the stock, what's on order and <b>To order</b>. Parts
 to order come first, most urgent order-by date first. The number on the tab is the parts to order now.</li>
 <li><b>🚚 On order (POs)</b> - every open purchase order line on an FGSL part, earliest expected date first, with what has
-arrived so far and how late it is. The number on the tab is the overdue lines.</li></ul>"""),
+arrived so far and how late it is. The number on the tab is the overdue lines.</li>
+<li><b>🧭 SDI MRP</b> - what to order for FGSL parts <i>and</i> raw materials, one row per need (see below). The number on
+the tab is the needs to order now.</li></ul>
+<p><b>Search any column:</b> under every heading there's a box. Text finds anything containing it; start with <b>=</b>
+for an exact match (<b>=</b> on its own finds the empty ones); numbers take <b>&gt;0</b>, <b>&lt;10</b>, <b>=5</b>,
+<b>!=0</b>. The boxes work together, and with the search box and filters above. <b>✕ Clear</b> empties them.</p>"""),
+    ("SDI MRP - what to order (FGSL and raw materials)", """<p>Dave's planning list (15 Dec): Sage X3's purchase / transfer
+suggestions, made easy to search. One row per <b>need</b>:</p>
+<ul><li><b>FGSL</b> - each open sales order line on a part bought in and sold as it is.</li>
+<li><b>Raw materials (RAWML)</b> - each open works order's material line still to issue (required less consumed).</li></ul>
+<p>Switch between <b>FGSL and raw materials</b>, <b>FGSL</b> only or <b>Raw materials</b> only with the box above the list.
+Each part's stock (status A) and then its open POs are shared out to its needs, earliest required date first, so nothing
+counts twice; what's left is <b>Remaining qty</b> - the quantity to order.</p>
+<table><tr><th>Column</th><th>What it is</th></tr>
+<tr><td>Supplier, Supplier name</td><td>The supplier (Sage X3's BP) of the part's last purchase order</td></tr>
+<tr><td>Part, Description</td><td>The product and its descriptions (1, 2 and 3)</td></tr>
+<tr><td>Planned qty</td><td>What the order line or works order still needs</td></tr>
+<tr><td>From stock, From POs</td><td>How much of it the stock and the open POs cover</td></tr>
+<tr><td>Remaining qty</td><td>What's left to order (red when there is any)</td></tr>
+<tr><td>Required</td><td>The delivery date (sales order) or the material's requirement date (works order)</td></tr>
+<tr><td>Order by</td><td>Required less the lead time of the part's POs (order date to expected date)</td></tr>
+<tr><td>Source, Source document</td><td>Sales order or Works order, and its number / line</td></tr>
+<tr><td>Customer / for</td><td>The customer, or the part the works order makes (and its sales order)</td></tr>
+<tr><td>Project</td><td>The sales order's project, where it has one</td></tr>
+<tr><td>Last price, Value to order</td><td>The last PO's price, and Remaining qty at that price</td></tr></table>
+<p><b>Status:</b> <b>Order now</b> (short, and the order-by date has come), <b>To order</b> (short, order by the date
+shown), <b>PO overdue</b> (covered by a PO that's late), <b>On order</b>, <b>In stock</b>. The list is in date order;
+click a heading to sort. Live Orders' <b>PO Suggestions</b> tab links here. Read-only: you raise the POs in Sage X3.</p>"""),
     ("How a line's supply is worked out", """<ol>
 <li><b>Stock first.</b> The part's stock in status A (allocated included) is shared out to its open order lines, earliest
 required date first. Stock in another status (quarantine, for example) isn't counted.</li>
