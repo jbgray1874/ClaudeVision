@@ -372,6 +372,7 @@ def _read_rec(pdf, name, source, rel, force=False):
     No Sage X3 data is touched here: the match is worked out when the screen looks (and by the page, not the reader)."""
     sha = hashlib.sha1(pdf).hexdigest()
     rec = _load_read(sha)
+    old = rec if rec and rec.get("data") and not rec.get("error") else None
     if rec is None or force or rec.get("error"):
         rec = dict(id=sha, name=name, source=source, rel=rel, size=len(pdf),
                    read_at=dt.datetime.now().isoformat(timespec="seconds"))
@@ -394,6 +395,10 @@ def _read_rec(pdf, name, source, rel, force=False):
                 busy.unlink()
             except OSError:
                 pass
+        if old and rec.get("error"):
+            # 15 Dec (a re-read of Dice Display 8144 from the command line had no key): reading again never throws away
+            # a good reading - when the new read fails, the earlier one stays and the failure is said
+            raise ReadError(f"Not read again: {rec['error']} The earlier reading is kept.")
         _jsave(work_dir() / "reads" / f"{sha}.json", rec)
         _tally(rec)
         return rec, True
@@ -2286,6 +2291,47 @@ def _auto_files():
                 lock=w / "_auto.lock", log=w / "auto.log")
 
 
+def reread(which, env="mig", say=print):
+    """15 Dec (James: Dice Display 8144): read one invoice again - found by its invoice number as read, or its reading's
+    id - from where it was read (an upload, the PL Invoices folder or its copy), exactly as Read again on the screen.
+    A failed read keeps the earlier reading."""
+    w = str(which).strip()
+    recs = []
+    for f in (work_dir() / "reads").glob("*.json"):
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (r.get("id") or "").startswith(w.lower()) or _norm((r.get("data") or {}).get("invoice_number")) == _norm(w):
+            recs.append(r)
+    if not recs:
+        say(f"No reading with invoice number or id {w} in {work_dir()}")
+        return []
+    out = []
+    for r in recs:
+        say(f"Reading again: {r.get('rel') or r.get('name')} (read before {str(r.get('read_at')).replace('T', ' ')})")
+        tries = [dict(id=r["id"])] + ([dict(rel=r["rel"], base="copy" if r.get("source") == "folder copy" else "share")]
+                                      if r.get("rel") else [])
+        row, err = None, ""
+        for src in tries:
+            try:
+                row = post_read(json.dumps(src).encode(), env=env, force="1")
+                break
+            except ReadError as e:
+                err = str(e)
+        if not row:
+            say(f"  not read again: {err}")
+            continue
+        d = (_load_read(r["id"]) or {}).get("data") or {}
+        oth = ", ".join(str(x) for x in d.get("other_invoice_numbers") or []) or "none"
+        say(f"  {row['status'].upper()} | {row['supplier_name']} | invoice {row['invoice_number']} | gross {row['gross']} | "
+            f"other invoices in the PDF: {oth}")
+        for x in row["reasons"][:4]:
+            say(f"    - {x}")
+        out.append(row)
+    return out
+
+
 def _key_from_env_file():
     """A scheduled task has no portal .env loaded: take ANTHROPIC_API_KEY from it, as the service does (never shown)."""
     if os.getenv("ANTHROPIC_API_KEY", "").strip():
@@ -2496,6 +2542,11 @@ def main(argv=None):
     t.add_argument("--max-run", type=int, help=f"at most N Claude reads in this run (default {AUTO_MAX_RUN})")
     t.add_argument("--max-day", type=int, help=f"at most N in a day (default {AUTO_MAX_DAY})")
     t.add_argument("--dry-run", action="store_true", help="say what it would read; call Claude for nothing")
+    rr = sub.add_parser("reread", help="read one invoice again by its invoice number (or reading id) - as Read again on the screen")
+    rr.add_argument("which", help="the invoice number as read (e.g. 8144), or the reading's id")
+    rr.add_argument("--env", default="mig")
+    rr.add_argument("--work", help="the work folder (PurchaseInvoices)")
+    r.add_argument("--work", help="the work folder (PurchaseInvoices)")
     x = sub.add_parser("access-export", help="write Access's PO lines (last 18 months) for the Access test switch - read-only")
     x.add_argument("--work", help="the work folder (PurchaseInvoices)")
     a = ap.parse_args(argv)
@@ -2508,6 +2559,13 @@ def main(argv=None):
         if a.work:
             os.environ["PINV_WORK"] = a.work
         auto_run(a.days, a.max_run, a.max_day, a.dry_run)
+        return
+    if getattr(a, "work", None):
+        os.environ["PINV_WORK"] = a.work
+    if a.cmd in ("read", "reread"):
+        _key_from_env_file()            # 15 Dec: as the screen and the background reader - the portal's key, never shown
+    if a.cmd == "reread":
+        reread(a.which, a.env)
         return
     if a.cmd == "read":
         up = post_upload(Path(a.pdf).read_bytes(), Path(a.pdf).name)

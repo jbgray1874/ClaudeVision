@@ -226,6 +226,24 @@ d = look(read(k))
 ok(d["row"]["status"] == "matched" and any(c["what"] == "More than one invoice" and c["ok"] is None for c in d["match"]["checks"]),
    "the same invoice printed twice in one PDF (a copy page): noted, still Matched")
 ok("other_invoice_numbers" in M.SCHEMA["required"] and "other_invoice_numbers" in M.SYSTEM, "Claude is asked for the other invoices in a PDF")
+# 15 Dec (Dice Display 8144 re-read from the command line had no key): reading again never throws away a good reading
+k36 = [r["id"] for r in M.get_list("mig")["rows"] if r["invoice_number"] == "I36"][0]
+_cr = M.claude_read
+def _no_key(pdf):
+    raise M.ReadError("Claude isn't switched on (test).")
+M.claude_read = _no_key
+try:
+    M.post_read(json.dumps({"id": k36}).encode(), env="mig", force="1")
+    ok(False, "a failed re-read says so")
+except M.ReadError as e:
+    ok("earlier reading is kept" in str(e) and (M._load_read(k36) or {}).get("data"),
+       "a re-read that fails keeps the earlier reading (and says so)")
+M.claude_read = _cr
+said = []
+rr = M.reread("I36", "mig", say=said.append)
+ok(rr and rr[0]["status"] == "check" and any("other invoices in the PDF: I36B" in x for x in said),
+   "reread by invoice number (command line): read again from where it was, the result and the other invoices shown")
+ok(M.reread("NOPE-999", "mig", say=said.append) == [] and "No reading" in said[-1], "  ... an invoice number never read: says so")
 # duplicates last - they change the first invoice's result too
 first = read(inv("I21", number="DUP-1"))
 second = read(inv("I22", number="DUP-1"))
