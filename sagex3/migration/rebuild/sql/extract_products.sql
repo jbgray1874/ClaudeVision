@@ -75,7 +75,10 @@ SELECT CAST(LTRIM(RTRIM(PMA_PART_ONLY)) AS nvarchar(60)) COLLATE DATABASE_DEFAUL
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_UOM, ''))) AS nvarchar(10)))    AS uom,
        -- 10 Dec (Dave, SCRUM-411): the SDI drawing number and revision (product Page 4 in Access)
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DRAWING, ''))) AS nvarchar(20)))     AS drawing,
-       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DRAWING_REV, ''))) AS nvarchar(10))) AS drawing_rev
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DRAWING_REV, ''))) AS nvarchar(10))) AS drawing_rev,
+       -- 15 Dec (James Ryan, SCRUM-374): the commodity code and country of origin Access's commercial invoice prints
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_COMMODITY_CODE, ''))) AS nvarchar(20))) AS commodity,
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_ANAL_FIELD5, ''))) AS nvarchar(20)))    AS origin
 INTO   #pma
 FROM   dbo.ASC_PMA_TBL
 WHERE  LTRIM(RTRIM(ISNULL(PMA_PART_ONLY, ''))) <> ''
@@ -177,7 +180,10 @@ SELECT 'ITEM' AS grid, i.code, i.TCLCOD,
        REPLACE(REPLACE(REPLACE(ISNULL(p.desc3, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS desc3_full,
        -- 10 Dec (Dave, SCRUM-411): drawing number and revision - the last two columns; older builds ignore them
        REPLACE(REPLACE(REPLACE(ISNULL(p.drawing, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing,
-       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev
+       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev,
+       -- 15 Dec (SCRUM-374): commodity code and country of origin - the last two columns; older builds ignore them
+       REPLACE(REPLACE(REPLACE(ISNULL(p.commodity, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS commodity,
+       REPLACE(REPLACE(REPLACE(ISNULL(p.origin, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS origin
 FROM   #itm i
 LEFT JOIN #dq d ON d.code = i.code
 LEFT JOIN #pma p ON p.code = i.code
@@ -196,7 +202,10 @@ SELECT 'MASTER' AS grid, a.code,
        ISNULL(p.weight_uom, '') AS weight_uom,
        ISNULL(s.base_price, 0) AS base_price,
        REPLACE(REPLACE(REPLACE(ISNULL(p.drawing, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing,
-       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev
+       REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev,
+       -- 15 Dec (SCRUM-374): commodity code and country of origin - the last two columns; older builds ignore them
+       REPLACE(REPLACE(REPLACE(ISNULL(p.commodity, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS commodity,
+       REPLACE(REPLACE(REPLACE(ISNULL(p.origin, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS origin
 FROM   #all a
 LEFT JOIN #pma p ON p.code = a.code
 LEFT JOIN #stk s ON s.code = a.code

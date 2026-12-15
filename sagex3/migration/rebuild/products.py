@@ -129,10 +129,10 @@ def load(extract):
     global FULL_DESC3
     FULL_DESC3 = any(len(r) > 14 for r in grids["ITEM"])
     for r in grids["ITEM"]:
-        r = [val(x) for x in r] + [""] * 17
-        item[r[0]].append(r[:17])                     # [14]: description 3 in full (9 Dec; blank in older extracts)
+        r = [val(x) for x in r] + [""] * 19
+        item[r[0]].append(r[:19])                     # [17] [18]: commodity code, origin (15 Dec; blank in older)                     # [14]: description 3 in full (9 Dec; blank in older extracts)
                                                       # [15] [16]: drawing number, revision (10 Dec; blank in older)
-    master = {val(r[0]): ([val(x) for x in r] + [""] * 13)[:13] for r in grids["MASTER"]}   # [11] [12]: drawing, rev
+    master = {val(r[0]): ([val(x) for x in r] + [""] * 15)[:15] for r in grids["MASTER"]}   # [11] [12]: drawing, rev; [13] [14]: commodity, origin
     use = {val(r[0]): ([val(x) for x in r] + [""] * 21)[:21] for r in grids["USE"]}
     # a BOM line counts when it has a quantity - the rule vw_BOMP applies, without its
     # hard-coded list of 51 components left out (discovery, 31 Oct)
@@ -258,6 +258,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
 
     rows, held, codes_only, grouped, desc_check, run_ons, full_names = {}, [], [], [], [], [], {}
     drawings = {}                                     # product -> (drawing, revision, where it goes), SCRUM-411
+    customs = {}                                      # product -> (commodity code, origin, check), SCRUM-374
     d2_moved, d2_kept_out = [], []                    # 14 Dec (option B): what Description 2 held, moved to 3 / left out
     for x in sorted(why):
         cands = [(c, r) for c in raws[x] for r in item.get(c, [])]
@@ -276,6 +277,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             d1, d2, d3 = (clip(x3_text(v), 30) for v in r[2:5])
             full3 = x3_text(r[14]) if FULL_DESC3 and r[14] else d3
             dwg, drev = r[15], r[16]
+            comm, orig = r[17], r[18]
             units = [r[5] or "EA", r[6] or "EA", r[7] or "1", r[8] or "EA", r[9] or "1", r[10] or "KG",
                      r[11] or "0", r[12] or "0"]
             for c2, r2 in cands[1:]:
@@ -289,6 +291,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             d1, d2, d3 = (clip(x3_text(v), 30) for v in (m[3], m[4], m[5]))
             full3 = x3_text(m[5]) if FULL_DESC3 else d3
             dwg, drev = m[11], m[12]
+            comm, orig = m[13], m[14]
             units = ["EA", "EA", "1", "EA", "1", m[9] or "KG", m[8] or "0", m[10] or "0"]
             for c2 in raws[x][1:]:
                 held.append(["", x, c2, "", f"Access code {c2} becomes {x}, the same code as {c} - X3 keeps one product per code"])
@@ -345,6 +348,12 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         # template (Ethan to add both to ZSDIITM), and product_drawings.csv lists every product's pair - the file Live
         # Orders reads them from (its drawing register) until Sage X3's API offers the two fields.
         dwg, drev = x3_text(dwg).strip(), x3_text(drev).strip()
+        # 15 Dec (James Ryan, SCRUM-374): the commodity code and country of origin Access's commercial invoice prints
+        # (PMA_COMMODITY_CODE, PMA_ANAL_FIELD5). ZSDIITM has no column for them yet, so product_customs.csv lists every
+        # product's pair, checked: a code is 8 digits (the tariff heading) or 10; origin a 2-letter country, UK as GB.
+        cc, co = customs_pair(comm, orig)
+        if cc[0] or co[0]:
+            customs[x] = (cc[0], co[0], "; ".join(t for t in (cc[1], co[1]) if t))
         if dwg or drev:
             drawings[x] = (dwg, drev, "SDI Drawing Number / SDI Revision Number (import template)")
         # 14 Dec (James, option B; Marc: which documents print Description 1 + 2?): Description 2 only ever continues
@@ -534,6 +543,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                                            "Over 90 characters"], run_ons, [20, 32, 32, 32, 12, 40, 18])
     add_sheet(wb, "Drawing and revision", ["Product", "Drawing number", "Revision", "Goes to"],
               [[x, *drawings[x]] for x in sorted(drawings)], [20, 20, 10, 44])
+    add_sheet(wb, "Commodity and origin", ["Product", "Commodity code", "Country of origin", "Check"],
+              [[x, *customs[x]] for x in sorted(customs)], [20, 16, 10, 60])
     add_sheet(wb, "Not migrated", ["Product", "Access code(s)", "Description", "Grade", "Last sale", "Last purchase",
                                    "Last works order", "Why not"], not_migrated, [20, 20, 32, 12, 10, 10, 10, 90])
 
@@ -581,6 +592,10 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                                  "a description (Dave, 14 Dec): they go to Sage X3's SDI Drawing Number / SDI Revision "
                                  "Number through the import template, and product_drawings.csv lists them all - Live "
                                  "Orders' drawing register ('Drawing and revision')"],
+        ["Commodity and origin", f"{sum(1 for v in customs.values() if v[0]):,} products have a commodity code and "
+                                 f"{sum(1 for v in customs.values() if v[1]):,} a country of origin in Access; "
+                                 f"{sum(1 for v in customs.values() if v[2]):,} to check. ZSDIITM has no column for them "
+                                 "yet (SCRUM-374): product_customs.csv lists them for the update ('Commodity and origin')"],
         ["Units", "EA, conversion 1, as the template's guide records SDI's decision"],
         ["Merged codes", f"{len(held):,} Access products whose code becomes the same X3 code as another: one X3 product, "
                          "and both codes' stock, orders and BOM lines load on it ('Merged codes')"],
@@ -615,6 +630,13 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
 
     txt, n, lost = write_load(out, "Data with Headings", 4)
     assert n == len(data), (n, len(data))
+    with open(out.parent / "product_customs.csv", "w", encoding="utf-8", newline="") as f:   # SCRUM-374
+        w = csv.writer(f)
+        w.writerow(["product", "commodity_code", "origin", "check"])
+        for x in sorted(customs):
+            w.writerow([x, *customs[x]])
+            if x in S_COPIES:
+                w.writerow([S_COPIES[x], *customs[x]])
     with open(out.parent / "product_drawings.csv", "w", encoding="utf-8", newline="") as f:   # SCRUM-411
         w = csv.writer(f)
         w.writerow(["product", "drawing", "revision", "goes_to"])
@@ -631,6 +653,19 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         summary.update(include_found=include_found, include_not_found=include_not_found)
     return out, summary, rows, code
 
+
+def customs_pair(comm, orig):
+    """15 Dec (SCRUM-374): Access's commodity code and country of origin, checked. Returns ((code, why), (origin, why)):
+    a code keeps its digits only (Access has a stray character on one); 8 digits is the UK / EU tariff heading, 10 the
+    full import code - anything else is kept and named to check. Origin is the 2-letter country; Access's UK is GB."""
+    raw = str(comm or "").strip()
+    code = re.sub(r"[^0-9]", "", raw)
+    why = "" if not raw or len(code) in (8, 10) else (f"commodity code '{raw}': {len(code)} digits - 8 or 10 expected"
+                                                      if code else f"commodity code '{raw}' isn't a code")
+    o = str(orig or "").strip().upper()
+    o = {"UK": "GB", "ENGLAND": "GB", "GREAT BRITAIN": "GB", "CHINA": "CN", "POLAND": "PL"}.get(o, o)
+    owhy = "" if not o or re.fullmatch(r"[A-Z]{2}", o) else f"origin '{orig}' isn't a 2-letter country"
+    return (code, why), (o if not owhy else str(orig).strip(), owhy)
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
