@@ -752,6 +752,14 @@ def _find_pos(d, X):
         if not n or n in seen:
             continue
         seen.add(n)
+        # 15 Dec (the overnight read): suppliers print SDI's PO as "PO5031209", "PO-5031062", "JL-5031117"... - when the
+        # whole text isn't a PO number, the number in it is tried (Access POs are 5 to 7 digits)
+        if n not in X["by_norm"] and n not in X["legacy"]:
+            inner = [g for g in re.findall(r"\d{5,7}", n) if g in X["by_norm"] or g in X["legacy"]]
+            if inner:
+                notes.append(f"{raw} read as PO {inner[0]}")
+                n = inner[0]
+                seen.add(n)
         hits = []
         if n in X["by_norm"]:
             hits = [X["by_norm"][n]]

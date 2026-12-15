@@ -121,6 +121,8 @@ ok(d["row"]["status"] == "matched", f"Sage X3 PO number, price and quantity righ
 d = look(read(inv("I02", po="5029998")))
 ok(d["row"]["status"] == "matched" and "POH-T001" in d["match"]["pos"], "an Access PO number finds its Sage X3 PO through the register")
 ok(any("legacy-number register" in n for n in d["match"]["notes"]), "  ... and says it came through the register")
+d = look(read(inv("I02a", po="PO-5029998")))
+ok(d["match"]["pos"] == ["POH-T001"] and d["row"]["status"] == "matched", f"the PO printed as 'PO-5029998' is read as 5029998 ({d['match']['pos']})")
 d = look(read(inv("I02b", po="5031111", lines=(("PNL02", 2, 12.50),))))
 ok(d["match"]["pos"] == ["POH-T001"] and d["row"]["status"] == "matched",
    f"an Access PO with two candidate Sage X3 POs: the one with the invoice's part is picked (POH-T001) ({d['match']['pos']})")
