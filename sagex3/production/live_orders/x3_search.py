@@ -39,8 +39,8 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
 
 # 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
 # route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
-WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni", "pf", "fgsl")
-FRESH = ("pf",)       # 14 Dec: worked out on every ask (light), so a payment read or a mark shows at once
+WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni", "pf", "fgsl", "partso")
+FRESH = ("pf", "partso")   # 15 Dec: partso too - its Access copy refreshes on its own clock       # 14 Dec: worked out on every ask (light), so a payment read or a mark shows at once
 NOCACHE = ("live",)
 
 
@@ -1485,3 +1485,24 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# 15 Dec (James: "a new screen that can connect to both sage and access supply chain so the ID of both is shown but that
+# the part sales order details are on show"): orders that were PART done in Access when they moved - only the remainder
+# is in Sage X3 - put back together, line by line, Access beside Sage X3. The work is in part_orders.py (its Access copy,
+# read-only, refreshed in the background when over an hour old); it's loaded again when its file changes, no restart.
+def _part_orders():
+    import importlib.util
+    f = Path(__file__).resolve().parent / "part_orders.py"
+    m = sys.modules.get("_sdi_part_orders")
+    if m is None or getattr(m, "_mtime", None) != f.stat().st_mtime:
+        spec = importlib.util.spec_from_file_location("_sdi_part_orders", f)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        m._mtime = f.stat().st_mtime
+        sys.modules["_sdi_part_orders"] = m
+    return m
+
+
+def partso(D):
+    return _part_orders().build(D, g, day, desc=lambda c: " · ".join(descriptions(D.prod[c])) if c in D.prod else "")

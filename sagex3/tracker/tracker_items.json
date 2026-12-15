@@ -4165,6 +4165,26 @@
    "jira_updated": "15 Dec 13:35",
    "sdi_only": "False",
    "next_action": "Deploy (pull, robocopy, apply, restart); Dave to try it and say what's missing."
+  },
+  {
+   "id": "SCRUM-424",
+   "ref": "",
+   "jira": "SCRUM-424",
+   "parent": "SCRUM-40",
+   "group": "Customer Services",
+   "area": "Customer Services",
+   "title": "Part-completed sales orders: Access and Sage X3 side by side, both order numbers (Selina)",
+   "status": "In progress",
+   "priority": "",
+   "owner": "James Gray",
+   "raised_by": "Selina",
+   "raised": "2026-12-15",
+   "answer": "15 Dec 16:16: built - new tab 🧩 Part-completed orders on Customer Services Sage X3. Only what was still to deliver moved from Access, so here each part-done order is whole again: Access's ordered / delivered / invoiced (with its invoice numbers, read-only, refreshed hourly) beside what moved to Sage X3 and what Sage X3 has delivered and invoiced since, with both order numbers and a status per line. 16 tests pass; browser check on made-up orders, no errors. Next: deploy, then Selina to look at it.",
+   "finance_only": "False",
+   "kind": "Jira item",
+   "jira_updated": "15 Dec 16:16",
+   "sdi_only": "False",
+   "next_action": "Deploy (pull, robocopy, apply); Selina to try it and say what's missing."
   }
  ]
 }

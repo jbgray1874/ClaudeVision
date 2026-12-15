@@ -98,6 +98,8 @@ date, customer PO, part-shipped and due; Excel, or an Excel that refreshes itsel
 <td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
 <tr><td>📋 To invoice from Access</td><td>Selina's list of lines delivered in Access before go-live, ticked off as each
 is invoiced in Sage X3</td><td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>🧩 Part-completed orders</td><td>Orders part done in Access when they moved: the whole order again, Access
+beside Sage X3, with both order numbers</td><td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
 <tr><td>💷 Pro formas</td><td>Each pro forma: paid, part paid or waiting, and which orders can be released</td>
 <td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
 <tr><td>🏬 Multi-site order</td><td>A customer's store list becomes one Sage X3 order with a line per store, each
@@ -131,6 +133,9 @@ Sage X3's invoice lines (Daily Sales' Build pulls them).</td></tr>
 <tr><td>📋 To invoice from Access</td><td>Order lines delivered in Access before go-live but not invoiced there. They
 aren't brought into Sage X3 as orders, so each one is invoiced by hand; it's ticked off here when its Sage X3
 invoice appears.</td></tr>
+<tr><td>🧩 Part-completed orders</td><td>Orders that were part delivered or part invoiced in Access when they moved.
+Only the remainder moved to Sage X3; here each order is whole again, line by line: what Access ordered, delivered
+and invoiced (with its invoice numbers), what moved, and what Sage X3 has delivered and invoiced since.</td></tr>
 <tr><td>💷 Pro formas</td><td>Each pro forma order: its value with VAT, the money received against it, what's
 still to pay, and whether it can be released. Finance can mark one paid, and anyone can add a note.</td></tr>
 <tr><td>🏬 Multi-site order</td><td>The customer's store list becomes one Sage X3 sales order, with a line per store
@@ -175,6 +180,20 @@ Selina's list</b> shows just those.</li>
 Access is already taken off and can't be counted twice.</li>
 <li><b>⬆ Upload the list</b> puts a new copy of the list (<code>dni_lines.csv</code>) on the server for the
 environment shown. It's checked first; a wrong file is turned away with the reason.</li></ul>"""),
+    ("Part-completed orders, step by step", """<p>When an order moved from Access to Sage X3, only what was still to
+deliver went across. A line already finished in Access didn't move at all, and a line part delivered moved with just
+its remainder. This tab puts each such order back together.</p>
+<ol><li>Open <b>🧩 Part-completed orders</b>. Each line shows the <b>Access SO</b> and the <b>Sage X3 SO</b> made from it.</li>
+<li>Type an order number (Access or Sage X3), customer, customer PO or part in the search box to see one order.</li>
+<li>Read across: <b>Ordered</b>; <b>Delivered</b> and <b>Invoiced in Access</b> (with Access's invoice numbers);
+<b>Moved to Sage X3</b>; <b>Delivered</b> and <b>Invoiced in Sage X3</b>; then the totals and what's <b>Still to
+deliver</b> and <b>Still to invoice</b>.</li>
+<li>The <b>Status</b> says where each line stands: <b>Done in Access</b> (finished before the move), <b>Not
+started</b>, <b>Part delivered</b>, <b>To invoice</b>, <b>Complete</b>, <b>Delivered in Access, not invoiced</b>
+(invoice it by hand in Sage X3 - see To invoice from Access) or <b>Not found in Sage X3</b> (tell James).</li>
+<li><b>⬇ Excel</b> downloads the lines shown.</li></ol>
+<p>Access is read, read-only, whenever the copy is over an hour old, so a delivery booked in Access before go-live
+shows within the hour. Nothing here changes Access or Sage X3.</p>"""),
     ("Pro formas, step by step", """<p>An order is on the list when its customer reference says pro forma
 (PROFORMA, PRO FORMA, PROFORMA EU and so on), or when someone adds it with <b>＋ Add as pro forma</b>.</p>
 <ol><li>Open <b>💷 Pro formas</b>. Each order shows its value, the value <b>With VAT</b> (20% added for UK

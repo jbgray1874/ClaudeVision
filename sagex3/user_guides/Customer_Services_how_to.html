@@ -49,6 +49,8 @@ date, customer PO, part-shipped and due; Excel, or an Excel that refreshes itsel
 <td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
 <tr><td>📋 To invoice from Access</td><td>Selina's list of lines delivered in Access before go-live, ticked off as each
 is invoiced in Sage X3</td><td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
+<tr><td>🧩 Part-completed orders</td><td>Orders part done in Access when they moved: the whole order again, Access
+beside Sage X3, with both order numbers</td><td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
 <tr><td>💷 Pro formas</td><td>Each pro forma: paid, part paid or waiting, and which orders can be released</td>
 <td>Live</td><td><a href="https://sdi-app01.sdi.local:8443/#csorders">Customer Services Sage X3</a></td></tr>
 <tr><td>🏬 Multi-site order</td><td>A customer's store list becomes one Sage X3 order with a line per store, each
@@ -82,6 +84,9 @@ Sage X3's invoice lines (Daily Sales' Build pulls them).</td></tr>
 <tr><td>📋 To invoice from Access</td><td>Order lines delivered in Access before go-live but not invoiced there. They
 aren't brought into Sage X3 as orders, so each one is invoiced by hand; it's ticked off here when its Sage X3
 invoice appears.</td></tr>
+<tr><td>🧩 Part-completed orders</td><td>Orders that were part delivered or part invoiced in Access when they moved.
+Only the remainder moved to Sage X3; here each order is whole again, line by line: what Access ordered, delivered
+and invoiced (with its invoice numbers), what moved, and what Sage X3 has delivered and invoiced since.</td></tr>
 <tr><td>💷 Pro formas</td><td>Each pro forma order: its value with VAT, the money received against it, what's
 still to pay, and whether it can be released. Finance can mark one paid, and anyone can add a note.</td></tr>
 <tr><td>🏬 Multi-site order</td><td>The customer's store list becomes one Sage X3 sales order, with a line per store
@@ -126,7 +131,21 @@ Selina's list</b> shows just those.</li>
 Access is already taken off and can't be counted twice.</li>
 <li><b>⬆ Upload the list</b> puts a new copy of the list (<code>dni_lines.csv</code>) on the server for the
 environment shown. It's checked first; a wrong file is turned away with the reason.</li></ul></section>
-<section class="card"><h2><span class="n">7</span>Pro formas, step by step</h2><p>An order is on the list when its customer reference says pro forma
+<section class="card"><h2><span class="n">7</span>Part-completed orders, step by step</h2><p>When an order moved from Access to Sage X3, only what was still to
+deliver went across. A line already finished in Access didn't move at all, and a line part delivered moved with just
+its remainder. This tab puts each such order back together.</p>
+<ol><li>Open <b>🧩 Part-completed orders</b>. Each line shows the <b>Access SO</b> and the <b>Sage X3 SO</b> made from it.</li>
+<li>Type an order number (Access or Sage X3), customer, customer PO or part in the search box to see one order.</li>
+<li>Read across: <b>Ordered</b>; <b>Delivered</b> and <b>Invoiced in Access</b> (with Access's invoice numbers);
+<b>Moved to Sage X3</b>; <b>Delivered</b> and <b>Invoiced in Sage X3</b>; then the totals and what's <b>Still to
+deliver</b> and <b>Still to invoice</b>.</li>
+<li>The <b>Status</b> says where each line stands: <b>Done in Access</b> (finished before the move), <b>Not
+started</b>, <b>Part delivered</b>, <b>To invoice</b>, <b>Complete</b>, <b>Delivered in Access, not invoiced</b>
+(invoice it by hand in Sage X3 - see To invoice from Access) or <b>Not found in Sage X3</b> (tell James).</li>
+<li><b>⬇ Excel</b> downloads the lines shown.</li></ol>
+<p>Access is read, read-only, whenever the copy is over an hour old, so a delivery booked in Access before go-live
+shows within the hour. Nothing here changes Access or Sage X3.</p></section>
+<section class="card"><h2><span class="n">8</span>Pro formas, step by step</h2><p>An order is on the list when its customer reference says pro forma
 (PROFORMA, PRO FORMA, PROFORMA EU and so on), or when someone adds it with <b>＋ Add as pro forma</b>.</p>
 <ol><li>Open <b>💷 Pro formas</b>. Each order shows its value, the value <b>With VAT</b> (20% added for UK
 customers), what's <b>Received</b>, what's <b>Still to pay</b>, and whether it's been delivered or invoiced yet.</li>
@@ -147,7 +166,7 @@ prices.</td></tr>
 across that customer's open pro formas, oldest order first, in the order's currency.</li>
 <li><b>✎ Note</b> leaves a note everyone sees. <b>Not a pro forma</b> takes an order off the list.</li>
 <li>The filter shows the orders still open by default; pick a status, or <b>all</b>, to see the rest.</li></ul></section>
-<section class="card"><h2><span class="n">8</span>Multi-site order, step by step</h2><ol><li>Open <b>🏬 Multi-site order</b> and press <b>⬇ Template</b>. At the
+<section class="card"><h2><span class="n">9</span>Multi-site order, step by step</h2><ol><li>Open <b>🏬 Multi-site order</b> and press <b>⬇ Template</b>. At the
 top: the customer's Sage X3 code, their PO and the required date. Below, a row per store and product: <b>Store</b>
 (the store's delivery address code in Sage X3), <b>Product</b>, <b>Quantity</b>, and optionally <b>Price</b> and a
 line's own <b>Required date</b>. Or use the second sheet: a column per product code, with the quantities under it.
@@ -171,7 +190,7 @@ again: press it after an address or product is added in Sage X3.</li>
 on there.</li>
 <li>For the big supermarket account, the store's address code becomes its store number once the renumbered
 addresses are loaded (SCRUM-369). Until then, use the address code Sage X3 shows.</li></ul></section>
-<section class="card"><h2><span class="n">9</span>Invoice emails, step by step</h2><ol><li>In Sage X3, print the day's invoices and save each PDF with its
+<section class="card"><h2><span class="n">10</span>Invoice emails, step by step</h2><ol><li>In Sage X3, print the day's invoices and save each PDF with its
 invoice number in the file name (e.g. <code>SIN-S01A000123.pdf</code>).</li>
 <li>Open <b>✉ Invoice emails</b> and press <b>📄 Add invoice PDFs</b>. Each PDF is matched to its Sage X3 invoice by
 that number and grouped by customer, with the date, the customer's reference and the amount from Sage X3. A PDF it
@@ -186,14 +205,14 @@ marked TEST and saying which address it would have gone to. Nothing reaches a cu
 <li>An invoice that was emailed before says so, with when and to whom, if its PDF is dropped in again.</li>
 <li><b>View</b> opens a PDF; <b>Remove</b> takes it off the list (it's kept on the server, not deleted).</li>
 <li>The PDFs are Sage X3's own: nothing on them is changed.</li></ul></section>
-<section class="card"><h2><span class="n">10</span>Book of work</h2><p>The list comes straight from the Tracker, so it's always as current as the Tracker, which is
+<section class="card"><h2><span class="n">11</span>Book of work</h2><p>The list comes straight from the Tracker, so it's always as current as the Tracker, which is
 kept in step with Jira. Open items come first, newest change first. Filter <b>still open</b>, <b>all</b>, <b>with
 Marc / Acuity</b> or <b>with SDI</b>. Click an item's number to open it in the Tracker, where you can add a note or
 change its status.</p></section>
-<section class="card"><h2><span class="n">11</span>The morning email</h2><p>At 7:45 on weekdays the team gets the same picture by email: late lines, this week's
+<section class="card"><h2><span class="n">12</span>The morning email</h2><p>At 7:45 on weekdays the team gets the same picture by email: late lines, this week's
 lines not yet delivered, what's ready to ship, delivered but not invoiced (including the Access list), pro formas
 paid and ready to release, pro formas still waiting for payment, and lines to put right.</p></section>
-<section class="card"><h2><span class="n">12</span>Still to come</h2><div class="tw"><table><tr><th>What</th><th>For</th><th>Needs</th></tr>
+<section class="card"><h2><span class="n">13</span>Still to come</h2><div class="tw"><table><tr><th>What</th><th>For</th><th>Needs</th></tr>
 <tr><td>Invoice emails to customers (test mode until then)</td><td>CSQ-37</td><td>A reply-to address for customers'
 replies, set on the server, and a test run in SDI Mig</td></tr>
 <tr><td>Orders on hold, on the screen and in the morning email</td><td>The 10 Dec list</td><td>Sage X3's hold status,
@@ -205,7 +224,7 @@ field</td></tr>
 <tr><td>How-to guides for each Sage X3 process</td><td>Selina's "documented processes"</td><td>Marc's answers to the
 how-to list (global allocation, back-to-back orders, reversing a delivery note and the rest)</td></tr>
 </table></div></section>
-<section class="card"><h2><span class="n">13</span>Good to know</h2><ul><li><b>Made / bought</b>: made in-house or bought out, from the part's category; <i>Service</i> for carriage,
+<section class="card"><h2><span class="n">14</span>Good to know</h2><ul><li><b>Made / bought</b>: made in-house or bought out, from the part's category; <i>Service</i> for carriage,
 delivery, installation, design and artwork codes.</li>
 <li>Nothing on this screen changes Sage X3. The paid marks and notes on pro formas are kept by SDI
 Intelligence.</li>
