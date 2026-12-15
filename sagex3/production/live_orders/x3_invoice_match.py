@@ -755,13 +755,16 @@ def _access_index():
                 po=n, line=str(r.get("line") or "").strip(), supplier=(r.get("supplier") or r.get("access_supplier") or "").strip(),
                 part=(r.get("part") or "").strip(), desc="", unit=(r.get("unit") or "").strip(), ordered=num(r.get("ordered")),
                 received=max(0.0, dlv - rej), to_receive=max(0.0, num(r.get("ordered")) - dlv), price=num(r.get("price")),
-                # what Access has invoiced is shown, not taken off: Finance still enter these invoices in Access, so
-                # taking it off would turn every invoice already keyed there into "already invoiced"
+                # the PO line is only the fallback when the export has no deliveries file; then what Access has invoiced is
+                # shown, not taken off (no delivery to count an invoice keyed in Access back to). With deliveries, see below.
                 gross=num(r.get("price")), invoiced=0.0, access_invoiced=inv_, pid=f"ACCESS:{n}/{r.get('line')}", tolerance="",
                 currency=(r.get("currency") or "GBP").strip(), date=(r.get("order_date") or "").strip(), closed=False, status=""))
     # each delivery Goods In booked in Access, as a receipt: the screen then matches an invoice delivery by delivery
     # (the supplier's delivery note, partial deliveries) exactly as it will against Sage X3's receipts after go-live.
-    # Its quantity counts in full: what Access has invoiced of it is shown, not taken off (Finance still key invoices there).
+    # 15 Dec (James: "it should absolutely behave as when we move to Sage X3"): what's awaiting invoice is what Access
+    # hasn't invoiced - a delivery invoiced in Access is invoiced, as it would be in Sage X3, and one not invoiced yet just
+    # waits. Only for an invoice Finance has keyed in Access already (its own entry is in what Access has invoiced) is that
+    # quantity counted back ("back"): the delivery the invoice names, else the newest ones (_allocate_keyed).
     rc_by_part, slips, n_dv = {}, set(), 0
     fd = access_dvy_file()
     if fd.exists():
@@ -778,8 +781,9 @@ def _access_index():
                 rc_by_part.setdefault((n, part.upper()), []).append(dict(
                     receipt=f"GRN {rec}", line=str(r.get("id") or ""), po=n, rid=f"ACCESS-DVY:{r.get('id')}", pid="",
                     part=part, date=(r.get("dvy_date") or "").strip(), slip=(r.get("del_note") or "").strip(), url="",
-                    received=q, returned=0.0, rejected=0.0, invoiced=0.0, access_invoiced=num(r.get("invoiced")),
-                    awaiting=q, price=round(num(r.get("value")) / q, 5) if q else 0.0, supplier=""))
+                    received=q, returned=0.0, rejected=0.0, invoiced=min(q, num(r.get("invoiced"))),
+                    access_invoiced=num(r.get("invoiced")), awaiting=max(0.0, q - num(r.get("invoiced"))),
+                    back=min(q, num(r.get("invoiced"))), price=round(num(r.get("value")) / q, 5) if q else 0.0, supplier=""))
     pl_by_sup, pl_by_ref = {}, {}
     fp = access_pl_file()
     if fp.exists():
@@ -1073,6 +1077,32 @@ def _allocate(q, rl, notes):
     return left <= 1e-9, taken, round(sum(x["awaiting"] for x in pool), 6), pool, bool(named)
 
 
+def _allocate_keyed(q, rl, notes):
+    """15 Dec, the Access test switch, for an invoice Finance has keyed in Access already: Access counts this very invoice
+    in what it has invoiced, so its deliveries are counted back for it - those it names by delivery note in full; else the
+    quantity Access hasn't invoiced first (oldest first, as Sage X3), then what Access has invoiced, newest delivery first
+    (an invoice follows its delivery). Same answer as _allocate."""
+    named = [x for x in rl if x["slip"] and _norm(x["slip"]) in notes]
+    if named:
+        return _allocate(q, [dict(x, awaiting=x["awaiting"] + x.get("back", 0.0)) for x in named], notes)
+    left, taken = q, []
+    first = sorted(rl, key=lambda x: (x["date"] or "9", x["receipt"], x["line"]))
+    then = sorted(rl, key=lambda x: (x["date"] or "", x["receipt"], x["line"]), reverse=True)
+    for phase, order in (("awaiting", first), ("back", then)):
+        for x in order:
+            if left <= 1e-9:
+                break
+            have = x.get(phase, 0.0)
+            if have <= 1e-9:
+                continue
+            t = min(left, have)
+            taken.append(dict(receipt=x["receipt"], line=x["line"], qty=round(t, 6), slip=x["slip"], date=x["date"],
+                              awaiting=have, price=x["price"], rid=x.get("rid", ""), url=x.get("url", ""),
+                              back=phase == "back"))
+            left -= t
+    return left <= 1e-9, taken, round(sum(x["awaiting"] + x.get("back", 0.0) for x in rl), 6), rl, False
+
+
 def _x3_dup(d, X, sup):
     """Sage X3 invoices from this supplier with this invoice number (the supplier's number, supplierSourceDocument)."""
     n = _norm(d.get("invoice_number"))
@@ -1256,11 +1286,15 @@ def match(rec, X, dups=None):
         elif X.get("receipts_read") and (rl or basis != "ordered"):
             # 9 Dec: Capture's match - the invoice line against the DELIVERIES booked in for it, their quantity
             # awaiting invoice (booked in, less returned / rejected / already invoiced), in Sage X3's purchase receipts
-            ok, alloc, waiting, pool, by_dn = _allocate(a["q"], rl, notes_dn)
+            keyed = X.get("source") == "access" and (res.get("access_keyed") or {}).get("found")
+            ok, alloc, waiting, pool, by_dn = (_allocate_keyed if keyed else _allocate)(a["q"], rl, notes_dn)
+            if keyed and not by_dn:
+                by_dn = bool([x for x in rl if x["slip"] and _norm(x["slip"]) in notes_dn])
             on = f" for delivery note {', '.join(sorted({x['slip'] for x in pool}))}" if by_dn else ""
             if ok:
                 out.append(dict(ok=True, what="Delivery", detail="; ".join(
-                    f"{t['qty']:g} of {t['awaiting']:g} awaiting invoice on {t['receipt']}" for t in alloc)))
+                    (f"{t['qty']:g} on {t['receipt']} (invoiced in Access - by this invoice, keyed there)" if t.get("back")
+                     else f"{t['qty']:g} of {t['awaiting']:g} awaiting invoice on {t['receipt']}") for t in alloc)))
             elif not rl:
                 why = ("no delivery booked in Access for this PO line" if X.get("source") == "access" else
                        "no receipt in Sage X3 for this PO line - the goods aren't booked in yet")
@@ -1268,7 +1302,8 @@ def match(rec, X, dups=None):
                 res["reasons"].append(f"{tag}: {why}")
             elif waiting <= 1e-9:
                 inv_ = sum(x["invoiced"] for x in pool)
-                why = (f"already invoiced - every receipt{on or ' for this PO line'} is invoiced in Sage X3 "
+                why = (f"already invoiced - every {'delivery' if X.get('source') == 'access' else 'receipt'}"
+                       f"{on or ' for this PO line'} is invoiced in {'Access' if X.get('source') == 'access' else 'Sage X3'} "
                        f"({sum(x['received'] for x in pool):g} booked in, {inv_:g} invoiced)")
                 out.append(dict(ok=False, what="Delivery", detail=why))
                 res["reasons"].append(f"{tag}: {why}")

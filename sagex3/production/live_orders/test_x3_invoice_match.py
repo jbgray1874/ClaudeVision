@@ -465,17 +465,31 @@ M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "
                       ["5040001", 2, "20261120", "TPK01", "S1", "PNL02", "EA", "GBP", 4, 2, 0, 0, 12.5]],
                 deliveries=[[901, 7001, 1, "5040001", "BOX06", "20261125", 6, 4, 2, 30.0, "DN-A", "TPK01"],
                             [902, 7002, 2, "5040001", "BOX06", "20261202", 4, 0, 4, 20.0, "DN-B", "TPK01"],
-                            [903, 7003, 3, "5040001", "PNL02", "20261202", 2, 0, 2, 25.0, "DN-B", "TPK01"]], say=lambda *_: None)
-ok(M.get_info("mig")["access"]["deliveries"] == 3, "the export holds Access's deliveries too (3)")
+                            [903, 7003, 3, "5040001", "PNL02", "20261202", 2, 0, 2, 25.0, "DN-B", "TPK01"],
+                            [904, 7004, 4, "5040001", "BOX06", "20261120", 3, 3, 0, 15.0, "DN-C", "TPK01"]],
+                pl=[["TPK01", "S1", "A15", "INV", "20261212", "GBP", 60.00, "5040001", "88015"],
+                    ["TPK01", "S1", "A17", "INV", "20261212", "GBP", 18.00, "5040001", "88017"]], say=lambda *_: None)
+ok(M.get_info("mig")["access"]["deliveries"] == 4, "the export holds Access's deliveries too (4)")
 d = look(read(inv("A11", po="5040001", lines=(("BOX06", 4, 5.00),), dn=("DN-B",))))
 ok(d["row"]["status"] == "matched" and "GRN 7002" in reasons(d) + json.dumps(d["match"]["lines"]),
    f"an invoice naming delivery note DN-B matches that Access delivery (GRN 7002) ({reasons(d)})")
 d = look(read(inv("A12", po="5040001", lines=(("BOX06", 7, 5.00),), dn=("DN-A",))))
-ok(d["row"]["status"] == "check" and "only 6 awaiting invoice" in reasons(d) and "DN-A" in reasons(d),
-   f"7 invoiced against delivery note DN-A, which brought 6: Check, naming the delivery note ({reasons(d)[:90]})")
+ok(d["row"]["status"] == "check" and "only 2 awaiting invoice" in reasons(d) and "DN-A" in reasons(d),
+   f"7 invoiced against DN-A, which brought 6 and Access has invoiced 4 of: only 2 waiting - Check, as Sage X3 ({reasons(d)[:90]})")
 d = look(read(inv("A13", po="5040001", lines=(("BOX06", 10, 5.00),))))
-ok(d["row"]["status"] == "matched" and "GRN 7001" in json.dumps(d["match"]["lines"]) and "GRN 7002" in json.dumps(d["match"]["lines"]),
-   "no delivery note on the invoice, 10 invoiced: taken from both deliveries, oldest first")
+ok(d["row"]["status"] == "check" and "only 6 awaiting invoice" in reasons(d),
+   f"no delivery note, 10 invoiced, not keyed in Access: only what Access hasn't invoiced waits (2 + 4) - Check, as Sage X3 ({reasons(d)[:80]})")
+d = look(read(inv("A16", po="5040001", lines=(("BOX06", 3, 5.00),), dn=("DN-C",))))
+ok(d["row"]["status"] == "check" and "already invoiced" in reasons(d) and "invoiced in Access" in reasons(d),
+   f"an invoice for delivery DN-C, which Access has invoiced in full, not keyed there: 'already invoiced' ({reasons(d)[:90]})")
+d = look(read(inv("A17", po="5040001", lines=(("BOX06", 3, 5.00),), dn=("DN-C",))))
+ok(d["row"]["status"] == "matched" and "GRN 7004" in json.dumps(d["match"]["lines"]),
+   f"the same invoice keyed in Access by Finance: its delivery DN-C is counted back - Matched ({reasons(d)})")
+d = look(read(inv("A15", po="5040001", lines=(("BOX06", 10, 5.00),))))
+dl = json.dumps(d["match"]["lines"])
+ok(d["row"]["status"] == "matched" and "2 of 2 awaiting invoice on GRN 7001" in dl and "4 of 4 awaiting invoice on GRN 7002" in dl
+   and "4 on GRN 7001 (invoiced in Access - by this invoice" in dl,
+   f"keyed in Access, no delivery note: what Access hasn't invoiced first, then its own share counted back, newest delivery first ({reasons(d)})")
 # 15 Dec: what Finance keyed in Access's purchase ledger - the answer key for testing
 #      access sup, sage sup, ref, type, date, currency, gross, order no, access no
 M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 4, 5.0]],
