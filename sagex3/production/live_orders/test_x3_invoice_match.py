@@ -217,6 +217,15 @@ ok(mo["x3_invoice"] and mo["x3_invoice"]["lines"][0]["qty"] == 2 and abs(mo["x3_
    "the Sage X3 invoice line is in the PO's units: 2 at 100.00 = 200.00")
 d = look(read(inv("I26", lines=(("ZZZ99", 1, 7.77),), net=7.77)))
 ok(d["row"]["status"] == "check" and "matches no PO line" in reasons(d), "a line like nothing on the PO: Check ('matches no PO line')")
+# 15 Dec (Dice Display 8144): a PDF holding two invoices is never matched as one; the same invoice printed twice is noted
+k = inv("I36"); READS[k]["other_invoice_numbers"] = ["I36B"]
+d = look(read(k))
+ok(d["row"]["status"] == "check" and "also holds I36B" in reasons(d), "a PDF with two invoices: Check - only the first was read")
+k = inv("I37"); READS[k]["other_invoice_numbers"] = ["I37"]
+d = look(read(k))
+ok(d["row"]["status"] == "matched" and any(c["what"] == "More than one invoice" and c["ok"] is None for c in d["match"]["checks"]),
+   "the same invoice printed twice in one PDF (a copy page): noted, still Matched")
+ok("other_invoice_numbers" in M.SCHEMA["required"] and "other_invoice_numbers" in M.SYSTEM, "Claude is asked for the other invoices in a PDF")
 # duplicates last - they change the first invoice's result too
 first = read(inv("I21", number="DUP-1"))
 second = read(inv("I22", number="DUP-1"))

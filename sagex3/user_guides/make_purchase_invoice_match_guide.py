@@ -304,6 +304,8 @@ only one at that price, or a near-identical code). Once an invoice relying on it
 remembered for that supplier. A code that is another SDI part is always flagged.</li>
 <li><b>Lump sums on a one-line PO</b> - an install, storage, transport legs with no part code or unit price: the lines are
 added up and checked by value against what's awaiting invoice on that line. Carriage stays apart.</li></ul></li>
+<li><b>One invoice per PDF:</b> Claude says when a PDF holds more than one invoice. Then it's a Check (only the first was read):
+save each invoice as its own PDF, or enter them by hand. The same invoice printed twice (a copy page) is only noted.</li>
 <li><b>Lines with no value</b> (sizes, fittings, notes) are ignored, as Capture does. <b>Carriage</b> that isn't on the PO
 is flagged.</li>
 <li><b>The supplier:</b> the PO's, against the invoice's VAT number (or name). <b>Totals:</b> the lines add up to the net,

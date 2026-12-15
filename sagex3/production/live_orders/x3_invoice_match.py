@@ -259,7 +259,10 @@ Rules:
   product code. unit_price is the price per unit before VAT; net_amount the line's value before VAT.
 - currency: ISO code (GBP, EUR, USD). vat_rate: the main rate as a percentage number ("20").
 - readable: "yes", "partly" (some of it can't be read - say what in notes) or "no".
-- document_type: "invoice", "credit_note", "statement", "remittance", "proforma" or "other"."""
+- document_type: "invoice", "credit_note", "statement", "remittance", "proforma" or "other".
+- other_invoice_numbers: when the PDF holds MORE than one invoice or credit note, read only the first and list the
+  number of every other one here, in order (the same number again if a page is the same invoice printed twice, e.g. a
+  "copy" page). Empty when the PDF is one invoice."""
 
 PROMPT = "Read this document and return every field. Copy exactly; leave a field empty when it isn't shown."
 _S = {"type": "string"}
@@ -272,10 +275,11 @@ SCHEMA = {"type": "object", "additionalProperties": False,
           "properties": dict({k: _S for k in _HEAD},
                              po_numbers={"type": "array", "items": _S},
                              delivery_note_numbers={"type": "array", "items": _S},
+                             other_invoice_numbers={"type": "array", "items": _S},
                              lines={"type": "array", "items": {"type": "object", "additionalProperties": False,
                                                                "properties": {k: _S for k in _LINE},
                                                                "required": _LINE}}),
-          "required": _HEAD + ["po_numbers", "delivery_note_numbers", "lines"]}
+          "required": _HEAD + ["po_numbers", "delivery_note_numbers", "other_invoice_numbers", "lines"]}
 
 
 def claude_read(pdf):
@@ -1214,6 +1218,17 @@ def match(rec, X, dups=None):
     if kind == "credit_note":
         chk(False, "Credit note", "credit notes aren't matched yet - enter it by hand in Sage X3")
     chk(bool(d.get("invoice_number")), "Invoice number", d.get("invoice_number") or "not found on the document")
+    # 15 Dec (the self-test: Dice Display 8144 read as 249.48, keyed in Access as 498.96 - the PDF held two invoices and
+    # only the first was read): a PDF with more than one invoice is never matched as one. The same invoice printed twice
+    # (a "copy" page) is only noted. PDFs read before this field existed say nothing - "Read again" fills it in.
+    oth = [str(x).strip() for x in d.get("other_invoice_numbers") or [] if str(x).strip()]
+    diff_oth = [x for x in oth if _norm(x) != _norm(d.get("invoice_number"))]
+    if diff_oth:
+        chk(False, "More than one invoice", f"this PDF also holds {', '.join(diff_oth)} - only {d.get('invoice_number') or 'the first'} "
+                                            "was read: save each invoice as its own PDF and read them, or enter them by hand")
+    elif oth:
+        chk(None, "More than one invoice", f"invoice {d.get('invoice_number')} is printed {len(oth) + 1} times in this PDF (a copy "
+                                           "page) - read once; make sure it isn't keyed twice")
     chk(bool(d.get("invoice_date")), "Invoice date", d.get("invoice_date") or "not found on the document")
     # the supplier, from the invoice itself (VAT number first, then name)
     inv_sup, how = set(), ""
