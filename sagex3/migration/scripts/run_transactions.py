@@ -22,7 +22,7 @@ import os
 import shutil
 import subprocess
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -211,6 +211,58 @@ def stock_on_s_copies(path, sheet, first, s_map, is_phant):
             ms.append(m)
         wb.save(path)
     return len(moved), round(sum(float(m[4] or 0) * float(m[5] or 0) for m in moved), 2)
+
+
+def apply_stock_values(path, sheet, first, values_csv):
+    """15 Dec (James: "include these in any future builds ... so that we don't miss"): the value decided for each stock lot
+    Access holds at £0 - Simon's answers on the zero-value workbook, as stock_values.py writes them to
+    <run>/ref/stock_values.csv. The stock file (YA004SMR) carries no Access lot number, so a lot is found by part, bin
+    and quantity; failing that by part, when every decided lot of that part has the same price. Only lots still at £0
+    are touched (a lot Access has since costed keeps Access's cost). Returns (priced, decided at 0, still undecided,
+    decisions not found in the file)."""
+    import re as _re
+    key = lambda c: _re.sub(r"[^A-Z0-9]", "", str(c or "").upper())
+    exact, by_part = {}, defaultdict(set)
+    rows_csv = list(csv.DictReader(open(values_csv, encoding="utf-8-sig")))
+    for r in rows_csv:
+        try:
+            price = float(r["Price"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        q = r.get("Quantity") or ""
+        exact[(key(r["Part"]), str(r.get("Bin") or "").strip().upper(), round(float(q), 4) if q else None)] = price
+        by_part[key(r["Part"])].add(price)
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    priced = zero = left = 0
+    used = set()
+    for row in ws.iter_rows(min_row=first):
+        if row[0].value is None:
+            continue
+        try:
+            cost = float(row[12].value or 0)
+        except (TypeError, ValueError):
+            continue
+        if cost != 0:
+            continue
+        k = (key(row[7].value), str(row[17].value or "").strip().upper(), round(float(row[9].value or 0), 4))
+        if k in exact:
+            price = exact[k]
+            used.add(k)
+        elif len(by_part.get(k[0], ())) == 1:
+            price = next(iter(by_part[k[0]]))
+            used.update(x for x in exact if x[0] == k[0])
+        else:
+            left += 1
+            continue
+        if price > 0:
+            row[12].value = round(price, 5)
+            priced += 1
+        else:
+            zero += 1
+    if priced:
+        wb.save(path)
+    return priced, zero, left, len(set(exact) - used)
 
 
 ORDER_S_COLS = {"YA004POH": (7, None), "YA004SOHPJ": (16, None), "YA004MFG": (2, 7)}   # product col, routing col
@@ -739,6 +791,11 @@ def main():
         src = work / rel
         dst = out / src.name
         shutil.copy(src, dst)
+        if "YA004SMR" in rel and (run / "ref" / "stock_values.csv").exists():   # 15 Dec: Simon's zero-value decisions
+            n_p, n_z, n_l, n_x = apply_stock_values(dst, sheet, first, run / "ref" / "stock_values.csv")
+            applied.append(f"- {dst.name}: stock lots at £0 in Access - {n_p:,} priced and {n_z:,} kept at £0 as decided "
+                           f"(ref/stock_values.csv); {n_l:,} still undecided" + (f"; {n_x:,} decisions match no lot in this "
+                           "extract (sold or moved since)" if n_x else ""))
         stock_all = (a.stock_all or a.load_all) and "YA004SMR" in rel
         order_stem = next((k for k in ORDER_S_COLS if k in rel), None) if a.load_all else None
         if order_stem:
