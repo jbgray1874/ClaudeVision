@@ -286,6 +286,26 @@ Anthropic, not on the server.</li>
 <li>Until IT gives the server read access to Finance's folder, it can only read what has been copied to the server.</li></ul>
 {fig(D, "p5_ready_auto.png", "The Ready panel once the reader is on (a test copy): it says when it last ran and how many it has read today. Before then, the tile says &ldquo;not switched on&rdquo;.", "The Ready panel with Auto-read on")}</section>
 
+<section class="card"><h2>Where the readings are kept - and what Read again does</h2><ul>
+<li><b>Two jobs.</b> <b>Reading</b> turns a PDF into data: Claude writes down the supplier, invoice number and date, PO numbers,
+delivery notes, each line (code, description, quantity, price, value) and the totals. <b>Matching</b> compares that with Sage X3's
+POs and deliveries - worked out again every time you look, so it always uses the latest rules and data.</li>
+<li><b>The reading is saved on the server</b>, in <b>C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices\\reads</b>: one small file
+per PDF, named after the PDF's fingerprint (a code worked out from its contents). Nothing is written to the PL Invoices
+folder, Access or Sage X3 by reading.</li>
+<li><b>Read once.</b> Before reading a PDF, the screen (and the background reader) works out its fingerprint and looks for that
+file. If it's there, the PDF was read already and is skipped - even if it's saved again under another name. A PDF that's
+changed has a new fingerprint, so it's read as new.</li>
+<li><b>Which folders.</b> The whole PL Invoices folder and every folder in it - the month folders (Oct 2026, Nov 2026, Dec 2026
+...) and the year folders. The background reader takes the PDFs <b>saved</b> in the last 14 days, wherever they are.</li>
+<li><b>↻ Read again</b> (on one invoice) sends that PDF to Claude again and replaces its saved reading - for a PDF read before a
+check was added (one read before 15 Dec isn't asked whether the PDF holds a second invoice), or one that looks misread.
+About 20 seconds and a few pence; nothing goes to Sage X3.</li>
+<li><b>Created invoices</b> are listed under the <b>Created in Sage X3</b> tile with Sage X3's number and an <b>open in Sage
+X3</b> link. They are made <b>not posted</b>: Finance opens each in Sage X3 (Purchasing &gt; Invoices), checks it and posts it
+there as now. The screen never posts. Creating is for SDI Mig now; We are SDI from go-live.</li>
+</ul></section>
+
 <section class="card"><h2><span class="n">8</span>What it checks - and what it doesn't yet</h2><ul>
 <li><b>The PO:</b> Sage X3's own number (POH-...), or the Access number through the register - only where that PO is in
 this environment with the same supplier.</li>
