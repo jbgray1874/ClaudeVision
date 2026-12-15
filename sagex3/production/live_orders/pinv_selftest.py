@@ -247,12 +247,20 @@ def main(argv=None):
     s["rows"] = rows
     out = Path(a.out) if a.out else src.with_name(src.stem + "_scorecard.xlsx")
     write_book(s, out)
-    print(f"From: {src}")
-    for line in summary_lines(s):
-        print(line)
-    print(f"Scorecard: {out}")
-    if a.show:
-        show(s)
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        print(f"From: {src}")
+        for line in summary_lines(s):
+            print(line)
+        print(f"Scorecard: {out}")
+        show(s)                       # always in the report file; on screen only with --show
+    report = out.with_name(out.stem.replace("_scorecard", "") + "_report.txt")
+    report.write_text(buf.getvalue(), encoding="utf-8")
+    text = buf.getvalue()
+    print(text if a.show else text.split("\nKeyed in Access, screen differs")[0])
+    print(f"Report: {report}")
 
 
 if __name__ == "__main__":
