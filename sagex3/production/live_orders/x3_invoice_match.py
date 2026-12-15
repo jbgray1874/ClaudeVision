@@ -458,6 +458,18 @@ def post_setting(body=b"", env="uat", **_):
             with open(work_dir() / "settings_log.jsonl", "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(dict(at=at, by=by, env=env, invoice_type=code)) + "\n")
         return dict(ok=True, create=_create_info(env))
+    if "test_access" in d:                           # 15 Dec: match against Access's own POs (test)
+        on = bool(d.get("test_access"))
+        at = dt.datetime.now().isoformat(timespec="seconds")
+        with _lock:
+            st = _settings()
+            st.setdefault("test_access", {})[env] = dict(on=on, by=by, at=at)
+            _jsave(work_dir() / "settings.json", st)
+            with open(work_dir() / "settings_log.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(dict(at=at, by=by, env=env, test_access=on)) + "\n")
+        if on and not access_file().exists():        # first time: export now (read-only), in the background
+            threading.Thread(target=lambda: _try_export(), daemon=True).start()
+        return dict(ok=True, access=_access_info(env))
     on = bool(d.get("test_qty_ordered"))
     if on and dt.date.today().isoformat() >= TEST_UNTIL:
         raise ReadError(f"The test switch stopped working on {TEST_UNTIL} (go-live): quantities are checked against "
@@ -549,9 +561,149 @@ def _name(s):
 
 def _xb(env):
     """The environment's Sage X3 data with the quantity basis (the test switch) for this look - a shallow copy, so the
-    cached index is shared and the switch takes effect at once."""
+    cached index is shared and the switch takes effect at once. With the Access test switch on (15 Dec), the purchase
+    orders are Access's own, from the Access export, instead of Sage X3's."""
     env = _env(env)
-    return dict(_x3(env), basis=qty_basis(env))
+    X = dict(_x3(env), basis=qty_basis(env))
+    if access_on(env):
+        A = _access_index()
+        if A:
+            X.update(A, basis="received", source="access")
+    return X
+
+
+# ---------------------------------------------------------------- 3b. the Access test switch (15 Dec)
+# James: "another test switch which allows us to do the matching with the access supply exported files ... with the old
+# access supply chain [PO] number until we get the new mapping file". Until the go-live load carries the Access order
+# number (or the register is complete), most invoices quote an Access PO that Sage X3 can't be led to. With this switch on
+# for an environment, the screen matches each invoice against ACCESS's purchase order lines instead: the PO number as the
+# invoice prints it, the supplier (Access code -> Sage X3 code by the migration cross-reference), part, price, and the
+# quantity Access says was delivered (less rejected) and already invoiced. It tests the reading and every matching rule on
+# real invoices now. A match made this way is TEST: it can't be created in Sage X3 (no Sage X3 PO or delivery behind it).
+# The Access PO lines come from a file on the server, written by `x3_invoice_match.py access-export` (read-only on Access,
+# through the portal's own connection), refreshed by the background reader once an hour while the switch is on.
+ACCESS_EXPORT_SQL = """
+SELECT LTRIM(RTRIM(CAST(p.POR_NUMBER AS varchar(20))))                         AS po,
+       p.POR_LINE_NO                                                           AS line,
+       CONVERT(char(8), p.POR_ORDER_DATE, 112)                                 AS order_date,
+       LTRIM(RTRIM(ISNULL(p.POR_SUP_CODE, '')))                                AS access_supplier,
+       ISNULL(xs.SAGE_CODE, '')                                                AS supplier,
+       LTRIM(RTRIM(ISNULL(p.POR_PART_ONLY, '')))                               AS part,
+       LTRIM(RTRIM(ISNULL(p.POR_UOM, '')))                                     AS unit,
+       CASE WHEN LTRIM(RTRIM(ISNULL(p.POR_CURR_CODE, ''))) IN ('EUR', 'USD')
+            THEN LTRIM(RTRIM(p.POR_CURR_CODE)) ELSE 'GBP' END                  AS currency,
+       CAST(ISNULL(p.POR_QTY_ORDERED, 0) AS decimal(18, 4))                    AS ordered,
+       CAST(ISNULL(p.POR_QTY_DELIVERED, 0) AS decimal(18, 4))                  AS delivered,
+       CAST(ISNULL(p.POR_QTY_REJECTED, 0) AS decimal(18, 4))                   AS rejected,
+       CAST(ISNULL(p.POR_QTY_INVOICED, 0) AS decimal(18, 4))                   AS invoiced,
+       CAST(ISNULL(p.POR_UOP_PRICE, 0) / NULLIF(CAST(NULLIF(p.POR_UOP_PRICE_PER, 0) AS decimal(18, 6)), 0)
+            AS decimal(18, 5))                                                 AS price
+FROM   dbo.ASC_POR_TBL p
+LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(p.POR_SUP_CODE)) COLLATE DATABASE_DEFAULT
+WHERE  p.POR_ORDER_DATE >= DATEADD(month, -18, GETDATE())
+"""
+ACCESS_COLS = ["po", "line", "order_date", "access_supplier", "supplier", "part", "unit", "currency", "ordered",
+               "delivered", "rejected", "invoiced", "price"]
+ACCESS_MAX_AGE = 3600                                # the reader refreshes the export when it's older than this (seconds)
+_ACC = {}
+
+
+def _try_export(say=lambda *_: None):
+    try:
+        return access_export(say=say)
+    except Exception as e:                           # noqa: BLE001 - shown on the screen, never stops anything
+        _jsave(access_file().parent / "export_error.json", dict(at=dt.datetime.now().isoformat(timespec="seconds"), error=str(e)[:300]))
+        return None
+
+
+def access_file():
+    return work_dir() / "access" / "access_po_lines.csv"
+
+
+def access_on(env):
+    return bool(((_settings().get("test_access") or {}).get(env) or {}).get("on"))
+
+
+def _access_conn():
+    """The portal's Access connection, read-only (as drawings_from_access.py / recon.py) - or PINV_ACCESS_CONN."""
+    conn = os.getenv("PINV_ACCESS_CONN", "")
+    if not conn:
+        backend = Path(os.getenv("SDI_BACKEND_DIR", r"C:\ClaudeVision\sdi-intelligence-backend"))
+        if str(backend) not in sys.path and backend.is_dir():
+            sys.path.insert(0, str(backend))
+        try:
+            import config
+            if not getattr(config, "DB_CONFIGURED", False):
+                raise ReadError("The portal has no Access connection set (SDI_DB_SERVER / SDI_DB_NAME in its .env).")
+            conn = config.db_connection_string()
+        except ImportError:
+            raise ReadError(f"No Access connection: the portal isn't at {backend} (set SDI_BACKEND_DIR) or set PINV_ACCESS_CONN.")
+    if "applicationintent" not in conn.lower():
+        conn = conn.rstrip(";") + ";ApplicationIntent=ReadOnly"
+    import pyodbc
+    return pyodbc.connect(conn, readonly=True, timeout=20, autocommit=True)
+
+
+def access_export(rows=None, say=print):
+    """Write Access's purchase order lines (last 18 months) to the export file - read-only on Access. rows: given in tests."""
+    if rows is None:
+        cn = _access_conn()
+        try:
+            cur = cn.cursor()
+            cur.execute(ACCESS_EXPORT_SQL)
+            rows = [list(r) for r in cur.fetchall()]
+        finally:
+            cn.close()
+    f = access_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(ACCESS_COLS)
+        for r in rows:
+            w.writerow(["" if v is None else (f"{v:g}" if isinstance(v, float) else str(v).strip()) for v in r])
+    os.replace(tmp, f)
+    say(f"Access export: {len(rows)} PO lines -> {f}")
+    return len(rows)
+
+
+def _access_index():
+    """The export, indexed like Sage X3's PO lines (cached by the file's time)."""
+    f = access_file()
+    if not f.exists():
+        return None
+    key = f.stat().st_mtime
+    if _ACC.get("key") == key:
+        return _ACC["idx"]
+    po = {}
+    with open(f, encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            n = (r.get("po") or "").strip()
+            if not n:
+                continue
+            dlv, rej, inv_ = num(r.get("delivered")), num(r.get("rejected")), num(r.get("invoiced"))
+            po.setdefault(n, []).append(dict(
+                po=n, line=str(r.get("line") or "").strip(), supplier=(r.get("supplier") or r.get("access_supplier") or "").strip(),
+                part=(r.get("part") or "").strip(), desc="", unit=(r.get("unit") or "").strip(), ordered=num(r.get("ordered")),
+                received=max(0.0, dlv - rej), to_receive=max(0.0, num(r.get("ordered")) - dlv), price=num(r.get("price")),
+                # what Access has invoiced is shown, not taken off: Finance still enter these invoices in Access, so
+                # taking it off would turn every invoice already keyed there into "already invoiced"
+                gross=num(r.get("price")), invoiced=0.0, access_invoiced=inv_, pid=f"ACCESS:{n}/{r.get('line')}", tolerance="",
+                currency=(r.get("currency") or "GBP").strip(), date=(r.get("order_date") or "").strip(), closed=False, status=""))
+    idx = dict(po=po, by_norm={_norm(p): p for p in po}, legacy={}, legacy_cand=set(), receipts_read=False, rc_by_pid={},
+               rc_by_part={}, receipt_lines=0, receipts=0,
+               access=dict(file=str(f), at=dt.datetime.fromtimestamp(key).strftime("%d/%m/%y %H:%M"),
+                           pos=len(po), lines=sum(len(v) for v in po.values())))
+    _ACC.update(key=key, idx=idx)
+    return idx
+
+
+def _access_info(env):
+    st = (_settings().get("test_access") or {}).get(env) or {}
+    A = _access_index()
+    return dict(on=access_on(env), by=st.get("by", ""), at=st.get("at", ""), file=str(access_file()),
+                exported=(A or {}).get("access", {}).get("at", ""), pos=(A or {}).get("access", {}).get("pos", 0),
+                lines=(A or {}).get("access", {}).get("lines", 0))
 
 
 def _x3(env):
@@ -828,7 +980,8 @@ def match(rec, X, dups=None):
     d = rec.get("data") or {}
     res = dict(status="", reasons=[], checks=[], lines=[], pos=[], supplier=None, notes=[])
     basis = X.get("basis", "received")
-    res["test"] = basis == "ordered"
+    res["test"] = basis == "ordered" or X.get("source") == "access"
+    res["source"] = X.get("source", "x3")
     if rec.get("error") or not d:
         res.update(status="not_read", reasons=[rec.get("error") or "Not read."])
         return res
@@ -952,6 +1105,9 @@ def match(rec, X, dups=None):
             continue
         b = po_lines[pairs[a["i"]]]
         tag = f"{b['part'] or b['po']} (PO {b['po']} line {b['line']})"
+        if b.get("access_invoiced"):                 # 15 Dec, Access test switch: what Access already has invoiced
+            out.append(dict(ok=None, what="Access", detail=f"{b['access_invoiced']:g} of {b['received']:g} delivered on this "
+                                                           "PO line already invoiced in Access"))
         # 9 Dec (found by test_x3_invoice_match.py): a line can pair on its price alone - so when the invoice gives SDI's
         # part code and it isn't the PO line's, say so (Check), rather than match a different product at the same price
         ic, pc = _norm(ln.get("our_part_code")), _norm(b["part"])
@@ -1120,7 +1276,7 @@ def _row(rec, m, env, marks=None):
                 po_numbers=d.get("po_numbers") or [], pos=m["pos"], currency=d.get("currency", ""),
                 net=d.get("net_total", ""), vat=d.get("vat_total", ""), gross=d.get("gross_total", ""),
                 kind=d.get("document_type", ""), lines=len(d.get("lines") or []),
-                work=_work(marks, rec.get("id")), test=bool(m.get("test")),
+                work=_work(marks, rec.get("id")), test=bool(m.get("test")), match_source=m.get("source", "x3"),
                 x3_id=(m.get("created") or {}).get("id", ""))
 
 
@@ -1136,7 +1292,7 @@ def get_list(env="uat", **_):
     n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "created", "check", "no_po", "not_read")}
     w = {k: sum(1 for r in rows if r["work"]["state"] == k) for k in STATES}
     return dict(env=env, label=ENVS[env], rows=rows, counts=n, work=w, days=X["days"], register=X["register"],
-                test=X["basis"] == "ordered")
+                test=X["basis"] == "ordered", access=X.get("source") == "access")
 
 
 def get_detail(id="", env="uat", **_):
@@ -1177,7 +1333,8 @@ def get_csv(env="uat", **_):
                     " ".join(r["po_numbers"]), " ".join(r["pos"]), r["currency"], r["net"], r["vat"], r["gross"],
                     " | ".join(r["reasons"]), STATES.get(r["work"]["state"], ""), r["work"]["note"], r["work"]["by"],
                     str(r["work"]["at"]).replace("T", " "),
-                    "PO line quantity (TEST - receipts not checked)" if r["test"] else "quantity received",
+                    ("Access PO line: delivered less rejected and invoiced (TEST)" if r.get("match_source") == "access" else
+                     "PO line quantity (TEST - receipts not checked)") if r["test"] else "quantity received",
                     r["rel"] or r["name"], r["read_at"]])
     return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
 
@@ -1445,7 +1602,7 @@ def get_info(env="uat", **_):
                 price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info(), test=_test_info(_env(env)),
                 receipts_read=X["receipts_read"], receipts=X["receipts"], receipt_lines=X["receipt_lines"],
                 invoices_read=X["invoices_read"], x3_invoices=X["x3_invoices"], pull=pull,
-                itypes=X.get("itypes") or [], create=_create_info(env))
+                itypes=X.get("itypes") or [], create=_create_info(env), access=_access_info(_env(env)))
 
 
 def get_guide(**_):
@@ -1517,6 +1674,10 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
     now = dt.datetime.now()
     st = dict(last_run=now.isoformat(timespec="seconds"), state="", why="", read=0, would_read=0, already=0, gave_up=0,
               errors=0, found=0, source="", days=days, max_run=max_run, max_day=max_day, today=0, dry_run=bool(dry))
+    if not dry and any(access_on(e) for e in ENVS):    # 15 Dec: keep the Access test export fresh (read-only)
+        f = access_file()
+        if not f.exists() or time.time() - f.stat().st_mtime > ACCESS_MAX_AGE:
+            _try_export(say)
     if not dry and not F["off"].exists():         # 14 Dec: the screen says "reading now" while a run is under way
         try:
             _jsave(F["status"], dict(_jload(F["status"], {}) or {}, state="running", last_run=st["last_run"],
@@ -1673,7 +1834,14 @@ def main(argv=None):
     t.add_argument("--max-run", type=int, help=f"at most N Claude reads in this run (default {AUTO_MAX_RUN})")
     t.add_argument("--max-day", type=int, help=f"at most N in a day (default {AUTO_MAX_DAY})")
     t.add_argument("--dry-run", action="store_true", help="say what it would read; call Claude for nothing")
+    x = sub.add_parser("access-export", help="write Access's PO lines (last 18 months) for the Access test switch - read-only")
+    x.add_argument("--work", help="the work folder (PurchaseInvoices)")
     a = ap.parse_args(argv)
+    if a.cmd == "access-export":
+        if a.work:
+            os.environ["PINV_WORK"] = a.work
+        access_export()
+        return
     if a.cmd == "auto":
         if a.work:
             os.environ["PINV_WORK"] = a.work

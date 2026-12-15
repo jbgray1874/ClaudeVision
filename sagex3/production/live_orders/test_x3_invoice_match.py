@@ -433,6 +433,37 @@ ok((TMP / "work" / "_auto_off").exists() and M.get_info("mig")["auto"]["paused"]
 M.post_setting(json.dumps({"auto_read": True, "by": "Tester"}).encode(), env="mig")
 ok(not (TMP / "work" / "_auto_off").exists() and not M.get_info("mig")["auto"]["paused"], "  ... and on again")
 
+print("== 15 Dec: the Access test switch - matching against Access's own POs (an export file), never created")
+#            po, line, date, access sup, sage sup, part, unit, cur, ordered, delivered, rejected, invoiced, price
+M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 4, 5.0],
+                      ["5040001", 2, "20261120", "TPK01", "S1", "PNL02", "EA", "GBP", 4, 2, 0, 0, 12.5],
+                      ["5040002", 1, "20261121", "TPK01", "S1", "RAIL1", "EA", "GBP", 6, 6, 2, 0, 9.0]], say=lambda *_: None)
+ok(M.access_file().exists() and not M.access_on("mig"), "the Access export is written; the switch is off until someone turns it on")
+d = look(read(inv("A01", po="5040001", lines=(("BOX06", 10, 5.00),))))
+ok(d["row"]["status"] == "no_po", "switch off: an Access PO number not in Sage X3 or the register is No PO, as before")
+M.post_setting(json.dumps({"test_access": True, "by": "Tester"}).encode(), env="mig")
+ok(M.access_on("mig") and not M.access_on("uat"), "switched on for SDI Mig only")
+d = look(read(inv("A02", po="5040001", lines=(("BOX06", 10, 5.00),))))
+ok(d["row"]["status"] == "matched" and d["row"]["test"] and d["match"]["pos"] == ["5040001"],
+   f"switch on: the invoice matches Access's PO 5040001 on part, price and quantity delivered - as TEST ({reasons(d)})")
+ok(any(c["what"] == "Access" and "already invoiced in Access" in c["detail"] for ln in d["match"]["lines"] for c in ln["checks"]),
+   "  ... and it says how much of that PO line Access has already invoiced (shown, not taken off)")
+d = look(read(inv("A03", po="5040001", lines=(("PNL02", 3, 12.50),))))
+ok(d["row"]["status"] == "check" and "only 2 received" in reasons(d), "more invoiced than Access says was delivered: Check")
+d = look(read(inv("A04", po="5040002", lines=(("RAIL1", 6, 9.00),))))
+ok(d["row"]["status"] == "check" and "only 4 received" in reasons(d), "rejected goods are taken off what was delivered (6 - 2): Check")
+d = look(read(inv("A05", po="PO-5040001", lines=(("BOX06", 10, 5.00),))))
+ok(d["row"]["status"] == "matched", "a PO printed 'PO-5040001' is read as Access PO 5040001")
+ok("can't be created" in refused({"id": [r for r in M.get_list("mig")["rows"] if r["invoice_number"] == "A02"][0]["id"], "by": "Tester", "confirm": "A02"}),
+   "an Access test match can't be created in Sage X3")
+csv_text = M.get_csv("mig")[1]
+ok("Access PO line: delivered less rejected and invoiced (TEST)" in csv_text, "the Excel (CSV) says the quantity was checked against Access (TEST)")
+ok(M.get_info("mig")["access"]["on"] and M.get_info("mig")["access"]["pos"] == 2, "the screen's info shows the switch and the export (2 POs)")
+M.post_setting(json.dumps({"test_access": False, "by": "Tester"}).encode(), env="mig")
+d = look(read(inv("A06")))
+ok(d["match"]["pos"] == ["POH-T001"] and not d["row"]["test"] and "awaiting invoice" in reasons(d),
+   "switched off: back to Sage X3's own POs and receipts (POH-T001, checked against its deliveries)")
+
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED'} - SDI Purchase Stock Invoice Match tests")
 sys.exit(1 if FAILS else 0)

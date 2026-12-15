@@ -161,7 +161,7 @@ function status(i){INFO=i;
    +(d.po_lines&&!i.suppliers?`<div class="si amber"><b class="wa">~ Sage X3 purchase orders: no suppliers yet</b><span class="muted">${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}). Suppliers are being read from Sage X3 with the receipts (a few minutes) - until then the supplier is found only through the PO, with no VAT check.</span></div>`:it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers (${ukd(d.suppliers)})`:'Not pulled yet - Regenerate on Live Orders.'))
    +rtile(i)
    +ctile(i)
-   +qtile(i.test||{})
+   +qtile(i.test||{})+atile(i.access||{})
    +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs · price tolerance ${i.price_tol} per unit`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
 
 // 9 Dec (James: "yes, build the test switch"): before go-live goods are booked in on Access and the migrated PO lines show
@@ -194,11 +194,20 @@ function setType(){const by=who();if(!by)return;const v=($('#itype')||{}).value|
 function qtile(t){TEST=t;testban();
   if(t.on)return `<div class="si amber"><b class="wa">~ Quantity check: TEST MODE</b><span class="muted">Invoiced quantities are compared with the PO line, NOT with what has been received. Switched on by ${esc(t.by)} ${esc(String(t.at).replace('T',' '))}; stops by itself on ${ukday(t.until)} (go-live).</span><div><button id="testoff" style="margin-top:6px">Switch test mode off</button></div></div>`;
   return `<div class="si"><b class="ok">✓ Quantity check: against what's been received</b><span class="muted">The real check.${t.expired?' The test switch stopped working at go-live.':` Before go-live, receipts are still booked in Access, so nothing can match yet - switch test mode on for ${esc(ENVS[ENV])} to compare with the PO line's quantity instead (until ${ukday(t.until)}).`}</span><div><button id="teston" style="margin-top:6px">Switch test mode on</button></div></div>`}
-function testban(){$('#testban').innerHTML=TEST.on?`<div class="testban">⚠ TEST MODE for ${esc(ENVS[ENV])}: "Matched" here means the PO line's quantity covers the invoice - goods received are NOT checked. For testing before go-live only; it stops by itself on ${ukday(TEST.until)}.</div>`:''}
+// 15 Dec (James): a second test switch - match against Access's own purchase orders (an export on the server) until the
+// go-live load carries the Access order number. Results are TEST: they can't be created in Sage X3.
+let ACC={};
+function atile(a){ACC=a;testban();
+  if(a.on)return `<div class="si amber"><b class="wa">~ Matching against ACCESS (test)</b><span class="muted">Invoices are matched to Access's own purchase orders - the PO number as printed, part, price, and the quantity Access says was delivered. Switched on by ${esc(a.by)} ${esc(String(a.at).replace('T',' '))}. Access PO lines ${a.exported?`of ${esc(a.exported)} (${a.pos} POs, refreshed hourly)`:'are being exported now - press Refresh in a minute'}. Nothing matched this way can be created in Sage X3.</span><div><button id="accoff" style="margin-top:6px">Switch Access matching off</button></div></div>`;
+  return `<div class="si"><b class="ok">✓ Matching against Sage X3's purchase orders</b><span class="muted">Until the go-live load carries the Access order number, most invoices quote an Access PO that Sage X3 can't be led to. To test the reading and matching on real invoices now, match them against Access's own purchase orders instead (test only).</span><div><button id="accon" style="margin-top:6px">Match against Access (test)</button></div></div>`}
+function setAcc(on){const by=who();if(!by)return;
+  if(on&&!confirm(`Match invoices against ACCESS's purchase orders for ${ENVS[ENV]}?\n\nFor testing only: invoices are checked against Access's PO lines and what Access says was delivered, for everyone using this screen on ${ENVS[ENV]}, until you switch it off. Nothing matched this way can be created in Sage X3.`))return;
+  post('setting',JSON.stringify({test_access:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
+function testban(){$('#testban').innerHTML=(ACC.on?`<div class="testban">⚠ MATCHING AGAINST ACCESS for ${esc(ENVS[ENV])}: "Matched" here means Access's PO and what Access says was delivered cover the invoice. For testing only - nothing matched this way can be created in Sage X3.</div>`:'')+(TEST.on&&!ACC.on?`<div class="testban">⚠ TEST MODE for ${esc(ENVS[ENV])}: "Matched" here means the PO line's quantity covers the invoice - goods received are NOT checked. For testing before go-live only; it stops by itself on ${ukday(TEST.until)}.</div>`:'')}
 function setTest(on){const by=who();if(!by)return;
   if(on&&!confirm(`Switch TEST MODE on for ${ENVS[ENV]}?\n\nInvoiced quantities will be compared with the PO line's quantity instead of what's been received, for everyone using this screen on ${ENVS[ENV]}, until you switch it off or go-live (${ukday(TEST.until)}).`))return;
   post('setting',JSON.stringify({test_qty_ordered:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
-$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false);if(e.target.id==='itypeset')setType();
+$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false);if(e.target.id==='itypeset')setType();if(e.target.id==='accon')setAcc(true);if(e.target.id==='accoff')setAcc(false);
   if(e.target.id==='autoon'||e.target.id==='autooff')setAuto(e.target.id==='autoon')});
 // 14 Dec (James: "let them choose"): read new invoices automatically (the background reader, every 15 minutes) or only
 // when someone presses Read ticked / uploads. For everyone using the screen; who and when kept.
