@@ -476,6 +476,23 @@ ok(d["row"]["status"] == "check" and "only 6 awaiting invoice" in reasons(d) and
 d = look(read(inv("A13", po="5040001", lines=(("BOX06", 10, 5.00),))))
 ok(d["row"]["status"] == "matched" and "GRN 7001" in json.dumps(d["match"]["lines"]) and "GRN 7002" in json.dumps(d["match"]["lines"]),
    "no delivery note on the invoice, 10 invoiced: taken from both deliveries, oldest first")
+# 15 Dec: what Finance keyed in Access's purchase ledger - the answer key for testing
+#      access sup, sage sup, ref, type, date, currency, gross, order no, access no
+M.access_export(rows=[["5040001", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 4, 5.0]],
+                deliveries=[[901, 7001, 1, "5040001", "BOX06", "20261125", 10, 0, 10, 50.0, "DN-A", "TPK01"]],
+                pl=[["TPK01", "S1", "A21", "INV", "20261210", "GBP", 60.00, "5040001", "88001"],
+                    ["TPK01", "S1", "A22", "INV", "20261210", "GBP", 61.50, "5040001", "88002"]], say=lambda *_: None)
+d = look(read(inv("A21", po="5040001", lines=(("BOX06", 10, 5.00),))))
+kc = [c for c in d["match"]["checks"] if c["what"] == "Keyed in Access"]
+ok(kc and kc[0]["ok"] is True and "the same as read" in kc[0]["detail"] and d["row"]["status"] == "matched",
+   f"an invoice Finance keyed in Access: found, same gross - shown, the result unchanged ({kc[0]['detail'] if kc else '-'})")
+d = look(read(inv("A22", po="5040001", lines=(("BOX06", 10, 5.00),))))
+kc = [c for c in d["match"]["checks"] if c["what"] == "Keyed in Access"]
+ok(kc and kc[0]["ok"] is False and "check the reading" in kc[0]["detail"], "  ... keyed with a different gross: flagged to check the reading")
+d = look(read(inv("A23", po="5040001", lines=(("BOX06", 10, 5.00),))))
+ok(any(c["what"] == "Keyed in Access" and "not found" in c["detail"] for c in d["match"]["checks"]), "  ... not keyed in Access: says so")
+csv_text = M.get_csv("mig")[1]
+ok("Keyed in Access" in csv_text.splitlines()[0] and ",NO" in csv_text, "the Excel (CSV) has 'Keyed in Access' and 'Gross agrees with Access'")
 M.access_export(rows=[["5040003", 1, "20261120", "TPK01", "S1", "RAIL1", "EA", "GBP", 5, 0, 0, 0, 9.0]], deliveries=[], say=lambda *_: None)
 d = look(read(inv("A14", po="5040003", lines=(("RAIL1", 5, 9.00),))))
 ok(d["row"]["status"] == "check" and "only 0 received" in reasons(d), "no deliveries in the export: back to the PO line's delivered total (0): Check")

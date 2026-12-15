@@ -681,7 +681,34 @@ def _write_csv(f, cols, rows):
     os.replace(tmp, f)
 
 
-def access_export(rows=None, deliveries=None, say=print):
+# 15 Dec (James: "should we do a few tests ourselves ... if finance have already matched it, what do we do?"): the
+# invoices Finance keyed in Access's purchase ledger (PL_TRANSACTIONS) over the last 3 months - supplier, their invoice
+# reference, date, gross. With the Access test switch on, each invoice read is looked up there: "keyed in Access on ..."
+# and whether the gross Claude read agrees - the answer key for testing the reading, and the sign that Finance has
+# already dealt with it. Only columns the table really has are read (PT_GROSS / PT_ORDER_NUMBER where present).
+ACCESS_PL_COLS = ["access_supplier", "supplier", "ref", "type", "pl_date", "currency", "gross", "order_no", "access_no"]
+
+
+def _access_pl_sql(cur):
+    cur.execute("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'PL_TRANSACTIONS'")
+    have = {str(r[0]).upper() for r in cur.fetchall()}
+    gross = "CAST(t.PT_GROSS AS decimal(18, 2))" if "PT_GROSS" in have else "NULL"
+    order = "LTRIM(RTRIM(CAST(t.PT_ORDER_NUMBER AS varchar(30))))" if "PT_ORDER_NUMBER" in have else "''"
+    return f"""
+SELECT LTRIM(RTRIM(ISNULL(t.PT_COPYSUPP, ''))), ISNULL(xs.SAGE_CODE, ''), LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))),
+       LTRIM(RTRIM(ISNULL(t.PT_TRANTYPE, ''))), CONVERT(char(8), t.PT_DATE, 112), LTRIM(RTRIM(ISNULL(t.PT_CURRENCYCODE, ''))),
+       {gross}, {order}, CAST(t.PT_PRIMARY AS varchar(20))
+FROM   dbo.PL_TRANSACTIONS t
+LEFT JOIN migration.XREF_SAGE_BPS xs ON xs.ACCESS_CODE = LTRIM(RTRIM(t.PT_COPYSUPP)) COLLATE DATABASE_DEFAULT
+WHERE  t.PT_DATE >= DATEADD(month, -3, GETDATE()) AND LTRIM(RTRIM(ISNULL(t.PT_HEADER_REF, ''))) <> ''
+"""
+
+
+def access_pl_file():
+    return work_dir() / "access" / "access_pl_invoices.csv"
+
+
+def access_export(rows=None, deliveries=None, say=print, pl=None):
     """Write Access's purchase order lines and goods-in deliveries (last 18 months) to the export files - read-only on
     Access. rows / deliveries: given in tests. The deliveries are written first, so the PO lines' time stamps both."""
     if rows is None:
@@ -692,11 +719,20 @@ def access_export(rows=None, deliveries=None, say=print):
             rows = [list(r) for r in cur.fetchall()]
             cur.execute(ACCESS_DVY_SQL)
             deliveries = [list(r) for r in cur.fetchall()]
+            try:
+                cur.execute(_access_pl_sql(cur))
+                pl = [list(r) for r in cur.fetchall()]
+            except Exception as e:                   # noqa: BLE001 - the PO side still works without it
+                say(f"  (Access purchase ledger not read: {str(e)[:160]})")
+                pl = None
         finally:
             cn.close()
+    if pl is not None:
+        _write_csv(access_pl_file(), ACCESS_PL_COLS, pl)
     _write_csv(access_dvy_file(), ACCESS_DVY_COLS, deliveries or [])
     _write_csv(access_file(), ACCESS_COLS, rows)
-    say(f"Access export: {len(rows)} PO lines, {len(deliveries or [])} deliveries -> {access_file().parent}")
+    say(f"Access export: {len(rows)} PO lines, {len(deliveries or [])} deliveries, "
+        f"{'-' if pl is None else len(pl)} purchase ledger items -> {access_file().parent}")
     return len(rows)
 
 
@@ -744,8 +780,22 @@ def _access_index():
                     part=part, date=(r.get("dvy_date") or "").strip(), slip=(r.get("del_note") or "").strip(), url="",
                     received=q, returned=0.0, rejected=0.0, invoiced=0.0, access_invoiced=num(r.get("invoiced")),
                     awaiting=q, price=round(num(r.get("value")) / q, 5) if q else 0.0, supplier=""))
+    pl_by_sup, pl_by_ref = {}, {}
+    fp = access_pl_file()
+    if fp.exists():
+        with open(fp, encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                ref = _norm(r.get("ref"))
+                if not ref:
+                    continue
+                it = dict(ref=(r.get("ref") or "").strip(), type=(r.get("type") or "").strip(), date=(r.get("pl_date") or "").strip(),
+                          gross=(r.get("gross") or "").strip(), currency=(r.get("currency") or "").strip(),
+                          supplier=(r.get("supplier") or r.get("access_supplier") or "").strip(), no=(r.get("access_no") or "").strip())
+                pl_by_sup.setdefault((it["supplier"].upper(), ref), []).append(it)
+                pl_by_ref.setdefault(ref, []).append(it)
     idx = dict(po=po, by_norm={_norm(p): p for p in po}, legacy={}, legacy_cand=set(), receipts_read=bool(n_dv), rc_by_pid={},
-               rc_by_part=rc_by_part, receipt_lines=n_dv, receipts=len(slips),
+               rc_by_part=rc_by_part, receipt_lines=n_dv, receipts=len(slips), pl_read=fp.exists(), pl_by_sup=pl_by_sup,
+               pl_by_ref=pl_by_ref,
                access=dict(file=str(f), at=dt.datetime.fromtimestamp(key).strftime("%d/%m/%y %H:%M"),
                            pos=len(po), lines=sum(len(v) for v in po.values()), deliveries=n_dv))
     _ACC.update(key=key, idx=idx)
@@ -1087,6 +1137,22 @@ def match(rec, X, dups=None):
             chk(True, "Already in Sage X3", f"no Sage X3 invoice from {sup_c} has the number {d.get('invoice_number')}")
     else:
         chk(None, "Already in Sage X3", "not checked yet - Sage X3's purchase and supplier invoices aren't read yet")
+    if X.get("pl_read") and d.get("invoice_number"):     # 15 Dec, Access test switch: what Finance keyed in Access
+        n_ = _norm(d.get("invoice_number"))
+        hits = X["pl_by_sup"].get((sup_c.upper(), n_)) or (X["pl_by_ref"].get(n_) if len(X["pl_by_ref"].get(n_, [])) == 1 else [])
+        if hits:
+            h = hits[0]
+            g_read, g_acc = _n(d.get("gross_total")), _n(h["gross"])
+            same = None if g_read is None or g_acc is None else abs(abs(g_read) - abs(g_acc)) <= 0.05
+            res["access_keyed"] = dict(found=True, date=h["date"], gross=h["gross"], same_gross=same, type=h["type"])
+            res["checks"].append(dict(ok=same, what="Keyed in Access",
+                                      detail=f"{h['type']} {h['ref']} on {h['date'][6:8]}/{h['date'][4:6]}/{h['date'][2:4]}"
+                                             + (f", gross {abs(g_acc):,.2f}" if g_acc is not None else "")
+                                             + ("" if same is None else " - the same as read" if same else
+                                                f" - read {g_read:,.2f}: check the reading")))
+        else:
+            res["access_keyed"] = dict(found=False)
+            res["checks"].append(dict(ok=None, what="Keyed in Access", detail="not found in Access's purchase ledger (last 3 months)"))
     if not pos:
         res["status"] = "no_po"
         res["reasons"].insert(0, "No Sage X3 PO found" + (f": {'; '.join(notes)}" if notes else
@@ -1332,6 +1398,7 @@ def _row(rec, m, env, marks=None):
                 net=d.get("net_total", ""), vat=d.get("vat_total", ""), gross=d.get("gross_total", ""),
                 kind=d.get("document_type", ""), lines=len(d.get("lines") or []),
                 work=_work(marks, rec.get("id")), test=bool(m.get("test")), match_source=m.get("source", "x3"),
+                access_keyed=m.get("access_keyed"),
                 x3_id=(m.get("created") or {}).get("id", ""))
 
 
@@ -1382,7 +1449,8 @@ def get_csv(env="uat", **_):
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["Status", "Supplier (invoice)", "Sage X3 supplier", "Invoice", "Date", "PO numbers (invoice)",
-                "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "Work status", "Note", "By", "When", "Quantity checked against", "File", "Read"])
+                "Sage X3 POs", "Currency", "Net", "VAT", "Gross", "Reasons", "Work status", "Note", "By", "When", "Quantity checked against", "File", "Read",
+                "Keyed in Access", "Gross agrees with Access"])
     for r in rows:
         w.writerow([r["status"], r["supplier_name"], r["x3_supplier"], r["invoice_number"], r["invoice_date"],
                     " ".join(r["po_numbers"]), " ".join(r["pos"]), r["currency"], r["net"], r["vat"], r["gross"],
@@ -1390,7 +1458,10 @@ def get_csv(env="uat", **_):
                     str(r["work"]["at"]).replace("T", " "),
                     ("Access PO line: delivered less rejected and invoiced (TEST)" if r.get("match_source") == "access" else
                      "PO line quantity (TEST - receipts not checked)") if r["test"] else "quantity received",
-                    r["rel"] or r["name"], r["read_at"]])
+                    r["rel"] or r["name"], r["read_at"],
+                    "" if not r.get("access_keyed") else ((r["access_keyed"].get("date") or "yes") if r["access_keyed"].get("found") else "no"),
+                    "" if not (r.get("access_keyed") or {}).get("found") or r["access_keyed"].get("same_gross") is None
+                    else ("yes" if r["access_keyed"]["same_gross"] else "NO")])
     return ("csv", "\ufeff" + out.getvalue(), f"SDI_purchase_invoice_match_{env.upper()}_{dt.date.today()}.csv")
 
 
