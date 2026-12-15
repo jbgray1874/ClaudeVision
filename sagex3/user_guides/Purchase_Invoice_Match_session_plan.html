@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Purchase invoice matching - test and training session</title><style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#5f6460;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;
+  --card:#1c1d1c;--soft:#222322;--g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff8d84}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff8d84}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+a{color:#1d5fa8}
+header{background:linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1040px;margin:0 auto;padding:0 16px}header .w{padding-top:24px;padding-bottom:20px}
+.brand{color:var(--y);font-weight:800;font-size:12px}h1{margin:4px 0 6px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#d2d4d0;margin:0}main.w{padding-top:22px;padding-bottom:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+h2{font-size:18px;margin:0 0 6px;display:flex;align-items:center;gap:10px}h3{font-size:15px;margin:12px 0 4px}
+.n{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--y);font-weight:800;font-size:14px}
+.where{background:var(--soft);border-left:4px solid var(--y);padding:8px 12px;border-radius:6px;margin:8px 0}
+figure{margin:12px 0 4px}figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;display:block}
+figure.narrow img{max-width:460px}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px}ul,ol{margin:6px 0 0 20px;padding:0}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}th,td{border-top:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:var(--ink);color:#fff;font-weight:600}.tw{overflow-x:auto}
+.state{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.state div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.state .t{display:block;font-weight:700}
+.ok{border-top:4px solid var(--g)!important}.next{border-top:4px solid var(--a)!important}.later{border-top:4px solid var(--muted)!important}
+.pill{display:inline-block;border-radius:99px;padding:0 8px;font-size:12px;font-weight:800}
+.p-ok{background:var(--gb);color:var(--g)}.p-no{background:#fdecea;color:var(--r)}.p-w{background:var(--ab);color:var(--a)}
+@media (max-width:700px){.state{grid-template-columns:1fr}}
+.muted{color:var(--muted)}code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:13px;white-space:nowrap}
+footer{color:var(--muted);font-size:13px;padding:0 16px 30px}
+@page{size:A4;margin:12mm}
+@media print{body{background:#fff;font-size:12.5px}.card{break-inside:avoid;border:0;padding:0 0 10px}figure{break-inside:avoid}
+  header,th,.n,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><header><div class="w"><div class="brand">we.are.sdi · Sage X3</div><h1>Purchase invoice matching - test and training session</h1><p class="sub">Farhana Khan and Debbie Marshall, with James Gray: what we test, how, and what has to be true before go-live - 15 December 2026.</p></div></header><main class="w">
+<style>td:first-child{font-weight:800;white-space:nowrap}.box{display:inline-block;width:14px;height:14px;border:1.5px solid var(--muted);border-radius:3px;vertical-align:middle}
+.cmd{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:13px Consolas,monospace;overflow-x:auto;white-space:pre}</style>
+
+<section class="card"><h2>What this session is for</h2>
+<p style="margin:0">The screen replaces Capture: it reads each supplier invoice, matches it to the purchase order and the
+delivery Goods In booked, and creates the Sage X3 purchase invoice for Finance to post. Until go-live, goods are still
+booked in on Access, so we test it against <b>Access's own POs and deliveries</b> (the <b>Match against Access (test)</b> switch).
+Finance has already keyed most of these invoices in Access, so <b>what Finance did is the answer key</b>: we can see straight away
+where the screen agrees and where it doesn't. Nothing is created in Sage X3 from a test match, and nothing in Access changes.</p>
+<div class="where"><b>Who:</b> Farhana Khan, Debbie Marshall, James Gray · <b>Time:</b> 90 minutes · <b>Where:</b> the screen,
+<a href="https://sdi-app01.sdi.local:8443/#pinvmatch">https://sdi-app01.sdi.local:8443/#pinvmatch</a>, on SDI Mig (test)</div></section>
+
+<section class="card"><h2><span class="n">1</span>Before the session - James runs it first</h2>
+<ol>
+<li><b>Server - refresh Access's POs, deliveries and purchase ledger</b> (read-only):
+<div class="cmd">&amp; "C:\ClaudeVision\sdi-intelligence-backend\.venv\Scripts\python.exe" C:\SDI_X3\repo\sagex3\production\live_orders\x3_invoice_match.py access-export</div></li>
+<li><b>Screen</b> - open it, choose <b>SDI Mig (test)</b>, and in the Ready panel press <b>Match against Access (test)</b>
+(type your name).</li>
+<li>Press <b>⬇ Excel (CSV)</b>.</li>
+<li><b>Score it</b> against what Finance keyed in Access:
+<div class="cmd">&amp; "C:\ClaudeVision\sdi-intelligence-backend\.venv\Scripts\python.exe" C:\SDI_X3\repo\sagex3\production\live_orders\pinv_selftest.py "&lt;the CSV&gt;"</div>
+The scorecard shows where the screen agrees with Finance, the readings to check, every Check by kind, and picks real
+invoices for each scenario below (the <b>Session cases</b> sheet).</li>
+<li>Fix anything the screen gets wrong <b>before</b> the session, so Farhana and Debbie test the real thing.</li>
+<li><b>For S15:</b> list the POs Debbie booked deliveries against in SDI Mig, and make sure their invoices are in the folder.</li>
+</ol></section>
+
+<section class="card"><h2><span class="n">2</span>The session</h2><div class="tw"><table>
+<tr><th>Time</th><th>What</th><th>Who drives</th></tr>
+<tr><td>0-10</td><td>Why it changes: Capture and the Purchase Invoice Register become this screen; what Matched, Check, No PO and Not read mean; the 07:50 email.</td><td>James</td></tr><tr><td>10-25</td><td>A tour: the environment switch, the Ready panel (nine checks), the list and its tiles, one invoice (the PDF beside what was read, the Why box), the work status, the Excel.</td><td>James, then Farhana</td></tr><tr><td>25-70</td><td>The scenarios below, on real invoices from the scorecard. Farhana and Debbie take turns; each one is marked Done or Query with a note as they go.</td><td>Farhana and Debbie</td></tr><tr><td>70-80</td><td>The daily routine from 4 January (section 4), start to finish on one invoice.</td><td>Debbie</td></tr><tr><td>80-90</td><td>The decisions (section 5), anything that needs changing, and sign-off (section 6).</td><td>All</td></tr></table></div></section>
+
+<section class="card"><h2><span class="n">3</span>The scenarios</h2>
+<p style="margin:0 0 6px">One real invoice for each, from the scorecard's <b>Session cases</b> sheet. Tick when the screen
+did what it should <b>and</b> they knew what to do.</p><div class="tw"><table>
+<tr><th>#</th><th>Scenario</th><th>The screen should show</th><th>What you do</th><th>OK?</th></tr>
+<tr><td>S1</td><td>Matched, and Finance has already keyed it in Access</td><td>Matched · TEST - every line at the PO's price, against the delivery Goods In booked; the line says it was invoiced in Access by this invoice</td><td>Open it beside the PDF. Is it what you posted in Access - same delivery, quantity, price, total?</td><td><span class="box"></span></td></tr><tr><td>S2</td><td>Matched, not keyed yet</td><td>Matched · TEST</td><td>Would you post it exactly as it is? If not, what's different?</td><td><span class="box"></span></td></tr><tr><td>S3</td><td>Price differs from the PO</td><td>Check: price x on the invoice, y on the PO (both shown)</td><td>Mark Query with a note for the buyer. When the PO is corrected it turns Matched by itself.</td><td><span class="box"></span></td></tr><tr><td>S4</td><td>Goods not booked in yet</td><td>Check: no delivery booked in for this PO line</td><td>Mark Query for Goods In. Once they book it in, it turns Matched by itself.</td><td><span class="box"></span></td></tr><tr><td>S5</td><td>Delivery already invoiced</td><td>Check: already invoiced</td><td>A duplicate, or a second invoice for the same goods? Don't post it until you know.</td><td><span class="box"></span></td></tr><tr><td>S6</td><td>Part delivery: invoiced for more than came in</td><td>Check: more than awaiting invoice</td><td>Only what was delivered can be invoiced. Query the supplier for the rest.</td><td><span class="box"></span></td></tr><tr><td>S7</td><td>Carriage not on the PO</td><td>Check: carriage isn't on the PO</td><td>Agree the carriage rule (decision D4 below).</td><td><span class="box"></span></td></tr><tr><td>S8</td><td>Credit note</td><td>Check: credit notes aren't matched yet</td><td>Enter it by hand in Sage X3 against the original invoice.</td><td><span class="box"></span></td></tr><tr><td>S9</td><td>Read twice, or already in Sage X3</td><td>Check: already in Sage X3 / read twice</td><td>Nothing to post - mark Done with a note.</td><td><span class="box"></span></td></tr><tr><td>S10</td><td>Foreign currency (EUR / USD)</td><td>Matched or Check; the invoice's currency is compared with the PO's</td><td>Is the currency right? Which rate does Finance use?</td><td><span class="box"></span></td></tr><tr><td>S11</td><td>No PO</td><td>No PO, with the reason (no PO number printed, or a PO that isn't open)</td><td>Services and utilities: enter by hand in Sage X3. Otherwise find the PO.</td><td><span class="box"></span></td></tr><tr><td>S12</td><td>Not an invoice</td><td>Not read: a statement, remittance or reminder</td><td>Nothing to do here.</td><td><span class="box"></span></td></tr><tr><td>S13</td><td>Is the reading right?</td><td>What was read, beside the PDF</td><td>Supplier, invoice number, date, PO, net / VAT / gross and every line. Note anything read wrongly.</td><td><span class="box"></span></td></tr><tr><td>S14</td><td>Working the list together</td><td>To do / Query / Done, with a note, who and when</td><td>Farhana marks one Query; Debbie sees it on her screen and marks it Done.</td><td><span class="box"></span></td></tr><tr><td>S15</td><td>Create in Sage X3 (SDI Mig, the test copy)</td><td>Matched against a real Sage X3 receipt, then Created, with its Sage X3 number</td><td>Uses the POs Debbie booked deliveries against in SDI Mig. Create it, then find it in Sage X3: not posted, each line against its receipt.</td><td><span class="box"></span></td></tr></table></div></section>
+
+<section class="card"><h2><span class="n">4</span>The daily routine from 4 January</h2><ol>
+<li><b>07:50</b> - the email arrives: how many are ready to create, to check, and with no PO. Its button opens the screen,
+in the office or on a phone.</li>
+<li>Invoices saved in the purchase ledger folder have already been read - nobody uploads anything.</li>
+<li><b>Matched:</b> open it, glance at the PDF beside it, press <b>Create in Sage X3</b> (or create all the matched ones in one go).
+Sage X3 then holds the purchase invoice, <b>not posted</b>, each line against its receipt.</li>
+<li><b>Finance checks and posts it in Sage X3</b>, as now with Access's invoices on hold.</li>
+<li><b>Check:</b> read the reason, mark <b>Query</b> with a note (the buyer, the supplier or Goods In). The screen re-checks
+every time it's opened, so a corrected PO or a delivery booked in turns it Matched by itself.</li>
+<li><b>No PO:</b> enter it by hand in Sage X3, then mark it Done.</li>
+<li>By the end of the day nothing old is left at To do.</li></ol></section>
+
+<section class="card"><h2><span class="n">5</span>Decisions to confirm on the day</h2>
+<p style="margin:0 0 6px">What the screen does today. Each one is a setting or a small change, made the same day.</p><div class="tw"><table>
+<tr><th>#</th><th>Rule</th><th>What the screen does now</th><th>Confirm</th></tr>
+<tr><td>D1</td><td>Price</td><td>The price must match the PO to the penny (per unit).</td><td>Keep, or allow a tolerance? How much?</td></tr><tr><td>D2</td><td>Quantity</td><td>Never more than is awaiting invoice on the delivery.</td><td>Keep?</td></tr><tr><td>D3</td><td>Delivery note</td><td>The delivery note on the invoice picks the delivery; if it isn't one Goods In booked, it's noted.</td><td>Note it, or stop the match?</td></tr><tr><td>D4</td><td>Carriage</td><td>Only when carriage is on the PO; otherwise Check.</td><td>Keep, or accept carriage up to a limit?</td></tr><tr><td>D5</td><td>Who does what</td><td>Farhana or Debbie creates the invoice from the screen; Finance checks and posts it in Sage X3.</td><td>Confirm who creates and who posts.</td></tr><tr><td>D6</td><td>Reading automatically</td><td>Invoices saved in the folder are read every 15 minutes, 10 at a time, up to 150 a day.</td><td>Keep it on from go-live?</td></tr><tr><td>D7</td><td>The morning email</td><td>07:50 weekdays: what's ready to create, to check and with no PO.</td><td>Right people, right time?</td></tr></table></div></section>
+
+<section class="card"><h2><span class="n">6</span>Sign-off</h2>
+<p style="margin:0 0 6px">The screen is ready for go-live when all of these are true:</p><ul>
+<li><span class="box"></span> <b>Reading:</b> at least 20 invoices checked against their PDFs, with nothing read wrongly left unexplained.</li>
+<li><span class="box"></span> <b>Results:</b> every Matched invoice is one Farhana would have posted, and every Check gives the right reason.</li>
+<li><span class="box"></span> <b>Against Access:</b> every invoice Finance keyed in Access is either Matched or has a reason both agree with.</li>
+<li><span class="box"></span> <b>Creating:</b> one invoice created in SDI Mig and found in Sage X3, not posted, against its receipt (S15).</li>
+<li><span class="box"></span> <b>The routine:</b> Farhana and Debbie can each do section 4 without help.</li>
+<li><span class="box"></span> <b>Decisions</b> D1-D7 agreed, and any changes made.</li></ul>
+<p style="margin:10px 0 0">Signed: Farhana Khan ______________ Debbie Marshall ______________ James Gray ______________ Date ________</p>
+</section>
+
+<section class="card"><h2>Feedback afterwards</h2>
+<p style="margin:0">On the screen: mark the invoice <b>Query</b> and say what's wrong in the note - James sees every one.
+Anything bigger goes to James or on the Tracker. The screen's <b>User guide</b> button has every step with pictures.</p></section>
+</main><footer class="w">SDI Intelligence · SDI Purchase Stock Invoice Match Sage X3 · 15 December 2026</footer></body></html>

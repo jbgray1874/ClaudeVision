@@ -1,0 +1,198 @@
+"""Score the invoice-match screen against what Finance actually did in Access (15 Dec, SCRUM-384).
+
+James: "should we do a few tests ourselves" before Farhana and Debbie. With "Match against Access (test)" switched on,
+the screen's Excel (CSV) download carries, for every invoice read, the screen's result and whether Finance has already
+keyed that invoice in Access's purchase ledger (and whether the gross agrees). That is an answer key nobody has to type:
+
+  - keyed in Access and Matched        -> the screen agrees with Finance
+  - keyed in Access but Check / No PO  -> Finance processed it, the screen wouldn't: each one to look at (a real difference
+                                          Finance accepted, or a rule / reading the screen has wrong)
+  - gross not the same as Access       -> a reading to check against the PDF
+  - not keyed yet and Matched          -> what the screen would hand Farhana today
+
+It also picks real invoices for each scenario of the session with Farhana and Debbie (the training plan's table).
+
+Usage:  python pinv_selftest.py <the screen's CSV> [--out scorecard.xlsx]
+Reads only the CSV; writes one workbook. Nothing else is touched.
+"""
+import argparse
+import csv
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+STATUS = {"matched": "Matched", "created": "Created in Sage X3", "check": "Check", "no_po": "No PO",
+          "not_read": "Not read"}
+
+# a Check reason -> the kind of difference, first match wins (the screen's own wording, x3_invoice_match.match)
+KINDS = [
+    ("Already in Sage X3 / read twice", r"already in sage x3|read twice|duplicate"),
+    ("Credit note", r"credit note"),
+    ("Not booked in yet", r"not booked in|no delivery booked|aren't booked|isn't booked|no receipt"),
+    ("Already invoiced", r"already invoiced|invoiced in access"),
+    ("More than awaiting invoice", r"more than"),
+    ("Price differs", r"price"),
+    ("Carriage not on the PO", r"carriage"),
+    ("Line not on the PO", r"no line on the po|isn't the po line|not on the po"),
+    ("Supplier differs", r"supplier"),
+    ("Currency", r"currency"),
+    ("Totals", r"total"),
+    ("No quantity / price read", r"no quantity|no unit price"),
+]
+
+# the session's scenarios (training plan, section 3): how to find a real invoice for each in the CSV
+SCENARIOS = [
+    ("S1", "Matched, already keyed in Access", lambda r: r["status"] == "matched" and r["keyed"] == "yes"),
+    ("S2", "Matched, not keyed yet", lambda r: r["status"] == "matched" and r["keyed"] == "no"),
+    ("S3", "Price differs", lambda r: "Price differs" in r["kinds"]),
+    ("S4", "Goods not booked in yet", lambda r: "Not booked in yet" in r["kinds"]),
+    ("S5", "Already invoiced", lambda r: "Already invoiced" in r["kinds"]),
+    ("S6", "More than awaiting invoice (part delivery)", lambda r: "More than awaiting invoice" in r["kinds"]),
+    ("S7", "Carriage not on the PO", lambda r: "Carriage not on the PO" in r["kinds"]),
+    ("S8", "Credit note", lambda r: "Credit note" in r["kinds"]),
+    ("S9", "Already in Sage X3 / read twice", lambda r: "Already in Sage X3 / read twice" in r["kinds"]),
+    ("S10", "Foreign currency", lambda r: r["currency"] not in ("", "GBP") and r["status"] in ("matched", "check")),
+    ("S11", "No PO", lambda r: r["status"] == "no_po"),
+    ("S12", "Not read (statement, remittance...)", lambda r: r["status"] == "not_read"),
+    ("S13", "Reading to check (gross not as keyed in Access)", lambda r: r["same_gross"] == "NO"),
+]
+
+
+def kinds_of(reasons):
+    out = []
+    for part in [p.strip() for p in (reasons or "").split("|") if p.strip()]:
+        low = part.lower()
+        k = next((k for k, rx in KINDS if re.search(rx, low)), "Other")
+        if k not in out:
+            out.append(k)
+    return out
+
+
+def read_csv(path):
+    rows = []
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            st = (r.get("Status") or "").strip()
+            keyed = (r.get("Keyed in Access") or "").strip()
+            rows.append(dict(
+                status=st, supplier=r.get("Supplier (invoice)", ""), x3_supplier=r.get("Sage X3 supplier", ""),
+                invoice=r.get("Invoice", ""), date=r.get("Date", ""), po=r.get("PO numbers (invoice)", ""),
+                pos=r.get("Sage X3 POs", ""), currency=(r.get("Currency") or "").strip().upper(),
+                gross=r.get("Gross", ""), reasons=r.get("Reasons", ""), file=r.get("File", ""),
+                basis=r.get("Quantity checked against", ""),
+                keyed="" if keyed == "" else ("no" if keyed.lower() == "no" else "yes"), keyed_on=keyed,
+                same_gross=(r.get("Gross agrees with Access") or "").strip(),
+                kinds=kinds_of(r.get("Reasons", "")) if st == "check" else []))
+    return rows
+
+
+def score(rows):
+    n = len(rows)
+    access = sum(1 for r in rows if "Access" in r["basis"])
+    by = Counter(r["status"] for r in rows)
+    keyed = [r for r in rows if r["keyed"] == "yes"]
+    agree = [r for r in keyed if r["status"] in ("matched", "created")]
+    differ = [r for r in keyed if r["status"] not in ("matched", "created")]
+    misread = [r for r in rows if r["same_gross"] == "NO"]
+    kinds = Counter(k for r in rows for k in r["kinds"])
+    nopo = Counter(re.sub(r"\d{3,}", "#", (r["reasons"].split("|")[0] if r["reasons"] else "no reason given")).strip()[:90]
+                   for r in rows if r["status"] == "no_po")
+    cases = defaultdict(list)
+    for sid, _, test in SCENARIOS:
+        for r in rows:
+            if len(cases[sid]) < 3 and test(r):
+                cases[sid].append(r)
+    return dict(n=n, access=access, by=by, keyed=keyed, agree=agree, differ=differ, misread=misread, kinds=kinds,
+                nopo=nopo, cases=cases)
+
+
+def summary_lines(s):
+    k, a = len(s["keyed"]), len(s["agree"])
+    lines = [f"Invoices read: {s['n']}"
+             + ("" if s["access"] else "  - NOTE: 'Match against Access (test)' was OFF for this download, so there is "
+                                        "no answer key; switch it on and download again"),
+             "By result: " + ", ".join(f"{STATUS.get(x, x)} {c}" for x, c in s["by"].most_common()),
+             f"Keyed in Access by Finance: {k}; the screen agrees (Matched) on {a}"
+             + (f" ({a / k:.0%})" if k else "") + f"; differs on {len(s['differ'])}",
+             f"Gross not as keyed in Access (readings to check): {len(s['misread'])}",
+             "Check, by kind: " + (", ".join(f"{x} {c}" for x, c in s["kinds"].most_common()) or "none"),
+             "Session cases found: " + ", ".join(f"{sid} {len(s['cases'][sid])}" for sid, _, _ in SCENARIOS)]
+    return lines
+
+
+def write_book(s, out):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Summary"
+    for line in summary_lines(s):
+        ws.append([line])
+    ws.append([])
+    ws.append(["How to read it"])
+    for t in ("Keyed in Access and Matched: the screen agrees with what Finance did.",
+              "Keyed in Access but Check or No PO: look at each one on the 'Keyed, screen differs' sheet - a real "
+              "difference Finance accepted (say so, and the rule may need a tolerance) or something the screen has wrong.",
+              "Gross not as keyed: open the PDF beside what was read on the screen - a misread total or invoice number.",
+              "Session cases: real invoices for each scenario of the session with Farhana and Debbie."):
+        ws.append([t])
+    ws.column_dimensions["A"].width = 140
+    cols = ["Result", "Supplier (invoice)", "Sage X3 supplier", "Invoice", "Date", "PO (invoice)", "PO found", "Currency",
+            "Gross", "Keyed in Access", "Gross agrees", "Reasons", "File"]
+
+    def row(r):
+        return [STATUS.get(r["status"], r["status"]), r["supplier"], r["x3_supplier"], r["invoice"], r["date"], r["po"],
+                r["pos"], r["currency"], r["gross"], r["keyed_on"], r["same_gross"], r["reasons"], r["file"]]
+
+    def sheet(title, head, data, widths=None):
+        w = wb.create_sheet(title)
+        w.append(head)
+        for c in w[1]:
+            c.font = Font(bold=True, color="FFFFFF")
+            c.fill = PatternFill("solid", fgColor="1F3A5F")
+        for d in data:
+            w.append(d)
+        for i, wd in enumerate(widths or [], 1):
+            w.column_dimensions[w.cell(1, i).column_letter].width = wd
+        w.freeze_panes = "A2"
+        return w
+
+    wide = [14, 28, 12, 16, 11, 16, 16, 8, 11, 13, 10, 80, 40]
+    sheet("Keyed, screen differs", cols, [row(r) for r in s["differ"]], wide)
+    sheet("Readings to check", cols, [row(r) for r in s["misread"]], wide)
+    sheet("Check by kind", ["Kind of difference", "Invoices"], [[k, c] for k, c in s["kinds"].most_common()], [40, 10])
+    sheet("No PO reasons", ["Reason (numbers as #)", "Invoices"], [[k, c] for k, c in s["nopo"].most_common()], [90, 10])
+    data = []
+    for sid, name, _ in SCENARIOS:
+        found = s["cases"][sid]
+        if not found:
+            data.append([sid, name, "none in this download - find one on the screen or skip"] + [""] * 12)
+        for r in found:
+            data.append([sid, name, ""] + row(r))
+    sheet("Session cases", ["#", "Scenario", "Note"] + cols, data, [5, 36, 20] + wide)
+    sheet("All", cols + ["Kinds"], [row(r) + [", ".join(r["kinds"])] for r in s.get("rows", [])], wide + [30])
+    wb.save(out)
+
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("csv")
+    ap.add_argument("--out", default="")
+    a = ap.parse_args(argv)
+    src = Path(a.csv)
+    rows = read_csv(src)
+    if not rows:
+        sys.exit("No rows in the CSV.")
+    s = score(rows)
+    s["rows"] = rows
+    out = Path(a.out) if a.out else src.with_name(src.stem + "_scorecard.xlsx")
+    write_book(s, out)
+    for line in summary_lines(s):
+        print(line)
+    print(f"Scorecard: {out}")
+
+
+if __name__ == "__main__":
+    main()
