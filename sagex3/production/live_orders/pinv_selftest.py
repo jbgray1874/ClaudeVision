@@ -17,6 +17,7 @@ Usage:  python pinv_selftest.py <the screen's CSV> [--out scorecard.xlsx] [--sho
 Reads only the CSV; writes one workbook. Nothing else is touched.
 """
 import argparse
+import json
 import csv
 import re
 import sys
@@ -222,6 +223,52 @@ def from_screen(env, as_screen=False):
     return f
 
 
+def explain(env, out):
+    """15 Dec: for each invoice the screen doesn't match but Finance keyed in Access, what was read (each line: codes,
+    description, quantity, price, value) beside the PO lines it was matched against (part, description, ordered,
+    delivered, invoiced, price, deliveries) and the reasons - so each Check can be traced to its cause. Server only."""
+    import x3_invoice_match as M
+    X, dups, lines = M._xb(env), M._dups(), []
+    w = lines.append
+    for f in sorted((M.work_dir() / "reads").glob("*.json")):
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        m = M.match(rec, X, dups)
+        d = rec.get("data") or {}
+        if m["status"] == "matched" or not (m.get("access_keyed") or {}).get("found") or m.get("copy_of"):
+            continue
+        w("=" * 110)
+        w(f"{m['status'].upper()} | {d.get('supplier_name')} | inv {d.get('invoice_number')} | {d.get('document_type')} | "
+          f"POs read {d.get('po_numbers')} -> {m['pos']} | DN {d.get('delivery_note_numbers')} | {d.get('currency')} "
+          f"net {d.get('net_total')} vat {d.get('vat_total')} gross {d.get('gross_total')} | keyed {m['access_keyed']}")
+        for r in m["reasons"]:
+            w(f"   reason: {r}")
+        w("   INVOICE LINES (ref | our code | supplier code | description | qty | unit | price | net):")
+        for ln in d.get("lines") or []:
+            w(f"     {ln.get('line_ref')!s:4} | {ln.get('our_part_code')!s:16} | {ln.get('supplier_code')!s:16} | "
+              f"{str(ln.get('description') or '')[:60]:60} | {ln.get('quantity')} | {ln.get('unit')} | "
+              f"{ln.get('unit_price')} | {ln.get('net_amount')}")
+        w("   PO LINES (po/line | part | description | ordered | received | invoiced | access inv | price | closed):")
+        for p_ in m["pos"]:
+            for b in X["po"].get(p_, []):
+                rl = M._receipt_lines(X, b) if X.get("receipts_read") else []
+                w(f"     {b['po']}/{b['line']:3} | {b['part']:16} | {str(b['desc'] or '')[:50]:50} | {b['ordered']:g} | "
+                  f"{b['received']:g} | {b.get('invoiced', 0):g} | {b.get('access_invoiced', 0) or 0:g} | {b['price']:g} | "
+                  f"{'closed' if b['closed'] else ''}")
+                for x in rl[:6]:
+                    w(f"         delivery {x.get('receipt')} slip {x.get('slip')} on {x.get('date', '')}: "
+                      f"{x.get('received', 0):g} in, {x.get('invoiced', 0):g} invoiced, {x.get('awaiting', 0):g} awaiting")
+        w("   PAIRED: " + "; ".join(
+            f"{str((L['inv'] or {}).get('description') or '')[:30]} -> "
+            + (f"{L['po']['part']} ({L['po']['po']}/{L['po']['line']})" if L.get("po") else "none")
+            + " [" + ", ".join(f"{c['what']}:{'ok' if c['ok'] else '?' if c['ok'] is None else 'NO'}" for c in L["checks"]) + "]"
+            for L in m["lines"]))
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
 def show(s):
     """One line per invoice to look at, for pasting into the chat."""
     def line(r):
@@ -255,6 +302,8 @@ def main(argv=None):
                     help="with --env: use the screen's own switches instead of matching against Access")
     ap.add_argument("--out", default="")
     ap.add_argument("--show", action="store_true", help="also print each invoice to look at and the session cases")
+    ap.add_argument("--explain", action="store_true",
+                    help="with --env: also write each invoice that isn't matched beside its PO lines (server only)")
     a = ap.parse_args(argv)
     if not a.csv and not a.env:
         ap.error("give the CSV, or --env mig to make it from the screen's data on the server")
@@ -283,6 +332,8 @@ def main(argv=None):
     text = buf.getvalue()
     print(text if a.show else text.split("\nKeyed in Access, screen differs")[0])
     print(f"Report: {report}")
+    if a.explain and a.env:
+        print(f"Lines: {explain(a.env, out.with_name(out.stem.replace('_scorecard', '') + '_lines.txt'))}")
 
 
 if __name__ == "__main__":
