@@ -53,6 +53,18 @@ counts twice; what's left is <b>Remaining qty</b> - the quantity to order.</p>
 <p><b>Status:</b> <b>Order now</b> (short, and the order-by date has come), <b>To order</b> (short, order by the date
 shown), <b>PO overdue</b> (covered by a PO that's late), <b>On order</b>, <b>In stock</b>. The list is in date order;
 click a heading to sort. Live Orders' <b>PO Suggestions</b> tab links here. Read-only: you raise the POs in Sage X3.</p>"""),
+    ("On Live Orders: WO Suggestions and the SDI MRP button", """<p>Live Orders' <b>WO Suggestions</b> tab lists the
+sales-order lines that no works order, stock or PO covers. Since 15 December it holds FGSL lines too:</p>
+<ul><li>The box above the list shows <b>Made parts</b> (works orders to raise - as before), <b>FGSL</b> (bought in and sold:
+POs to raise) or <b>Both</b>. It remembers your choice on your PC.</li>
+<li><b>Type</b> says Made or FGSL. <b>Supplier</b> is, for an FGSL line, the supplier of the part's last PO (else its next
+PO), with the name. FGSL lines are never red: red still means a made part with no BOM or route.</li>
+<li><b>🧭 SDI MRP - what to order ↗</b> opens this screen on the SDI MRP tab.</li>
+<li>WO Suggestions, PO Suggestions, Late POs and Shortages now work like SDI Sage X3 Search: a box under every heading,
+<b>click a heading to sort</b> (again to reverse), <b>Clear filters</b>, and <b>⬇ Excel (CSV)</b> of the lines shown.</li></ul>
+<p>WO Suggestions comes from the last Regenerate. SDI MRP and this screen are live (the Sage X3 copy is a few minutes
+behind at most). Both work it out the same way - stock first, then open POs, earliest date first - so they agree.</p>
+<div class="where">Find it: Live Orders Sage X3 → <b>WO Suggestions</b>.</div>"""),
     ("How a line's supply is worked out", """<ol>
 <li><b>Stock first.</b> The part's stock in status A (allocated included) is shared out to its open order lines, earliest
 required date first. Stock in another status (quarantine, for example) isn't counted.</li>

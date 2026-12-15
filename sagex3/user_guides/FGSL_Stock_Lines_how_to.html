@@ -73,7 +73,19 @@ counts twice; what's left is <b>Remaining qty</b> - the quantity to order.</p>
 <p><b>Status:</b> <b>Order now</b> (short, and the order-by date has come), <b>To order</b> (short, order by the date
 shown), <b>PO overdue</b> (covered by a PO that's late), <b>On order</b>, <b>In stock</b>. The list is in date order;
 click a heading to sort. Live Orders' <b>PO Suggestions</b> tab links here. Read-only: you raise the POs in Sage X3.</p></section>
-<section class="card"><h2><span class="n">4</span>How a line&#x27;s supply is worked out</h2><ol>
+<section class="card"><h2><span class="n">4</span>On Live Orders: WO Suggestions and the SDI MRP button</h2><p>Live Orders' <b>WO Suggestions</b> tab lists the
+sales-order lines that no works order, stock or PO covers. Since 15 December it holds FGSL lines too:</p>
+<ul><li>The box above the list shows <b>Made parts</b> (works orders to raise - as before), <b>FGSL</b> (bought in and sold:
+POs to raise) or <b>Both</b>. It remembers your choice on your PC.</li>
+<li><b>Type</b> says Made or FGSL. <b>Supplier</b> is, for an FGSL line, the supplier of the part's last PO (else its next
+PO), with the name. FGSL lines are never red: red still means a made part with no BOM or route.</li>
+<li><b>🧭 SDI MRP - what to order ↗</b> opens this screen on the SDI MRP tab.</li>
+<li>WO Suggestions, PO Suggestions, Late POs and Shortages now work like SDI Sage X3 Search: a box under every heading,
+<b>click a heading to sort</b> (again to reverse), <b>Clear filters</b>, and <b>⬇ Excel (CSV)</b> of the lines shown.</li></ul>
+<p>WO Suggestions comes from the last Regenerate. SDI MRP and this screen are live (the Sage X3 copy is a few minutes
+behind at most). Both work it out the same way - stock first, then open POs, earliest date first - so they agree.</p>
+<div class="where">Find it: Live Orders Sage X3 → <b>WO Suggestions</b>.</div></section>
+<section class="card"><h2><span class="n">5</span>How a line&#x27;s supply is worked out</h2><ol>
 <li><b>Stock first.</b> The part's stock in status A (allocated included) is shared out to its open order lines, earliest
 required date first. Stock in another status (quarantine, for example) isn't counted.</li>
 <li><b>Then purchase orders.</b> A PO line raised for that sales order is used first; then the part's other open PO lines,
@@ -81,7 +93,7 @@ earliest expected date first. A PO raised for a different open sales order is ke
 <li><b>What's left is Not ordered.</b></li></ol>
 <p>So two order lines never count the same stock or the same PO, and on every line <b>From stock + From POs + Not ordered =
 Outstanding</b>.</p></section>
-<section class="card"><h2><span class="n">5</span>What each status means</h2><div class="tw"><table><tr><th>Order line status</th><th>What it means</th><th>What to do</th></tr>
+<section class="card"><h2><span class="n">6</span>What each status means</h2><div class="tw"><table><tr><th>Order line status</th><th>What it means</th><th>What to do</th></tr>
 <tr><td><span class="st g">In stock</span></td><td>All of it is in stock.</td><td>Nothing to buy.</td></tr>
 <tr><td><span class="st g">On order - due in time</span></td><td>The rest is on POs due by the required date.</td><td>Nothing, unless the supplier slips.</td></tr>
 <tr><td><span class="st a">On order - due after required</span></td><td>A PO covers it but is due after the required date.</td><td>Chase the supplier, or agree a new date with the customer.</td></tr>
@@ -96,7 +108,7 @@ Outstanding</b>.</p></section>
 <tr><td><span class="st g">In stock</span></td><td>Covered by stock alone.</td></tr>
 <tr><td><span class="st g">Stock order - no sales order</span></td><td>On a PO with no sales order waiting for it.</td></tr>
 </table></div></section>
-<section class="card"><h2><span class="n">6</span>Parts to buy - the columns</h2><ul>
+<section class="card"><h2><span class="n">7</span>Parts to buy - the columns</h2><ul>
 <li><b>Outstanding on SOs</b>, <b>Stock</b> (status A), <b>On PO</b> (still to come), <b>PO overdue</b> (on POs past their
 expected date), <b>Received so far</b> (already booked in on the open POs).</li>
 <li><b>To order</b> - what no stock or PO covers.</li>
@@ -106,16 +118,16 @@ lead time (red once it has passed).</li>
 days aren't counted: the load moved past expected dates on, so they aren't real lead times.</li>
 <li><b>Last supplier</b>, <b>Last PO</b>, <b>Last PO date</b>, <b>Last price</b> - from the part's latest PO line.</li>
 <li><b>Sold 3 / 12 months</b> - from Sage X3's invoice lines, once Daily Sales has pulled them.</li></ul></section>
-<section class="card"><h2><span class="n">7</span>Has it arrived?</h2><p>When Goods In books a delivery in Sage X3, the PO line's <b>Received</b> goes up and the stock
+<section class="card"><h2><span class="n">8</span>Has it arrived?</h2><p>When Goods In books a delivery in Sage X3, the PO line's <b>Received</b> goes up and the stock
 goes up. The order line then shows the stock. On <b>On order (POs)</b> a line shows <b>Part arrived</b> once anything has
 been booked in, and an order line relying on a part-received PO says "received n so far".</p></section>
-<section class="card"><h2><span class="n">8</span>Finding things</h2><ul><li><b>Search</b> looks in every column: part, description, order, customer, customer PO,
+<section class="card"><h2><span class="n">9</span>Finding things</h2><ul><li><b>Search</b> looks in every column: part, description, order, customer, customer PO,
 supplier, PO.</li>
 <li><b>Status</b>, <b>Due</b> and <b>Required</b> dates narrow the list. The tiles filter by status too.</li>
 <li>Click a <b>part code</b> to show just that part; <b>✕ Clear</b> shows everything again.</li>
 <li>Click a column heading to sort. <b>⬇ Excel</b> saves the rows shown.</li>
 <li>Switch between <b>SDI Mig (test)</b> and <b>We are SDI (UAT)</b> at the top. <b>⟳ Refresh</b> reads the latest data.</li></ul></section>
-<section class="card"><h2><span class="n">9</span>Good to know</h2><ul>
+<section class="card"><h2><span class="n">10</span>Good to know</h2><ul>
 <li><b>SDI Mig dates:</b> the load moved past required and expected dates to 9 Dec 2026, so lines and POs dated that day
 may only look late.</li>
 <li>Migrated POs don't carry the sales order they were raised for, so in SDI Mig every PO is shared out by date. New POs

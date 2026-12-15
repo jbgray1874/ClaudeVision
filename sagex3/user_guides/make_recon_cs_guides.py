@@ -153,6 +153,7 @@ beside it, the Access order it came from.</li>
 <li>Narrow it down with the filters: <b>Order date</b> and <b>Required</b> date ranges, <b>Shipped</b> (not started or
 part shipped), <b>Ready</b> and <b>Due</b> (late, this week, next week, later). Type in the search box to find an order,
 a customer, their PO, a part or an Access order number. Click a tile to filter by it, and a column heading to sort.</li>
+<li><b>Search any column</b> (every tab): under each heading there's a box. Text finds anything containing it; start with <b>=</b> for an exact match (<b>=</b> on its own finds the empty ones), <b>!=</b> to leave something out; numbers take <b>&gt;0</b>, <b>&lt;10</b>, <b>=5</b>. The boxes work together with the filters above; <b>Clear</b> empties them.</li>
 <li><b>🚚 Ready to ship</b> lists the lines that can go now. Free stock (status A, less what's already allocated) is
 shared out to the open lines in required-date order, so two lines never count the same stock. <i>Ready - in stock</i>:
 all of it is there; <i>Part ready</i>: some is; <i>Being made</i>: a works order is open for it; <i>On order (PO)</i>:
@@ -184,7 +185,7 @@ environment shown. It's checked first; a wrong file is turned away with the reas
 deliver went across. A line already finished in Access didn't move at all, and a line part delivered moved with just
 its remainder. This tab puts each such order back together.</p>
 <ol><li>Open <b>🧩 Part-completed orders</b>. Each line shows the <b>Access SO</b> and the <b>Sage X3 SO</b> made from it.</li>
-<li>Type an order number (Access or Sage X3), customer, customer PO or part in the search box to see one order.</li>
+<li>Type an order number (Access or Sage X3), customer, customer PO or part in the search box to see one order. Or use the box under any heading: for example <b>Status</b> <code>part delivered</code>, <b>Still to invoice</b> <code>&gt;0</code>, or <b>Customer</b> and a name.</li>
 <li>Read across: <b>Ordered</b>; <b>Delivered</b> and <b>Invoiced in Access</b> (with Access's invoice numbers);
 <b>Moved to Sage X3</b>; <b>Delivered</b> and <b>Invoiced in Sage X3</b>; then the totals and what's <b>Still to
 deliver</b> and <b>Still to invoice</b>.</li>
