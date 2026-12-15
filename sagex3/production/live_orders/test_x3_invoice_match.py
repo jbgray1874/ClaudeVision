@@ -53,7 +53,10 @@ _write(Path(str(EXP) + "_UAT"), [])
 with open(TMP / "legacy" / "legacy_numbers_mig.csv", "w", encoding="utf-8-sig") as fh:
     fh.write("Kind,Access number,X3 number,Account,Date,Lines,Quantity,Access link,How matched,Note\n"
              "PO,5029998,POH-T001,S1,20261120,2,14,,\"supplier, order date, lines and quantity\",\n"
-             "PO,5030000,POH-T003,S1,20261120,1,2,,\"supplier, order date, lines and quantity\",\n")   # the wrong supplier
+             "PO,5030000,POH-T003,S1,20261120,1,2,,\"supplier, order date, lines and quantity\",\n"   # the wrong supplier
+             # 15 Dec: an Access PO the register couldn't be certain of - two candidates; the screen picks by the lines
+             "PO,5031111,POH-T001,S1,20261120,1,5,,\"Candidate 1 of 2 (supplier and order date) - not certain\",\n"
+             "PO,5031111,POH-T002,S1,20261120,1,5,,\"Candidate 2 of 2 (supplier and order date) - not certain\",\n")
 
 import x3_invoice_match as M  # noqa: E402
 
@@ -118,6 +121,12 @@ ok(d["row"]["status"] == "matched", f"Sage X3 PO number, price and quantity righ
 d = look(read(inv("I02", po="5029998")))
 ok(d["row"]["status"] == "matched" and "POH-T001" in d["match"]["pos"], "an Access PO number finds its Sage X3 PO through the register")
 ok(any("legacy-number register" in n for n in d["match"]["notes"]), "  ... and says it came through the register")
+d = look(read(inv("I02b", po="5031111", lines=(("PNL02", 2, 12.50),))))
+ok(d["match"]["pos"] == ["POH-T001"] and d["row"]["status"] == "matched",
+   f"an Access PO with two candidate Sage X3 POs: the one with the invoice's part is picked (POH-T001) ({d['match']['pos']})")
+ok(any("possible Sage X3 POs" in n for n in d["match"]["notes"]), "  ... and the note names the candidates")
+d = look(read(inv("I02c", po="5031111", lines=(("BOX06", 5, 5.00),))))
+ok(d["match"]["pos"] == ["POH-T002"], f"  ... same part and price on both: the one whose quantity fits is picked (POH-T002) ({d['match']['pos']})")
 d = look(read(inv("I03", lines=(("BOX06", 10, 5.20),))))
 ok(d["row"]["status"] == "check" and "price 5.2" in reasons(d), "a price over the tolerance: Check, with both prices")
 d = look(read(inv("I04", lines=(("BOX06", 10, 5.005),))))

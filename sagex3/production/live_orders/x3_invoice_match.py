@@ -609,7 +609,7 @@ def _x3(env):
     # here AND with the same supplier - so SDI Mig's numbers are never taken for We are SDI's, or the other way round
     reg = REGISTER.with_name(f"{REGISTER.stem}_{env}{REGISTER.suffix}")
     reg = reg if reg.exists() else REGISTER
-    legacy = {}
+    legacy, cand = {}, set()
     try:
         with open(reg, encoding="utf-8-sig", newline="") as fh:
             for r in csv.DictReader(fh):
@@ -619,6 +619,8 @@ def _x3(env):
                 acc = (r.get("Account") or "").strip()
                 ok = x3n in po and (not acc or any(ln["supplier"] == acc for ln in po[x3n]))
                 legacy.setdefault(_norm(r.get("Access number")), {})[x3n] = ok
+                if (r.get("How matched") or "").startswith("Candidate"):     # 15 Dec: not certain - pick by the lines
+                    cand.add((_norm(r.get("Access number")), x3n))
     except OSError:
         reg = None
     # 9 Dec: each receipt (a delivery Goods In booked in, with the supplier's delivery note) and its lines, indexed by
@@ -672,7 +674,7 @@ def _x3(env):
                    category=str(g(r, "purchaseInvoiceCategory") or g(r, "invoiceCategory") or ""))
               for r in rows_of(files["purchase_invoice_types"]) if str(g(r, "code") or "").strip()]
     out = dict(key=key, env=env, po=po, by_norm=by_norm, sup=sup, by_vat=by_vat, by_name=by_name, prod=prod,
-               legacy=legacy, itypes=itypes, itype_use=itype_use, pinv_url=pinv_url, days={n: (f.parent.name if f else "") for n, f in files.items()},
+               legacy=legacy, legacy_cand=cand, itypes=itypes, itype_use=itype_use, pinv_url=pinv_url, days={n: (f.parent.name if f else "") for n, f in files.items()},
                register=bool(reg), register_file=str(reg or ""),
                receipts_read=bool(files["po_receipt_lines"]), receipt_lines=n_rc, receipts=len(hdr),
                rc_by_pid=rc_by_pid, rc_by_part=rc_by_part,
@@ -700,6 +702,45 @@ def _words(s):
 CARRIAGE = re.compile(r"\b(carriage|delivery|freight|postage|shipping|transport|courier|haulage)\b", re.I)
 
 
+def _pick_candidate(d, X, cands):
+    """15 Dec: of the Sage X3 POs an Access PO number could be (register 'Candidate' rows), the one whose lines best fit
+    the invoice's - part code, unit price, quantity; then the one with deliveries booked; then the lowest number.
+    -> (PO, a few words on why it won when it was close)."""
+    inv = []
+    for ln in d.get("lines") or []:
+        q, p, net = _n(ln.get("quantity")), _n(ln.get("unit_price")), _n(ln.get("net_amount"))
+        if p is None and q and net is not None:
+            p = net / q
+        inv.append((({_norm(ln.get("our_part_code")), _norm(ln.get("supplier_code"))} - {""}), _norm(ln.get("description")), q, p))
+    ranked = []
+    for po in cands:
+        lines, score = X["po"].get(po, []), 0.0
+        for codes, desc, q, p in inv:
+            best = 0.0
+            for b in lines:
+                s_ = 0.0
+                pc = _norm(b["part"])
+                if pc and (pc in codes or (desc and pc in desc)):
+                    s_ += 5
+                if p is not None and b["price"] and abs(p - b["price"]) <= PRICE_TOL:
+                    s_ += 3
+                if q is not None and b["ordered"] and abs(q - b["ordered"]) < 1e-9:
+                    s_ += 1
+                best = max(best, s_)
+            score += best
+        booked = any(b.get("pid") in X.get("rc_by_pid", {}) or (po, b["part"].upper()) in X.get("rc_by_part", {}) for b in lines)
+        ranked.append((-score, 0 if booked else 1, _natural(po), po, booked))
+    ranked.sort()
+    top = ranked[0]
+    tie = len(ranked) > 1 and ranked[1][0] == top[0]
+    return top[3], ("; as close as another, it has deliveries booked" if tie and top[4] and not ranked[1][4] else
+                    "; as close as another, the lowest number" if tie else "")
+
+
+def _natural(s):
+    return [int(t) if t.isdigit() else t for t in re.findall(r"\d+|\D+", str(s))]
+
+
 def _find_pos(d, X):
     """The Sage X3 POs an invoice names: Sage X3's own numbers, or an Access number through the register."""
     found, notes = [], []
@@ -716,7 +757,15 @@ def _find_pos(d, X):
             hits = [X["by_norm"][n]]
         elif n in X["legacy"]:
             hits = sorted(p for p, ok in X["legacy"][n].items() if ok)
-            if hits:
+            cands = [p for p in hits if (n, p) in X.get("legacy_cand", set())]
+            if cands:
+                best, why = _pick_candidate(d, X, cands)
+                hits = [best]
+                notes.append(f"{raw} is the Access number of {best} - " + (
+                    f"the one of {len(cands)} possible Sage X3 POs ({', '.join(cands)}) whose lines match the invoice"
+                    f"{why}" if len(cands) > 1 else "a candidate the register couldn't be certain of")
+                    + " (legacy-number register)")
+            elif hits:
                 notes.append(f"{raw} is the Access number of {', '.join(hits)} (legacy-number register)")
             else:
                 notes.append(f"{raw} is the Access number of {', '.join(sorted(X['legacy'][n]))} in the register, but "

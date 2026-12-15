@@ -313,6 +313,23 @@ def pair(access, x3, tiers):
     return out, a_left, x_left
 
 
+# 15 Dec (James: "provide the candidates for them to fix"): an Access PO the register can't pair for certain (one Access
+# order looking like several Sage X3 orders - SDI Mig has had more than one load - or a near match only) gets the Sage X3
+# POs it COULD be: those left unpaired that share its strictest key, tier by tier (supplier, date, lines and quantity
+# first). They go in the register marked "Candidate" so the invoice screen can pick the one whose lines match the invoice,
+# and Search shows the Access number with a "?"; and in the not-paired list for someone to check.
+def candidates(a_left, x_left, tiers):
+    """{Access number: (how, [the Sage X3 documents it could be])}."""
+    out = {}
+    for a in a_left:
+        for how, key in tiers:
+            xs = sorted((x for x in x_left if key(x) == key(a)), key=lambda d: natural(d["number"]))
+            if xs:
+                out[a["number"]] = (how, xs)
+                break
+    return out
+
+
 TIERS = {
     "SO": [("customer, order date, customer ref, lines and quantity",
             lambda d: (d["account"], d["date"], d["ref"], d["lines"], d["qty"])),
@@ -349,12 +366,25 @@ def build(run: Path, day: Path, out: Path, env: str = ""):
             rows.append({"Kind": kind, "Access number": a["number"], "X3 number": x["number"],
                          "Account": a["account"], "Date": a["date"], "Lines": a["lines"], "Quantity": a["qty"],
                          "Access link": a.get("extra", ""), "How matched": how, "Note": part(a["number"])})
+        cand = candidates(a_left, x_left, tiers[kind]) if kind == "PO" else {}
+        for n_, (how_c, xs) in cand.items():
+            a = next(a for a in a_left if a["number"] == n_)
+            for i, x in enumerate(xs, 1):
+                rows.append({"Kind": kind, "Access number": a["number"], "X3 number": x["number"],
+                             "Account": a["account"], "Date": a["date"], "Lines": a["lines"], "Quantity": a["qty"],
+                             "Access link": a.get("extra", ""),
+                             "How matched": f"Candidate {i} of {len(xs)} ({how_c}) - not certain",
+                             "Note": "the invoice screen picks the candidate whose lines match the invoice"
+                                     + (f"; {part(a['number'])}" if a["number"] in hk else "")})
         for a in a_left:
-            unpaired.append({"Kind": kind, "Access number": a["number"], "X3 number": "", "Account": a["account"],
+            c = cand.get(a["number"])
+            unpaired.append({"Kind": kind, "Access number": a["number"], "X3 number": "; ".join(x["number"] for x in c[1]) if c else "",
+                             "Account": a["account"],
                              "Date": a["date"], "Lines": a["lines"], "Quantity": a["qty"],
-                             "Access link": a.get("extra", ""), "How matched": "",
-                             "Note": "loaded, but no Sage X3 order matches it alone - changed since, loaded more than "
-                                     "once, or not in this pull" + (f"; {part(a['number'])}" if a["number"] in hk else "")})
+                             "Access link": a.get("extra", ""), "How matched": f"Candidates ({c[0]})" if c else "",
+                             "Note": (f"{len(c[1])} possible Sage X3 PO(s) - in the register as candidates; check which is right"
+                                      if c else "loaded, but no Sage X3 order matches it alone - changed since, loaded more than "
+                                                "once, or not in this pull") + (f"; {part(a['number'])}" if a["number"] in hk else "")})
         loaded = {a["number"] for a in acc}
         whole = sorted((n for n in hk if n not in loaded), key=natural)
         for n in whole:
@@ -366,6 +396,9 @@ def build(run: Path, day: Path, out: Path, env: str = ""):
                       f"load (never in Sage X3), {sum(1 for n in hk if n in loaded)} loaded in part, {len(acc)} loaded; "
                       f"{len(got)} of the {len(acc)} loaded paired, {len(a_left)} not; {len(x_left)} X3 documents with "
                       "no Access partner (created in X3, loaded more than once, or not loaded from Access)")
+        if cand:
+            report.append(f"{KINDS[kind]}s: {len(cand)} of the {len(a_left)} not paired have candidate Sage X3 orders "
+                          f"({sum(len(v[1]) for v in cand.values())} candidates, in the register marked 'Candidate')")
     for kind in ("SO", "PO"):
         if held_src.get(kind) is None:
             report.append(f"{KINDS[kind]}s: no load guide with a Held back tab in the run - held-back lines were counted as "

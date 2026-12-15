@@ -128,6 +128,8 @@ def access_numbers(env):
     with open(reg, newline="", encoding="utf-8-sig") as fh:
         for r in csv.DictReader(fh):
             k, a, x = (str(r.get(c) or "").strip() for c in ("Kind", "Access number", "X3 number"))
+            if a and (r.get("How matched") or "").startswith("Candidate"):   # 15 Dec: the register isn't certain
+                a += "?"
             if k in out and a and x and a not in seen[(k, x)]:
                 seen[(k, x)].append(a)
     for (k, x), acc in seen.items():
