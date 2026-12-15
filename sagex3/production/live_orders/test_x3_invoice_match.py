@@ -438,6 +438,8 @@ ok(ln == {"purchaseReceipt": "PTH-R001", "purchaseReceiptLine": "PTH-R001~1000",
 ok("status" not in data, "  ... and no status sent: Sage X3 makes it not posted")
 row = [r for r in M.get_list("mig")["rows"] if r["id"] == r01][0]
 ok(row["status"] == "created" and row["x3_id"] == "PIH-TEST0001", "the invoice now shows Created in Sage X3, with its number")
+ok(row["work"]["state"] == "done" and row["work"].get("auto") and "Created in Sage X3" in row["work"]["note"],
+   "  ... and its work status is Done by itself (15 Dec, James: auto mark Done)")
 json.dump([{"id": "PI-0001", "billBySupplier._id": "S1", "supplierSourceDocument": "OLD-77", "status": "Posted",
             "invoiceType.code": "PINV"},
            {"id": "PIH-TEST0001", "billBySupplier._id": "S1", "supplierSourceDocument": "R01", "invoiceType.code": "PINV",
@@ -600,6 +602,21 @@ ok(kc and kc[0]["ok"] is None and "in GBP" in kc[0]["detail"],
    "  ... a euro invoice: Access keeps it in pounds, so its gross isn't compared (not a reading to check)")
 csv_text = M.get_csv("mig")[1]
 ok("Keyed in Access" in csv_text.splitlines()[0] and ",NO" in csv_text, "the Excel (CSV) has 'Keyed in Access' and 'Gross agrees with Access'")
+rows_ = {r["invoice_number"]: r for r in M.get_list("mig")["rows"]}
+ok(rows_["A21"]["work"]["state"] == "done" and "Already keyed in Access" in rows_["A21"]["work"]["note"]
+   and rows_["A23"]["work"]["state"] == "",
+   "an invoice Finance already keyed in Access is Done by itself; one not keyed stays To do")
+uat_ = {r["invoice_number"]: r for r in M.get_list("uat")["rows"]}
+ok(uat_["A21"]["work"]["state"] == "done", "  ... whichever environment the screen is on (Access matching off for We are SDI)")
+M.post_mark(json.dumps({"ids": [rows_["A21"]["id"]], "state": "", "by": "Tester"}).encode())
+ok({r["invoice_number"]: r for r in M.get_list("mig")["rows"]}["A21"]["work"]["state"] == "",
+   "  ... set back to To do by hand: a hand choice always wins")
+_u = M.TEST_UNTIL
+M.TEST_UNTIL = "2000-01-01"
+ok({r["invoice_number"]: r for r in M.get_list("mig")["rows"]}["A22"]["work"]["state"] == "",
+   "  ... and from go-live nothing is marked Done because of Access")
+M.TEST_UNTIL = _u
+ok(M.get_list("mig")["work"]["done"] >= 1, "the Done tile counts them")
 # 15 Dec (the self-test: 125 of 180): an invoice in Sage X3 because the migration loaded Access's open supplier invoices -
 # keyed in Access, so its Sage X3 copy is the migrated one: a note, not a Check. Not keyed in Access: still a Check.
 _pi = json.load(open(day / "purchase_invoices.json"))

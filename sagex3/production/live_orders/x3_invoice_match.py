@@ -503,6 +503,32 @@ def _work(marks, sha):
     return dict(state=w.get("state", ""), note=w.get("note", ""), by=w.get("by", ""), at=w.get("at", ""))
 
 
+def _auto_work(d, m):
+    """15 Dec (James: "Auto mark Done"): the work status the screen sets by itself when nobody has set one by hand -
+    Done once the invoice is created in Sage X3, and, until go-live, Done when Finance has already keyed it in Access's
+    purchase ledger (Access is still where invoices are entered, whichever environment or switch is on). None otherwise."""
+    if m.get("status") == "created" or m.get("created"):
+        x3 = (m.get("created") or {}).get("id", "")
+        return dict(state="done", note=f"Created in Sage X3{' as ' + str(x3) if x3 else ''} - marked Done by itself",
+                    by="SDI Intelligence", at=(m.get("created") or {}).get("at", ""), auto=True)
+    if dt.date.today().isoformat() >= TEST_UNTIL or not d.get("invoice_number"):
+        return None
+    k = m.get("access_keyed")
+    if k is None:
+        A = _access_index()
+        if A and A.get("pl_read"):
+            n_ = _norm(d.get("invoice_number"))
+            sup = ((m.get("supplier") or {}).get("code") or "").upper()
+            hits = A["pl_by_sup"].get((sup, n_)) or (A["pl_by_ref"].get(n_) if len(A["pl_by_ref"].get(n_, [])) == 1 else [])
+            k = dict(found=True, date=hits[0]["date"], type=hits[0]["type"]) if hits else None
+    if k and k.get("found"):
+        dd = str(k.get("date") or "")
+        when = f" on {dd[6:8]}/{dd[4:6]}/{dd[2:4]}" if len(dd) == 8 else ""
+        return dict(state="done", note=f"Already keyed in Access by Finance{when} - marked Done by itself (until go-live)",
+                    by="SDI Intelligence", at="", auto=True)
+    return None
+
+
 def post_mark(body=b"", **_):
     """Set the work status (To do / Query / Done) and a note on one invoice or several - kept on the server, shared by
     everyone who opens the screen, with who and when; every change also goes on a log. Doesn't touch Sage X3."""
@@ -527,11 +553,9 @@ def post_mark(body=b"", **_):
             if not i or not (work_dir() / "reads" / f"{i}.json").exists():
                 continue
             keep = (m.get(i) or {}).get("note", "") if note is None else note
-            if state == "" and not keep:
-                m.pop(i, None)
-                out[i] = dict(state="", note="", by=by, at=at)
-            else:
-                m[i] = out[i] = dict(state=state, note=keep, by=by, at=at)
+            # 15 Dec: kept even when set back to To do with no note - a choice made by hand always beats the Done the
+            # screen works out by itself (_auto_work), so an invoice can be reopened
+            m[i] = out[i] = dict(state=state, note=keep, by=by, at=at)
             log.append(json.dumps(dict(at=at, by=by, id=i, state=state, note=keep), ensure_ascii=False))
         if not out:
             raise ReadError("Those invoices haven't been read yet.")
@@ -1903,7 +1927,9 @@ def _row(rec, m, env, marks=None):
                 po_numbers=d.get("po_numbers") or [], pos=m["pos"], currency=d.get("currency", ""),
                 net=d.get("net_total", ""), vat=d.get("vat_total", ""), gross=d.get("gross_total", ""),
                 kind=d.get("document_type", ""), lines=len(d.get("lines") or []),
-                work=_work(marks, rec.get("id")), test=bool(m.get("test")), match_source=m.get("source", "x3"),
+                work=(_work(marks, rec.get("id")) if rec.get("id") in (marks or {}) else
+                      _auto_work(d, m) or _work(marks, rec.get("id"))),
+                test=bool(m.get("test")), match_source=m.get("source", "x3"),
                 access_keyed=m.get("access_keyed"),
                 x3_id=(m.get("created") or {}).get("id", ""))
 

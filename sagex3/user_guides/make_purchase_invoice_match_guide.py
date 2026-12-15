@@ -253,6 +253,9 @@ refuses, its reason is shown and nothing is recorded as created.</p>
 {fig(D, "p4_work.png", "The Work tiles filter the list; the Work column shows each invoice's status and note.", "The results with work status")}
 <p style="margin:8px 0 6px">Each invoice has a <b>work status</b> so the list shows what's been done: <b>To do</b> (every invoice starts
 here), <b>Query</b> (waiting on the supplier or a buyer) and <b>Done</b>, with a note.</p><ul>
+<li><b>Done by itself</b> (15 Dec): an invoice <b>created in Sage X3</b> from this screen is marked Done, and until go-live so
+is one Finance has <b>already keyed in Access</b> - shown as <b>Done · auto</b>, the reason on hover. A status set by hand always
+wins: set it back to <b>To do</b> to reopen one. From go-live only created invoices are marked Done by themselves.</li>
 <li><b>One invoice:</b> open it, click a status in the <b>Work status</b> box and type a note (<b>Save note</b> keeps it).</li>
 <li><b>Several:</b> tick them in the table (the top box ticks everything shown), then <b>Mark ticked as</b> To do / Query / Done.</li>
 <li><b>Who and when:</b> the first time, it asks for your name (once on each PC). Everyone who opens the screen sees the same
