@@ -420,6 +420,24 @@ CS_SECTION = ("<!-- customer-services -->\n<h2 id=\"customer-services\">How Cust
 </ol>
 <!-- /customer-services -->
 """)
+FG_SECTION = ("<!-- fgsl -->\n<h2 id=\"fgsl\">How FGSL Stock Lines works</h2>\n"
+              '<p class="muted">FGSL Stock Lines Sage X3 (15 Dec, Dave Wright - SCRUM-423): the finished goods SDI buys in and '
+              "sells as they are (category FGSL, no BOM) - each open order line's supply, the parts to buy and the open POs. "
+              "Changes nothing in Sage X3.</p>\n"
+              """<ol class="flow bw">
+<li><b>The data</b> is the Search module's <code>fgsl</code> list (<code>/api/live-orders/search/data?what=fgsl</code>, <code>x3_search.fgsl()</code>): Sage X3's products (<code>productCategory</code> FGSL), sales order lines, stock, purchase order lines and suppliers, as the real-time copy and the 5-minute top-up keep them for the environment chosen. Worked out once per data refresh and kept with the Search module's other lists.</li>
+<li><b>Stock first:</b> the part's stock in status A (allocated included - FGSL is never on a works order) is shared out to its open sales order lines (ordered less delivered, line not closed) in required-date order.</li>
+<li><b>Then POs:</b> the part's open PO lines (<code>remainingQuantityToReceiveInPurchaseUnit</code> &gt; 0, not closed): a PO line whose <code>salesOrder</code> is that order first, then the others by <code>expectedReceiptDate</code>; a PO raised for another open sales order is kept for it. What's left is <i>Not ordered</i>. Each line: From stock + From POs + Not ordered = Outstanding.</li>
+<li><b>Status of a line:</b> In stock; On order - due in time (latest PO used due by the required date); On order - due after required; PO overdue - not arrived (a PO used is past its expected date); Part covered - rest to order; Needed - not ordered.</li>
+<li><b>Parts to buy:</b> per part - demand, stock, on PO, overdue on PO, received so far, To order (the lines' Not ordered added up), earliest short date, Order by (that date less the lead time), the last PO line's supplier, PO, date and price, and quantities invoiced in the last 3 and 12 months (Sage X3's invoice lines). Lead time: the middle value of order date → expected date over the part's PO lines, lines over 120 days left out (the load moved past expected dates on).</li>
+<li><b>On order (POs):</b> every open PO line on an FGSL part, with received so far, days late, and the order lines it's counted against.</li>
+<li><b>Served by</b> <code>/fgsl/page</code> and <code>/fgsl/guide</code> (<code>live_orders_routes.py</code>); the page is plain HTML and JavaScript (<code>fgsl_page.html</code>).</li>
+<li><b>Writes:</b> none - not to Sage X3, not to Access, nothing kept on SDI-APP01.</li>
+</ol>
+<!-- /fgsl -->
+""")
+PART_FG = ("<tr><td>FGSL Stock Lines</td><td>Sage X3's open order lines on bought-in finished goods, each with its supply "
+           "(stock, POs due in, or not ordered); the parts to buy; the open POs</td><td>SDI-APP01</td></tr>")
 PART_RC = ("<tr><td>Reconciliation</td><td>Access's open supplier items, read live and read-only, against Sage X3's supplier "
            "invoices, item by item; a snapshot of each Access read kept</td><td>SDI-APP01</td></tr>")
 PART_CS = ("<tr><td>Customer Services</td><td>Sage X3's order book for the team; the Access delivered-not-invoiced lines ticked "
@@ -580,6 +598,13 @@ BUILT += [
    ("FastAPI, Starlette", WEB, "the <code>/api/live-orders/recon/</code> routes"),
    ("the page", "plain HTML and JavaScript", "summary, walk, lists, filters, Excel; no outside libraries")],
   ["<b>Not used:</b> nothing written to Access or Sage X3; no files to copy; Acuity not involved."])),
+ ("How FGSL Stock Lines works", "fgsl", _built(
+  "FGSL Stock Lines needs nothing installed beyond what SDI Sage X3 Search already uses: it is that module's <code>fgsl</code> list, read in the browser.",
+  [("<code>x3_search.py</code>", OWN, "the three lists (<code>fgsl</code>): order lines with their supply, parts to buy, open POs"),
+   ("<code>collections</code>, <code>datetime</code>", STD, "sharing stock and POs out in date order; lead times and late days"),
+   ("FastAPI, Starlette", WEB, "<code>/fgsl/page</code>, <code>/fgsl/guide</code>; the data comes through <code>/search/data</code>"),
+   ("the page", "plain HTML and JavaScript", "tabs, tiles, filters, part filter, sorting, Excel; no outside libraries")],
+  ["<b>Not used:</b> nothing written to Sage X3 or Access; no Sage X3 call of its own (it reads the portal's copy)."])),
  ("How Customer Services works", "customer-services", _built(
   "Customer Services needs nothing installed beyond what SDI Sage X3 Search already uses: it is that module's <code>cs</code> and <code>dni</code> lists, read in the browser.",
   [("<code>x3_search.py</code>", OWN, "the order lists (<code>cs</code>), the Access list ticked off against Sage X3's invoices (<code>dni</code>), the upload check (<code>save_dni</code>), and the pro formas (<code>pf</code>, <code>pf_mark</code>, <code>pf_refresh</code>)"),
@@ -651,13 +676,14 @@ def main(argv=None):
     for ma, mb, sec in (("<!-- commercial-invoices -->", "<!-- /commercial-invoices -->\n", CI_SECTION),   # 9 Dec
                         ("<!-- tracker -->", "<!-- /tracker -->\n", TR_SECTION),
                         ("<!-- reconciliation -->", "<!-- /reconciliation -->\n", RC_SECTION),         # 14 Dec
-                        ("<!-- customer-services -->", "<!-- /customer-services -->\n", CS_SECTION)):
+                        ("<!-- customer-services -->", "<!-- /customer-services -->\n", CS_SECTION),
+                        ("<!-- fgsl -->", "<!-- /fgsl -->\n", FG_SECTION)):                                   # 15 Dec
         if ma in s:
             s = s[:s.index(ma)] + s[s.index(mb) + len(mb):]
         s = s.replace(anchor, sec + anchor, 1)
     for td, row in (("<td>Commercial Invoices</td>", PART_CI), ("<td>Tracker</td>", PART_TR),
                     ("<td>SDI Purchase Stock Invoice Match</td>", PART_PI), ("<td>Reconciliation</td>", PART_RC),
-                    ("<td>Customer Services</td>", PART_CS)):
+                    ("<td>Customer Services</td>", PART_CS), ("<td>FGSL Stock Lines</td>", PART_FG)):
         if td not in s:
             s = s.replace("<tr><td>Access-number register</td>", row + "\n<tr><td>Access-number register</td>", 1)
     s = s.replace("Commercial Invoices, Daily Sales and Regional Revenue Generation screens, user guides, this page",

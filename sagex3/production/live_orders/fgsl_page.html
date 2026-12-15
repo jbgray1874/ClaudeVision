@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- SDI_SCREEN_THEME (11 Dec; screen_chrome.py) -->
+<script>(function(){var t='dark';try{var q=new URLSearchParams(location.search).get('theme'),s=localStorage.getItem('sdi.view.theme');
+t=(q==='light'||q==='dark')?q:(s==='light'||s==='dark')?s:'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t)})();</script>
+<!-- /SDI_SCREEN_THEME -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FGSL Stock Lines Sage X3</title>
+<!--
+  FGSL Stock Lines Sage X3 (15 Dec 2026, Dave Wright - SCRUM-423): the bought-in finished goods SDI sells as they are.
+  For every open sales order line on an FGSL part: where its supply comes from - stock, a purchase order due in (on time,
+  late, overdue and not arrived) - or that it's needed and not ordered; the parts to buy; and the open purchase order
+  lines. Reads /api/live-orders/search/data?what=fgsl (x3_search.py fgsl()) - the Sage X3 data the portal already pulls.
+  Read-only: nothing here changes Sage X3. The portal key comes after # and is never sent in the address.
+-->
+<style>
+:root{--y:#F5D947;--t:#1f2321;--muted:#626763;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1;--m:#3b6ea8;--mb:#e4edf8;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b;--m:#7fa9dc;--mb:#1b2838;--sh:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:radial-gradient(1200px 300px at 85% -40%,rgba(245,217,71,.22),transparent 60%),linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:2200px;margin:0 auto;padding:0 16px}
+.hd{padding-top:18px;padding-bottom:14px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.brand{color:var(--y);font-weight:800;letter-spacing:.3px;font-size:13px}h1{margin:2px 0 2px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#cfd1ce;font-size:13px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
+button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
+.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
+.envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
+.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
+nav.tabs button.on{background:#1d1e1d;color:#fff}nav.tabs button:hover:not(.on){background:var(--card)}
+:root[data-theme="dark"] nav.tabs button.on{background:var(--y);color:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{background:var(--y);color:#1c1c1c}}
+nav.tabs .n{display:inline-block;margin-left:6px;padding:0 7px;border-radius:99px;background:var(--soft);color:var(--t);font-size:11.5px;font-weight:700}
+main{padding:16px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0;box-shadow:var(--sh);margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}.note{color:var(--muted);font-size:12.5px;margin:0 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 12px}
+.tile{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}.tile:hover{border-color:var(--y)}
+.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tile span{color:var(--muted);font-size:12px}
+.tile.r b{color:var(--r)}.tile.g b{color:var(--g)}.tile.a b{color:var(--a)}.tile.m b{color:var(--m)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}.tools label{font-size:12px;color:var(--muted);display:flex;gap:5px;align-items:center}
+.tools .cnt{color:var(--muted);font-size:12.5px;margin-left:auto}
+.tbl{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.8px}
+th,td{padding:5px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
+thead th{position:sticky;top:0;background:#7fbfc4;color:#102022;font-weight:700;z-index:2;cursor:pointer;user-select:none}
+:root[data-theme="dark"] thead th{background:#2d5a5e;color:#e9f5f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) thead th{background:#2d5a5e;color:#e9f5f5}}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover td{background:var(--soft)}td.wrap{white-space:normal;min-width:220px}
+td.short{color:var(--r);font-weight:800}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:700}
+.p-ready{background:var(--gb);color:var(--g)}.p-part{background:var(--ab);color:var(--a)}.p-made{background:var(--mb);color:var(--m)}
+.p-no{background:var(--rb);color:var(--r)}.p-po{background:var(--soft);color:var(--t);border:1px solid var(--line)}
+.late{color:var(--r);font-weight:700}.wk{color:var(--a);font-weight:700}
+.warn{border-left:4px solid var(--a);background:var(--ab);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.err{border-left:4px solid var(--r);background:var(--rb);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.hide{display:none!important}.muted{color:var(--muted)}
+td a{color:var(--m);font-weight:700;text-decoration:none;cursor:pointer}td a:hover{text-decoration:underline}
+#help ul{margin:6px 0 0 18px;padding:0}#help li{margin:5px 0}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80}
+body.sideopen #sdiChrome{display:none}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--bg);z-index:81;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#side .sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+#side .sbar a{color:var(--m);font-weight:600;margin-left:auto}#side iframe{flex:1;border:0;width:100%;background:var(--bg)}
+</style>
+</head>
+<body>
+<header><div class="w hd">
+  <div><div class="brand">we.are.sdi · Sage X3</div><h1>FGSL Stock Lines</h1>
+    <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
+  <div class="bar">
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
+    <button id="archbtn" class="ghost" title="How it's built: where the data comes from and how it connects">🏗 Architecture</button>
+    <button id="reload" class="ghost" title="Read the latest Sage X3 data again">⟳ Refresh</button>
+  </div>
+</div></header>
+<nav class="tabs"><div class="w">
+  <button data-v="lines" class="on">🧾 Order lines<span class="n" id="n-lines"></span></button>
+  <button data-v="parts">🛒 Parts to buy<span class="n" id="n-parts"></span></button>
+  <button data-v="pos">🚚 On order (POs)<span class="n" id="n-pos"></span></button>
+  <button data-v="help">📖 How it works</button>
+</div></nav>
+<main class="w">
+  <div id="msgs"></div>
+  <section class="card" id="view">
+    <h2 id="vtitle"></h2><p class="note" id="vnote"></p>
+    <div class="tiles" id="tiles"></div>
+    <div class="tools">
+      <input id="q" placeholder="Search: part, description, order, customer, customer PO, supplier, PO" size="46">
+      <select id="fst"></select>
+      <select id="fdue" class="fl"><option value="">Due: all</option><option>Late</option><option>This week</option><option>Next week</option><option>Later</option><option>No date</option></select>
+      <label class="fl">Required <input type="date" id="rd1"> – <input type="date" id="rd2"></label>
+      <button id="clr" title="Clear the filters">✕ Clear</button>
+      <button id="csv" class="y" title="Download the lines shown, for Excel">⬇ Excel</button>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="tbl" id="tbl"></div>
+  </section>
+  <section class="card hide" id="help"><h2>📖 How it works</h2>
+    <ul>
+      <li><b>What's on it:</b> the parts whose Sage X3 category is <b>FGSL</b> - the finished goods SDI buys in and sells as they are. Every open sales order line on one, every open purchase order line on one, and what each part still needs. Nothing here changes Sage X3.</li>
+      <li><b>Where each line's supply comes from:</b> the part's stock (status A, allocated included) is shared out to its open order lines, earliest required date first. Then its open purchase order lines: one raised for that sales order first, then the others, earliest expected date first. Stock and POs are never counted twice. What's left is <b>Not ordered</b>.</li>
+      <li><b>Status of an order line:</b> <b>In stock</b> - all of it is in stock. <b>On order - due in time</b> - the rest is on POs due by the required date. <b>On order - due after required</b> - a PO covers it but is due after the required date. <b>PO overdue - not arrived</b> - a PO it relies on is past its expected date and hasn't arrived. <b>Part covered - rest to order</b> - stock or a PO covers some; the <b>Not ordered</b> quantity still needs buying. <b>Needed - not ordered</b> - nothing covers it.</li>
+      <li><b>Parts to buy:</b> one row per part. <b>To order</b> is what no stock or PO covers. <b>Order by</b> is the earliest required date of a line that's short, less the lead time of the part's last PO (order date to expected date). <b>Last supplier</b>, <b>Last PO</b> and <b>Last price</b> come from the part's latest purchase order line. <b>Status</b>: Order now, PO overdue, On order, In stock, or Stock order - no sales order (a PO with no sales order waiting).</li>
+      <li><b>On order (POs):</b> every open PO line on an FGSL part, with what's been received so far (<b>Part arrived</b> once anything is booked in) and how late it is. <b>For sales orders</b> lists the order lines it's counted against.</li>
+      <li><b>Arrived:</b> when Goods In books a delivery in Sage X3, the PO line's received quantity goes up and the stock goes up; the order line then shows the stock. A PO line partly received shows "received n so far".</li>
+      <li><b>Dates in SDI Mig:</b> the load moved past required and expected dates to 9 Dec 2026, so lines and POs dated that day may only look late.</li>
+      <li><b>⬇ Excel</b> saves the rows shown. Click a part code to show just that part. The tiles filter the list.</li>
+    </ul></section>
+</main>
+<div id="scrim" class="hide" title="Close"></div>
+<div id="side" class="hide" role="dialog" aria-label="Help"><div class="sbar"><b id="stitle"></b><a id="snew" target="_blank" rel="noopener">Open in its own tab ↗</a><button id="sx">✕ Close</button></div><iframe id="sideframe" title="Help"></iframe></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search);const m=hp.get('key');
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
+  if(m||HENV)history.replaceState(null,'',location.pathname);sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
+let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
+const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
+const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
+const fmt=(v,d=0)=>v===''||v==null?'':Number(v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const dd=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}`:'';
+let D=null,T={lines:[],parts:[],pos:[]},VIEW='lines',SORT=null,GEN=0;
+const ST={
+  lines:['In stock','On order - due in time','On order - due after required','PO overdue - not arrived','Part covered - rest to order','Needed - not ordered'],
+  parts:['Order now','PO overdue','On order','In stock','Stock order - no sales order'],
+  pos:['Due','Part arrived','Overdue - not arrived','Overdue - part arrived']};
+const VIEWS={
+  lines:{t:'🧾 Order lines',n:'Every open sales order line on an FGSL part, earliest required date first, and where its supply comes from: stock, a purchase order due in, or nothing yet.',
+    cols:['Status','Due','Required','SO','Line','Access SO','Customer name','Customer PO','Part','Description','Outstanding','From stock','From POs','Not ordered','POs','Latest PO due',"Part's stock",'Part on PO','Outstanding value','Currency','Order date','Last supplier']},
+  parts:{t:'🛒 Parts to buy',n:'One row per FGSL part with an open sales order or purchase order: what the orders need, the stock, what is on order, and what is still to order. Parts to order first.',
+    cols:['Status','Part','Description','Outstanding on SOs','Stock','On PO','PO overdue','To order','Earliest short','Order by','Next PO due','Last supplier','Supplier name','Last PO','Last PO date','Last price','Currency','Lead time (days)','Open SO lines','Customers','Received so far','Sold 3 months','Sold 12 months']},
+  pos:{t:'🚚 On order (POs)',n:'Every open purchase order line on an FGSL part, earliest expected date first: what has arrived so far, what is still to come, and how late it is.',
+    cols:['Status','Expected','Days late','PO','Line','Access PO','Supplier','Supplier name','Part','Description','Ordered','Received','Left to receive','Price','Currency','Value left','For sales orders','Order date']}};
+const NUM=new Set(['Ordered','Delivered','Outstanding','From stock','From POs','Not ordered',"Part's stock",'Part on PO','Price','Outstanding value',
+  'Open SO lines','Outstanding on SOs','Stock','Allocated','On PO','PO lines','PO overdue','Received so far','To order','Last price','Lead time (days)','Sold 3 months','Sold 12 months',
+  'Days late','Received','Left to receive','Value left']);
+const DATE=new Set(['Required','Order date','Latest PO due','Earliest short','Order by','Next PO due','Last PO date','Expected']);
+const MONEY=/price|value/i;
+const PILL={'In stock':'p-ready','On order - due in time':'p-made','On order - due after required':'p-part','PO overdue - not arrived':'p-no','Part covered - rest to order':'p-part','Needed - not ordered':'p-no',
+  'Order now':'p-no','PO overdue':'p-no','On order':'p-made','Stock order - no sales order':'p-po','Due':'p-made','Part arrived':'p-ready','Overdue - not arrived':'p-no','Overdue - part arrived':'p-part'};
+function cell(c,r){const v=r[c];
+  if(NUM.has(c)){const hot=(c==='Not ordered'||c==='To order')&&+v>0;return `<td class="n${hot?' short':''}">${fmt(v,MONEY.test(c)?2:(Number.isInteger(+v)?0:2))}</td>`}
+  if(DATE.has(c)){const past=(c==='Order by'||c==='Expected')&&v&&D&&v<D.today;return `<td class="${past?'late':''}">${dd(v)}</td>`}
+  if(c==='Status')return `<td>${PILL[v]?`<span class="pill ${PILL[v]}">${esc(v)}</span>`:esc(v)}</td>`;
+  if(c==='Due')return `<td class="${v==='Late'?'late':v==='This week'?'wk':''}">${esc(v)}</td>`;
+  if(c==='Part')return `<td><a data-part="${esc(v)}" title="Show just this part">${esc(v)}</a></td>`;
+  if(c==='Description'||c==='Customer name'||c==='Customers'||c==='POs'||c==='For sales orders'||c==='Supplier name')return `<td class="wrap">${esc(v)}</td>`;
+  return `<td>${esc(v)}</td>`}
+function filtered(view){const q=$('#q').value.trim().toLowerCase(),fs=$('#fst').value,fd=$('#fdue').value,r1=$('#rd1').value,r2=$('#rd2').value;
+  return T[view].filter(r=>(!fs||r.Status===fs)&&(!q||Object.values(r).some(x=>String(x??'').toLowerCase().includes(q)))
+    &&(view!=='lines'||((!fd||r.Due===fd)&&(!r1||r.Required>=r1)&&(!r2||(r.Required&&r.Required<=r2)))))}
+function money(rows,c){const by={};rows.forEach(r=>{const k=r.Currency||'GBP';by[k]=(by[k]||0)+(+r[c]||0)});return Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${fmt(v)}`).join(' · ')||'0'}
+function tiles(rows){const t=[],add=(b,s,cls,st)=>t.push(`<div class="tile ${cls||''}" data-st="${esc(st||'')}"><b>${b}</b><span>${esc(s)}</span></div>`),n=s=>rows.filter(r=>r.Status===s).length;
+  if(VIEW==='lines'){add(fmt(rows.length),'open order lines');add(fmt(n('Needed - not ordered')),'needed - not ordered','r','Needed - not ordered');
+    add(fmt(n('Part covered - rest to order')),'part covered - rest to order','a','Part covered - rest to order');add(fmt(n('PO overdue - not arrived')),'PO overdue - not arrived','r','PO overdue - not arrived');
+    add(fmt(n('On order - due after required')),'on order - due after required','a','On order - due after required');add(fmt(n('On order - due in time')),'on order - due in time','m','On order - due in time');
+    add(fmt(n('In stock')),'in stock','g','In stock');add(money(rows,'Outstanding value'),'still to deliver')}
+  else if(VIEW==='parts'){add(fmt(rows.length),'parts');add(fmt(n('Order now')),'to order now','r','Order now');
+    add(fmt(rows.reduce((a,r)=>a+(+r['To order']||0),0)),'quantity to order','r','Order now');add(fmt(n('PO overdue')),'PO overdue','r','PO overdue');
+    add(fmt(n('On order')),'on order','m','On order');add(fmt(n('In stock')),'in stock','g','In stock');add(fmt(n('Stock order - no sales order')),'stock order, no sales order','','Stock order - no sales order')}
+  else if(VIEW==='pos'){add(fmt(rows.length),'open PO lines');add(fmt(n('Overdue - not arrived')),'overdue - not arrived','r','Overdue - not arrived');
+    add(fmt(n('Overdue - part arrived')),'overdue - part arrived','a','Overdue - part arrived');add(fmt(n('Part arrived')),'part arrived','g','Part arrived');
+    add(fmt(n('Due')),'due','m','Due');add(money(rows,'Value left'),'still to come')}
+  $('#tiles').innerHTML=t.join('')}
+function draw(){if(!D||!VIEWS[VIEW])return;const V=VIEWS[VIEW];$('#vtitle').textContent=V.t;$('#vnote').textContent=V.n;
+  let rows=filtered(VIEW);tiles(rows);
+  if(SORT&&SORT.v===VIEW){const c=SORT.c,s=SORT.d;rows=rows.slice().sort((a,b)=>{const x=a[c],y=b[c];return (NUM.has(c)?(+x||0)-(+y||0):String(x??'').localeCompare(String(y??'')))*s})}
+  const cols=V.cols,show=rows.slice(0,3000);
+  $('#cnt').textContent=`${fmt(rows.length)} row${rows.length==1?'':'s'}`+(rows.length>3000?' (first 3,000 shown - filter, or use ⬇ Excel)':'');
+  $('#tbl').innerHTML=`<table><thead><tr>${cols.map(c=>`<th class="${NUM.has(c)?'n':''}" data-c="${esc(c)}">${esc(c)}${SORT&&SORT.v===VIEW&&SORT.c===c?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (show.map(r=>`<tr>${cols.map(c=>cell(c,r)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="muted" style="padding:14px">Nothing here${T[VIEW].length?' with these filters':''}.</td></tr>`)+'</tbody></table>'}
+function counts(){$('#n-lines').textContent=fmt(T.lines.filter(r=>r.Status==='Needed - not ordered'||r.Status==='Part covered - rest to order').length)||'';
+  $('#n-parts').textContent=fmt(T.parts.filter(r=>r.Status==='Order now').length)||'';$('#n-pos').textContent=fmt(T.pos.filter(r=>/^Overdue/.test(r.Status)).length)||''}
+function stOptions(){const v=$('#fst').value;$('#fst').innerHTML='<option value="">Status: all</option>'+(ST[VIEW]||[]).map(s=>`<option>${esc(s)}</option>`).join('');if((ST[VIEW]||[]).includes(v))$('#fst').value=v}
+const ORDER={parts:['Order now','PO overdue','On order','Stock order - no sales order','In stock']};
+function rowsOf(t){return (t.rows||[]).map(a=>{const o={};(t.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o})}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';$('#msgs').innerHTML='';
+  get('/api/live-orders/search/data?what=fgsl').then(d=>{if(gen!==GEN||env!==ENV)return;D=d;
+    T={lines:rowsOf(d.lines||{}),parts:rowsOf(d.parts||{}),pos:rowsOf(d.pos||{})};
+    T.parts.sort((a,b)=>ORDER.parts.indexOf(a.Status)-ORDER.parts.indexOf(b.Status)||String(a['Order by']||'9').localeCompare(String(b['Order by']||'9'))||String(a.Part).localeCompare(String(b.Part)));
+    const m=d.meta||{},days=m.days||{};
+    $('#asat').textContent=`Sage X3 as at: orders ${days.so_lines||'?'} · POs ${days.po_lines||'?'} · stock ${days.stock||'?'} · ${fmt(T.lines.length)} FGSL order lines, ${fmt(T.parts.length)} parts, ${fmt(T.pos.length)} PO lines`;
+    const miss=(m.missing||[]).filter(x=>['products','stock','po_lines','so_lines'].includes(x));
+    $('#msgs').innerHTML=miss.length?`<div class="warn">Not in the data for ${esc(ENVS[ENV])} yet: <b>${esc(miss.join(', '))}</b>. The figures that depend on them are missing until Sage X3 is read again.</div>`:'';
+    counts();draw()}).catch(e=>{if(gen!==GEN)return;$('#asat').textContent='Not loaded';$('#msgs').innerHTML=`<div class="err">Couldn't read the FGSL lines: ${esc(e.message)}</div>`})}
+function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const data=!!VIEWS[v];
+  $('#view').classList.toggle('hide',!data);$('#help').classList.toggle('hide',v!=='help');$$('.fl').forEach(el=>el.classList.toggle('hide',v!=='lines'));
+  stOptions();try{sessionStorage.setItem('fgslTab',v)}catch(e){}if(data)draw()}
+$('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
+$('#tiles').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t||!t.dataset.st)return;$('#fst').value=t.dataset.st;draw()});
+$('#tbl').addEventListener('click',e=>{const a=e.target.closest('a[data-part]');if(a){$('#q').value=a.dataset.part;$('#fst').value='';draw();return}
+  const th=e.target.closest('th[data-c]');if(!th)return;const c=th.dataset.c;SORT=SORT&&SORT.v===VIEW&&SORT.c===c?{v:VIEW,c,d:-SORT.d}:{v:VIEW,c,d:1};draw()});
+['#q','#fst','#fdue','#rd1','#rd2'].forEach(s=>$(s).addEventListener(s==='#q'?'input':'change',draw));
+$('#clr').onclick=()=>{['#q','#fst','#fdue','#rd1','#rd2'].forEach(s=>$(s).value='');draw()};
+$('#csv').onclick=()=>{if(!VIEWS[VIEW])return;const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),qt=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>qt(r[c])).join(','))).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`FGSL_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+$('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}load()});
+$('#reload').onclick=load;
+function side(url,title){const f=$('#sideframe');f.src=url;$('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide');document.body.classList.add('sideopen')}
+function sideClose(){$('#side').classList.add('hide');$('#scrim').classList.add('hide');document.body.classList.remove('sideopen')}
+$('#sx').onclick=sideClose;$('#scrim').onclick=sideClose;document.addEventListener('keydown',e=>{if(e.key==='Escape')sideClose()});
+$('#ugbtn').onclick=()=>side('/api/live-orders/fgsl/guide','📖 FGSL Stock Lines Sage X3 - user guide');
+$('#archbtn').onclick=()=>side('/api/live-orders/architecture#fgsl','🏗 System architecture - FGSL Stock Lines');
+try{const t=sessionStorage.getItem('fgslTab');go(VIEWS[t]||t==='help'?t:'lines')}catch(e){go('lines')}
+load();
+</script>
+<!-- SDI_SCREEN_CHROME (11 Dec; screen_chrome.py) -->
+<style>
+#sdiChrome{position:fixed;right:12px;top:8px;z-index:2147483000;display:flex;gap:6px;
+  font:600 12px/1 "Segoe UI",system-ui,Arial,sans-serif}
+#sdiChrome button{padding:6px 11px;border-radius:7px;border:1px solid rgba(128,128,128,.6);background:#262726;color:#f1f1ee;
+  cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35);font:inherit}
+:root[data-theme="light"] #sdiChrome button{background:#fff;color:#1c1c1c}
+#sdiChrome button:hover{border-color:#f5d947}
+#sdiChrome button[hidden]{display:none}
+@media print{#sdiChrome{display:none}}
+</style>
+<div id="sdiChrome"><button type="button" id="sdiTheme"></button><button type="button" id="sdiFull"></button></div>
+<script>
+(function(){
+  var R=document.documentElement,K='sdi.view.theme',framed;try{framed=window.top!==window.self}catch(e){framed=true}
+  var tb=document.getElementById('sdiTheme'),fb=document.getElementById('sdiFull');if(!tb||!fb)return;
+  function cur(){return R.getAttribute('data-theme')==='light'?'light':'dark'}
+  function label(){var l=cur()==='light',fs=!!document.fullscreenElement;
+    tb.textContent=l?'\u263E Dark':'\u2600 Light';tb.title=l?'Switch to a dark background':'Switch to a white background';
+    fb.textContent=fs?'\u2921 Exit full screen':'\u26F6 Full screen';
+    fb.title=framed?'Open this screen on its own, filling the window (a new tab)':(fs?'Leave full screen (or press Esc)':'Fill the whole screen (Esc to leave)')}
+  function set(t,save){R.setAttribute('data-theme',t);if(save){try{localStorage.setItem(K,t)}catch(e){}}label();
+    try{window.dispatchEvent(new CustomEvent('sdi-theme',{detail:t}))}catch(e){}}
+  tb.onclick=function(){var pb=null;if(framed){try{pb=window.parent.document.getElementById('theme-btn')}catch(e){}}
+    if(pb){pb.click();set(cur()==='light'?'dark':'light',false)}else set(cur()==='light'?'dark':'light',true)};
+  fb.onclick=function(){if(framed){window.open(location.pathname+location.search+location.hash,'_blank');return}
+    if(document.fullscreenElement){document.exitFullscreen()}else if(R.requestFullscreen){R.requestFullscreen().catch(function(){})}};
+  document.addEventListener('fullscreenchange',label);
+  window.addEventListener('storage',function(e){if(e.key===K&&(e.newValue==='light'||e.newValue==='dark'))set(e.newValue,false)});
+  label();
+})();
+</script>
+<!-- /SDI_SCREEN_CHROME -->
+</body>
+</html>

@@ -1157,6 +1157,27 @@ def cs_feed(env: str = "uat", t: str = ""):
                     headers={"Cache-Control": "no-store"})
 
 
+# 15 Dec (Dave Wright, SCRUM-423): FGSL Stock Lines Sage X3 - the bought-in finished goods SDI sells as they are: each open
+# order line's supply (stock, a PO due in, or not ordered), the parts to buy and the open POs. Its data is the Search
+# module's "fgsl" list (/search/data?what=fgsl), so only the page and its guide are here. Read-only.
+FGSL_PAGE = Path(os.getenv("FGSL_PAGE", str(HOME / "fgsl_page.html")))
+FGSL_GUIDE = Path(os.getenv("FGSL_GUIDE", str(HOME.parent.parent / "user_guides" / "FGSL_Stock_Lines_how_to.html")))
+
+
+@router.get("/fgsl/page", response_class=HTMLResponse)
+def fgsl_page():
+    if not FGSL_PAGE.exists():
+        raise HTTPException(status_code=404, detail=f"FGSL page not found: {FGSL_PAGE} - pull and robocopy")
+    return FileResponse(FGSL_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/fgsl/guide", response_class=HTMLResponse)
+def fgsl_guide():
+    if not FGSL_GUIDE.exists():
+        raise HTTPException(status_code=404, detail=f"User guide not found: {FGSL_GUIDE} - pull and robocopy")
+    return FileResponse(FGSL_GUIDE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/search/page", response_class=HTMLResponse)
 def search_page():
     if not SEARCH_PAGE.exists():

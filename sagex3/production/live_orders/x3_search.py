@@ -39,7 +39,7 @@ SETS = ["products", "stock", "po_lines", "so_lines", "wo_products", "wo_material
 
 # 8 Dec (the real-time cache): what the portal's route may ask this module for (so a new list needs no change to the
 # route, and no restart), and which of them are answered fresh every time, without building the screen's data first.
-WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni", "pf")
+WHATS = ("parts", "pos", "sos", "invs", "groups", "live", "cs", "dni", "pf", "fgsl")
 FRESH = ("pf",)       # 14 Dec: worked out on every ask (light), so a payment read or a mark shows at once
 NOCACHE = ("live",)
 
@@ -917,6 +917,186 @@ INV_COLS = [("Invoice", "t"), ("Line", "t"), ("Date", "d"), ("Type", "t"), ("Cus
             ("Customer ref", "t"), ("SO", "t"), ("SO line", "t"), ("Part", "t"), ("Description", "t"),
             ("Product group", "t"), ("Quantity", "n"), ("Net price", "n"), ("Line value", "n"), ("Currency", "t"),
             ("Project", "t"), ("Sales rep", "t")]
+
+
+# 15 Dec (Dave Wright, SCRUM-423): "a new screen in SDI Intelligence for Sage X3 FGSL - what order, part description and
+# details, stock on PO, if it's due in but not arrived, if it's needed but not ordered, if it's arrived, buy and sell parts
+# of it that need to be ordered". FGSL is the bought-in finished goods SDI sells as they are (no BOM). For every open sales
+# order line on an FGSL part, where its supply comes from: usable stock (status A, allocated included - FGSL is never on a
+# works order) is shared out to the part's open lines in required-date order, then its open purchase order lines - a PO
+# line raised for that sales order first (Sage X3's salesOrder link, where it carries one), then the others in expected-date
+# order - so two lines never count the same stock or the same PO. What's left is needed and not ordered. Read-only.
+FG_CATS = ("FGSL",)
+FG_MAX_LEAD = 120                 # days: a PO line's order -> expected date over this isn't counted as lead time
+FG_IN_STOCK, FG_DUE, FG_AFTER = "In stock", "On order - due in time", "On order - due after required"
+FG_OVERDUE, FG_PART, FG_NONE = "PO overdue - not arrived", "Part covered - rest to order", "Needed - not ordered"
+FGL_COLS = [("Status", "t"), ("Required", "d"), ("Due", "t"), ("SO", "t"), ("Line", "t"), ("Access SO", "t"),
+            ("Customer", "t"), ("Customer name", "t"), ("Customer PO", "t"), ("Order date", "d"), ("Part", "t"),
+            ("Description", "t"), ("Unit", "t"), ("Ordered", "n"), ("Delivered", "n"), ("Outstanding", "n"),
+            ("From stock", "n"), ("From POs", "n"), ("Not ordered", "n"), ("POs", "t"), ("Latest PO due", "d"),
+            ("Part's stock", "n"), ("Part on PO", "n"), ("Price", "n"), ("Currency", "t"), ("Outstanding value", "n"),
+            ("Last supplier", "t")]
+FGP_COLS = [("Status", "t"), ("Part", "t"), ("Description", "t"), ("Unit", "t"), ("Open SO lines", "n"),
+            ("Customers", "t"), ("Outstanding on SOs", "n"), ("Stock", "n"), ("Allocated", "n"), ("On PO", "n"),
+            ("PO lines", "n"), ("PO overdue", "n"), ("Received so far", "n"), ("To order", "n"),
+            ("Earliest short", "d"), ("Order by", "d"), ("Next PO due", "d"), ("Last supplier", "t"),
+            ("Supplier name", "t"), ("Last PO", "t"), ("Last PO date", "d"), ("Last price", "n"), ("Currency", "t"),
+            ("Lead time (days)", "n"), ("Sold 3 months", "n"), ("Sold 12 months", "n")]
+FGO_COLS = [("Status", "t"), ("Expected", "d"), ("Days late", "n"), ("PO", "t"), ("Line", "t"), ("Access PO", "t"),
+            ("Supplier", "t"), ("Supplier name", "t"), ("Order date", "d"), ("Part", "t"), ("Description", "t"),
+            ("Unit", "t"), ("Ordered", "n"), ("Received", "n"), ("Left to receive", "n"), ("Price", "n"),
+            ("Currency", "t"), ("Value left", "n"), ("For sales orders", "t"), ("Raised for SO", "t")]
+
+
+def _supplier_names(D):
+    if getattr(D, "_sup", None) is None:
+        f = newest(D.root, "suppliers")
+        D._sup = {str(g(r, "_id", "code")).strip(): g(r, "companyName1", "shortCompanyName") for r in (rows_of(f) if f else [])}
+    return D._sup
+
+
+def fgsl(D, today=None):
+    """Dave's FGSL screen: three lists - the open order lines (lines), the parts and what to buy (parts), and the open
+    purchase order lines (pos) - each line with where its supply comes from."""
+    today = today or dt.date.today()
+    tday = str(today)
+    cat = {c: str(g(p, "productCategory.code")).strip().upper() for c, p in D.prod.items()}
+    is_fg = lambda c: cat.get(c) in FG_CATS
+    sup = _supplier_names(D)
+    # the open sales order lines on FGSL parts, by part, in required-date order
+    so_by = collections.defaultdict(list)
+    for r in D.so:
+        p = str(g(r, "product.code")).strip()
+        if not is_fg(p) or closed(r.get("lineStatus")):
+            continue
+        out = max(0.0, num(r.get("quantityInSalesUnitOrdered")) - num(r.get("quantityInSalesUnitDelivered")))
+        if out > 1e-9:
+            so_by[p].append((r, out))
+    for v in so_by.values():
+        v.sort(key=lambda x: (day(x[0].get("requestedDeliveryDate")) or "9999-99-99",
+                              str(g(x[0], "salesOrder.id", "salesOrder")), num(x[0].get("lineNumber"))))
+    # every PO line on FGSL parts: the open ones (left to receive) and the last one ordered (supplier, price, lead time)
+    po_open, last, leads = collections.defaultdict(list), {}, collections.defaultdict(list)
+    for r in D.po:
+        p = str(g(r, "product.code")).strip()
+        if not is_fg(p):
+            continue
+        od = day(r.get("orderDate")) or ""
+        if p not in last or od > (day(last[p].get("orderDate")) or ""):
+            last[p] = r
+        ex = day(r.get("expectedReceiptDate")) or ""
+        if od and ex:
+            n = (dt.date.fromisoformat(ex) - dt.date.fromisoformat(od)).days
+            if 0 <= n <= FG_MAX_LEAD:              # the load moved past expected dates on: a 2-year "lead time" isn't one
+                leads[p].append(n)
+        if yes(r.get("isClosed")) or closed(r.get("lineStatus")):
+            continue
+        left = max(0.0, _po_left(r))
+        if left > 1e-9:
+            po_open[p].append(dict(r=r, left=left, use=left, no=str(g(r, "purchaseOrder.id", "purchaseOrder")).strip(),
+                                   ln=str(g(r, "lineNumber")).strip(), exp=day(r.get("expectedReceiptDate")) or "",
+                                   so=str(g(r, "salesOrder.id", "salesOrder") or "").strip(), given=[]))
+    for v in po_open.values():
+        v.sort(key=lambda x: (x["exp"] or "9999-99-99", x["no"], num(x["ln"])))
+    lines, prt, pos_rows = [], [], []
+    tot = collections.Counter()
+    for p in sorted(set(so_by) | set(po_open)):
+        pr = D.prod.get(p, {})
+        desc = " · ".join(shown(D, pr)) if pr else ""
+        stock = max(0.0, D.free[p] + D.alloc[p])         # status A, allocated included (FGSL is never on a works order)
+        left_stock, pos_ = stock, po_open.get(p, [])
+        lr = last.get(p, {})
+        lsup = str(g(lr, "orderFromSupplier._id", "orderFromSupplier") or "").strip()
+        short_req, short_q, cust = "", 0.0, set()
+        sos_on = {str(g(r, "salesOrder.id", "salesOrder")).strip() for r, _ in so_by.get(p, [])}
+        for r, out in so_by.get(p, []):
+            so, ln = str(g(r, "salesOrder.id", "salesOrder")).strip(), str(g(r, "lineNumber")).strip()
+            req = day(r.get("requestedDeliveryDate")) or ""
+            fs = min(out, left_stock)
+            left_stock -= fs
+            need, used = out - fs, []
+            # a PO line raised for this sales order first, then any PO line not raised for another open sales order
+            for x in sorted(pos_, key=lambda x: (x["so"] != so,)):
+                if need <= 1e-9:
+                    break
+                if x["use"] <= 1e-9 or (x["so"] and x["so"] != so and x["so"] in sos_on):
+                    continue
+                t = min(need, x["use"])
+                x["use"] -= t
+                need -= t
+                used.append((x, t))
+                x["given"].append(f"{so}/{ln}")
+            fp = out - fs - need
+            if need > 1e-9 and fs + fp <= 1e-9:
+                st = FG_NONE
+            elif need > 1e-9:
+                st = FG_PART
+            elif not used:
+                st = FG_IN_STOCK
+            elif any(x["exp"] and x["exp"] < tday for x, _ in used):
+                st = FG_OVERDUE
+            elif req and max((x["exp"] or "9999-99-99") for x, _ in used) > req:
+                st = FG_AFTER
+            else:
+                st = FG_DUE
+            if need > 1e-9:
+                short_q += need
+                short_req = min(short_req or req or "9999-99-99", req or "9999-99-99")
+            cu = str(g(r, "soldToCustomer._id", "soldToCustomer.code", "soldToCustomer")).strip()
+            cust.add(D.cust.get(cu) or cu)
+            price = num(r.get("grossPrice"))
+            potxt = "; ".join(f"{x['no']}/{x['ln']} {q(t)} due {x['exp'] or '?'}"
+                              + (f" (received {q(num(x['r'].get('quantityInPurchaseUnitReceived')))} so far)"
+                                 if num(x["r"].get("quantityInPurchaseUnitReceived")) > 0 else "") for x, t in used)
+            lines.append([st, req, _due_bucket(req, today), so, ln, D.access["SO"].get(so, ""), cu, D.cust.get(cu, ""),
+                          g(r, "salesOrder.customerOrderReference"), day(r.get("orderDate")), p, line_description(D, r),
+                          g(r, "salesUnit.code"), q(num(r.get("quantityInSalesUnitOrdered"))),
+                          q(num(r.get("quantityInSalesUnitDelivered"))), q(out), q(fs), q(fp), q(need), potxt,
+                          max((x["exp"] for x, _ in used if x["exp"]), default=""), q(stock),
+                          q(sum(x["left"] for x in pos_)), price, g(r, "salesOrder.currency.code", "currency.code"),
+                          round(out * price, 2), lsup])
+            tot["lines"] += 1
+            tot[st] += 1
+        on_po = sum(x["left"] for x in pos_)
+        overdue = sum(x["left"] for x in pos_ if x["exp"] and x["exp"] < tday)
+        recd = sum(num(x["r"].get("quantityInPurchaseUnitReceived")) for x in pos_)
+        demand = sum(o for _, o in so_by.get(p, []))
+        lv = sorted(leads.get(p, []))
+        lead = lv[len(lv) // 2] if lv else ""                # the middle value of the part's PO lines
+        order_by = ""
+        if short_q > 1e-9 and short_req and short_req != "9999-99-99":
+            order_by = str(dt.date.fromisoformat(short_req) - dt.timedelta(days=lead or 0))
+        pst = ("Order now" if short_q > 1e-9 else "PO overdue" if overdue > 1e-9 else
+               "Stock order - no sales order" if not so_by.get(p) else "On order" if on_po > 1e-9 and demand > stock
+               else "In stock")
+        cn = sorted(c for c in cust if c)
+        prt.append([pst, p, desc, g(pr, "stockUnit.code"), len(so_by.get(p, [])),
+                    ", ".join(cn[:3]) + (f" +{len(cn) - 3} more" if len(cn) > 3 else ""),
+                    q(demand), q(stock), q(D.alloc[p]), q(on_po), len(pos_), q(overdue), q(recd), q(short_q),
+                    "" if short_req in ("", "9999-99-99") else short_req, order_by,
+                    min((x["exp"] for x in pos_ if x["exp"]), default=""), lsup, sup.get(lsup, ""),
+                    str(g(lr, "purchaseOrder.id", "purchaseOrder") or ""), day(lr.get("orderDate")) if lr else "",
+                    num(lr.get("grossPrice")) if lr else "", g(lr, "currency.code") if lr else "", lead,
+                    q(D.sold3.get(p, 0)), q(D.sold12.get(p, 0))])
+        tot["parts"] += 1
+        tot["to_order"] += short_q > 1e-9
+        for x in pos_:
+            r = x["r"]
+            s = str(g(r, "orderFromSupplier._id", "orderFromSupplier") or "").strip()
+            rc = num(r.get("quantityInPurchaseUnitReceived"))
+            late = (today - dt.date.fromisoformat(x["exp"])).days if x["exp"] and x["exp"] < tday else 0
+            ost = "Overdue - not arrived" if late and rc <= 0 else "Overdue - part arrived" if late else \
+                "Part arrived" if rc > 0 else "Due"
+            pos_rows.append([ost, x["exp"], late or "", x["no"], x["ln"], D.access["PO"].get(x["no"], ""), s, sup.get(s, ""),
+                      day(r.get("orderDate")), p, line_description(D, r), g(r, "purchaseUnit.code"),
+                      q(num(r.get("quantityInPurchaseUnitOrdered"))), q(rc), q(x["left"]), num(r.get("grossPrice")),
+                      g(r, "currency.code"), round(x["left"] * num(r.get("grossPrice")), 2), ", ".join(x["given"]), x["so"]])
+            tot["po_lines"] += 1
+            tot["po_overdue"] += bool(late)
+    pos_rows.sort(key=lambda r: (r[1] or "9999-99-99", r[3], num(r[4])))
+    return dict(lines=dict(cols=FGL_COLS, rows=lines), parts=dict(cols=FGP_COLS, rows=prt),
+                pos=dict(cols=FGO_COLS, rows=pos_rows), totals=dict(tot), today=tday, cats=list(FG_CATS),
+                invoices=D.invoiced is not None)
 
 
 def invs(D):

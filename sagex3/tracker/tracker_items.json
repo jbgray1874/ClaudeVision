@@ -4153,17 +4153,17 @@
    "group": "Screens",
    "area": "Production",
    "title": "FGSL stock lines screen (Dave): orders, stock, due in on POs, needed not ordered, arrived, parts to buy - Sage X3",
-   "status": "To Do",
+   "status": "In progress",
    "priority": "",
    "owner": "James Gray",
    "raised_by": "Dave Wright",
    "raised": "2026-12-15",
-   "answer": "15 Dec 13:35: raised. Built from the Sage X3 data the portal already reads (products, stock, sales order lines, PO lines, receipts, BOMs), per environment, read-only; guide and architecture buttons.",
+   "answer": "15 Dec 13:35: raised. Built from the Sage X3 data the portal already reads (products, stock, sales order lines, PO lines, receipts, BOMs), per environment, read-only; guide and architecture buttons. 15 Dec 14:07: built - FGSL Stock Lines Sage X3 under Customer Services: Order lines (each line's supply: stock, PO due in time / after required / overdue, or not ordered), Parts to buy (To order, order-by date, last supplier and price), On order (POs) (received so far, days late). 31 tests pass; on SDI Mig 2,166 lines, 405 parts to order. Next: deploy, then Dave to check it's what he needs.",
    "finance_only": "False",
    "kind": "Jira item",
    "jira_updated": "15 Dec 13:35",
    "sdi_only": "False",
-   "next_action": "Agree the scope with Dave (FGSL only?, 'needed' against orders or reorder levels?, layout, other users), then build"
+   "next_action": "Deploy (pull, robocopy, apply, restart); Dave to try it and say what's missing."
   }
  ]
 }

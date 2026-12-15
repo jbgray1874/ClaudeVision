@@ -168,6 +168,18 @@ CS_SECTION = ('    <section class="view" id="csorders">\n'
 CS_FRAME_JS = ('  // Customer Services Sage X3 (10 Dec): reads /api/live-orders/search/data?what=cs with the portal key (after #)\n'
                '  (function(){const f=document.getElementById("cs-frame");'
                'if(f)f.src="/api/live-orders/cs/page#key="+encodeURIComponent(API_KEY||"");})();\n')
+# 15 Dec (Dave Wright, SCRUM-423): FGSL Stock Lines Sage X3, under Customer Services. Served by live_orders_routes.py
+# (/fgsl/page, /fgsl/guide); its data is the Search module's "fgsl" list. No new mount.
+FG_NAV = ('      <a data-view="fgsl"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+          'stroke-width="2"><path d="M3 9l9-5 9 5v8l-9 5-9-5z"/><path d="M3 9l9 5 9-5"/><path d="M12 14v8"/></svg>'
+          'FGSL Stock Lines Sage X3</a>\n')
+FG_SECTION = ('    <section class="view" id="fgsl">\n'
+              '      <iframe id="fg-frame" title="FGSL Stock Lines Sage X3" style="width:100%;height:calc(100vh - 150px);'
+              'border:0;border-radius:10px;background:transparent"></iframe>\n'
+              '    </section>\n')
+FG_FRAME_JS = ('  // FGSL Stock Lines Sage X3 (15 Dec): reads /api/live-orders/search/data?what=fgsl with the portal key (after #)\n'
+               '  (function(){const f=document.getElementById("fg-frame");'
+               'if(f)f.src="/api/live-orders/fgsl/page#key="+encodeURIComponent(API_KEY||"");})();\n')
 # 14 Dec (James: "a new reconciliation screen and start with Purchase Invoice reconciliations"): Reconciliation Sage X3,
 # under Purchase Invoice Match (just above the Tracker). Served by live_orders_routes.py (/recon/page, /recon/data).
 RC_NAV = ('      <a data-view="recon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -280,7 +292,7 @@ SIDE_COLLAPSE = """<!-- SDI_SIDE_COLLAPSE (10 Dec, v2) -->
 </script>
 """
 
-WIDE = ["liveorders", "protoorders", "x3search", "csorders", "estx3", "comminv", "dailysales", "regrevenue", "tracker", "recon"]
+WIDE = ["liveorders", "protoorders", "x3search", "csorders", "estx3", "comminv", "dailysales", "regrevenue", "tracker", "recon", "fgsl"]
 
 
 def relabel(p, new=True):
@@ -506,6 +518,18 @@ def plan(target, runs, opts):
         p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',csorders:'Customer Services Sage X3',", 1)
     if 'getElementById("cs-frame")' not in p2:
         p2 = p2.replace("  function _hdr(){", CS_FRAME_JS + "  function _hdr(){", 1)
+    if 'data-view="fgsl"' not in p2:                        # FGSL Stock Lines Sage X3, under Customer Services (15 Dec)
+        anchor = '<a data-view="estx3">'
+        if anchor in p2:
+            p2 = p2.replace(anchor, FG_NAV.strip() + "\n      " + anchor, 1)
+        else:
+            p2 = p2.replace('<div class="grp">AI Services</div>', FG_NAV.strip() + "\n      " + '<div class="grp">AI Services</div>', 1)
+    if 'id="fgsl"' not in p2:
+        p2 = p2.replace('    <section class="view" id="aisvc">', FG_SECTION + '    <section class="view" id="aisvc">', 1)
+    if "fgsl:'FGSL Stock Lines Sage X3'" not in p2:
+        p2 = p2.replace("liveorders:'Live Orders',", "liveorders:'Live Orders',fgsl:'FGSL Stock Lines Sage X3',", 1)
+    if 'getElementById("fg-frame")' not in p2:
+        p2 = p2.replace("  function _hdr(){", FG_FRAME_JS + "  function _hdr(){", 1)
     if 'data-view="regrevenue"' not in p2:                  # Regional Revenue Generation, under Daily Sales (4 Dec)
         anchor = '<a data-view="tracker">'
         if anchor in p2:
@@ -545,7 +569,7 @@ def plan(target, runs, opts):
         p2 = p2[:i] + SIDE_COLLAPSE + p2[i:]
     p2 = relabel(p2, new=True)                               # 2 Dec: "... Sage X3" names
     if p2 != p:
-        changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Regional Revenue Generation / Reconciliation / Reports / Tracker menu items, pages and labels; the hide-the-menu button"))
+        changes.append((page, p2, None, "portal page: Live Orders / Prototype Orders / SDI Sage X3 Search / Estimate -> X3 / Commercial Invoices / Daily Sales / Regional Revenue Generation / Reconciliation / FGSL Stock Lines / Reports / Tracker menu items, pages and labels; the hide-the-menu button"))
 
     e = env.read_text(encoding="utf-8") if env.exists() else ""
     want = {"LIVE_ORDERS_RUNS": runs, "LIVE_ORDERS_SHARE": opts.share, "LIVE_ORDERS_SHARE_USER": opts.share_user,

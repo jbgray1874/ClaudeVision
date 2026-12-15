@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>FGSL Stock Lines Sage X3 - how to use it</title>
+<style>
+:root{--y:#F5D947;--ink:#1d1e1d;--t:#1f2321;--muted:#5f6460;--line:#e3e4e0;--bg:#f2f2ee;--card:#fff;--soft:#f7f7f4;
+  --g:#1e7a3a;--gb:#e3f4e8;--a:#a06400;--ab:#fff1c7;--r:#b42318;--rb:#fde2e1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;
+  --card:#1c1d1c;--soft:#222322;--g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b}}
+:root[data-theme="dark"]{--t:#ececea;--muted:#a3a7a4;--line:#363837;--bg:#121312;--card:#1c1d1c;--soft:#222322;
+  --g:#7fd39a;--gb:#16301f;--a:#f2c661;--ab:#3a2f12;--r:#ff998d;--rb:#3a1d1b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 'Segoe UI','Helvetica Neue',Arial,sans-serif}
+header{background:linear-gradient(135deg,#1b1c1b,#2b2c2a);color:#fff;border-bottom:4px solid var(--y)}
+.w{max-width:1040px;margin:0 auto;padding:0 16px}header .w{padding-top:24px;padding-bottom:20px}
+.brand{color:var(--y);font-weight:800;font-size:12px}h1{margin:4px 0 6px;font-size:28px;letter-spacing:-.3px}
+.sub{color:#d2d4d0;margin:0}main.w{padding-top:22px;padding-bottom:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+h2{font-size:18px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+.n{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--y);font-weight:800;font-size:14px}
+.where{background:var(--soft);border-left:4px solid var(--y);padding:8px 12px;border-radius:6px;margin:8px 0}
+figure{margin:12px 0 4px}figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px}ul,ol{margin:6px 0 0 20px;padding:0}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}th,td{border-top:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:var(--ink);color:#fff;font-weight:600}.tw{overflow-x:auto}
+.st{font-weight:700;border-radius:99px;padding:1px 8px;font-size:12px;white-space:nowrap}.r{background:var(--rb);color:var(--r)}.a{background:var(--ab);color:var(--a)}.g{background:var(--gb);color:var(--g)}
+.state{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.state div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.state .t{display:block;font-weight:700}
+.ok{border-top:4px solid var(--g)!important}.next{border-top:4px solid var(--a)!important}.later{border-top:4px solid var(--muted)!important}
+@media (max-width:700px){.state{grid-template-columns:1fr}}
+.muted{color:var(--muted)}code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:13px}
+footer{color:var(--muted);font-size:13px;padding:0 16px 30px}
+@page{size:A4;margin:12mm}
+@media print{body{background:#fff;font-size:12.5px}.card{break-inside:avoid;border:0;padding:0 0 10px}figure{break-inside:avoid}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head><body>
+<header><div class="w"><div class="brand">we.are.sdi · Sage X3 · user guide</div><h1>FGSL Stock Lines Sage X3</h1><p class="sub">The finished goods SDI buys in and sells as they are: every open order line, where its supply is coming from, and what still has to be bought.</p></div></header>
+<main class="w">
+<section class="card"><h2><span class="n">1</span>What it&#x27;s for</h2><p>FGSL parts are the <b>finished goods SDI buys in and sells as they are</b> - no works order,
+no BOM. For each one on an open sales order, this screen answers: is it in stock, is it on a purchase order and will that
+arrive in time, has the PO arrived, or does it still need ordering?</p>
+<p>It reads the Sage X3 data the portal already pulls - sales order lines, stock, purchase order lines and products - for
+the environment you pick. <b>Nothing on this screen changes Sage X3.</b></p>
+<div class="where">Find it: SDI Intelligence menu → <b>FGSL Stock Lines Sage X3</b> (under Customer Services).</div></section>
+<section class="card"><h2><span class="n">2</span>The three tabs</h2><ul>
+<li><b>🧾 Order lines</b> - every open sales order line on an FGSL part, earliest required date first, with where its
+supply comes from. The number on the tab is the lines still short.</li>
+<li><b>🛒 Parts to buy</b> - one row per part: what the orders need, the stock, what's on order and <b>To order</b>. Parts
+to order come first, most urgent order-by date first. The number on the tab is the parts to order now.</li>
+<li><b>🚚 On order (POs)</b> - every open purchase order line on an FGSL part, earliest expected date first, with what has
+arrived so far and how late it is. The number on the tab is the overdue lines.</li></ul></section>
+<section class="card"><h2><span class="n">3</span>How a line&#x27;s supply is worked out</h2><ol>
+<li><b>Stock first.</b> The part's stock in status A (allocated included) is shared out to its open order lines, earliest
+required date first. Stock in another status (quarantine, for example) isn't counted.</li>
+<li><b>Then purchase orders.</b> A PO line raised for that sales order is used first; then the part's other open PO lines,
+earliest expected date first. A PO raised for a different open sales order is kept for that order.</li>
+<li><b>What's left is Not ordered.</b></li></ol>
+<p>So two order lines never count the same stock or the same PO, and on every line <b>From stock + From POs + Not ordered =
+Outstanding</b>.</p></section>
+<section class="card"><h2><span class="n">4</span>What each status means</h2><div class="tw"><table><tr><th>Order line status</th><th>What it means</th><th>What to do</th></tr>
+<tr><td><span class="st g">In stock</span></td><td>All of it is in stock.</td><td>Nothing to buy.</td></tr>
+<tr><td><span class="st g">On order - due in time</span></td><td>The rest is on POs due by the required date.</td><td>Nothing, unless the supplier slips.</td></tr>
+<tr><td><span class="st a">On order - due after required</span></td><td>A PO covers it but is due after the required date.</td><td>Chase the supplier, or agree a new date with the customer.</td></tr>
+<tr><td><span class="st r">PO overdue - not arrived</span></td><td>A PO it relies on is past its expected date and hasn't arrived.</td><td>Chase the supplier.</td></tr>
+<tr><td><span class="st a">Part covered - rest to order</span></td><td>Stock or a PO covers some of it; <b>Not ordered</b> is still to buy.</td><td>Order the rest.</td></tr>
+<tr><td><span class="st r">Needed - not ordered</span></td><td>Nothing covers it.</td><td>Order it.</td></tr>
+</table></div>
+<div class="tw"><table><tr><th>Part status</th><th>What it means</th></tr>
+<tr><td><span class="st r">Order now</span></td><td>Some of the orders aren't covered: <b>To order</b> says how many.</td></tr>
+<tr><td><span class="st r">PO overdue</span></td><td>Covered, but by a PO past its expected date.</td></tr>
+<tr><td><span class="st g">On order</span></td><td>Covered by stock and POs.</td></tr>
+<tr><td><span class="st g">In stock</span></td><td>Covered by stock alone.</td></tr>
+<tr><td><span class="st g">Stock order - no sales order</span></td><td>On a PO with no sales order waiting for it.</td></tr>
+</table></div></section>
+<section class="card"><h2><span class="n">5</span>Parts to buy - the columns</h2><ul>
+<li><b>Outstanding on SOs</b>, <b>Stock</b> (status A), <b>On PO</b> (still to come), <b>PO overdue</b> (on POs past their
+expected date), <b>Received so far</b> (already booked in on the open POs).</li>
+<li><b>To order</b> - what no stock or PO covers.</li>
+<li><b>Earliest short</b> - the earliest required date of a line that's short. <b>Order by</b> - that date less the part's
+lead time (red once it has passed).</li>
+<li><b>Lead time (days)</b> - the middle value of order date → expected date across the part's PO lines. Lines over 120
+days aren't counted: the load moved past expected dates on, so they aren't real lead times.</li>
+<li><b>Last supplier</b>, <b>Last PO</b>, <b>Last PO date</b>, <b>Last price</b> - from the part's latest PO line.</li>
+<li><b>Sold 3 / 12 months</b> - from Sage X3's invoice lines, once Daily Sales has pulled them.</li></ul></section>
+<section class="card"><h2><span class="n">6</span>Has it arrived?</h2><p>When Goods In books a delivery in Sage X3, the PO line's <b>Received</b> goes up and the stock
+goes up. The order line then shows the stock. On <b>On order (POs)</b> a line shows <b>Part arrived</b> once anything has
+been booked in, and an order line relying on a part-received PO says "received n so far".</p></section>
+<section class="card"><h2><span class="n">7</span>Finding things</h2><ul><li><b>Search</b> looks in every column: part, description, order, customer, customer PO,
+supplier, PO.</li>
+<li><b>Status</b>, <b>Due</b> and <b>Required</b> dates narrow the list. The tiles filter by status too.</li>
+<li>Click a <b>part code</b> to show just that part; <b>✕ Clear</b> shows everything again.</li>
+<li>Click a column heading to sort. <b>⬇ Excel</b> saves the rows shown.</li>
+<li>Switch between <b>SDI Mig (test)</b> and <b>We are SDI (UAT)</b> at the top. <b>⟳ Refresh</b> reads the latest data.</li></ul></section>
+<section class="card"><h2><span class="n">8</span>Good to know</h2><ul>
+<li><b>SDI Mig dates:</b> the load moved past required and expected dates to 9 Dec 2026, so lines and POs dated that day
+may only look late.</li>
+<li>Migrated POs don't carry the sales order they were raised for, so in SDI Mig every PO is shared out by date. New POs
+raised from a sales order in Sage X3 carry the link, and are kept for that order.</li>
+<li>Quantities are compared as they stand on the order lines (SDI's FGSL parts are all in EA).</li>
+<li>Nothing on this screen changes Sage X3.</li></ul></section>
+</main></body></html>
