@@ -533,6 +533,19 @@ M.access_export(rows=[["5040003", 1, "20261120", "TPK01", "S1", "RAIL1", "EA", "
 d = look(read(inv("A14", po="5040003", lines=(("RAIL1", 5, 9.00),))))
 ok(d["row"]["status"] == "check" and "only 0 received" in reasons(d), "no deliveries in the export: back to the PO line's delivered total (0): Check")
 M.post_setting(json.dumps({"test_access": False, "by": "Tester"}).encode(), env="mig")
+# 15 Dec: the Access switch stops by itself on go-live, like the test mode, and can't be switched on after it
+M.post_setting(json.dumps({"test_access": True, "by": "Tester"}).encode(), env="mig")
+_until = M.TEST_UNTIL
+M.TEST_UNTIL = "2000-01-01"
+ok(not M.access_on("mig") and M._access_info("mig")["expired"], "after go-live the Access switch is off, whatever was left on")
+try:
+    M.post_setting(json.dumps({"test_access": True, "by": "Tester"}).encode(), env="mig"); _r = "accepted"
+except M.ReadError as e:
+    _r = str(e)
+ok("stopped on" in _r, "and it can't be switched on after go-live")
+M.TEST_UNTIL = _until
+ok(M.access_on("mig"), "before go-live it is on again as it was left")
+M.post_setting(json.dumps({"test_access": False, "by": "Tester"}).encode(), env="mig")
 d = look(read(inv("A06")))
 ok(d["match"]["pos"] == ["POH-T001"] and not d["row"]["test"] and "awaiting invoice" in reasons(d),
    "switched off: back to Sage X3's own POs and receipts (POH-T001, checked against its deliveries)")

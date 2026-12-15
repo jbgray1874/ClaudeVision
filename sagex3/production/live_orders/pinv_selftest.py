@@ -96,6 +96,9 @@ def score(rows):
     agree = [r for r in keyed if r["status"] in ("matched", "created")]
     differ = [r for r in keyed if r["status"] not in ("matched", "created")]
     misread = [r for r in rows if r["same_gross"] == "NO"]
+    # 15 Dec (the test plan): the one result that must be 0 before go-live - Matched (it could be created in Sage X3 as
+    # it stands) but its gross isn't what Finance keyed in Access for that invoice
+    wrong = [r for r in misread if r["status"] in ("matched", "created")]
     kinds = Counter(k for r in rows for k in r["kinds"])
     nopo = Counter(re.sub(r"\d{3,}", "#", (r["reasons"].split("|")[0] if r["reasons"] else "no reason given")).strip()[:90]
                    for r in rows if r["status"] == "no_po")
@@ -105,7 +108,7 @@ def score(rows):
             if len(cases[sid]) < 3 and test(r):
                 cases[sid].append(r)
     return dict(n=n, access=access, by=by, keyed=keyed, agree=agree, differ=differ, misread=misread, kinds=kinds,
-                nopo=nopo, cases=cases)
+                nopo=nopo, cases=cases, wrong=wrong)
 
 
 def summary_lines(s):
@@ -117,6 +120,7 @@ def summary_lines(s):
              f"Keyed in Access by Finance: {k}; the screen agrees (Matched) on {a}"
              + (f" ({a / k:.0%})" if k else "") + f"; differs on {len(s['differ'])}",
              f"Gross not as keyed in Access (readings to check): {len(s['misread'])}",
+             f"Matched, but not the gross Finance keyed (must be 0): {len(s['wrong'])}",
              "Check, by kind: " + (", ".join(f"{x} {c}" for x, c in s["kinds"].most_common()) or "none"),
              "Session cases found: " + ", ".join(f"{sid} {len(s['cases'][sid])}" for sid, _, _ in SCENARIOS)]
     return lines
@@ -222,6 +226,9 @@ def show(s):
                 f"{r['reasons'][:150]}")
     print(f"\nKeyed in Access, screen differs ({len(s['differ'])}):")
     for r in s["differ"][:60]:
+        print(line(r))
+    print(f"\nMatched, but not the gross Finance keyed - must be 0 ({len(s['wrong'])}):")
+    for r in s["wrong"]:
         print(line(r))
     print(f"\nReadings to check - gross not as keyed ({len(s['misread'])}):")
     for r in s["misread"][:40]:

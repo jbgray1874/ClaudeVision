@@ -47,6 +47,13 @@ with tempfile.TemporaryDirectory() as d:
     ok(s["n"] == 6 and s["access"] == 6, "reads every row, all matched against Access")
     ok(len(s["keyed"]) == 2 and len(s["agree"]) == 1 and len(s["differ"]) == 1, "keyed 2: agrees on 1, differs on 1")
     ok(len(s["misread"]) == 1 and s["misread"][0]["invoice"] == "INV2", "a gross not as keyed is a reading to check")
+    ok(s["wrong"] == [], "a misread that isn't Matched isn't counted as a wrong match")
+    import copy
+    r2 = copy.deepcopy(rows)
+    r2[0]["same_gross"] = "NO"                       # INV1 is Matched: now with a gross Finance didn't key
+    s2 = T.score(r2)
+    ok([r["invoice"] for r in s2["wrong"]] == ["INV1"], "Matched with a gross not as keyed = a wrong match (must be 0)")
+    ok(any("must be 0): 1" in l for l in T.summary_lines(s2)), "and the summary says so")
     ok(rows[1]["kinds"] == ["Price differs", "Carriage not on the PO"], "a Check's reasons sorted into kinds, in order")
     ok(rows[4]["kinds"] == ["Not booked in yet"], "no delivery booked = not booked in yet")
     ok([r["invoice"] for r in s["cases"]["S1"]] == ["INV1"], "S1 Matched and keyed")

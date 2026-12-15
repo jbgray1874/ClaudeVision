@@ -460,6 +460,9 @@ def post_setting(body=b"", env="uat", **_):
         return dict(ok=True, create=_create_info(env))
     if "test_access" in d:                           # 15 Dec: match against Access's own POs (test)
         on = bool(d.get("test_access"))
+        if on and dt.date.today().isoformat() >= TEST_UNTIL:
+            raise ReadError(f"Matching against Access stopped on {TEST_UNTIL} (go-live): every PO and delivery is in "
+                            "Sage X3 now.")
         at = dt.datetime.now().isoformat(timespec="seconds")
         with _lock:
             st = _settings()
@@ -643,7 +646,10 @@ def access_file():
 
 
 def access_on(env):
-    return bool(((_settings().get("test_access") or {}).get(env) or {}).get("on"))
+    # 15 Dec (James: a test plan "that still makes sense before go live"): like the test mode, it stops by itself on
+    # TEST_UNTIL - after go-live every PO and delivery is Sage X3's, so a match against Access would be a wrong answer
+    return (bool(((_settings().get("test_access") or {}).get(env) or {}).get("on"))
+            and dt.date.today().isoformat() < TEST_UNTIL)
 
 
 def _access_conn():
@@ -809,7 +815,8 @@ def _access_index():
 def _access_info(env):
     st = (_settings().get("test_access") or {}).get(env) or {}
     A = _access_index()
-    return dict(on=access_on(env), by=st.get("by", ""), at=st.get("at", ""), file=str(access_file()),
+    return dict(on=access_on(env), by=st.get("by", ""), at=st.get("at", ""), file=str(access_file()), until=TEST_UNTIL,
+                expired=dt.date.today().isoformat() >= TEST_UNTIL,
                 exported=(A or {}).get("access", {}).get("at", ""), pos=(A or {}).get("access", {}).get("pos", 0),
                 lines=(A or {}).get("access", {}).get("lines", 0), deliveries=(A or {}).get("access", {}).get("deliveries", 0))
 
