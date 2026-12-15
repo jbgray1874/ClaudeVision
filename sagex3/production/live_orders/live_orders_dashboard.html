@@ -70,7 +70,7 @@ svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:11
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
 th{position:sticky;top:0;background:var(--ink);color:#fff;font-weight:600;z-index:1;font-size:12px}
-th input.cf{display:block;width:calc(100% - 10px);min-width:44px;margin:4px 0 0;padding:2px 5px;font:400 11px/1.3 inherit;color:#fff;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);border-radius:5px}th input.cf::placeholder{color:rgba(255,255,255,.55)}th input.cf:focus{outline:2px solid var(--y,#f5d000);background:rgba(255,255,255,.18)}.cfbar{font-size:12px;margin:0 0 6px;min-height:16px}.cfbar a{cursor:pointer;text-decoration:underline;margin-left:6px}
+th input.cf{display:block;width:calc(100% - 10px);min-width:44px;margin:4px 0 0;padding:2px 5px;font:400 11px/1.3 inherit;color:#fff;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);border-radius:5px}th input.cf::placeholder{color:rgba(255,255,255,.55)}th input.cf:focus{outline:2px solid var(--y,#f5d000);background:rgba(255,255,255,.18)}.cfbar{font-size:12px;margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cfbar button{font:600 12px inherit;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card,transparent);color:inherit;cursor:pointer}th.cfs{cursor:pointer}th .cfi{font-size:10px;margin-left:3px}th.cf-up .cfi::after{content:'▲'}th.cf-dn .cfi::after{content:'▼'}
 tbody tr:hover td{background:var(--soft)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td.wrap{white-space:normal;min-width:220px;max-width:420px}
 .st{font-weight:700;border-radius:99px;padding:1px 8px;font-size:11px;letter-spacing:.2px}
@@ -225,7 +225,7 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
     <div class="tbl" id="t9"></div></div></section>
 
   <section class="view" id="v-sg"><div class="card">
-    <h2>WO Suggestions</h2><p class="note">Sales-order lines that no works order, stock or PO covers. <b>Made parts</b> need a works order (red = no BOM or no route); <b>FGSL</b> parts, bought in and sold as they are, need a purchase order - from the supplier shown (their last PO). Switch between them here: <select id="sgk" title="Which lines to show"><option value="Made">Made parts - works orders to raise</option><option value="FGSL">FGSL - bought in and sold: POs to raise</option><option value="">Both</option></select> <span id="sgn" class="muted"></span> <a href="#" data-tomrp class="btn" style="display:inline-block;margin:2px 4px;padding:3px 10px;border:1px solid #f5d000;border-radius:8px;font-weight:700;text-decoration:none;color:inherit;background:rgba(245,208,0,.16)" title="FGSL parts and works order materials to order, one row per need, with supplier, project and order-by date - on the FGSL Stock Lines Sage X3 screen">🧭 SDI MRP - what to order ↗</a> Type in the box under any heading to search that column. Lines due over 60 days ago are left out for Customer Services to close.
+    <h2>WO Suggestions</h2><p class="note">Sales-order lines that no works order, stock or PO covers. <b>Made parts</b> need a works order (red = no BOM or no route); <b>FGSL</b> parts, bought in and sold as they are, need a purchase order - from the supplier shown (their last PO). Switch between them here: <select id="sgk" title="Which lines to show"><option value="Made">Made parts - works orders to raise</option><option value="FGSL">FGSL - bought in and sold: POs to raise</option><option value="">Both</option></select> <span id="sgn" class="muted"></span> <a href="#" data-tomrp class="btn" style="display:inline-block;margin:2px 4px;padding:3px 10px;border:1px solid #f5d000;border-radius:8px;font-weight:700;text-decoration:none;color:inherit;background:rgba(245,208,0,.16)" title="FGSL parts and works order materials to order, one row per need, with supplier, project and order-by date - on the FGSL Stock Lines Sage X3 screen">🧭 SDI MRP - what to order ↗</a> Type in the box under any heading to search that column; click a heading to sort. Lines due over 60 days ago are left out for Customer Services to close.
       <b>✎ Comments</b>: click the cell to type (for example "don't raise - customer is cancelling"); everyone sees it, with who and when, and it stays with the line after each Regenerate and goes into the workbook.</p>
     <div class="tbl" id="t4"></div></div></section>
 
@@ -270,7 +270,7 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
       <tr><td>Shortages</td><td>Every bought-in component the open works orders need, against stock, on order and on works orders - what's short and which orders it holds up.</td><td>Purchasing</td></tr>
       <tr><td>PO Suggestions</td><td>Bought-in parts to order: how many, when they're needed, when to order by, and who they were bought from last, at what price. Read-only - you raise the order in Sage X3. See below.</td><td>Purchasing</td></tr>
       <tr><td>Late POs</td><td>Open purchase-order lines past their expected date (and those due this week), with the works orders waiting on each part. Pick a supplier for chase text to copy into an email.</td><td>Purchasing</td></tr>
-      <tr><td>WO Suggestions</td><td>Sales-order lines that no works order, stock or PO covers. Switch between <b>Made</b> parts (need a works order; red = no BOM or no route), <b>FGSL</b> stock lines (bought in and sold as they are, need a PO - with the supplier of their last PO) or both. A search box under every heading (also on PO Suggestions, Late POs and Shortages): text, =exact, = for empty, !=leave out, numbers >5 <5 =5. A 🧭 SDI MRP button opens what to order for FGSL and materials. A ✎ Comments column for "don't raise" and other notes, shared and kept.</td><td>Production, Purchasing, Customer Services</td></tr>
+      <tr><td>WO Suggestions</td><td>Sales-order lines that no works order, stock or PO covers. Switch between <b>Made</b> parts (need a works order; red = no BOM or no route), <b>FGSL</b> stock lines (bought in and sold as they are, need a PO - with the supplier of their last PO) or both. As on SDI Sage X3 Search (also on PO Suggestions, Late POs and Shortages): a search box under every heading (text, =exact, = for empty, !=leave out, numbers >5 <5 =5), click a heading to sort (again to reverse), Clear filters, and ⬇ Excel (CSV) of the lines shown. A 🧭 SDI MRP button opens what to order for FGSL and materials. A ✎ Comments column for "don't raise" and other notes, shared and kept.</td><td>Production, Purchasing, Customer Services</td></tr>
       <tr><td>Order lookup</td><td>Every open sales-order line: search by sales order, customer order reference, account or part to see the works orders making it, their status and due date.</td><td>Customer Services</td></tr>
       <tr><td>Customers</td><td>Works orders, red count, overdue and hours by account. Click an account to see its orders.</td><td>Customer Services</td></tr>
       <tr><td>Trends</td><td>Red / amber / green and hours across every saved run.</td><td>Managers</td></tr>
@@ -554,10 +554,12 @@ $('#csv2').onclick=()=>csv(`Shortages_${today}.csv`,['Component','Description','
   shortRows().map(a=>[a.c,a.d,Math.round(a.short*100)/100,Math.round(a.need*100)/100,a.stock,a.po,a.due,a.wo,a.n,a.first,[...a.ws].join(' ')]));
 
 // PO Suggestions (26 Nov, James: "suggest them for people to raise") - built by po_suggestions.py; read-only
-// 15 Dec (James: "we should add filterable columns also for part, drawing, rev etc."): a search box under every heading
-// of WO Suggestions, PO Suggestions, Late POs and Shortages, as on SDI Sage X3 Search - text finds anything containing it,
-// =x is an exact match, = alone finds empty cells, !=x leaves x out; number columns take >5 <5 >=5 <=5 =5 !=0. Typing
-// only hides rows (nothing is redrawn, so the cursor stays put); the searches are kept when the table is redrawn.
+// 15 Dec (James: "we should add filterable columns also for part, drawing, rev etc." / "the excel style filtering on the
+// columns also like we have in the search window"): WO Suggestions, PO Suggestions, Late POs and Shortages work like SDI
+// Sage X3 Search - a search box under every heading (text finds anything containing it, =x is an exact match, = alone finds
+// empty cells, !=x leaves x out; number columns take >5 <5 >=5 <=5 =5 !=0), click a heading to sort (again to reverse),
+// Clear filters, and ⬇ Excel (CSV) of the lines shown. Typing only hides rows (nothing is redrawn, so the cursor stays
+// put); the searches and the sort are kept when the table is redrawn (the Made / FGSL switch, a comment, Regenerate).
 const CFS={};
 function cfMatch(num,txt,f){f=String(f||'').trim();if(!f)return true;
   if(num){const m=f.match(/^(>=|<=|!=|>|<|=)?\s*(-?[\d.,]+)$/);if(m){const n=+m[2].replace(/,/g,''),x=+String(txt).replace(/[^\d.\-]/g,'')||0;
@@ -565,21 +567,42 @@ function cfMatch(num,txt,f){f=String(f||'').trim();if(!f)return true;
   const s=String(txt||'').replace(/\s+/g,' ').trim().toLowerCase(),t=f.toLowerCase();
   if(t==='=')return !s;if(t.startsWith('!='))return !s.includes(t.slice(2).trim());
   if(t.startsWith('='))return s===t.slice(1).trim()||s.split(' ').includes(t.slice(1).trim());return s.includes(t)}
-function cfAdd(id){const box=$('#'+id),t=box&&box.querySelector('table');if(!t||!t.tHead||!t.tBodies[0])return;const F=CFS[id]||(CFS[id]={});
-  [...t.tHead.rows[0].cells].forEach(th=>{const nm=cwName(th);if(!nm||th.querySelector('input.cf'))return;const i=document.createElement('input');
-    i.className='cf';i.dataset.t=id;i.dataset.h=nm;i.placeholder='search';i.value=F[nm]||'';i.autocomplete='off';
-    i.title='Search this column: text, =exact, = for empty, !=leave out'+(th.classList.contains('n')?', or >5 <5 >=5 <=5 =5 !=0':'');th.appendChild(i)});
-  let bar=document.getElementById('cfn-'+id);if(!bar){bar=document.createElement('div');bar.className='cfbar muted';bar.id='cfn-'+id;box.parentElement.insertBefore(bar,box)}
-  cfRun(id)}
-function cfRun(id){const box=$('#'+id),t=box&&box.querySelector('table');const bar=document.getElementById('cfn-'+id);if(!t||!t.tBodies[0]){if(bar)bar.textContent='';return}
+const cfTxt=td=>td?td.textContent.replace(/\s+/g,' ').trim():'';
+function cfKey(num,t){if(num)return +String(t).replace(/[^\d.\-]/g,'')||0;const d=t.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if(d)return (d[3].length===2?'20'+d[3]:d[3])+d[2].padStart(2,'0')+d[1].padStart(2,'0');return t.toLowerCase()}
+function cfAdd(id){const box=$('#'+id),t=box&&box.querySelector('table');let bar=document.getElementById('cfn-'+id);
+  if(!t||!t.tHead||!t.tBodies[0]){if(bar)bar.innerHTML='';return}const F=CFS[id]||(CFS[id]={});
+  [...t.tHead.rows[0].cells].forEach(th=>{const nm=cwName(th);if(!nm||th.querySelector('input.cf'))return;th.classList.add('cfs');th.title=(th.title?th.title+' · ':'')+'click to sort';
+    const i=document.createElement('input');i.className='cf';i.dataset.t=id;i.dataset.h=nm;i.placeholder='search';i.value=F[nm]||'';i.autocomplete='off';
+    i.title='Search this column: text, =exact, = for empty, !=leave out'+(th.classList.contains('n')?', or >5 <5 >=5 <=5 =5 !=0':'');
+    const a=document.createElement('span');a.className='cfi';th.appendChild(a);th.appendChild(i)});
+  if(!bar){bar=document.createElement('div');bar.className='cfbar';bar.id='cfn-'+id;box.parentElement.insertBefore(bar,box)}
+  if(!bar.dataset.ok){bar.dataset.ok=1;bar.innerHTML=`<button data-cfclear="${id}">Clear filters</button> <button data-cfcsv="${id}">⬇ Excel (CSV)</button> <span class="muted" id="cfc-${id}"></span>`}
+  cfSort(id);cfRun(id)}
+function cfSort(id){const t=$('#'+id+' table');const o=(CFS[id]||{})['\u0000sort'];if(!t||!t.tBodies[0])return;const hs=[...t.tHead.rows[0].cells];
+  hs.forEach(th=>th.classList.remove('cf-up','cf-dn'));if(!o)return;const k=hs.findIndex(th=>cwName(th)===o.h);if(k<0)return;
+  hs[k].classList.add(o.dir>0?'cf-up':'cf-dn');const num=hs[k].classList.contains('n'),tb=t.tBodies[0],G=[];
+  [...tb.rows].forEach(tr=>{if(tr.classList.contains('x')&&G.length)G[G.length-1].push(tr);else G.push([tr])});
+  G.forEach((g,n)=>{g.k=cfKey(num,cfTxt(g[0].cells[k]));g.n=n});
+  G.sort((a,b)=>(num?a.k-b.k:String(a.k).localeCompare(String(b.k),'en',{numeric:true}))*o.dir||a.n-b.n);G.forEach(g=>g.forEach(tr=>tb.appendChild(tr)))}
+function cfRun(id){const box=$('#'+id),t=box&&box.querySelector('table');const c=document.getElementById('cfc-'+id);if(!t||!t.tBodies[0]){if(c)c.textContent='';return}
   const F=CFS[id]||{},hs=[...t.tHead.rows[0].cells].map(th=>[cwName(th),th.classList.contains('n')]);
   const act=hs.map((h,k)=>[k,h[1],F[h[0]]]).filter(a=>String(a[2]||'').trim());let all=0,shown=0,prevOk=true;
   [...t.tBodies[0].rows].forEach(tr=>{if(tr.classList.contains('x')){tr.style.display=prevOk?'':'none';return}all++;
-    const ok=act.every(([k,num,f])=>cfMatch(num,tr.cells[k]?tr.cells[k].textContent:'',f));tr.style.display=ok?'':'none';prevOk=ok;if(ok)shown++});
-  if(bar)bar.innerHTML=act.length?`Searching: <b>${shown}</b> of ${all} lines shown <a data-cfclear="${id}">Clear the searches</a>`:''}
+    const ok=act.every(([k,num,f])=>cfMatch(num,cfTxt(tr.cells[k]),f));tr.style.display=ok?'':'none';prevOk=ok;if(ok)shown++});
+  if(c)c.innerHTML=act.length?`<b>${shown}</b> of ${all} lines shown`:`${all} lines`}
 document.addEventListener('input',e=>{const i=e.target;if(!i.classList||!i.classList.contains('cf'))return;(CFS[i.dataset.t]=CFS[i.dataset.t]||{})[i.dataset.h]=i.value;cfRun(i.dataset.t)});
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-cfclear]');if(!a)return;const id=a.dataset.cfclear;CFS[id]={};
-  document.querySelectorAll(`#${id} input.cf`).forEach(i=>i.value='');cfRun(id)});
+document.addEventListener('click',e=>{if(!e.target.closest)return;
+  const cl=e.target.closest('[data-cfclear]');if(cl){const id=cl.dataset.cfclear,o=(CFS[id]||{})['\u0000sort'];CFS[id]=o?{'\u0000sort':o}:{};
+    document.querySelectorAll(`#${id} input.cf`).forEach(i=>i.value='');cfRun(id);return}
+  const cv=e.target.closest('[data-cfcsv]');if(cv){const id=cv.dataset.cfcsv,t=$('#'+id+' table');if(!t)return;
+    const q=v=>/[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v,hs=[...t.tHead.rows[0].cells].map(cwName);
+    const L=[hs.map(q).join(',')].concat([...t.tBodies[0].rows].filter(tr=>!tr.classList.contains('x')&&tr.style.display!=='none').map(tr=>[...tr.cells].slice(0,hs.length).map(td=>q(cfTxt(td))).join(',')));
+    const nm=(($('#'+id).closest('section')||{}).querySelector?.('h2')?.textContent||id).trim().replace(/[^\w]+/g,'_');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+L.join('\r\n')],{type:'text/csv'}));
+    a.download=`SDI_${nm}_${ENV==='uat'?'UAT':'MIG'}_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
+  const th=e.target.closest('th.cfs');if(!th||e.target.closest('input'))return;const tb=th.closest('.tbl');if(!tb||!CFS[tb.id])return;
+  const id=tb.id,nm=cwName(th),o=CFS[id]['\u0000sort'];CFS[id]['\u0000sort']=o&&o.h===nm?{h:nm,dir:-o.dir}:{h:nm,dir:1};cfSort(id)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.classList&&e.target.classList.contains('cf')){e.target.value='';e.target.dispatchEvent(new Event('input',{bubbles:true}))}});
 for(const [fn,id] of [['sugView','t4'],['poView','t7'],['lateView','t8'],['shortView','t2']]){const f=window[fn];if(typeof f!=='function')continue;
   window[fn]=function(){const r=f.apply(this,arguments);try{cfAdd(id)}catch(x){}return r}}
