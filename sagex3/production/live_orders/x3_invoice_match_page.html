@@ -174,7 +174,7 @@ function status(i){INFO=i;
 // 0 received in Sage X3, so nothing could go green. The test switch compares with the PO line's quantity instead - per
 // environment, shown loudly, logged with who and when, and it stops working by itself at go-live.
 let TEST={};
-const ukday=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
+const ukday=d=>{d=String(d||'');return /^\d{8}$/.test(d)?d.slice(6,8)+'/'+d.slice(4,6)+'/'+d.slice(2,4):d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):''};
 // 9 Dec (Farhana's Capture process): each invoice line is matched to the DELIVERY booked in for it - Sage X3's purchase
 // receipts, the quantity awaiting invoice - and the invoice is checked against Sage X3's purchase / supplier invoices
 function rtile(i){const d=i.days||{},p=i.pull||{};
@@ -375,22 +375,34 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
   $('#dmeta').textContent=`${r.rel||r.name} · read ${String(r.read_at||'').replace('T',' ')}${c.model?` by ${c.model} in ${c.seconds}s`:''}`;
   const ic=ok=>ok===true?'<i class="ok">✓</i>':ok===false?'<i class="bad">✗</i>':'<i class="muted">•</i>';
   const kv=[['Supplier (printed)',d.supplier_name],['VAT number',d.supplier_vat_number],['Sage X3 supplier',m.supplier?`${m.supplier.code} ${m.supplier.name} (from ${m.supplier.how})`:''],['Document',(d.document_type||'').replace('_',' ')],
-    ['Invoice number',d.invoice_number],['Invoice date',ukd(d.invoice_date)],['Due date',ukd(d.due_date)],['PO on invoice',(d.po_numbers||[]).join(', ')],['Sage X3 PO',(m.pos||[]).join(', ')],
+    ['Invoice number',d.invoice_number],['Invoice date',ukd(d.invoice_date)],['Due date',ukd(d.due_date)],['PO on invoice',(d.po_numbers||[]).join(', ')],[m.source==='access'?'PO matched (Access)':'Sage X3 PO',(m.pos||[]).join(', ')],
     ['Delivery notes',(d.delivery_note_numbers||[]).join(', ')],['Currency',d.currency],['Net',money(d.net_total)],['VAT',money(d.vat_total)+(d.vat_rate?` (${esc(d.vat_rate)}%)`:'')],['Gross',money(d.gross_total)]];
   let h='<div id="wbox"></div>'+(D.error?`<div class="msg err">${esc(D.error)}</div>`:'');
   h+=`<div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${String(v??'').startsWith('<')?v:esc(v)}</div>`).join('')}</div>`;
   if(m.notes&&m.notes.length)h+=`<div class="msg info" style="margin-top:10px">${m.notes.map(esc).join('<br>')}</div>`;
   if((m.reasons||[]).length)h+=`<div class="msg ${m.status==='check'?'warn':'err'}" style="margin-top:10px"><b>Why it needs a look:</b><br>${m.reasons.map(esc).join('<br>')}</div>`;
+  else if(m.status==='matched'&&m.source==='access')h+=`<div class="testban" style="margin-top:10px">✓ Matched against ACCESS (test): every line found on Access's PO at its price, against the deliveries Goods In booked in Access that are awaiting invoice, and the totals add up. A test match - it can't be created in Sage X3.</div>`;
   else if(m.status==='matched')h+=m.test?`<div class="testban" style="margin-top:10px">✓ Matched in TEST MODE: every line found on the PO at the PO's price, no more than the PO line's quantity, and the totals add up. Goods received were NOT checked.</div>`
     :`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched:</b> every line found on the PO at the PO's price, against deliveries booked in and awaiting invoice in Sage X3, the totals add up and it isn't in Sage X3 already.</div>`;
   h+=`<h3>Checks</h3>`+(m.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('');
-  h+=`<h3>Lines - the invoice against Sage X3</h3><div class="tbl" style="max-height:none"><table><thead><tr><th>Invoice line</th><th class="n">Qty × price = net</th><th>Sage X3 PO line</th><th>Receipt (delivery) in Sage X3</th><th style="min-width:220px">Checks</th></tr></thead><tbody>`
+  const SRC=m.source==='access'?'Access':'Sage X3';
+  h+=`<h3>Lines - the invoice against ${SRC}</h3><div class="tbl" style="max-height:none"><table><thead><tr><th>Invoice line</th><th class="n">Qty × price = net</th><th>PO line (${SRC})</th><th>Delivery booked by Goods In (${SRC})</th><th style="min-width:220px">Checks</th></tr></thead><tbody>`
    +(m.lines||[]).map(L=>{const a=L.inv||{},b=L.po;return `<tr><td>${esc([a.our_part_code,a.supplier_code].filter(Boolean).join(' / '))}${a.our_part_code||a.supplier_code?'<br>':''}<span class="muted">${esc(a.description)}</span></td>
      <td class="n" style="white-space:nowrap">${esc(a.quantity)} × ${esc(a.unit_price)}<br>= ${money(a.net_amount)}</td>
      <td>${b?`<b>${esc(b.part)}</b> · ${esc(b.po)} / ${esc(b.line)}<br><span class="muted">ordered ${b.ordered} · received ${b.received}${b.invoiced?` · invoiced ${b.invoiced}`:''} · price ${b.price}</span>`:'<span class="muted">-</span>'}</td>
      <td>${(L.receipts||[]).map(t=>`${esc(t.receipt)} / ${esc(t.line)}: <b>${t.qty}</b> of ${t.awaiting} awaiting<br><span class="muted">${t.slip?'delivery note '+esc(t.slip):'no delivery note'}${t.date?' · '+ukday(t.date):''}</span>${t.url?` · <a href="${esc(t.url)}" target="_blank" rel="noopener">open in Sage X3</a>`:''}`).join('<br>')||'<span class="muted">-</span>'}</td>
      <td>${(L.checks||[]).map(x=>`<div class="chk">${ic(x.ok)}<span><b>${esc(x.what)}</b> ${esc(x.detail)}</span></div>`).join('')}</td></tr>`}).join('')
    +`</tbody></table></div>`;
+  // 16 Dec (James: "I want to look at a purchase order, a ... invoice and a delivery note to check it"): the whole PO -
+  // every line, the ones on this invoice marked - with every delivery Goods In booked and its supplier's delivery note
+  const pv=D.po_view||[];
+  if(pv.length)h+=`<h3>The purchase order${pv.length>1?'s':''} - every line, from ${esc(pv[0].source)}</h3>`+pv.map(P=>`<p class="muted" style="margin:4px 0">PO <b>${esc(P.po)}</b>${P.date?' · ordered '+ukday(P.date):''}${P.supplier?` · ${esc(P.supplier)} ${esc(P.supplier_name)}`:''} · ${P.lines.length} line${P.lines.length===1?'':'s'} - the ones on this invoice are marked ◀</p>
+    <div class="tbl" style="max-height:none"><table><thead><tr><th>Line</th><th>Part</th><th>Description</th><th class="n">Ordered</th><th class="n">Delivered</th><th class="n">Invoiced</th><th class="n">Price</th><th>Deliveries booked by Goods In: booking · date · supplier's delivery note · in · invoiced · awaiting invoice</th></tr></thead><tbody>`
+    +P.lines.map(l=>`<tr${l.on_invoice?' style="background:color-mix(in srgb,var(--y) 16%,transparent)"':''}><td>${esc(l.line)}${l.on_invoice?' ◀':''}</td><td><b>${esc(l.part)}</b>${l.closed?' <span class="muted">(closed)</span>':''}</td><td class="muted">${esc(l.desc)}</td>
+      <td class="n">${l.ordered}</td><td class="n">${l.received}</td><td class="n">${l.invoiced}</td><td class="n">${l.price}</td>
+      <td>${l.deliveries.length?l.deliveries.map(x=>`${esc(x.receipt)} · ${ukday(x.date)} · ${x.slip?'note <b>'+esc(x.slip)+'</b>':'<span class="muted">no note entered</span>'} · ${x.qty} in · ${x.invoiced} invoiced · <b>${x.awaiting}</b> awaiting${x.url?` · <a href="${esc(x.url)}" target="_blank" rel="noopener">open in Sage X3</a>`:''}`).join('<br>'):'<span class="muted">nothing booked in yet</span>'}</td></tr>`).join('')
+    +`</tbody></table></div>`).join('')
+    +`<p class="muted" style="margin:4px 0">The delivery note itself is paper - Goods In types its number when they book the goods in, which is what's shown here.</p>`;
   if(m.created){const c=m.created;h+=`<div class="msg info" style="margin-top:10px;background:var(--g);color:#fff"><b>✓ Created in Sage X3:</b> purchase invoice <b>${esc(c.id)}</b>, not posted - for Finance to check and post in Sage X3 (Purchasing &gt; Invoices). By ${esc(c.by)}, ${esc(String(c.at).replace('T',' '))}.${c.url?` <a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">Open it in Sage X3</a>`:''}</div>`}
   if(m.x3_invoice&&!m.created){const v=m.x3_invoice,c=INFO.create||{},can=c.allowed&&c.write&&c.type&&!v.test&&v.lines.every(x=>x.receipt);h+=`<h3>Step 6 - the Sage X3 purchase invoice, not posted</h3>
     <p class="muted" style="margin:0 0 6px">${can?`<b>Create in Sage X3</b> makes this purchase invoice in ${esc(ENVS[ENV])}, not posted, each line against its receipt - for Finance to check and post there. Created once only, with your name.`:`What the portal would create in Sage X3 (not posted), for Finance to check. ${v.test?'<b>TEST MODE: no receipts behind it - it can\'t be created.</b>':!c.allowed?`Creating is switched on for ${(c.envs||[]).map(e=>esc(ENVS[e])).join(', ')||'no environment'} only.`:!c.write?'The write connection isn\'t set up on the server.':!c.type?'Choose the invoice type in the Ready panel first.':''}`}</p>

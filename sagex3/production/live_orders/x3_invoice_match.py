@@ -1959,9 +1959,34 @@ def get_detail(id="", env="uat", **_):
     rec = _load_read(sha)
     if not rec:
         raise ReadError("Not read yet.")
-    m = match(rec, _xb(env), _dups())
+    X = _xb(env)
+    m = match(rec, X, _dups())
     return dict(env=env, row=_row(rec, m, env, _marks()), data=rec.get("data"), match=m, claude=rec.get("claude"),
-                error=rec.get("error", ""))
+                error=rec.get("error", ""), po_view=_po_view(X, m))
+
+
+def _po_view(X, m):
+    """16 Dec (James: "I want to look at a purchase order, a ... invoice and a delivery note to check it"): every line of
+    the PO(s) the invoice was matched to - not only the lines on the invoice - each with every delivery Goods In booked
+    (booking number, date, the supplier's delivery note, quantity, how much is invoiced and awaiting), and which lines
+    this invoice uses. From Access while matching against Access, else from Sage X3."""
+    used = {id(L["po"]) for L in m.get("lines") or [] if L.get("po")}
+    src = "Access" if X.get("source") == "access" else "Sage X3"
+    out = []
+    for p in m.get("pos") or []:
+        lines = []
+        for b in X["po"].get(p, []):
+            rl = _receipt_lines(X, b) if X.get("receipts_read") else []
+            lines.append(dict(line=b["line"], part=b["part"], desc=b.get("desc") or (X.get("prod") or {}).get(b["part"].upper(), ""),
+                              ordered=b["ordered"], received=b["received"], invoiced=b.get("access_invoiced") or b.get("invoiced") or 0,
+                              price=b["price"], currency=b.get("currency", ""), closed=bool(b.get("closed")), on_invoice=id(b) in used,
+                              deliveries=[dict(receipt=x.get("receipt", ""), date=x.get("date", ""), slip=x.get("slip", ""),
+                                               qty=x.get("received", 0), invoiced=x.get("access_invoiced", x.get("invoiced", 0)),
+                                               awaiting=x.get("awaiting", 0), url=x.get("url", "")) for x in rl]))
+        sup = lines and X["po"][p][0].get("supplier", "")
+        out.append(dict(po=p, source=src, supplier=sup, supplier_name=(X.get("sup") or {}).get(sup, {}).get("name", "") if sup else "",
+                        date=(X["po"][p][0].get("date", "") if X["po"].get(p) else ""), lines=lines))
+    return out
 
 
 def get_pdf(id="", **_):

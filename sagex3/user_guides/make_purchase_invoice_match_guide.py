@@ -223,6 +223,7 @@ In or a corrected PO turns Matched by itself.</p>
 <p style="margin:0 0 8px">Click an invoice: the <b>PDF</b> on the left, and on the right what was read, <b>why it needs a
 look</b>, every check, and each line beside the Sage X3 PO line and the <b>receipt (delivery)</b> it was matched to.
 <b>↻ Read again</b> has Claude read it afresh.</p>
+<p style="margin:0 0 8px"><b>Checking it yourself</b> (16 Dec): below the lines, <b>The purchase order</b> shows every line of the PO - not only the ones on this invoice, which are marked ◀ - with what was ordered, delivered and invoiced, the price, and every delivery Goods In booked against it: the booking number, the date, the <b>supplier's delivery note number</b> Goods In typed, how much came in and how much is awaiting invoice. So the PDF on the left, the PO and the deliveries are all on one screen. (The delivery note itself is paper; its number is what's recorded.) While matching against Access, all of this is Access's, and the headings say so.</p>
 {fig(D, "p3_detail.png", "An invoice that needs a look: the price differs from the PO, 10 invoiced but only 6 booked in and awaiting invoice, and carriage not on the PO.", "One invoice's detail")}
 <p style="margin:8px 0 8px">A <b>matched</b> invoice also shows <b>step 6</b>: the Sage X3 purchase invoice it would make, on
 hold for Finance - the supplier, the supplier's invoice number and date, and each line against its receipt. It is
