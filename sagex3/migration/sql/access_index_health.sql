@@ -4,6 +4,7 @@
 -- the table's size, each of its indexes' fragmentation and when its statistics were last updated, who is connected,
 -- whether any index maintenance job or plan exists, and (last, can take a few minutes) the worst-fragmented indexes in
 -- the whole database. Nothing is changed. Every result row starts with its grid name.
+-- From the command line:  sqlcmd -S <server> -E -d SDILive -I -W -s "|" -i access_index_health.sql -o health_output.txt
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 

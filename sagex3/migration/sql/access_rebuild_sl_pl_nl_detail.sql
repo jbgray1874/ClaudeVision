@@ -11,7 +11,12 @@
 --   * anyone else is connected to the database (the list is shown) - set @force_with_others = 1 only once you're
 --     sure those connections are idle services, not people.
 -- Output: BEFORE (each index's fragmentation), then AFTER. Keep the output and send it to Access support.
+-- From the command line on the database server:
+--   sqlcmd -S <server> -E -d SDILive -I -b -i access_rebuild_sl_pl_nl_detail.sql -o rebuild_output.txt
 SET NOCOUNT ON;
+-- the session settings an index rebuild needs (SSMS has them on; plain sqlcmd needs -I or these)
+SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;
 
 DECLARE @force_with_others bit = 0;
 DECLARE @db sysname = DB_NAME();
