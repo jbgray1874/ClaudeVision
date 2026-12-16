@@ -82,3 +82,16 @@ for env in ("mig", "uat"):
                      else " - these aren't in the supplier list"))
         else:
             print("     -> every last supplier has its name")
+    try:                                             # the last Regenerate for this environment: did it finish?
+        runs = R._runs(env)
+        st = json.loads((runs / "status.json").read_text(encoding="utf-8")) if (runs / "status.json").exists() else {}
+        print(f"  4. Last Regenerate: started {st.get('started')}, finished {st.get('finished')}, ok {st.get('ok')}"
+              + (f", ERROR: {str(st.get('error'))[:300]}" if st.get("error") else "")
+              + (f", published {st.get('published')}" if st.get("published") else "")
+              + (f", pull said: {'; '.join(st.get('pull_failed') or [])[:300]}" if st.get("pull_failed") else ""))
+        log = runs / "regenerate.log"
+        if log.exists():
+            tail = [x for x in log.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()][-6:]
+            print("     log, last lines:\n       " + "\n       ".join(x[:200] for x in tail))
+    except Exception as e:  # noqa: BLE001
+        print(f"  4. Couldn't read the last Regenerate's status: {e}")
