@@ -13,6 +13,13 @@ SELECT 'SERVER' AS grid, @@SERVERNAME AS server_name, DB_NAME() AS database_name
        CAST(SERVERPROPERTY('EngineEdition') AS int) AS engine_edition,          -- 3 = Enterprise / Developer (online rebuild possible)
        CONVERT(varchar(19), GETDATE(), 120) AS as_at;
 
+-- what this login can do: the rebuild needs ALTER on the table, and VIEW SERVER STATE to see who else is connected
+SELECT 'PERMS' AS grid, SUSER_SNAME() AS login_name,
+       IS_SRVROLEMEMBER('sysadmin') AS sysadmin, IS_MEMBER('db_owner') AS db_owner, IS_MEMBER('db_ddladmin') AS db_ddladmin,
+       HAS_PERMS_BY_NAME('dbo.SL_PL_NL_DETAIL', 'OBJECT', 'ALTER') AS can_rebuild_table,
+       HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE') AS can_see_all_connections,
+       HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'BACKUP DATABASE') AS can_back_up;
+
 SELECT 'BACKUP' AS grid, d.name AS database_name, d.recovery_model_desc AS recovery_model,
        CONVERT(varchar(19), MAX(CASE WHEN b.type = 'D' THEN b.backup_finish_date END), 120) AS last_full,
        CONVERT(varchar(19), MAX(CASE WHEN b.type = 'I' THEN b.backup_finish_date END), 120) AS last_differential,

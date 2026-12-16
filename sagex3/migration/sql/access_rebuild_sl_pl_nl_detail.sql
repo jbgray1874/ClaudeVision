@@ -1,4 +1,4 @@
--- access_rebuild_sl_pl_nl_detail.sql - NOT READ ONLY: SQL Server maintenance. For IT (Jack) to run on SDILive,
+-- access_rebuild_sl_pl_nl_detail.sql - NOT READ ONLY: SQL Server maintenance. To run on SDILive (a login with db_owner or sysadmin),
 -- OUT OF HOURS, with everyone out of Access Accounts and Supply Chain, after a full backup.
 -- 16 Dec: Access support's fix for ticket #162226297 (cash book reconciliation NM 161000, Period 11, timing out):
 --     ALTER INDEX ALL ON SL_PL_NL_DETAIL REBUILD;  UPDATE STATISTICS SL_PL_NL_DETAIL;
@@ -6,6 +6,7 @@
 -- indexes and refreshes its statistics - but it locks the table while it runs.
 -- It stops by itself, doing nothing, if:
 --   * it isn't connected to SDILive;
+--   * the login can't rebuild the table (ALTER) or can't see other connections (VIEW SERVER STATE);
 --   * there is no full backup of the database in the last 24 hours;
 --   * anyone else is connected to the database (the list is shown) - set @force_with_others = 1 only once you're
 --     sure those connections are idle services, not people.
@@ -18,6 +19,17 @@ DECLARE @db sysname = DB_NAME();
 IF UPPER(@db) <> 'SDILIVE'
 BEGIN
     RAISERROR('Stopped: connected to %s, not SDILive. Nothing was changed.', 16, 1, @db);
+    RETURN;
+END
+
+IF ISNULL(HAS_PERMS_BY_NAME('dbo.SL_PL_NL_DETAIL', 'OBJECT', 'ALTER'), 0) <> 1
+BEGIN
+    RAISERROR('Stopped: this login cannot rebuild dbo.SL_PL_NL_DETAIL (needs ALTER on the table: db_owner, db_ddladmin or sysadmin). Nothing was changed.', 16, 1);
+    RETURN;
+END
+IF ISNULL(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), 0) <> 1
+BEGIN
+    RAISERROR('Stopped: this login cannot see other connections (needs VIEW SERVER STATE), so it cannot check that everyone is out of Access. Nothing was changed.', 16, 1);
     RETURN;
 END
 
