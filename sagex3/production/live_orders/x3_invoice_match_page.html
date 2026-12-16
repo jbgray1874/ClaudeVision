@@ -45,7 +45,9 @@ h2{margin:0 0 6px;font-size:18px}h3{font-size:14px;margin:12px 0 6px}.note{color
 .tiles{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
 .tile{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:var(--soft);cursor:pointer;min-width:120px}
 .tile b{display:block;font-size:22px;line-height:1.1}.tile.on{outline:3px solid var(--y);background:color-mix(in srgb,var(--y) 22%,var(--soft))}
-.showing{margin:0 0 8px;font-size:13px}.showing b{color:var(--y)}
+.showing{margin:0 0 8px;font-size:13px}
+.actbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;margin:0 0 8px;border:1px solid var(--y);border-radius:10px;background:color-mix(in srgb,var(--y) 10%,transparent)}
+.actbar .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}.showing b{color:var(--y)}
 th.sk{cursor:pointer;white-space:nowrap}th.sk:hover{text-decoration:underline}th.sk .ar{opacity:.8;margin-left:3px}
 tr.cfrow th{padding:2px 3px;top:31px}tr.cfrow input{width:100%;min-width:56px;box-sizing:border-box;font-size:12px;padding:3px 5px}
 tr.cfrow input.on{outline:2px solid var(--y)}
@@ -114,10 +116,20 @@ body.sideopen #sdiChrome{display:none}
     <div class="tiles" id="tiles"></div>
     <div class="wtiles" id="wtiles"></div>
     <div class="showing" id="showing"></div>
-    <div class="tools"><input id="q" placeholder="Search supplier, invoice, PO, reason, note…" style="min-width:280px" aria-label="Search"><button id="csv">⬇ Excel (CSV)</button>
-      <span id="me" title="Your name goes on each status you set, so everyone can see who dealt with an invoice - kept on this PC"></span>
-      <span id="bulk" style="display:none"><b id="nsel"></b> <span class="muted">→ set them to:</span> <button data-mk="">To do</button> <button data-mk="query">Query</button> <button data-mk="done">Done</button> <button id="untick" title="Untick them all">✕</button></span>
-      <span id="mk3"><button id="tickm" title="Tick every Matched invoice shown that can go into Sage X3 (not a test-mode match, not created yet)">Tick all Matched</button> <button id="mkall" style="background:var(--g);color:#fff;border-color:var(--g)" title="Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them">Create ticked in Sage X3</button></span><span class="muted" id="rcnt"></span> <button id="cfclear" style="display:none" title="Clear every column search and the sort">✕ Clear filters</button></div>
+    <!-- 16 Dec (James: "I'm still not sure about the menu items"): finding on one line; acting on ticked invoices on a
+         bar of its own that appears only when something is ticked, saying exactly what each button does -->
+    <div class="tools"><input id="q" placeholder="Search every column…" style="min-width:240px" aria-label="Search every column">
+      <button id="cfclear" style="display:none" title="Clear every search and the sort">✕ Clear filters</button>
+      <button id="csv" title="Download the list as shown, for Excel">⬇ Excel</button>
+      <button id="tickm" title="Tick every Matched invoice shown that can be created in Sage X3 (not a test match, not created yet)">☑ Tick all Matched</button>
+      <span class="muted" id="rcnt"></span>
+      <span id="me" style="margin-left:auto" title="Your name goes on each status you set, so everyone can see who dealt with an invoice - kept on this PC"></span></div>
+    <div class="actbar" id="bulk" style="display:none"><b id="nsel"></b>
+      <span class="muted">Work status:</span> <button data-mk="" title="Back on the list of invoices to deal with">To do</button> <button data-mk="query" title="Waiting on the supplier or a buyer - add a note on the invoice">Query</button> <button data-mk="done" title="Dealt with">Done</button>
+      <span class="sep"></span>
+      <button id="mkall" style="background:var(--g);color:#fff;border-color:var(--g)" title="Create the ticked Matched invoices in Sage X3, not posted, for Finance to check and post there - one confirm for all of them">Create in Sage X3</button>
+      <span class="sep"></span>
+      <button id="untick" title="Untick them all">Untick all</button></div>
     <div class="tbl"><table><thead id="thead"></thead><tbody id="rows"><tr><td colspan="15" class="muted">Nothing read yet.</td></tr></tbody></table></div>
   </section>
 
@@ -323,9 +335,9 @@ function rows(keepHead){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forE
    $('#showing').innerHTML=parts.length?`Showing <b>${v.length}</b> of ${ROWS.length}: ${parts.map(esc).join(' · ')} <button id="showall" style="margin-left:6px">Show all</button>`:`<span class="muted">Showing all ${ROWS.length} - click a tile or type under a column heading to narrow the list</span>`}
   SHOWN=v;[...SEL].forEach(id=>{if(!ROWS.some(r=>r.id===id))SEL.delete(id)});
   {const c=INFO.create||{},can=c.allowed&&c.write&&c.type,n=ROWS.filter(r=>SEL.has(r.id)&&creatable(r)).length;
-   $('#mkall').textContent=`Create ticked in Sage X3 (${n})`;$('#mkall').disabled=!can||!n||BUSY;$('#tickm').disabled=!can;
+   $('#mkall').textContent=n?`Create ${n} in ${ENVS[ENV]} - not posted`:'Create in Sage X3 (none ticked are Matched)';$('#mkall').disabled=!can||!n||BUSY;$('#tickm').disabled=!can;
    $('#mkall').title=can?'Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them':'Creating in Sage X3 isn\'t ready for this environment - see the Ready panel'}
-  $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked`:'';$('#bulk').style.display=SEL.size?'':'none';meBox();
+  $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked:`:'';$('#bulk').style.display=SEL.size?'':'none';meBox();
   $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><input type="checkbox" data-sel="${r.id}" ${SEL.has(r.id)?'checked':''} aria-label="Tick this invoice"></td><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}${r.test&&r.status==='matched'?' · TEST':''}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
     <td>${esc(r.invoice_number)}</td><td>${ukd(r.invoice_date)}</td><td>${esc(r.supplier_name)}</td><td>${esc(r.x3_supplier)}</td><td>${esc((r.po_numbers||[]).join(', '))}</td><td>${esc((r.pos||[]).join(', '))}</td>
     <td class="n">${money(r.net)}</td><td class="n">${money(r.vat)}</td><td class="n">${money(r.gross)}</td><td>${esc(r.currency)}</td>
