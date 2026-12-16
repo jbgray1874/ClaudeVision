@@ -4035,7 +4035,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate."
+   "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
+   "latest": "16 Dec 14:28: Access's month-end report carries a separate Labour Value on made parts (£738,715.32), not in our stock file. Three-way: A sent £4,520,871.43, A + labour £5,197,993.15, B posted £5,348,818.94, C at standard £5,289,699.53. Need Finance's trial balance stock figure (Claire) to settle the basis. Email to be redrafted before sending.",
+   "updated": "2026-12-16"
   },
   {
    "id": "SCRUM-415",
