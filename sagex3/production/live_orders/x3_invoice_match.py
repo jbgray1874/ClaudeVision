@@ -2407,7 +2407,7 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
     now = dt.datetime.now()
     st = dict(last_run=now.isoformat(timespec="seconds"), state="", why="", read=0, would_read=0, already=0, gave_up=0,
               errors=0, found=0, source="", days=days, max_run=max_run, max_day=max_day, today=0, dry_run=bool(dry),
-              waiting=None, current="")
+              waiting=None, current="", queue=[])
     if not dry and any(access_on(e) for e in ENVS):    # 15 Dec: keep the Access test export fresh (read-only)
         f = access_file()
         if not f.exists() or time.time() - f.stat().st_mtime > ACCESS_MAX_AGE:
@@ -2465,7 +2465,7 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
             # day's limit stops it, say how many PDFs are waiting to be read
             kind, cands = _auto_candidates(days)
             st.update(source="the share" if kind == "share" else "the copy on the server", found=len(cands),
-                      waiting=_waiting(kind, cands))
+                      waiting=_waiting(kind, cands, st["queue"]))
             return finish("capped", f"{stt['count']} read today: the daily cap of {max_day} is reached")
         kind, cands = _auto_candidates(days)
         st.update(source="the share" if kind == "share" else "the copy on the server", found=len(cands))
@@ -2522,7 +2522,7 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
                 stt["count"] += 1
                 st["today"] = stt["count"]
             _jsave(F["state"], stt)
-        st["waiting"] = _waiting(kind, cands)
+        st["waiting"] = _waiting(kind, cands, st["queue"])
         return finish("ok" if st["read"] or st["would_read"] else "idle",
                       "" if st["read"] else "nothing new to read")
     finally:
@@ -2533,9 +2533,11 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
                 pass
 
 
-def _waiting(kind, cands):
+def _waiting(kind, cands, queue=None, keep=6):
     """How many of the PDFs found are still to be read - from the folder index alone (no PDF opened): known and read is
-    done; anything else (new, or not yet opened by the reader) counts as waiting."""
+    done; anything else (new, or not yet opened by the reader) counts as waiting. 16 Dec (James: "show what is being
+    worked on ... and what is next"): with a list, the first few waiting are added to it in the order the reader takes
+    them (newest saved first), for the screen's "Next to read"."""
     idx, n = _index(), 0
     for mtime, rel, size in cands:
         hit = idx.get(f"{kind}:{rel}")
@@ -2543,6 +2545,8 @@ def _waiting(kind, cands):
         rec = _load_read(sha) if sha else None
         if not (rec and not rec.get("error")):
             n += 1
+            if queue is not None and len(queue) < keep:
+                queue.append(dict(name=rel, saved=dt.datetime.fromtimestamp(mtime).isoformat(timespec="minutes")))
     return n
 
 
@@ -2566,7 +2570,8 @@ def _auto_info():
         pass
     return dict(paused=off, age_min=age, every=AUTO_EVERY, next=nxt,
                 **{k: st.get(k) for k in ("state", "why", "last_run", "read", "errors", "already", "found", "source", "today",
-                                          "max_day", "max_run", "days", "waiting", "current", "read_now")})
+                                          "max_day", "max_run", "days", "waiting", "current", "read_now", "queue",
+                                          "gave_up")})
 
 
 def _usage_info():

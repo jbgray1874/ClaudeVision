@@ -47,11 +47,25 @@ h2{margin:0 0 6px;font-size:18px}h3{font-size:14px;margin:12px 0 6px}.note{color
 .tile b{display:block;font-size:22px;line-height:1.1}.tile.on{outline:3px solid var(--y);background:color-mix(in srgb,var(--y) 22%,var(--soft))}
 .showing{margin:0 0 8px;font-size:13px}
 .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:0 0 14px}
-.flow .st{flex:1 1 140px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft);min-width:130px}
-.flow .st .h{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;opacity:.75;margin-bottom:2px}
-.flow .st .big{font-size:20px;font-weight:700;line-height:1.15}.flow .st .sub{font-size:12px;opacity:.8}
-.flow .st.live{outline:2px solid var(--y);animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{outline-color:transparent}}
-.flow .ar{align-self:center;font-size:18px;opacity:.55}.flow [data-f],.flow [data-w]{cursor:pointer;text-decoration:underline dotted}
+.flow .fs{flex:1 1 170px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--soft);min-width:160px}
+.flow .fs .h{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;opacity:.75;margin-bottom:3px}
+.flow .fs .big{font-size:20px;font-weight:700;line-height:1.2}.flow .fs .sub{font-size:12px;opacity:.85;margin-top:3px}
+.flow .fs.live{outline:2px solid var(--y);animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{outline-color:transparent}}
+.flow .fs.warn .big{color:var(--a)}.flow .fs.bad .big{color:var(--r)}.flow .fs.off .big{color:var(--muted)}
+.flow .ar{align-self:center;font-size:18px;opacity:.55}
+/* 16 Dec (James: "not useable ... a control panel ... what is being worked on ... and what is next"): chips = filters */
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:99px;padding:3px 11px;background:var(--soft);cursor:pointer;font-size:13px;white-space:nowrap;color:var(--t)}
+.chip:hover{border-color:var(--y)}.chip.on{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:700}
+.flow .big .chip{font-size:18px;font-weight:700;padding:1px 10px;background:var(--card)}.flow .sub .chip{font-size:12px;padding:1px 8px;margin:4px 3px 0 0;background:var(--card)}
+.flow .chip.on{background:var(--y);color:#1c1c1c}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 10px}.chips .cl{color:var(--muted);font-size:12px;margin:0 0 0 12px}
+.cpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}
+.cpbox{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--soft);min-width:0}.cpbox h3{margin:0 0 6px}
+.qi{padding:4px 0;border-bottom:1px dashed var(--line);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qi:last-child{border-bottom:0}
+.qi.click{cursor:pointer}.qi.click:hover{background:var(--card)}.qi.now{font-weight:700}.qi.now i{font-style:normal;display:inline-block;animation:spin 1.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.qn{display:inline-block;min-width:20px;color:var(--muted)}
+.how ol{margin:0;padding-left:18px;font-size:13px}.how li{margin:3px 0}
+.drawer{padding:0}.drawer>summary{padding:11px 16px;cursor:pointer;font-weight:700;font-size:15px}.drawer[open]>summary{border-bottom:1px solid var(--line)}.drawer>.in{padding:12px 16px}
 .actbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;margin:0 0 8px;border:1px solid var(--y);border-radius:10px;background:color-mix(in srgb,var(--y) 10%,transparent)}
 .actbar .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}.showing b{color:var(--y)}
 th.sk{cursor:pointer;white-space:nowrap}th.sk:hover{text-decoration:underline}th.sk .ar{opacity:.8;margin-left:3px}
@@ -102,9 +116,27 @@ body.sideopen #sdiChrome{display:none}
 </div></header>
 <main class="w">
   <div id="msgs"></div>
-  <section class="card"><h2>Ready?</h2><div class="st" id="status"><div class="si muted">Reading…</div></div></section>
+  <!-- 16 Dec (James: "I don't like ... it is not useable ... some sort of control panel within the screen to show what is
+       being worked on (reading, then to match, etc. and what is next)"): one panel at the top; the settings and reading
+       by hand moved into drawers that stay closed until needed -->
+  <section class="card" id="cp"><h2>What's happening <span class="muted" style="font-weight:400;font-size:13px" id="cpsub"></span></h2>
+    <div class="flow" id="flow"></div>
+    <div class="cpgrid">
+      <div class="cpbox"><h3>⏭ Next to read</h3><div id="qnext" class="muted">…</div></div>
+      <div class="cpbox"><h3>✓ Just read <span class="muted" style="font-weight:400">- click one to open it</span></h3><div id="qdone" class="muted">…</div></div>
+      <div class="cpbox how"><h3>How it fits together</h3><ol>
+        <li><b>Finance save</b> the supplier's invoice PDF in PL Invoices. That's all.</li>
+        <li><b>The reader</b> (Claude) picks up new PDFs every 15 minutes and writes down what each says - once per PDF.</li>
+        <li><b>Matching is instant</b>: each read invoice is checked against its PO and deliveries every time this screen is opened, so nothing waits to be matched.</li>
+        <li><b>Farhana and Debbie</b> work the To do list: create the Matched ones in Sage X3, sort out Check and No PO, mark them Done.</li>
+        <li><b>Finance post</b> the created invoices in Sage X3, as now.</li></ol></div>
+    </div>
+    <div id="attn" style="margin-top:10px"></div>
+  </section>
+  <details class="card drawer" id="setd"><summary>⚙ Settings and checks <span id="setsum" class="muted" style="font-weight:400"></span></summary>
+    <div class="in"><div class="st" id="status"><div class="si muted">Reading…</div></div></div></details>
 
-  <section class="card" id="pick"><h2>1 · Pick invoices</h2>
+  <details class="card drawer" id="pick"><summary>📁 Read a PDF by hand, or upload one <span class="muted" style="font-weight:400">- only for one that can't wait for the reader</span></summary><div class="in">
     <p class="note">From the PL Invoices folder, or upload PDFs. Each PDF is read by Claude once (about 10-60 seconds) and kept; the match to Sage X3 is worked out again every time you look, so it follows Sage X3 as receipts are booked.</p>
     <h3>📁 <span class="crumb" id="crumb"></span></h3>
     <div id="fmsg"></div>
@@ -115,13 +147,11 @@ body.sideopen #sdiChrome{display:none}
     <h3>⬆ Upload</h3>
     <div class="drop" id="drop">Drop invoice PDFs here, or <label style="color:var(--m);text-decoration:underline;cursor:pointer">choose files<input type="file" id="file" accept="application/pdf,.pdf" multiple class="hide"></label> - they're read as soon as they're uploaded.</div>
     <div id="progw" class="hide"><div class="prog"><div id="prog"></div></div><span id="progt" class="muted"></span></div>
-  </section>
+  </div></details>
 
-  <section class="card" id="results"><h2>2 · The invoices - from PDF to Sage X3 · <span id="envl"></span></h2>
-    <div class="flow" id="flow"></div>
+  <section class="card" id="results"><h2>The invoices · <span id="envl"></span></h2>
     <div id="testban"></div>
-    <div class="tiles" id="tiles"></div>
-    <div class="wtiles" id="wtiles"></div>
+    <div class="chips" id="chips"></div>
     <div class="showing" id="showing"></div>
     <!-- 16 Dec (James: "I'm still not sure about the menu items"): finding on one line; acting on ticked invoices on a
          bar of its own that appears only when something is ticked, saying exactly what each button does -->
@@ -132,7 +162,7 @@ body.sideopen #sdiChrome{display:none}
       <span class="muted" id="rcnt"></span>
       <span id="me" style="margin-left:auto" title="Your name goes on each status you set, so everyone can see who dealt with an invoice - kept on this PC"></span></div>
     <div class="actbar" id="bulk" style="display:none"><b id="nsel"></b>
-      <span class="muted">Change their work status:</span> <button data-mk="" title="Put the ticked invoices back on the To do list (to only SEE the To do list, click the To do tile above)">Mark To do</button> <button data-mk="query" title="Mark the ticked invoices Query - waiting on the supplier or a buyer; add a note on the invoice">Mark Query</button> <button data-mk="done" title="Mark the ticked invoices Done - dealt with">Mark Done</button>
+      <span class="muted">On the to-do list, mark them:</span> <button data-mk="" title="Put the ticked invoices back on the To do list (to only SEE the To do list, click To do above the list)">Mark To do</button> <button data-mk="query" title="Mark the ticked invoices Query - waiting on the supplier or a buyer; add a note on the invoice">Mark Query</button> <button data-mk="done" title="Mark the ticked invoices Done - dealt with">Mark Done</button>
       <span class="sep"></span>
       <button id="mkall" style="background:var(--g);color:#fff;border-color:var(--g)" title="Create the ticked Matched invoices in Sage X3, not posted, for Finance to check and post there - one confirm for all of them">Create in Sage X3</button>
       <span class="sep"></span>
@@ -311,7 +341,7 @@ const COLS=[
  {k:'net',t:'Net',n:1,v:r=>r.net},{k:'vat',t:'VAT',n:1,v:r=>r.vat},{k:'gross',t:'Gross',n:1,v:r=>r.gross},
  {k:'cur',t:'Cur',v:r=>r.currency},
  {k:'why',t:'Why',v:r=>(r.reasons||[]).join(' | ')||'all checks passed'},
- {k:'work',t:'Work',v:r=>WS[wst(wk(r))]+(r.work&&r.work.auto?' auto':'')+(r.work&&r.work.note?' '+r.work.note:'')},
+ {k:'work',t:'To-do list',v:r=>WS[wst(wk(r))]+(r.work&&r.work.auto?' auto':'')+(r.work&&r.work.note?' '+r.work.note:'')},
  {k:'pdf',t:'PDF',v:r=>r.rel||r.name||''}];
 const CF={};let SORT={k:'',d:1};
 function thead(){$('#thead').innerHTML=`<tr><th style="width:30px" rowspan="2"><input type="checkbox" id="selall" title="Tick every invoice shown" aria-label="Tick every invoice shown"></th>${COLS.map(c=>`<th class="sk${c.n?' n':''}" data-sk="${c.k}" title="Click to sort">${c.t}<span class="ar">${SORT.k===c.k?(SORT.d>0?'▲':'▼'):''}</span></th>`).join('')}</tr>
@@ -334,46 +364,69 @@ $('#thead').addEventListener('click',e=>{const h=e.target.closest('[data-sk]');i
 $('#cfclear').onclick=()=>{Object.keys(CF).forEach(k=>delete CF[k]);SORT={k:'',d:1};thead();rows()};
 // 16 Dec (James: "some sort of control panel within the screen to show what is being worked on (reading, then to match,
 // etc. and what is next)"): the whole flow, left to right, as it stands now - refreshed every 30 seconds
+// 16 Dec (James: "not useable ... show what is being worked on ... and what is next"): the control panel - each step with
+// what it is doing now; the next PDFs the reader will take, by name; the last ones read. Every count is a filter.
+const fname=s=>String(s||'').split(/[\\/]/).pop(),ukdt=d=>{d=String(d||'');return d.length>=16?d.slice(8,10)+'/'+d.slice(5,7)+' '+d.slice(11,16):ukd(d)};
 function flow(){const a=INFO.auto||{},n={matched:0,created:0,check:0,no_po:0,not_read:0},w={todo:0,query:0,done:0};
   ROWS.forEach(r=>{n[r.status]=(n[r.status]||0)+1;w[wk(r)]++});
-  const src=ACC.on?'Access (test)':'Sage X3 '+ENVS[ENV],base=(a.source||'').includes('copy')?'the copy on the server':'the PL Invoices folder';
-  const rd=a.paused?['Switched off','turned off on this screen - nothing new is read','']
-    :a.state==='running'?['Reading now',esc(String(a.current||'').split('/').pop()||'…')+(a.read_now?` · ${a.read_now} done this run`:''),'live']
-    :a.state==='capped'?['Day\'s limit reached',`${a.today} of ${a.max_day} read today - carries on tomorrow`,'']
-    :a.state==='stopped'?['Stopped',esc(a.why||''),'']
-    :a.state==='not set up'||!a.state?['Not set up','the background reader hasn\'t run on the server','']
-    :['Waiting',`next look about ${esc(a.next||'-')} · ${a.today||0} of ${a.max_day||150} read today`,''];
-  const box=(h,big,sub,cls)=>`<div class="st ${cls||''}"><span class="h">${h}</span><div class="big">${big}</div><div class="sub">${sub}</div></div>`,ar='<span class="ar">→</span>';
-  $('#flow').innerHTML=box('1 · New PDFs',a.found!=null?a.found:'-',`saved in ${base} in the last ${a.days||14} days${a.waiting!=null?` · <b>${a.waiting}</b> not read yet`:''}`)+ar
-    +box('2 · Reading (automatic)',rd[0],rd[1]+` · every ${a.every||15} min`,rd[2])+ar
-    +box('3 · Read',ROWS.length,'invoices read and kept on the server - each PDF once')+ar
-    +box(`4 · Matched against ${esc(src)}`,`<span data-f="matched">${n.matched} matched</span>`,`<span data-f="check">${n.check} check</span> · <span data-f="no_po">${n.no_po} no PO</span> · <span data-f="not_read">${n.not_read} not read</span><br>worked out again every time you look`)+ar
-    +box('5 · People (Farhana, Debbie)',`<span data-w="todo">${w.todo} to do</span>`,`<span data-w="query">${w.query} query</span> · <span data-w="done">${w.done} done</span><br>the team's checklist`)+ar
-    +box('6 · In Sage X3',`<span data-f="created">${n.created} created</span>`,'not posted - Finance checks and posts them in Sage X3')}
-$('#flow').onclick=e=>{const f=e.target.closest('[data-f]'),w=e.target.closest('[data-w]');if(f){FILTER=f.dataset.f;rows()}if(w){WF=w.dataset.w;rows()}};
+  const src=ACC.on?'Access (test)':'Sage X3',base=(a.source||'').includes('copy')?'the copy on the server':'PL Invoices';
+  const rd=a.paused?['Switched off','nothing new is read until it\'s switched on (Settings and checks)','off']
+    :a.state==='running'?['Reading now',esc(fname(a.current)||'…')+(a.read_now?` · ${a.read_now} done this run`:''),'live']
+    :a.state==='capped'?['Day\'s limit reached',`${a.today} of ${a.max_day} read today - carries on tomorrow`,'warn']
+    :a.state==='stopped'?['Stopped',esc(a.why||''),'bad']
+    :(!a.state||a.state==='not set up')?['Not running','the reader hasn\'t run on the server yet','warn']
+    :[a.next?'Next run '+esc(a.next):'Waiting',`${a.today||0} of ${a.max_day||150} read today`,''];
+  const cf=(f,t)=>`<span class="chip${FILTER===f?' on':''}" data-f="${f}">${t}</span>`,cw=(k,t)=>`<span class="chip${WF===k?' on':''}" data-w="${k}">${t}</span>`;
+  const box=(h,big,sub,cls)=>`<div class="fs ${cls||''}"><span class="h">${h}</span><div class="big">${big}</div><div class="sub">${sub}</div></div>`,ar='<span class="ar">→</span>';
+  $('#cpsub').textContent=`· ${ENVS[ENV]} · updates itself every 30 seconds`;
+  $('#flow').innerHTML=box('1 · Saved by Finance',`${a.found!=null?a.found:'-'} PDFs`,`in ${base}, saved in the last ${a.days||14} days`)+ar
+    +box('2 · Reading - automatic',rd[0],rd[1]+`<br>${a.waiting!=null&&!a.paused?`<b>${a.waiting}</b> waiting · `:''}every ${a.every||15} minutes`,rd[2])+ar
+    +box('3 · Matched - straight away',`${ROWS.length} read`,`against ${esc(src)}:<br>${cf('matched',n.matched+' matched')}${cf('check',n.check+' check')}${cf('no_po',n.no_po+' no PO')}${n.not_read?cf('not_read',n.not_read+' not read'):''}`)+ar
+    +box('4 · Finance\'s to-do list',cw('todo',w.todo+' to do'),`${cw('query',w.query+' query')}${cw('done',w.done+' done')}<br>Farhana and Debbie`)+ar
+    +box('5 · In Sage X3',cf('created',n.created+' created'),'not posted - Finance posts them in Sage X3');
+  const q=(a.queue||[]).filter(x=>x.name!==a.current),more=Math.max(0,(a.waiting||0)-q.length-(a.current?1:0));
+  $('#qnext').innerHTML=a.paused?'Reading is switched off - nothing is read until it\'s switched back on in Settings and checks.'
+    :(a.state==='running'&&a.current?`<div class="qi now"><i>⟳</i> ${esc(fname(a.current))} <span class="muted">- being read now</span></div>`:'')
+     +(q.length?q.map((x,k)=>`<div class="qi" title="${esc(x.name)}"><span class="qn">${k+1}</span>${esc(fname(x.name))} <span class="muted">saved ${ukdt(x.saved)}</span></div>`).join('')
+        +(more?`<div class="muted" style="margin-top:4px">+ ${more} more waiting, newest saved first</div>`:'')
+       :(a.state==='running'?'':a.waiting===0?`Nothing waiting: every PDF saved in the last ${a.days||14} days has been read.`:'The list appears after the reader\'s next run.'))
+     +(a.state==='capped'&&q.length?'<div class="muted" style="margin-top:4px">The day\'s limit is reached - these are read tomorrow.</div>':'');
+  const last=ROWS.filter(r=>r.read_at).sort((x,y)=>String(y.read_at).localeCompare(String(x.read_at))).slice(0,6);
+  $('#qdone').innerHTML=last.length?last.map(r=>`<div class="qi click" data-id="${esc(r.id)}" title="${esc(r.rel||r.name||'')}"><span class="muted">${ukdt(r.read_at)}</span> ${esc(r.supplier_name||fname(r.rel||r.name))}${r.invoice_number?' · '+esc(r.invoice_number):''} <span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}</span></div>`).join('')
+    :'Nothing read yet.';
+  const bad=$$('#status b.bad').length,amb=$$('#status .si.amber').length;
+  $('#setsum').innerHTML=bad?`<span class="bad">- ${bad} need${bad>1?'':'s'} attention</span>`:amb?`- ${amb} to note`:'<span class="ok">- all fine</span>';
+  $('#attn').innerHTML=bad?`<div class="msg warn" style="margin:0">⚠ ${bad} setting${bad>1?'s':''} need${bad>1?'':'s'} attention - <a href="#" id="opset" style="color:inherit;font-weight:700">open Settings and checks</a>.</div>`:''}
+// every count is a filter: click once to show only those, again to show all
+function pickChip(e,jump){const al=e.target.closest('[data-all]'),f=e.target.closest('[data-f]'),w=e.target.closest('[data-w]');if(!al&&!f&&!w)return;
+  if(al){FILTER='';WF='*'}if(f)FILTER=FILTER===f.dataset.f?'':f.dataset.f;if(w)WF=WF===w.dataset.w?'*':w.dataset.w;rows();
+  if(jump)$('#results').scrollIntoView({behavior:'smooth',block:'start'})}
+$('#flow').onclick=e=>pickChip(e,true);
+$('#qdone').onclick=e=>{const d=e.target.closest('[data-id]');if(d)detail(d.dataset.id)};
+$('#attn').onclick=e=>{if(e.target.id!=='opset')return;e.preventDefault();$('#setd').open=true;$('#setd').scrollIntoView({behavior:'smooth',block:'start'})};
 setInterval(()=>{if(document.hidden||BUSY)return;const gen=GEN;get('info').then(i=>{if(gen!==GEN)return;const more=i.read!==INFO.read;status(i);if(more)list();else flow()}).catch(()=>{})},30000);
 function rows(keepHead){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
-  $('#tiles').innerHTML=`<div class="tile ${FILTER?'':'on'}" data-f=""><b>${ROWS.length}</b>All read</div>`+Object.keys(ST).map(s=>`<div class="tile ${FILTER===s?'on':''}" data-f="${s}"><b>${c[s]||0}</b><span class="pill p-${s}">${ST[s]}</span></div>`).join('');
   const wc={todo:0,query:0,done:0};ROWS.forEach(r=>wc[wk(r)]++);
-  $('#wtiles').innerHTML=`<span class="muted">Work status:</span><div class="tile ${WF==='*'?'on':''}" data-w="*"><b>${ROWS.length}</b>All</div>`+['todo','query','done'].map(k=>`<div class="tile ${WF===k?'on':''}" data-w="${k}"><b>${wc[k]}</b><span class="pill ${k==='todo'?'p-not_read':'p-w-'+k}">${WS[wst(k)]}</span></div>`).join('');
+  $('#chips').innerHTML=`<span class="chip${!FILTER&&WF==='*'?' on':''}" data-all="1">All ${ROWS.length}</span><span class="cl">To-do list:</span>`
+    +['todo','query','done'].map(k=>`<span class="chip${WF===k?' on':''}" data-w="${k}">${WS[wst(k)]} ${wc[k]}</span>`).join('')
+    +`<span class="cl">Match:</span>`+Object.keys(ST).map(s=>`<span class="chip${FILTER===s?' on':''}" data-f="${s}"><span class="pill p-${s}">${ST[s]}</span> ${c[s]||0}</span>`).join('');
   const q=$('#q').value.trim().toLowerCase(),v=cfApply(ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(WF==='*'||wk(r)===WF)&&(!q||JSON.stringify(r).toLowerCase().includes(q))));
   if(!keepHead||!$('#thead').children.length)thead();
   {const parts=[FILTER?ST[FILTER]:'',WF!=='*'?WS[wst(WF)]:'',...COLS.filter(x=>(CF[x.k]||'').trim()).map(x=>`${x.t}: ${CF[x.k].trim()}`),q?`search: ${q}`:''].filter(Boolean);
-   $('#showing').innerHTML=parts.length?`Showing <b>${v.length}</b> of ${ROWS.length}: ${parts.map(esc).join(' · ')} <button id="showall" style="margin-left:6px">Show all</button>`:`<span class="muted">Showing all ${ROWS.length} - click a tile or type under a column heading to narrow the list</span>`}
+   $('#showing').innerHTML=parts.length?`Showing <b>${v.length}</b> of ${ROWS.length}: ${parts.map(esc).join(' · ')} <button id="showall" style="margin-left:6px">Show all</button>`:`<span class="muted">Showing all ${ROWS.length} - click a button above, or type under a column heading, to narrow the list</span>`}
   SHOWN=v;[...SEL].forEach(id=>{if(!ROWS.some(r=>r.id===id))SEL.delete(id)});
   {const c=INFO.create||{},can=c.allowed&&c.write&&c.type,n=ROWS.filter(r=>SEL.has(r.id)&&creatable(r)).length;
    $('#mkall').textContent=n?`Create ${n} in ${ENVS[ENV]} - not posted`:'Create in Sage X3 (none ticked are Matched)';$('#mkall').disabled=!can||!n||BUSY;$('#tickm').disabled=!can;
-   $('#mkall').title=can?'Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them':'Creating in Sage X3 isn\'t ready for this environment - see the Ready panel'}
+   $('#mkall').title=can?'Create every ticked Matched invoice in Sage X3, not posted - one confirm for all of them':'Creating in Sage X3 isn\'t ready for this environment - see Settings and checks'}
   $('#selall').checked=!!v.length&&v.every(r=>SEL.has(r.id));$('#nsel').textContent=SEL.size?`${SEL.size} ticked:`:'';$('#bulk').style.display=SEL.size?'':'none';meBox();
   $('#rows').innerHTML=v.map(r=>`<tr class="click ${r.id===CUR?'sel':''}" data-id="${r.id}"><td><input type="checkbox" data-sel="${r.id}" ${SEL.has(r.id)?'checked':''} aria-label="Tick this invoice"></td><td><span class="pill p-${r.status}">${ST[r.status]||esc(r.status)}${r.test&&r.status==='matched'?' · TEST':''}</span>${r.kind==='credit_note'?' <span class="pill p-check">credit</span>':''}</td>
     <td>${esc(r.invoice_number)}</td><td>${ukd(r.invoice_date)}</td><td>${esc(r.supplier_name)}</td><td>${esc(r.x3_supplier)}</td><td>${esc((r.po_numbers||[]).join(', '))}</td><td>${esc((r.pos||[]).join(', '))}</td>
     <td class="n">${money(r.net)}</td><td class="n">${money(r.vat)}</td><td class="n">${money(r.gross)}</td><td>${esc(r.currency)}</td>
     <td>${r.reasons.length?esc(r.reasons[0])+(r.reasons.length>1?` <span class="muted">+${r.reasons.length-1} more</span>`:''):'<span class="ok">✓ all checks passed</span>'}</td>
     <td>${r.work&&r.work.state?`<span class="pill p-w-${r.work.state}" title="${esc(r.work.auto?r.work.note:(r.work.by+' '+String(r.work.at).replace('T',' ')))}">${WS[r.work.state]}${r.work.auto?' · auto':''}</span>`:'<span class="muted">To do</span>'}${r.work&&r.work.note&&!r.work.auto?`<div class="muted" style="max-width:240px;white-space:normal">${esc(r.work.note)}</div>`:''}</td><td class="muted">${esc(r.rel||r.name)}</td></tr>`).join('')
-    ||`<tr><td colspan="15" class="muted">${ROWS.length?'Nothing matches.':'Nothing read yet - pick invoices above.'}</td></tr>`;
+    ||`<tr><td colspan="15" class="muted">${ROWS.length?'Nothing matches.':'Nothing read yet.'}</td></tr>`;
   $('#rcnt').textContent=`${v.length} of ${ROWS.length}`;flow()}
-$('#tiles').onclick=e=>{const t=e.target.closest('[data-f]');if(t){FILTER=t.dataset.f;rows()}};$('#q').oninput=rows;
-$('#wtiles').onclick=e=>{const t=e.target.closest('[data-w]');if(t){WF=t.dataset.w;rows()}};
+$('#chips').onclick=e=>pickChip(e);$('#q').oninput=rows;
 $('#rows').onclick=e=>{const c=e.target.closest('[data-sel]');if(c){c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);rows();return}const tr=e.target.closest('tr[data-id]');if(tr)detail(tr.dataset.id)};
 $('#showing').onclick=e=>{if(e.target.id!=='showall')return;FILTER='';WF='*';$('#q').value='';Object.keys(CF).forEach(k=>delete CF[k]);SORT={k:'',d:1};thead();rows()};
 // ---------------------------------------------------------------- the work status: what Finance has done with each invoice (kept on the server, shared, with who and when)
@@ -393,9 +446,9 @@ function mark(ids,state,note){const by=who();if(!by)return Promise.resolve(false
   return post('mark',JSON.stringify(b)).then(j=>{ROWS.forEach(r=>{if(j.work&&j.work[r.id])r.work=j.work[r.id]});rows();workbox();return j})
     .catch(e=>{$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`)})}
 $('#bulk').onclick=e=>{if(e.target.id==='untick'){SEL.clear();rows();return}const b=e.target.closest('[data-mk]');if(!b||!SEL.size)return;const ids=[...SEL],st=b.dataset.mk;
-  if(ids.length>1&&!confirm(`Change the work status of the ${ids.length} ticked invoices to "${WS[st]}"?\n\nEveryone using the screen will see it. (To only LIST the ${WS[st]} invoices, press Cancel and click the ${WS[st]} tile above the list.)`))return;mark(ids,st).then(ok=>{if(ok===false)return;SEL.clear();rows()})};
+  if(ids.length>1&&!confirm(`Mark the ${ids.length} ticked invoices "${WS[st]}" on the to-do list?\n\nEveryone using the screen will see it. (To only LIST the ${WS[st]} invoices, press Cancel and click ${WS[st]} above the list.)`))return;mark(ids,st).then(ok=>{if(ok===false)return;SEL.clear();rows()})};
 function workbox(){const r=ROWS.find(x=>x.id===CUR),b=$('#wbox');if(!r||!b)return;const w=r.work||{state:'',note:'',by:'',at:''};
-  b.innerHTML=`<div class="wbox"><b>Work status</b>${['','query','done'].map(s=>`<button data-st="${s}" class="${(w.state||'')===s?'y':''}">${WS[s]}</button>`).join('')}
+  b.innerHTML=`<div class="wbox"><b>To-do list</b>${['','query','done'].map(s=>`<button data-st="${s}" class="${(w.state||'')===s?'y':''}">${WS[s]}</button>`).join('')}
     <input id="wnote" placeholder="Note: what you did, who you asked…" value="${esc(w.note)}" maxlength="500" style="min-width:240px;flex:1" aria-label="Note"><button id="wsave">Save note</button>
     <span class="muted">${w.by?`${esc(w.by)} · ${esc(String(w.at).replace('T',' '))}`:'nobody has marked this yet'}</span></div>`}
 $('#dright').onclick=e=>{const b=e.target.closest('[data-st]');if(b&&CUR){mark([CUR],b.dataset.st,$('#wnote')?$('#wnote').value:undefined);return}

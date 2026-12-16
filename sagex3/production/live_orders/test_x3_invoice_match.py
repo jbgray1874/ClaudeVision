@@ -312,8 +312,12 @@ ok(M.auto_run(say=lambda *_: None)["state"] == "paused", "_auto_off pauses it")
 (TMP / "work" / "_auto_off").unlink()
 r = M.auto_run(max_run=2, say=lambda *_: None)
 ok(r["read"] == 2, "a run reads no more than its cap (2)")
+q = M._auto_info().get("queue") or []
+ok(r["waiting"] == 1 and len(q) == 1 and q[0]["name"].endswith(".pdf") and q[0]["saved"],
+   f"the control panel's 'Next to read': the one PDF still waiting, by name and when it was saved ({q})")
 r = M.auto_run(say=lambda *_: None)
 ok(r["read"] == 1 and r["already"] == 2, "the next run reads only what's new")
+ok(r["waiting"] == 0 and M._auto_info().get("queue") == [], "nothing left: 'Next to read' is empty")
 u = M.get_info("mig")["usage"]
 ok(u["reads"] > 0 and u["avg_in"] == 3000 and u.get("cost") is not None, "the token tally and cost show on the screen")
 

@@ -4,7 +4,7 @@ Register. Screenshots built in, taken on a test copy with a made-up supplier and
 
 James, 9 Dec: "We also need the user guide button and architecture button as usual."
 
-    python make_purchase_invoice_match_guide.py <folder with a1-a4 (Access, supplier details blanked), p1_ready_pick.png, p2_results.png, p3_detail.png, p4_work.png, p5_ready_auto.png, p6_test.png, p7_matched.png> <out.html>
+    python make_purchase_invoice_match_guide.py <folder with a1-a4 (Access, supplier details blanked), p1_ready_pick.png, p2_results.png, p3_detail.png, p4_work.png, p5_ready_auto.png, p6_test.png, p8_control.png, p7_matched.png> <out.html>
 """
 import sys
 from pathlib import Path
@@ -144,11 +144,26 @@ checks it and posts it there.</li>
 <li>Open <b>SDI Purchase Stock Invoice Match Sage X3</b> from the menu, or go to <b>http://10.0.0.5:8071/#pinvmatch</b>.</li>
 <li>Choose <b>We are SDI</b> at the top (SDI Mig is the migration test copy). The match is always against the
 environment shown - the two never mix.</li>
-<li>Check the <b>Ready?</b> panel (below).</li></ol>
-{fig(D, "p1_ready_pick.png", "The Ready? panel and the PL Invoices folder (a test copy with a made-up supplier).", "The screen's Ready panel and folder list")}
+<li>Look at <b>What's happening</b> at the top (below). If a setting needs attention it says so there.</li></ol>
+{fig(D, "p1_ready_pick.png", "Settings and checks, and the PL Invoices folder (a test copy with a made-up supplier).", "Settings and checks and the folder list")}
 </section>
 
-<section class="card"><h2><span class="n">2</span>Ready? - nine checks</h2><ul>
+<section class="card"><h2>What's happening - the control panel</h2>
+{fig(D, "p8_control.png", "What's happening: the five steps, the next PDFs to read, the last ones read and how it fits together (a test copy with made-up suppliers).", "The control panel at the top of the screen")}
+<p style="margin:0 0 8px">The first thing on the screen (16 Dec, James: "a control panel within the screen to show what is being worked on (reading, then to match, etc. and what is next)"). It updates itself every 30 seconds. Five steps, left to right - one flow, each invoice going through them in turn:</p><ol>
+<li><b>Saved by Finance</b> - how many supplier invoice PDFs were saved in PL Invoices (every month folder) in the last 14 days. Saving the PDF there is all Finance do.</li>
+<li><b>Reading - automatic</b> - what the reader (Claude, on the server) is doing: <b>Reading now</b> and which PDF, <b>Next run</b> at what time (every 15 minutes), <b>Day's limit reached</b> (150 a day; it carries on tomorrow), or <b>Switched off</b>. Underneath: how many PDFs are waiting.</li>
+<li><b>Matched - straight away</b> - every invoice read, and how it matched: Matched, Check, No PO, Not read. Matching isn't a queue: it's worked out again every time the screen is opened (in a second or two), so a newly read invoice shows its result at once, and a Check can turn Matched by itself once Goods In books the delivery.</li>
+<li><b>Finance's to-do list</b> - Farhana and Debbie's list: To do, Query, Done (section 6).</li>
+<li><b>In Sage X3</b> - invoices created from the screen, not posted: Finance checks and posts them in Sage X3.</li></ol>
+<p style="margin:6px 0 6px">Every count is a button: click it to list just those invoices, click it again to list them all. Underneath the steps:</p><ul>
+<li><b>Next to read</b> - the PDF being read now, then the next few the reader will take, by name and when they were saved (newest first), and how many more are waiting.</li>
+<li><b>Just read</b> - the last six read, with when, the supplier, the invoice number and the result. Click one to open it.</li>
+<li><b>How it fits together</b> - the five steps in a sentence each.</li></ul>
+<p style="margin:6px 0 0"><b>Reading and matching at the same time?</b> Yes. They are two steps one after the other for each invoice, not separate jobs: the reader works through new PDFs in the background while people work the list, and each invoice it finishes appears in the list (matched) within 30 seconds. The <b>Settings and checks</b> drawer and the <b>Read a PDF by hand</b> drawer under the panel stay closed until they're needed.</p></section>
+
+<section class="card"><h2><span class="n">2</span>Settings and checks - nine checks</h2>
+<p style="margin:0 0 6px">In the <b>⚙ Settings and checks</b> drawer under the control panel - closed, with "all fine" or how many need attention beside its name. The control panel also says so when one needs attention, with a link that opens it.</p><ul>
 <li><b>Claude reads the PDFs</b> - ✓ when the portal's Claude key is set up. If it's ✗, tell James. Once invoices have been read it also says how many, the tokens each took and what they have cost so far.</li>
 <li><b>Auto-read</b> - whether the background reader (section 7) is <b>on</b>, <b>paused</b>, <b>stopped</b> or has hit the day's <b>cap</b>, and when it last ran. It starts as <b>not switched on</b>.</li>
 <li><b>PL Invoices folder</b> - ✓ when the portal can open <b>\\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices</b> itself.
@@ -175,7 +190,8 @@ into an environment: SDI Mig's is built (9 Dec); We are SDI's comes straight aft
 isn't in it - because the load held that order back, or it can't be told apart from another - shows <b>No PO</b> with the
 reason.</li></ul></section>
 
-<section class="card"><h2><span class="n">3</span>Pick invoices and read them</h2><ol>
+<section class="card"><h2><span class="n">3</span>Reading a PDF by hand - only when one can't wait</h2>
+<p style="margin:0 0 6px">New PDFs are read automatically (section 7). To read one straight away, open the <b>📁 Read a PDF by hand, or upload one</b> drawer:</p><ol>
 <li><b>From the folder:</b> click into the year / month folders, tick the PDFs (or <b>Tick the newest 10 not read</b>), then
 <b>Read ticked</b>.</li>
 <li><b>Or upload:</b> drop PDFs onto the upload box, or <b>choose files</b> - they're read straight away.</li>
@@ -194,18 +210,8 @@ beside what was read.<br><b>The matching that follows is ordinary program code, 
 codes, prices, quantities received, supplier and totals - so the same invoice and the same Sage X3 data always give the same
 answer, with every reason listed.</div></section>
 
-<section class="card"><h2>The flow panel - what is happening now</h2>
-<p style="margin:0 0 8px">At the top of the list (16 Dec, James: "a control panel ... what is being worked on ... and what is next"), six boxes, left to right, refreshed every 30 seconds:</p><ol>
-<li><b>New PDFs</b> - how many supplier invoices were saved in the PL Invoices folder (all its month folders) in the last 14 days, and how many of them aren't read yet.</li>
-<li><b>Reading (automatic)</b> - what the background reader is doing: <b>Reading now</b> (and which PDF), <b>Waiting</b> (when it next looks - every 15 minutes), <b>Day's limit reached</b> (150 a day; it carries on tomorrow), or <b>Switched off</b>.</li>
-<li><b>Read</b> - every invoice read so far. Each PDF is read once; what was read is kept on the server.</li>
-<li><b>Matched</b> - against Access while testing, Sage X3 after go-live: Matched, Check, No PO, Not read. Worked out again every time you look, so a Check can turn Matched by itself once Goods In books the delivery.</li>
-<li><b>People</b> - the team's checklist: To do, Query, Done (see section 6).</li>
-<li><b>In Sage X3</b> - invoices created from the screen, not posted: Finance checks and posts them in Sage X3.</li>
-</ol><p style="margin:6px 0 0">Click a number in boxes 4-6 to list just those invoices. It's one flow: a PDF is read first, then matched, then a person deals with it, then it goes into Sage X3.</p></section>
-
 <section class="card"><h2><span class="n">4</span>The results</h2>
-{fig(D, "p2_results.png", "Each invoice with its result. Click a tile to show only those; the search box finds a supplier, invoice, PO or reason.", "The results table with status tiles")}
+{fig(D, "p2_results.png", "Each invoice with its result. Click a button above the list to show only those; the search box finds a supplier, invoice, PO or reason.", "The results table with the filter buttons")}
 <table><tr><th>Result</th><th>Means</th></tr>
 <tr><td><b>Matched</b></td><td>Every line found on the PO at the PO's price, against deliveries booked in and awaiting
 invoice, the supplier agrees, the totals add up and it isn't in Sage X3 already - what Capture would process.</td></tr>
@@ -261,18 +267,18 @@ refuses, its reason is shown and nothing is recorded as created.</p>
 </section>
 
 <section class="card"><h2><span class="n">6</span>Working through the list</h2>
-{fig(D, "p4_work.png", "The Work tiles filter the list; the Work column shows each invoice's status and note.", "The results with work status")}
-<p style="margin:8px 0 6px">Each invoice has a <b>work status</b> so the list shows what's been done: <b>To do</b> (every invoice starts
+{fig(D, "p4_work.png", "The To-do list buttons filter the list; the To-do list column shows each invoice's status and note.", "The results with work status")}
+<p style="margin:8px 0 6px"><b>What it's for:</b> the match result says what the invoice is; the <b>to-do list</b> says whether someone has dealt with it - so Farhana and Debbie can see what's left, what's waiting on a supplier, and who did what, without asking each other. Each invoice is on it: <b>To do</b> (every invoice starts
 here), <b>Query</b> (waiting on the supplier or a buyer) and <b>Done</b>, with a note.</p><ul>
 <li><b>Done by itself</b> (15 Dec): an invoice <b>created in Sage X3</b> from this screen is marked Done, and until go-live so
 is one Finance has <b>already keyed in Access</b> - shown as <b>Done · auto</b>, the reason on hover. A status set by hand always
 wins: set it back to <b>To do</b> to reopen one. From go-live only created invoices are marked Done by themselves.</li>
-<li><b>One invoice:</b> open it, click a status in the <b>Work status</b> box and type a note (<b>Save note</b> keeps it).</li>
-<li><b>Several:</b> tick them in the table (the top box ticks everything shown; <b>☑ Tick all Matched</b> ticks the Matched ones that can be created). Once something is ticked, a yellow bar appears under the search: <b>N ticked: Change their work status - Mark To do / Mark Query / Mark Done</b> (these change the invoices; to only <i>see</i> a list, click a tile) · <b>Create N in Sage X3 - not posted</b> (only the ticked Matched ones) · <b>Untick all</b>. The line above it is only for finding: search every column, Clear filters, Excel, Tick all Matched, and your name.</li>
-<li><b>Find any invoice</b> (15 Dec): click a tile (the one selected is filled in) and the line under the tiles says what you're looking at, with <b>Show all</b>. Under every column heading is a search box - supplier, Sage X3 supplier, date, PO, invoice, reason, work, PDF: type part of it; several with commas mean any of them (<i>50311, 50313</i>), <i>!text</i> means not it, and the money columns take <i>&gt;100</i>, <i>&lt;50</i> or <i>=12.50</i>. Click a heading to sort (again to reverse, a third time to stop). <b>✕ Clear filters</b> empties them.</li>
+<li><b>One invoice:</b> open it, click a status in the <b>To-do list</b> box and type a note (<b>Save note</b> keeps it).</li>
+<li><b>Several:</b> tick them in the table (the top box ticks everything shown; <b>☑ Tick all Matched</b> ticks the Matched ones that can be created). Once something is ticked, a yellow bar appears under the search: <b>N ticked: On the to-do list, mark them - Mark To do / Mark Query / Mark Done</b> (these change the invoices; to only <i>see</i> a list, click To do, Query or Done above the list) · <b>Create N in Sage X3 - not posted</b> (only the ticked Matched ones) · <b>Untick all</b>. The line above it is only for finding: search every column, Clear filters, Excel, Tick all Matched, and your name.</li>
+<li><b>Find any invoice</b> (15 Dec): click a button above the list or a count in the control panel (the one selected is yellow; click it again to show all) and the line under them says what you're looking at, with <b>Show all</b>. Under every column heading is a search box - supplier, Sage X3 supplier, date, PO, invoice, reason, work, PDF: type part of it; several with commas mean any of them (<i>50311, 50313</i>), <i>!text</i> means not it, and the money columns take <i>&gt;100</i>, <i>&lt;50</i> or <i>=12.50</i>. Click a heading to sort (again to reverse, a third time to stop). <b>✕ Clear filters</b> empties them.</li>
 <li><b>Who and when:</b> your name is in the <b>Working as</b> box beside the search - type it once on each PC (✎ to change it). Everyone who opens the screen sees the same
 statuses, with who set them and when; hover over a status to see it. Every change is also logged.</li>
-<li><b>Find them:</b> the <b>Work</b> tiles show only To do / Query / Done; the search box also searches the notes; the Excel
+<li><b>Find them:</b> the <b>To do / Query / Done</b> buttons above the list show only those; the search box also searches the notes; the Excel
 download has the status, note, who and when.</li>
 <li>A status is only a marker for Finance: it doesn't change how an invoice matches, and nothing goes to Sage X3. It stays when
 Sage X3's data changes.</li></ul></section>
@@ -280,7 +286,7 @@ Sage X3's data changes.</li></ul></section>
 <section class="card"><h2><span class="n">7</span>Reading automatically - you choose</h2>
 <p style="margin:0 0 6px">An invoice can be read when someone ticks it and presses <b>Read ticked</b>, or uploads it. The
 <b>background reader</b> can also do it for the invoices that arrive, so the list is ready when Finance opens it. <b>You choose
-on the screen</b> (14 Dec): the <b>Auto-read</b> tile in the Ready panel has <b>Switch automatic reading on / off</b>, for
+on the screen</b> (14 Dec): the <b>Auto-read</b> box in <b>Settings and checks</b> has <b>Switch automatic reading on / off</b>, for
 everyone, with who and when kept. Read ticked and Upload always work as well. The reader runs once its scheduled task is on the
 server (James sets it up once). When it's on:</p><ul>
 <li>Every 15 minutes the server looks at the PL Invoices folder (or its copy) and reads the <b>newest PDFs nobody has read</b>,
@@ -288,18 +294,18 @@ from the <b>last 14 days</b>: up to <b>10 a run and 150 a day</b>, one at a time
 <li>It stops if Claude's key is refused or three reads in a row fail, and leaves a PDF Claude couldn't read after two tries
 (open it and press <b>↻ Read again</b>).</li>
 <li>It only <b>reads and keeps</b> the reading. The match to Sage X3 is still worked out when you open the screen.</li>
-<li>The <b>Auto-read</b> tile in the Ready panel says whether it's on, when it last ran and how many it has read today, and
-has the switch.</li>
+<li>The control panel's <b>Reading</b> step and <b>Next to read</b> show what it's doing and what's next; the <b>Auto-read</b>
+box in Settings and checks has the switch.</li>
 <li><b>The morning email</b> (14 Dec): weekdays before 8, Farhana and Debbie get the day's list from SDI Intelligence - how many
 invoices are ready to create in Sage X3 (and their value), the ones to check and why, the ones with no PO, what was created
 since the last email and by whom, and whether every PDF has been read - with a button straight to this screen. It only
 reads: creating stays on the screen.</li>
-<li><b>Cost:</b> every reading is a paid call to Claude. The Claude tile shows the tokens and the cost so far, so the cost of a
+<li><b>Cost:</b> every reading is a paid call to Claude. The Claude box in Settings and checks shows the tokens and the cost so far, so the cost of a
 day's invoices is known after the first few.</li>
 <li><b>Memory:</b> it's a short-lived program (about 90 MB while it runs, nothing in between), and the heavy work happens at
 Anthropic, not on the server.</li>
 <li>Until IT gives the server read access to Finance's folder, it can only read what has been copied to the server.</li></ul>
-{fig(D, "p5_ready_auto.png", "The Ready panel once the reader is on (a test copy): it says when it last ran and how many it has read today. Before then, the tile says &ldquo;not switched on&rdquo;.", "The Ready panel with Auto-read on")}</section>
+{fig(D, "p5_ready_auto.png", "Settings and checks once the reader is on (a test copy): it says when it last ran and how many it has read today. Before then, it says &ldquo;not switched on&rdquo;.", "Settings and checks with Auto-read on")}</section>
 
 <section class="card"><h2>Where the readings are kept - and what Read again does</h2><ul>
 <li><b>Two jobs.</b> <b>Reading</b> turns a PDF into data: Claude writes down the supplier, invoice number and date, PO numbers,
@@ -316,7 +322,7 @@ changed has a new fingerprint, so it's read as new.</li>
 <li><b>↻ Read again</b> (on one invoice) sends that PDF to Claude again and replaces its saved reading - for a PDF read before a
 check was added (one read before 15 Dec isn't asked whether the PDF holds a second invoice), or one that looks misread.
 About 20 seconds and a few pence; nothing goes to Sage X3.</li>
-<li><b>Created invoices</b> are listed under the <b>Created in Sage X3</b> tile with Sage X3's number and an <b>open in Sage
+<li><b>Created invoices</b> are listed under the <b>Created in Sage X3</b> button with Sage X3's number and an <b>open in Sage
 X3</b> link. They are made <b>not posted</b>: Finance opens each in Sage X3 (Purchasing &gt; Invoices), checks it and posts it
 there as now. The screen never posts. Creating is for SDI Mig now; We are SDI from go-live.</li>
 </ul></section>
@@ -379,7 +385,7 @@ SDI Mig is the test copy, so nothing real changes.</div>
 <div class="where"><b>Otherwise, before go-live, switch TEST MODE on.</b> Until 4 January, goods are still booked in on Access, and the
 purchase orders moved into Sage X3 carry only what was left to receive, with <b>no receipts</b>. So even when the screen finds
 the PO and every price is right, the quantity check fails ("the goods aren't booked in yet") and nothing can show
-<b>Matched</b>. In the Ready panel, <b>switch test mode on</b> for the environment you're testing: for a PO line with no
+<b>Matched</b>. In Settings and checks, <b>switch test mode on</b> for the environment you're testing: for a PO line with no
 receipt, the invoiced quantity is then compared with the <b>PO line's quantity</b> instead (a PO line that has receipts
 is still checked against them). While it's on there's an amber banner, a match shows as <b>Matched · TEST</b>, and the Excel
 download says which quantity was checked. It applies to everyone using that environment, records who switched it on, and
@@ -387,14 +393,14 @@ download says which quantity was checked. It applies to everyone using that envi
 {fig(D, "p6_test.png", "Test mode on: the banner, and a match shown as Matched · TEST (a test copy with a made-up supplier).", "The results in test mode")}
 <div class="where"><b>Or match against Access itself (test).</b> Until the go-live load carries the Access order number, most
 invoices quote an Access PO that Sage X3 can't be led to, so they show <b>No PO</b>. To test the reading and the matching on real
-invoices now, press <b>Match against Access (test)</b> in the Ready panel. Each invoice is then matched to <b>Access's own purchase
+invoices now, press <b>Match against Access (test)</b> in Settings and checks. Each invoice is then matched to <b>Access's own purchase
 order</b> and the <b>deliveries Goods In booked in Access</b>: the PO number as the supplier printed it, the part, the price, and each
 delivery with the supplier's delivery note - so an invoice naming a delivery note is checked against that delivery, and a part
 delivery against what actually came in. It behaves as Sage X3 will: a delivery waits only for what Access hasn't invoiced yet, so
 a delivery with no invoice yet just waits, and an invoice for goods not yet booked in, or for a delivery already invoiced, is
 <b>Check</b>. The one exception: an invoice Finance has already keyed in Access counts in what Access has invoiced, so for that
 invoice its own delivery is counted back - the one it names by delivery note, else the newest - and the line says so. Access's PO lines and deliveries for the last 18 months are copied to files on the server when you switch it on,
-and kept up to date - within 5 minutes while anyone has the screen open, and at once with <b>↻ Refresh from Access now</b> on the Access tile; nothing in Access is changed. A match made this way is <b>Matched · TEST</b> and <b>can't be created in
+and kept up to date - within 5 minutes while anyone has the screen open, and at once with <b>↻ Refresh from Access now</b> in Settings and checks; nothing in Access is changed. A match made this way is <b>Matched · TEST</b> and <b>can't be created in
 Sage X3</b>. An amber banner shows while it's on, the Excel download says the quantity was checked against Access, and
 <b>Switch Access matching off</b> puts the screen back on Sage X3's purchase orders.</div>
 <ol>
