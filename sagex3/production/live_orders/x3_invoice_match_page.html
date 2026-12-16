@@ -65,7 +65,11 @@ h2{margin:0 0 6px;font-size:18px}h3{font-size:14px;margin:12px 0 6px}.note{color
 .qi.click{cursor:pointer}.qi.click:hover{background:var(--card)}.qi.now{font-weight:700}.qi.now i{font-style:normal;display:inline-block;animation:spin 1.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .qn{display:inline-block;min-width:20px;color:var(--muted)}
 .how ol{margin:0;padding-left:18px;font-size:13px}.how li{margin:3px 0}
-.drawer{padding:0}.drawer>summary{padding:11px 16px;cursor:pointer;font-weight:700;font-size:15px}.drawer[open]>summary{border-bottom:1px solid var(--line)}.drawer>.in{padding:12px 16px}
+.drawer{padding:0}.drawer>summary{padding:11px 16px;cursor:pointer;font-weight:700;font-size:15px;border-radius:12px}
+.drawer>summary:hover{background:var(--soft);outline:1px solid var(--y)}
+.drawer>summary .opn{float:right;font-weight:600;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--muted)}
+.drawer>summary .opn::after{content:'▾ click to open'}.drawer[open]>summary .opn::after{content:'▴ click to close'}
+.flow .accb{display:inline-block;margin-top:6px;font-size:12px;padding:3px 9px}.drawer[open]>summary{border-bottom:1px solid var(--line)}.drawer>.in{padding:12px 16px}
 .actbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;margin:0 0 8px;border:1px solid var(--y);border-radius:10px;background:color-mix(in srgb,var(--y) 10%,transparent)}
 .actbar .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}.showing b{color:var(--y)}
 th.sk{cursor:pointer;white-space:nowrap}th.sk:hover{text-decoration:underline}th.sk .ar{opacity:.8;margin-left:3px}
@@ -133,10 +137,10 @@ body.sideopen #sdiChrome{display:none}
     </div>
     <div id="attn" style="margin-top:10px"></div>
   </section>
-  <details class="card drawer" id="setd"><summary>⚙ Settings and checks <span id="setsum" class="muted" style="font-weight:400"></span></summary>
+  <details class="card drawer" id="setd"><summary>⚙ Settings and checks <span id="setsum" class="muted" style="font-weight:400"></span><span class="opn"></span></summary>
     <div class="in"><div class="st" id="status"><div class="si muted">Reading…</div></div></div></details>
 
-  <details class="card drawer" id="pick"><summary>📁 Read a PDF by hand, or upload one <span class="muted" style="font-weight:400">- only for one that can't wait for the reader</span></summary><div class="in">
+  <details class="card drawer" id="pick"><summary>📁 Read a PDF by hand, or upload one <span class="muted" style="font-weight:400">- only for one that can't wait for the reader</span><span class="opn"></span></summary><div class="in">
     <p class="note">From the PL Invoices folder, or upload PDFs. Each PDF is read by Claude once (about 10-60 seconds) and kept; the match to Sage X3 is worked out again every time you look, so it follows Sage X3 as receipts are booked.</p>
     <h3>📁 <span class="crumb" id="crumb"></span></h3>
     <div id="fmsg"></div>
@@ -381,7 +385,7 @@ function flow(){const a=INFO.auto||{},n={matched:0,created:0,check:0,no_po:0,not
   $('#cpsub').textContent=`· ${ENVS[ENV]} · updates itself every 30 seconds`;
   $('#flow').innerHTML=box('1 · Saved by Finance',`${a.found!=null?a.found:'-'} PDFs`,`in ${base}, saved in the last ${a.days||14} days`)+ar
     +box('2 · Reading - automatic',rd[0],rd[1]+`<br>${a.waiting!=null&&!a.paused?`<b>${a.waiting}</b> waiting · `:''}every ${a.every||15} minutes`,rd[2])+ar
-    +box('3 · Matched - straight away',`${ROWS.length} read`,`against ${esc(src)}:<br>${cf('matched',n.matched+' matched')}${cf('check',n.check+' check')}${cf('no_po',n.no_po+' no PO')}${n.not_read?cf('not_read',n.not_read+' not read'):''}`)+ar
+    +box('3 · Matched - straight away',`${ROWS.length} read`,`against ${esc(src)}:${ACC.on?' <button class="accb" id="flacc0" title="Match against Sage X3\'s own purchase orders again">Switch back to Sage X3</button>':(ACC.expired?'':' <button class="accb" id="flacc1" title="Testing before go-live: match against Access\'s own POs and deliveries (nothing matched this way can be created in Sage X3)">Match against Access (test)</button>')}<br>${cf('matched',n.matched+' matched')}${cf('check',n.check+' check')}${cf('no_po',n.no_po+' no PO')}${n.not_read?cf('not_read',n.not_read+' not read'):''}`)+ar
     +box('4 · Finance\'s to-do list',cw('todo',w.todo+' to do'),`${cw('query',w.query+' query')}${cw('done',w.done+' done')}<br>Farhana and Debbie`)+ar
     +box('5 · In Sage X3',cf('created',n.created+' created'),'not posted - Finance posts them in Sage X3');
   const q=(a.queue||[]).filter(x=>x.name!==a.current),more=Math.max(0,(a.waiting||0)-q.length-(a.current?1:0));
@@ -401,7 +405,7 @@ function flow(){const a=INFO.auto||{},n={matched:0,created:0,check:0,no_po:0,not
 function pickChip(e,jump){const al=e.target.closest('[data-all]'),f=e.target.closest('[data-f]'),w=e.target.closest('[data-w]');if(!al&&!f&&!w)return;
   if(al){FILTER='';WF='*'}if(f)FILTER=FILTER===f.dataset.f?'':f.dataset.f;if(w)WF=WF===w.dataset.w?'*':w.dataset.w;rows();
   if(jump)$('#results').scrollIntoView({behavior:'smooth',block:'start'})}
-$('#flow').onclick=e=>pickChip(e,true);
+$('#flow').onclick=e=>{if(e.target.id==='flacc1'){setAcc(true);return}if(e.target.id==='flacc0'){setAcc(false);return}pickChip(e,true)};
 $('#qdone').onclick=e=>{const d=e.target.closest('[data-id]');if(d)detail(d.dataset.id)};
 $('#attn').onclick=e=>{if(e.target.id!=='opset')return;e.preventDefault();$('#setd').open=true;$('#setd').scrollIntoView({behavior:'smooth',block:'start'})};
 setInterval(()=>{if(document.hidden||BUSY)return;const gen=GEN;get('info').then(i=>{if(gen!==GEN)return;const more=i.read!==INFO.read;status(i);if(more)list();else flow()}).catch(()=>{})},30000);
