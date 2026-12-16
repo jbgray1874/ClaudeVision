@@ -2406,7 +2406,8 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
     days, max_run, max_day = days or AUTO_DAYS, max_run or AUTO_MAX_RUN, max_day or AUTO_MAX_DAY
     now = dt.datetime.now()
     st = dict(last_run=now.isoformat(timespec="seconds"), state="", why="", read=0, would_read=0, already=0, gave_up=0,
-              errors=0, found=0, source="", days=days, max_run=max_run, max_day=max_day, today=0, dry_run=bool(dry))
+              errors=0, found=0, source="", days=days, max_run=max_run, max_day=max_day, today=0, dry_run=bool(dry),
+              waiting=None, current="")
     if not dry and any(access_on(e) for e in ENVS):    # 15 Dec: keep the Access test export fresh (read-only)
         f = access_file()
         if not f.exists() or time.time() - f.stat().st_mtime > ACCESS_MAX_AGE:
@@ -2460,6 +2461,11 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
         st["today"] = stt["count"]
         room = min(max_run, max_day - stt["count"])
         if room <= 0 and not dry:
+            # 16 Dec (James: "some sort of control panel ... what is being worked on ... and what is next"): even when the
+            # day's limit stops it, say how many PDFs are waiting to be read
+            kind, cands = _auto_candidates(days)
+            st.update(source="the share" if kind == "share" else "the copy on the server", found=len(cands),
+                      waiting=_waiting(kind, cands))
             return finish("capped", f"{stt['count']} read today: the daily cap of {max_day} is reached")
         kind, cands = _auto_candidates(days)
         st.update(source="the share" if kind == "share" else "the copy on the server", found=len(cands))
@@ -2497,6 +2503,11 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
             if dry:
                 st["would_read"] += 1
                 continue
+            try:                          # 16 Dec: the screen's flow panel shows which PDF is being read now
+                _jsave(F["status"], dict(_jload(F["status"], {}) or {}, state="running", current=rel,
+                                         read_now=st["read"], last_run=st["last_run"]))
+            except OSError:
+                pass
             rec, _n = _read_rec(pdf, name, source, rel)
             if rec.get("error"):
                 st["errors"] += 1
@@ -2511,6 +2522,7 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
                 stt["count"] += 1
                 st["today"] = stt["count"]
             _jsave(F["state"], stt)
+        st["waiting"] = _waiting(kind, cands)
         return finish("ok" if st["read"] or st["would_read"] else "idle",
                       "" if st["read"] else "nothing new to read")
     finally:
@@ -2519,6 +2531,22 @@ def auto_run(days=None, max_run=None, max_day=None, dry=False, say=print):
                 F["lock"].unlink()
             except OSError:
                 pass
+
+
+def _waiting(kind, cands):
+    """How many of the PDFs found are still to be read - from the folder index alone (no PDF opened): known and read is
+    done; anything else (new, or not yet opened by the reader) counts as waiting."""
+    idx, n = _index(), 0
+    for mtime, rel, size in cands:
+        hit = idx.get(f"{kind}:{rel}")
+        sha = hit["sha"] if hit and hit["size"] == size and abs(hit["mtime"] - mtime) < 2 else ""
+        rec = _load_read(sha) if sha else None
+        if not (rec and not rec.get("error")):
+            n += 1
+    return n
+
+
+AUTO_EVERY = int(os.environ.get("PINV_AUTO_EVERY") or 15)       # minutes between the scheduled reader's runs
 
 
 def _auto_info():
@@ -2531,8 +2559,14 @@ def _auto_info():
         age = round((dt.datetime.now() - dt.datetime.fromisoformat(st["last_run"])).total_seconds() / 60)
     except (KeyError, ValueError):
         age = None
-    return dict(paused=off, age_min=age, **{k: st.get(k) for k in ("state", "why", "last_run", "read", "errors", "already",
-                                                                  "found", "source", "today", "max_day", "max_run", "days")})
+    nxt = ""
+    try:
+        nxt = (dt.datetime.fromisoformat(st["last_run"]) + dt.timedelta(minutes=AUTO_EVERY)).strftime("%H:%M")
+    except (KeyError, ValueError):
+        pass
+    return dict(paused=off, age_min=age, every=AUTO_EVERY, next=nxt,
+                **{k: st.get(k) for k in ("state", "why", "last_run", "read", "errors", "already", "found", "source", "today",
+                                          "max_day", "max_run", "days", "waiting", "current", "read_now")})
 
 
 def _usage_info():

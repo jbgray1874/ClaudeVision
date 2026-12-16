@@ -194,6 +194,16 @@ beside what was read.<br><b>The matching that follows is ordinary program code, 
 codes, prices, quantities received, supplier and totals - so the same invoice and the same Sage X3 data always give the same
 answer, with every reason listed.</div></section>
 
+<section class="card"><h2>The flow panel - what is happening now</h2>
+<p style="margin:0 0 8px">At the top of the list (16 Dec, James: "a control panel ... what is being worked on ... and what is next"), six boxes, left to right, refreshed every 30 seconds:</p><ol>
+<li><b>New PDFs</b> - how many supplier invoices were saved in the PL Invoices folder (all its month folders) in the last 14 days, and how many of them aren't read yet.</li>
+<li><b>Reading (automatic)</b> - what the background reader is doing: <b>Reading now</b> (and which PDF), <b>Waiting</b> (when it next looks - every 15 minutes), <b>Day's limit reached</b> (150 a day; it carries on tomorrow), or <b>Switched off</b>.</li>
+<li><b>Read</b> - every invoice read so far. Each PDF is read once; what was read is kept on the server.</li>
+<li><b>Matched</b> - against Access while testing, Sage X3 after go-live: Matched, Check, No PO, Not read. Worked out again every time you look, so a Check can turn Matched by itself once Goods In books the delivery.</li>
+<li><b>People</b> - the team's checklist: To do, Query, Done (see section 6).</li>
+<li><b>In Sage X3</b> - invoices created from the screen, not posted: Finance checks and posts them in Sage X3.</li>
+</ol><p style="margin:6px 0 0">Click a number in boxes 4-6 to list just those invoices. It's one flow: a PDF is read first, then matched, then a person deals with it, then it goes into Sage X3.</p></section>
+
 <section class="card"><h2><span class="n">4</span>The results</h2>
 {fig(D, "p2_results.png", "Each invoice with its result. Click a tile to show only those; the search box finds a supplier, invoice, PO or reason.", "The results table with status tiles")}
 <table><tr><th>Result</th><th>Means</th></tr>
