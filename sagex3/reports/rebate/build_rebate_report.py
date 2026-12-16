@@ -444,7 +444,7 @@ footer{{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);pad
 <div class="kpi"><div class="l">Sales in period</div><div class="v">{gbp(grand)}</div><div class="s">{meta['in_window']} invoiced lines</div></div>
 <div class="kpi"><div class="l">Rebate due ({meta['rate'] * 100:.0f}%)</div><div class="v">{gbp(rebate)}</div><div class="s">sum of the 12 monthly rebates</div></div>
 <div class="kpi"><div class="l">Customers</div><div class="v">{meta['customers']}</div><div class="s">with sales in the period</div></div>
-<div class="kpi"><div class="l">Latest month – to accrue</div><div class="v">{gbp(mr[-1])}</div><div class="s">{e(labels[-1])} {window[-1][0]}: sales {gbp(mt[-1])}</div></div>
+<div class="kpi"><div class="l">Latest month – to accrue</div><div class="v">{gbp(mr[-1], dash=False)}</div><div class="s">{e(labels[-1])} {window[-1][0]}: sales {gbp(mt[-1], dash=False)}</div></div>
 <div class="kpi"><div class="l">Best month</div><div class="v">{labels[mt.index(max(mt))] if any(mt) else '–'}</div><div class="s">{gbp(max(mt))}</div></div>
 </section>
 <div class="grid2"><section class="card"><h2>Sales by month</h2>{svg}</section>
