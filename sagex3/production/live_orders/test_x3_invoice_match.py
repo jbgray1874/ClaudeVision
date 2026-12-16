@@ -318,6 +318,18 @@ ok(r["waiting"] == 1 and len(q) == 1 and q[0]["name"].endswith(".pdf") and q[0][
 r = M.auto_run(say=lambda *_: None)
 ok(r["read"] == 1 and r["already"] == 2, "the next run reads only what's new")
 ok(r["waiting"] == 0 and M._auto_info().get("queue") == [], "nothing left: 'Next to read' is empty")
+
+print("== the folder as a file explorer (16 Dec): folders with dates, any PDF opens by its place in the folder")
+top = M.get_folder("")
+ok(top["ok"] and [d["name"] for d in top["dirs"]] == ["2026"] and top["dirs"][0].get("when"), f"top level: the year folder, with its date ({top['dirs']})")
+k_, b_ = M.get_pdf(path="2026/12 December/A1.pdf")
+ok(k_ == "pdf" and b_.startswith(b"%PDF"), "a PDF opens by its place in the folder")
+for bad in ("../secret.pdf", "2026/../../x.pdf", "C:/Windows/x.pdf", "2026", "2026/12 December/nothere.pdf"):
+    try:
+        M.get_pdf(path=bad)
+        ok(False, f"refused: {bad}")
+    except M.ReadError:
+        ok(True, f"refused: {bad} (outside the folder, a folder, or not there)")
 u = M.get_info("mig")["usage"]
 ok(u["reads"] > 0 and u["avg_in"] == 3000 and u.get("cost") is not None, "the token tally and cost show on the screen")
 

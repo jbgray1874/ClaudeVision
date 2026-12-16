@@ -160,7 +160,7 @@ environment shown - the two never mix.</li>
 <li><b>Next to read</b> - the PDF being read now, then the next few the reader will take, by name and when they were saved (newest first), and how many more are waiting.</li>
 <li><b>Just read</b> - the last six read, with when, the supplier, the invoice number and the result. Click one to open it.</li>
 <li><b>How it fits together</b> - the five steps in a sentence each.</li></ul>
-<p style="margin:6px 0 0"><b>Reading and matching at the same time?</b> Yes. They are two steps one after the other for each invoice, not separate jobs: the reader works through new PDFs in the background while people work the list, and each invoice it finishes appears in the list (matched) within 30 seconds. The <b>Settings and checks</b> drawer and the <b>Read a PDF by hand</b> drawer under the panel stay closed until they're needed.</p></section>
+<p style="margin:6px 0 0"><b>Reading and matching at the same time?</b> Yes. They are two steps one after the other for each invoice, not separate jobs: the reader works through new PDFs in the background while people work the list, and each invoice it finishes appears in the list (matched) within 30 seconds. The <b>Settings and checks</b> drawer and the <b>PL Invoices folder</b> drawer under the panel stay closed until they're needed (click the line to open one). Step 3 also has the <b>Match against Access (test)</b> / <b>Switch back to Sage X3</b> button.</p></section>
 
 <section class="card"><h2><span class="n">2</span>Settings and checks - nine checks</h2>
 <p style="margin:0 0 6px">In the <b>⚙ Settings and checks</b> drawer under the control panel - closed, with "all fine" or how many need attention beside its name. The control panel also says so when one needs attention, with a link that opens it.</p><ul>
@@ -191,7 +191,7 @@ isn't in it - because the load held that order back, or it can't be told apart f
 reason.</li></ul></section>
 
 <section class="card"><h2><span class="n">3</span>Reading a PDF by hand - only when one can't wait</h2>
-<p style="margin:0 0 6px">New PDFs are read automatically (section 7). To read one straight away, open the <b>📁 Read a PDF by hand, or upload one</b> drawer:</p><ol>
+<p style="margin:0 0 6px">New PDFs are read automatically (section 7). The <b>📁 PL Invoices folder</b> drawer works like File Explorer (16 Dec): it opens at the top of PL Invoices; click a folder to go into it (newest first, with when each last changed), <b>⬆ ..</b> to go back up, and a PDF's name to open it beside the screen - read or not. <b>✓ read - see the match</b> opens what was read and the match. To read one straight away:</p><ol>
 <li><b>From the folder:</b> click into the year / month folders, tick the PDFs (or <b>Tick the newest 10 not read</b>), then
 <b>Read ticked</b>.</li>
 <li><b>Or upload:</b> drop PDFs onto the upload box, or <b>choose files</b> - they're read straight away.</li>

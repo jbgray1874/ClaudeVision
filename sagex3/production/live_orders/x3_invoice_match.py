@@ -183,8 +183,9 @@ def get_folder(path="", **_):
         dirs, files = [], []
         for e in os.scandir(base):
             try:
-                if e.is_dir():
-                    dirs.append(dict(name=e.name))
+                if e.is_dir():                    # 16 Dec (explorer): with when it last changed, newest first
+                    mt = e.stat().st_mtime
+                    dirs.append(dict(name=e.name, mtime=mt, when=dt.datetime.fromtimestamp(mt).strftime("%Y-%m-%d %H:%M")))
                 elif e.name.lower().endswith(".pdf"):
                     st = e.stat()
                     r = f"{rel}/{e.name}" if rel else e.name
@@ -195,7 +196,7 @@ def get_folder(path="", **_):
                                       id=sha if sha in reads else ""))
             except OSError:
                 continue
-        dirs.sort(key=lambda d: d["name"].lower(), reverse=True)
+        dirs.sort(key=lambda d: (d["mtime"], d["name"].lower()), reverse=True)
         files.sort(key=lambda f: f["mtime"], reverse=True)
         return dict(ok=True, base=label, kind=kind, note=note, path=rel, dirs=dirs[:500], files=files[:1000],
                     more=len(files) > 1000)
@@ -1990,8 +1991,17 @@ def _po_view(X, m):
     return out
 
 
-def get_pdf(id="", **_):
-    """The PDF itself, for the screen to show beside what was read: ('pdf', bytes)."""
+def get_pdf(id="", path="", **_):
+    """The PDF itself, for the screen to show beside what was read: ('pdf', bytes). 16 Dec (James: "open the PDFs as
+    though we have a file explorer"): or any PDF in the PL Invoices folder by its place in it, read or not - never
+    anything outside the folder (_safe), and only PDFs."""
+    if path and not id:
+        f, rel, _kind = _safe(path)
+        if not rel.lower().endswith(".pdf") or not f.is_file():
+            raise ReadError("That isn't a PDF in the PL Invoices folder.")
+        if f.stat().st_size > 60 * 1024 * 1024:
+            raise ReadError("That PDF is over 60 MB - open it from the folder in File Explorer.")
+        return ("pdf", f.read_bytes())
     sha = re.sub(r"[^0-9a-f]", "", str(id))
     f = work_dir() / "uploads" / f"{sha}.pdf"
     if f.exists():
