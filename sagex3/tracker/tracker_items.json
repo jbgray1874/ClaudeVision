@@ -4036,7 +4036,7 @@
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
    "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
-   "latest": "16 Dec 14:28: Access's month-end report carries a separate Labour Value on made parts (£738,715.32), not in our stock file. Three-way: A sent £4,520,871.43, A + labour £5,197,993.15, B posted £5,348,818.94, C at standard £5,289,699.53. Need Finance's trial balance stock figure (Claire) to settle the basis. Email to be redrafted before sending.",
+   "latest": "16 Dec 16:12: regenerate plan set out by file (routes, product cost file bought-in and made, stock, pre-load check) and load order; waiting on decisions: Claire (trial balance), Finance + James Ryan (basis, made-standard option), Simon / James Ryan (placeholder routes), Marc (Sage X3 calculation). Jim's report reads our stock file exactly. Email with the 18-tab workbook ready to send.",
    "updated": "2026-12-16"
   },
   {
