@@ -125,7 +125,7 @@ body.sideopen #sdiChrome{display:none}
       <span class="muted" id="rcnt"></span>
       <span id="me" style="margin-left:auto" title="Your name goes on each status you set, so everyone can see who dealt with an invoice - kept on this PC"></span></div>
     <div class="actbar" id="bulk" style="display:none"><b id="nsel"></b>
-      <span class="muted">Work status:</span> <button data-mk="" title="Back on the list of invoices to deal with">To do</button> <button data-mk="query" title="Waiting on the supplier or a buyer - add a note on the invoice">Query</button> <button data-mk="done" title="Dealt with">Done</button>
+      <span class="muted">Change their work status:</span> <button data-mk="" title="Put the ticked invoices back on the To do list (to only SEE the To do list, click the To do tile above)">Mark To do</button> <button data-mk="query" title="Mark the ticked invoices Query - waiting on the supplier or a buyer; add a note on the invoice">Mark Query</button> <button data-mk="done" title="Mark the ticked invoices Done - dealt with">Mark Done</button>
       <span class="sep"></span>
       <button id="mkall" style="background:var(--g);color:#fff;border-color:var(--g)" title="Create the ticked Matched invoices in Sage X3, not posted, for Finance to check and post there - one confirm for all of them">Create in Sage X3</button>
       <span class="sep"></span>
@@ -366,7 +366,7 @@ function mark(ids,state,note){const by=who();if(!by)return Promise.resolve(false
   return post('mark',JSON.stringify(b)).then(j=>{ROWS.forEach(r=>{if(j.work&&j.work[r.id])r.work=j.work[r.id]});rows();workbox();return j})
     .catch(e=>{$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`)})}
 $('#bulk').onclick=e=>{if(e.target.id==='untick'){SEL.clear();rows();return}const b=e.target.closest('[data-mk]');if(!b||!SEL.size)return;const ids=[...SEL],st=b.dataset.mk;
-  if(ids.length>1&&!confirm(`Mark ${ids.length} invoices as "${WS[st]}"?`))return;mark(ids,st).then(ok=>{if(ok===false)return;SEL.clear();rows()})};
+  if(ids.length>1&&!confirm(`Change the work status of the ${ids.length} ticked invoices to "${WS[st]}"?\n\nEveryone using the screen will see it. (To only LIST the ${WS[st]} invoices, press Cancel and click the ${WS[st]} tile above the list.)`))return;mark(ids,st).then(ok=>{if(ok===false)return;SEL.clear();rows()})};
 function workbox(){const r=ROWS.find(x=>x.id===CUR),b=$('#wbox');if(!r||!b)return;const w=r.work||{state:'',note:'',by:'',at:''};
   b.innerHTML=`<div class="wbox"><b>Work status</b>${['','query','done'].map(s=>`<button data-st="${s}" class="${(w.state||'')===s?'y':''}">${WS[s]}</button>`).join('')}
     <input id="wnote" placeholder="Note: what you did, who you asked…" value="${esc(w.note)}" maxlength="500" style="min-width:240px;flex:1" aria-label="Note"><button id="wsave">Save note</button>
