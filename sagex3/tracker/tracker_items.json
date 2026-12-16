@@ -4222,10 +4222,10 @@
    "owner": "James Gray",
    "raised_by": "Dave Wright",
    "raised": "2026-12-16",
-   "answer": "16 Dec 09:25: built. Watch list box on PO Suggestions where Dave marked it: type a part code or any part of it and a small window shows each matching part in full, without changing the list; + Watch adds it to one shared list (who and when), and those parts sit at the top of PO Suggestions in yellow whatever the filters. A plain rule, not AI. The Description column and searches cover all three Sage X3 descriptions. Regenerate now pulls the supplier list daily, so the last supplier shows by name.",
+   "answer": "16 Dec 09:25: built. Watch list box on PO Suggestions where Dave marked it: type a part code or any part of it and a small window shows each matching part in full, without changing the list; + Watch adds it to one shared list (who and when), and those parts sit at the top of PO Suggestions in yellow whatever the filters. A plain rule, not AI. The Description column and searches cover all three Sage X3 descriptions. Regenerate now pulls the supplier list daily, so the last supplier shows by name.\n16 Dec 10:05: the name still showed as a code after Regenerate, so it's now looked up on the page from Sage X3's supplier list: Last supplier keeps the code, a new Supplier name column sits beside it.",
    "finance_only": "False",
    "kind": "Jira item",
-   "jira_updated": "16 Dec 09:25",
+   "jira_updated": "16 Dec 10:05",
    "sdi_only": "False",
    "next_action": "Deploy (pull, robocopy, apply, restart SDIIntelligence), Regenerate Live Orders; Dave to try it."
   }

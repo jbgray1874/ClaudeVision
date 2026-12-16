@@ -54,7 +54,8 @@ TOTAL_TOL = 0.02
 MAX_MB = 25
 REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
 ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
-GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide")   # what the portal's route may ask for (no restart)
+GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide",   # what the portal's route may ask for (no restart)
+        "suppliers")                 # 16 Dec: supplier names for Live Orders' PO Suggestions
 GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
 POSTS = ("upload", "read", "mark", "setting", "create", "create_all", "access_refresh")
 _lock = threading.Lock()
@@ -2260,6 +2261,20 @@ def capture_pull(env, force=False):
 
     threading.Thread(target=go, name=f"pinv-capture-pull-{env}", daemon=True).start()
     return dict(me, running=True, missing=missing)
+
+
+def get_suppliers(env="uat", **_):
+    """16 Dec (James, Live Orders' PO Suggestions: "Supplier is still a code.. can we keep that and add another column with
+    the supplier name"): {code: name} from this environment's newest supplier list - the one this screen reads every day -
+    so Live Orders shows the name whatever its last Regenerate held. Read-only."""
+    env = _env(env)
+    f = newest(exports_root(env), "suppliers")
+    names = {}
+    for r in rows_of(f) if f else []:
+        c = str(g(r, "_id", "code") or "").strip()
+        if c:
+            names[c] = str(g(r, "companyName1", "shortCompanyName") or "").strip()
+    return dict(env=env, day=f.parent.name if f else "", names=names)
 
 
 def get_info(env="uat", **_):
