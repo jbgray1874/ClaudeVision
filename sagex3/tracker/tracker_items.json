@@ -4036,7 +4036,7 @@
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
    "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
-   "latest": "16 Dec 16:12: regenerate plan set out by file (routes, product cost file bought-in and made, stock, pre-load check) and load order; waiting on decisions: Claire (trial balance), Finance + James Ryan (basis, made-standard option), Simon / James Ryan (placeholder routes), Marc (Sage X3 calculation). Jim's report reads our stock file exactly. Email with the 18-tab workbook ready to send.",
+   "latest": "16 Dec 17:11: email with the 18-tab workbook sent; Marc (16:49): roll-up not realistic in the window - keep the signed-off historic standards at go-live, estimating integration afterwards. Proposed: agree; keep historic standards for made products, correct only the clearly wrong ones (placeholders, MS-0347061 and similar, customer-owned) from Access material + Access labour. Open: Claire - GL split and 30 Nov stock balance.",
    "updated": "2026-12-16"
   },
   {
