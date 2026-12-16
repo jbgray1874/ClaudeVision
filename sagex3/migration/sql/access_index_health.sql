@@ -2,7 +2,7 @@
 -- 16 Dec: Access support (ticket #162226297) found the cash book reconciliation (NM 161000, Period 11) times out because
 -- the indexes on SL_PL_NL_DETAIL are over 90% fragmented. This only LOOKS: the server and edition, the last backups,
 -- the table's size, each of its indexes' fragmentation and when its statistics were last updated, who is connected,
--- whether any index maintenance job or plan exists, and (last, can take a few minutes) the worst-fragmented indexes in
+-- whether any index maintenance job or plan exists, the database's size and the free space on the server's drives (room for the backup), and (last, can take a few minutes) the worst-fragmented indexes in
 -- the whole database. Nothing is changed. Every result row starts with its grid name.
 -- From the command line:  sqlcmd -S <server> -E -d SDILive -I -W -s "|" -i access_index_health.sql -o health_output.txt
 SET NOCOUNT ON;
@@ -29,6 +29,30 @@ FROM sys.databases d
 LEFT JOIN msdb.dbo.backupset b ON b.database_name = d.name
 WHERE d.name = DB_NAME()
 GROUP BY d.name, d.recovery_model_desc;
+
+-- room for the backup: this database's files and how much of them is used (a full backup is about the used size,
+-- less with compression), free space on every drive SQL Server keeps database files on, and where backups have gone
+SELECT 'DBFILES' AS grid, f.name AS file_name, f.type_desc AS file_type, f.physical_name,
+       CAST(f.size * 8 / 1024.0 AS decimal(12, 1)) AS size_mb,
+       CAST(FILEPROPERTY(f.name, 'SpaceUsed') * 8 / 1024.0 AS decimal(12, 1)) AS used_mb
+FROM sys.database_files f;
+
+SELECT DISTINCT 'DRIVES' AS grid, vs.volume_mount_point AS drive, vs.logical_volume_name AS label,
+       CAST(vs.total_bytes / 1073741824.0 AS decimal(12, 1)) AS total_gb,
+       CAST(vs.available_bytes / 1073741824.0 AS decimal(12, 1)) AS free_gb
+FROM sys.master_files mf
+CROSS APPLY sys.dm_os_volume_stats(mf.database_id, mf.file_id) vs;
+
+SELECT TOP 5 'BACKUPTO' AS grid, CONVERT(varchar(19), b.backup_finish_date, 120) AS finished, b.type, b.is_copy_only,
+       CAST(b.backup_size / 1048576.0 AS decimal(12, 1)) AS size_mb,
+       CAST(b.compressed_backup_size / 1048576.0 AS decimal(12, 1)) AS file_mb,
+       m.physical_device_name AS backup_file                       -- a {GUID} here means a snapshot by backup software (e.g. a VM backup)
+FROM msdb.dbo.backupset b
+JOIN msdb.dbo.backupmediafamily m ON m.media_set_id = b.media_set_id
+WHERE b.database_name = DB_NAME()
+ORDER BY b.backup_finish_date DESC;
+
+SELECT 'BACKUPDIR' AS grid, CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(400)) AS default_backup_folder;  -- SQL Server 2019 on; empty before
 
 IF OBJECT_ID('dbo.SL_PL_NL_DETAIL') IS NULL
     SELECT 'TABLE' AS grid, 'dbo.SL_PL_NL_DETAIL not found in this database - check you are in SDILive' AS note;
