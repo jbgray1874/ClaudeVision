@@ -107,6 +107,12 @@ tr.wkh.od td{background:color-mix(in srgb,var(--r) 14%,var(--card))}tr.resrow td
 .wpart{border-bottom:1px solid var(--line);padding:9px 0}.wpart:last-child{border-bottom:0}
 .wkv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:3px 10px;font-size:12.5px;margin-top:5px}.wkv>div:nth-child(odd){color:var(--muted)}
 tr.watch td{background:color-mix(in srgb,var(--y) 24%,transparent)!important}
+/* 16 Dec (James): the saved list brought back up; the code chosen puts its parts at the very top */
+.wlb{font-weight:800;font-size:12px;padding:4px 10px;border-color:var(--y)}
+.wchip.on{background:var(--y);color:#1c1c1c}
+.wrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px}
+.wrow:hover{background:var(--soft)}.wrow.on{background:color-mix(in srgb,var(--y) 28%,transparent)}.wrow button{font-size:12px;padding:3px 9px}
+tr.wfoc td{background:color-mix(in srgb,var(--y) 46%,transparent)!important}tr.wfoc td:first-child{box-shadow:inset 5px 0 0 var(--y)}
 input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
 button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
 .y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
@@ -222,9 +228,9 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
       <select id="pfor" title="What the parts are needed for"><option value="">Works orders and FGSL sales orders</option><option value="WO">Works order materials</option><option value="SO">FGSL - bought in and sold (sales orders)</option></select>
       <select id="pco"><option value="">Orders and call-offs</option><option value="0">Orders only</option><option value="1">Call-offs only</option></select>
       <input id="pq" placeholder="Search part, any description or supplier" size="30"><button id="csv3">Export CSV</button><span class="muted" id="pcount"></span>
-      <div class="wbx" id="wbx" title="Trouble parts: always at the top of PO Suggestions, in yellow - one list for everyone"><span class="wl">👁 Watch list</span><span id="wchips"></span>
+      <div class="wbx" id="wbx" title="Trouble parts: always at the top of PO Suggestions, in yellow - one list for everyone"><button id="wlbtn" class="wlb" title="Show the saved watch list: choose a code to bring its parts to the top, or remove one">👁 Watch list (<span id="wn">0</span>) ▾</button><span id="wfoc"></span>
         <input id="wq" placeholder="Part code, or any part of it" size="20" autocomplete="off" aria-label="Look up a part code, or add it to the watch list"><button id="wadd" title="Add what you've typed to the watch list, for everyone">+ Watch</button>
-        <div class="wpop" id="wpop" hidden></div></div></div>
+        <div class="wpop" id="wpop" hidden></div><div class="wpop" id="wdrop" hidden></div></div></div>
     <div class="tbl" id="t7"></div></div></section>
 
   <section class="view" id="v-lp"><div class="card">
@@ -313,7 +319,7 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
       <li>Each line is a bought-in part the open works orders are short of. <b>To order</b> = what all the open works orders need, less what's in stock, on open purchase orders and on works orders - the same figure as Shortages.</li>
       <li><b>Needed by</b> is the due date of the first works order the stock and open orders can't cover. <b>Order by</b> = needed by less the part's usual lead time - worked out from its purchase orders in Sage X3 (order date to expected receipt). A lead time marked * is an assumed 14 days: the part has no purchase orders in X3 yet.</li>
       <li><b>Status:</b> <span class="st RED">Late</span> the works order needing it is already due · <span class="st RED">Order now</span> the order-by date has come · <span class="st AMBER">This week</span> order within 7 days · <span class="st GREEN">Later</span>. Parts marked <b>call-off</b> (sheet, powder, packing, pallets, wire, carriage) are called off against an agreement rather than ordered per job.</li>
-      <li><b>👁 Watch list</b> (16 Dec, Dave): type a part code, or any part of one (the start or a bit from the middle), in the box at the right. A small window shows every matching part in full - to order, order by, needed by, stock, POs, last supplier and price, lead time, the works and sales orders - without changing the list. <b>+ Watch</b> (or Enter) adds it to the watch list: every part with it in the code then sits at the <b>top of PO Suggestions, in yellow</b>, whatever the filters say. It's one list for everyone, with who added each; click a code to see its parts, ✕ to take it off. It's a plain rule - the code is found anywhere in the part code - not AI.</li>
+      <li><b>👁 Watch list</b> (16 Dec, Dave): type a part code, or any part of one (the start or a bit from the middle), in the box at the right. A small window shows every matching part in full - to order, order by, needed by, stock, POs, last supplier and price, lead time, the works and sales orders - without changing the list. <b>+ Watch</b> (or Enter) adds it to the watch list and puts its parts first. Every watched part sits at the <b>top of PO Suggestions, in yellow</b>, whatever the filters say. <b>👁 Watch list (n) ▾</b> brings the saved list back up: click a code to put its parts first (brighter yellow, a bar on the left - ✕ beside the code puts every watched part first again), <b>Details</b> for its parts in full in the small window, <b>✕ Remove</b> to take it off. It's one list for everyone, with who added each. It's a plain rule - the code is found anywhere in the part code - not AI.</li>
       <li><b>Description</b> shows all three of the part's Sage X3 descriptions, and the search box and the column search look in all three.</li>
       <li><b>Last supplier</b> is the supplier's Sage X3 code and <b>Supplier name</b> its name, looked up from Sage X3's supplier list for this environment when the page opens (16 Dec), so it doesn't wait for a Regenerate.</li>
       <li><b>Last supplier</b>, <b>last price</b> and <b>last ordered</b> come from the part's most recent purchase order in Sage X3 - a starting point, not a rule.</li>
@@ -633,12 +639,13 @@ function poRows(){const st=$('#pst').value,co=$('#pco').value,q=$('#pq').value.t
   return (D.pos||[]).filter(x=>(watchOf(x.part)||(!st||(st==='now'?['LATE','NOW'].includes(x.status):['LATE','NOW','WEEK'].includes(x.status)))&&(!co||String(+!!x.call_off)===co)&&
     (!fo||(fo==='SO'?(x.sos||[]).length>0:(x.wos||[]).length>0)))&&
     (!q||[x.part,x.des,x.des2,x.des3,x.supplier,supName(x),...(x.sos||[])].some(v=>String(v||'').toLowerCase().includes(q))))
-    .sort((a,b)=>(!!watchOf(b.part))-(!!watchOf(a.part)))}
+    .sort((a,b)=>wRank(a.part)-wRank(b.part))}
 function poView(){if(!D.pos){$('#t7').innerHTML='<p class="muted" style="padding:10px">This data file is from before PO Suggestions were added - press Regenerate.</p>';$('#pcount').textContent='';return}
-  const R=poRows(),nw=R.filter(x=>watchOf(x.part)).length;$('#pcount').textContent=`${fmtN(R.length)} of ${fmtN(D.pos.length)} parts${nw?` · ${nw} watched, at the top`:''}`;
+  const R=poRows(),nw=R.filter(x=>watchOf(x.part)).length,nf=WFOC?R.filter(x=>String(x.part).toUpperCase().includes(WFOC)).length:0;
+  $('#pcount').textContent=`${fmtN(R.length)} of ${fmtN(D.pos.length)} parts${WFOC?` · ${nf} with ${(WATCH[WFOC]||{}).code||WFOC} first`:''}${nw?` · ${nw} watched, at the top`:''}`;
   const money=(v,c)=>v==null?'':`${fmtN(v,2)}${c&&c!=='GBP'?' '+esc(c):''}`;
   $('#t7').innerHTML=R.length?`<table><thead><tr><th>Status</th><th>Order by</th><th>Needed by</th><th>Part</th><th>Description</th><th class="n">To order</th><th>Unit</th><th>Last supplier</th><th>Supplier name</th><th class="n">Last price</th><th class="n">Est. value</th><th class="n">Lead (days)</th><th>Last ordered</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th title="Works orders: materials for works orders; FGSL sales orders: bought in and sold as they are; Both">For</th><th>Works orders</th><th>Sales orders (FGSL)</th></tr></thead><tbody>`+
-    R.map(x=>{const s=PST[x.status]||['',''],wt=watchOf(x.part);return `<tr class="${wt?'watch':''}"${wt?` title="On the watch list (${esc((WATCH[wt]||{}).code||wt)})"`:''}><td><span class="st ${s[1]}" title="${esc(x.label)}">${s[0]}</span>${x.call_off?' <span class="pill" title="Called off against an agreement rather than ordered per job">call-off</span>':''}</td><td style="${x.order_by&&x.order_by<=today?'color:var(--r);font-weight:700':''}">${dd(x.order_by)}</td><td>${dd(x.needed_by)}</td><td>${wt?'👁 ':''}<b>${esc(x.part)}</b></td><td class="wrap">${esc(x.des)}${x.des2?`<div class="muted">${esc(x.des2)}</div>`:''}${x.des3?`<div class="muted">${esc(x.des3)}</div>`:''}</td><td class="n"><b>${fmtN(x.short,2)}</b></td><td>${esc(x.unit)}</td><td>${x.supplier?esc(x.supplier):'<span class="muted">none in X3</span>'}</td><td>${esc(supName(x))}</td><td class="n">${x.price!=null?money(x.price,x.cur)+(x.pu?` <span class="muted">/${esc(x.pu)}</span>`:''):''}</td><td class="n">${money(x.value,x.cur)}</td><td class="n" title="${esc(x.lead_from)}">${x.lead}${/assumed/.test(x.lead_from)?'<span class="muted">*</span>':''}</td><td>${dd(x.last_order)}</td><td class="n">${fmtN(x.stock,2)}</td><td class="n">${fmtN(x.on_po,2)}</td><td>${dd(x.next_po)}</td><td>${(x.sos||[]).length?((x.wos||[]).length?'Both':'<b>FGSL sales orders</b>'):'Works orders'}</td><td class="wrap">${x.wos.slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${x.wos.length>5?` <span class="muted">+${x.wos.length-5}</span>`:''}</td><td class="wrap">${(x.sos||[]).slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${(x.sos||[]).length>5?` <span class="muted">+${x.sos.length-5}</span>`:''}</td></tr>`}).join('')+
+    R.map(x=>{const s=PST[x.status]||['',''],wt=watchOf(x.part),wf=WFOC&&String(x.part).toUpperCase().includes(WFOC);return `<tr class="${wt?'watch':''}${wf?' wfoc':''}"${wt?` title="On the watch list (${esc((WATCH[wt]||{}).code||wt)})"`:''}><td><span class="st ${s[1]}" title="${esc(x.label)}">${s[0]}</span>${x.call_off?' <span class="pill" title="Called off against an agreement rather than ordered per job">call-off</span>':''}</td><td style="${x.order_by&&x.order_by<=today?'color:var(--r);font-weight:700':''}">${dd(x.order_by)}</td><td>${dd(x.needed_by)}</td><td>${wt?'👁 ':''}<b>${esc(x.part)}</b></td><td class="wrap">${esc(x.des)}${x.des2?`<div class="muted">${esc(x.des2)}</div>`:''}${x.des3?`<div class="muted">${esc(x.des3)}</div>`:''}</td><td class="n"><b>${fmtN(x.short,2)}</b></td><td>${esc(x.unit)}</td><td>${x.supplier?esc(x.supplier):'<span class="muted">none in X3</span>'}</td><td>${esc(supName(x))}</td><td class="n">${x.price!=null?money(x.price,x.cur)+(x.pu?` <span class="muted">/${esc(x.pu)}</span>`:''):''}</td><td class="n">${money(x.value,x.cur)}</td><td class="n" title="${esc(x.lead_from)}">${x.lead}${/assumed/.test(x.lead_from)?'<span class="muted">*</span>':''}</td><td>${dd(x.last_order)}</td><td class="n">${fmtN(x.stock,2)}</td><td class="n">${fmtN(x.on_po,2)}</td><td>${dd(x.next_po)}</td><td>${(x.sos||[]).length?((x.wos||[]).length?'Both':'<b>FGSL sales orders</b>'):'Works orders'}</td><td class="wrap">${x.wos.slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${x.wos.length>5?` <span class="muted">+${x.wos.length-5}</span>`:''}</td><td class="wrap">${(x.sos||[]).slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${(x.sos||[]).length>5?` <span class="muted">+${x.sos.length-5}</span>`:''}</td></tr>`}).join('')+
     '</tbody></table><p class="note" style="padding:8px 8px 0">* Lead time assumed 14 days - this part has no purchase orders in Sage X3 yet. Hover a lead time to see where it came from. Est. value = to order × last price, only where the purchase and stock units match.</p>'
     :'<p class="muted" style="padding:10px">Nothing to order for this filter - stock, open POs and works orders cover it.</p>'}
 try{const v=localStorage.getItem('loPfor');if(v!==null&&$('#pfor'))$('#pfor').value=v}catch(e){}
@@ -662,11 +669,27 @@ let WATCH={};
 function watchOf(p){const u=String(p||'').toUpperCase();return Object.keys(WATCH).find(k=>u.includes(k))||''}
 function loadWatch(){if(!onPortal)return Promise.resolve();return fetch('/api/live-orders/watch',{headers:HD()}).then(r=>r.ok?r.json():null)
   .then(j=>{if(j){WATCH=j.watch||{};wChips();if(D&&D.pos)poView()}}).catch(()=>{})}
-function wChips(){$('#wchips').innerHTML=Object.keys(WATCH).sort().map(k=>{const w=WATCH[k];return `<span class="wchip" data-wk="${esc(k)}" title="Added by ${esc(w.by)} ${esc(String(w.at||'').replace('T',' '))}${w.note?' - '+esc(w.note):''}. Click to see its details.">${esc(w.code)}<button data-wx="${esc(k)}" title="Take ${esc(w.code)} off the watch list">✕</button></span>`}).join('')}
+// 16 Dec (James: "the list, which we retain can be brought back up again. we can also remove from the list ... when you select
+// the item or add a new one re orders the large view below ... shows all the rows to the top that relate to that one"):
+// the saved list in a drop-down; the code chosen (WFOC, this PC only) puts its parts first, then the other watched parts
+let WFOC='';
+function wRank(p){const u=String(p||'').toUpperCase();return WFOC&&u.includes(WFOC)?0:watchOf(p)?1:2}
+function wChips(){const ks=Object.keys(WATCH);$('#wn').textContent=ks.length;if(WFOC&&!WATCH[WFOC])WFOC='';
+  $('#wfoc').innerHTML=WFOC?`<span class="wchip on" title="Its parts are first in the list. ✕ to put every watched part first again.">${esc(WATCH[WFOC].code)}<button data-wfx="1" title="Stop putting ${esc(WATCH[WFOC].code)} first">✕</button></span>`:'';
+  if(!$('#wdrop').hidden)wDrop()}
+function wCount(k){return ((D&&D.pos)||[]).filter(x=>String(x.part).toUpperCase().includes(k)).length}
+function wDrop(){const ks=Object.keys(WATCH).sort(),d=$('#wdrop');
+  d.innerHTML=`<div class="wph"><b>Watch list - ${ks.length} code${ks.length===1?'':'s'}, the same list for everyone</b><button id="wdclose" title="Close (Esc)">✕</button></div>`
+    +(ks.length?ks.map(k=>{const w=WATCH[k],n=wCount(k);return `<div class="wrow${WFOC===k?' on':''}" data-wsel="${esc(k)}" title="Click to put its parts first in the list"><b>${esc(w.code)}</b> <span class="muted">${n} part${n===1?'':'s'} to order now · added by ${esc(w.by)}${w.at?' '+dd(String(w.at).slice(0,10)):''}</span><span style="margin-left:auto"><button data-wdet="${esc(k)}" title="Every matching part in full, in the small window">Details</button> <button data-wx="${esc(k)}" title="Take ${esc(w.code)} off the watch list, for everyone">✕ Remove</button></span></div>`}).join('')
+      +(WFOC?'<div class="wrow" data-wsel="" title="Every watched part first, in code order"><span class="muted">↺ Put every watched part first again</span></div>':'')
+      :'<p class="muted" style="margin:8px 0">Nothing on the watch list yet. Type a part code, or part of one, and press + Watch.</p>');
+  d.hidden=false;$('#wpop').hidden=true}
+function wFocus(k){WFOC=k||'';wChips();$('#wdrop').hidden=true;$('#wpop').hidden=true;if(D&&D.pos)poView();
+  const t=$('#t7');if(t){t.scrollTop=0;if(WFOC)t.scrollIntoView({behavior:'smooth',block:'start'})}}
 function wSave(code,action){const by=myName();if(!by)return;
   fetch('/api/live-orders/watch',{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({code,action,by})})
     .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}))
-    .then(j=>{WATCH=j.watch||{};wChips();if(D&&D.pos)poView();if(action==='add'){$('#wq').value='';wShow(code)}else $('#wpop').hidden=true})
+    .then(j=>{WATCH=j.watch||{};if(action==='add'){$('#wq').value='';wFocus(code.trim().toUpperCase())}else{if(WFOC===code.trim().toUpperCase())WFOC='';wChips();if(D&&D.pos)poView();$('#wpop').hidden=true}})
     .catch(e=>alert('The watch list wasn\'t changed: '+e.message))}
 function wShow(q){const pop=$('#wpop');q=String(q||'').trim().toUpperCase();if(q.length<2||!D){pop.hidden=true;return}
   const money=(v,c)=>v==null?'':`${fmtN(v,2)}${c&&c!=='GBP'?' '+esc(c):''}`,pills=(a,n=8)=>(a||[]).slice(0,n).map(w=>`<span class="pill">${esc(w)}</span>`).join('')+((a||[]).length>n?` <span class="muted">+${a.length-n} more</span>`:'');
@@ -692,10 +715,15 @@ function wShow(q){const pop=$('#wpop');q=String(q||'').trim().toUpperCase();if(q
 $('#wq').oninput=()=>wShow($('#wq').value);
 $('#wq').onkeydown=e=>{if(e.key==='Escape'){$('#wpop').hidden=true;e.target.blur()}if(e.key==='Enter')$('#wadd').click()};
 $('#wadd').onclick=()=>{const v=$('#wq').value.trim();if(v.length<3){alert('Type at least 3 characters of the part code first.');$('#wq').focus();return}wSave(v,'add')};
-$('#wchips').onclick=e=>{const x=e.target.closest('[data-wx]');if(x){e.stopPropagation();const w=WATCH[x.dataset.wx]||{code:x.dataset.wx};if(confirm(`Take ${w.code} off the watch list? It's the same list for everyone.`))wSave(w.code,'remove');return}
-  const c=e.target.closest('[data-wk]');if(c)wShow((WATCH[c.dataset.wk]||{}).code||c.dataset.wk)};
+$('#wlbtn').onclick=e=>{e.stopPropagation();if($('#wdrop').hidden)wDrop();else $('#wdrop').hidden=true};
+$('#wdrop').onclick=e=>{if(e.target.id==='wdclose'){$('#wdrop').hidden=true;return}
+  const x=e.target.closest('[data-wx]');if(x){const w=WATCH[x.dataset.wx]||{code:x.dataset.wx};if(confirm(`Take ${w.code} off the watch list? It's the same list for everyone.`))wSave(w.code,'remove');return}
+  const dt_=e.target.closest('[data-wdet]');if(dt_){wShow((WATCH[dt_.dataset.wdet]||{}).code||dt_.dataset.wdet);return}
+  const s_=e.target.closest('[data-wsel]');if(s_)wFocus(s_.dataset.wsel)};
+$('#wfoc').onclick=e=>{if(e.target.closest('[data-wfx]'))wFocus('')};
 $('#wpop').onclick=e=>{if(e.target.id==='wclose')$('#wpop').hidden=true;if(e.target.id==='wpadd')wSave(e.target.dataset.code,'add')};
-document.addEventListener('click',e=>{if(!$('#wpop').hidden&&!e.target.closest('#wbx'))$('#wpop').hidden=true});
+document.addEventListener('click',e=>{if(!e.target.closest('#wbx')){$('#wpop').hidden=true;$('#wdrop').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#wdrop')&&!$('#wdrop').hidden)$('#wdrop').hidden=true});
 // ---------------------------------------------------------------- Late POs, Order lookup, Data checks (26 Nov, read-only)
 const old=k=>`<p class="muted" style="padding:10px">This data file is from before ${k} was added - press Regenerate.</p>`;
 function lateRows(){const st=$('#lst').value,sup=$('#lsup').value,q=$('#lq').value.trim().toLowerCase();
