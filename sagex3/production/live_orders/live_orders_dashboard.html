@@ -97,6 +97,16 @@ tr.wkh.od td{background:color-mix(in srgb,var(--r) 14%,var(--card))}tr.resrow td
 .qa .a{margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.qa .a p{margin:4px 0}
 .qa .gs{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}.qa .gs>b{display:block;margin-bottom:2px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+/* 16 Dec (Dave): Purchasing's watch list of trouble parts - top of PO Suggestions, in yellow; details in a small window */
+.wbx{position:relative;display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:auto;border:2px solid var(--y);border-radius:10px;padding:4px 8px}
+.wbx .wl{font-weight:800;font-size:12px}
+.wchip{display:inline-flex;gap:2px;align-items:center;background:color-mix(in srgb,var(--y) 30%,transparent);border-radius:99px;padding:1px 2px 1px 9px;font-size:12px;font-weight:700;cursor:pointer;margin:1px 2px 1px 0}
+.wchip button{border:0;background:transparent;padding:0 5px;cursor:pointer;color:inherit;font-size:11px}
+.wpop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:min(660px,92vw);max-height:66vh;overflow:auto;background:var(--card);color:var(--t);border:2px solid var(--y);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.35);padding:10px 14px}
+.wpop .wph{display:flex;gap:8px;align-items:center;justify-content:space-between;position:sticky;top:-10px;background:var(--card);padding:4px 0 6px;border-bottom:1px solid var(--line)}
+.wpart{border-bottom:1px solid var(--line);padding:9px 0}.wpart:last-child{border-bottom:0}
+.wkv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:3px 10px;font-size:12.5px;margin-top:5px}.wkv>div:nth-child(odd){color:var(--muted)}
+tr.watch td{background:color-mix(in srgb,var(--y) 24%,transparent)!important}
 input,select,button{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--t);max-width:100%}
 button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
 .y{background:var(--y);color:#1c1c1c;border-color:var(--y);font-weight:800}
@@ -211,7 +221,10 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
     <div class="bar"><select id="pst"><option value="now">Order now (and late)</option><option value="week">Now and this week</option><option value="">All</option></select>
       <select id="pfor" title="What the parts are needed for"><option value="">Works orders and FGSL sales orders</option><option value="WO">Works order materials</option><option value="SO">FGSL - bought in and sold (sales orders)</option></select>
       <select id="pco"><option value="">Orders and call-offs</option><option value="0">Orders only</option><option value="1">Call-offs only</option></select>
-      <input id="pq" placeholder="Search part, description or supplier" size="30"><button id="csv3">Export CSV</button><span class="muted" id="pcount"></span></div>
+      <input id="pq" placeholder="Search part, any description or supplier" size="30"><button id="csv3">Export CSV</button><span class="muted" id="pcount"></span>
+      <div class="wbx" id="wbx" title="Trouble parts: always at the top of PO Suggestions, in yellow - one list for everyone"><span class="wl">👁 Watch list</span><span id="wchips"></span>
+        <input id="wq" placeholder="Part code, or any part of it" size="20" autocomplete="off" aria-label="Look up a part code, or add it to the watch list"><button id="wadd" title="Add what you've typed to the watch list, for everyone">+ Watch</button>
+        <div class="wpop" id="wpop" hidden></div></div></div>
     <div class="tbl" id="t7"></div></div></section>
 
   <section class="view" id="v-lp"><div class="card">
@@ -300,6 +313,8 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
       <li>Each line is a bought-in part the open works orders are short of. <b>To order</b> = what all the open works orders need, less what's in stock, on open purchase orders and on works orders - the same figure as Shortages.</li>
       <li><b>Needed by</b> is the due date of the first works order the stock and open orders can't cover. <b>Order by</b> = needed by less the part's usual lead time - worked out from its purchase orders in Sage X3 (order date to expected receipt). A lead time marked * is an assumed 14 days: the part has no purchase orders in X3 yet.</li>
       <li><b>Status:</b> <span class="st RED">Late</span> the works order needing it is already due · <span class="st RED">Order now</span> the order-by date has come · <span class="st AMBER">This week</span> order within 7 days · <span class="st GREEN">Later</span>. Parts marked <b>call-off</b> (sheet, powder, packing, pallets, wire, carriage) are called off against an agreement rather than ordered per job.</li>
+      <li><b>👁 Watch list</b> (16 Dec, Dave): type a part code, or any part of one (the start or a bit from the middle), in the box at the right. A small window shows every matching part in full - to order, order by, needed by, stock, POs, last supplier and price, lead time, the works and sales orders - without changing the list. <b>+ Watch</b> (or Enter) adds it to the watch list: every part with it in the code then sits at the <b>top of PO Suggestions, in yellow</b>, whatever the filters say. It's one list for everyone, with who added each; click a code to see its parts, ✕ to take it off. It's a plain rule - the code is found anywhere in the part code - not AI.</li>
+      <li><b>Description</b> shows all three of the part's Sage X3 descriptions, and the search box and the column search look in all three.</li>
       <li><b>Last supplier</b>, <b>last price</b> and <b>last ordered</b> come from the part's most recent purchase order in Sage X3 - a starting point, not a rule.</li>
       <li><b>Raise the order in Sage X3 as now.</b> Nothing on this page is sent to X3. At the next Regenerate the new order counts as on order, and the line drops off or shrinks. <b>Export CSV</b> gives you the list to work from.</li></ol>
     <p class="note">Check before ordering: minimum order quantities, pack sizes and price breaks aren't in the suggestion yet, and a sub-assembly made in house can already be on a works order.</p>
@@ -614,20 +629,64 @@ document.addEventListener('click',e=>{const a=e.target.closest('#tomrp,[data-tom
   try{if(window.top!==window){window.top.location.hash='fgsl';return}}catch(x){}location.href='/#fgsl'});
 const PST={LATE:['Late','RED'],NOW:['Order now','RED'],WEEK:['This week','AMBER'],LATER:['Later','GREEN'],NODATE:['No date','']};
 function poRows(){const st=$('#pst').value,co=$('#pco').value,q=$('#pq').value.trim().toLowerCase(),fo=($('#pfor')||{}).value||'';
-  return (D.pos||[]).filter(x=>(!st||(st==='now'?['LATE','NOW'].includes(x.status):['LATE','NOW','WEEK'].includes(x.status)))&&(!co||String(+!!x.call_off)===co)&&
-    (!fo||(fo==='SO'?(x.sos||[]).length>0:(x.wos||[]).length>0))&&
-    (!q||[x.part,x.des,x.supplier,x.supplier_name,...(x.sos||[])].some(v=>String(v||'').toLowerCase().includes(q))))}
+  return (D.pos||[]).filter(x=>(watchOf(x.part)||(!st||(st==='now'?['LATE','NOW'].includes(x.status):['LATE','NOW','WEEK'].includes(x.status)))&&(!co||String(+!!x.call_off)===co)&&
+    (!fo||(fo==='SO'?(x.sos||[]).length>0:(x.wos||[]).length>0)))&&
+    (!q||[x.part,x.des,x.des2,x.des3,x.supplier,x.supplier_name,...(x.sos||[])].some(v=>String(v||'').toLowerCase().includes(q))))
+    .sort((a,b)=>(!!watchOf(b.part))-(!!watchOf(a.part)))}
 function poView(){if(!D.pos){$('#t7').innerHTML='<p class="muted" style="padding:10px">This data file is from before PO Suggestions were added - press Regenerate.</p>';$('#pcount').textContent='';return}
-  const R=poRows();$('#pcount').textContent=`${fmtN(R.length)} of ${fmtN(D.pos.length)} parts`;
+  const R=poRows(),nw=R.filter(x=>watchOf(x.part)).length;$('#pcount').textContent=`${fmtN(R.length)} of ${fmtN(D.pos.length)} parts${nw?` · ${nw} watched, at the top`:''}`;
   const money=(v,c)=>v==null?'':`${fmtN(v,2)}${c&&c!=='GBP'?' '+esc(c):''}`;
   $('#t7').innerHTML=R.length?`<table><thead><tr><th>Status</th><th>Order by</th><th>Needed by</th><th>Part</th><th>Description</th><th class="n">To order</th><th>Unit</th><th>Last supplier</th><th class="n">Last price</th><th class="n">Est. value</th><th class="n">Lead (days)</th><th>Last ordered</th><th class="n">In stock</th><th class="n">On PO</th><th>Next PO</th><th title="Works orders: materials for works orders; FGSL sales orders: bought in and sold as they are; Both">For</th><th>Works orders</th><th>Sales orders (FGSL)</th></tr></thead><tbody>`+
-    R.map(x=>{const s=PST[x.status]||['',''];return `<tr><td><span class="st ${s[1]}" title="${esc(x.label)}">${s[0]}</span>${x.call_off?' <span class="pill" title="Called off against an agreement rather than ordered per job">call-off</span>':''}</td><td style="${x.order_by&&x.order_by<=today?'color:var(--r);font-weight:700':''}">${dd(x.order_by)}</td><td>${dd(x.needed_by)}</td><td><b>${esc(x.part)}</b></td><td class="wrap">${esc(x.des)}</td><td class="n"><b>${fmtN(x.short,2)}</b></td><td>${esc(x.unit)}</td><td title="${esc(x.supplier||'')}">${x.supplier_name?esc(x.supplier_name):x.supplier?esc(x.supplier):'<span class="muted">none in X3</span>'}</td><td class="n">${x.price!=null?money(x.price,x.cur)+(x.pu?` <span class="muted">/${esc(x.pu)}</span>`:''):''}</td><td class="n">${money(x.value,x.cur)}</td><td class="n" title="${esc(x.lead_from)}">${x.lead}${/assumed/.test(x.lead_from)?'<span class="muted">*</span>':''}</td><td>${dd(x.last_order)}</td><td class="n">${fmtN(x.stock,2)}</td><td class="n">${fmtN(x.on_po,2)}</td><td>${dd(x.next_po)}</td><td>${(x.sos||[]).length?((x.wos||[]).length?'Both':'<b>FGSL sales orders</b>'):'Works orders'}</td><td class="wrap">${x.wos.slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${x.wos.length>5?` <span class="muted">+${x.wos.length-5}</span>`:''}</td><td class="wrap">${(x.sos||[]).slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${(x.sos||[]).length>5?` <span class="muted">+${x.sos.length-5}</span>`:''}</td></tr>`}).join('')+
+    R.map(x=>{const s=PST[x.status]||['',''],wt=watchOf(x.part);return `<tr class="${wt?'watch':''}"${wt?` title="On the watch list (${esc((WATCH[wt]||{}).code||wt)})"`:''}><td><span class="st ${s[1]}" title="${esc(x.label)}">${s[0]}</span>${x.call_off?' <span class="pill" title="Called off against an agreement rather than ordered per job">call-off</span>':''}</td><td style="${x.order_by&&x.order_by<=today?'color:var(--r);font-weight:700':''}">${dd(x.order_by)}</td><td>${dd(x.needed_by)}</td><td>${wt?'👁 ':''}<b>${esc(x.part)}</b></td><td class="wrap">${esc(x.des)}${x.des2?`<div class="muted">${esc(x.des2)}</div>`:''}${x.des3?`<div class="muted">${esc(x.des3)}</div>`:''}</td><td class="n"><b>${fmtN(x.short,2)}</b></td><td>${esc(x.unit)}</td><td title="${esc(x.supplier||'')}">${x.supplier_name?esc(x.supplier_name):x.supplier?esc(x.supplier):'<span class="muted">none in X3</span>'}</td><td class="n">${x.price!=null?money(x.price,x.cur)+(x.pu?` <span class="muted">/${esc(x.pu)}</span>`:''):''}</td><td class="n">${money(x.value,x.cur)}</td><td class="n" title="${esc(x.lead_from)}">${x.lead}${/assumed/.test(x.lead_from)?'<span class="muted">*</span>':''}</td><td>${dd(x.last_order)}</td><td class="n">${fmtN(x.stock,2)}</td><td class="n">${fmtN(x.on_po,2)}</td><td>${dd(x.next_po)}</td><td>${(x.sos||[]).length?((x.wos||[]).length?'Both':'<b>FGSL sales orders</b>'):'Works orders'}</td><td class="wrap">${x.wos.slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${x.wos.length>5?` <span class="muted">+${x.wos.length-5}</span>`:''}</td><td class="wrap">${(x.sos||[]).slice(0,5).map(w=>`<span class="pill">${esc(w)}</span>`).join('')}${(x.sos||[]).length>5?` <span class="muted">+${x.sos.length-5}</span>`:''}</td></tr>`}).join('')+
     '</tbody></table><p class="note" style="padding:8px 8px 0">* Lead time assumed 14 days - this part has no purchase orders in Sage X3 yet. Hover a lead time to see where it came from. Est. value = to order × last price, only where the purchase and stock units match.</p>'
     :'<p class="muted" style="padding:10px">Nothing to order for this filter - stock, open POs and works orders cover it.</p>'}
 try{const v=localStorage.getItem('loPfor');if(v!==null&&$('#pfor'))$('#pfor').value=v}catch(e){}
 ['#pst','#pco','#pfor'].forEach(x=>$(x).onchange=()=>{if(x==='#pfor'){try{localStorage.setItem('loPfor',$('#pfor').value)}catch(e){}}poView()});$('#pq').oninput=poView;
-$('#csv3').onclick=()=>csv(`PO_Suggestions_${today}.csv`,['Status','Order by','Needed by','Part','Description','To order','Unit','Call-off','Last supplier','Last price','Currency','Per','Est. value','Lead time (days)','Lead time from','Last ordered','In stock','On PO','Next PO','Needed (all orders)','Works orders','For','Sales orders (FGSL)','Supplier code'],
-  poRows().map(x=>[x.label,x.order_by,x.needed_by,x.part,x.des,x.short,x.unit,x.call_off?'Yes':'',x.supplier_name||x.supplier,x.price,x.cur,x.pu,x.value,x.lead,x.lead_from,x.last_order,x.stock,x.on_po,x.next_po,x.need,x.wos.join(' '),x.kind||'Works orders',(x.sos||[]).join(' '),x.supplier||'']));
+$('#csv3').onclick=()=>csv(`PO_Suggestions_${today}.csv`,['Status','Order by','Needed by','Part','Description','To order','Unit','Call-off','Last supplier','Last price','Currency','Per','Est. value','Lead time (days)','Lead time from','Last ordered','In stock','On PO','Next PO','Needed (all orders)','Works orders','For','Sales orders (FGSL)','Supplier code','Description 2','Description 3','Watch list'],
+  poRows().map(x=>[x.label,x.order_by,x.needed_by,x.part,x.des,x.short,x.unit,x.call_off?'Yes':'',x.supplier_name||x.supplier,x.price,x.cur,x.pu,x.value,x.lead,x.lead_from,x.last_order,x.stock,x.on_po,x.next_po,x.need,x.wos.join(' '),x.kind||'Works orders',(x.sos||[]).join(' '),x.supplier||'',x.des2||'',x.des3||'',watchOf(x.part)?'Yes':'']));
+// ---------------------------------------------------------------- the watch list (16 Dec)
+// Dave: "a box added that we can type in PART CODEs that cause us trouble ... bring these to the top of the PO Suggestions
+// and highlights them in yellow". James: "enter a part code - any part of it, the start or some of the middle - and it will
+// bring up just in that little window the full details - not in the main view". A plain rule, not AI: a watched code is
+// matched anywhere in a part code. One list for everyone, kept on the server (/api/live-orders/watch), who and when.
+let WATCH={};
+function watchOf(p){const u=String(p||'').toUpperCase();return Object.keys(WATCH).find(k=>u.includes(k))||''}
+function loadWatch(){if(!onPortal)return Promise.resolve();return fetch('/api/live-orders/watch',{headers:HD()}).then(r=>r.ok?r.json():null)
+  .then(j=>{if(j){WATCH=j.watch||{};wChips();if(D&&D.pos)poView()}}).catch(()=>{})}
+function wChips(){$('#wchips').innerHTML=Object.keys(WATCH).sort().map(k=>{const w=WATCH[k];return `<span class="wchip" data-wk="${esc(k)}" title="Added by ${esc(w.by)} ${esc(String(w.at||'').replace('T',' '))}${w.note?' - '+esc(w.note):''}. Click to see its details.">${esc(w.code)}<button data-wx="${esc(k)}" title="Take ${esc(w.code)} off the watch list">✕</button></span>`}).join('')}
+function wSave(code,action){const by=myName();if(!by)return;
+  fetch('/api/live-orders/watch',{method:'POST',headers:{...HD(),'Content-Type':'application/json'},body:JSON.stringify({code,action,by})})
+    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}))
+    .then(j=>{WATCH=j.watch||{};wChips();if(D&&D.pos)poView();if(action==='add'){$('#wq').value='';wShow(code)}else $('#wpop').hidden=true})
+    .catch(e=>alert('The watch list wasn\'t changed: '+e.message))}
+function wShow(q){const pop=$('#wpop');q=String(q||'').trim().toUpperCase();if(q.length<2||!D){pop.hidden=true;return}
+  const money=(v,c)=>v==null?'':`${fmtN(v,2)}${c&&c!=='GBP'?' '+esc(c):''}`,pills=(a,n=8)=>(a||[]).slice(0,n).map(w=>`<span class="pill">${esc(w)}</span>`).join('')+((a||[]).length>n?` <span class="muted">+${a.length-n} more</span>`:'');
+  const P=(D.pos||[]).filter(x=>String(x.part).toUpperCase().includes(q)),seen=new Set(P.map(x=>x.part));
+  const C=(MAT||[]).filter(a=>String(a.c).toUpperCase().includes(q)&&!seen.has(a.c));
+  const on=WATCH[q];
+  const one=x=>{const s=PST[x.status]||['',''];return `<div class="wpart"><div>${watchOf(x.part)?'👁 ':''}<b style="font-size:15px">${esc(x.part)}</b> <span class="st ${s[1]}">${s[0]}</span>${x.call_off?' <span class="pill">call-off</span>':''}</div>
+    <div class="muted">${[x.des,x.des2,x.des3].filter(Boolean).map(esc).join(' · ')}</div><div class="wkv">
+    <div>To order</div><div><b>${fmtN(x.short,2)} ${esc(x.unit)}</b> - needed by all orders ${fmtN(x.need,2)}</div>
+    <div>Order by · needed by</div><div><b style="${x.order_by&&x.order_by<=today?'color:var(--r)':''}">${dd(x.order_by)||'-'}</b> · ${dd(x.needed_by)||'-'}</div>
+    <div>In stock · on PO · on WO</div><div>${fmtN(x.stock,2)} · ${fmtN(x.on_po,2)} · ${fmtN(x.on_wo,2)}${x.next_po?` - next PO due ${dd(x.next_po)}`:''}</div>
+    <div>Last supplier</div><div>${x.supplier_name?esc(x.supplier_name)+` <span class="muted">(${esc(x.supplier)})</span>`:x.supplier?esc(x.supplier):'<span class="muted">none in Sage X3</span>'}</div>
+    <div>Last price · ordered</div><div>${x.price!=null?money(x.price,x.cur)+(x.pu?' /'+esc(x.pu):''):'-'} · ${dd(x.last_order)||'-'}${x.value!=null?` · est. value ${money(x.value,x.cur)}`:''}</div>
+    <div>Lead time</div><div>${x.lead} days <span class="muted">(${esc(x.lead_from)})</span></div>
+    ${(x.wos||[]).length?`<div>Works orders</div><div>${pills(x.wos)}</div>`:''}${(x.sos||[]).length?`<div>FGSL sales orders</div><div>${pills(x.sos)}</div>`:''}</div></div>`};
+  const cov=a=>`<div class="wpart"><div>${watchOf(a.c)?'👁 ':''}<b style="font-size:15px">${esc(a.c)}</b> <span class="st GREEN">Covered</span></div><div class="muted">${esc(a.d)}</div><div class="wkv">
+    <div>Needed</div><div>${fmtN(a.need,2)} by ${fmtN(a.n)} works order${a.n===1?'':'s'}${a.first?`, first due ${dd(a.first)}`:''}</div>
+    <div>In stock · on PO · on WO</div><div>${fmtN(a.stock,2)} · ${fmtN(a.po,2)} · ${fmtN(a.wo,2)} - nothing to order</div>
+    <div>Works orders</div><div>${pills([...a.ws])}</div></div></div>`;
+  pop.innerHTML=`<div class="wph"><span><b>${P.length+C.length} part${P.length+C.length===1?'':'s'} with “${esc(q)}” in the code</b>${on?` <span class="muted">· on the watch list (${esc(on.by)})</span>`:''}</span><span>${!on&&q.length>=3?`<button id="wpadd" data-code="${esc(q)}">+ Watch ${esc(q)}</button> `:''}<button id="wclose" title="Close (Esc)">✕</button></span></div>`
+    +(P.map(one).join('')+C.slice(0,30).map(cov).join('')||`<p class="muted" style="margin:8px 0">No part in PO Suggestions or Shortages has “${esc(q)}” in its code: no open works order or FGSL sales order needs one. You can still watch it, so it comes to the top the moment one does.</p>`);
+  pop.hidden=false}
+$('#wq').oninput=()=>wShow($('#wq').value);
+$('#wq').onkeydown=e=>{if(e.key==='Escape'){$('#wpop').hidden=true;e.target.blur()}if(e.key==='Enter')$('#wadd').click()};
+$('#wadd').onclick=()=>{const v=$('#wq').value.trim();if(v.length<3){alert('Type at least 3 characters of the part code first.');$('#wq').focus();return}wSave(v,'add')};
+$('#wchips').onclick=e=>{const x=e.target.closest('[data-wx]');if(x){e.stopPropagation();const w=WATCH[x.dataset.wx]||{code:x.dataset.wx};if(confirm(`Take ${w.code} off the watch list? It's the same list for everyone.`))wSave(w.code,'remove');return}
+  const c=e.target.closest('[data-wk]');if(c)wShow((WATCH[c.dataset.wk]||{}).code||c.dataset.wk)};
+$('#wpop').onclick=e=>{if(e.target.id==='wclose')$('#wpop').hidden=true;if(e.target.id==='wpadd')wSave(e.target.dataset.code,'add')};
+document.addEventListener('click',e=>{if(!$('#wpop').hidden&&!e.target.closest('#wbx'))$('#wpop').hidden=true});
 // ---------------------------------------------------------------- Late POs, Order lookup, Data checks (26 Nov, read-only)
 const old=k=>`<p class="muted" style="padding:10px">This data file is from before ${k} was added - press Regenerate.</p>`;
 function lateRows(){const st=$('#lst').value,sup=$('#lsup').value,q=$('#lq').value.trim().toLowerCase();
@@ -849,13 +908,14 @@ document.addEventListener('dragover',e=>e.preventDefault());document.addEventLis
 // Portal: opened as /api/live-orders/dashboard#key=<key>. The key (after #) never reaches the server; kept for this tab only.
 let sdiKey='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
 const onPortal=/\/api\/live-orders\/dashboard$/.test(location.pathname);
+if(!onPortal)$('#wbx').style.display='none';   // the watch list is kept by the portal
 // The X3 environment (22 Nov): SDI Mig (test) or We are SDI (UAT, where the users test). Remembered on this PC.
 const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
 let ENV='mig';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q]){ENV=q;localStorage.setItem('sdiX3Env',q)}}catch(e){}
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const src=new URLSearchParams(location.search).get('data')||(onPortal?U('/api/live-orders/latest'):null);
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
-function load(url,name){return fetch(url,{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}).then(d=>{cur=name||'';render(d);markCur();loadNotes();loadCap()}).catch(e=>{D=null;document.body.classList.add('nodata');const none=/^404/.test(e.message);
+function load(url,name){return fetch(url,{headers:HD()}).then(r=>{if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}).then(d=>{cur=name||'';render(d);markCur();loadNotes();loadCap();loadWatch()}).catch(e=>{D=null;document.body.classList.add('nodata');const none=/^404/.test(e.message);
   $('#asat').textContent=`No Live Orders data yet for ${ENVS[ENV]}`;
   $('#drop').classList.remove('hide');$('#drop').innerHTML=`<b>No Live Orders data yet for ${esc(ENVS[ENV])}</b><br><span class="muted">${none?"It hasn't been generated in this environment yet":esc(e.message)}${onPortal?' - press Regenerate':''}</span>`;showEnv()})}
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');if(!onPortal)return;

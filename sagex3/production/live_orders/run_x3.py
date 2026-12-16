@@ -42,7 +42,9 @@ SHARE = os.environ.get("LIVE_ORDERS_SHARE", r"\\sdi-dc01\shareddata$\Shared\Oper
 
 TRANSACTIONS = ["works_orders", "wo_products", "wo_materials", "wo_operations", "stock", "so_lines",   # every run
                 "po_lines"]                      # 6 Dec: wo_operations, for works orders with no route of their own
-MASTER = ["products", "boms", "routes"]                                                               # once a day
+MASTER = ["products", "boms", "routes", "suppliers"]                                                  # once a day
+# 16 Dec (Dave: "Last Supplier be the name of the supplier"): suppliers once a day too, so PO Suggestions and the BOM
+# always show the supplier's name - before, Live Orders only had names when another screen had pulled them
 
 
 BOOK = re.compile(r"^SDI_Live_Orders_(?:(MIG|UAT)_)?(\d{4}-\d\d-\d\d_\d{4,6})$")

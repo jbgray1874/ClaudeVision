@@ -659,6 +659,8 @@ def build(extract, out_dir, products_path, boms_path, routes_path, dave=None, le
     po_sug = suggest(wos, stock, pos, on_wo, prods, hist, today, CALL_OFF, so_demand=fg_so)
     for s_ in po_sug:                               # 15 Dec: the last supplier's name beside its code
         s_["supplier_name"] = sup_names.get(s_["supplier"], "") if s_["supplier"] else ""
+        p_ = prods.get(s_["part"]) or {}            # 16 Dec (Dave): "Description search incorporate all 3 SAGE descriptions"
+        s_["des2"], s_["des3"] = str(p_.get("des2") or "").strip(), str(p_.get("des3") or "").strip()
     # Late POs (Purchasing), Order lookup (Customer Services), Go-live data checks (26 Nov) - read-only lists
     from daily_lists import data_checks, late_pos, order_lookup
     lists = dict(lpo=late_pos(grids["POH"], wos, prods, today), sol=order_lookup(grids["SOH"], wos, sug, prods, today))

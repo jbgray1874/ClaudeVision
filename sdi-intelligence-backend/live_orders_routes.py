@@ -27,6 +27,8 @@ Endpoints (X-SDI-Key on all but the dashboard page, which holds no data):
     GET  /api/live-orders/preview/{name}    its tabs and first rows (xlsx_preview.py), to look without Excel
     GET  /api/live-orders/notes             Production's notes typed in the portal (25 Nov), who and when
     POST /api/live-orders/notes             save one (wo, key, value, by)
+    GET  /api/live-orders/watch             Purchasing's watch list of trouble parts (16 Dec, Dave) - one for SDI
+    POST /api/live-orders/watch             add or remove one ({"code", "action": "add"|"remove", "by", "note"})
     GET  /api/live-orders/capacity          capacity settings, week changes and pencilled-in jobs (4 Dec, Rachael)
     POST /api/live-orders/capacity          one change (process / week / shopweek / reserve / unreserve, by)
     POST /api/live-orders/ask               ask the user guide (guide_ask.py: Claude, or the matching guide sections)
@@ -430,6 +432,60 @@ def notes_post(body: dict = Body(...), env: str = "mig", x_sdi_key: str | None =
             lg.write(json.dumps({"at": at, "by": by, "wo": wo, "key": key, "old": old, "new": value},
                                 ensure_ascii=False) + "\n")
     return {"wo": wo, "key": key, "v": value, "by": by, "at": at}
+
+
+# ---------------------------------------------------------------- Purchasing's watch list (16 Dec, Dave)
+# Dave: "a box added that we can type in PART CODEs that cause us trouble ... bring these to the top of the PO Suggestions
+# and highlights them in yellow. We suffer at the moment from troublesome parts being buried in the MRP list". A plain
+# rule, not AI: a code is matched anywhere in the part code ("PAINT" watches PAINT085 and PAINT658). One list for SDI,
+# whichever environment is shown (like capacity) - <runs>\po_watch.json, every change in po_watch_log.jsonl.
+_watch_lock = threading.Lock()
+WATCH_CODE_RE = re.compile(r"^[^<>|\x00-\x1f]{3,40}$")
+
+
+def _watch_read():
+    f = RUNS / "po_watch.json"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except (OSError, ValueError):
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+@router.get("/watch")
+def watch_get(x_sdi_key: str | None = Header(default=None)):
+    _check_key(x_sdi_key)
+    return {"watch": _watch_read(), "now": dt.datetime.now().isoformat(timespec="seconds")}
+
+
+@router.post("/watch")
+def watch_post(body: dict = Body(...), x_sdi_key: str | None = Header(default=None)):
+    """{"code": "PAINT085", "action": "add" | "remove", "by": "Dave", "note": "why it's watched"}."""
+    _check_key(x_sdi_key)
+    code, action = str(body.get("code") or "").strip(), str(body.get("action") or "add")
+    by, note = str(body.get("by") or "").strip()[:60], str(body.get("note") or "").strip()[:300]
+    if not WATCH_CODE_RE.match(code):
+        raise HTTPException(status_code=400, detail="A part code, or part of one: 3 to 40 characters")
+    if action not in ("add", "remove"):
+        raise HTTPException(status_code=400, detail="action is add or remove")
+    if not by or re.search(r"[<>\x00-\x1f]", by + note):
+        raise HTTPException(status_code=400, detail="Your name is needed, so others can see who changed the list")
+    at, key = dt.datetime.now().isoformat(timespec="seconds"), code.upper()
+    with _watch_lock:
+        RUNS.mkdir(parents=True, exist_ok=True)
+        store = _watch_read()
+        if action == "add":
+            if key not in store and len(store) >= 300:
+                raise HTTPException(status_code=400, detail="The watch list is full (300) - remove some first")
+            store[key] = {"code": code, "by": by, "at": at, "note": note}
+        else:
+            store.pop(key, None)
+        tmp = RUNS / "po_watch.json.tmp"
+        tmp.write_text(json.dumps(store, ensure_ascii=False, indent=0), encoding="utf-8")
+        os.replace(tmp, RUNS / "po_watch.json")
+        with open(RUNS / "po_watch_log.jsonl", "a", encoding="utf-8") as lg:
+            lg.write(json.dumps({"at": at, "by": by, "action": action, "code": code, "note": note}, ensure_ascii=False) + "\n")
+    return {"watch": store}
 
 
 # ---------------------------------------------------------------- capacity and pencilled-in work (4 Dec, Rachael)
