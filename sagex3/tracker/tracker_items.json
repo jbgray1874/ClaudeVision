@@ -4036,7 +4036,7 @@
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
    "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
-   "latest": "17 Dec 10:03: Marc - customer-owned parts move to FGSL (not standard-costed), no BOM/route, stock at £0 (238 parts, £159,362.87 in our file). Waiting: Simon (CO MTC, works order 70021503), Marc (2027 labour per unit; how the category change is loaded), James Ryan (stock valuation and possible double postings).",
+   "latest": "17 Dec: GL stock at 30 Nov worked out from Access (proven against the 31 Oct TB): 139000 £4,083,250.26, 132100 labour in stock £106,961.13, 132000 -£99,594.58, 132200 WIP China £4,862,698.24. GL labour (£107k) is far below Access's stock-report labour (£738,715). Questions to Claire: how the monthly labour journal is calculated, is period 11 closed, does 132200 belong in the take-on.",
    "updated": "2026-12-17"
   },
   {
