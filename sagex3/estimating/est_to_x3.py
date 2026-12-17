@@ -427,20 +427,28 @@ def template_blocks(ws):
     for r in range(1, ws.max_row + 1):
         t = re.sub(r"\s+", " ", str(v(f"C{r}") or "").strip().lower())
         for key, pat in BLOCK_HEADS:
-            if key not in at and re.fullmatch(pat + r"(\s*\(.*\))?:?", t):
+            if key not in at and re.fullmatch(pat + r"(\s*\(.*)?:?", t):
                 at[key] = r
-    if not all(k in at for k, _ in BLOCK_HEADS) or not (at["std"] < at["wire"] < at["sheet"] < at["other"] < at["totmat"]
-                                                        < at["lab"] < at["totlab"]):
+    # 17 Dec (Dave, TES-401912-21): an estimate with no Other Sheet Material block fell back to the fixed rows and read
+    # labour from row 63 when it started at 60 - only the last of 4 operations loaded. Wire, Sheet Steel and Other Sheet
+    # Material are optional now: a block whose heading isn't there is empty, and each block ends at the next heading found.
+    need = ("std", "totmat", "lab", "totlab")
+    if not all(k in at for k in need) or not (at["std"] < at["totmat"] < at["lab"] < at["totlab"]):
         return dict(TEMPLATE_ROWS), "the standard template's rows (not every block heading was found)"
+    for k in ("wire", "sheet", "other"):                     # an optional heading must sit between the material headings
+        if k in at and not at["std"] < at[k] < at["totmat"]:
+            del at[k]
 
     def first(h):                                            # the row after the heading, or after its column headings
         nxt = h + 1
         words = " ".join(str(v(f"{c}{nxt}") or "").strip().lower() for c in "CDEH")
         return nxt + 1 if any(w in words for w in HEADER_WORDS) or "part code" in words else nxt
-    rows = dict(std=(first(at["std"]), at["wire"] - 1), wire=(first(at["wire"]), at["sheet"] - 1),
-                sheet=(first(at["sheet"]), at["other"] - 1), other=(first(at["other"]), at["totmat"] - 1),
-                lab=(first(at["lab"]), at["totlab"] - 1), totmat=at["totmat"], totlab=at["totlab"])
-    return rows, "found by their headings"
+    found = sorted(at.values())
+    end = lambda k: next(r for r in found if r > at[k]) - 1
+    rows = {k: ((first(at[k]), end(k)) if k in at else (1, 0)) for k in ("std", "wire", "sheet", "other", "lab")}
+    rows.update(totmat=at["totmat"], totlab=at["totlab"])
+    gone = [n for k, n in (("wire", "Wire"), ("sheet", "Sheet Steel"), ("other", "Other Sheet Material")) if k not in at]
+    return rows, "found by their headings" + (f" (no {', '.join(gone)} block)" if gone else "")
 
 
 def read_template(ws, sheets, wcmap, material="CR4"):
@@ -519,11 +527,35 @@ def read_template(ws, sheets, wcmap, material="CR4"):
                             how=f"60 ÷ {clean(v(f'I{r}'))} per hour (I{r}) × {clean(v(f'H{r}'))} per unit (H{r})",
                             setup_cell=f"L{r}", owner=own(r)))
     head["labour_parent"] = parent
-    head["blocks"] = (f"{how}: standard materials {R['std'][0]}-{R['std'][1]}, wire {R['wire'][0]}-{R['wire'][1]}, "
-                      f"sheet steel {R['sheet'][0]}-{R['sheet'][1]}, other sheet material {R['other'][0]}-{R['other'][1]}, "
-                      f"labour {R['lab'][0]}-{R['lab'][1]}")
+    span = lambda k: f"{R[k][0]}-{R[k][1]}" if R[k][0] <= R[k][1] else "none"
+    head["blocks"] = (f"{how}: standard materials {span('std')}, wire {span('wire')}, sheet steel {span('sheet')}, "
+                      f"other sheet material {span('other')}, labour {span('lab')}")
     pre.insert(0, ["INFO", "Blocks", "Rows read - " + head["blocks"], "each block is found by its heading in column C, "
                    "so added or removed rows don't matter"])
+    # 17 Dec: the lines read must add up to the estimate's own totals (column M). If they don't, rows were missed (a
+    # changed layout) - a STOP, never a half route or BOM loaded into Sage X3 as READY.
+    # The totals are found by their own headings, so the check still holds when the blocks fell back to the fixed rows
+    # (that fallback is what read only row 63 of Dave's labour); "Total ..." rows inside a block are never counted.
+    m = lambda r: num(v(f"M{r}"))
+    is_total = lambda r: str(v(f"C{r}") or "").strip().lower().startswith("total")
+    tot_at = {}
+    for r in range(1, ws.max_row + 1):
+        t = re.sub(r"\s+", " ", str(v(f"C{r}") or "").strip().lower())
+        for key, pat in (("totmat", r"total material cost"), ("totlab", r"total labour cost")):
+            if key not in tot_at and re.match(pat, t):
+                tot_at[key] = r
+    for label, keys, tot in (("Labour", ("lab",), "totlab"), ("Materials", ("std", "wire", "sheet", "other"), "totmat")):
+        got = sum(m(r) for k in keys for r in range(R[k][0], R[k][1] + 1) if not is_total(r))
+        R_tot = tot_at.get(tot, R[tot])
+        want = m(R_tot)
+        if want and abs(got - want) > max(0.01, 0.002 * abs(want)):
+            pre.append(["STOP", f"M{R_tot}", f"{label}: the rows read add up to {got:,.4f} a unit, but the estimate's total "
+                        f"(M{R_tot}) is {want:,.4f}", "some rows weren't read - the layout may have changed. Send the "
+                        "estimate to James Gray; nothing can be published from it"])
+    lost = [r for r in range(R["lab"][0], R["lab"][1] + 1) if m(r) and not is_total(r) and r not in {o["row"] for o in ops}]
+    if lost:
+        pre.append(["WARN", "Labour", f"Labour rows with a value but not read as an operation: {', '.join(map(str, lost))}",
+                    "an operation needs a type in C, a quantity per unit in H and a rate per hour in I"])
     # 2 Dec (Dave, DAVE4 / DAVE5): an estimate that builds several parts - each made part, joinery part and sub-assembly
     # with its own code in column A and its own operations. 7 Dec (Dave's answers): "CELL A5 for the PARENT PART";
     # "WE WILL ALWAYS USE COLUMN A WHEN WE WANT TO CREATE THEM"; each sub-part is its own product in Sage X3 with its own
