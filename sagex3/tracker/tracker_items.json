@@ -4036,8 +4036,8 @@
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
    "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
-   "latest": "16 Dec 17:11: email with the 18-tab workbook sent; Marc (16:49): roll-up not realistic in the window - keep the signed-off historic standards at go-live, estimating integration afterwards. Proposed: agree; keep historic standards for made products, correct only the clearly wrong ones (placeholders, MS-0347061 and similar, customer-owned) from Access material + Access labour. Open: Claire - GL split and 30 Nov stock balance.",
-   "updated": "2026-12-16"
+   "latest": "17 Dec 09:25: Marc's roll-up extract has material columns only (2027 material on made stock £640,609.89 v Access material £631,786.00); labour not in it - asked for. Simon: customer-owned parts with no BOM/route and £0 cost - 238 parts, £159,362.87 in our stock file; rule ready to build once he confirms CO MTC and one open works order.",
+   "updated": "2026-12-17"
   },
   {
    "id": "SCRUM-415",
