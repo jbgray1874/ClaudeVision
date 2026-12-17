@@ -1544,7 +1544,9 @@
    "finance_only": true,
    "kind": "Jira item",
    "jira_updated": "2026-11-16",
-   "sdi_only": false
+   "sdi_only": false,
+   "latest": "17 Dec 14:45: from 1 November (Morrisons year), orders placed by Morrisons itself left out, Sage X3 source from go-live, monthly email on the 2nd working day (rebate_monthly_email.py). Open with Nick: HH Associates line, Coca-Cola standbay.",
+   "updated": "2026-12-17"
   },
   {
    "id": "SCRUM-276",
