@@ -58,18 +58,18 @@ def main():
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
-    path, summary = boms.build(run, rows, code)
+    path, summary = boms.build(run, rows, code, products.CUSTOMER_OWNED)
     print(f"BOMs: {path.name}")
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
-    path, summary = routes.build(run, rows, code)
+    path, summary = routes.build(run, rows, code, products.CUSTOMER_OWNED)
     print(f"Routes: {path.name if path else '-'}")
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
     path, summary = costs.build(run, rows, code, a.previous_costs, products.S_COPIES, a.cost_year,
-                                made_at_lot_cost=a.made_stock_at_lot_cost)
+                                made_at_lot_cost=a.made_stock_at_lot_cost, customer_owned=products.CUSTOMER_OWNED)
     print(f"Costs: {path.name}")
     for k, v in summary.items():
         print(f"  {k}: {v}")

@@ -49,6 +49,12 @@ LOADED = {"GOOD", "INCOMPLETE"}           # the grades the loaded file was built
 NUMERIC = {7, 9, 11, 12}                  # PUUSTUCOE, SAUSTUCOE, ITMWEI, BASPRI
 MAX_CODE = 20                             # X3's product code length
 S_COPIES = {}                             # PHANT code -> its S copy, from the last build (Run 5, 20 Nov)
+# 17 Dec (SCRUM-427, Simon / Marc): customer-owned products - Access's part Type (ASC_PMA_TBL.PMA_OTHER_FIELD, the
+# month-end stock report's "Type" column) CO, CO MTC or CO GM. They migrate as FGSL with no BOM, no route, a cost of
+# £0 and stock at £0. {X3 code: Access Type}, from the last build; boms / routes / costs / the stock file read it.
+CUSTOMER_OWNED = {}
+CO_TYPES = {"CO", "CO MTC", "CO GM"}
+HAS_TYPE = False                          # set by load(): the extract carries the part Type (17 Dec)
 
 
 def val(v):
@@ -129,11 +135,15 @@ def load(extract):
     # extract's description 3 is vw_ITM's, cut at 30, and the MASTER grid's cut at 60
     global FULL_DESC3
     FULL_DESC3 = any(len(r) > 14 for r in grids["ITEM"])
+    # 17 Dec (SCRUM-427): the part Type is the ITEM grid's 20th column and MASTER's 16th; an older extract has neither,
+    # and build() stops on it - the customer-owned rule can't be applied without it
+    global HAS_TYPE
+    HAS_TYPE = any(len(r) > 19 for r in grids["ITEM"])
     for r in grids["ITEM"]:
-        r = [val(x) for x in r] + [""] * 19
-        item[r[0]].append(r[:19])                     # [17] [18]: commodity code, origin (15 Dec; blank in older)                     # [14]: description 3 in full (9 Dec; blank in older extracts)
+        r = [val(x) for x in r] + [""] * 20
+        item[r[0]].append(r[:20])                     # [19]: part Type (17 Dec)                     # [17] [18]: commodity code, origin (15 Dec; blank in older)                     # [14]: description 3 in full (9 Dec; blank in older extracts)
                                                       # [15] [16]: drawing number, revision (10 Dec; blank in older)
-    master = {val(r[0]): ([val(x) for x in r] + [""] * 15)[:15] for r in grids["MASTER"]}   # [11] [12]: drawing, rev; [13] [14]: commodity, origin
+    master = {val(r[0]): ([val(x) for x in r] + [""] * 16)[:16] for r in grids["MASTER"]}   # [15]: part Type (17 Dec)   # [11] [12]: drawing, rev; [13] [14]: commodity, origin
     use = {val(r[0]): ([val(x) for x in r] + [""] * 21)[:21] for r in grids["USE"]}
     # a BOM line counts when it has a quantity - the rule vw_BOMP applies, without its
     # hard-coded list of 51 components left out (discovery, 31 Oct)
@@ -169,6 +179,10 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     today = today or dt.date.today().strftime("%Y%m%d")
     recent = f"{int(today[:4]) - recent_years}{today[4:]}"
     item, master, use, bom_raw, rate = load(run_dir / "extract" / "extract_products.txt")
+    if not HAS_TYPE:                                  # 17 Dec (SCRUM-427, rule 1e): never built without the rule
+        raise SystemExit("STOP (SCRUM-427): this extract_products.txt has no part Type column (ASC_PMA_TBL.PMA_OTHER_FIELD), "
+                         "so the customer-owned rule can't be applied. Run today's sql/extract_products.sql (it has the "
+                         "column, 17 Dec) and save its whole output as extract/extract_products.txt.")
 
     # ---- one X3 code per Access code, decided over every code Access holds ----------------
     raw_all = sorted(set(item) | set(master))
@@ -260,6 +274,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     rows, held, codes_only, grouped, desc_check, run_ons, full_names = {}, [], [], [], [], [], {}
     drawings = {}                                     # product -> (drawing, revision, where it goes), SCRUM-411
     customs = {}                                      # product -> (commodity code, origin, check), SCRUM-374
+    ptype = {}                                        # product -> Access part Type (PMA_OTHER_FIELD), SCRUM-427
     d2_moved, d2_kept_out = [], []                    # 14 Dec (option B): what Description 2 held, moved to 3 / left out
     for x in sorted(why):
         cands = [(c, r) for c in raws[x] for r in item.get(c, [])]
@@ -279,6 +294,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             full3 = x3_text(r[14]) if FULL_DESC3 and r[14] else d3
             dwg, drev = r[15], r[16]
             comm, orig = r[17], r[18]
+            ptype[x] = r[19]
             units = [r[5] or "EA", r[6] or "EA", r[7] or "1", r[8] or "EA", r[9] or "1", r[10] or "KG",
                      r[11] or "0", r[12] or "0"]
             for c2, r2 in cands[1:]:
@@ -293,6 +309,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             full3 = x3_text(m[5]) if FULL_DESC3 else d3
             dwg, drev = m[11], m[12]
             comm, orig = m[13], m[14]
+            ptype[x] = m[15]
             units = ["EA", "EA", "1", "EA", "1", m[9] or "KG", m[8] or "0", m[10] or "0"]
             for c2 in raws[x][1:]:
                 held.append(["", x, c2, "", f"Access code {c2} becomes {x}, the same code as {c} - X3 keeps one product per code"])
@@ -402,6 +419,24 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             kept_cat.append([x, r[2], in_x3[x][0], r[0]])
             r[0] = in_x3[x][0]
 
+    # ---- customer-owned products are FGSL (17 Dec, SCRUM-427) ---------------------------------
+    # Simon (17 Dec 09:16): "all parts with type CO ... do not migrate with their route and BOM and their cost is 0";
+    # Marc (09:27): "make sure any CO products that exist today are NOT standard costed and move to FGSL". Applied
+    # after the loaded-category rule: this is a decision, so it wins over the category X3 holds (in SDI Mig Acuity
+    # changes those by hand; a live load takes the file as it is). Before the S copies, so a customer-owned PHANT gets
+    # none - its stock stays on the product. Any other Type mentioning customer-owned is listed on Check, not applied.
+    CUSTOMER_OWNED.clear()
+    co_rows, co_check = [], []
+    for x, r in rows.items():
+        t = " ".join(ptype.get(x, "").upper().split())
+        if t in CO_TYPES:
+            CUSTOMER_OWNED[x] = t
+            co_rows.append([x, r[2], t, r[0], "FGSL", "no BOM, no route, cost £0, stock £0 (SCRUM-427)"])
+            r[0] = "FGSL"
+        elif t in ("C/O", "CO-", "C O") or t.startswith("CUSTOMER"):
+            co_check.append([x, r[2], r[0], "", f"Access Type '{ptype[x]}'",
+                          "customer-owned? Not CO / CO MTC / CO GM, so the rule isn't applied - Simon to confirm"])
+
     # ---- PHANT S copies (Ethan, Import Run 5, 20 Nov - agreed with Marc) -------------------
     # "Create new product codes for all PHANT items that are in stock, bought or sold. Retain the original PHANT
     # record, and add a new record containing all the same data as the PHANT version, but adding a suffix of S to
@@ -451,7 +486,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     assert not gaps, f"BOM components left out: {gaps[:10]}"
     assert len(rows) == len({r[1] for r in rows.values()})
 
-    check = list(s_check)
+    check = list(s_check) + co_check
     for x, r in rows.items():
         if x in S_COPIES.values():
             continue                                       # an S copy: its PHANT is checked
@@ -546,6 +581,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
               [[x, *drawings[x]] for x in sorted(drawings)], [20, 20, 10, 44])
     add_sheet(wb, "Commodity and origin", ["Product", "Commodity code", "Country of origin", "Check"],
               [[x, *customs[x]] for x in sorted(customs)], [20, 16, 10, 60])
+    add_sheet(wb, "Customer-owned", ["Product", "Description", "Access Type", "Category by the other rules", "Category in this file",
+                                     "Rule (SCRUM-427)"], co_rows, [20, 32, 10, 12, 12, 50])
     add_sheet(wb, "Not migrated", ["Product", "Access code(s)", "Description", "Grade", "Last sale", "Last purchase",
                                    "Last works order", "Why not"], not_migrated, [20, 20, 32, 12, 10, 10, 10, 90])
 
@@ -645,11 +682,17 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
             w.writerow([x, *drawings[x]])
             if x in S_COPIES:                                # a PHANT's S copy carries the same drawing
                 w.writerow([S_COPIES[x], *drawings[x]])
+    with open(out.parent / "customer_owned.csv", "w", encoding="utf-8", newline="") as f:   # SCRUM-427: stock file reads it
+        w = csv.writer(f)
+        w.writerow(["product", "access_type"])
+        for x in sorted(CUSTOMER_OWNED):
+            w.writerow([x, CUSTOMER_OWNED[x]])
     (out.parent / "phant_s_codes.csv").write_text("PHANT product,S copy\n" + "".join(f"{x},{s}\n" for x, s in
                                                   sorted(S_COPIES.items())), encoding="utf-8")
     summary = dict(loaded_not_found=len(loaded_lost), live_shared_codes=len(live_shared), load_file=f"{txt.name} ({n:,} lines" + (f", {lost} characters not in cp850)" if lost else ")"),
                    products=len(data), categories=dict(cats), held=len(held), check=len(check),
-                   not_migrated=len(not_migrated), phant=dict(groups), phant_s_copies=len(S_COPIES), category_kept_from_x3=len(kept_cat), rates=rate, shared=len(shared))
+                   not_migrated=len(not_migrated), phant=dict(groups), phant_s_copies=len(S_COPIES), category_kept_from_x3=len(kept_cat),
+                   customer_owned=f"{len(CUSTOMER_OWNED):,} FGSL ({sum(1 for r in co_rows if r[3] != 'FGSL'):,} changed category)", rates=rate, shared=len(shared))
     if include:
         summary.update(include_found=include_found, include_not_found=include_not_found)
     return out, summary, rows, code

@@ -50,7 +50,7 @@ def previous_costs(path):
             for r in wb["YITC"].iter_rows(min_row=3, values_only=True) if r and r[2]}
 
 
-def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_lot_cost=False):
+def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_lot_cost=False, customer_owned=None):
     """rows: {x3 code: ZSDIITM row} from products.build; code: {Access code: x3 code}.
     s_copies: {PHANT code: its S copy} - the S copy costs the same as its PHANT (Run 5, 20 Nov).
     year: the calendar year the costs are dated for (Acuity, 30 Nov: 2026 = fiscal year 3, 2027 = 4). The go-live
@@ -156,7 +156,9 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_
     for x in sorted(rows):
         if x in of_s and x not in prev:
             continue                                       # costed below, from its PHANT
-        if x in made and lot[x][0] > 0 and lot[x][1] > 0:
+        if x in (customer_owned or {}):            # 17 Dec (SCRUM-427): first, over any kept or calculated cost
+            v, why = 0, f"customer-owned (Access Type {customer_owned[x]}): cost £0 (Simon / Marc, 17 Dec, SCRUM-427)"
+        elif x in made and lot[x][0] > 0 and lot[x][1] > 0:
             v, why = lot[x][1] / lot[x][0], ("take-on: average full lot cost of its stock (made, valued at standard)"
                                               + source.get(x + "#simon", ""))
         elif x in zero_by_simon:

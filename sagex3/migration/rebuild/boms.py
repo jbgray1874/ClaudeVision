@@ -44,8 +44,11 @@ def date(v):
     return int(v) if v.isdigit() and len(v) == 8 else None
 
 
-def build(run_dir, rows, code):
-    """rows: {x3 code: ZSDIITM row} from products.build (column 0 = category); code: {Access code: x3}."""
+def build(run_dir, rows, code, customer_owned=None):
+    """rows: {x3 code: ZSDIITM row} from products.build (column 0 = category); code: {Access code: x3}.
+    customer_owned: {x3 code: Access Type} from products.build - 17 Dec (SCRUM-427, Simon / Marc) their BOMs don't
+    migrate; each is listed on 'Not migrated' with the reason. A customer-owned COMPONENT of another BOM stays."""
+    customer_owned = customer_owned or {}
     run_dir = Path(run_dir)
     grids, _ = read_grids(run_dir / "extract" / "extract_products.txt")
     if "BOM" not in grids:
@@ -65,6 +68,12 @@ def build(run_dir, rows, code):
             not_mig.append([parent, ", ".join(sorted({t[3] for t in ls})), len(ls),
                             "parent is not in the product file (not live - see the product file's 'Not migrated')"])
             why["parent not migrated"] += len(ls)
+            continue
+        if parent in customer_owned:
+            not_mig.append([parent, ", ".join(sorted({t[3] for t in ls})), len(ls),
+                            f"customer-owned (Access Type {customer_owned[parent]}): migrates as FGSL with no BOM "
+                            "(Simon / Marc, 17 Dec, SCRUM-427)"])
+            why["customer-owned"] += len(ls)
             continue
         seen, seq = set(), 0
         for line_id, comp, r, p_raw, c_raw in ls:
@@ -117,12 +126,15 @@ def build(run_dir, rows, code):
                ["Held back", "none - every line of a migrated parent is in the load (runbook 1f)"],
                ["With an issue", f"{len(issues):,}, in the load and highlighted ('Issues to fix'): "
                 + ", ".join(f"{k} {v:,}" for k, v in why.items() if k != 'parent not migrated')],
-               ["Not migrated", f"{len(not_mig):,} BOMs ({why['parent not migrated']:,} lines) whose parent is not live"]],
+               ["Not migrated", f"{len(not_mig):,} BOMs: {why['parent not migrated']:,} lines whose parent is not live, "
+                                f"{why['customer-owned']:,} lines on customer-owned parents (SCRUM-427: no BOM)"]],
           index=0)
     wb.save(out)
     txt, n, lost = write_load(out, "Data with Headings", 3)
     assert n == len(data), (n, len(data))
     return out, dict(lines=len(data), boms=parents, held=len(held), issues=len(issues),
-                     held_why={k: v for k, v in why.items() if k != "parent not migrated"},
+                     held_why={k: v for k, v in why.items() if k not in ("parent not migrated", "customer-owned")},
+                     customer_owned_left_out=f"{sum(1 for r in not_mig if r[3].startswith('customer-owned')):,} BOMs "
+                                             f"({why['customer-owned']:,} lines)",
                      missing_components=len(missing), not_migrated_boms=len(not_mig),
                      load_file=f"{txt.name} ({n:,} lines)")

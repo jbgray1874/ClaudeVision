@@ -4239,7 +4239,7 @@
    "group": "Data migration",
    "area": "Data Migration",
    "title": "Customer-owned rule in the build: FGSL, no BOM, no route, cost £0, stock £0 (regenerated, never amended)",
-   "status": "To Do",
+   "status": "In Progress",
    "priority": "P1",
    "owner": "James Gray",
    "raised_by": "Simon Foister",
@@ -4249,8 +4249,8 @@
    "kind": "Jira item",
    "jira_updated": "17 Dec 13:30",
    "sdi_only": false,
-   "next_action": "James: run sql/access_part_type_discovery.sql (finds the Access column for Type CO); then the build change and a regenerate",
-   "latest": "17 Dec 13:30: created. Change list as at the 7 Dec set made; the rule goes into products / boms / routes / costs / stock.",
+   "next_action": "James: run today's extract_products.sql (and the other extracts) for the regenerate",
+   "latest": "17 Dec 13:41: built and tested. Type = ASC_PMA_TBL.PMA_OTHER_FIELD (CO / CO MTC / CO GM). Test: only the customer-owned lines changed (175 to FGSL, 183 BOM lines and 175 routes out, 150 costs and 288 stock lots to £0, £159,362.87). Needs a fresh extract_products to regenerate.",
    "updated": "2026-12-17"
   },
   {
@@ -4272,7 +4272,7 @@
    "jira_updated": "17 Dec 13:30",
    "sdi_only": false,
    "next_action": "Marc: work-centre rates and the cost fields; Finance: batch quantity and which products take it; Simon: real routes for the placeholders",
-   "latest": "17 Dec 13:30: created from Marc's 13:08 email.",
+   "latest": "17 Dec 13:41: Sage X3's WorkCenter has no rate field in the API, only costingDimension - reading that type next.",
    "updated": "2026-12-17"
   }
  ]

@@ -78,7 +78,10 @@ SELECT CAST(LTRIM(RTRIM(PMA_PART_ONLY)) AS nvarchar(60)) COLLATE DATABASE_DEFAUL
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_DRAWING_REV, ''))) AS nvarchar(10))) AS drawing_rev,
        -- 15 Dec (James Ryan, SCRUM-374): the commodity code and country of origin Access's commercial invoice prints
        MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_COMMODITY_CODE, ''))) AS nvarchar(20))) AS commodity,
-       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_ANAL_FIELD5, ''))) AS nvarchar(20)))    AS origin
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_ANAL_FIELD5, ''))) AS nvarchar(20)))    AS origin,
+       -- 17 Dec (SCRUM-427): the part Type - the month-end stock report's "Type" column (FG, CO, FG MTC, CO MTC, ...);
+       -- found by sql/access_part_type_discovery.sql. CO / CO MTC / CO GM = customer-owned (FGSL, no BOM / route, £0)
+       MAX(CAST(LTRIM(RTRIM(ISNULL(PMA_OTHER_FIELD, ''))) AS nvarchar(40)))   AS ptype
 INTO   #pma
 FROM   dbo.ASC_PMA_TBL
 WHERE  LTRIM(RTRIM(ISNULL(PMA_PART_ONLY, ''))) <> ''
@@ -183,7 +186,9 @@ SELECT 'ITEM' AS grid, i.code, i.TCLCOD,
        REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev,
        -- 15 Dec (SCRUM-374): commodity code and country of origin - the last two columns; older builds ignore them
        REPLACE(REPLACE(REPLACE(ISNULL(p.commodity, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS commodity,
-       REPLACE(REPLACE(REPLACE(ISNULL(p.origin, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS origin
+       REPLACE(REPLACE(REPLACE(ISNULL(p.origin, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS origin,
+       -- 17 Dec (SCRUM-427): the part Type - the last column; the build stops without it
+       REPLACE(REPLACE(REPLACE(ISNULL(p.ptype, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS ptype
 FROM   #itm i
 LEFT JOIN #dq d ON d.code = i.code
 LEFT JOIN #pma p ON p.code = i.code
@@ -205,7 +210,8 @@ SELECT 'MASTER' AS grid, a.code,
        REPLACE(REPLACE(REPLACE(ISNULL(p.drawing_rev, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS drawing_rev,
        -- 15 Dec (SCRUM-374): commodity code and country of origin - the last two columns; older builds ignore them
        REPLACE(REPLACE(REPLACE(ISNULL(p.commodity, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS commodity,
-       REPLACE(REPLACE(REPLACE(ISNULL(p.origin, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS origin
+       REPLACE(REPLACE(REPLACE(ISNULL(p.origin, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS origin,
+       REPLACE(REPLACE(REPLACE(ISNULL(p.ptype, ''), CHAR(9), ' '), CHAR(10), ' '), CHAR(13), ' ') AS ptype   -- 17 Dec (SCRUM-427)
 FROM   #all a
 LEFT JOIN #pma p ON p.code = a.code
 LEFT JOIN #stk s ON s.code = a.code

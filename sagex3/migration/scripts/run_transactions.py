@@ -265,6 +265,30 @@ def apply_stock_values(path, sheet, first, values_csv):
     return priced, zero, left, len(set(exact) - used)
 
 
+def customer_owned_at_zero(path, sheet, first, co_csv):
+    """17 Dec (SCRUM-427, Simon / Marc): every stock lot of a customer-owned product goes in at £0 - after Simon's
+    zero-value decisions (stock_values.csv), so a price given there to a customer-owned lot is undone. The list is the
+    product build's out/customer_owned.csv (Access Type CO / CO MTC / CO GM). Returns (lots set to 0, value removed)."""
+    co = {r["product"].strip() for r in csv.DictReader(open(co_csv, encoding="utf-8-sig")) if r.get("product")}
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    n, value = 0, 0.0
+    for row in ws.iter_rows(min_row=first):
+        if row[0].value is None or str(row[7].value or "").strip() not in co:
+            continue
+        try:
+            cost, qty = float(row[12].value or 0), float(row[9].value or 0)
+        except (TypeError, ValueError):
+            continue
+        if cost:
+            value += cost * qty
+            row[12].value = 0
+            n += 1
+    if n:
+        wb.save(path)
+    return n, round(value, 2)
+
+
 ORDER_S_COLS = {"YA004POH": (7, None), "YA004SOHPJ": (16, None), "YA004MFG": (2, 7)}   # product col, routing col
 
 
@@ -796,6 +820,14 @@ def main():
             applied.append(f"- {dst.name}: stock lots at £0 in Access - {n_p:,} priced and {n_z:,} kept at £0 as decided "
                            f"(ref/stock_values.csv); {n_l:,} still undecided" + (f"; {n_x:,} decisions match no lot in this "
                            "extract (sold or moved since)" if n_x else ""))
+        if "YA004SMR" in rel:                        # 17 Dec (SCRUM-427): customer-owned stock at £0, every run
+            co_csv = run / "out" / "customer_owned.csv"
+            if not co_csv.exists():
+                raise SystemExit(f"STOP (SCRUM-427): {co_csv} is missing - build the master data (rebuild/run.py) in this "
+                                 "run first; it lists the customer-owned products whose stock goes in at £0.")
+            n_co, v_co = customer_owned_at_zero(dst, sheet, first, co_csv)
+            applied.append(f"- {dst.name}: {n_co:,} customer-owned lots set to £0 (GBP {v_co:,.2f} off the take-on; "
+                           "SCRUM-427, out/customer_owned.csv)")
         stock_all = (a.stock_all or a.load_all) and "YA004SMR" in rel
         order_stem = next((k for k in ORDER_S_COLS if k in rel), None) if a.load_all else None
         if order_stem:

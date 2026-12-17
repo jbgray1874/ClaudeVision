@@ -51,7 +51,7 @@ def work_centres():
         return {r["access_work_centre"]: r for r in csv.DictReader(f)}
 
 
-def build(run_dir, rows, code):
+def build(run_dir, rows, code, customer_owned=None):
     """rows: {x3 code: ZSDIITM row} (column 0 = category); code: {Access code: x3 code}."""
     run_dir = Path(run_dir)
     path = run_dir / "extract" / "extract_routes.txt"
@@ -73,6 +73,11 @@ def build(run_dir, rows, code):
         if p not in rows:
             not_mig.append([p, len(ls), "product is not in the product file (not live)"])
             why["product not migrated"] += len(ls)
+            continue
+        if p in (customer_owned or {}):          # 17 Dec (SCRUM-427, Simon / Marc): customer-owned - no route, listed
+            not_mig.append([p, len(ls), f"customer-owned (Access Type {customer_owned[p]}): migrates as FGSL with no "
+                                        "route (Simon / Marc, 17 Dec, SCRUM-427)"])
+            why["customer-owned"] += len(ls)
             continue
         n = 0
         for r in ls:
@@ -117,12 +122,14 @@ def build(run_dir, rows, code):
                ["Held back", "none - every operation of a migrated product is in the load (runbook 1f)"],
                ["With an issue", f"{len(issues):,}, in the load and highlighted ('Issues to fix'): "
                 + "; ".join(f"{k} {v:,}" for k, v in why.items() if k != "product not migrated")],
-               ["Not migrated", f"{len(not_mig):,} products ({why['product not migrated']:,} operations) not in the product file"],
+               ["Not migrated", f"{len(not_mig):,} products: {why['product not migrated']:,} operations not in the product "
+                                f"file, {why['customer-owned']:,} on customer-owned products (SCRUM-427: no route)"],
                ["Over 150 operations", ", ".join(f"{p} ({c})" for c, p in long) or "none"
                 + " - X3's screen holds 150 (Run 2: 'Table is full 150')"]], index=0)
     wb.save(out)
     txt, n, _ = write_load(out, "ZSDROU2", 4)
     assert n == len(data), (n, len(data))
     return out, dict(operations=len(data), products=len({r[0] for r in data}), held=len(held), issues=len(issues),
-                     held_why={k: v for k, v in why.items() if k != "product not migrated"},
+                     held_why={k: v for k, v in why.items() if k not in ("product not migrated", "customer-owned")},
+                     customer_owned_left_out=f"{why['customer-owned']:,} routes (SCRUM-427)",
                      not_migrated_products=len(not_mig), over_150=len(long), load_file=f"{txt.name} ({n:,} lines)")
