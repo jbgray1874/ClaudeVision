@@ -24,12 +24,25 @@ Which products: either
 A code missing from the product file is tried with an S on the end (a PHANT's S copy holds its stock in our build;
 Acuity's file has the S copy as the product).
 
+Defaults that go in now (James, 17 Dec: "Not Monday. It goes in now." - production's answers can still change them):
+  --clear-down   placeholder routes ('route / BOM to clear down' - Access's one-operation route so a works order can be
+                 cleared down) STAY, because Sage X3 refuses a works order on a product with no route; their set-up goes
+                 to 0 and run time to 0.0001 (as most already are) so they add no labour to a standard
+  --our-costs F  our YITC (.txt): a clear-down product whose cost in Acuity's YITC is over 5x (and £50 above) ours,
+                 and ours is above 0, takes ours - the placeholder time, not the part, made that cost (e.g. 99,999.999
+                 minutes on one operation)
+  --add-products F  our ZSDIITM (.txt): products the set uses - route, BOM parent or component, cost line - that its
+                 product file doesn't hold are written to ZSDIITM_ADD<suffix>.txt from our build (customer-owned ones as
+                 FGSL); any we don't hold either are listed
+
 Usage:
   python amend_acuity_set.py <Acuity set folder> <out folder> (--access-list F --extract F | --codes F) [--suffix _SDI_CO]
+      [--clear-down] [--our-costs F] [--add-products F]
 Writes <name><suffix>.txt for the four files and customer_owned_changes.csv / .xlsx (business data: keep out of git).
 """
 import argparse
 import csv
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -39,6 +52,7 @@ sys.path.insert(0, str(HERE.parent / "rebuild"))
 
 CO_TYPES = {"CO", "CO MTC", "CO GM"}
 ROU_FIELDS = 11
+CLEAR_DOWN = re.compile(r"CLEAR[\s-]*DO?W?N|(ROUTE|ROUTR|BOM|ROUTING) (TO|FOR) CLEAR\b")
 
 
 def read(path):
@@ -100,6 +114,9 @@ def main(argv=None):
     ap.add_argument("--extract")
     ap.add_argument("--codes")
     ap.add_argument("--suffix", default="_SDI_CO")
+    ap.add_argument("--clear-down", action="store_true")
+    ap.add_argument("--our-costs")
+    ap.add_argument("--add-products")
     a = ap.parse_args(argv)
     src, out = Path(a.set_dir), Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -162,15 +179,30 @@ def main(argv=None):
     recs = [tok[i:i + ROU_FIELDS] for i in range(0, len(tok), ROU_FIELDS)]
     if ";".join([";".join(r) for r in recs] + tail) != rou:
         raise SystemExit("STOP: ZSDIROU2.txt doesn't re-join to itself - layout not as expected")
-    kept_r = []
+    kept_r, clear_down = [], set()
     for r in recs:
         if r[0] in co:
             changes.append(("ZSDIROU2", r[0], "route operation removed", ";".join(r), ""))
-        else:
-            kept_r.append(r)
+            continue
+        if CLEAR_DOWN.search(r[8].upper()):
+            clear_down.add(r[0])
+            if a.clear_down and (float(r[9] or 0) > 0 or float(r[10] or 0) > 0.0001):
+                before = ";".join(r)
+                r = r[:9] + ["0" if float(r[9] or 0) > 0 else r[9], "0.0001" if float(r[10] or 0) > 0.0001 else r[10]]
+                changes.append(("ZSDIROU2", r[0], "clear-down operation: set-up 0, run 0.0001", before, ";".join(r)))
+        kept_r.append(r)
     write(out / f"ZSDIROU2{a.suffix}.txt", ";".join([";".join(r) for r in kept_r] + tail))
 
     # YITC: Material Cost (10) and Material Cost Level (12) -> 0
+    ours = {}
+    if a.our_costs:
+        for ln in read(Path(a.our_costs)).splitlines():
+            f = ln.split(";")
+            if len(f) > 9:
+                try:
+                    ours[f[2]] = float(f[9] or 0)
+                except ValueError:
+                    pass
     itc, itc_end = lines(read(src / "YITC.txt"))
     new = []
     for r in itc:
@@ -179,11 +211,44 @@ def main(argv=None):
             changes.append(("YITC", f[2], f"cost line {f[4]} ({f[6]}-{f[7]})", f"{f[9]} / {f[11]}", "0 / 0"))
             f[9] = f[11] = "0"
             r = ";".join(f)
+        elif len(f) >= 12 and f[2] in clear_down and ours.get(f[2], 0) > 0:
+            v, o = float(f[9] or 0), ours[f[2]]
+            if v > max(5 * o, o + 50):
+                nv = f"{o:.6f}".rstrip("0").rstrip(".")
+                changes.append(("YITC", f[2], f"cost line {f[4]} ({f[6]}-{f[7]}): placeholder route made it, "
+                                              "takes our Access material cost", f"{f[9]} / {f[11]}", f"{nv} / {nv}"))
+                f[9] = f[11] = nv
+                r = ";".join(f)
         new.append(r)
     write(out / f"YITC{a.suffix}.txt", join(new, itc_end))
 
+    # ---- products the set uses but its product file doesn't hold -> an add-on file from our build ----
+    added, not_ours = [], []
+    if a.add_products:
+        used = {r[0] for r in kept_r} | {r.split(";")[0] for r in keep} | \
+               {r.split(";")[8] for r in keep if r.count(";") > 8} | {r.split(";")[2] for r in new if r.count(";") > 9}
+        missing_p = sorted(x for x in used if x and x not in cat)
+        our_rows = {}
+        for ln in read(Path(a.add_products)).splitlines():
+            f = ln.split(";")
+            if len(f) == 13 and f[1]:
+                our_rows[f[1]] = f
+        co_all = {x for x in wanted} | {x + "S" for x in wanted}
+        for x in missing_p:
+            if x in our_rows:
+                f = list(our_rows[x])
+                if x in co_all and f[0] != "FGSL":
+                    f[0] = "FGSL"
+                added.append(f)
+            else:
+                not_ours.append(x)
+        if added:
+            write(out / f"ZSDIITM_ADD{a.suffix}.txt", "\r\n".join(";".join(f) for f in added) + "\r\n")
+
     # ---- what changed, for the email and for Simon -------------------------------------------------
     n = Counter(c[0] for c in changes)
+    rm_ops = [c for c in changes if c[2] == "route operation removed"]
+    zero_cost = [c for c in changes if c[0] == "YITC" and c[4] == "0 / 0"]
     with open(out / "customer_owned_changes.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["file", "product", "change", "before", "after"])
@@ -200,11 +265,19 @@ def main(argv=None):
                f"Customer-owned products in the product file: {len(co)} ({already} already FGSL, "
                f"{n['ZSDIITM']} changed to FGSL).",
                f"BOM lines removed: {n['YA004BOMP']} on {len({c[1] for c in changes if c[0] == 'YA004BOMP'})} parents. "
-               f"Route operations removed: {n['ZSDIROU2']} on {len({c[1] for c in changes if c[0] == 'ZSDIROU2'})} products. "
-               f"Cost lines set to 0: {n['YITC']}.",
+               f"Route operations removed: {len(rm_ops)} on {len({c[1] for c in rm_ops})} products. "
+               f"Cost lines set to 0: {len(zero_cost)}.",
                f"Customer-owned component kept in another product's BOM: {len(kept_comp)} line(s) - Simon to say.",
                f"Not in the product file (nothing to change): {len(missing)}.",
-               f"Listed for Simon, not applied (other types starting CO or C/O): {len(check)}.", "",
+               f"Listed for Simon, not applied (other types starting CO or C/O): {len(check)}.",
+               f"Placeholder (clear-down) routes: {len(clear_down)} products keep theirs; "
+               f"{sum(1 for c in changes if c[2].startswith('clear-down'))} operations set to set-up 0 / run 0.0001."
+               if a.clear_down else "Placeholder routes: unchanged.",
+               f"Cost lines from a placeholder route replaced by our Access material cost: "
+               f"{sum(1 for c in changes if 'placeholder route made it' in c[2])}.",
+               f"Products the set uses but its product file lacks: {len(added) + len(not_ours)} - {len(added)} in "
+               f"ZSDIITM_ADD{a.suffix}.txt from our build, {len(not_ours)} we don't hold either (tab 'Not held')."
+               if a.add_products else "", "",
                "Files: ZSDIITM, YA004BOMP, ZSDIROU2 and YITC with the suffix " + a.suffix + "; the layout, separators "
                "and record separators are Acuity's; every other line is byte for byte as received."]
         for t in txt:
@@ -222,7 +295,10 @@ def main(argv=None):
                 ("Every change", ["File", "Product", "Change", "Before", "After"], [list(c) for c in changes]),
                 ("Component kept", ["Parent", "Parent category", "Customer-owned component", "Quantity"], kept_comp),
                 ("Not in the file", ["Sage X3 code", "Access code", "Access Type"], missing),
-                ("For Simon", ["Access code", "Access Type"], check)]
+                ("For Simon", ["Access code", "Access Type"], check),
+                ("Products added", ["Category", "Product", "Description 1", "Description 2", "Description 3"],
+                 [f[:5] for f in added]),
+                ("Not held", ["Product used in the set but in neither product file"], [[x] for x in not_ours])]
         H = PatternFill("solid", fgColor="F5D947")
         for name, head, rows in tabs:
             ws = wb.create_sheet(name)
@@ -241,6 +317,9 @@ def main(argv=None):
         pass
     print(f"Customer-owned in the product file: {len(co)} ({already} already FGSL); changes: {dict(n)}; "
           f"component lines kept: {len(kept_comp)}; not in the file: {len(missing)}; for Simon: {len(check)}")
+    print(f"Clear-down routes: {len(clear_down)} products, {sum(1 for c in changes if c[2].startswith('clear-down'))} "
+          f"operations neutralised; cost lines replaced: {sum(1 for c in changes if 'placeholder route made it' in c[2])}; "
+          f"products added: {len(added)}; not held: {len(not_ours)}")
     print(f"Written to {out}")
 
 
