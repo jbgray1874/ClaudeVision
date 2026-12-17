@@ -4036,7 +4036,7 @@
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
    "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
-   "latest": "17 Dec: combined reply to Marc and Simon sent (customer-owned to FGSL at £0, roll-up findings and labour request, GL labour in stock £106,961.13 at 30 Nov vs £738,715.32 in Access, production follow-ups). Waiting on Marc (labour per unit, Material Cost Level, how the category change loads), Simon (CO MTC, WO 70021503, routes), Charlotte / Claire (labour journal, period 11, 132200) and James Ryan (valuation / double postings).",
+   "latest": "17 Dec 12:20: Marc - amend his live product file (customer-owned to FGSL) and the BOM / route files (leave them out); he reruns the roll-up at quantity 100, then labour; revised ITMCOST from us once costing is agreed. Exact count: 240 customer-owned products (+2 S copies), 177 change to FGSL, 175 BOMs / routes removed. Reply drafted.",
    "updated": "2026-12-17"
   },
   {
