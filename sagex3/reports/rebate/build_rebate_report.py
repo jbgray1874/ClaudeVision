@@ -24,6 +24,7 @@ import argparse
 import csv
 import datetime as dt
 import html
+import re
 from collections import defaultdict
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -57,6 +58,32 @@ def months_ending(end):
     return out[::-1]
 
 
+def months_from(start):
+    """17 Dec (Nick Garrish): the Morrisons year - 12 months from its first month (1 November), not a rolling 12."""
+    y, m = start
+    out = []
+    for _ in range(12):
+        out.append((y, m))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def part_key(code):
+    """A part matches its list entry ignoring spaces and punctuation, so Access's '10932-00-GA1 M&M' and Sage X3's
+    '10932-00-GA1MM' are the same part (17 Dec: the report reads Sage X3 from January)."""
+    return re.sub(r"[^A-Z0-9]", "", str(code or "").upper())
+
+
+def read_excluded(path):
+    """17 Dec (Nick Garrish): "the order came directly from Morrisons rather than through Heinz, so it wouldn't attract
+    commission. It was a PO from the retailer, not the brand." Lines invoiced to these customers are left out, listed."""
+    f = Path(path or HERE / "rebate_excluded_customers.csv")
+    if not f.exists():
+        return {}
+    return {r["customer_code"].strip().upper(): (r.get("note") or "").strip()
+            for r in csv.DictReader(open(f, encoding="utf-8-sig")) if (r.get("customer_code") or "").strip()}
+
+
 def read_lines(path):
     text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     delim = "\t" if text.split("\n", 1)[0].count("\t") > text.split("\n", 1)[0].count(",") else ","
@@ -64,33 +91,44 @@ def read_lines(path):
     return [{k.strip().lower(): (v or "").strip() for k, v in r.items() if k} for r in rows]
 
 
-def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=None, sample=False):
+def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=None, sample=False, start=None,
+          excluded_path=None, source="Access SupplyChain"):
+    """start: the Morrisons year's first month, e.g. (2026, 11) - the report runs from it to `end` (the latest complete
+    month, the one to accrue); without it, the rolling 12 months ending with `end`, as before."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     today = dt.date.today()
     end = end or ((today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1))   # 12 complete months
     rate = Decimal(str(rate))
-    window = months_ending(end)
+    window = months_from(start) if start else months_ending(end)
+    if end not in window:
+        raise SystemExit(f"--end {end[0]}-{end[1]:02d} is outside the Morrisons year starting {start[0]}-{start[1]:02d}")
+    latest = window.index(end)                         # the month to accrue; later months of the year stay empty
     labels = [dt.date(y, m, 1).strftime("%B") for y, m in window]
     parts = [r["part_code"].strip() for r in csv.DictReader(open(parts_path or HERE / "rebate_parts.csv"))
              if r["part_code"].strip()]
-    pset = {p.upper() for p in parts}
+    pset = {part_key(p) for p in parts}
+    excluded = read_excluded(excluded_path)
 
-    rows, skipped = [], 0
+    rows, skipped, left_out = [], 0, []
     for r in read_lines(lines_path):
-        if r["part_code"].strip().upper() not in pset:
+        if part_key(r["part_code"]) not in pset:
             skipped += 1
+            continue
+        if r["customer_code"].strip().upper() in excluded:
+            left_out.append(r)
             continue
         price, qty = Decimal(r["price_per"] or "0"), Decimal(r["quantity"] or "0")
         d = {"invoice": day(r.get("invoice_date")), "due": day(r.get("due_date") or r.get("delivery_date")),
              "order": day(r.get("order_date"))}
         when = d[basis]
         r.update(price=price, qty=qty, value=money(price * qty), dates=d,
-                 col=window.index((when.year, when.month)) if when and (when.year, when.month) in window else None)
+                 col=(window.index((when.year, when.month)) if when and (when.year, when.month) in window
+                      and window.index((when.year, when.month)) <= latest else None))
         rows.append(r)
     rows.sort(key=lambda r: (r["customer_code"], r["part_code"], r["dates"][basis] or dt.date.min))
 
-    month_tot = [sum((r["value"] for r in rows if r["col"] == i), Decimal("0")) for i in range(12)]
+    month_tot = [sum((r["value"] for r in rows if r["col"] == i), Decimal("0")) for i in range(len(window))]
     month_reb = [money(t * rate) for t in month_tot]
     grand, rebate = sum(month_tot, Decimal("0")), sum(month_reb, Decimal("0"))
     in_window = [r for r in rows if r["col"] is not None]
@@ -102,14 +140,19 @@ def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=No
     for r in in_window:
         by_part[r["part_code"]][0] += r["qty"]
         by_part[r["part_code"]][1] += r["value"]
-    period = f"{labels[0]} {window[0][0]} – {labels[-1]} {window[-1][0]}"
+    period = (f"Morrisons year {labels[0]} {window[0][0]} – {labels[-1]} {window[-1][0]}, to the end of "
+              f"{labels[latest]} {window[latest][0]}" if start else f"{labels[0]} {window[0][0]} – {labels[-1]} {window[-1][0]}")
     stamp = f"{today:%d %B %Y}"
     meta = dict(period=period, stamp=stamp, rate=rate, basis=basis, sample=sample, lines=len(rows),
-                in_window=len(in_window), customers=len(by_cust), skipped=skipped, parts=parts)
-    name = f"SDI_Rebate_Rolling_{window[-1][0]}-{window[-1][1]:02d}" + ("_SAMPLE" if sample else "")
+                in_window=len(in_window), customers=len(by_cust), skipped=skipped, parts=parts, latest=latest,
+                year=bool(start), left_out=left_out, excluded=excluded, source=source)
+    name = (f"SDI_Morrisons_Commission_{end[0]}-{end[1]:02d}" if start
+            else f"SDI_Rebate_Rolling_{window[-1][0]}-{window[-1][1]:02d}") + ("_SAMPLE" if sample else "")
     write_xlsx(out / f"{name}.xlsx", rows, window, labels, month_tot, month_reb, grand, rebate, by_cust, by_part, meta)
     write_html(out / f"{name}.html", rows, window, labels, month_tot, month_reb, grand, rebate, by_cust, by_part, meta)
-    return dict(grand=grand, rebate=rebate, month_tot=month_tot, month_reb=month_reb, name=name, meta=meta)
+    return dict(grand=grand, rebate=rebate, month_tot=month_tot, month_reb=month_reb, name=name, meta=meta,
+                latest=(labels[latest] + f" {window[latest][0]}", month_tot[latest], month_reb[latest]),
+                xlsx=out / f"{name}.xlsx", html=out / f"{name}.html")
 
 
 # --------------------------------------------------------------------------------------------- Excel
@@ -143,7 +186,8 @@ def write_xlsx(path, rows, window, labels, mt, mr, grand, rebate, by_cust, by_pa
     # ---- Summary
     s = wb.active
     s.title = "Summary"
-    banner(s, "Rebate rolling report – Morrisons goalposts & branded bays", 10)
+    banner(s, ("Morrisons commission – goalposts & branded bays" if meta["year"] else
+               "Rebate rolling report – Morrisons goalposts & branded bays"), 10)
     s["A5"] = "Rebate rate"
     s["B5"] = float(meta["rate"])
     s["B5"].number_format, s["B5"].fill, s["B5"].font = "0.0%", PatternFill("solid", fgColor="FDF6CF"), Font(bold=True)
@@ -152,8 +196,8 @@ def write_xlsx(path, rows, window, labels, mt, mr, grand, rebate, by_cust, by_pa
     wb.defined_names["RebateRate"] = DefinedName("RebateRate", attr_text="Summary!$B$5")
     # 16 Dec (Claire / Nick): the month Finance adds to the accrual - the last month of the 12
     s["A6"] = "Latest month (to accrue)"
-    s["B6"] = f"{labels[-1]} {window[-1][0]}"
-    s["C6"] = float(mt[-1])
+    s["B6"] = f"{labels[meta['latest']]} {window[meta['latest']][0]}"
+    s["C6"] = float(mt[meta["latest"]])
     s["D6"] = "=ROUND(C6*RebateRate,2)"
     s["C6"].number_format, s["D6"].number_format = gbp, gbp
     for c in (s["A6"], s["B6"], s["C6"], s["D6"]):
@@ -317,6 +361,19 @@ def write_xlsx(path, rows, window, labels, mt, mr, grand, rebate, by_cust, by_pa
     nt["A1"].font = Font(bold=True, size=14)
     for row in nt.iter_rows(min_row=2):
         row[0].alignment = Alignment(wrap_text=True, vertical="top")
+    if meta.get("left_out"):                         # 17 Dec (Nick): invoiced to Morrisons itself - shown, not counted
+        lo = wb.create_sheet("Not counted - to Morrisons")
+        lo.append(["Customer", "Customer name", "Part", "Description", "Quantity", "Price per", "Value", "Invoice",
+                   "Invoice date", "Due date", "Why not counted"])
+        for r in meta["left_out"]:
+            q, pr = Decimal(r.get("quantity") or "0"), Decimal(r.get("price_per") or "0")
+            lo.append([r["customer_code"], r.get("customer_name", ""), r["part_code"], r.get("description", ""), float(q),
+                       float(pr), float(money(q * pr)), r.get("invoice_no", ""), r.get("invoice_date", ""),
+                       r.get("due_date", ""), meta["excluded"].get(r["customer_code"].strip().upper(), "")])
+        for c in lo[1]:
+            c.fill, c.font = ink, W
+        for col, w in zip("ABCDEFGHIJK", [10, 26, 18, 30, 9, 10, 12, 12, 11, 11, 60]):
+            lo.column_dimensions[col].width = w
     wb.save(path)
 
 
@@ -324,11 +381,21 @@ def notes(meta):
     return [
         "Rebate rolling report – how it is built (REP-22, Jira SCRUM-275)",
         "",
-        "Source: Access SupplyChain (SDILive), read-only (rebate_rolling.sql): invoice lines (TBI_TBL) joined to their order "
-        "lines (COR_TBL) for the price, as Access's own invoiced-sales view does. Run on any day and the 12 months roll with it.",
-        f"Period: {meta['period']} – the 12 complete months before the month of the run.",
-        f"Selection: by part code only, any customer – the {len(meta['parts'])} codes in rebate_parts.csv (the codes on the "
-        "November 2026 report, less the installation line HHA-INSTALL M&M, removed at Nick Garrish's request on 15 Nov: the rebate is on goods only). Add or remove a code there; no code change is needed.",
+        ("Source: Sage X3, read-only: sales invoice lines with their invoices and sales order lines (rebate_from_x3.py); "
+         "the month comes from the order line's requested delivery date." if meta.get("source", "").startswith("Sage")
+         else "Source: Access SupplyChain (SDILive), read-only (rebate_rolling.sql): invoice lines (TBI_TBL) joined to "
+         "their order lines (COR_TBL) for the price, as Access's own invoiced-sales view does."),
+        (f"Period: {meta['period']}. Morrisons' year runs November to October; the year before (to October 2026) is "
+         "already accounted for (Nick Garrish, 17 Dec). The latest complete month is the one to accrue; later months "
+         "of the year stay empty until they happen." if meta.get("year") else
+         f"Period: {meta['period']} – the 12 complete months before the month of the run."),
+        f"Selection: by part code – the {len(meta['parts'])} codes in rebate_parts.csv (the codes on the November 2026 "
+        "report, less the installation line HHA-INSTALL M&M, removed at Nick Garrish's request on 15 Nov: the rebate is "
+        "on goods only). Add or remove a code there; no code change is needed. A part matches ignoring spaces and "
+        "punctuation, so Access's and Sage X3's forms of a code are the same part.",
+        "Customers: any, except orders placed by Morrisons itself (rebate_excluded_customers.csv) – Nick Garrish, 17 Dec: "
+        "'It was a PO from the retailer, not the brand', so it doesn't attract commission. Those lines are listed on "
+        f"'Not counted - to Morrisons' ({len(meta.get('left_out') or [])} here) and add nothing.",
         "Value = quantity x price per, to the penny; a credit note is a negative line.",
         f"Month: by {meta['basis']} date" + (" – the customer due date on the sales order line, as the Access report does"
         if meta["basis"] == "due" else "") + ". Invoice, due and order dates are all on the Lines tab; the report can be "
@@ -436,15 +503,15 @@ tfoot td{{font-weight:700;border-top:2px solid var(--ink)}}tfoot tr.rb td{{backg
 footer{{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding:14px 0 30px}}
 @media print{{body{{background:#fff}}header{{print-color-adjust:exact;-webkit-print-color-adjust:exact}}.card{{break-inside:avoid}}}}
 </style></head><body>
-<header><div class="w hd"><div><div class="brand">we.are.sdi</div><h1>Rebate rolling report</h1>
+<header><div class="w hd"><div><div class="brand">we.are.sdi</div><h1>{'Morrisons commission' if meta['year'] else 'Rebate rolling report'}</h1>
 <div class="sub">Morrisons goalposts &amp; branded bays · {e(meta['period'])} · months by {e(meta['basis'])} date</div></div>
-<div class="pill">Run {e(meta['stamp'])} · Access SupplyChain</div></div></header>
+<div class="pill">Run {e(meta['stamp'])} · {e(meta['source'])}</div></div></header>
 <main class="w">{sample}
 <section class="kpis">
 <div class="kpi"><div class="l">Sales in period</div><div class="v">{gbp(grand)}</div><div class="s">{meta['in_window']} invoiced lines</div></div>
-<div class="kpi"><div class="l">Rebate due ({meta['rate'] * 100:.0f}%)</div><div class="v">{gbp(rebate)}</div><div class="s">sum of the 12 monthly rebates</div></div>
+<div class="kpi"><div class="l">Rebate due ({meta['rate'] * 100:.0f}%)</div><div class="v">{gbp(rebate)}</div><div class="s">{'year to date' if meta['year'] else 'sum of the 12 monthly rebates'}</div></div>
 <div class="kpi"><div class="l">Customers</div><div class="v">{meta['customers']}</div><div class="s">with sales in the period</div></div>
-<div class="kpi"><div class="l">Latest month – to accrue</div><div class="v">{gbp(mr[-1], dash=False)}</div><div class="s">{e(labels[-1])} {window[-1][0]}: sales {gbp(mt[-1], dash=False)}</div></div>
+<div class="kpi"><div class="l">Latest month – to accrue</div><div class="v">{gbp(mr[meta['latest']], dash=False)}</div><div class="s">{e(labels[meta['latest']])} {window[meta['latest']][0]}: sales {gbp(mt[meta['latest']], dash=False)}</div></div>
 <div class="kpi"><div class="l">Best month</div><div class="v">{labels[mt.index(max(mt))] if any(mt) else '–'}</div><div class="s">{gbp(max(mt))}</div></div>
 </section>
 <div class="grid2"><section class="card"><h2>Sales by month</h2>{svg}</section>
@@ -472,8 +539,13 @@ if __name__ == "__main__":
                          "Access report uses (proved 12 Nov)")
     ap.add_argument("--parts")
     ap.add_argument("--sample", action="store_true", help="label the output as a sample")
+    ap.add_argument("--from", dest="start", help="the Morrisons year's first month, YYYY-MM (2026-11): the report runs "
+                                                 "from it to --end, the month to accrue (Nick Garrish, 17 Dec)")
+    ap.add_argument("--excluded", help="customers whose lines are left out (default rebate_excluded_customers.csv)")
+    ap.add_argument("--source", default="Access SupplyChain")
     a = ap.parse_args()
     end = tuple(int(x) for x in a.end.split("-")) if a.end else None
-    res = build(a.lines, a.out_dir, end, a.rate, a.basis, a.parts, a.sample)
+    start = tuple(int(x) for x in a.start.split("-")) if a.start else None
+    res = build(a.lines, a.out_dir, end, a.rate, a.basis, a.parts, a.sample, start, a.excluded, a.source)
     print(res["name"], "| total", res["grand"], "| rebate", res["rebate"], "|",
           ", ".join(f"{t}" for t in res["month_tot"]))
