@@ -116,7 +116,10 @@ def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=No
             skipped += 1
             continue
         if r["customer_code"].strip().upper() in excluded:
-            left_out.append(r)
+            # listed only when it falls in the period reported (a Morrisons line from an earlier year isn't news)
+            w = day((r.get(f"{basis}_date") or "") if basis != "due" else (r.get("due_date") or r.get("delivery_date")))
+            if w and (w.year, w.month) in window and window.index((w.year, w.month)) <= latest:
+                left_out.append(r)
             continue
         price, qty = Decimal(r["price_per"] or "0"), Decimal(r["quantity"] or "0")
         d = {"invoice": day(r.get("invoice_date")), "due": day(r.get("due_date") or r.get("delivery_date")),
