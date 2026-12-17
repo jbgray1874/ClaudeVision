@@ -165,19 +165,30 @@ def x3_folder(env, pull=True):
 def gather(end, env, pull=True):
     """-> (lines, source text). Access for a month up to Dec 2026; Access's kept lines + Sage X3 from Jan 2027."""
     keep = HOME / "access" / "access_lines_latest.tsv"
+    stamp = HOME / "access" / "access_lines_latest.json"     # when the kept lines were taken, and to which month
     if end < (GO_LIVE.year, GO_LIVE.month):
         rows = access_lines(end)
         save(rows, HOME / "access" / f"access_lines_{end[0]}-{end[1]:02d}.tsv")
         save(rows, keep)
+        stamp.write_text(json.dumps({"taken": dt.datetime.now().isoformat(timespec="seconds"),
+                                     "end": f"{end[0]}-{end[1]:02d}"}), encoding="utf-8")
         return rows, "Access SupplyChain"
-    if not keep.exists() or not (HOME / "access" / "access_lines_2026-12.tsv").exists():
-        try:                                               # December 2026's Access lines, if Access still answers
+    # 17 Dec: the kept lines count only if taken after December 2026 ended (a copy from a check run mid-December would
+    # miss the rest of the month); otherwise Access is read again, and if it can't be, the email stops and says so
+    st = json.loads(stamp.read_text(encoding="utf-8")) if stamp.exists() else {}
+    complete = keep.exists() and st.get("end") == "2026-12" and st.get("taken", "") >= "2027-01-01"
+    if not complete:
+        try:
             rows = access_lines((2026, 12))
             save(rows, HOME / "access" / "access_lines_2026-12.tsv")
             save(rows, keep)
+            stamp.write_text(json.dumps({"taken": dt.datetime.now().isoformat(timespec="seconds"), "end": "2026-12"}),
+                             encoding="utf-8")
         except Exception as ex:                            # noqa: BLE001
-            raise RuntimeError("Access's lines to December 2026 aren't kept on this server and Access can't be read "
-                               f"({type(ex).__name__}: {ex}) - November and December 2026 would be missing") from ex
+            raise RuntimeError("Access's lines to the end of December 2026 aren't kept on this server (" +
+                               (f"the copy was taken {st.get('taken')}, before December ended" if st else "no copy")
+                               + f") and Access can't be read ({type(ex).__name__}: {ex}) - November and December "
+                               "2026 would be missing or short") from ex
     acc = [r for r in load(keep) if (r.get("invoice_date") or "")[:10] < GO_LIVE.isoformat()]
     import rebate_from_x3 as X
     folder = x3_folder(env, pull)
