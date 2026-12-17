@@ -4036,7 +4036,7 @@
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
    "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
-   "latest": "17 Dec 12:20: Marc - amend his live product file (customer-owned to FGSL) and the BOM / route files (leave them out); he reruns the roll-up at quantity 100, then labour; revised ITMCOST from us once costing is agreed. Exact count: 240 customer-owned products (+2 S copies), 177 change to FGSL, 175 BOMs / routes removed. Reply drafted.",
+   "latest": "17 Dec 13:30: Marc - the mass roll-up only runs at quantity 1 (set-up charged to one unit), so Sage X3 can't give the made standards in one go. Plan: SDI regenerates every file (rule 1g); customer-owned rule in the build; made standards calculated in the build (BOM material + route set-up / batch qty + run x work-centre rate), checked against Access's labour; needs Sage X3 work-centre rates and Finance's choices.",
    "updated": "2026-12-17"
   },
   {
