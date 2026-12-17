@@ -290,8 +290,11 @@ def run(T, a, end, today):
     key = f"{end[0]}-{end[1]:02d}"
     day2 = working_day(2, today.year, today.month)
     if a.cmd == "send" and a.scheduled:
-        if today != day2:
-            return 0                                      # not the day: nothing to do, nothing logged
+        if today != day2:                                 # not the day: one line in the log, so each run shows
+            nxt = day2 if today < day2 else working_day(2, *(((today.year + 1, 1) if today.month == 12
+                                                             else (today.year, today.month + 1))))
+            log(f"scheduled: not the send day - next send {nxt:%a %d %b %Y} ({label(month_before(nxt))})")
+            return 0
         if key in sent:
             log(f"{key}: already sent on {sent[key]} - not sent again")
             return 0
