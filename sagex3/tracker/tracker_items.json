@@ -1545,8 +1545,9 @@
    "kind": "Jira item",
    "jira_updated": "2026-11-16",
    "sdi_only": false,
-   "latest": "17 Dec 14:45: from 1 November (Morrisons year), orders placed by Morrisons itself left out, Sage X3 source from go-live, monthly email on the 2nd working day (rebate_monthly_email.py). Open with Nick: HH Associates line, Coca-Cola standbay.",
-   "updated": "2026-12-17"
+   "latest": "17 Dec 15:03: November 2026 sent automatically to Nick, Claire, Debbie, James (nil). Monthly from here, on the 2nd working day; next Tue 5 Jan (December). Waiting on Nick: HH Associates line, Heinz rule, Coca-Cola standbay.",
+   "updated": "2026-12-17",
+   "next_action": "Nick: answer the three questions; James: on 4 Jan run check --month 2026-12 before Access goes"
   },
   {
    "id": "SCRUM-276",
