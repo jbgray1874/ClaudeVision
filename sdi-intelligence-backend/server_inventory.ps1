@@ -24,7 +24,7 @@ Get-CimInstance Win32_Service | Where-Object { $_.PathName -and $_.PathName -not
   Sort-Object Name | ForEach-Object { Say ("{0} | {1} | {2} | {3} | {4}" -f $_.Name, $_.State, $_.StartMode, $_.StartName, $_.PathName) }
 foreach ($svc in "SDIIntelligence", "SDICaddy") {
   $p = "HKLM:\SYSTEM\CurrentControlSet\Services\$svc\Parameters"
-  if (Test-Path $p) { $v = Get-ItemProperty $p; Say "NSSM $svc: $($v.Application) $($v.AppParameters) (in $($v.AppDirectory))" }
+  if (Test-Path $p) { $v = Get-ItemProperty $p; Say "NSSM ${svc}: $($v.Application) $($v.AppParameters) (in $($v.AppDirectory))" }
 }
 Get-Service WAPCSvc, WAPCUpdaterSvc | ForEach-Object { Say "App Proxy connector: $($_.Name) $($_.Status)" }
 
@@ -49,7 +49,7 @@ foreach ($d in "C:\ClaudeVision", "C:\SDI_X3", "C:\ProgramData\SDI", "C:\SDI_Cad
   if (Test-Path $d) {
     $f = Get-ChildItem $d -Recurse -File -Force
     Say ("{0}: {1:N0} MB, {2:N0} files" -f $d, (($f | Measure-Object Length -Sum).Sum / 1MB), $f.Count)
-  } else { Say "$d: not here" }
+  } else { Say "${d}: not here" }
 }
 if (Test-Path "C:\ProgramData\SDI") {
   Get-ChildItem "C:\ProgramData\SDI" -Directory | ForEach-Object {
@@ -63,14 +63,14 @@ Head "Settings files - key NAMES only (no values)"
 foreach ($f in "C:\ClaudeVision\sdi-intelligence-backend\.env", "C:\ClaudeVision\sdi-intelligence-backend\env\common.env") {
   if (Test-Path $f) {
     $k = Get-Content $f | Where-Object { $_ -match "^\s*[A-Za-z_][A-Za-z0-9_]*\s*=" } | ForEach-Object { ($_ -split "=", 2)[0].Trim() }
-    Say "$f: $($k -join ', ')"
+    Say "${f}: $($k -join ', ')"
   }
 }
-foreach ($f in "C:\ProgramData\SDI\x3_api.json", "C:\ProgramData\SDI\x3_load.json") { if (Test-Path $f) { Say "$f: present (secrets - copy, never print)" } }
+foreach ($f in "C:\ProgramData\SDI\x3_api.json", "C:\ProgramData\SDI\x3_load.json") { if (Test-Path $f) { Say "${f}: present (secrets - copy, never print)" } }
 
 Head "Python and ODBC"
 foreach ($p in "C:\Program Files\Python310\python.exe", "C:\ClaudeVision\sdi-intelligence-backend\.venv\Scripts\python.exe") {
-  if (Test-Path $p) { Say "$p: $(& $p --version 2>&1)" }
+  if (Test-Path $p) { Say "${p}: $(& $p --version 2>&1)" }
 }
 $pip = "C:\ClaudeVision\sdi-intelligence-backend\.venv\Scripts\python.exe"
 if (Test-Path $pip) { Say "venv packages: $((& $pip -m pip freeze 2>$null) -join ' ')" }
