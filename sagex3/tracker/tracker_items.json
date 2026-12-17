@@ -4250,7 +4250,7 @@
    "jira_updated": "17 Dec 13:30",
    "sdi_only": false,
    "next_action": "James: run today's extract_products.sql (and the other extracts) for the regenerate",
-   "latest": "17 Dec 13:41: built and tested. Type = ASC_PMA_TBL.PMA_OTHER_FIELD (CO / CO MTC / CO GM). Test: only the customer-owned lines changed (175 to FGSL, 183 BOM lines and 175 routes out, 150 costs and 288 stock lots to £0, £159,362.87). Needs a fresh extract_products to regenerate.",
+   "latest": "17 Dec 13:45: Acuity sent their go-live master data to amend. It is incomplete: 3,811 products (3,422 PHANT) have routes / BOMs / costs in it but aren't in its product file; costs dated 2026. Recommend SDI's full regenerated set instead (rule 1g).",
    "updated": "2026-12-17"
   },
   {
