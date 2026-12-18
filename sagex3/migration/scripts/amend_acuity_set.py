@@ -117,6 +117,8 @@ def main(argv=None):
     ap.add_argument("--clear-down", action="store_true")
     ap.add_argument("--our-costs")
     ap.add_argument("--add-products")
+    ap.add_argument("--x3-products", help="the target's products pull (products.csv): with --add-products, routes of "
+                                          "a product held nowhere else are kept only if Sage X3 has the product")
     a = ap.parse_args(argv)
     src, out = Path(a.set_dir), Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -245,9 +247,36 @@ def main(argv=None):
         if added:
             write(out / f"ZSDIITM_ADD{a.suffix}.txt", "\r\n".join(";".join(f) for f in added) + "\r\n")
 
+        # Routes for a product held nowhere - not in the product file, not added, not in Sage X3 (--x3-products,
+        # the target's products pull) - can't load: an old spelling of a product that is held ('/' or '_' where
+        # the Sage X3 code has '-'; that product carries its own route) or a code that exists nowhere. Removed, listed.
+        x3_codes = set()
+        if a.x3_products:
+            for row in csv.reader(read(Path(a.x3_products)).splitlines()[1:]):
+                if row:
+                    x3_codes.add(row[0].strip())
+        held = set(cat) | {f[1] for f in added}
+        key = lambda s: re.sub(r"[^A-Z0-9]", "", s.upper())
+        by_key = {key(x): x for x in held}
+        gone = {x for x in not_ours if x not in x3_codes}
+        if gone:
+            kept2 = []
+            for r in kept_r:
+                if r[0] in gone:
+                    twin = by_key.get(key(r[0]))
+                    why = f"old spelling of {twin}, which has its own route" if twin else "product exists nowhere"
+                    changes.append(("ZSDIROU2", r[0], f"route operation removed: {why}", ";".join(r), ""))
+                else:
+                    kept2.append(r)
+            kept_r = kept2
+            write(out / f"ZSDIROU2{a.suffix}.txt", ";".join([";".join(r) for r in kept_r] + tail))
+            not_ours = [x for x in not_ours if x not in gone]
+
     # ---- what changed, for the email and for Simon -------------------------------------------------
     n = Counter(c[0] for c in changes)
     rm_ops = [c for c in changes if c[2] == "route operation removed"]
+    gone_ops = Counter(c[1] for c in changes if c[2].startswith("route operation removed:"))
+    gone_why = {x: any(c[1] == x and "old spelling" in c[2] for c in changes) for x in gone_ops}
     zero_cost = [c for c in changes if c[0] == "YITC" and c[4] == "0 / 0"]
     with open(out / "customer_owned_changes.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
@@ -275,8 +304,11 @@ def main(argv=None):
                if a.clear_down else "Placeholder routes: unchanged.",
                f"Cost lines from a placeholder route replaced by our Access material cost: "
                f"{sum(1 for c in changes if 'placeholder route made it' in c[2])}.",
-               f"Products the set uses but its product file lacks: {len(added) + len(not_ours)} - {len(added)} in "
-               f"ZSDIITM_ADD{a.suffix}.txt from our build, {len(not_ours)} we don't hold either (tab 'Not held')."
+               f"Products the set uses but its product file lacks: {len(added) + len(not_ours) + len(gone_ops)} - "
+               f"{len(added)} in ZSDIITM_ADD{a.suffix}.txt from our build; {len(not_ours)} only in Sage X3 (tab 'Not held': "
+               f"take their rows from there); {len(gone_ops)} held nowhere, so their "
+               f"{sum(gone_ops.values())} route operations are removed ({sum(1 for x in gone_ops if gone_why[x])} are an "
+               "old spelling of a product that has its own route)."
                if a.add_products else "", "",
                "Files: ZSDIITM, YA004BOMP, ZSDIROU2 and YITC with the suffix " + a.suffix + "; the layout, separators "
                "and record separators are Acuity's; every other line is byte for byte as received."]
@@ -298,7 +330,8 @@ def main(argv=None):
                 ("For Simon", ["Access code", "Access Type"], check),
                 ("Products added", ["Category", "Product", "Description 1", "Description 2", "Description 3"],
                  [f[:5] for f in added]),
-                ("Not held", ["Product used in the set but in neither product file"], [[x] for x in not_ours])]
+                ("Not held", ["Product used in the set, in neither product file" + (" but in Sage X3" if a.x3_products else "")],
+                 [[x] for x in not_ours])]
         H = PatternFill("solid", fgColor="F5D947")
         for name, head, rows in tabs:
             ws = wb.create_sheet(name)
