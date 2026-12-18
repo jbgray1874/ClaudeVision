@@ -1620,6 +1620,37 @@ the feeds all have to be perfect". Each line: what Finance asked, where the buil
 | F21 | Customer accounting codes (STD non-assigned / ID assigned / EU euro) as Finance's list - it decides the debtors control account (3 Dec; Claire's answers 10 Dec: "go with the setting the Access report had", every Access account its own Sage account with its own setting) | `acccod.py`: column T of Finance's list **by Access account** through the cross-reference; `build_accounts_load_first.py` sets column Q from `<run>/ref/Customer_List_master.xlsx` (regenerate stops without it); a code not on her list is provisional (EU for euro, else STD) and listed on 'Check' | rules check 12b: column Q = her list for every customer (Run 7's file fails it on 20); SCRUM-395 |
 | F22 | Debtors and creditors totals tie to the trial balance's control accounts; Access reports at the extract's moment (Claire, 10 Dec: her reports were run 2 Dec evening, the extract later - "work with the ones you ran") | the extract's ledger grids are our Access reports, same data, same moment | `finance_reconciliation.py`: Finance's report -> our extract at the same moment -> timing to the load extract -> the load files and fix-first -> Sage X3, item by item; SCRUM-393 |
 
+
+### 12c. Acuity's go-live master data set: our amendments, and the stock file to match (18 Dec; re-run 24 Dec, SCRUM-429)
+
+Acuity hold the go-live master data (SDIMIG Master Data 161226: ZSDIITM, ZSDIITMSUP, YA004BOMP, ZSDIROU2, YITC, YA004BPC, YA004BPCDL, YA004BPS, YA004BPSC). We amend five of them by rule, never by hand, and hand them back with the suffix _SDI. The stock file must then price made products at the same standard, or Sage X3 posts a different value (Jim's £819,699.81 gap, SCRUM-414).
+
+Rules the build carries (all decided; change one only by a new decision logged here):
+
+| Rule | Source in Access | Effect |
+|---|---|---|
+| Customer-owned = PMA_OTHER_FIELD CO, CO MTC, CO GM | `sql/customer_owned_parts.sql` | FGSL, no BOM, no route, cost £0, stock £0 |
+| Material standard = "Standard material/purchase cost" (James Ryan, mandated) | `sql/standard_material_cost.sql` (PMA_COST_MAT / PMA_COST_MAT_PER) | every product's YITC material; no value -> Acuity's cost kept |
+| Labour on made products (FGML) in stock = Access's own labour per unit | `sql/access_lot_labour.sql` (UDEF_LOT_LABOUR_COST_DETAIL / _SUMMARY: BOM explosion x routes x work-station rates) | standard = material + labour |
+| Labour on made products not in stock = route x Access work-station rate, set-up over 100, rolled up through the BOM | `sql/access_work_station_rates.sql` (ASC_WCS_TBL) + the routes in the set | standard = material + labour |
+| Placeholder routes ("route to clear down") | ZSDIROU2 descriptions | kept with set-up 0, run 0.0001; no labour; inflated costs replaced |
+| Stock file: made lines at the go-live standard | the set's ZSDIITM + YITC in `<run>/ref/golive_set` | file value = what Sage X3 posts |
+
+The whole data-source write-up is `Access_cost_data_sources.md`.
+
+How to run it (24 Dec, after the 23 Dec reset of SDI Mig):
+
+1. **Laptop:** `git -C C:\SDI_X3\repo pull`.
+2. **SSMS on SDILive (read-only), Results To File, all into one folder:** `customer_owned_parts.sql` -> `customer_owned_parts.txt`; `standard_material_cost.sql` -> `standard_material_cost.txt`; `access_lot_labour.sql` -> `access_lot_labour.txt`; `access_work_station_rates.sql` -> `access_work_station_rates.txt`. Check each ends with its CHECK done line.
+3. **A fresh regenerate run** (section 12, Step 6) from that day's extracts.
+4. **Build the set:** `python scripts/build_golive_set.py --acuity-set <Acuity's set folder> --run <run> --x3-products <run>\ref\x3\products.csv --sql <query folder> --out <new empty folder>`. It writes the five _SDI files, the six workbooks (changes, material, labour, check, work-centre rates, data sources), the zip and "Cost per quantity above 1 - to confirm.xlsx".
+5. **Stock file:** copy the set's `ZSDIITM*.txt` and `YITC*.txt` into `<run>\ref\golive_set`, then run `run_transactions.py` as usual. It stops if that folder is missing. It prints how many made lines were repriced and any product with no standard.
+6. **Reconcile** the stock file against what Sage X3 posts (Jim's YA004SMR tab "X3 versus SDI Data v2"): the made lines should agree line by line.
+
+Tested 18 Dec: a rebuild from the 18 Dec inputs reproduced all five data files byte for byte, with the same counts (634 customer-owned, 16,046 products on James Ryan's field, 440 / 2,566 / 28 made products by labour source).
+
+Answers still to come go in as rules before the re-run: James Ryan (valuation, double postings, the 102 cost-per-quantity parts), Simon (placeholder routes, long run times, the defaults on customer-owned parts), Charlotte / Claire (the labour journal, period 11, 132200 China, the cut-over journal).
+
 ## 13. State at 27 October 2026
 
 **Files for the clean run (mapped spreadsheets):**
@@ -12035,3 +12066,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **10:43 – Jim's 10 Dec reconciliation re-run against the new standards: the GBP 0.82m gap closes, once the stock file prices made lines at the go-live standard (SCRUM-414).** Jim's 'X3 versus SDI Data v2' (4,649 lines): his gap £819,699.81 = made (FGML, 599 lines) +£862,967.82 (Sage X3 posted at its imported standards, our file at lot value), customer-owned -£36,454.23, FIFO -£6,813.79. Projected with the new set (go-live categories: customer-owned FGSL at £0; FGML at YITC_SDI = material + Access labour; FIFO at James Ryan's field else lot price; no FIFO line left at £0 with a standard for Sage X3 to fall back on): file = Sage X3 = £5,776,140.00, gap £0 (FIFO £4,599,871.08, made £1,176,268.91, customer-owned £0). JRL01-11640-09: £844.93 both sides (was X3 £48,377.50 vs file £770.93). Needed for that: `run_transactions.py` new step `golive_standard_price()` - every FGML stock line priced at the go-live set's standard from <run>/ref/golive_set (ZSDIITM*.txt + one YITC*.txt), after the material-field pricing, before the customer-owned rule; STOPs if the set isn't there. Test on the 7 Dec file: 1,301 FGML lines £473,185.72 -> £1,178,181.54, none without a standard. Technical write-up of every Access source: `migration/Access_cost_data_sources.md`. Attachments James is sending verified identical to the built files (md5).
 
 - **10:50 – Email to Marc redrafted (not sent): what taking James Ryan's figure does, and what we still wait for from SDI (SCRUM-414).** Clarified: the stock rule prices made lines at James Ryan's material + Access labour (his figure, not an override). Effect of his decision on Jim's lines (7 Dec qty): bought-in/raw £3,865,266 (Access lot value) -> £4,599,871 (+£734,605); made £473,186 -> £1,176,269 (labour added); customer-owned £182,420 -> £0; take-on £4,520,871 -> £5,776,140, vs GL stock £4,190,211 at 30 Nov. Access's lot values for bought-in stock would be closer to Access and the GL; James's decision stands unless he agrees. Zip re-issued with an appendix workbook `SDI_data_sources_in_Access.xlsx` (every Access table / view / field and the logic; same as `migration/Access_cost_data_sources.md`) - 11 files.
+- **10:59 – One command rebuilds the whole go-live set; the 24 Dec cut-over can reproduce it (SCRUM-429).** New `scripts/build_golive_set.py` runs amend -> material -> labour -> check -> workbooks -> zip from Acuity's set, a regenerate run, SDI Mig's product list and the four read-only query outputs. Rebuilt from today's inputs, all five _SDI data files came out identical to the set prepared for Marc. The procedure is section 12c. Jira SCRUM-429 created for the 24 Dec re-run.

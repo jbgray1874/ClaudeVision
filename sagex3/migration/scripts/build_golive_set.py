@@ -1,0 +1,269 @@
+"""One command: Acuity's go-live master data set -> SDI's amended set, zipped, with every workbook (18 Dec 2026, SCRUM-414).
+
+Reproduces the set sent to Acuity on 18 Dec from fresh inputs (e.g. the 24 Dec cut-over extract). Nothing is edited by
+hand (golden rule 1g); every step is one of the scripts below, run in this order:
+  1. amend_acuity_set.py            customer-owned -> FGSL / no BOM / no route / £0; placeholder routes zero-timed;
+                                    inflated placeholder costs replaced; missing products added (ZSDIITM_ADD);
+                                    route codes held nowhere removed
+  2. apply_standard_material_cost.py James Ryan's "Standard material/purchase cost" on every cost line (2026 + 2027)
+  3. add_labour_and_manufacturing.py made products: + Access's own labour (lots in stock) or route x Access's
+                                    work-station rates (not in stock); placeholder routes add nothing
+  4. check_acuity_set.py            read-only integrity check
+  5. workbooks                      Access work-station rates for Sage X3 work centres; cost per quantity above 1;
+                                    where the data comes from in Access
+  6. zip                            SDIMIG_Master_Data_<set date>_SDI.zip + "Cost per quantity above 1 - to confirm.xlsx"
+
+Inputs:
+  --acuity-set DIR   Acuity's set as sent (ZSDIITM.txt, YA004BOMP.txt, ZSDIROU2.txt, YITC.txt, ...)
+  --run DIR          a fresh regenerate run (extract/extract_products.txt, out/YITC_product_costs_MAPPED.txt,
+                     out/ZSDIITM_products_MAPPED.txt; out/YA004SMR_guide_MAPPED_clean_run.xlsx if present)
+  --x3-products CSV  products held in SDI Mig (the products pull)
+  --sql DIR          the outputs (SSMS, Results To File) of, by file name:
+                       customer_owned_parts.txt        sql/customer_owned_parts.sql
+                       standard_material_cost.txt      sql/standard_material_cost.sql
+                       access_lot_labour.txt           sql/access_lot_labour.sql
+                       access_work_station_rates.txt   sql/access_work_station_rates.sql
+  --out DIR          new, empty folder for the amended set (the zip is written beside it)
+
+Usage: build_golive_set.py --acuity-set A --run R --x3-products P.csv --sql Q --out O [--suffix _SDI]
+"""
+import argparse
+import csv
+import subprocess
+import sys
+import zipfile
+from collections import defaultdict
+from pathlib import Path
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font
+
+HERE = Path(__file__).resolve().parent
+SQL_FILES = ("customer_owned_parts.txt", "standard_material_cost.txt", "access_lot_labour.txt",
+             "access_work_station_rates.txt")
+
+SOURCES = [   # Area, What, Access table / view, Fields, Logic, Query / script
+    ("Products and categories", "One Sage X3 product per Access part (ZSDIITM)",
+     "ASC_PMA_TBL (part master), STK_STOCK, ASC_LOT_TBL, order tables", "part code, descriptions, units, activity",
+     "Access part codes become Sage X3 codes by the build's one rule (rebuild/common.py).",
+     "rebuild/sql/extract_products.sql"),
+    ("Customer-owned flag", "Which parts are customer-owned", "ASC_PMA_TBL", "PMA_OTHER_FIELD = CO, CO MTC or CO GM",
+     "Customer-owned: category FGSL, no BOM, no route, cost £0, stock £0.",
+     "sql/customer_owned_parts.sql; scripts/amend_acuity_set.py"),
+    ("BOMs", "Parent, component, quantity per unit (YA004BOMP)", "Product extract, BOM grid",
+     "parent, component, quantity", "Customer-owned parents removed; a customer-owned component stays at £0.",
+     "rebuild/sql/extract_products.sql"),
+    ("Routes", "Operations, work centre, set-up and run times (ZSDIROU2)", "ASC_PLN_TBL (via migration.vw_ROU)",
+     "PLN_PART_ONLY, PLN_OP, PLN_WORK_CENTRE, PLN_WORK_STATION, PLN_SET_UP_TIME (min per batch), PLN_RUN_TIME "
+     "(min per PLN_PER units)",
+     "Access work centres mapped to Sage X3 work centres (rebuild/work_centres.csv). Placeholder routes ('route to "
+     "clear down', 99,999.999 min) kept with no time.", "rebuild/sql/extract_routes.sql"),
+    ("Material cost", "James Ryan's 'Standard material/purchase cost' (Item Maintenance, page 2, first cost box)",
+     "ASC_PMA_TBL", "PMA_COST_MAT / PMA_COST_MAT_PER (when PER > 1)",
+     "On every cost line (2026 and 2027): Material Cost = Material Cost Level, quantity 100. Customer-owned £0. Field "
+     "empty: Acuity's existing cost kept.", "sql/standard_material_cost.sql; scripts/apply_standard_material_cost.py"),
+    ("Labour on the part", "Checked: Access holds none", "ASC_PMA_TBL",
+     "PMA_AV_LABOUR (rolled-up), PMA_AV_THIS_LABOUR (this level)", "0, so Access's standard holds no labour.",
+     "sql/made_labour_check.sql"),
+    ("Costs on stock lots", "Material and labour held per lot", "ASC_LOT_TBL",
+     "LOT_PHYSICAL, LOT_COST_EACH, LOT_LAB_COST_EACH, LOT_OHD_COST_EA, LOT_OTHER_COST_EA",
+     "The lots hold material and almost no labour; overhead and other are 0.", "sql/made_labour_per_unit.sql"),
+    ("Labour on the month-end stock report", "Access's own labour calculation",
+     "Views UDEF_LOT_LABOUR_COST_DETAIL and UDEF_LOT_LABOUR_COST_SUMMARY, over UDEF_ASC_V_BOM_EXPLOSION_VIEW, "
+     "ASC_LOT_TBL, ASC_PLN_TBL, ASC_WCS_TBL",
+     "BOM explosion: MasterPart, OwnedPart, QuantityUsed, BoMLevel; routes as above; WCS_COST",
+     "Per lot, every operation of every item in its BOM at every level: set-up = PLN_SET_UP_TIME/60 x WCS_COST; run = "
+     "(PLN_RUN_TIME/PLN_PER) x QuantityUsed x LOT_PHYSICAL/60 x WCS_COST; labour = set-up + run. Set-up is charged in "
+     "full to each lot.", "sql/access_lot_labour.sql"),
+    ("Work-station rates", "Cost per hour per work centre / station", "ASC_WCS_TBL", "WCS_WC, WCS_WS, WCS_COST",
+     "Mapped to Sage X3 work centres; where several feed one, the busiest one's rate.",
+     "sql/access_work_station_rates.sql"),
+    ("Labour in the made-product standard", "Material + labour per made product (FGML)",
+     "The labour views and rates above", "",
+     "In stock: Access's labour / quantity over its lots. Not in stock: route time x work-station rate, set-up over "
+     "100, rolled up through made and phantom components. Placeholder route: no labour. No material figure: Acuity's "
+     "standard kept (already includes labour).", "scripts/add_labour_and_manufacturing.py"),
+    ("Stock file (YA004SMR)", "One line per lot in stock", "ASC_LOT_TBL",
+     "LOT_PHYSICAL > 0; lot price = LOT_COST_EACH + LOT_LAB_COST_EACH + LOT_OHD_COST_EA + LOT_OTHER_COST_EA",
+     "Price order: lot price; Simon's decisions for £0 lots; James Ryan's material figure; made products at the "
+     "go-live standard (the same figure Sage X3 posts); customer-owned £0.", "scripts/run_transactions.py"),
+    ("General ledger", "Stock balances for Finance's cut-over journal", "Access nominal ledger",
+     "139000 Receipt of Stock, 132100 WIP (labour in stock), 132000 WIP (works orders), 132200 WIP China",
+     "Labour reaches the GL only through the monthly 'Stock Movement - Labour' journal.",
+     "sql/access_stock_gl_balances.sql"),
+]
+
+
+def run(step, args):
+    print(f"== {step}")
+    r = subprocess.run([sys.executable, "-I", str(HERE / args[0])] + [str(a) for a in args[1:]],
+                       capture_output=True, text=True)
+    out = (r.stdout + r.stderr).strip().splitlines()
+    for ln in out[-3:]:
+        print("   " + ln[:240])
+    if r.returncode:
+        raise SystemExit(f"STOP: {step} failed (exit {r.returncode})")
+
+
+def tsv_rows(path, grid):
+    for ln in Path(path).read_bytes().decode("utf-8", errors="replace").replace("\r", "").splitlines():
+        f = [x.strip() for x in ln.split("\t")]
+        if f and f[0] == grid:
+            yield f
+
+
+def rates_workbook(out, wcs_txt, labour_xlsx):
+    used = {}
+    for r in load_workbook(labour_xlsx, read_only=True)["Work centre rates"].iter_rows(min_row=2, values_only=True):
+        if r and r[0]:
+            used[str(r[0])] = (r[1], str(r[2]))
+    mp = {r["access_work_centre"]: r["x3_work_centre"] for r in csv.DictReader(open(HERE.parent / "rebuild" / "work_centres.csv"))}
+    wcs = [f for f in tsv_rows(wcs_txt, "WCS") if len(f) >= 4]
+    by_x3 = defaultdict(set)
+    for f in wcs:
+        if float(f[3] or 0) > 0:
+            by_x3[mp.get(f[1], "")].add(float(f[3]))
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Rates"
+    ws.append(["Access work centre", "Access work station", "Access cost per hour (ASC_WCS_TBL)",
+               "Route operations in Access", "Sage X3 work centre", "Rate the Sage X3 work centre should carry", "Note"])
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    for f in wcs:
+        wc, st, rate = f[1], f[2], float(f[3] or 0)
+        ops = int(f[4]) if len(f) > 4 and f[4].isdigit() else None
+        x3 = mp.get(wc, "")
+        use = used.get(x3, (None, ""))
+        note = []
+        if not x3:
+            note.append("no Sage X3 work centre in our mapping" + (" (not used on any route)" if ops == 0 else ""))
+        if rate == 0:
+            note.append("rate 0 (subcontract) - not used")
+        if x3 and len(by_x3[x3]) > 1:
+            note.append(f"Sage X3 {x3} is fed by several Access work centres with different rates; it takes the "
+                        f"busiest one's ({use[1]})")
+        ws.append([wc, st, rate, ops, x3, use[0], "; ".join(note)])
+    for col, w in zip("ABCDEFG", (14, 14, 18, 14, 16, 20, 90)):
+        ws.column_dimensions[col].width = w
+    rm = wb.create_sheet("Read me")
+    for t in ["Access's work-station rates (ASC_WCS_TBL.WCS_COST), read by sql/access_work_station_rates.sql.",
+              "Access's month-end stock labour is set-up + run time x these rates, per lot, through every BOM level.",
+              "For Sage X3's own costing to match after go-live, each Sage X3 work centre should carry the rate in column F."]:
+        rm.append([t])
+    rm.column_dimensions["A"].width = 120
+    wb.save(out)
+
+
+def per_quantity_workbook(out, cost_txt, smc_xlsx, stock_xlsx=None):
+    rows = []
+    for f in tsv_rows(cost_txt, "COST"):
+        try:
+            c, p = float(f[2]), float(f[3])
+        except (IndexError, ValueError):
+            continue
+        if p > 1:
+            rows.append((f[1], c, p))
+    cat = {str(r[0]): r[1] for r in load_workbook(smc_xlsx, read_only=True)["Every product"].iter_rows(min_row=2, values_only=True) if r and r[0]}
+    qty = defaultdict(float)
+    if stock_xlsx and Path(stock_xlsx).exists():
+        for r in load_workbook(stock_xlsx, read_only=True)["Data with Headings"].iter_rows(values_only=True):
+            if r and len(r) > 12 and r[7]:
+                try:
+                    qty[str(r[7]).strip()] += float(r[9] or 0)
+                except (TypeError, ValueError):
+                    pass
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Per quantity above 1"
+    ws.append(["Access part", "Category", "Standard material/purchase cost (as keyed)", "Per quantity",
+               "Cost per unit used (cost / per)", "Stock qty", "Stock value used", "Stock value if NOT divided"])
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    for code, c, p in sorted(rows):
+        q = qty.get(code, 0)
+        ws.append([code, cat.get(code, ""), c, p, round(c / p, 5), q, round(c / p * q, 2), round(c * q, 2)])
+    wb.save(out)
+    return len(rows)
+
+
+def sources_workbook(out):
+    wb = Workbook()
+    rm = wb.active
+    rm.title = "Read me"
+    for t in ["Where the go-live costs and stock values come from in Access Supply Chain (SDILive).",
+              "Every figure is read by a read-only query and turned into the Sage X3 files by a script; nothing is edited by hand.",
+              "Each query is run again from a fresh Access extract at cut-over, so the files are regenerated, not patched."]:
+        rm.append([t])
+    rm.column_dimensions["A"].width = 120
+    ws = wb.create_sheet("Where the data comes from")
+    ws.append(["Area", "What", "Access table / view", "Fields", "Logic", "Query / script (SDI repository)"])
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    for r in SOURCES:
+        ws.append(list(r))
+    for col, w in zip("ABCDEF", (24, 34, 42, 46, 80, 40)):
+        ws.column_dimensions[col].width = w
+    for row in ws.iter_rows(min_row=2):
+        for c in row:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+    wb.save(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--acuity-set", required=True)
+    ap.add_argument("--run", required=True)
+    ap.add_argument("--x3-products", required=True)
+    ap.add_argument("--sql", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--suffix", default="_SDI")
+    a = ap.parse_args(argv)
+    src, rdir, sql, out = Path(a.acuity_set), Path(a.run), Path(a.sql), Path(a.out)
+    extract = rdir / "extract" / "extract_products.txt"
+    need = [extract, rdir / "out" / "YITC_product_costs_MAPPED.txt", rdir / "out" / "ZSDIITM_products_MAPPED.txt",
+            Path(a.x3_products)] + [sql / f for f in SQL_FILES]
+    missing = [str(p) for p in need if not p.exists()]
+    if missing:
+        raise SystemExit("STOP: missing inputs:\n  " + "\n  ".join(missing))
+    if out.exists() and any(out.iterdir()):
+        raise SystemExit(f"STOP: {out} is not empty - give a new folder")
+    out.mkdir(parents=True, exist_ok=True)
+
+    run("1 amend Acuity's set", ["amend_acuity_set.py", src, out, "--access-list", sql / "customer_owned_parts.txt",
+        "--extract", extract, "--suffix", a.suffix, "--clear-down", "--our-costs",
+        rdir / "out" / "YITC_product_costs_MAPPED.txt", "--add-products", rdir / "out" / "ZSDIITM_products_MAPPED.txt",
+        "--x3-products", a.x3_products])
+    changes = out / "SDI_changes_to_go-live_master_data.xlsx"
+    (out / "customer_owned_changes.xlsx").rename(changes)
+    (out / "customer_owned_changes.csv").unlink(missing_ok=True)
+    run("2 James Ryan's material cost", ["apply_standard_material_cost.py", out, "--access-cost",
+        sql / "standard_material_cost.txt", "--extract", extract, "--customer-owned", changes])
+    run("3 labour and manufacturing", ["add_labour_and_manufacturing.py", out, "--access-rates",
+        sql / "access_work_station_rates.txt", "--access-labour", sql / "access_lot_labour.txt", "--extract", extract])
+    run("4 check", ["check_acuity_set.py", "--suffix", a.suffix, "--our-products",
+        rdir / "out" / "ZSDIITM_products_MAPPED.txt", "--x3-products", a.x3_products, out,
+        out / "SDI_check_of_go-live_master_data.xlsx"])
+    print("== 5 workbooks")
+    rates_workbook(out / "Access work-station rates for Sage X3 work centres.xlsx",
+                   sql / "access_work_station_rates.txt", out / "SDI_labour_and_manufacturing.xlsx")
+    n = per_quantity_workbook(out.parent / "Cost per quantity above 1 - to confirm.xlsx",
+                              sql / "standard_material_cost.txt", out / "SDI_standard_material_cost.xlsx",
+                              rdir / "out" / "YA004SMR_guide_MAPPED_clean_run.xlsx")
+    sources_workbook(out / "SDI_data_sources_in_Access.xlsx")
+    print(f"   rates, data sources, cost per quantity ({n} parts)")
+    files = [f"{s}{a.suffix}.txt" for s in ("ZSDIITM", "ZSDIITM_ADD", "YA004BOMP", "ZSDIROU2", "YITC")] + [
+        "SDI_changes_to_go-live_master_data.xlsx", "SDI_standard_material_cost.xlsx",
+        "SDI_labour_and_manufacturing.xlsx", "SDI_check_of_go-live_master_data.xlsx",
+        "Access work-station rates for Sage X3 work centres.xlsx", "SDI_data_sources_in_Access.xlsx"]
+    zname = out.parent / f"{src.name.replace(' ', '_')}{a.suffix}.zip"
+    with zipfile.ZipFile(zname, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            z.write(out / f, f)
+    print(f"== 6 zip: {zname.name} ({len(files)} files) + 'Cost per quantity above 1 - to confirm.xlsx' in {out.parent}")
+    print("   for the cut-over stock file: copy this set's ZSDIITM*.txt and YITC*.txt into <run>/ref/golive_set "
+          "before run_transactions.py")
+
+
+if __name__ == "__main__":
+    main()
