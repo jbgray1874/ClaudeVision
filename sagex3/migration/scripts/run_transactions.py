@@ -289,6 +289,40 @@ def customer_owned_at_zero(path, sheet, first, co_csv):
     return n, round(value, 2)
 
 
+def standard_material_price(path, sheet, first, cost_xlsx):
+    """18 Dec (James Ryan, director - mandated, non-negotiable): every stock line is valued at the product's Access
+    "Standard material/purchase cost" (ASC_PMA_TBL.PMA_COST_MAT per unit) - "all stock, finished goods, WIP, materials,
+    the lot" - not at its lot price. The value per product is the run's own cost file (rebuild/costs.py), rows sourced
+    'Access material cost' (that field). A product with no value in the field keeps its lot price and is counted.
+    Runs after Simon's zero-value decisions and before the customer-owned rule, so customer-owned lots still end at £0.
+    Returns (lines repriced, value before, value after, lines with no value in the field)."""
+    wbc = load_workbook(cost_xlsx, read_only=True)
+    field = {str(r[0]): float(r[3] or 0) for r in wbc["Cost source"].iter_rows(min_row=2, values_only=True)
+             if r and r[0] and str(r[4] or "").startswith("Access material cost") and float(r[3] or 0) > 0}
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    n, before, after, none = 0, 0.0, 0.0, 0
+    for row in ws.iter_rows(min_row=first):
+        if row[0].value is None:
+            continue
+        p = str(row[7].value or "").strip()
+        try:
+            cost, qty = float(row[12].value or 0), float(row[9].value or 0)
+        except (TypeError, ValueError):
+            continue
+        before += cost * qty
+        if p in field:
+            row[12].value = round(field[p], 5)
+            n += 1
+            after += field[p] * qty
+        else:
+            none += 1
+            after += cost * qty
+    if n:
+        wb.save(path)
+    return n, round(before, 2), round(after, 2), none
+
+
 ORDER_S_COLS = {"YA004POH": (7, None), "YA004SOHPJ": (16, None), "YA004MFG": (2, 7)}   # product col, routing col
 
 
@@ -820,6 +854,16 @@ def main():
             applied.append(f"- {dst.name}: stock lots at £0 in Access - {n_p:,} priced and {n_z:,} kept at £0 as decided "
                            f"(ref/stock_values.csv); {n_l:,} still undecided" + (f"; {n_x:,} decisions match no lot in this "
                            "extract (sold or moved since)" if n_x else ""))
+        if "YA004SMR" in rel:                        # 18 Dec (James Ryan, mandated): every line at his cost field
+            cost_xlsx = run / "out" / "YITC_product_costs_MAPPED.xlsx"
+            if not cost_xlsx.exists():
+                raise SystemExit(f"STOP (James Ryan's cost): {cost_xlsx} is missing - build the master data "
+                                 "(rebuild/run.py) in this run first; stock is valued at Access's standard "
+                                 "material/purchase cost from it.")
+            n_s, v_b, v_a, n_none = standard_material_price(dst, sheet, first, cost_xlsx)
+            applied.append(f"- {dst.name}: {n_s:,} stock lines valued at Access's standard material/purchase cost "
+                           f"(James Ryan, 18 Dec): GBP {v_b:,.2f} at lot price -> GBP {v_a:,.2f}; {n_none:,} lines "
+                           "have no value in that field and keep their lot price")
         if "YA004SMR" in rel:                        # 17 Dec (SCRUM-427): customer-owned stock at £0, every run
             co_csv = run / "out" / "customer_owned.csv"
             if not co_csv.exists():
