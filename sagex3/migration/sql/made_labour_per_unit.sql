@@ -6,6 +6,10 @@
 -- exactly as the build does: per unit = (labour + overhead) / quantity, over all the part's lots in stock.
 -- Made products with no stock fall back to route time x the 2027 estimating rates.
 --
+-- RESULT 18 Dec 10:05: the lots carry only £15,647.62 of labour in all (overhead and other 0), against £738,715.32 of
+-- "Labour Value" on the month-end stock report - so the report CALCULATES labour; it is not booked on the lots. Do not
+-- feed this output to add_labour_and_manufacturing.py; see sql/access_labour_rate_discovery.sql for the report's source.
+--
 -- SSMS on SDILive: Query -> Results To -> Results To File, Ctrl+A then F5, save as made_labour_per_unit.txt.
 SET NOCOUNT ON;
 
