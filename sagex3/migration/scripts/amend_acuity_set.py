@@ -143,6 +143,9 @@ def main(argv=None):
             co[x + "S"] = (acc, typ, f"S copy of {x} (PHANT in our build)")
         else:
             missing.append((x, acc, typ))
+    # 18 Dec: the rule covers every customer-owned code wherever it appears - also one that isn't in the product
+    # file (a PHANT whose S copy is, or a code only the BOM / route / cost files use)
+    co_rm = set(wanted) | set(co)
 
     changes = []                                   # (file, product, what, before, after)
     # ZSDIITM: category -> FGSL
@@ -162,10 +165,10 @@ def main(argv=None):
     keep, kept_comp = [], []
     for r in bom:
         f = r.split(";")
-        if f[0] in co:
+        if f[0] in co_rm:
             changes.append(("YA004BOMP", f[0], "BOM line removed", r, ""))
             continue
-        if len(f) > 8 and f[8] in co:
+        if len(f) > 8 and f[8] in co_rm:
             kept_comp.append((f[0], cat.get(f[0], ""), f[8], f[9] if len(f) > 9 else ""))
         keep.append(r)
     write(out / f"YA004BOMP{a.suffix}.txt", join(keep, bom_end))
@@ -183,8 +186,12 @@ def main(argv=None):
         raise SystemExit("STOP: ZSDIROU2.txt doesn't re-join to itself - layout not as expected")
     kept_r, clear_down = [], set()
     for r in recs:
-        if r[0] in co:
+        if r[0] in co_rm:
             changes.append(("ZSDIROU2", r[0], "route operation removed", ";".join(r), ""))
+            continue
+        if not r[7].strip() and not r[8].strip() and float(r[9] or 0) == 0 and float(r[10] or 0) == 0:
+            changes.append(("ZSDIROU2", r[0], "route operation removed: empty (no work centre, description or time)",
+                            ";".join(r), ""))
             continue
         if CLEAR_DOWN.search(r[8].upper()):
             clear_down.add(r[0])
@@ -209,7 +216,7 @@ def main(argv=None):
     new = []
     for r in itc:
         f = r.split(";")
-        if len(f) >= 12 and f[2] in co and (f[9] != "0" or f[11] != "0"):
+        if len(f) >= 12 and f[2] in co_rm and (f[9] != "0" or f[11] != "0"):
             changes.append(("YITC", f[2], f"cost line {f[4]} ({f[6]}-{f[7]})", f"{f[9]} / {f[11]}", "0 / 0"))
             f[9] = f[11] = "0"
             r = ";".join(f)
