@@ -25,7 +25,8 @@ ACCESS'S OWN LABOUR: with --access-labour (output of sql/access_lot_labour.sql -
 UDEF_LOT_LABOUR_COST_SUMMARY/_DETAIL: per lot, set-up + run x lot quantity at the work station's cost per hour, through
 the BOM levels; the lots themselves hold almost no labour, see sql/made_labour_per_unit.sql) and --extract, a made
 product in stock takes (labour + overhead) / quantity over its lots - the figure on Access's month-end stock report. Only a made product with no stock (no lots, so nothing booked) falls back to the route rule
-above. The workbook shows both figures for every product.
+above, and so does a product with a placeholder ('route to clear down') route, whose Access figure comes from the
+99,999-minute route (JRL01-11640-09: £47,600 a unit). The workbook shows both figures for every product.
 
 Usage: add_labour_and_manufacturing.py <set dir> --rates Blank_Estimate_Sheet_2027.xls
                                        [--access-labour made_labour_per_unit.txt --extract extract_products.txt]
@@ -34,6 +35,7 @@ Writes SDI_labour_and_manufacturing.xlsx into the set and rewrites YITC<suffix>.
 """
 import argparse
 import csv
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -128,11 +130,15 @@ def main(argv=None):
     tok = f("ZSDIROU2").read_bytes().decode("latin-1").split(";")
     tok = tok[:-1] if tok and tok[-1] == "" else tok
     own, ops, norate, longrun = defaultdict(float), Counter(), Counter(), Counter()
+    clear = re.compile(r"CLEAR[\s-]*DO?W?N|(ROUTE|ROUTR|BOM|ROUTING) (TO|FOR) CLEAR\b")   # as check_acuity_set.py
+    placeholder = set()
     for r in (tok[i:i + 11] for i in range(0, len(tok), 11)):
         if len(r) < 11:
             continue
         su, run = float(r[9] or 0), float(r[10] or 0)
         ops[r[0]] += 1
+        if clear.search(r[8].upper()):
+            placeholder.add(r[0])
         if run >= 100:
             longrun[r[0]] += 1
         if r[7] not in wc_rate:
@@ -174,7 +180,9 @@ def main(argv=None):
             src = "no route of its own (components only)"
         route_lm, acc = lm, None
         b = booked.get(p)
-        if b and b[0] > 0:
+        if b and b[0] > 0 and p in placeholder:
+            src = "placeholder route: Access's figure not used (it comes from the 99,999-minute route)"
+        elif b and b[0] > 0:
             acc = (b[1] + b[2]) / b[0]
             lm, src = acc, "Access booked labour + overhead (stock lots)"
         elif booked:
