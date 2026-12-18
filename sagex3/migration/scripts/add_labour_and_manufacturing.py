@@ -20,7 +20,15 @@ Rule (repeatable, no hand edits - golden rule 1g):
   * cost = material (his field) + labour and manufacturing, set on every YITC line of the product (MATCST and
     MATLEVCST), so running it again gives the same result.
 
-Usage: add_labour_and_manufacturing.py <set dir> --rates Blank_Estimate_Sheet_2027.xls [--suffix _SDI] [--batch 100]
+18 Dec, later (James Gray): the route figure came out at 59% of what Access booked, artificially low, so the basis is
+ACCESS'S OWN LABOUR: with --access-labour (output of sql/made_labour_per_unit.sql) and --extract, a made product in
+stock takes (labour + overhead) / quantity over its lots, as Access booked it - the figure that ties to Access's
+month-end stock report. Only a made product with no stock (no lots, so nothing booked) falls back to the route rule
+above. The workbook shows both figures for every product.
+
+Usage: add_labour_and_manufacturing.py <set dir> --rates Blank_Estimate_Sheet_2027.xls
+                                       [--access-labour made_labour_per_unit.txt --extract extract_products.txt]
+                                       [--suffix _SDI] [--batch 100]
 Writes SDI_labour_and_manufacturing.xlsx into the set and rewrites YITC<suffix>.txt in place.
 """
 import argparse
@@ -62,13 +70,46 @@ def rates(xls):
     return wc_rate
 
 
+def access_labour(path, extract_path):
+    """Sage X3 code -> (qty, labour, overhead) from sql/made_labour_per_unit.sql, codes mapped as the build does."""
+    sys.path.insert(0, str(HERE.parent / "rebuild"))
+    from common import product_codes
+    raw = {}
+    for ln in Path(path).read_bytes().decode("utf-8", errors="replace").splitlines():
+        f = [x.strip() for x in ln.split("\t")]
+        if len(f) >= 7 and f[0] == "LAB" and f[1]:
+            try:
+                raw[f[1]] = (float(f[2] or 0), float(f[4] or 0), float(f[5] or 0))
+            except ValueError:
+                continue
+    if not raw:
+        raise SystemExit(f"STOP: no LAB rows in {path} - is it the whole output of sql/made_labour_per_unit.sql?")
+    codes = set(raw)
+    for ln in Path(extract_path).read_bytes().decode("utf-8", errors="replace").splitlines():
+        f = ln.split("\t")
+        if len(f) > 1 and f[0] in ("ITEM", "MASTER") and f[1].strip():
+            codes.add(f[1].strip())
+    code, _ = product_codes(sorted(codes))
+    out = defaultdict(lambda: [0.0, 0.0, 0.0])
+    for c, v in raw.items():                     # several Access codes on one Sage X3 code: their lots add up
+        o = out[code.get(c, c)]
+        for i in range(3):
+            o[i] += v[i]
+    return dict(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("set_dir")
     ap.add_argument("--rates", required=True)
+    ap.add_argument("--access-labour")
+    ap.add_argument("--extract")
     ap.add_argument("--suffix", default="_SDI")
     ap.add_argument("--batch", type=float, default=100.0)
     a = ap.parse_args(argv)
+    if a.access_labour and not a.extract:
+        sys.exit("STOP: --access-labour needs --extract (to map Access codes to Sage X3 codes)")
+    booked = access_labour(a.access_labour, a.extract) if a.access_labour else {}
     d = Path(a.set_dir)
     f = lambda stem: d / f"{stem}{a.suffix}.txt"
 
@@ -130,9 +171,18 @@ def main(argv=None):
             src = "no route, no BOM"
         elif not ops[p]:
             src = "no route of its own (components only)"
-        how[src.split(" ")[0] if src.startswith("phantom") else src] += 1
+        route_lm, acc = lm, None
+        b = booked.get(p)
+        if b and b[0] > 0:
+            acc = (b[1] + b[2]) / b[0]
+            lm, src = acc, "Access booked labour + overhead (stock lots)"
+        elif booked:
+            src = "route x rate (no stock in Access): " + src
+        how[src.split(" ")[0] if src.startswith("phantom") else src.split(":")[0]] += 1
         new[p] = round(material[p] + lm, 5)
-        rows_out.append([p, round(material[p], 5), round(own_p, 5), round(lm - own_p, 5), round(lm, 5), new[p], src,
+        rows_out.append([p, round(material[p], 5), round(lm, 5), new[p], src,
+                         round(acc, 5) if acc is not None else None, round(route_lm, 5),
+                         b[0] if b else 0, round(b[1], 2) if b else 0, round(b[2], 2) if b else 0,
                          ops[p], norate[p], longrun[p]])
 
     yitc = lines(f("YITC"))
@@ -151,7 +201,9 @@ def main(argv=None):
     readme = [
         ["Labour and manufacturing added to made products (FGML), 18 Dec"],
         ["Standard = James Ryan's field (Access 'Standard material/purchase cost', material only) + labour and manufacturing."],
-        ["Labour and manufacturing = route time x the 2027 estimating sheet's rate per hour for the work centre, set-up "
+        ["Labour and manufacturing = what Access booked on the product's stock lots: (labour + overhead) / quantity."
+         if booked else "Labour and manufacturing = route time x the 2027 estimating rate (see below)."],
+        ["No stock in Access: route time x the 2027 estimating sheet's rate per hour for the work centre, set-up "
          "spread over a batch of %g, rolled up through the BOM (made and phantom components)." % a.batch],
         ["Bought-in (RAWML, FGSL) and customer-owned products: nothing added. FGML whose field was empty keep Acuity's "
          "original standard (it already includes labour)."],
@@ -160,7 +212,7 @@ def main(argv=None):
         [],
         ["FGML updated", len(new)],
         ["YITC lines changed", changed],
-        ["Labour and manufacturing per unit, summed", round(sum(r[4] for r in rows_out), 2)],
+        ["Labour and manufacturing per unit, summed", round(sum(r[2] for r in rows_out), 2)],
     ]
     readme += [[k, v] for k, v in how.most_common()]
     readme.append(["BOM loops cut", sum(loops.values())])
@@ -168,8 +220,10 @@ def main(argv=None):
         ws.append(t)
     ws.column_dimensions["A"].width = 60
     ws2 = wb.create_sheet("Made products")
-    ws2.append(["Product", "Material (James Ryan's field)", "Own route", "Made components", "Labour and manufacturing",
-                "New standard", "Where it came from", "Operations", "Operations with no rate", "Runs 100+ min/unit"])
+    ws2.append(["Product", "Material (James Ryan's field)", "Labour and manufacturing used", "New standard",
+                "Where it came from", "Access booked per unit", "Route x rate per unit (rolled up)",
+                "Access stock qty", "Access labour booked", "Access overhead booked", "Operations",
+                "Operations with no rate", "Runs 100+ min/unit"])
     for c in ws2[1]:
         c.font = Font(bold=True)
     for r in sorted(rows_out):
@@ -180,7 +234,7 @@ def main(argv=None):
         ws3.append([wc, v, dep])
     wb.save(d / "SDI_labour_and_manufacturing.xlsx")
     print(f"FGML updated {len(new)}; YITC lines changed {changed}; centres with a rate {len(wc_rate)}; "
-          f"{dict(how)}; loops cut {sum(loops.values())}; labour+mfg per unit summed £{sum(r[4] for r in rows_out):,.2f}")
+          f"{dict(how)}; loops cut {sum(loops.values())}; labour+mfg per unit summed £{sum(r[2] for r in rows_out):,.2f}")
 
 
 if __name__ == "__main__":
