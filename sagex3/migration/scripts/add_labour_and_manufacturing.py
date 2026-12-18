@@ -55,13 +55,29 @@ def write(path, rows):
     path.write_bytes(("\r\n".join(";".join(r) for r in rows) + "\r\n").encode("latin-1"))
 
 
-def rates(xls):
-    sh = xlrd.open_workbook(xls).sheet_by_name("Estimate")
+def rates(xls, wcs=None):
+    """Sage X3 work centre -> (rate per hour, Access work centre / department it came from). With wcs (output of
+    sql/access_work_station_rates.sql) the rates are Access's own (ASC_WCS_TBL.WCS_COST, what its labour views use);
+    otherwise the 2027 estimating sheet's."""
     dept = {}
-    for r in range(114, 146):
-        d, v = str(sh.cell_value(r, 9)).strip(), sh.cell_value(r, 8)
-        if d and isinstance(v, float):
-            dept[d] = v
+    if wcs:
+        for ln in Path(wcs).read_bytes().decode("utf-8", errors="replace").splitlines():
+            f = [x.strip() for x in ln.split("\t")]
+            if len(f) >= 4 and f[0] == "WCS" and f[1]:
+                try:
+                    v = float(f[3] or 0)
+                except ValueError:
+                    continue
+                if v > 0:
+                    dept[f[1]] = v
+        if not dept:
+            raise SystemExit(f"STOP: no WCS rows in {wcs} - is it the output of sql/access_work_station_rates.sql?")
+    else:
+        sh = xlrd.open_workbook(xls).sheet_by_name("Estimate")
+        for r in range(114, 146):
+            d, v = str(sh.cell_value(r, 9)).strip(), sh.cell_value(r, 8)
+            if d and isinstance(v, float):
+                dept[d] = v
     by_wc = defaultdict(list)
     for row in csv.DictReader(open(HERE.parent / "rebuild" / "work_centres.csv")):
         by_wc[row["x3_work_centre"]].append((int(row["lines_27_oct"] or 0), row["access_work_centre"]))
@@ -104,7 +120,8 @@ def access_labour(path, extract_path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("set_dir")
-    ap.add_argument("--rates", required=True)
+    ap.add_argument("--rates", help="2027 estimating sheet (used when --access-rates is not given)")
+    ap.add_argument("--access-rates", help="output of sql/access_work_station_rates.sql: Access's own rates")
     ap.add_argument("--access-labour")
     ap.add_argument("--extract")
     ap.add_argument("--suffix", default="_SDI")
@@ -126,7 +143,10 @@ def main(argv=None):
             if str(r[5] or "") == "James Ryan's field":
                 material[str(r[0])] = float(r[3] or 0)
 
-    wc_rate = rates(a.rates)
+    if not (a.rates or a.access_rates):
+        sys.exit("STOP: give --access-rates (Access's work-station rates) or --rates (estimating sheet)")
+    wc_rate = rates(a.rates, a.access_rates)
+    rate_name = "Access's work-station rate (ASC_WCS_TBL)" if a.access_rates else "2027 estimating sheet's rate"
     tok = f("ZSDIROU2").read_bytes().decode("latin-1").split(";")
     tok = tok[:-1] if tok and tok[-1] == "" else tok
     own, ops, norate, longrun = defaultdict(float), Counter(), Counter(), Counter()
@@ -211,8 +231,8 @@ def main(argv=None):
         ["Labour and manufacturing added to made products (FGML), 18 Dec"],
         ["Standard = James Ryan's field (Access 'Standard material/purchase cost', material only) + labour and manufacturing."],
         ["Labour and manufacturing = what Access booked on the product's stock lots: (labour + overhead) / quantity."
-         if booked else "Labour and manufacturing = route time x the 2027 estimating rate (see below)."],
-        ["No stock in Access: route time x the 2027 estimating sheet's rate per hour for the work centre, set-up "
+         if booked else "Labour and manufacturing = route time x the work centre rate (see below)."],
+        ["No stock in Access: route time x the " + rate_name + " per hour for the work centre, set-up "
          "spread over a batch of %g, rolled up through the BOM (made and phantom components)." % a.batch],
         ["Bought-in (RAWML, FGSL) and customer-owned products: nothing added. FGML whose field was empty keep Acuity's "
          "original standard (it already includes labour)."],
@@ -238,9 +258,9 @@ def main(argv=None):
     for r in sorted(rows_out):
         ws2.append(r)
     ws3 = wb.create_sheet("Work centre rates")
-    ws3.append(["Sage X3 work centre", "Rate per hour", "Estimating department"])
+    ws3.append(["Sage X3 work centre", "Rate per hour", "Access work centre the rate came from", "Source"])
     for wc, (v, dep) in sorted(wc_rate.items()):
-        ws3.append([wc, v, dep])
+        ws3.append([wc, v, dep, rate_name])
     wb.save(d / "SDI_labour_and_manufacturing.xlsx")
     print(f"FGML updated {len(new)}; YITC lines changed {changed}; centres with a rate {len(wc_rate)}; "
           f"{dict(how)}; loops cut {sum(loops.values())}; labour+mfg per unit summed £{sum(r[2] for r in rows_out):,.2f}")
