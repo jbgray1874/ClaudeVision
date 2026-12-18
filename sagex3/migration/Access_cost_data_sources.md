@@ -76,7 +76,7 @@ Built by `scripts/run_transactions.py` from `ASC_LOT_TBL`: one line per lot with
 
 ## 6. General ledger (for Finance's cut-over journal)
 
-These balances are read from Access's nominal ledger at 30 Nov 2026:
+These balances are read from Access's nominal ledger at 30 Nov 2026 (`sql/access_stock_gl_balances.sql`):
 
 | Account | Balance |
 |---|---|
