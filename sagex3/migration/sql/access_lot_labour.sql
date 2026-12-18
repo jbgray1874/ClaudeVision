@@ -5,11 +5,13 @@
 -- set-up time + run time x lot quantity, at the work station's cost per hour (WS_Cost_Per_Hr).
 -- Check: JRL01-WALLBAY (lot of 1) - its 4 operations' set-up in full + run at those rates come to ~£122, the report £121.08.
 -- This prints the two views' definitions (so the formula and the rate table are on record) and the labour per part
--- for every lot in stock. scripts/add_labour_and_manufacturing.py --access-labour reads the LAB rows:
+-- for every lot in stock, and the work-station rates (WCS rows). scripts/add_labour_and_manufacturing.py --access-labour reads the LAB rows:
 --   LAB | part | quantity in stock | set-up cost | labour total (set-up + run) | 0 | run cost
 --
 -- SSMS on SDILive: Query -> Results To -> Results To File, Ctrl+A then F5, save as access_lot_labour.txt.
 -- The summary view explodes every lot's BOM; if it runs over 3 minutes, stop it and tell Claude.
+USE SDILive;   -- 18 Dec 10:24: run from another database it fails with 'Invalid object name'
+GO
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 
@@ -53,5 +55,9 @@ SELECT 'CHECK' AS grid, 'totals' AS [check],
               ' | run ', CAST(SUM(run_cost) AS decimal(18, 2)),
               ' | labour ', CAST(SUM(labour) AS decimal(18, 2))) AS value
 FROM #s;
+
+-- 3. Access's work-station rates (the views' WCS_COST), for Sage X3's work centres
+SELECT 'WCS' AS grid, LTRIM(RTRIM(WCS_WC)) AS work_centre, LTRIM(RTRIM(WCS_WS)) AS work_station, WCS_COST AS cost_per_hour
+FROM dbo.ASC_WCS_TBL ORDER BY 2, 3;
 
 SELECT 'CHECK' AS grid, 'done' AS [check], CONVERT(varchar(19), GETDATE(), 120) AS value;
