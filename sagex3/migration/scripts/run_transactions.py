@@ -323,6 +323,51 @@ def standard_material_price(path, sheet, first, cost_xlsx):
     return n, round(before, 2), round(after, 2), none
 
 
+
+def golive_standard_price(path, sheet, first, set_dir):
+    """18 Dec (SCRUM-414, Jim's reconciliation of 10 Dec): Sage X3 values a made product (FGML, standard-costed) at its
+    STANDARD whatever price the stock line carries, so a made line priced at anything else posts a different value from
+    our file - the GBP 0.82m gap Jim found. Every FGML stock line is therefore priced at the product's standard in the
+    go-live cost file (YITC, the set Acuity loads: James Ryan's material + Access's labour), read from <run>/ref/golive_set
+    (that set's ZSDIITM*.txt and YITC*.txt). Runs after the material-field pricing; FIFO lines keep their price.
+    Returns (lines repriced, value before, value after, FGML lines with no standard in the set)."""
+    d = Path(set_dir)
+    rd = lambda f: [ln.rstrip("\r").split(";") for ln in f.read_bytes().decode("latin-1").split("\n") if ln.strip()]
+    cat, std = {}, {}
+    for f in sorted(d.glob("ZSDIITM*.txt")):
+        for r in rd(f):
+            if len(r) > 1:
+                cat[r[1]] = r[0]
+    yitc = sorted(d.glob("YITC*.txt"))
+    if not cat or len(yitc) != 1:
+        raise SystemExit(f"STOP (SCRUM-414): {d} must hold the go-live set's ZSDIITM*.txt and exactly one YITC*.txt")
+    for r in rd(yitc[0]):
+        if len(r) > 9 and (r[2] not in std or r[8] >= std[r[2]][0]):
+            std[r[2]] = (r[8], float(r[9] or 0))
+    wb = load_workbook(path)
+    ws = wb[sheet]
+    n, before, after, missing = 0, 0.0, 0.0, 0
+    for row in ws.iter_rows(min_row=first):
+        if row[0].value is None:
+            continue
+        p = str(row[7].value or "").strip()
+        if cat.get(p) != "FGML":
+            continue
+        try:
+            cost, qty = float(row[12].value or 0), float(row[9].value or 0)
+        except (TypeError, ValueError):
+            continue
+        if p not in std:
+            missing += 1
+            continue
+        before += cost * qty
+        row[12].value = round(std[p][1], 5)
+        after += std[p][1] * qty
+        n += 1
+    if n:
+        wb.save(path)
+    return n, round(before, 2), round(after, 2), missing
+
 ORDER_S_COLS = {"YA004POH": (7, None), "YA004SOHPJ": (16, None), "YA004MFG": (2, 7)}   # product col, routing col
 
 
@@ -864,6 +909,16 @@ def main():
             applied.append(f"- {dst.name}: {n_s:,} stock lines valued at Access's standard material/purchase cost "
                            f"(James Ryan, 18 Dec): GBP {v_b:,.2f} at lot price -> GBP {v_a:,.2f}; {n_none:,} lines "
                            "have no value in that field and keep their lot price")
+        if "YA004SMR" in rel:                        # 18 Dec (SCRUM-414): made lines at the go-live standard
+            gset = run / "ref" / "golive_set"
+            if not gset.is_dir():
+                raise SystemExit(f"STOP (SCRUM-414): {gset} is missing - copy the go-live master data set Acuity loads "
+                                 "(its ZSDIITM*.txt and YITC*.txt) there; Sage X3 posts made stock at that standard, so "
+                                 "the stock file must carry the same price or the take-on and the posting differ.")
+            n_g, g_b, g_a, g_m = golive_standard_price(dst, sheet, first, gset)
+            applied.append(f"- {dst.name}: {n_g:,} made-product (FGML) stock lines priced at the go-live standard "
+                           f"(material + labour), as Sage X3 will post them: GBP {g_b:,.2f} -> GBP {g_a:,.2f}"
+                           + (f"; {g_m:,} FGML lines have no standard in the set - CHECK" if g_m else ""))
         if "YA004SMR" in rel:                        # 17 Dec (SCRUM-427): customer-owned stock at £0, every run
             co_csv = run / "out" / "customer_owned.csv"
             if not co_csv.exists():
