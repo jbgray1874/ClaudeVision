@@ -21,9 +21,10 @@ Rule (repeatable, no hand edits - golden rule 1g):
     MATLEVCST), so running it again gives the same result.
 
 18 Dec, later (James Gray): the route figure came out at 59% of what Access booked, artificially low, so the basis is
-ACCESS'S OWN LABOUR: with --access-labour (output of sql/made_labour_per_unit.sql) and --extract, a made product in
-stock takes (labour + overhead) / quantity over its lots, as Access booked it - the figure that ties to Access's
-month-end stock report. Only a made product with no stock (no lots, so nothing booked) falls back to the route rule
+ACCESS'S OWN LABOUR: with --access-labour (output of sql/access_lot_labour.sql - Access's views
+UDEF_LOT_LABOUR_COST_SUMMARY/_DETAIL: per lot, set-up + run x lot quantity at the work station's cost per hour, through
+the BOM levels; the lots themselves hold almost no labour, see sql/made_labour_per_unit.sql) and --extract, a made
+product in stock takes (labour + overhead) / quantity over its lots - the figure on Access's month-end stock report. Only a made product with no stock (no lots, so nothing booked) falls back to the route rule
 above. The workbook shows both figures for every product.
 
 Usage: add_labour_and_manufacturing.py <set dir> --rates Blank_Estimate_Sheet_2027.xls
