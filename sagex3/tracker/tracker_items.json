@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Dry run of the whole chain on one day's extracts before cut-over; then the live run when James Ryan and Simon finish in Access.",
-   "latest": "21 Dec 16:41: build changed for the next (live) run - customer-owned products take James Ryan's value from Access, else £0 (cost and stock). Tested: only YITC (20 products) and stock (+£43,661.61, 17 lines) change. Sent files keep £0. Rule: every extract on the same day, stock from that day's extract.",
-   "updated": "2026-12-21 16:41"
+   "next_action": "Marc: YITC layout with labour fields, and load the set into SDI Mig. James Ryan / Simon: finish Access changes. Then dry run of the whole chain on one day's extracts, then the live run. Fix the description check first.",
+   "latest": "21 Dec 16:47: email to Marc and Jim sent with the zip (5 load files) and one workbook. Jim's gap down to net -£63.03. Customer-owned at £0 in these files; Access values at the next run. 'Issues to fix' owners: Simon (BOM qty 0, missing components, no-time ops, long runs), James Ryan (per-quantity costs, bought-in products with routes with Simon); 16 description flags are our check's false alarm.",
+   "updated": "2026-12-21 16:47"
   },
   {
    "id": "SCRUM-415",
