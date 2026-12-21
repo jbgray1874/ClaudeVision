@@ -25,10 +25,10 @@ TABS = [
     ("SDI_stock_take-on.xlsx", "Totals", "Stock totals",
      "Stock by category: as built from Access and as in YA004SMR_SDI.txt, and the lines at £0."),
     ("SDI_stock_take-on.xlsx", "Stock lines", "Stock lines",
-     "Every line of YA004SMR_SDI.txt, with how it is priced. Amber = customer-owned at £0, red = £0 but Sage X3 posts "
+     "Every line of YA004SMR_SDI.txt, with how it is priced. Amber = customer-owned, red = £0 but Sage X3 posts "
      "a standard, grey = £0 with no standard."),
-    ("SDI_stock_take-on.xlsx", "Customer-owned at £0", "Customer-owned at £0",
-     "Every customer-owned stock line, at £0 for now, with the value Access holds."),
+    ("SDI_stock_take-on.xlsx", "Customer-owned", "Customer-owned stock",
+     "Every customer-owned stock line: James Ryan's value where he has set one in Access, else £0."),
     ("SDI_stock_take-on.xlsx", "Other lines at £0", "Other lines at £0",
      "Every other stock line at £0, and the standard Sage X3 posts where there is one."),
     ("SDI_standard_material_cost.xlsx", "Every product", "Material cost",

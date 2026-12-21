@@ -16,7 +16,8 @@ the same rules as run_transactions.py:
      value; when they do, this rule changes in one place (the CO branch below) and the file is re-run
   6. 21 Dec: a line whose product isn't in the set's product file (its stock in Access went to 0 after the stock
      lines were taken, so the activity rule left it out) is priced by the same rules from Access's own lists
-     (--access-co, --access-field, --extract): customer-owned £0, else James Ryan's field, else the lot price. It is
+     (--access-co, --access-field, --extract): customer-owned at James Ryan's field or £0, else James Ryan's
+     field, else the lot price. It is
      kept and highlighted (rule 1f), but Sage X3 rejects it, so it posts nothing; at cut-over stock and products come
      from one extract and there are none
 
@@ -137,13 +138,15 @@ def main(argv=None):
     for (p, year), v in costs(s).items():
         if p not in std or year > std[p][0]:
             std[p] = (year, v)
-    field, co = {}, set()
+    field, co, co_val = {}, set(), {}
     for r in set_book(a.set, "SDI_standard_material_cost.xlsx")["Every product"].iter_rows(min_row=2, values_only=True):
         if not r or not r[0]:
             continue
         why = str(r[5] or "")
         if why.startswith("customer-owned"):
             co.add(str(r[0]))
+            if why == "customer-owned: James Ryan's field" and num(r[4]) > 0:      # 21 Dec: his value, from Access
+                co_val[str(r[0])] = num(r[4])
         elif why == "James Ryan's field" and num(r[3]) > 0:
             field[str(r[0])] = num(r[3])
 
@@ -174,13 +177,15 @@ def main(argv=None):
         if c == "not in the set" and (out_co or out_field):
             nf = " - product not in the product file, so Sage X3 rejects this line (its stock in Access is now 0)"
             if p in out_co:
-                price, why = 0.0, "customer-owned in Access: £0" + nf
+                price, why = ((out_field[p], "customer-owned in Access: James Ryan's field" + nf)
+                              if out_field.get(p, 0) > 0 else (0.0, "customer-owned in Access: £0" + nf))
             elif out_field.get(p, 0) > 0:
                 price, why = out_field[p], "James Ryan's field (material)" + nf
             else:
                 price, why = before, "no value in James Ryan's field: lot price kept" + nf
-        elif p in co:
-            price, why = 0.0, "customer-owned: £0"
+        elif p in co:      # 21 Dec (James Gray): James Ryan's value from Access where he has set one, else £0
+            price, why = ((co_val[p], "customer-owned: James Ryan's field") if p in co_val
+                          else (0.0, "customer-owned: £0 (no value in James Ryan's field)"))
         elif c == "FGML" and p in std:
             price, why = std[p][1], f"made: go-live standard ({std[p][0]}), James Ryan's material + labour"
         elif p in field:
@@ -229,10 +234,12 @@ def main(argv=None):
     post = {id(r): (std[r[7]][1] if std.get(r[7], ("", 0))[1] > 0 else 0.0) for r in z_rows}
     z_std = [r for r in z_rows if post[id(r)] > 0]
     co_lot = round(sum(num(r[11]) * num(r[19]) for r in co_rows), 2)   # same basis as Totals (unrounded lines)
+    co_file = round(sum(num(r[11]) * num(r[12]) for r in co_rows), 2)
+    co_valued = [r for r in co_rows if num(r[12]) > 0]
     z_post = round(sum(post[id(r)] * num(r[11]) for r in z_std), 2)
     ws.append([])
     ws.append(["Lines at £0", "Lines", "Access lot value", "Sage X3 posts", "Tab"])
-    ws.append(["Customer-owned (rule agreed with Acuity)", len(co_rows), co_lot, 0, "Customer-owned at £0"])
+    ws.append(["Customer-owned (James Ryan's field, else £0)", len(co_rows), co_lot, co_file, "Customer-owned"])
     ws.append(["Other £0 lines with a standard in the set", len(z_std), 0, z_post, "Other lines at £0"])
     ws.append(["Other £0 lines with no standard", len(z_rows) - len(z_std), 0, 0, "Other lines at £0"])
     ws.column_dimensions["A"].width = 44
@@ -252,11 +259,11 @@ def main(argv=None):
             for c in sl[sl.max_row]:
                 c.fill = fill
 
-    co = wb.create_sheet("Customer-owned at £0")
+    co = wb.create_sheet("Customer-owned")
     co.append(["Product", "Quantity", "Location", "Access lot price", "Access lot value", "Value in this file", "Note"])
     for r in co_rows:
-        co.append([r[7], num(r[11]), r[17], r[19], num(r[11]) * num(r[19]), 0, "Rule agreed with Acuity, 17 Dec"])
-    co.append(["Total", None, None, None, co_lot, 0, f"{len(co_rows):,} lines"])
+        co.append([r[7], num(r[11]), r[17], r[19], num(r[11]) * num(r[19]), num(r[11]) * num(r[12]), r[23]])
+    co.append(["Total", None, None, None, co_lot, co_file, f"{len(co_rows):,} lines ({len(co_valued):,} with a value)"])
     ot = wb.create_sheet("Other lines at £0")
     ot.append(["Product", "Category", "Quantity", "Location", "Set's standard", "Value Sage X3 posts", "Note"])
     for r in sorted(z_rows, key=lambda r: (-post[id(r)], r[7])):
@@ -317,13 +324,14 @@ def main(argv=None):
          "manufacturing. Sage X3 posts made stock at its standard, so the file and the posting agree."],
         ["Raw materials (RAWML)", fifo],
         ["Bought-in (FGSL)", fifo],
-        ["Customer-owned", f"£0 for now, by the rule agreed with Acuity on 17 December: {len(co_rows):,} lines, "
-         f"£{co_lot:,.2f} of Access lot value. James Ryan and Simon will give many of them a value; the re-run "
-         "carries it in."],
+        ["Customer-owned", f"James Ryan's 'Standard material/purchase cost' where he has set one in Access "
+         f"({len(co_valued):,} lines, £{co_file:,.2f}); otherwise £0 ({len(co_rows) - len(co_valued):,} lines). Access "
+         f"holds £{co_lot:,.2f} of lot value on these {len(co_rows):,} lines. James Ryan and Simon are setting values; "
+         "the re-run carries them in."],
         [],
         ["THE LINES AT £0 (highlighted on 'Stock lines')"],
-        ["Amber", f"Customer-owned, set to £0 ({len(co_rows):,} lines). Listed on 'Customer-owned at £0' with "
-         "Access's lot value."],
+        ["Amber", f"Customer-owned ({len(co_rows):,} lines, {len(co_valued):,} with a value from James Ryan's field). "
+         "Listed on 'Customer-owned' with Access's lot value."],
         ["Red", f"£0 in Access with nothing in James Ryan's field, but a standard in the set: Sage X3 posts them at "
          f"that standard ({len(z_std):,} lines, £{z_post:,.2f})."],
         ["Grey", f"£0 in Access with nothing in James Ryan's field and no standard: they post at £0 "
@@ -341,7 +349,7 @@ def main(argv=None):
         [],
         ["TABS"],
         ["Totals", "By category, as built from Access and in this file, and the lines at £0."],
-        ["Customer-owned at £0", "Every customer-owned line, with Access's lot price and value."],
+        ["Customer-owned", "Every customer-owned line, with Access's lot price and value and the value in this file."],
         ["Other lines at £0", "Every other line at £0, with the standard Sage X3 posts where there is one."],
         ["Stock lines", "Every line as it goes into the load file (field codes in brackets), with the price and value "
          "as built from Access, the value in this file, the category and why it has its price."],

@@ -265,28 +265,38 @@ def apply_stock_values(path, sheet, first, values_csv):
     return priced, zero, left, len(set(exact) - used)
 
 
-def customer_owned_at_zero(path, sheet, first, co_csv):
-    """17 Dec (SCRUM-427, Simon / Marc): every stock lot of a customer-owned product goes in at £0 - after Simon's
-    zero-value decisions (stock_values.csv), so a price given there to a customer-owned lot is undone. The list is the
-    product build's out/customer_owned.csv (Access Type CO / CO MTC / CO GM). Returns (lots set to 0, value removed)."""
+def customer_owned_price(path, sheet, first, co_csv, set_dir):
+    """Customer-owned stock (Access Type CO / CO MTC / CO GM, the product build's out/customer_owned.csv).
+    17 Dec (SCRUM-427, Simon / Marc): every lot at £0. 21 Dec (James Gray: "take from Access SC ... James was updating
+    these"): a customer-owned lot takes James Ryan's 'Standard material/purchase cost' where he has set one in Access,
+    else £0. The value is the product's standard in the go-live set (<run>/ref/golive_set YITC), where
+    apply_standard_material_cost.py puts his field for customer-owned products (0 where he has none), so the stock line
+    and the set carry one number. Runs last, after Simon's zero-value decisions and the other pricing.
+    Returns (lots at his value, their value, lots at £0, lot value taken off)."""
     co = {r["product"].strip() for r in csv.DictReader(open(co_csv, encoding="utf-8-sig")) if r.get("product")}
+    _, std = set_standards(set_dir)
     wb = load_workbook(path)
     ws = wb[sheet]
-    n, value = 0, 0.0
+    n_v, v_v, n_z, v_z = 0, 0.0, 0, 0.0
     for row in ws.iter_rows(min_row=first):
-        if row[0].value is None or str(row[7].value or "").strip() not in co:
+        p = str(row[7].value or "").strip()
+        if row[0].value is None or p not in co:
             continue
         try:
             cost, qty = float(row[12].value or 0), float(row[9].value or 0)
         except (TypeError, ValueError):
             continue
-        if cost:
-            value += cost * qty
+        price = std.get(p, (0, 0.0))[1]
+        if price > 0:
+            row[12].value = round(price, 5)
+            n_v, v_v = n_v + 1, v_v + price * qty
+        else:
+            if cost:
+                v_z += cost * qty
             row[12].value = 0
-            n += 1
-    if n:
-        wb.save(path)
-    return n, round(value, 2)
+            n_z += 1
+    wb.save(path)
+    return n_v, round(v_v, 2), n_z, round(v_z, 2)
 
 
 def standard_material_price(path, sheet, first, cost_xlsx):
@@ -294,7 +304,7 @@ def standard_material_price(path, sheet, first, cost_xlsx):
     "Standard material/purchase cost" (ASC_PMA_TBL.PMA_COST_MAT per unit) - "all stock, finished goods, WIP, materials,
     the lot" - not at its lot price. The value per product is the run's own cost file (rebuild/costs.py), rows sourced
     'Access material cost' (that field). A product with no value in the field keeps its lot price and is counted.
-    Runs after Simon's zero-value decisions and before the customer-owned rule, so customer-owned lots still end at £0.
+    Runs after Simon's zero-value decisions and before the customer-owned rule, which prices customer-owned lots last.
     Returns (lines repriced, value before, value after, lines with no value in the field)."""
     wbc = load_workbook(cost_xlsx, read_only=True)
     field = {str(r[0]): float(r[3] or 0) for r in wbc["Cost source"].iter_rows(min_row=2, values_only=True)
@@ -324,17 +334,8 @@ def standard_material_price(path, sheet, first, cost_xlsx):
 
 
 
-def golive_standard_price(path, sheet, first, set_dir, zero_at_standard=False):
-    """18 Dec (SCRUM-414, Jim's reconciliation of 10 Dec): Sage X3 values a made product (FGML, standard-costed) at its
-    STANDARD whatever price the stock line carries, so a made line priced at anything else posts a different value from
-    our file - the GBP 0.82m gap Jim found. Every FGML stock line is therefore priced at the product's standard in the
-    go-live cost file (YITC, the set Acuity loads: James Ryan's material + Access's labour), read from <run>/ref/golive_set
-    (that set's ZSDIITM*.txt and YITC*.txt). Runs after the material-field pricing; FIFO lines keep their price.
-    21 Dec (Jim's second point), only with zero_at_standard (--zero-at-standard; OFF by default, James Gray 21 Dec:
-    James Ryan / Simon are setting values in Access): a FIFO line still at £0 takes the set's standard where it has one,
-    the figure Sage X3 falls back to for a £0 line (customer-owned are set to £0 after this).
-    Returns (FGML lines repriced, value before, value after, FGML lines with no standard in the set,
-    (£0 FIFO lines given the standard, their value))."""
+def set_standards(set_dir):
+    """The go-live set's category (ZSDIITM*.txt) and latest-year standard (YITC*.txt) per product."""
     d = Path(set_dir)
     rd = lambda f: [ln.rstrip("\r").split(";") for ln in f.read_bytes().decode("latin-1").split("\n") if ln.strip()]
     cat, std = {}, {}
@@ -348,6 +349,21 @@ def golive_standard_price(path, sheet, first, set_dir, zero_at_standard=False):
     for r in rd(yitc[0]):
         if len(r) > 9 and (r[2] not in std or r[8] >= std[r[2]][0]):
             std[r[2]] = (r[8], float(r[9] or 0))
+    return cat, std
+
+
+def golive_standard_price(path, sheet, first, set_dir, zero_at_standard=False):
+    """18 Dec (SCRUM-414, Jim's reconciliation of 10 Dec): Sage X3 values a made product (FGML, standard-costed) at its
+    STANDARD whatever price the stock line carries, so a made line priced at anything else posts a different value from
+    our file - the GBP 0.82m gap Jim found. Every FGML stock line is therefore priced at the product's standard in the
+    go-live cost file (YITC, the set Acuity loads: James Ryan's material + Access's labour), read from <run>/ref/golive_set
+    (that set's ZSDIITM*.txt and YITC*.txt). Runs after the material-field pricing; FIFO lines keep their price.
+    21 Dec (Jim's second point), only with zero_at_standard (--zero-at-standard; OFF by default, James Gray 21 Dec:
+    James Ryan / Simon are setting values in Access): a FIFO line still at £0 takes the set's standard where it has one,
+    the figure Sage X3 falls back to for a £0 line (customer-owned are priced after this).
+    Returns (FGML lines repriced, value before, value after, FGML lines with no standard in the set,
+    (£0 FIFO lines given the standard, their value))."""
+    cat, std = set_standards(set_dir)
     wb = load_workbook(path)
     ws = wb[sheet]
     n, before, after, missing, z_n, z_v = 0, 0.0, 0.0, 0, 0, 0.0
@@ -931,14 +947,14 @@ def main():
                            + (f"; {z_n:,} raw-material / bought-in lines at £0 given the set's standard "
                               f"(GBP {z_v:,.2f}), the figure Sage X3 would fall back to" if a.zero_at_standard else
                               "; raw-material / bought-in lines at £0 stay at £0 (--zero-at-standard is off)"))
-        if "YA004SMR" in rel:                        # 17 Dec (SCRUM-427): customer-owned stock at £0, every run
+        if "YA004SMR" in rel:            # customer-owned: James Ryan's value in Access, else £0 (17 / 21 Dec), every run
             co_csv = run / "out" / "customer_owned.csv"
             if not co_csv.exists():
                 raise SystemExit(f"STOP (SCRUM-427): {co_csv} is missing - build the master data (rebuild/run.py) in this "
-                                 "run first; it lists the customer-owned products whose stock goes in at £0.")
-            n_co, v_co = customer_owned_at_zero(dst, sheet, first, co_csv)
-            applied.append(f"- {dst.name}: {n_co:,} customer-owned lots set to £0 (GBP {v_co:,.2f} off the take-on; "
-                           "SCRUM-427, out/customer_owned.csv)")
+                                 "run first; it lists the customer-owned products.")
+            n_cv, v_cv, n_co, v_co = customer_owned_price(dst, sheet, first, co_csv, run / "ref" / "golive_set")
+            applied.append(f"- {dst.name}: customer-owned lots: {n_cv:,} at James Ryan's value in Access (GBP {v_cv:,.2f}), "
+                           f"{n_co:,} at £0 (GBP {v_co:,.2f} of lot value off the take-on; out/customer_owned.csv)")
         stock_all = (a.stock_all or a.load_all) and "YA004SMR" in rel
         order_stem = next((k for k in ORDER_S_COLS if k in rel), None) if a.load_all else None
         if order_stem:

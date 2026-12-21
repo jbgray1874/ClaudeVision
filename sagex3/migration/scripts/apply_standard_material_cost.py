@@ -5,7 +5,8 @@ James Ryan (director, mandated 16-18 Dec): "The value we want to be pulling over
 materials, the lot."  That field is ASC_PMA_TBL.PMA_COST_MAT, held per PMA_COST_MAT_PER units.
 
 Rule, per product in the set's product files (ZSDIITM + ZSDIITM_ADD):
-  customer-owned          0 (Simon / Marc, 17 Dec) - unchanged
+  customer-owned          James Ryan's field where he has set a value in Access, else 0 (James Gray, 21 Dec: "take
+                          from Access SC ... James was updating these"; was 0 for all, the 17 Dec rule)
   the field above 0       that value per unit on EVERY cost line of the product (2026 and 2027), so whichever date
                           the stock take-on is posted at, the product is valued at it; a 2027 line (fiscal year 4) is
                           added where the product has none
@@ -122,7 +123,17 @@ def main(argv=None):
         idx = by.get(x, [])
         before = [float(lines[i][9] or 0) for i in idx]
         if x in co:
-            rows.append([x, cat[x], max(before) if before else None, field.get(x), 0, "customer-owned: 0"])
+            v = field.get(x, 0)
+            if v > 0:
+                for i in idx:
+                    lines[i][9] = lines[i][11] = num(v)
+                if not any(lines[i][8] == "4" for i in idx):
+                    lines.append(["I", "S01A", x, "1", "1", "20270101", "20270101", "20271231", "4", num(v), "100", num(v)])
+                    added.append(x)
+                rows.append([x, cat[x], max(before) if before else None, v, v, "customer-owned: James Ryan's field"])
+            else:
+                rows.append([x, cat[x], max(before) if before else None, field.get(x), 0,
+                             "customer-owned: 0 (no value in James Ryan's field)"])
             continue
         v = field.get(x, 0)
         if v > 0:
@@ -153,7 +164,8 @@ def main(argv=None):
     for t in ["James Ryan's cost: Access's 'Standard material/purchase cost' in the go-live cost file (YITC)", "",
               f"Source: {src}.",
               f"Products in the set: {len(cat)}. Taking James Ryan's field: {len(changed)} ({dict(by_cat)}).",
-              f"Customer-owned at 0: {sum(1 for r in rows if r[5].startswith('customer'))}.",
+              f"Customer-owned: {sum(1 for r in rows if r[5].startswith('customer'))} - "
+              f"{sum(1 for r in rows if r[5] == "customer-owned: James Ryan's field")} take James Ryan's field, the rest 0.",
               f"No value in the field (0 or not in Access): {len(kept)} - the cost already in the set kept (from {a.kept_from}), listed on 'No value in the field'.",
               f"2027 cost lines (fiscal year 4) added: {len(added)}. Every cost line of a product taking the field carries "
               "it, 2026 and 2027, so the stock take-on is valued at it whatever its date."]:
@@ -174,7 +186,8 @@ def main(argv=None):
         ws.auto_filter.ref = ws.dimensions
     wb.save(d / "SDI_standard_material_cost.xlsx")
     print(f"{src}: {len(field)} values. Products {len(cat)}: James Ryan's field {len(changed)} {dict(by_cat)}; "
-          f"customer-owned 0: {sum(1 for r in rows if r[5].startswith('customer'))}; no value in the field {len(kept)}; "
+          f"customer-owned: {sum(1 for r in rows if r[5].startswith('customer'))} "
+          f"({sum(1 for r in rows if r[5] == "customer-owned: James Ryan's field")} at his field); no value in the field {len(kept)}; "
           f"2027 lines added {len(added)}")
 
 

@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Send the two files to Marc and Jim with the reply to Marc's three points; ask Acuity for the YITC template with labour fields; James Ryan to value MISC and SAMPLES.",
-   "latest": "21 Dec 16:14: £ bug fixed in the cost build (sterling last purchase prices were ignored; £0 standards 2,638 -> 1,222). Version A rebuilt from Access: stock £5,855,151.41; Jim's gap = 71 £0 lines Sage X3 posts at standard (£7,505.81) and 66 rejected lines (£7,568.84). The set now goes out as two files: the zip of 5 load files and one workbook (Read me + 15 tabs).",
-   "updated": "2026-12-21 16:14"
+   "next_action": "Dry run of the whole chain on one day's extracts before cut-over; then the live run when James Ryan and Simon finish in Access.",
+   "latest": "21 Dec 16:41: build changed for the next (live) run - customer-owned products take James Ryan's value from Access, else £0 (cost and stock). Tested: only YITC (20 products) and stock (+£43,661.61, 17 lines) change. Sent files keep £0. Rule: every extract on the same day, stock from that day's extract.",
+   "updated": "2026-12-21 16:41"
   },
   {
    "id": "SCRUM-415",
