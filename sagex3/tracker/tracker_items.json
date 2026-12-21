@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Fresh extract (extract_products.sql 17 Dec version) + the four queries, then regenerate and build the set from Access; James to decide whether dormant products already in SDI Mig stay (--loaded); reply to Marc asking for the cost template with the labour fields.",
-   "latest": "21 Dec 14:01: the go-live build now takes every row from Access (build_golive_set.py --base access, default); Acuity's files are only a layout check and a comparison. Marc replied: rates stay as they are; he wants material and labour in separate cost fields; the 313 products reach live only if they're in a ZSDIITM file.",
-   "updated": "2026-12-21 14:01"
+   "next_action": "James: version A (8 Dec activity rule) or B (keep what Acuity's file holds). Then send the set to Marc with the cost-split questions.",
+   "latest": "21 Dec 15:35: go-live set built from Access (21 Dec extract), every file checked. Version A (activity rule): 19,415 products, 31,720 BOM lines, 33,100 operations, stock £5,850,655.92 (66 lines for products no longer stocked - goes at cut-over). Version B (keep Acuity's product file): 20,813 products, stock £5,844,642.96. The 313 aren't needed in A. Nothing sent to Acuity.",
+   "updated": "2026-12-21 15:35"
   },
   {
    "id": "SCRUM-415",

@@ -446,7 +446,10 @@ def main(argv=None):
                               rdir / "out" / "YA004SMR_guide_MAPPED_clean_run.xlsx")
     sources_workbook(out / "SDI_data_sources_in_Access.xlsx")
     print(f"   rates, data sources, cost per quantity ({n} parts)")
-    files = [f"{s}{a.suffix}.txt" for s in ("ZSDIITM", "ZSDIITM_ADD", "YA004BOMP", "ZSDIROU2", "YITC")] + [
+    # 21 Dec: ZSDIITM_ADD exists only on the acuity base (products Acuity's file lacked); from Access every product
+    # is already in ZSDIITM
+    files = [f"{s}{a.suffix}.txt" for s in ("ZSDIITM", "ZSDIITM_ADD", "YA004BOMP", "ZSDIROU2", "YITC")
+             if s != "ZSDIITM_ADD" or a.base == "acuity"] + [
         "SDI_changes_to_go-live_master_data.xlsx", "SDI_standard_material_cost.xlsx",
         "SDI_labour_and_manufacturing.xlsx", "SDI_check_of_go-live_master_data.xlsx",
         "Access work-station rates for Sage X3 work centres.xlsx", "SDI_data_sources_in_Access.xlsx"]
