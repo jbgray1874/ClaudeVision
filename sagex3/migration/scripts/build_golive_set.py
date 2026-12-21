@@ -22,8 +22,9 @@ every step is one of the scripts below, run in this order:
                                     priced by this set's rules - the value Sage X3 posts, line for line
   6. compare (with --previous-set)  compare_golive_sets.py: what changed since the set last sent, product by product
                                     (standard costs, categories, products, BOMs, routes) -> SDI_changes_since_previous_set.xlsx
-  7. style + zip                    every workbook in the house style (workbook_style.py), then
-                                    SDIMIG_Master_Data_<set date>_SDI.zip + "Cost per quantity above 1 - to confirm.xlsx"
+  7. style + zip                    every workbook in the house style (workbook_style.py), then the two files
+                                    to send: <set name>_SDI.zip (load files only) and <set name>_SDI.xlsx, ONE
+                                    workbook with every tab (combine_golive_workbooks.py, 21 Dec)
 
 Re-runs (21 Dec): James Ryan and Simon change stock, costs and routes in Access before cut-over. A re-run is the same
 queries and this same command on a fresh extract - the logic doesn't change, only Access's data. Pass the zip sent
@@ -486,14 +487,14 @@ def main(argv=None):
     with zipfile.ZipFile(zname, "w", zipfile.ZIP_DEFLATED) as z:
         for f in loads:
             z.write(out / f, f)
-    books = out.parent / f"{stem}{a.suffix}_workbooks"
-    books.mkdir(exist_ok=True)
-    import shutil
-    for f in files:
-        if f.endswith(".xlsx"):
-            shutil.copy2(out / f, books / f)
-    print(f"== 7 zip: {zname.name} ({len(loads)} load files); workbooks in {books.name} "
-          f"({len(files) - len(loads)}) + 'Cost per quantity above 1 - to confirm.xlsx' in {out.parent}")
+    # 21 Dec (James Gray: "why are there so many files.. this is completely unworkable.."): two attachments only -
+    # the zip of load files and ONE workbook with every tab (combine_golive_workbooks.py). The separate workbooks
+    # stay in the set folder for reference; they are not sent.
+    from combine_golive_workbooks import combine
+    book = out.parent / f"{stem}{a.suffix}.xlsx"
+    tabs = combine(out, book, out.parent / "Cost per quantity above 1 - to confirm.xlsx",
+                   title=f"SDI go-live master data ({stem}{a.suffix}): everything in one workbook")
+    print(f"== 7 send: {zname.name} ({len(loads)} load files) + {book.name} (Read me + {len(tabs)} tabs)")
     print("   for the cut-over stock file: copy this set's ZSDIITM*.txt and YITC*.txt into <run>/ref/golive_set "
           "before run_transactions.py")
 

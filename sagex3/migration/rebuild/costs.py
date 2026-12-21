@@ -38,6 +38,16 @@ from build_yitc import GUIDE, YITC  # noqa: E402  the template layout, one copy
 FALLBACK_RATES = {"EUR": 0.8643, "USD": 0.7484}     # GBP per unit, Access's ledger rates on 30 Oct
 
 
+
+# 21 Dec: Access writes sterling on purchase order lines as the symbol "£" (14,657 of 15,537 priced
+# products in the 21 Dec extract), not "GBP". Only "GBP" was recognised, so every sterling last purchase
+# price was ignored and those products fell through to a £0 standard (e.g. TEL-PARIS, £200,000).
+def currency(c):
+    c = str(c or "").strip().upper()
+    if c in ("", "GBP", "£", "Â£", "STG", "UKP"):
+        return "GBP"
+    return {"€": "EUR", "$": "USD", "US$": "USD"}.get(c, c)
+
 def previous_costs(path):
     """{product: (cost, source)} from a previous YITC spreadsheet, if there is one."""
     if not path or not Path(path).exists():
@@ -80,7 +90,7 @@ def build(run_dir, rows, code, previous=None, s_copies=None, year=2026, made_at_
             lot[x][0] += num(u[1])
             lot[x][1] += num(u[2])
         if num(u[13]) > 0 and (x not in buy or u[15] > buy[x][2]):
-            buy[x] = (num(u[13]), u[14] or "GBP", u[15])
+            buy[x] = (num(u[13]), currency(u[14]), u[15])
     # 15 Dec (James: "do we have all the details updates in our build?"): a made product's stock is valued at its
     # standard, not at the stock file's price, so Simon's value for a made lot Access holds at £0
     # (<run>/ref/stock_values.csv, stock_values.py) has to go into the standard too, or the take-on ignores it.
