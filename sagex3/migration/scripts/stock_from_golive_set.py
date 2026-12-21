@@ -9,9 +9,11 @@ the same rules as run_transactions.py:
      rows 'James Ryan's field') - every product, all stock (mandated, 18 Dec)
   3. made products (FGML) at the set's standard (YITC, the go-live cost year): his material + labour and manufacturing,
      the same figure Sage X3 posts made stock at
-  4. a raw-material / bought-in line still at £0 takes the set's standard where it has one - the figure Sage X3
-     falls back to for a £0 line anyway (Jim's second point), so the file and the posting agree
-  5. customer-owned at £0 (agreed with Acuity, 17 Dec)
+  4. OFF unless --zero-at-standard: a raw-material / bought-in line still at £0 takes the set's standard where it has
+     one - the figure Sage X3 falls back to for a £0 line (Jim's second point). Left off (21 Dec, James Gray): James
+     Ryan / Simon are setting values in Access, so £0 lines stay £0 until they do
+  5. customer-owned at £0 (agreed with Acuity, 17 Dec). James Ryan / Simon will give many customer-owned lines a
+     value; when they do, this rule changes in one place (the CO branch below) and the file is re-run
 
 Raw materials (RAWML) and bought-in (FGSL) therefore carry material only. Quantities, locations and status are
 unchanged; the supplier lot is left blank (lot management is off in Sage X3, 9 Dec). Posted date = --stock-date.
@@ -23,6 +25,7 @@ Writes, into --out: YA004SMR_SDI.txt (19 fields, ; separated, CRLF, cp850, as ev
 SDI_stock_take-on.xlsx (read me, totals by category, every line with its price before / after and why).
 
 Usage: stock_from_golive_set.py STOCK (.txt | .xlsx) SET (folder | zip) --out DIR --stock-date yyyymmdd [--sheet TAB]
+       [--zero-at-standard]
 """
 import argparse
 import io
@@ -86,6 +89,8 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--stock-date", required=True)
     ap.add_argument("--sheet", default="Original SDI Data SMR")
+    ap.add_argument("--zero-at-standard", action="store_true",
+                    help="give a raw-material / bought-in line at £0 the set's standard (off by default, 21 Dec)")
     a = ap.parse_args(argv)
     if not (len(a.stock_date) == 8 and a.stock_date.isdigit()):
         raise SystemExit("STOP: --stock-date must be yyyymmdd")
@@ -120,11 +125,13 @@ def main(argv=None):
             price, why = std[p][1], f"made: go-live standard ({std[p][0]}), James Ryan's material + labour"
         elif p in field:
             price, why = field[p], "James Ryan's field (material)"
-        elif before == 0 and std.get(p, ("", 0))[1] > 0:
+        elif a.zero_at_standard and before == 0 and std.get(p, ("", 0))[1] > 0:
             price, why = std[p][1], "£0 in Access, no value in James Ryan's field: the set's standard (what Sage X3 posts)"
         else:
-            price, why = before, ("no value in James Ryan's field: lot price kept" if c != "FGML"
-                                  else "made, no standard in the set: lot price kept - CHECK")
+            price, why = before, ("made, no standard in the set: lot price kept - CHECK" if c == "FGML" else
+                                  "£0 in Access, no value in James Ryan's field: £0 (Sage X3 posts the set's standard "
+                                  f"{std[p][1]:.5f})" if before == 0 and std.get(p, ("", 0))[1] > 0 else
+                                  "no value in James Ryan's field: lot price kept")
         line = ["19", "", "S01A", a.stock_date, p, "", n, p, f[3], f[4], f[5], f[6], round(price, 5), f[8], f[9], "",
                 "", f[12], f[13] or "A"]
         rows.append(line + [before, round(qty * before, 2), round(qty * price, 2), c, why])
@@ -148,8 +155,14 @@ def main(argv=None):
               "Raw materials (RAWML) and bought-in (FGSL): material only - James Ryan's 'Standard material/purchase cost', "
               "or the lot price where his field is empty.",
               "Made (FGML): the go-live standard - James Ryan's material + labour and manufacturing - the figure Sage X3 posts.",
-              "Customer-owned: £0. Quantities, locations and status as built from Access; supplier lot blank (lot "
-              "management off in Sage X3).",
+              "Customer-owned: £0 for now. James Ryan and Simon are setting values in Access for many customer-owned "
+              "lines; once they have, the re-run carries those values in.",
+              ("Lines at £0 in Access with nothing in James Ryan's field: given the set's standard (--zero-at-standard)."
+               if a.zero_at_standard else
+               "Lines at £0 in Access with nothing in James Ryan's field stay at £0 until a value is set in Access. "
+               "Where the set has a standard for one, Sage X3 posts it at that standard, so the file and the posting "
+               "differ on those lines (see 'Stock lines', Why)."),
+              "Quantities, locations and status as built from Access; supplier lot blank (lot management off in Sage X3).",
               f"Posted date {a.stock_date}. Source lines: {Path(a.stock).name}; set: {Path(a.set).name}.",
               "Re-run after James Ryan's / Simon's changes in Access: the same rules on the fresh extract."]:
         rm.append([t])

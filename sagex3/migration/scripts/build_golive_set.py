@@ -104,7 +104,8 @@ SOURCES = [   # Area, What, Access table / view, Fields, Logic, Query / script
      "Price order: lot price; Simon's decisions for £0 lots; James Ryan's material figure where his field has a value "
      "(empty or 0: the lot price stays); made products (FGML) at the go-live standard, James Ryan's material + labour, "
      "the same figure Sage X3 posts; customer-owned £0. Raw materials (RAWML) and bought-in (FGSL) carry material "
-     "only.", "scripts/run_transactions.py"),
+     "only. Lines at £0 in Access with nothing in his field stay at £0 until a value is set in Access.",
+     "scripts/run_transactions.py (from an extract); scripts/stock_from_golive_set.py (reprices an existing file)"),
     ("General ledger", "Stock balances for Finance's cut-over journal", "Access nominal ledger",
      "139000 Receipt of Stock, 132100 WIP (labour in stock), 132000 WIP (works orders), 132200 WIP China",
      "Labour reaches the GL only through the monthly 'Stock Movement - Labour' journal.",
@@ -240,6 +241,8 @@ def main(argv=None):
     ap.add_argument("--stock", help="stock lines built from Access: YA004SMR .txt or a workbook")
     ap.add_argument("--stock-sheet", default="Original SDI Data SMR")
     ap.add_argument("--stock-date", help="the stock's posted date, yyyymmdd (needed with --stock)")
+    ap.add_argument("--zero-at-standard", action="store_true",
+                    help="stock: raw-material / bought-in lines at £0 take the set's standard (off by default, 21 Dec)")
     a = ap.parse_args(argv)
     src, rdir, sql, out = Path(a.acuity_set), Path(a.run), Path(a.sql), Path(a.out)
     extract = rdir / "extract" / "extract_products.txt"
@@ -282,7 +285,7 @@ def main(argv=None):
         if not a.stock_date:
             raise SystemExit("STOP: --stock needs --stock-date")
         run("5b stock take-on", ["stock_from_golive_set.py", a.stock, out, "--out", out, "--stock-date", a.stock_date,
-            "--sheet", a.stock_sheet])
+            "--sheet", a.stock_sheet] + (["--zero-at-standard"] if a.zero_at_standard else []))
         files += ["YA004SMR_SDI.txt", "SDI_stock_take-on.xlsx"]
     if a.previous_set:
         from compare_golive_sets import compare

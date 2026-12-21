@@ -324,14 +324,15 @@ def standard_material_price(path, sheet, first, cost_xlsx):
 
 
 
-def golive_standard_price(path, sheet, first, set_dir):
+def golive_standard_price(path, sheet, first, set_dir, zero_at_standard=False):
     """18 Dec (SCRUM-414, Jim's reconciliation of 10 Dec): Sage X3 values a made product (FGML, standard-costed) at its
     STANDARD whatever price the stock line carries, so a made line priced at anything else posts a different value from
     our file - the GBP 0.82m gap Jim found. Every FGML stock line is therefore priced at the product's standard in the
     go-live cost file (YITC, the set Acuity loads: James Ryan's material + Access's labour), read from <run>/ref/golive_set
     (that set's ZSDIITM*.txt and YITC*.txt). Runs after the material-field pricing; FIFO lines keep their price.
-    21 Dec (Jim's second point): a FIFO line still at £0 takes the set's standard where it has one - the figure Sage X3
-    falls back to for a £0 line anyway - so the file and the posting agree (customer-owned are set to £0 after this).
+    21 Dec (Jim's second point), only with zero_at_standard (--zero-at-standard; OFF by default, James Gray 21 Dec:
+    James Ryan / Simon are setting values in Access): a FIFO line still at £0 takes the set's standard where it has one,
+    the figure Sage X3 falls back to for a £0 line (customer-owned are set to £0 after this).
     Returns (FGML lines repriced, value before, value after, FGML lines with no standard in the set,
     (£0 FIFO lines given the standard, their value))."""
     d = Path(set_dir)
@@ -359,7 +360,7 @@ def golive_standard_price(path, sheet, first, set_dir):
         except (TypeError, ValueError):
             continue
         if cat.get(p) != "FGML":
-            if cost == 0 and std.get(p, (0, 0))[1] > 0:
+            if zero_at_standard and cost == 0 and std.get(p, (0, 0))[1] > 0:
                 row[12].value = round(std[p][1], 5)
                 z_n, z_v = z_n + 1, z_v + std[p][1] * qty
             continue
@@ -717,6 +718,8 @@ def main():
                          "(its bins can't be mapped) and the run summary says so. Re-run with the list for stock (3 Dec)")
     ap.add_argument("--accounting-date", help="BICY / BISY Accounting Date (column F). Default: the extract's "
                     "'as at' date (James, 12 Nov) - go-live 20261231")
+    ap.add_argument("--zero-at-standard", action="store_true",
+                    help="stock: a raw-material / bought-in line at £0 takes the go-live standard (off, 21 Dec)")
     ap.add_argument("--company", default="C01")
     # 2 Dec: defaults come from the run folder (<run>/ref and <run>/out), not the session's scratchpad (lost 19 Nov)
     ap.add_argument("--customers", default="", help="default: <run>/ref/YA004BPC*.txt (the Run 5 file)")
@@ -921,12 +924,13 @@ def main():
                 raise SystemExit(f"STOP (SCRUM-414): {gset} is missing - copy the go-live master data set Acuity loads "
                                  "(its ZSDIITM*.txt and YITC*.txt) there; Sage X3 posts made stock at that standard, so "
                                  "the stock file must carry the same price or the take-on and the posting differ.")
-            n_g, g_b, g_a, g_m, (z_n, z_v) = golive_standard_price(dst, sheet, first, gset)
+            n_g, g_b, g_a, g_m, (z_n, z_v) = golive_standard_price(dst, sheet, first, gset, a.zero_at_standard)
             applied.append(f"- {dst.name}: {n_g:,} made-product (FGML) stock lines priced at the go-live standard "
                            f"(material + labour), as Sage X3 will post them: GBP {g_b:,.2f} -> GBP {g_a:,.2f}"
                            + (f"; {g_m:,} FGML lines have no standard in the set - CHECK" if g_m else "")
-                           + f"; {z_n:,} raw-material / bought-in lines at £0 given the set's standard (GBP {z_v:,.2f}), "
-                             "the figure Sage X3 would fall back to")
+                           + (f"; {z_n:,} raw-material / bought-in lines at £0 given the set's standard "
+                              f"(GBP {z_v:,.2f}), the figure Sage X3 would fall back to" if a.zero_at_standard else
+                              "; raw-material / bought-in lines at £0 stay at £0 (--zero-at-standard is off)"))
         if "YA004SMR" in rel:                        # 17 Dec (SCRUM-427): customer-owned stock at £0, every run
             co_csv = run / "out" / "customer_owned.csv"
             if not co_csv.exists():

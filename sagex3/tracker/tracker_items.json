@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Claire: which stock value is in the TB (Lot or System Value), on which nominals, labour in made stock? Then regenerate.",
-   "latest": "17 Dec 13:30: Marc - the mass roll-up only runs at quantity 1 (set-up charged to one unit), so Sage X3 can't give the made standards in one go. Plan: SDI regenerates every file (rule 1g); customer-owned rule in the build; made standards calculated in the build (BOM material + route set-up / batch qty + run x work-centre rate), checked against Access's labour; needs Sage X3 work-centre rates and Finance's choices.",
-   "updated": "2026-12-17"
+   "next_action": "James Ryan / Simon: finish the stock changes in Access, including values for customer-owned lines; then re-extract and re-run the same rules.",
+   "latest": "21 Dec 08:45: stock file goes with the go-live set (13-file zip). 8,478 lines, £5,784,472.31: made at the go-live standard (James Ryan's material + labour), raw materials and bought-in at material only, customer-owned £0 for now. Lines at £0 stay at £0 (69 lines, £2,499.61, will post at the set's standard until valued). James Ryan / Simon to give many customer-owned lines a value; re-run picks it up.",
+   "updated": "2026-12-21"
   },
   {
    "id": "SCRUM-415",
