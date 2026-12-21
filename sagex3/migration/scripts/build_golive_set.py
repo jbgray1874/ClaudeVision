@@ -11,6 +11,8 @@ hand (golden rule 1g); every step is one of the scripts below, run in this order
   4. check_acuity_set.py            read-only integrity check
   5. workbooks                      Access work-station rates for Sage X3 work centres; cost per quantity above 1;
                                     where the data comes from in Access
+  5b. stock (with --stock)          stock_from_golive_set.py: the stock take-on (YA004SMR_SDI.txt + SDI_stock_take-on.xlsx)
+                                    priced by this set's rules - the value Sage X3 posts, line for line
   6. compare (with --previous-set)  compare_golive_sets.py: what changed since the set last sent, product by product
                                     (standard costs, categories, products, BOMs, routes) -> SDI_changes_since_previous_set.xlsx
   7. zip                            SDIMIG_Master_Data_<set date>_SDI.zip + "Cost per quantity above 1 - to confirm.xlsx"
@@ -33,6 +35,8 @@ Inputs:
                        access_work_station_rates.txt   sql/access_work_station_rates.sql
   --out DIR          new, empty folder for the amended set (the zip is written beside it)
   --previous-set Z   optional: the zip (or folder) sent last time; adds SDI_changes_since_previous_set.xlsx
+  --stock F          optional: the stock lines built from Access (YA004SMR .txt, or a workbook tab - --stock-sheet);
+                     adds the stock take-on file priced by this set (--stock-date yyyymmdd, the posted date)
 
 Usage: build_golive_set.py --acuity-set A --run R --x3-products P.csv --sql Q --out O [--suffix _SDI] [--previous-set Z]
 """
@@ -233,6 +237,9 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--suffix", default="_SDI")
     ap.add_argument("--previous-set", help="the zip (or folder) sent last time")
+    ap.add_argument("--stock", help="stock lines built from Access: YA004SMR .txt or a workbook")
+    ap.add_argument("--stock-sheet", default="Original SDI Data SMR")
+    ap.add_argument("--stock-date", help="the stock's posted date, yyyymmdd (needed with --stock)")
     a = ap.parse_args(argv)
     src, rdir, sql, out = Path(a.acuity_set), Path(a.run), Path(a.sql), Path(a.out)
     extract = rdir / "extract" / "extract_products.txt"
@@ -271,6 +278,12 @@ def main(argv=None):
         "SDI_changes_to_go-live_master_data.xlsx", "SDI_standard_material_cost.xlsx",
         "SDI_labour_and_manufacturing.xlsx", "SDI_check_of_go-live_master_data.xlsx",
         "Access work-station rates for Sage X3 work centres.xlsx", "SDI_data_sources_in_Access.xlsx"]
+    if a.stock:
+        if not a.stock_date:
+            raise SystemExit("STOP: --stock needs --stock-date")
+        run("5b stock take-on", ["stock_from_golive_set.py", a.stock, out, "--out", out, "--stock-date", a.stock_date,
+            "--sheet", a.stock_sheet])
+        files += ["YA004SMR_SDI.txt", "SDI_stock_take-on.xlsx"]
     if a.previous_set:
         from compare_golive_sets import compare
         print("== 6 compare with the previous set")
