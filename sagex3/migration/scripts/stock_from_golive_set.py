@@ -81,6 +81,26 @@ def stock_lines(path, sheet):
     return out
 
 
+KEPT = "kept"
+STALE = ("Route x rate, through the BOM (no lots when labour was read)",
+         "No route of its own: material only (no lots when labour was read)")
+
+
+def made_label(src):
+    """A short name for the labour workbook's 'Where it came from'."""
+    if src == KEPT:
+        return "Standard kept from SDI's original cost import (includes labour)"
+    if src.startswith("Access's own labour"):
+        return "Access's own labour (its labour views)"
+    if "no route of its own" in src:
+        return STALE[1]
+    if src.startswith("route x rate (no stock in Access)"):
+        return STALE[0]
+    if src.startswith("placeholder route"):
+        return "Placeholder route: material only"
+    return src[:60]
+
+
 def set_book(src, name):
     src = Path(src)
     if src.is_dir():
@@ -118,6 +138,16 @@ def main(argv=None):
             co.add(str(r[0]))
         elif why == "James Ryan's field" and num(r[3]) > 0:
             field[str(r[0])] = num(r[3])
+
+    # 21 Dec (James Gray): where the labour in each made stock line comes from, from the set's labour workbook
+    labour = {}
+    try:
+        for r in set_book(a.set, "SDI_labour_and_manufacturing.xlsx")["Made products"].iter_rows(min_row=2,
+                                                                                               values_only=True):
+            if r and r[0]:
+                labour[str(r[0])] = (num(r[2]), str(r[4] or ""))
+    except (KeyError, FileNotFoundError):
+        labour = None
 
     lines = stock_lines(a.stock, a.sheet)
     rows, tot = [], defaultdict(lambda: [0, 0.0, 0.0])
@@ -225,6 +255,25 @@ def main(argv=None):
     for s_ in wb.worksheets:
         for c in s_[1]:
             c.font = Font(bold=True)
+    made = defaultdict(lambda: [0, set(), 0.0, 0.0])
+    for r in rows:
+        if r[22] != "FGML":
+            continue
+        lab_unit, src = (labour or {}).get(r[7], (0.0, KEPT if labour is not None else "labour workbook not in the set"))
+        m = made[made_label(src)]
+        m[0] += 1
+        m[1].add(r[7])
+        m[2] += num(r[11]) * lab_unit
+        m[3] += r[21]
+    stale = sum(m[0] for k, m in made.items() if k in STALE)
+    stale_p = len(set().union(*[m[1] for k, m in made.items() if k in STALE]))
+    made_rm = [[], ["MADE STOCK: WHERE ITS LABOUR COMES FROM (from SDI_labour_and_manufacturing.xlsx)"]]
+    for k, m in sorted(made.items(), key=lambda x: -x[1][3]):
+        made_rm.append([k, f"{m[0]:,} lines, {len(m[1]):,} products: £{m[2]:,.2f} of labour in £{m[3]:,.2f} of stock."])
+    if stale:
+        made_rm.append(["CHECK", f"{stale:,} made lines ({stale_p:,} products) had no stock lots in Access when the labour "
+                        "was read, so they take route x rate instead of Access's own labour: the stock quantities and the "
+                        "labour came from different extracts. At cut-over, build both from the same extract."])
     n_all, b_all, v_all = len(rows), sum(t[1] for t in tot.values()), sum(t[2] for t in tot.values())
     fifo = ("Material only: James Ryan's figure (Access 'Standard material/purchase cost'), or Access's lot price "
             "where his field is empty.")
@@ -256,6 +305,7 @@ def main(argv=None):
          f"({len(z_rows) - len(z_std):,} lines)."],
         ["", "Red and grey are listed on 'Other lines at £0'. They stay at £0 until a value is set in Access."
          if not a.zero_at_standard else "--zero-at-standard was on: £0 lines with a standard were given it."],
+        *made_rm,
         [],
         ["TABS"],
         ["Totals", "By category, as built from Access and in this file, and the lines at £0."],
@@ -279,6 +329,11 @@ def main(argv=None):
     style_workbook(out / "SDI_stock_take-on.xlsx")
 
     zero = sum(1 for r in rows if r[12] == 0 and r[22] != "Customer-owned")
+    for k, m in sorted(made.items(), key=lambda x: -x[1][3]):
+        print(f"  made stock, {k}: {m[0]:,} lines, labour £{m[2]:,.2f}, value £{m[3]:,.2f}")
+    if stale:
+        print(f"  CHECK: {stale:,} made lines had no lots when the labour was read - stock and labour from different "
+              "extracts; build both from the same extract at cut-over")
     print(f"{len(rows):,} lines -> {txt}")
     for c in sorted(tot):
         print(f"  {c:16} {tot[c][0]:6,} lines  before {tot[c][1]:14,.2f}  now {tot[c][2]:14,.2f}")

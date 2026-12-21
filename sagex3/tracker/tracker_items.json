@@ -4039,7 +4039,7 @@
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
    "next_action": "Acuity load; Jim re-runs the reconciliation. Regenerate from a fresh extract when James Ryan and Simon say their Access changes are done. Separate note to Marc: Finance's account fixes not in his customer / supplier files.",
-   "latest": "21 Dec 12:46: SENT to Marc and Jim - go-live set with the stock take-on (£5,784,472.31, 8,478 lines); gap £827,947.51 -> £2,499.61, to be confirmed by Jim's re-run.",
+   "latest": "21 Dec 13:00: SENT (confirmed) to Marc and Jim - go-live set with the stock take-on (£5,784,472.31, 8,478 lines); gap £827,947.51 -> £2,499.61, to be confirmed by Jim's re-run. Build now checks stock and labour come from the same extract.",
    "updated": "2026-12-21"
   },
   {
