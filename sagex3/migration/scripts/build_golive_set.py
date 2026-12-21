@@ -48,7 +48,9 @@ SOURCES = [   # Area, What, Access table / view, Fields, Logic, Query / script
      "Access part codes become Sage X3 codes by the build's one rule (rebuild/common.py).",
      "rebuild/sql/extract_products.sql"),
     ("Customer-owned flag", "Which parts are customer-owned", "ASC_PMA_TBL", "PMA_OTHER_FIELD = CO, CO MTC or CO GM",
-     "Customer-owned: category FGSL, no BOM, no route, cost £0, stock £0.",
+     "Customer-owned: category FGSL, no BOM, no route, cost £0, stock £0 (agreed with Acuity, 17 Dec). If James Ryan / "
+     "Simon decide some of it carries a value, one rule in the stock build changes: those lines keep their price "
+     "(FGSL is valued at the line price, so the product files don't change).",
      "sql/customer_owned_parts.sql; scripts/amend_acuity_set.py"),
     ("BOMs", "Parent, component, quantity per unit (YA004BOMP)", "Product extract, BOM grid",
      "parent, component, quantity", "Customer-owned parents removed; a customer-owned component stays at £0.",
@@ -85,8 +87,10 @@ SOURCES = [   # Area, What, Access table / view, Fields, Logic, Query / script
      "standard kept (already includes labour).", "scripts/add_labour_and_manufacturing.py"),
     ("Stock file (YA004SMR)", "One line per lot in stock", "ASC_LOT_TBL",
      "LOT_PHYSICAL > 0; lot price = LOT_COST_EACH + LOT_LAB_COST_EACH + LOT_OHD_COST_EA + LOT_OTHER_COST_EA",
-     "Price order: lot price; Simon's decisions for £0 lots; James Ryan's material figure; made products at the "
-     "go-live standard (the same figure Sage X3 posts); customer-owned £0.", "scripts/run_transactions.py"),
+     "Price order: lot price; Simon's decisions for £0 lots; James Ryan's material figure where his field has a value "
+     "(empty or 0: the lot price stays); made products (FGML) at the go-live standard, James Ryan's material + labour, "
+     "the same figure Sage X3 posts; customer-owned £0. Raw materials (RAWML) and bought-in (FGSL) carry material "
+     "only.", "scripts/run_transactions.py"),
     ("General ledger", "Stock balances for Finance's cut-over journal", "Access nominal ledger",
      "139000 Receipt of Stock, 132100 WIP (labour in stock), 132000 WIP (works orders), 132200 WIP China",
      "Labour reaches the GL only through the monthly 'Stock Movement - Labour' journal.",
