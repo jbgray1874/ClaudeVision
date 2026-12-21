@@ -16,7 +16,7 @@ Rule (repeatable, no hand edits - golden rule 1g):
   * an FGML with no route and no BOM whose code ends in S and whose code without the S is a PHANT (the stocked
     copy of a phantom) takes the phantom's rolled-up figure.
   * applied only where the cost line came from James Ryan's field (SDI_standard_material_cost.xlsx, run before
-    this). Where his field was empty, the cost kept is Acuity's original standard, which already includes labour.
+    this). Where his field was empty, the cost kept is the standard already in the set (from SDI's original cost import), which already includes labour.
   * cost = material (his field) + labour and manufacturing, set on every YITC line of the product (MATCST and
     MATLEVCST), so running it again gives the same result.
 
@@ -185,8 +185,8 @@ def write_readme(ws, rows, yitc_changed, loops_cut, batch, rate_name="Access's w
          "'Route to clear down': nothing added. Access's own figure comes from the 99,999-minute route "
          "(JRL01-11640-09: £95,200 for 2 units), so it isn't used. Material only until Simon gives a real route."],
         ["4. FGML with nothing in James Ryan's field" + (f" ({fgml_kept:,} products)" if fgml_kept is not None else ""),
-         "Not in the 'Made products' tab: Acuity's original standard is kept "
-         "(see SDI_standard_material_cost.xlsx). It came from the original cost import and already includes labour."],
+         "Not in the 'Made products' tab: the standard already in the set is kept "
+         "(see SDI_standard_material_cost.xlsx). It came from SDI's original cost import and already includes labour."],
         [],
         ["POINTS TO NOTE"],
         ["Set-up per lot", "Access charges each lot its full set-up, so labour per unit depends on lot size as well as "
@@ -225,7 +225,7 @@ def write_readme(ws, rows, yitc_changed, loops_cut, batch, rate_name="Access's w
 
 
 def fgml_kept(set_dir):
-    """FGML products whose standard is Acuity's original (nothing in James Ryan's field), from the material workbook."""
+    """FGML products whose standard is the one already in the set (nothing in James Ryan's field), from the material workbook."""
     smc = Path(set_dir) / "SDI_standard_material_cost.xlsx"
     if not smc.exists():
         return None

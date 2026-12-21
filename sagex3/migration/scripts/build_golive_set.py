@@ -78,7 +78,7 @@ SOURCES = [   # Area, What, Access table / view, Fields, Logic, Query / script
     ("Material cost", "James Ryan's 'Standard material/purchase cost' (Item Maintenance, page 2, first cost box)",
      "ASC_PMA_TBL", "PMA_COST_MAT / PMA_COST_MAT_PER (when PER > 1)",
      "On every cost line (2026 and 2027): Material Cost = Material Cost Level, quantity 100. Customer-owned £0. Field "
-     "empty: Acuity's existing cost kept.", "sql/standard_material_cost.sql; scripts/apply_standard_material_cost.py"),
+     "empty: the cost already in the set (from SDI's original cost import) kept.", "sql/standard_material_cost.sql; scripts/apply_standard_material_cost.py"),
     ("Labour on the part", "Checked: Access holds none", "ASC_PMA_TBL",
      "PMA_AV_LABOUR (rolled-up), PMA_AV_THIS_LABOUR (this level)", "0, so Access's standard holds no labour.",
      "sql/made_labour_check.sql"),

@@ -138,7 +138,7 @@ def main(argv=None):
                 added.append(x)
             kept.append(x)
             rows.append([x, cat[x], max(before) if before else None, field.get(x), float(last[9]) if last else None,
-                         "no value in the field: Acuity's cost kept" if last else "no value in the field and no cost line"])
+                         "no value in the field: cost already in the set kept" if last else "no value in the field and no cost line"])
     path.write_bytes(("\r\n".join(";".join(f) for f in lines) + ("\r\n" if end else "")).encode("latin-1"))
 
     from openpyxl import Workbook
@@ -151,7 +151,7 @@ def main(argv=None):
               f"Source: {src}.",
               f"Products in the set: {len(cat)}. Taking James Ryan's field: {len(changed)} ({dict(by_cat)}).",
               f"Customer-owned at 0: {sum(1 for r in rows if r[5].startswith('customer'))}.",
-              f"No value in the field (0 or not in Access): {len(kept)} - Acuity's cost kept, listed on 'No value in the field'.",
+              f"No value in the field (0 or not in Access): {len(kept)} - the cost already in the set kept (from SDI's original cost import), listed on 'No value in the field'.",
               f"2027 cost lines (fiscal year 4) added: {len(added)}. Every cost line of a product taking the field carries "
               "it, 2026 and 2027, so the stock take-on is valued at it whatever its date."]:
         rm.append([t])
@@ -160,7 +160,7 @@ def main(argv=None):
     H = PatternFill("solid", fgColor="F5D947")
     for name, sel in (("Every product", lambda r: True), ("No value in the field", lambda r: r[5].startswith("no value"))):
         ws = wb.create_sheet(name)
-        ws.append(["Product", "Category", "Acuity's cost (highest line)", "James Ryan's field (per unit)", "Cost now", "Why"])
+        ws.append(["Product", "Category", "Cost already in the set (highest line)", "James Ryan's field (per unit)", "Cost now", "Why"])
         for r in rows:
             if sel(r):
                 ws.append(r)
