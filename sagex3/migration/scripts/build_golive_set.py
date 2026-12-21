@@ -11,7 +11,15 @@ hand (golden rule 1g); every step is one of the scripts below, run in this order
   4. check_acuity_set.py            read-only integrity check
   5. workbooks                      Access work-station rates for Sage X3 work centres; cost per quantity above 1;
                                     where the data comes from in Access
-  6. zip                            SDIMIG_Master_Data_<set date>_SDI.zip + "Cost per quantity above 1 - to confirm.xlsx"
+  6. compare (with --previous-set)  compare_golive_sets.py: what changed since the set last sent, product by product
+                                    (standard costs, categories, products, BOMs, routes) -> SDI_changes_since_previous_set.xlsx
+  7. zip                            SDIMIG_Master_Data_<set date>_SDI.zip + "Cost per quantity above 1 - to confirm.xlsx"
+
+Re-runs (21 Dec): James Ryan and Simon change stock, costs and routes in Access before cut-over. A re-run is the same
+queries and this same command on a fresh extract - the logic doesn't change, only Access's data. Pass the zip sent
+last time as --previous-set so every difference is listed. What reaches the files: the "Standard material/purchase
+cost" field, quantities, routes and work-station rates, the customer-owned flag. A lot's own cost reaches the stock
+file only where that product's field is empty (the field wins).
 
 Inputs:
   --acuity-set DIR   Acuity's set as sent (ZSDIITM.txt, YA004BOMP.txt, ZSDIROU2.txt, YITC.txt, ...)
@@ -24,8 +32,9 @@ Inputs:
                        access_lot_labour.txt           sql/access_lot_labour.sql
                        access_work_station_rates.txt   sql/access_work_station_rates.sql
   --out DIR          new, empty folder for the amended set (the zip is written beside it)
+  --previous-set Z   optional: the zip (or folder) sent last time; adds SDI_changes_since_previous_set.xlsx
 
-Usage: build_golive_set.py --acuity-set A --run R --x3-products P.csv --sql Q --out O [--suffix _SDI]
+Usage: build_golive_set.py --acuity-set A --run R --x3-products P.csv --sql Q --out O [--suffix _SDI] [--previous-set Z]
 """
 import argparse
 import csv
@@ -39,6 +48,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 SQL_FILES = ("customer_owned_parts.txt", "standard_material_cost.txt", "access_lot_labour.txt",
              "access_work_station_rates.txt")
 
@@ -222,6 +232,7 @@ def main(argv=None):
     ap.add_argument("--sql", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--suffix", default="_SDI")
+    ap.add_argument("--previous-set", help="the zip (or folder) sent last time")
     a = ap.parse_args(argv)
     src, rdir, sql, out = Path(a.acuity_set), Path(a.run), Path(a.sql), Path(a.out)
     extract = rdir / "extract" / "extract_products.txt"
@@ -260,11 +271,17 @@ def main(argv=None):
         "SDI_changes_to_go-live_master_data.xlsx", "SDI_standard_material_cost.xlsx",
         "SDI_labour_and_manufacturing.xlsx", "SDI_check_of_go-live_master_data.xlsx",
         "Access work-station rates for Sage X3 work centres.xlsx", "SDI_data_sources_in_Access.xlsx"]
+    if a.previous_set:
+        from compare_golive_sets import compare
+        print("== 6 compare with the previous set")
+        for k, v in compare(a.previous_set, out, out / "SDI_changes_since_previous_set.xlsx").items():
+            print(f"   {k}: {v}")
+        files.append("SDI_changes_since_previous_set.xlsx")
     zname = out.parent / f"{src.name.replace(' ', '_')}{a.suffix}.zip"
     with zipfile.ZipFile(zname, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
             z.write(out / f, f)
-    print(f"== 6 zip: {zname.name} ({len(files)} files) + 'Cost per quantity above 1 - to confirm.xlsx' in {out.parent}")
+    print(f"== 7 zip: {zname.name} ({len(files)} files) + 'Cost per quantity above 1 - to confirm.xlsx' in {out.parent}")
     print("   for the cut-over stock file: copy this set's ZSDIITM*.txt and YITC*.txt into <run>/ref/golive_set "
           "before run_transactions.py")
 
