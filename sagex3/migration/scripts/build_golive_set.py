@@ -1,7 +1,14 @@
-"""One command: Acuity's go-live master data set -> SDI's amended set, zipped, with every workbook (18 Dec 2026, SCRUM-414).
+"""One command: SDI's go-live master data set, built from Access, zipped, with every workbook (18 Dec 2026, SCRUM-414).
 
-Reproduces the set sent to Acuity on 18 Dec from fresh inputs (e.g. the 24 Dec cut-over extract). Nothing is edited by
-hand (golden rule 1g); every step is one of the scripts below, run in this order:
+21 Dec (James): Access is the source of every file; Acuity is a vendor, not the baseline. By default (--base access)
+the product, BOM, route and cost rows are our own build from the Access extract (--run: rebuild/run.py's out files),
+written in the Sage X3 import layouts Acuity loads (ZSDIITM, YA004BOMP, ZSDIROU2, YITC); Acuity's files (--acuity-set),
+if given, are only checked for layout and compared with ours (SDI_compared_with_Acuity_files.xlsx). --base acuity
+reproduces the set sent on 21 Dec (Acuity's export of SDI Mig, amended). Nothing is edited by hand (golden rule 1g);
+every step is one of the scripts below, run in this order:
+  0. base (--base access)           our run's four load files in the import layouts: ZSDIITM, YA004BOMP (= our
+                                    YA00408BOM), ZSDIROU2 (records joined by ';', as Acuity's), YITC (2026 line per
+                                    product ensured; step 2 adds 2027)
   1. amend_acuity_set.py            customer-owned -> FGSL / no BOM / no route / £0; placeholder routes zero-timed;
                                     inflated placeholder costs replaced; missing products added (ZSDIITM_ADD);
                                     route codes held nowhere removed
@@ -25,9 +32,13 @@ cost" field, quantities, routes and work-station rates, the customer-owned flag.
 file only where that product's field is empty (the field wins).
 
 Inputs:
-  --acuity-set DIR   Acuity's set as sent (ZSDIITM.txt, YA004BOMP.txt, ZSDIROU2.txt, YITC.txt, ...)
+  --base B           access (default): the rows come from --run; acuity: from --acuity-set (the 21 Dec way)
+  --acuity-set DIR   Acuity's set (ZSDIITM.txt, YA004BOMP.txt, ZSDIROU2.txt, YITC.txt, ...): with --base access only
+                     for the layout check and the comparison; required with --base acuity
   --run DIR          a fresh regenerate run (extract/extract_products.txt, out/YITC_product_costs_MAPPED.txt,
-                     out/ZSDIITM_products_MAPPED.txt; out/YA004SMR_guide_MAPPED_clean_run.xlsx if present)
+                     out/ZSDIITM_products_MAPPED.txt, out/YA00408BOM_boms_MAPPED.txt, out/ZSDIROU2_routes_MAPPED.txt;
+                     out/YA004SMR_guide_MAPPED_clean_run.xlsx if present). Build it with --cost-year 2027 and, to keep
+                     the products SDI Mig already holds whatever their activity, --loaded <SDI Mig's product file>
   --x3-products CSV  products held in SDI Mig (the products pull)
   --sql DIR          the outputs (SSMS, Results To File) of, by file name:
                        customer_owned_parts.txt        sql/customer_owned_parts.sql
@@ -39,7 +50,8 @@ Inputs:
   --stock F          optional: the stock lines built from Access (YA004SMR .txt, or a workbook tab - --stock-sheet);
                      adds the stock take-on file priced by this set (--stock-date yyyymmdd, the posted date)
 
-Usage: build_golive_set.py --acuity-set A --run R --x3-products P.csv --sql Q --out O [--suffix _SDI] [--previous-set Z]
+Usage: build_golive_set.py --run R --x3-products P.csv --sql Q --out O [--acuity-set A] [--base access|acuity]
+       [--suffix _SDI] [--previous-set Z] [--set-name N]
 """
 import argparse
 import csv
@@ -61,24 +73,25 @@ SOURCES = [   # Area, What, Access table / view, Fields, Logic, Query / script
     ("Products and categories", "One Sage X3 product per Access part (ZSDIITM)",
      "ASC_PMA_TBL (part master), STK_STOCK, ASC_LOT_TBL, order tables", "part code, descriptions, units, activity",
      "Access part codes become Sage X3 codes by the build's one rule (rebuild/common.py).",
-     "rebuild/sql/extract_products.sql"),
+     "rebuild/sql/extract_products.sql; rebuild/products.py"),
     ("Customer-owned flag", "Which parts are customer-owned", "ASC_PMA_TBL", "PMA_OTHER_FIELD = CO, CO MTC or CO GM",
      "Customer-owned: category FGSL, no BOM, no route, cost £0, stock £0 (agreed with Acuity, 17 Dec). If James Ryan / "
      "Simon decide some of it carries a value, one rule in the stock build changes: those lines keep their price "
      "(FGSL is valued at the line price, so the product files don't change).",
      "sql/customer_owned_parts.sql; scripts/amend_acuity_set.py"),
-    ("BOMs", "Parent, component, quantity per unit (YA004BOMP)", "Product extract, BOM grid",
-     "parent, component, quantity", "Customer-owned parents removed; a customer-owned component stays at £0.",
-     "rebuild/sql/extract_products.sql"),
+    ("BOMs", "Parent, component, quantity per unit (YA004BOMP)", "ASC_BOM_TBL (product extract, BOM grid)",
+     "parent, component, quantity", "Every line of a migrated parent. Customer-owned parents removed; a customer-owned "
+     "component stays at £0.", "rebuild/sql/extract_products.sql; rebuild/boms.py"),
     ("Routes", "Operations, work centre, set-up and run times (ZSDIROU2)", "ASC_PLN_TBL (via migration.vw_ROU)",
      "PLN_PART_ONLY, PLN_OP, PLN_WORK_CENTRE, PLN_WORK_STATION, PLN_SET_UP_TIME (min per batch), PLN_RUN_TIME "
      "(min per PLN_PER units)",
      "Access work centres mapped to Sage X3 work centres (rebuild/work_centres.csv). Placeholder routes ('route to "
-     "clear down', 99,999.999 min) kept with no time.", "rebuild/sql/extract_routes.sql"),
+     "clear down', 99,999.999 min) kept with no time.", "rebuild/sql/extract_routes.sql; rebuild/routes.py"),
     ("Material cost", "James Ryan's 'Standard material/purchase cost' (Item Maintenance, page 2, first cost box)",
      "ASC_PMA_TBL", "PMA_COST_MAT / PMA_COST_MAT_PER (when PER > 1)",
      "On every cost line (2026 and 2027): Material Cost = Material Cost Level, quantity 100. Customer-owned £0. Field "
-     "empty: the cost already in the set (from SDI's original cost import) kept.", "sql/standard_material_cost.sql; scripts/apply_standard_material_cost.py"),
+     "empty: the build's next Access source - the average lot cost, the last purchase price, the BOM material "
+     "roll-up (rebuild/costs.py).", "sql/standard_material_cost.sql; scripts/apply_standard_material_cost.py"),
     ("Labour on the part", "Checked: Access holds none", "ASC_PMA_TBL",
      "PMA_AV_LABOUR (rolled-up), PMA_AV_THIS_LABOUR (this level)", "0, so Access's standard holds no labour.",
      "sql/made_labour_check.sql"),
@@ -98,8 +111,8 @@ SOURCES = [   # Area, What, Access table / view, Fields, Logic, Query / script
     ("Labour in the made-product standard", "Material + labour per made product (FGML)",
      "The labour views and rates above", "",
      "In stock: Access's labour / quantity over its lots. Not in stock: route time x work-station rate, set-up over "
-     "100, rolled up through made and phantom components. Placeholder route: no labour. No material figure: Acuity's "
-     "standard kept (already includes labour).", "scripts/add_labour_and_manufacturing.py"),
+     "100, rolled up through made and phantom components. Placeholder route: no labour. Nothing in James Ryan's field: "
+     "the labour goes on the build's material cost the same way.", "scripts/add_labour_and_manufacturing.py"),
     ("Stock file (YA004SMR)", "One line per lot in stock", "ASC_LOT_TBL",
      "LOT_PHYSICAL > 0; lot price = LOT_COST_EACH + LOT_LAB_COST_EACH + LOT_OHD_COST_EA + LOT_OTHER_COST_EA",
      "Price order: lot price; Simon's decisions for £0 lots; James Ryan's material figure where his field has a value "
@@ -298,9 +311,75 @@ def sources_workbook(out):
     wb.save(out)
 
 
+BASE_FILES = {   # 21 Dec: import file -> (our run's out file, fields per record)
+    "ZSDIITM": ("ZSDIITM_products_MAPPED.txt", 13),
+    "YA004BOMP": ("YA00408BOM_boms_MAPPED.txt", 11),
+    "ZSDIROU2": ("ZSDIROU2_routes_MAPPED.txt", 11),
+    "YITC": ("YITC_product_costs_MAPPED.txt", 12),
+}
+CATEGORIES = {"FGML", "FGSL", "RAWML", "PHANT"}
+
+
+def acuity_width(path, joined):
+    """Fields per record in one of Acuity's files (ZSDIROU2 has no record separator: 11 fields per record)."""
+    text = path.read_bytes().decode("latin-1")
+    if joined:
+        return 11 if len([t for t in text.split(";")]) % 11 in (0, 1) else None
+    first = next((ln for ln in text.split("\r\n") if ln), "")
+    return len(first.split(";"))
+
+
+def base_from_run(rdir, base, acuity=None):
+    """Step 0 (--base access): our run's four load files, written as the Sage X3 import files Acuity loads, into the
+    new folder `base`. The rows are the build's, unchanged; only the file names, ZSDIROU2's record joining (each
+    record ends with ';', no line breaks, as Acuity's) and a 2026 cost line per product (the stock is posted on 31 Dec 2026) are
+    added. Stops on a record with the wrong number of fields, an unknown category, or a layout that differs from
+    Acuity's file of the same name."""
+    base.mkdir(parents=True)
+    counts = {}
+    for name, (src, width) in BASE_FILES.items():
+        text = (rdir / "out" / src).read_bytes().decode("latin-1")
+        if "\n" in text.replace("\r\n", ""):
+            raise SystemExit(f"STOP: {src} has a line break that isn't CRLF")
+        recs = [ln.split(";") for ln in text.split("\r\n") if ln]
+        bad = [i for i, r in enumerate(recs, 1) if len(r) != width]
+        if bad:
+            raise SystemExit(f"STOP: {src}: {len(bad)} line(s) without {width} fields (first: line {bad[0]})")
+        if acuity and (acuity / f"{name}.txt").exists():
+            w = acuity_width(acuity / f"{name}.txt", name == "ZSDIROU2")
+            if w != width:
+                raise SystemExit(f"STOP: Acuity's {name}.txt has {w} fields per record, our {src} {width} - layouts differ")
+        if name == "ZSDIITM":
+            odd = sorted({r[0] for r in recs} - CATEGORIES)
+            if odd:
+                raise SystemExit(f"STOP: {src}: unknown categories {odd}")
+        if name == "YA004BOMP" and any(r[1] != "10" for r in recs):
+            raise SystemExit(f"STOP: {src}: a BOM code other than 10 - not the layout Acuity loads")
+        if name == "ZSDIROU2" and any(r[1] != "10" or r[2] != "S01A" for r in recs):
+            raise SystemExit(f"STOP: {src}: route code / site not 10 / S01A - not the layout Acuity loads")
+        if name == "YITC":
+            if any(r[0] != "I" or r[1] != "S01A" for r in recs):
+                raise SystemExit(f"STOP: {src}: not the YITC layout (I;S01A;...)")
+            has26 = {r[2] for r in recs if r[8] == "3"}
+            add = [["I", "S01A", r[2], r[3], r[4], "20260101", "20260101", "20261231", "3", r[9], r[10], r[11]]
+                   for r in recs if r[2] not in has26]      # each line of a product with no 2026 line, as 2026
+            recs = sorted(recs + add, key=lambda r: (r[2], r[8], r[4]))
+            counts["YITC 2026 lines added"] = len(add)
+        if name == "ZSDIROU2":                       # Acuity's: every record ends with ';', no line breaks
+            data = "".join(";".join(r) + ";" for r in recs)
+        else:
+            data = "\r\n".join(";".join(r) for r in recs) + "\r\n"
+        (base / f"{name}.txt").write_bytes(data.encode("latin-1"))
+        counts[name] = len(recs)
+    return counts
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--acuity-set", required=True)
+    ap.add_argument("--acuity-set", help="Acuity's files: layout check + comparison (--base access), or the base (--base acuity)")
+    ap.add_argument("--base", choices=("access", "acuity"), default="access",
+                    help="access (21 Dec, default): rows from our Access build; acuity: Acuity's export amended")
+    ap.add_argument("--set-name", help="zip name (default SDI_go-live_master_data_<yyyymmdd>, or Acuity's folder name with --base acuity)")
     ap.add_argument("--run", required=True)
     ap.add_argument("--x3-products", required=True)
     ap.add_argument("--sql", required=True)
@@ -313,10 +392,17 @@ def main(argv=None):
     ap.add_argument("--zero-at-standard", action="store_true",
                     help="stock: raw-material / bought-in lines at £0 take the set's standard (off by default, 21 Dec)")
     a = ap.parse_args(argv)
-    src, rdir, sql, out = Path(a.acuity_set), Path(a.run), Path(a.sql), Path(a.out)
+    if a.base == "acuity" and not a.acuity_set:
+        raise SystemExit("STOP: --base acuity needs --acuity-set")
+    acuity = Path(a.acuity_set) if a.acuity_set else None
+    rdir, sql, out = Path(a.run), Path(a.sql), Path(a.out)
     extract = rdir / "extract" / "extract_products.txt"
     need = [extract, rdir / "out" / "YITC_product_costs_MAPPED.txt", rdir / "out" / "ZSDIITM_products_MAPPED.txt",
             Path(a.x3_products)] + [sql / f for f in SQL_FILES]
+    if a.base == "access":
+        need += [rdir / "out" / f for f, _ in BASE_FILES.values()]
+    if acuity:
+        need.append(acuity)
     missing = [str(p) for p in need if not p.exists()]
     if missing:
         raise SystemExit("STOP: missing inputs:\n  " + "\n  ".join(missing))
@@ -324,17 +410,31 @@ def main(argv=None):
         raise SystemExit(f"STOP: {out} is not empty - give a new folder")
     out.mkdir(parents=True, exist_ok=True)
 
-    run("1 amend Acuity's set", ["amend_acuity_set.py", src, out, "--access-list", sql / "customer_owned_parts.txt",
-        "--extract", extract, "--suffix", a.suffix, "--clear-down", "--our-costs",
+    if a.base == "access":
+        src = out.parent / f"{out.name}_base_from_Access"
+        if src.exists():
+            raise SystemExit(f"STOP: {src} already exists - give a new --out")
+        print("== 0 base: our Access build in the import layouts")
+        for k, v in base_from_run(rdir, src, acuity).items():
+            print(f"   {k}: {v:,}")
+        label = f"SDI's go-live master data, built from Access (run {rdir.name})"
+        kept_from = "the build's next Access source: average lot cost, last purchase price or BOM material roll-up"
+    else:
+        src = acuity
+        label = f"Acuity's go-live master data ({src.name})"
+        kept_from = "SDI's original cost import"
+    run("1 customer-owned and placeholder rules", ["amend_acuity_set.py", src, out, "--access-list",
+        sql / "customer_owned_parts.txt", "--extract", extract, "--suffix", a.suffix, "--clear-down", "--our-costs",
         rdir / "out" / "YITC_product_costs_MAPPED.txt", "--add-products", rdir / "out" / "ZSDIITM_products_MAPPED.txt",
-        "--x3-products", a.x3_products])
+        "--x3-products", a.x3_products, "--base-label", label])
     changes = out / "SDI_changes_to_go-live_master_data.xlsx"
     (out / "customer_owned_changes.xlsx").rename(changes)
     (out / "customer_owned_changes.csv").unlink(missing_ok=True)
     run("2 James Ryan's material cost", ["apply_standard_material_cost.py", out, "--access-cost",
-        sql / "standard_material_cost.txt", "--extract", extract, "--customer-owned", changes])
+        sql / "standard_material_cost.txt", "--extract", extract, "--customer-owned", changes, "--kept-from", kept_from])
     run("3 labour and manufacturing", ["add_labour_and_manufacturing.py", out, "--access-rates",
-        sql / "access_work_station_rates.txt", "--access-labour", sql / "access_lot_labour.txt", "--extract", extract])
+        sql / "access_work_station_rates.txt", "--access-labour", sql / "access_lot_labour.txt", "--extract", extract]
+        + (["--labour-on-kept"] if a.base == "access" else []))
     run("4 check", ["check_acuity_set.py", "--suffix", a.suffix, "--our-products",
         rdir / "out" / "ZSDIITM_products_MAPPED.txt", "--x3-products", a.x3_products, out,
         out / "SDI_check_of_go-live_master_data.xlsx"])
@@ -362,11 +462,21 @@ def main(argv=None):
         for k, v in compare(a.previous_set, out, out / "SDI_changes_since_previous_set.xlsx").items():
             print(f"   {k}: {v}")
         files.append("SDI_changes_since_previous_set.xlsx")
+    if acuity and a.base == "access":
+        from compare_golive_sets import compare
+        print("== 6b compare with Acuity's files")
+        for k, v in compare(acuity, out, out / "SDI_compared_with_Acuity_files.xlsx", before="Acuity's",
+                            after="SDI's (Access)", added="only in SDI's (Access)", removed="only in Acuity's").items():
+            print(f"   {k}: {v}")
+        files.append("SDI_compared_with_Acuity_files.xlsx")
     from workbook_style import style_workbook          # 21 Dec: every workbook in the house style
     for f in files:
         if f.endswith(".xlsx"):
             style_workbook(out / f)
-    zname = out.parent / f"{src.name.replace(' ', '_')}{a.suffix}.zip"
+    import datetime as dt
+    stem = a.set_name or (f"SDI_go-live_master_data_{dt.date.today():%Y%m%d}" if a.base == "access"
+                          else src.name.replace(" ", "_"))
+    zname = out.parent / f"{stem}{a.suffix}.zip"
     with zipfile.ZipFile(zname, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
             z.write(out / f, f)

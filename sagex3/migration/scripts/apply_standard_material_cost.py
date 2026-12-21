@@ -83,6 +83,9 @@ def main(argv=None):
     ap.add_argument("--access-cost")
     ap.add_argument("--extract")
     ap.add_argument("--our-costs")
+    ap.add_argument("--kept-from", default="SDI's original cost import",
+                    help="21 Dec: where the cost already in the set came from, for the Read me (build_golive_set.py "
+                         "passes the build's Access sources when the set is built from Access)")
     ap.add_argument("--customer-owned", help="the amend_acuity_set.py workbook: its 'Products' codes stay at 0")
     a = ap.parse_args(argv)
     d = Path(a.set_dir)
@@ -151,7 +154,7 @@ def main(argv=None):
               f"Source: {src}.",
               f"Products in the set: {len(cat)}. Taking James Ryan's field: {len(changed)} ({dict(by_cat)}).",
               f"Customer-owned at 0: {sum(1 for r in rows if r[5].startswith('customer'))}.",
-              f"No value in the field (0 or not in Access): {len(kept)} - the cost already in the set kept (from SDI's original cost import), listed on 'No value in the field'.",
+              f"No value in the field (0 or not in Access): {len(kept)} - the cost already in the set kept (from {a.kept_from}), listed on 'No value in the field'.",
               f"2027 cost lines (fiscal year 4) added: {len(added)}. Every cost line of a product taking the field carries "
               "it, 2026 and 2027, so the stock take-on is valued at it whatever its date."]:
         rm.append([t])

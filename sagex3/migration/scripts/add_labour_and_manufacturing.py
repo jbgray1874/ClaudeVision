@@ -123,7 +123,7 @@ MADE_HEAD = ["Product", "Material (James Ryan's field)", "Labour and manufacturi
              "Where it came from", "Access's labour per unit (its labour views)", "Route x rate per unit (rolled up)",
              "Access stock quantity", "Access's labour on the stock lots (views)",
              "Access's overhead on the stock lots (views hold none)", "Operations", "Operations with no rate",
-             "Runs 100+ min/unit"]
+             "Runs 100+ min/unit", "Material from"]
 COLUMN_NOTES = [
     ("Product", "Sage X3 product code (FGML)."),
     ("Material (James Ryan's field)", "Access 'Standard material/purchase cost': ASC_PMA_TBL.PMA_COST_MAT / PMA_COST_MAT_PER."),
@@ -139,11 +139,13 @@ COLUMN_NOTES = [
     ("Operations", "Route operations on the product itself."),
     ("Operations with no rate", "Operations on a work centre with no rate: they add nothing (check)."),
     ("Runs 100+ min/unit", "Operations whose run is 100+ minutes per unit, as Access holds them (for Simon)."),
+    ("Material from", "James Ryan's field; or, where it's empty and the set is built from Access (21 Dec), the build's "
+                      "next Access source (rebuild/costs.py: average lot cost, last purchase price, BOM material roll-up)."),
 ]
 
 
 def write_readme(ws, rows, yitc_changed, loops_cut, batch, rate_name="Access's work-station rate (ASC_WCS_TBL)",
-                 fgml_kept=None):
+                 fgml_kept=None, labour_on_kept=False):
     """The 'Read me' tab: how each type is valued and exactly how a made product's labour is built (21 Dec,
     James Gray: 'it needs to be in the logic and explained in the s/sheet'). Counts come from the rows written."""
     src = Counter(OLD_LABELS.get(r[4], r[4]).split(":")[0] for r in rows)
@@ -175,7 +177,7 @@ def write_readme(ws, rows, yitc_changed, loops_cut, batch, rate_name="Access's w
         ["   Run cost", "(run minutes PLN_RUN_TIME / per PLN_PER) x quantity used per unit x lot quantity / 60 x rate"],
         ["   Per unit", "(set-up + run, summed over the product's lots in stock) / quantity in stock"],
         (["   Example", f"JRL01-WALLBAY, {w[7]:g} in stock: its operations come to £{w[8]:,.2f}, the month-end report's "
-          f"figure. Standard = £{w[1]:,.2f} material + £{w[2]:,.2f} = £{w[3]:,.2f}."] if w else []),
+          f"figure. Standard = £{w[1]:,.2f} material + £{w[2]:,.2f} = £{w[3]:,.2f}."] if w and w[5] is not None else []),
         [f"2. Not in stock ({src.get('route x rate (no stock in Access)', 0):,} products)",
          "No lot, so nothing for Access's views to cost. The same formula on the route, at %s per hour, "
          "mapped to Sage X3 work centres (tab 'Work centre rates'): (set-up minutes / %g + run minutes per unit) / 60 "
@@ -184,15 +186,19 @@ def write_readme(ws, rows, yitc_changed, loops_cut, batch, rate_name="Access's w
         [f"3. Placeholder route ({src.get('placeholder route', 0):,} products)",
          "'Route to clear down': nothing added. Access's own figure comes from the 99,999-minute route "
          "(JRL01-11640-09: £95,200 for 2 units), so it isn't used. Material only until Simon gives a real route."],
-        ["4. FGML with nothing in James Ryan's field" + (f" ({fgml_kept:,} products)" if fgml_kept is not None else ""),
-         "Not in the 'Made products' tab: the standard already in the set is kept "
-         "(see SDI_standard_material_cost.xlsx). It came from SDI's original cost import and already includes labour."],
+        (["4. FGML with nothing in James Ryan's field" + (f" ({fgml_kept:,} products)" if fgml_kept is not None else ""),
+          "Material from the build's next Access source (rebuild/costs.py: average lot cost, last purchase price or BOM "
+          "material roll-up - material only), plus labour and manufacturing by 1-3 above. In the 'Made products' tab "
+          "with 'Material from' = the build."] if labour_on_kept else
+         ["4. FGML with nothing in James Ryan's field" + (f" ({fgml_kept:,} products)" if fgml_kept is not None else ""),
+          "Not in the 'Made products' tab: the standard already in the set is kept "
+          "(see SDI_standard_material_cost.xlsx). It came from SDI's original cost import and already includes labour."]),
         [],
         ["POINTS TO NOTE"],
         ["Set-up per lot", "Access charges each lot its full set-up, so labour per unit depends on lot size as well as "
          "the route. A product made in a lot of 1 carries the whole set-up."
          + (f" JRL01-WALLBAY: £{w[5]:,.2f} by Access (lot of 1) against £{w[6]:,.2f} by route x rate with set-up over "
-            f"{batch:g}." if w else "")],
+            f"{batch:g}." if w and w[5] is not None else "")],
         ["Not in stock", f"Set-up is spread over {batch:g}, so labour per unit is lower than Access would show for a small "
          "lot. That affects future works orders, not the take-on value."],
         ["Overhead", "Access's labour views hold no overhead, so 'labour and manufacturing' is set-up + run."],
@@ -263,6 +269,9 @@ def main(argv=None):
     ap.add_argument("--extract")
     ap.add_argument("--suffix", default="_SDI")
     ap.add_argument("--batch", type=float, default=100.0)
+    ap.add_argument("--labour-on-kept", action="store_true",
+                    help="21 Dec: the set is built from Access, so a made product with nothing in James Ryan's field "
+                         "carries the build's material cost only - add labour and manufacturing to it too")
     ap.add_argument("--explain-only", action="store_true",
                     help="rewrite the Read me and headings of the set's existing workbook; no figures change")
     a = ap.parse_args(argv)
@@ -277,12 +286,15 @@ def main(argv=None):
     smc = d / "SDI_standard_material_cost.xlsx"
     if not smc.exists():
         sys.exit("STOP: run apply_standard_material_cost.py first (SDI_standard_material_cost.xlsx not in the set)")
-    material, cat = {}, {}
+    material, cat, from_build = {}, {}, set()
     for r in load_workbook(smc, read_only=True)["Every product"].iter_rows(min_row=2, values_only=True):
         if r and r[0]:
             cat[str(r[0])] = r[1]
             if str(r[5] or "") == "James Ryan's field":
                 material[str(r[0])] = float(r[3] or 0)
+            elif a.labour_on_kept and str(r[5] or "").startswith("no value in the field: cost already in the set kept"):
+                material[str(r[0])] = float(r[4] or 0)       # the build's Access material cost (rebuild/costs.py)
+                from_build.add(str(r[0]))
 
     if not (a.rates or a.access_rates):
         sys.exit("STOP: give --access-rates (Access's work-station rates) or --rates (estimating sheet)")
@@ -353,7 +365,8 @@ def main(argv=None):
         rows_out.append([p, round(material[p], 5), round(lm, 5), new[p], src,
                          round(acc, 5) if acc is not None else None, round(route_lm, 5),
                          b[0] if b else 0, round(b[1], 2) if b else 0, round(b[2], 2) if b else 0,
-                         ops[p], norate[p], longrun[p]])
+                         ops[p], norate[p], longrun[p],
+                         "the build (James Ryan's field empty)" if p in from_build else "James Ryan's field"])
 
     yitc = lines(f("YITC"))
     changed = 0
@@ -368,7 +381,7 @@ def main(argv=None):
     wb = Workbook()
     ws = wb.active
     ws.title = "Read me"
-    write_readme(ws, rows_out, changed, sum(loops.values()), a.batch, rate_name, fgml_kept(d))
+    write_readme(ws, rows_out, changed, sum(loops.values()), a.batch, rate_name, fgml_kept(d), a.labour_on_kept)
     ws2 = wb.create_sheet("Made products")
     ws2.append(MADE_HEAD)
     for c in ws2[1]:

@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Acuity load; Jim re-runs the reconciliation. Regenerate from a fresh extract when James Ryan and Simon say their Access changes are done. Separate note to Marc: Finance's account fixes not in his customer / supplier files.",
-   "latest": "21 Dec 13:00: SENT (confirmed) to Marc and Jim - go-live set with the stock take-on (£5,784,472.31, 8,478 lines); gap £827,947.51 -> £2,499.61, to be confirmed by Jim's re-run. Build now checks stock and labour come from the same extract.",
-   "updated": "2026-12-21"
+   "next_action": "Fresh extract (extract_products.sql 17 Dec version) + the four queries, then regenerate and build the set from Access; James to decide whether dormant products already in SDI Mig stay (--loaded); reply to Marc asking for the cost template with the labour fields.",
+   "latest": "21 Dec 14:01: the go-live build now takes every row from Access (build_golive_set.py --base access, default); Acuity's files are only a layout check and a comparison. Marc replied: rates stay as they are; he wants material and labour in separate cost fields; the 313 products reach live only if they're in a ZSDIITM file.",
+   "updated": "2026-12-21 14:01"
   },
   {
    "id": "SCRUM-415",

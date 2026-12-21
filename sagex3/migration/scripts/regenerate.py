@@ -145,6 +145,10 @@ def main(argv=None):
     ap.add_argument("--cost-year", type=int, default=None, help="YITC cost year (default 2027 if the stock is dated "
                                                                 "31 Dec 2026 or later, else 2026)")
     ap.add_argument("--previous", default="", help="a previous run's out folder, for rebuild's WHAT_CHANGED.md")
+    ap.add_argument("--loaded", default="", help="21 Dec: a product file already loaded in Sage X3 (e.g. SDI Mig's, as "
+                                                 "Acuity exported it - ZSDIITM.txt): its products stay in the build "
+                                                 "whatever their activity (passed to run.py --loaded). Without it, "
+                                                 "dormant products stay out (James, 8 Dec)")
     ap.add_argument("--previous-set", default="", help="the set (zip or folder) Acuity loaded last: 0_READ_ME.md says "
                                                        "what changed against it, file by file")
     a = ap.parse_args(argv)
@@ -169,6 +173,8 @@ def main(argv=None):
         cmd = [py, REBUILD / "run.py", run, "--today", today, "--cost-year", a.cost_year]
         if a.previous:
             cmd += ["--previous", a.previous]
+        if a.loaded:
+            cmd += ["--loaded", a.loaded]
         if a.made_stock_at_lot_cost:
             cmd += ["--made-stock-at-lot-cost"]
         step(1, "Products, costs, BOMs, routes, product-suppliers (rebuild/run.py)", cmd, log)

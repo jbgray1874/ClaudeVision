@@ -99,7 +99,9 @@ def routes(s):
     return {p: sorted(v) for p, v in r.items()}
 
 
-def compare(prev_src, new_src, out):
+def compare(prev_src, new_src, out, before="Previous", after="New", added="added", removed="removed"):
+    """before / after name the two sets in the headings; added / removed name a product in only one of them
+    (21 Dec: also used to compare SDI's set built from Access with Acuity's files)."""
     a, b = load(prev_src), load(new_src)
     pa, pb = products(a), products(b)
     ca, cb = costs(a), costs(b)
@@ -111,7 +113,7 @@ def compare(prev_src, new_src, out):
                         for k in set(ca) | set(cb) if abs((cb.get(k) or 0) - (ca.get(k) or 0)) > 0.00001
                         or (k in ca) != (k in cb)), key=lambda r: (-abs(r[5]), r[0], r[1]))
     cat_rows = sorted([p, pa[p], pb[p]] for p in set(pa) & set(pb) if pa[p] != pb[p])
-    prod_rows = sorted([[p, "added", pb[p]] for p in set(pb) - set(pa)] + [[p, "removed", pa[p]] for p in set(pa) - set(pb)])
+    prod_rows = sorted([[p, added, pb[p]] for p in set(pb) - set(pa)] + [[p, removed, pa[p]] for p in set(pa) - set(pb)])
     bom_rows = []
     for p in sorted(set(ba) | set(bb)):
         x, y = ba.get(p, {}), bb.get(p, {})
@@ -131,20 +133,22 @@ def compare(prev_src, new_src, out):
     wb = Workbook()
     ws = wb.active
     ws.title = "Summary"
-    summary = [["What changed", "Count"], ["Products added", sum(1 for r in prod_rows if r[1] == "added")],
-               ["Products removed", sum(1 for r in prod_rows if r[1] == "removed")],
+    summary = [["What changed", "Count"], [f"Products {added}", sum(1 for r in prod_rows if r[1] == added)],
+               [f"Products {removed}", sum(1 for r in prod_rows if r[1] == removed)],
                ["Category changed", len(cat_rows)], ["Standard cost changed (products)", len({r[0] for r in cost_rows})],
                ["  cost lines changed (product x cost year)", len(cost_rows)],
                ["BOMs changed", len(bom_rows)], ["Routes changed", len(rou_rows)],
-               [], ["Previous set", str(prev_src)], ["New set", str(new_src)]]
+               [], [f"{before} set", str(prev_src)], [f"{after} set", str(new_src)]]
     for r in summary:
         ws.append(r)
-    sheets = [("Standard cost", ["Product", "Cost year", "Category", "Previous standard", "New standard", "Difference per unit"], cost_rows),
-              ("Category", ["Product", "Previous", "New"], cat_rows),
-              ("Products", ["Product", "Change", "Category"], prod_rows),
-              ("BOMs", ["Parent", "Previous lines", "New lines", "What changed"], bom_rows),
-              ("Routes", ["Product", "Previous operations", "New operations", "Previous set-up min", "New set-up min",
-                          "Previous run min/unit", "New run min/unit"], rou_rows)]
+    sheets = [("Standard cost", ["Product", "Cost year", "Category", f"{before} standard", f"{after} standard",
+                                 "Difference per unit"], cost_rows),
+              ("Category", ["Product", before, after], cat_rows),
+              ("Products", ["Product", "Where", "Category"], prod_rows),
+              ("BOMs", ["Parent", f"{before} lines", f"{after} lines", "What differs (+ only in " + after.lower()
+                        + ", - only in " + before.lower() + ")"], bom_rows),
+              ("Routes", ["Product", f"{before} operations", f"{after} operations", f"{before} set-up min",
+                          f"{after} set-up min", f"{before} run min/unit", f"{after} run min/unit"], rou_rows)]
     for title, head, rows in sheets:
         s = wb.create_sheet(title)
         s.append(head)

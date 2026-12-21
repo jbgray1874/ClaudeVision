@@ -117,6 +117,7 @@ def main(argv=None):
     ap.add_argument("--clear-down", action="store_true")
     ap.add_argument("--our-costs")
     ap.add_argument("--add-products")
+    ap.add_argument("--base-label", default=None, help="21 Dec: what the base files are, for the Read me (default: Acuity's go-live master data (<folder>)); build_golive_set.py passes SDI's set built from Access")
     ap.add_argument("--x3-products", help="the target's products pull (products.csv): with --add-products, routes of "
                                           "a product held nowhere else are kept only if Sage X3 has the product")
     a = ap.parse_args(argv)
@@ -295,7 +296,8 @@ def main(argv=None):
         wb = Workbook()
         rm = wb.active
         rm.title = "Read me"
-        txt = [f"Customer-owned products: amendments to Acuity's go-live master data ({src.name})", "",
+        base_label = a.base_label or f"Acuity's go-live master data ({src.name})"
+        txt = [f"Customer-owned products and placeholder routes: the rules applied to {base_label}", "",
                "Rule (Simon / Marc, 17 Dec): every customer-owned product that exists today is FGSL, not standard-costed, "
                "with no BOM and no route; its cost is 0.",
                f"Customer-owned products in the product file: {len(co)} ({already} already FGSL, "
@@ -318,14 +320,15 @@ def main(argv=None):
                "old spelling of a product that has its own route)."
                if a.add_products else "", "",
                "Files: ZSDIITM, YA004BOMP, ZSDIROU2 and YITC with the suffix " + a.suffix + "; the layout, separators "
-               "and record separators are Acuity's; every other line is byte for byte as received."]
+               "and record separators are those of the Sage X3 import files Acuity loads; every other line is byte for "
+               "byte as in " + base_label + "."]
         for t in txt:
             rm.append([t])
         rm["A1"].font = Font(bold=True, size=13)
         rm.column_dimensions["A"].width = 140
         for c in rm["A"]:
             c.alignment = Alignment(wrap_text=True, vertical="top")
-        tabs = [("Products", ["Sage X3 code", "Access code", "Access Type", "Category in Acuity's file", "Category after",
+        tabs = [("Products", ["Sage X3 code", "Access code", "Access Type", "Category before", "Category after",
                               "BOM lines removed", "Route operations removed", "Cost lines set to 0", "Note"],
                  [[x, co[x][0], co[x][1], cat[x], "FGSL",
                    sum(1 for c in changes if c[0] == "YA004BOMP" and c[1] == x),
