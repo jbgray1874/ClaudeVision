@@ -35,7 +35,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Font
+from openpyxl.styles import Font, PatternFill
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -163,6 +163,9 @@ def main(argv=None):
                "Where the set has a standard for one, Sage X3 posts it at that standard, so the file and the posting "
                "differ on those lines (see 'Stock lines', Why)."),
               "Quantities, locations and status as built from Access; supplier lot blank (lot management off in Sage X3).",
+              "Highlighted in 'Stock lines': amber = customer-owned, set to £0 (also listed in 'Customer-owned at £0', "
+              "with Access's lot value); red = £0 in Access with a standard in the set, which Sage X3 posts; grey = £0 in "
+              "Access with no standard, posts at £0 (both listed in 'Other lines at £0').",
               f"Posted date {a.stock_date}. Source lines: {Path(a.stock).name}; set: {Path(a.set).name}.",
               "Re-run after James Ryan's / Simon's changes in Access: the same rules on the fresh extract."]:
         rm.append([t])
@@ -176,10 +179,62 @@ def main(argv=None):
                round(sum(t[2] for t in tot.values()), 2), round(sum(t[2] - t[1] for t in tot.values()), 2)])
     for col, w in zip("ABCDE", (20, 10, 34, 18, 16)):
         ws.column_dimensions[col].width = w
+    # 21 Dec (James Gray): the £0 lines highlighted and listed - customer-owned (the rule agreed with Acuity, Access's
+    # lot value set to £0) apart from the other £0 lines (already £0 in Access, nothing in James Ryan's field)
+    co_rows = [r for r in rows if r[22] == "customer-owned"]
+    z_rows = [r for r in rows if r[22] != "customer-owned" and r[12] == 0]
+    post = {id(r): (std[r[7]][1] if std.get(r[7], ("", 0))[1] > 0 else 0.0) for r in z_rows}
+    z_std = [r for r in z_rows if post[id(r)] > 0]
+    co_lot = round(sum(num(r[11]) * num(r[19]) for r in co_rows), 2)   # same basis as Totals (unrounded lines)
+    z_post = round(sum(post[id(r)] * num(r[11]) for r in z_std), 2)
+    ws.append([])
+    ws.append(["Lines at £0", "Lines", "Access lot value", "Sage X3 posts", "Tab"])
+    ws.append(["Customer-owned (rule agreed with Acuity)", len(co_rows), co_lot, 0, "Customer-owned at £0"])
+    ws.append(["Other £0 lines with a standard in the set", len(z_std), 0, z_post, "Other lines at £0"])
+    ws.append(["Other £0 lines with no standard", len(z_rows) - len(z_std), 0, 0, "Other lines at £0"])
+    ws.column_dimensions["A"].width = 44
+    ws.column_dimensions["E"].width = 24
+    for c in ws[ws.max_row - 3]:
+        c.font = Font(bold=True)
+
+    fill_co, fill_std, fill_zero = (PatternFill("solid", fgColor=c) for c in ("FFE699", "F8CBAD", "D9D9D9"))
     sl = wb.create_sheet("Stock lines")
     sl.append(HEAD + ["Price before", "Value before", "Value now", "Category", "Why"])
     for r in rows:
         sl.append(r)
+        fill = (fill_co if r[22] == "customer-owned" else None if r[12] != 0 else
+                fill_std if post.get(id(r), 0) > 0 else fill_zero)
+        if fill:
+            for c in sl[sl.max_row]:
+                c.fill = fill
+
+    co = wb.create_sheet("Customer-owned at £0")
+    co.append(["Product", "Quantity", "Location", "Access lot price", "Access lot value", "Value in this file", "Note"])
+    for r in co_rows:
+        co.append([r[7], num(r[11]), r[17], r[19], num(r[11]) * num(r[19]), 0, "£0 by the rule agreed with Acuity (17 Dec). James Ryan / "
+                   "Simon to give a value where it should carry one: set it in Access and the re-run carries it in."])
+    co.append(["Total", None, None, None, co_lot, 0, f"{len(co_rows):,} lines"])
+    ot = wb.create_sheet("Other lines at £0")
+    ot.append(["Product", "Category", "Quantity", "Location", "Set's standard", "Value Sage X3 posts", "Note"])
+    for r in sorted(z_rows, key=lambda r: (-post[id(r)], r[7])):
+        v = post[id(r)]
+        ot.append([r[7], r[22], num(r[11]), r[17], v or None, round(v * num(r[11]), 2),
+                   "£0 in Access, nothing in James Ryan's field: Sage X3 posts the set's standard" if v else
+                   "£0 in Access, nothing in James Ryan's field, no standard: posts at £0"])
+    ot.append(["Total", None, None, None, None, z_post, f"{len(z_rows):,} lines ({len(z_std):,} with a standard)"])
+    for t_, fill in ((co, fill_co), (ot, None)):
+        for col, w in zip("ABCDEFG", (22, 12, 10, 16, 16, 18, 90)):
+            t_.column_dimensions[col].width = w
+        for c in t_[t_.max_row]:
+            c.font = Font(bold=True)
+        if fill:
+            continue
+        for row in t_.iter_rows(min_row=2, max_row=t_.max_row - 1):
+            for c in row:
+                c.fill = fill_std if row[4].value else fill_zero
+    for row in co.iter_rows(min_row=2, max_row=co.max_row - 1):
+        for c in row:
+            c.fill = fill_co
     for s_ in wb.worksheets:
         for c in s_[1]:
             c.font = Font(bold=True)
