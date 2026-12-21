@@ -297,6 +297,10 @@ def show(s):
 
 
 def main(argv=None):
+    # 21 Dec: the Windows console is cp1252, so a supplier name such as one with 'Ł' stopped the run after the report
+    # was written. The report file stays UTF-8; on screen a character the console can't show prints as '?'.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("csv", nargs="?", help="the screen's CSV; leave out and give --env to make it on the server")
     ap.add_argument("--env", choices=("mig", "uat"), help="make the CSV from the screen's own data (on the server)")

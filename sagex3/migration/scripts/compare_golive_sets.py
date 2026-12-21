@@ -35,8 +35,12 @@ def load(src):
         z = zipfile.ZipFile(src)
         items = {Path(n).name: z.read(n) for n in z.namelist() if n.lower().endswith(".txt")}
     out = {}
+    moved = []                       # 21 Dec (Marc): products whose category SDI Mig holds differently, in their own file
     for name, data in items.items():
         stem = name[:-4]
+        if stem.upper().startswith("ZSDIITM_CATEGORY"):
+            moved.append(data.decode("latin-1"))
+            continue
         for base in FILES:
             rest = stem[len(base):]
             if stem == base or (rest.startswith("_") and not rest[1:].upper().startswith("ADD")
@@ -45,6 +49,8 @@ def load(src):
     missing = [b for b in FILES if b not in out and b != "ZSDIITM_ADD"]
     if missing:
         raise SystemExit(f"STOP: {src} has no {', '.join(missing)} file")
+    for text in moved:               # they are still products of the set: read them with the rest
+        out["ZSDIITM"] = out["ZSDIITM"].rstrip("\r\n") + "\r\n" + text
     return out
 
 

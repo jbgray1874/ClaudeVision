@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Marc: YITC layout with labour fields, and load the set into SDI Mig. James Ryan / Simon: finish Access changes. Then dry run of the whole chain on one day's extracts, then the live run. Fix the description check first.",
-   "latest": "21 Dec 16:47: email to Marc and Jim sent with the zip (5 load files) and one workbook. Jim's gap down to net -£63.03. Customer-owned at £0 in these files; Access values at the next run. 'Issues to fix' owners: Simon (BOM qty 0, missing components, no-time ops, long runs), James Ryan (per-quantity costs, bought-in products with routes with Simon); 16 description flags are our check's false alarm.",
-   "updated": "2026-12-21 16:47"
+   "next_action": "Send Marc the re-packaged zip. Marc: change the 487 categories in SDI Mig, then load; reissue the cost template with the labour columns. Then dry run, then the live run.",
+   "latest": "21 Dec 17:12: Marc - the 487 products with a different category in SDI Mig go in their own file (done: ZSDIITM_CATEGORY_SDI.txt, built into the build); the 1,377 not in our set will reach PROD (all-or-nothing move) and are set inactive later; labour all in one field for go-live, he reissues the cost template. Load order: categories first, then BOMs, routes, costs, stock.",
+   "updated": "2026-12-21 17:12"
   },
   {
    "id": "SCRUM-415",

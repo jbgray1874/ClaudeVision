@@ -484,9 +484,13 @@ def main(argv=None):
     # 21 Dec (James Gray): the zip holds the load files only; the workbooks go beside it, attached on their own
     zname = out.parent / f"{stem}{a.suffix}.zip"
     loads = [f for f in files if f.endswith(".txt")]
-    with zipfile.ZipFile(zname, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in loads:
-            z.write(out / f, f)
+    # 21 Dec (Marc): products SDI Mig holds under another category go in their own file (ZSDIITM_CATEGORY), as Sage X3
+    # won't change a category through an import; the set folder keeps the whole product file (package_golive_set.py)
+    from package_golive_set import zip_load_files
+    inside, why = zip_load_files(out, loads, zname, a.x3_products, a.suffix)
+    for k, v in why.most_common():
+        print(f"   category in SDI Mig -> in the set: {k}: {v} (in ZSDIITM_CATEGORY{a.suffix}.txt)")
+    loads = list(inside)
     # 21 Dec (James Gray: "why are there so many files.. this is completely unworkable.."): two attachments only -
     # the zip of load files and ONE workbook with every tab (combine_golive_workbooks.py). The separate workbooks
     # stay in the set folder for reference; they are not sent.
