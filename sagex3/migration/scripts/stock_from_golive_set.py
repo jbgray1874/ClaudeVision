@@ -14,6 +14,11 @@ the same rules as run_transactions.py:
      Ryan / Simon are setting values in Access, so £0 lines stay £0 until they do
   5. customer-owned at £0 (agreed with Acuity, 17 Dec). James Ryan / Simon will give many customer-owned lines a
      value; when they do, this rule changes in one place (the CO branch below) and the file is re-run
+  6. 21 Dec: a line whose product isn't in the set's product file (its stock in Access went to 0 after the stock
+     lines were taken, so the activity rule left it out) is priced by the same rules from Access's own lists
+     (--access-co, --access-field, --extract): customer-owned £0, else James Ryan's field, else the lot price. It is
+     kept and highlighted (rule 1f), but Sage X3 rejects it, so it posts nothing; at cut-over stock and products come
+     from one extract and there are none
 
 Raw materials (RAWML) and bought-in (FGSL) therefore carry material only. Quantities, locations and status are
 unchanged; the supplier lot is left blank (lot management is off in Sage X3, 9 Dec). Posted date = --stock-date.
@@ -115,6 +120,9 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--stock-date", required=True)
     ap.add_argument("--sheet", default="Original SDI Data SMR")
+    ap.add_argument("--access-co", help="sql/customer_owned_parts.sql output: prices lines whose product isn't in the set")
+    ap.add_argument("--access-field", help="sql/standard_material_cost.sql output: the same")
+    ap.add_argument("--extract", help="the run's extract_products.txt, to map Access codes to Sage X3 codes")
     ap.add_argument("--zero-at-standard", action="store_true",
                     help="give a raw-material / bought-in line at £0 the set's standard (off by default, 21 Dec)")
     a = ap.parse_args(argv)
@@ -149,13 +157,29 @@ def main(argv=None):
     except (KeyError, FileNotFoundError):
         labour = None
 
+    # 21 Dec: Access's own lists, for a line whose product isn't in the set (rule 6)
+    out_co, out_field = set(), {}
+    if a.access_co and a.access_field and a.extract:
+        from amend_acuity_set import from_access
+        from apply_standard_material_cost import field_from_access
+        out_co = set(from_access(Path(a.access_co), Path(a.extract))[0])
+        out_field = field_from_access(a.access_field, a.extract)[0]
+
     lines = stock_lines(a.stock, a.sheet)
     rows, tot = [], defaultdict(lambda: [0, 0.0, 0.0])
     for n, f in enumerate(lines, 1):
         p = str(f[2]).strip()
         qty, before = num(f[6]), num(f[7])
         c = "Customer-owned" if p in co else cat.get(p, "not in the set")
-        if p in co:
+        if c == "not in the set" and (out_co or out_field):
+            nf = " - product not in the product file, so Sage X3 rejects this line (its stock in Access is now 0)"
+            if p in out_co:
+                price, why = 0.0, "customer-owned in Access: £0" + nf
+            elif out_field.get(p, 0) > 0:
+                price, why = out_field[p], "James Ryan's field (material)" + nf
+            else:
+                price, why = before, "no value in James Ryan's field: lot price kept" + nf
+        elif p in co:
             price, why = 0.0, "customer-owned: £0"
         elif c == "FGML" and p in std:
             price, why = std[p][1], f"made: go-live standard ({std[p][0]}), James Ryan's material + labour"
@@ -200,6 +224,7 @@ def main(argv=None):
     # 21 Dec (James Gray): the £0 lines highlighted and listed - customer-owned (the rule agreed with Acuity, Access's
     # lot value set to £0) apart from the other £0 lines (already £0 in Access, nothing in James Ryan's field)
     co_rows = [r for r in rows if r[22] == "Customer-owned"]
+    out_rows = [r for r in rows if r[22] == "not in the set"]
     z_rows = [r for r in rows if r[22] != "Customer-owned" and r[12] == 0]
     post = {id(r): (std[r[7]][1] if std.get(r[7], ("", 0))[1] > 0 else 0.0) for r in z_rows}
     z_std = [r for r in z_rows if post[id(r)] > 0]
@@ -305,6 +330,13 @@ def main(argv=None):
          f"({len(z_rows) - len(z_std):,} lines)."],
         ["", "Red and grey are listed on 'Other lines at £0'. They stay at £0 until a value is set in Access."
          if not a.zero_at_standard else "--zero-at-standard was on: £0 lines with a standard were given it."],
+        *([[], ["PRODUCT NOT IN THE PRODUCT FILE (category 'not in the set')"],
+           ["Lines", f"{len(out_rows):,} lines, {len({r[7] for r in out_rows}):,} products, £{sum(r[21] for r in out_rows):,.2f} "
+                     "in this file. Access holds no stock of these products now, so the activity rule left them out of "
+                     "the product file; the stock lines were taken earlier. Sage X3 rejects these lines, so it posts "
+                     "nothing for them. Priced by the same rules from Access's own lists: customer-owned £0, else "
+                     "James Ryan's field, else the lot price. At cut-over stock and products come from one extract, "
+                     "so there are none."]] if out_rows else []),
         *made_rm,
         [],
         ["TABS"],

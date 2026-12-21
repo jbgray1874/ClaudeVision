@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "James: version A (8 Dec activity rule) or B (keep what Acuity's file holds). Then send the set to Marc with the cost-split questions.",
-   "latest": "21 Dec 15:35: go-live set built from Access (21 Dec extract), every file checked. Version A (activity rule): 19,415 products, 31,720 BOM lines, 33,100 operations, stock £5,850,655.92 (66 lines for products no longer stocked - goes at cut-over). Version B (keep Acuity's product file): 20,813 products, stock £5,844,642.96. The 313 aren't needed in A. Nothing sent to Acuity.",
-   "updated": "2026-12-21 15:35"
+   "next_action": "James Gray sends to Marc. Marc: YITC template with the labour field(s). James Ryan / Simon: stock changes, then re-run.",
+   "latest": "21 Dec 15:56: version A (8 Dec activity rule) finalised from today's Access extract: 19,415 products, stock £5,847,551.41. Jim's gap now +£1,505.81 (69 £0 lines with a standard) and -£7,568.84 (66 lines for products no longer stocked - go at cut-over). Zip of load files + 8 workbooks and the reply to Marc drafted.",
+   "updated": "2026-12-21 15:56"
   },
   {
    "id": "SCRUM-415",

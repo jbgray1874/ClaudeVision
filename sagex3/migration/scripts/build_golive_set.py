@@ -457,7 +457,8 @@ def main(argv=None):
         if not a.stock_date:
             raise SystemExit("STOP: --stock needs --stock-date")
         run("5b stock take-on", ["stock_from_golive_set.py", a.stock, out, "--out", out, "--stock-date", a.stock_date,
-            "--sheet", a.stock_sheet] + (["--zero-at-standard"] if a.zero_at_standard else []))
+            "--sheet", a.stock_sheet, "--access-co", sql / "customer_owned_parts.txt", "--access-field",
+            sql / "standard_material_cost.txt", "--extract", extract] + (["--zero-at-standard"] if a.zero_at_standard else []))
         files += ["YA004SMR_SDI.txt", "SDI_stock_take-on.xlsx"]
     if a.previous_set:
         from compare_golive_sets import compare
@@ -479,11 +480,20 @@ def main(argv=None):
     import datetime as dt
     stem = a.set_name or (f"SDI_go-live_master_data_{dt.date.today():%Y%m%d}" if a.base == "access"
                           else src.name.replace(" ", "_"))
+    # 21 Dec (James Gray): the zip holds the load files only; the workbooks go beside it, attached on their own
     zname = out.parent / f"{stem}{a.suffix}.zip"
+    loads = [f for f in files if f.endswith(".txt")]
     with zipfile.ZipFile(zname, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in files:
+        for f in loads:
             z.write(out / f, f)
-    print(f"== 7 zip: {zname.name} ({len(files)} files) + 'Cost per quantity above 1 - to confirm.xlsx' in {out.parent}")
+    books = out.parent / f"{stem}{a.suffix}_workbooks"
+    books.mkdir(exist_ok=True)
+    import shutil
+    for f in files:
+        if f.endswith(".xlsx"):
+            shutil.copy2(out / f, books / f)
+    print(f"== 7 zip: {zname.name} ({len(loads)} load files); workbooks in {books.name} "
+          f"({len(files) - len(loads)}) + 'Cost per quantity above 1 - to confirm.xlsx' in {out.parent}")
     print("   for the cut-over stock file: copy this set's ZSDIITM*.txt and YITC*.txt into <run>/ref/golive_set "
           "before run_transactions.py")
 
