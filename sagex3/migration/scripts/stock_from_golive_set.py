@@ -42,9 +42,15 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "rebuild"))
 from common import ENC, load_value                      # noqa: E402
 from compare_golive_sets import costs, load, products   # noqa: E402
+from workbook_style import style_workbook                # noqa: E402
 
 HEAD = ["VCRTYP", "VCRNUM", "STOFCY", "IPTDAT", "VCRDES", "TRSCOD", "VCRLIN", "ITMREF", "PCU", "QTYPCU", "STU",
         "QTYSTU", "PRI", "PCU", "QTYPCU", "BPSLOT", "LOT", "LOC", "STA"]
+# the workbook's headings: plain English, the load file's field code in brackets (the .txt itself has no headings)
+LABELS = ["Entry type (VCRTYP)", "Entry no. (VCRNUM)", "Site (STOFCY)", "Posted date (IPTDAT)", "Description (VCRDES)",
+          "Transaction (TRSCOD)", "Line (VCRLIN)", "Product (ITMREF)", "Unit (PCU)", "Qty in unit (QTYPCU)",
+          "Stock unit (STU)", "Quantity (QTYSTU)", "Price (PRI)", "Unit (PCU)", "Qty in unit (QTYPCU)",
+          "Supplier lot (BPSLOT)", "Lot (LOT)", "Location (LOC)", "Status (STA)"]
 
 
 def num(v):
@@ -118,7 +124,7 @@ def main(argv=None):
     for n, f in enumerate(lines, 1):
         p = str(f[2]).strip()
         qty, before = num(f[6]), num(f[7])
-        c = "customer-owned" if p in co else cat.get(p, "not in the set")
+        c = "Customer-owned" if p in co else cat.get(p, "not in the set")
         if p in co:
             price, why = 0.0, "customer-owned: £0"
         elif c == "FGML" and p in std:
@@ -151,25 +157,7 @@ def main(argv=None):
     wb = Workbook()
     rm = wb.active
     rm.title = "Read me"
-    for t in ["Stock take-on (YA004SMR) priced by the go-live master data set's rules - SDI, generated, not edited by hand.",
-              "Raw materials (RAWML) and bought-in (FGSL): material only - James Ryan's 'Standard material/purchase cost', "
-              "or the lot price where his field is empty.",
-              "Made (FGML): the go-live standard - James Ryan's material + labour and manufacturing - the figure Sage X3 posts.",
-              "Customer-owned: £0 for now. James Ryan and Simon are setting values in Access for many customer-owned "
-              "lines; once they have, the re-run carries those values in.",
-              ("Lines at £0 in Access with nothing in James Ryan's field: given the set's standard (--zero-at-standard)."
-               if a.zero_at_standard else
-               "Lines at £0 in Access with nothing in James Ryan's field stay at £0 until a value is set in Access. "
-               "Where the set has a standard for one, Sage X3 posts it at that standard, so the file and the posting "
-               "differ on those lines (see 'Stock lines', Why)."),
-              "Quantities, locations and status as built from Access; supplier lot blank (lot management off in Sage X3).",
-              "Highlighted in 'Stock lines': amber = customer-owned, set to £0 (also listed in 'Customer-owned at £0', "
-              "with Access's lot value); red = £0 in Access with a standard in the set, which Sage X3 posts; grey = £0 in "
-              "Access with no standard, posts at £0 (both listed in 'Other lines at £0').",
-              f"Posted date {a.stock_date}. Source lines: {Path(a.stock).name}; set: {Path(a.set).name}.",
-              "Re-run after James Ryan's / Simon's changes in Access: the same rules on the fresh extract."]:
-        rm.append([t])
-    rm.column_dimensions["A"].width = 130
+    # the Read me is written at the end, when every count is known
     ws = wb.create_sheet("Totals")
     ws.append(["Category", "Lines", "Value before (as built from Access)", "Value now", "Difference"])
     for c in sorted(tot):
@@ -181,8 +169,8 @@ def main(argv=None):
         ws.column_dimensions[col].width = w
     # 21 Dec (James Gray): the £0 lines highlighted and listed - customer-owned (the rule agreed with Acuity, Access's
     # lot value set to £0) apart from the other £0 lines (already £0 in Access, nothing in James Ryan's field)
-    co_rows = [r for r in rows if r[22] == "customer-owned"]
-    z_rows = [r for r in rows if r[22] != "customer-owned" and r[12] == 0]
+    co_rows = [r for r in rows if r[22] == "Customer-owned"]
+    z_rows = [r for r in rows if r[22] != "Customer-owned" and r[12] == 0]
     post = {id(r): (std[r[7]][1] if std.get(r[7], ("", 0))[1] > 0 else 0.0) for r in z_rows}
     z_std = [r for r in z_rows if post[id(r)] > 0]
     co_lot = round(sum(num(r[11]) * num(r[19]) for r in co_rows), 2)   # same basis as Totals (unrounded lines)
@@ -199,10 +187,11 @@ def main(argv=None):
 
     fill_co, fill_std, fill_zero = (PatternFill("solid", fgColor=c) for c in ("FFE699", "F8CBAD", "D9D9D9"))
     sl = wb.create_sheet("Stock lines")
-    sl.append(HEAD + ["Price before", "Value before", "Value now", "Category", "Why"])
+    sl.append(LABELS + ["Price as built from Access", "Value as built from Access", "Value in this file", "Category",
+                        "Why it has this price"])
     for r in rows:
         sl.append(r)
-        fill = (fill_co if r[22] == "customer-owned" else None if r[12] != 0 else
+        fill = (fill_co if r[22] == "Customer-owned" else None if r[12] != 0 else
                 fill_std if post.get(id(r), 0) > 0 else fill_zero)
         if fill:
             for c in sl[sl.max_row]:
@@ -211,16 +200,14 @@ def main(argv=None):
     co = wb.create_sheet("Customer-owned at £0")
     co.append(["Product", "Quantity", "Location", "Access lot price", "Access lot value", "Value in this file", "Note"])
     for r in co_rows:
-        co.append([r[7], num(r[11]), r[17], r[19], num(r[11]) * num(r[19]), 0, "£0 by the rule agreed with Acuity (17 Dec). James Ryan / "
-                   "Simon to give a value where it should carry one: set it in Access and the re-run carries it in."])
+        co.append([r[7], num(r[11]), r[17], r[19], num(r[11]) * num(r[19]), 0, "Rule agreed with Acuity, 17 Dec"])
     co.append(["Total", None, None, None, co_lot, 0, f"{len(co_rows):,} lines"])
     ot = wb.create_sheet("Other lines at £0")
     ot.append(["Product", "Category", "Quantity", "Location", "Set's standard", "Value Sage X3 posts", "Note"])
     for r in sorted(z_rows, key=lambda r: (-post[id(r)], r[7])):
         v = post[id(r)]
         ot.append([r[7], r[22], num(r[11]), r[17], v or None, round(v * num(r[11]), 2),
-                   "£0 in Access, nothing in James Ryan's field: Sage X3 posts the set's standard" if v else
-                   "£0 in Access, nothing in James Ryan's field, no standard: posts at £0"])
+                   "Sage X3 posts the set's standard" if v else "No standard: posts at £0"])
     ot.append(["Total", None, None, None, None, z_post, f"{len(z_rows):,} lines ({len(z_std):,} with a standard)"])
     for t_, fill in ((co, fill_co), (ot, None)):
         for col, w in zip("ABCDEFG", (22, 12, 10, 16, 16, 18, 90)):
@@ -238,9 +225,60 @@ def main(argv=None):
     for s_ in wb.worksheets:
         for c in s_[1]:
             c.font = Font(bold=True)
+    n_all, b_all, v_all = len(rows), sum(t[1] for t in tot.values()), sum(t[2] for t in tot.values())
+    fifo = ("Material only: James Ryan's figure (Access 'Standard material/purchase cost'), or Access's lot price "
+            "where his field is empty.")
+    for r_i, t in enumerate([
+        ["Stock take-on for Sage X3 (YA004SMR): how every line is priced"],
+        ["Generated by scripts/stock_from_golive_set.py from the stock lines built from Access and the go-live master "
+         "data set. Nothing is edited by hand; a re-run applies the same rules to a fresh extract."],
+        [],
+        ["THE FILE"],
+        ["Load file", f"YA004SMR_SDI.txt: {n_all:,} lines, posted date {a.stock_date}, site S01A, status A. Quantities "
+         "and locations as built from Access. Supplier lot blank (lot management is off in Sage X3)."],
+        ["Value", f"£{v_all:,.2f} in this file (£{b_all:,.2f} as built from Access)."],
+        [],
+        ["HOW EACH TYPE OF STOCK IS PRICED"],
+        ["Made in the UK (FGML)", "The go-live standard in YITC_SDI: James Ryan's material plus Access's labour and "
+         "manufacturing. Sage X3 posts made stock at its standard, so the file and the posting agree."],
+        ["Raw materials (RAWML)", fifo],
+        ["Bought-in (FGSL)", fifo],
+        ["Customer-owned", f"£0 for now, by the rule agreed with Acuity on 17 December: {len(co_rows):,} lines, "
+         f"£{co_lot:,.2f} of Access lot value. James Ryan and Simon will give many of them a value; the re-run "
+         "carries it in."],
+        [],
+        ["THE LINES AT £0 (highlighted on 'Stock lines')"],
+        ["Amber", f"Customer-owned, set to £0 ({len(co_rows):,} lines). Listed on 'Customer-owned at £0' with "
+         "Access's lot value."],
+        ["Red", f"£0 in Access with nothing in James Ryan's field, but a standard in the set: Sage X3 posts them at "
+         f"that standard ({len(z_std):,} lines, £{z_post:,.2f})."],
+        ["Grey", f"£0 in Access with nothing in James Ryan's field and no standard: they post at £0 "
+         f"({len(z_rows) - len(z_std):,} lines)."],
+        ["", "Red and grey are listed on 'Other lines at £0'. They stay at £0 until a value is set in Access."
+         if not a.zero_at_standard else "--zero-at-standard was on: £0 lines with a standard were given it."],
+        [],
+        ["TABS"],
+        ["Totals", "By category, as built from Access and in this file, and the lines at £0."],
+        ["Customer-owned at £0", "Every customer-owned line, with Access's lot price and value."],
+        ["Other lines at £0", "Every other line at £0, with the standard Sage X3 posts where there is one."],
+        ["Stock lines", "Every line as it goes into the load file (field codes in brackets), with the price and value "
+         "as built from Access, the value in this file, the category and why it has its price."],
+        [],
+        ["RE-RUNS"],
+        ["Changing a value", "Change the product's 'Standard material/purchase cost' in Access. A lot's own cost "
+         "counts only where that field is empty. The same command on a fresh extract then rebuilds this file."],
+    ], 1):
+        for c_i, v in enumerate(t, 1):            # explicit rows: an earlier pass touched row 1, so append would skip it
+            rm.cell(r_i, c_i, v)
+    for row in rm.iter_rows(min_col=1, max_col=1):
+        fill = {"Amber": fill_co, "Red": fill_std, "Grey": fill_zero}.get(row[0].value)
+        if fill:
+            row[0].fill = fill
+    wb.move_sheet("Stock lines", offset=len(wb.sheetnames) - 1 - wb.sheetnames.index("Stock lines"))
     wb.save(out / "SDI_stock_take-on.xlsx")
+    style_workbook(out / "SDI_stock_take-on.xlsx")
 
-    zero = sum(1 for r in rows if r[12] == 0 and r[22] != "customer-owned")
+    zero = sum(1 for r in rows if r[12] == 0 and r[22] != "Customer-owned")
     print(f"{len(rows):,} lines -> {txt}")
     for c in sorted(tot):
         print(f"  {c:16} {tot[c][0]:6,} lines  before {tot[c][1]:14,.2f}  now {tot[c][2]:14,.2f}")
