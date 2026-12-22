@@ -158,9 +158,21 @@ def load(extract):
 
 def loaded_file(path):
     """{product code: (category, description 1)} from the product file loaded into X3: the mapped
-    spreadsheet, or its ; load file (V1.3 'cleansed': category; code; description 1; ...)."""
-    if not path or not Path(path).exists():
+    spreadsheet, its ; load file (V1.3 'cleansed': category; code; description 1; ...), or (22 Dec) Sage X3's own
+    product list (products.csv from integration/x3_api/x3_api.py pull products) - what it holds now, with nothing missed."""
+    if not path:
         return {}
+    if not Path(path).exists():
+        raise SystemExit(f"STOP: --loaded {path} isn't there")
+    if str(path).lower().endswith(".csv"):
+        import csv
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            rd = csv.DictReader(f)
+            need = {"code", "localizedDescription1", "productCategory.code"}
+            if not need <= set(rd.fieldnames or ()):
+                raise SystemExit(f"STOP: {path} isn't a Sage X3 product list: no {sorted(need - set(rd.fieldnames or ()))}")
+            return {r["code"].strip(): (r["productCategory.code"].strip(), r["localizedDescription1"].strip())
+                    for r in rd if r["code"].strip()}
     if str(path).lower().endswith(".txt"):
         import csv
         with open(path, newline="", encoding="cp850", errors="replace") as f:
@@ -169,10 +181,12 @@ def loaded_file(path):
     return {r[1]: (r[0] or "", r[2] or "") for r in ws.iter_rows(min_row=4, values_only=True) if r and r[1]}
 
 
-def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, include=()):
+def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, include=(), reload=False):
     """include (8 Dec, scripts/bring_across.py): codes - Access's or Sage X3's - brought in on request whatever their
     activity (dormant products stay out of the migration, James 8 Dec; one needed later comes across this way). Their
-    BOM components follow, at any depth, as for every product that goes in."""
+    BOM components follow, at any depth, as for every product that goes in.
+    reload (22 Dec, Marc's clear-and-reload of SDI Mig): the products in --loaded are being cleared and loaded again, so
+    they all stay but take Access's category, not the one Sage X3 holds."""
     run_dir = Path(run_dir)
     in_x3 = loaded_file(loaded)
     loaded = {k: v[1] for k, v in in_x3.items()}
@@ -414,8 +428,9 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     # Run 3: every PHANT -> FGML change on a loaded product was rejected. X3 keeps the category it
     # holds; any difference is listed on Check for Marc's PHANT workaround, not loaded.
     kept_cat = []
+    # Not on a reload (22 Dec): the product records are cleared first, so Access's category goes in.
     for x, r in rows.items():
-        if x in in_x3 and in_x3[x][0] and r[0] != in_x3[x][0]:
+        if not reload and x in in_x3 and in_x3[x][0] and r[0] != in_x3[x][0]:
             kept_cat.append([x, r[2], in_x3[x][0], r[0]])
             r[0] = in_x3[x][0]
 
@@ -461,7 +476,9 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         a = act[x]
         why_s = [w for w, on in (("in stock", a["stock_qty"] > 0),
                                  ("bought", a["po"] or a["last_purchase"] >= recent or x in with_supplier),
-                                 ("sold", a["so"] or a["last_sale"] >= recent)) if on]
+                                 ("sold", a["so"] or a["last_sale"] >= recent),
+                                 # 22 Dec: an S copy Sage X3 already holds stays, like every other product in --loaded
+                                 ("already in Sage X3", x + "S" in in_x3 and x + "S" not in act)) if on]
         if not why_s:
             continue
         s = x + "S"
@@ -477,6 +494,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         rows[s] = ["FGML", s] + list(rows[x][2:])
         act[s] = dict(act[x])                              # the S copy carries its PHANT's activity
         why[s] = [f"S copy of PHANT {x} (stocked, bought or sold - Run 5)"]
+
+    loaded_lost = [x for x in loaded_lost if x not in rows]      # 22 Dec: an S copy is ours, so it isn't lost
 
     # ---- the checks: stop on anything that would be a silent drop ---------------------------
     live = [x for x, a in act.items() if a["stock_qty"] > 0 or a["so"] or a["po"] or a["wo"]]
@@ -704,9 +723,10 @@ def main():
     ap.add_argument("--today", help="the run's date, yyyymmdd (default today)")
     ap.add_argument("--phant", choices=("usage", "access"), default="access")
     ap.add_argument("--recent-years", type=int, default=2)
-    ap.add_argument("--loaded", help="the product file already loaded into X3: every product in it stays")
+    ap.add_argument("--loaded", help="the product file already loaded into X3, or its products.csv: every product in it stays")
+    ap.add_argument("--reload", action="store_true", help="Sage X3's products are cleared first: --loaded products take Access's category")
     a = ap.parse_args()
-    out, summary, _, _ = build(a.run_dir, a.today, a.phant, a.recent_years, a.loaded)
+    out, summary, _, _ = build(a.run_dir, a.today, a.phant, a.recent_years, a.loaded, reload=a.reload)
     print(out)
     for k, v in summary.items():
         print(f"  {k}: {v}")

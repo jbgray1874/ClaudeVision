@@ -390,6 +390,11 @@ def main(argv=None):
     ap.add_argument("--stock", help="stock lines built from Access: YA004SMR .txt or a workbook")
     ap.add_argument("--stock-sheet", default="Original SDI Data SMR")
     ap.add_argument("--stock-date", help="the stock's posted date, yyyymmdd (needed with --stock)")
+    ap.add_argument("--customer-owned-at-zero", action="store_true",
+                    help="22 Dec: customer-owned at £0 whatever James Ryan's field holds - only for a trial set that must match the figures already sent. Off for the live run")
+    ap.add_argument("--note", help="what this set is, shown at the top of the workbook (extract date, stock date, exceptions)")
+    ap.add_argument("--one-product-file", action="store_true",
+                    help="22 Dec: Sage X3's products are cleared first (Marc's reload), so the zip has one whole ZSDIITM")
     ap.add_argument("--zero-at-standard", action="store_true",
                     help="stock: raw-material / bought-in lines at £0 take the set's standard (off by default, 21 Dec)")
     a = ap.parse_args(argv)
@@ -432,7 +437,8 @@ def main(argv=None):
     (out / "customer_owned_changes.xlsx").rename(changes)
     (out / "customer_owned_changes.csv").unlink(missing_ok=True)
     run("2 James Ryan's material cost", ["apply_standard_material_cost.py", out, "--access-cost",
-        sql / "standard_material_cost.txt", "--extract", extract, "--customer-owned", changes, "--kept-from", kept_from])
+        sql / "standard_material_cost.txt", "--extract", extract, "--customer-owned", changes, "--kept-from", kept_from]
+        + (["--customer-owned-at-zero"] if a.customer_owned_at_zero else []))
     run("3 labour and manufacturing", ["add_labour_and_manufacturing.py", out, "--access-rates",
         sql / "access_work_station_rates.txt", "--access-labour", sql / "access_lot_labour.txt", "--extract", extract]
         + (["--labour-on-kept"] if a.base == "access" else []))
@@ -462,7 +468,8 @@ def main(argv=None):
             raise SystemExit("STOP: --stock needs --stock-date")
         run("5b stock take-on", ["stock_from_golive_set.py", a.stock, out, "--out", out, "--stock-date", a.stock_date,
             "--sheet", a.stock_sheet, "--access-co", sql / "customer_owned_parts.txt", "--access-field",
-            sql / "standard_material_cost.txt", "--extract", extract] + (["--zero-at-standard"] if a.zero_at_standard else []))
+            sql / "standard_material_cost.txt", "--extract", extract] + (["--zero-at-standard"] if a.zero_at_standard else [])
+            + (["--customer-owned-at-zero"] if a.customer_owned_at_zero else []))
         files += ["YA004SMR_SDI.txt", "SDI_stock_take-on.xlsx"]
     run("5c YITC2 mapping workbook", ["yitc2.py", out, "--suffix", a.suffix, "--workbook"])   # 22 Dec: after the stock file
     # it styles itself (its template tab has three heading rows), so it isn't in `files`; it stays in the set folder
@@ -492,7 +499,7 @@ def main(argv=None):
     # 21 Dec (Marc): products SDI Mig holds under another category go in their own file (ZSDIITM_CATEGORY), as Sage X3
     # won't change a category through an import; the set folder keeps the whole product file (package_golive_set.py)
     from package_golive_set import zip_load_files
-    inside, why = zip_load_files(out, loads, zname, a.x3_products, a.suffix)
+    inside, why = zip_load_files(out, loads, zname, None if a.one_product_file else a.x3_products, a.suffix)
     for k, v in why.most_common():
         print(f"   category in SDI Mig -> in the set: {k}: {v} (in ZSDIITM_CATEGORY{a.suffix}.txt)")
     loads = list(inside)
@@ -502,7 +509,7 @@ def main(argv=None):
     from combine_golive_workbooks import combine
     book = out.parent / f"{stem}{a.suffix}.xlsx"
     tabs = combine(out, book, out.parent / "Cost per quantity above 1 - to confirm.xlsx",
-                   title=f"SDI go-live master data ({stem}{a.suffix}): everything in one workbook")
+                   title=f"SDI go-live master data ({stem}{a.suffix}): everything in one workbook", note=a.note)
     print(f"== 7 send: {zname.name} ({len(loads)} load files) + {book.name} (Read me + {len(tabs)} tabs)")
     print("   for the cut-over stock file: copy this set's ZSDIITM*.txt and YITC*.txt into <run>/ref/golive_set "
           "before run_transactions.py")

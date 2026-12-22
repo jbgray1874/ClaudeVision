@@ -28,7 +28,7 @@ TABS = [
      "Every line of YA004SMR_SDI.txt, with how it is priced. Amber = customer-owned, red = £0 but Sage X3 posts "
      "a standard, grey = £0 with no standard."),
     ("SDI_stock_take-on.xlsx", "Customer-owned", "Customer-owned stock",
-     "Every customer-owned stock line: James Ryan's value where he has set one in Access, else £0."),
+     "Every customer-owned stock line: with the value it carries in this set and why."),
     ("SDI_stock_take-on.xlsx", "Other lines at £0", "Other lines at £0",
      "Every other stock line at £0, and the standard Sage X3 posts where there is one."),
     ("SDI_standard_material_cost.xlsx", "Every product", "Material cost",
@@ -163,12 +163,13 @@ def summary_rows(path, tab, heading):
     return out
 
 
-def combine(folder, out, per_quantity=None, title=None, rename=None):
+def combine(folder, out, per_quantity=None, title=None, rename=None, note=None):
     folder, out = Path(folder), Path(out)
     wb = Workbook()
     rm = wb.active
     rm.title = "Read me"
     rows = [(title or "SDI go-live master data: everything in one workbook",),
+            *([(note,)] if note else []),
             (f"Built from Access Supply Chain on {dt.date.today():%d %b %Y} by scripts/build_golive_set.py and "
              "combined by scripts/combine_golive_workbooks.py. Nothing is edited by hand: the same command on a fresh "
              "Access extract rebuilds every file and every figure here.",),
@@ -223,8 +224,9 @@ def main(argv=None):
     ap.add_argument("out", help="the one workbook to write")
     ap.add_argument("--per-quantity", help="'Cost per quantity above 1 - to confirm.xlsx'")
     ap.add_argument("--title")
+    ap.add_argument("--note", help="what this set is, shown under the title (extract date, stock date, exceptions)")
     a = ap.parse_args(argv)
-    tabs = combine(a.folder, a.out, a.per_quantity, a.title)
+    tabs = combine(a.folder, a.out, a.per_quantity, a.title, note=a.note)
     print(f"{Path(a.out).name}: Read me + {len(tabs)} tabs: {', '.join(tabs)}")
 
 

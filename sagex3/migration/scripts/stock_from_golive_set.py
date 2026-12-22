@@ -124,6 +124,8 @@ def main(argv=None):
     ap.add_argument("--access-co", help="sql/customer_owned_parts.sql output: prices lines whose product isn't in the set")
     ap.add_argument("--access-field", help="sql/standard_material_cost.sql output: the same")
     ap.add_argument("--extract", help="the run's extract_products.txt, to map Access codes to Sage X3 codes")
+    ap.add_argument("--customer-owned-at-zero", action="store_true",
+                    help="22 Dec: customer-owned at £0 whatever James Ryan's field holds - only for a trial set that must match the figures already sent. Off for the live run")
     ap.add_argument("--zero-at-standard", action="store_true",
                     help="give a raw-material / bought-in line at £0 the set's standard (off by default, 21 Dec)")
     a = ap.parse_args(argv)
@@ -173,19 +175,25 @@ def main(argv=None):
     for n, f in enumerate(lines, 1):
         p = str(f[2]).strip()
         qty, before = num(f[6]), num(f[7])
+        if p not in cat and p.endswith("S") and p[:-1] in co:
+            # 22 Dec: a customer-owned sub-assembly is FGSL, so it has no S copy - its stock sits on the product itself
+            # (rebuild/products.py). Only an older stock file still carries the S code.
+            p = p[:-1]
+            f = tuple(f[:2]) + (p,) + tuple(f[3:])
         c = "Customer-owned" if p in co else cat.get(p, "not in the set")
         if c == "not in the set" and (out_co or out_field):
             nf = " - product not in the product file, so Sage X3 rejects this line (its stock in Access is now 0)"
             if p in out_co:
                 price, why = ((out_field[p], "customer-owned in Access: James Ryan's field" + nf)
-                              if out_field.get(p, 0) > 0 else (0.0, "customer-owned in Access: £0" + nf))
+                              if out_field.get(p, 0) > 0 and not a.customer_owned_at_zero else (0.0, "customer-owned in Access: £0" + nf))
             elif out_field.get(p, 0) > 0:
                 price, why = out_field[p], "James Ryan's field (material)" + nf
             else:
                 price, why = before, "no value in James Ryan's field: lot price kept" + nf
         elif p in co:      # 21 Dec (James Gray): James Ryan's value from Access where he has set one, else £0
             price, why = ((co_val[p], "customer-owned: James Ryan's field") if p in co_val
-                          else (0.0, "customer-owned: £0 (no value in James Ryan's field)"))
+                          else (0.0, "customer-owned: £0 in this set" if a.customer_owned_at_zero else
+                                "customer-owned: £0 (no value in James Ryan's field)"))
         elif c == "FGML" and p in std:
             price, why = std[p][1], f"made: go-live standard ({std[p][0]}), James Ryan's material + labour"
         elif p in field:
@@ -324,6 +332,8 @@ def main(argv=None):
          "manufacturing. Sage X3 posts made stock at its standard, so the file and the posting agree."],
         ["Raw materials (RAWML)", fifo],
         ["Bought-in (FGSL)", fifo],
+        ["Customer-owned", f"£0 on all {len(co_rows):,} lines in this set, as in the figures already sent. Access holds "
+         f"£{co_lot:,.2f} of lot value on them. James Ryan's values go in at the live run."] if a.customer_owned_at_zero else
         ["Customer-owned", f"James Ryan's 'Standard material/purchase cost' where he has set one in Access "
          f"({len(co_valued):,} lines, £{co_file:,.2f}); otherwise £0 ({len(co_rows) - len(co_valued):,} lines). Access "
          f"holds £{co_lot:,.2f} of lot value on these {len(co_rows):,} lines. James Ryan and Simon are setting values; "

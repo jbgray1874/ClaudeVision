@@ -4038,8 +4038,8 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "James to send the reply (attach YITC2_SDI.txt). Build: --loaded from SDI Mig's products pull; keep S copies Sage X3 holds. Then the reload file from a same-day extract on Marc's date.",
-   "latest": "22 Dec 12:00: YITC2 mapping workbook built (now part of every run). Labour goes in through the cost file only; made stock is already priced at material + labour (1,302 lines, 0 off). 422 made products have no real route, so no labour; 33 are in stock.",
+   "next_action": "James to send both replies with the files. Marc: date for the clear-down, BOM/route tables, ITMBPC, sales text by import. James to run access_order_line_text_length.sql.",
+   "latest": "22 Dec 12:25: reload set for SDI Mig built (21,129 products in one file, Access's categories; nothing orphaned but 7 BOM lines). Same figures as sent; no stock line rejected now, so the gap to Jim is +£7,505.81, one item. Replies to Marc and Ethan drafted.",
    "updated": "2026-12-22"
   },
   {

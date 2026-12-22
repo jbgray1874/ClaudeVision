@@ -30,6 +30,9 @@ def main():
                     help="access (default since 5 Nov: Ethan, PHANT must stay PHANT) or usage (the 4 Nov test)")
     ap.add_argument("--recent-years", type=int, default=2)
     ap.add_argument("--loaded", help="the product file loaded into X3 (xlsx or its ; .txt): its products stay and keep their category (default: ZSDIITM in --previous)")
+    ap.add_argument("--reload", action="store_true",
+                    help="22 Dec: Sage X3's products are cleared and loaded again (Marc's plan for SDI Mig). With --loaded "
+                         "<its products.csv>: every product it holds stays, with Access's category")
     ap.add_argument("--previous-costs", help="the YITC spreadsheet loaded last: its costs are kept")
     ap.add_argument("--suppliers", help="the YA004BPS spreadsheet: product-suppliers keep these suppliers")
     ap.add_argument("--cost-year", type=int, default=2026,
@@ -51,9 +54,12 @@ def main():
         print(f"Code corrections applied to the extract: {n_fix} fields (ref/code_corrections_applied.txt)")
     run = Path(a.run_dir)
 
-    loaded = a.loaded or (Path(a.previous) / "ZSDIITM_products_MAPPED.xlsx" if a.previous else None)
+    prev = Path(a.previous) / "ZSDIITM_products_MAPPED.xlsx" if a.previous else None
+    loaded = a.loaded or (prev if prev and prev.exists() else None)
+    if a.reload and not a.loaded:
+        raise SystemExit("STOP: --reload needs --loaded <Sage X3's products.csv> - without it the products it holds would be dropped")
     include = [c for c in a.include.split(",") if c.strip()]
-    path, summary, rows, code = products.build(run, a.today, a.phant, a.recent_years, loaded, include=include)
+    path, summary, rows, code = products.build(run, a.today, a.phant, a.recent_years, loaded, include=include, reload=a.reload)
     print(f"Products: {path.name}")
     for k, v in summary.items():
         print(f"  {k}: {v}")

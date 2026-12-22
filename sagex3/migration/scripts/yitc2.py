@@ -151,6 +151,7 @@ def mapping_workbook(set_dir, suffix="_SDI"):
     from collections import Counter
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
+    sys.path.insert(0, str(Path(__file__).resolve().parent))      # the build runs each step with python -I
     import workbook_style as st
     d = Path(set_dir)
     rows = lines(d / f"YITC2{suffix}.txt")

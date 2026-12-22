@@ -87,6 +87,8 @@ def main(argv=None):
     ap.add_argument("--kept-from", default="SDI's original cost import",
                     help="21 Dec: where the cost already in the set came from, for the Read me (build_golive_set.py "
                          "passes the build's Access sources when the set is built from Access)")
+    ap.add_argument("--customer-owned-at-zero", action="store_true",
+                    help="22 Dec: customer-owned at £0 whatever James Ryan's field holds - only for a trial set that must match the figures already sent. Off for the live run")
     ap.add_argument("--customer-owned", help="the amend_acuity_set.py workbook: its 'Products' codes stay at 0")
     a = ap.parse_args(argv)
     d = Path(a.set_dir)
@@ -123,7 +125,7 @@ def main(argv=None):
         idx = by.get(x, [])
         before = [float(lines[i][9] or 0) for i in idx]
         if x in co:
-            v = field.get(x, 0)
+            v = 0 if a.customer_owned_at_zero else field.get(x, 0)
             if v > 0:
                 for i in idx:
                     lines[i][9] = lines[i][11] = num(v)
@@ -133,6 +135,7 @@ def main(argv=None):
                 rows.append([x, cat[x], max(before) if before else None, v, v, "customer-owned: James Ryan's field"])
             else:
                 rows.append([x, cat[x], max(before) if before else None, field.get(x), 0,
+                             "customer-owned: 0 in this set (his value goes in at the live run)" if field.get(x, 0) > 0 else
                              "customer-owned: 0 (no value in James Ryan's field)"])
             continue
         v = field.get(x, 0)

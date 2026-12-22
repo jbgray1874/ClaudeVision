@@ -77,10 +77,14 @@ def zip_load_files(set_dir, names, zname, x3_products=None, suffix="_SDI"):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("set_dir")
-    ap.add_argument("--x3-products", required=True)
+    ap.add_argument("--x3-products")
+    ap.add_argument("--one-product-file", action="store_true",
+                    help="22 Dec: Sage X3's products are cleared first, so every product goes in one ZSDIITM")
     ap.add_argument("--out", required=True)
     ap.add_argument("--suffix", default="_SDI")
     a = ap.parse_args(argv)
+    if bool(a.x3_products) == a.one_product_file:
+        ap.error("give --x3-products, or --one-product-file for a clear and reload - one of the two")
     d = Path(a.set_dir)
     if (d / f"YITC{a.suffix}.txt").exists() and not (d / f"YITC2{a.suffix}.txt").exists():
         raise SystemExit(f"STOP: no YITC2{a.suffix}.txt in the set - run  yitc2.py {d}  first (Acuity's cost template)")
