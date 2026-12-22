@@ -81,17 +81,24 @@ the search finds a supplier, invoice, PO or reason.</li></ol>
 <li><b>A Check says exactly why</b>, so it can be sorted in Sage X3 by hand, with a note on the screen.</li></ol>
 {fig(f, "An invoice that needs a look")}
 <ol start="6">
-<li><b>Farhana or Debbie creates the Matched invoices</b> in Sage X3: tick them (or Tick all Matched) and press Create. They
-go in <b>not posted</b>.</li></ol>
+<li><b>Farhana or Debbie creates the Matched invoices</b> in Sage X3: tick them (or Tick all Matched) and press Create.
+Each one goes into Sage X3 as a purchase invoice, <b>not posted</b>: the supplier, invoice number and date from the PDF,
+and each line against its delivery and PO line. Sage X3 fills in the prices, VAT and accounts from the delivery itself.
+The screen shows Sage X3's invoice number, and who created it and when.</li></ol>
 {fig(f, "A matched invoice ready to create")}
 {fig(f, "After creating: Sage X3's number")}
 <ol start="7">
-<li><b>Finance checks and posts</b> each created invoice in Sage X3 (Purchasing &gt; Invoices).</li>
+<li><b>Finance checks and posts</b> each created invoice in Sage X3 (Purchasing &gt; Invoices). SDI Intelligence
+never posts anything: what gets posted is always Finance's decision.</li>
 <li><b>The to-do list</b> (To do / Query / Done) shows who has dealt with what. A created invoice is marked Done by itself.</li>
 <li><b>A 07:50 email</b> each weekday tells James, Farhana and Debbie what's ready, what needs a check and what has no PO.</li></ol>
 {fig(f, "The To-do list buttons")}"""),
 
         ("What it can't do today", """<ul>
+<li><b>Connected to the Sage X3 test copies only.</b> Today the screen works with SDI Mig and We are SDI, and is built so it
+can't write to live Sage X3 by accident. Before 4 January it has to be connected to live Sage X3, with its own Sage X3
+user from Acuity, and allowed to create purchase invoices there (and nothing else). Until that's done, invoices are keyed
+by hand in Sage X3.</li>
 <li><b>No deliveries in Sage X3 yet.</b> Until 4 January, Goods In books deliveries in Access, so Sage X3 has the purchase
 orders but nothing booked in against them. That's why I tested against Access's own orders and deliveries
 (<b>Match against Access (test)</b>). That switch turns itself off on 4 January.</li>
