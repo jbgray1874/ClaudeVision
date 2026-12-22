@@ -4038,9 +4038,9 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Send Marc the re-packaged zip. Marc: change the 487 categories in SDI Mig, then load; reissue the cost template with the labour columns. Then dry run, then the live run.",
-   "latest": "21 Dec 17:12: Marc - the 487 products with a different category in SDI Mig go in their own file (done: ZSDIITM_CATEGORY_SDI.txt, built into the build); the 1,377 not in our set will reach PROD (all-or-nothing move) and are set inactive later; labour all in one field for go-live, he reissues the cost template. Load order: categories first, then BOMs, routes, costs, stock.",
-   "updated": "2026-12-21 17:12"
+   "next_action": "Marc: change the 487 categories, load the set into SDI Mig, reissue the cost template with labour columns. James Ryan / Simon: finish in Access. Then the dry run, then the live run.",
+   "latest": "22 Dec 08:56: sent Marc the set with the 487 re-categorised products in their own file (ZSDIITM_CATEGORY_SDI.txt); he changes their categories in SDI Mig first, then loads the rest. 1,377 products: set inactive after go-live. Labour: waiting for his new cost template.",
+   "updated": "2026-12-22 08:56"
   },
   {
    "id": "SCRUM-415",
