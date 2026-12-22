@@ -41,6 +41,12 @@ TABS = [
      "Access's rate per work station, by Sage X3 work centre."),
     ("SDI_check_of_go-live_master_data.xlsx", "Every finding", "Issues to fix",
      "Every issue found in the load files. Loaded as they are (nothing held back); each needs fixing in Access."),
+    ("SDI_long_product_names.xlsx", "Names over 3 x 30", "Names over 3 x 30",
+     "Product names that Sage X3's three 30-character descriptions can't hold, with the part that is cut off."),
+    ("YITC2_SDI_mapping.xlsx", "Mapping", "YITC2 mapping",
+     "Acuity's 14 cost fields: the guide's note, what SDI puts in, and where it comes from."),
+    ("YITC2_SDI_mapping.xlsx", "Made, no labour", "Made, no labour",
+     "Made products with nothing, or under 1p, in Labour Cost. Those in stock come first."),
     ("SDI_changes_to_go-live_master_data.xlsx", "Products", "Customer-owned products",
      "Every customer-owned product (Access type CO, CO MTC, CO GM): FGSL, cost £0, no BOM or route."),
     ("SDI_changes_to_go-live_master_data.xlsx", "Every change", "Placeholder routes",
@@ -175,12 +181,14 @@ def combine(folder, out, per_quantity=None, title=None, rename=None, note=None):
              "Access extract rebuilds every file and every figure here.",),
             (),
             ("THE LOAD FILES (in the zip)",)] + load_file_rows(folder) + [(), ("THE TABS IN THIS WORKBOOK",)]
-    made = []
+    made, opened = [], {}                       # each source workbook is opened once (22 Dec: it was once per tab)
     for book, tab, name, what in TABS:
         p = folder / book
         if not p.exists():
             continue
-        src = load_workbook(p)
+        if book not in opened:
+            opened[book] = load_workbook(p)
+        src = opened[book]
         if tab not in src.sheetnames:
             continue
         copy_tab(src[tab], wb.create_sheet(name))

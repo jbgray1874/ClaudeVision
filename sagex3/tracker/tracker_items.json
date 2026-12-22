@@ -4038,8 +4038,8 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "James to send both replies with the files. Marc: date for the clear-down, BOM/route tables, ITMBPC, sales text by import. James to run access_order_line_text_length.sql.",
-   "latest": "22 Dec 12:25: reload set for SDI Mig built (21,129 products in one file, Access's categories; nothing orphaned but 7 BOM lines). Same figures as sent; no stock line rejected now, so the gap to Jim is +£7,505.81, one item. Replies to Marc and Ethan drafted.",
+   "next_action": "James to send the email. Marc: date for the clear-down, BOM/route tables, ITMBPC, sales text by import. James to run access_order_line_text_length.sql.",
+   "latest": "22 Dec 12:58: one email to Marc and Ethan drafted, two attachments (reload zip + one workbook). Names over 3 x 30 listed: 775 don't fit, longest 155, only 151 could go on a sales order. No re-extract needed before the trial.",
    "updated": "2026-12-22"
   },
   {
