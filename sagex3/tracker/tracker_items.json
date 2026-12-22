@@ -4038,8 +4038,8 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "James to send the email with the reload zip and workbook only. James Ryan is on leave until 4 Jan: agree with Simon / Charlotte who decides the customer-owned values before the final extract. Marc: clear-down date, BOM/route tables, ITMBPC, sales text by import.",
-   "latest": "22 Dec 12:58: one email to Marc and Ethan drafted, two attachments (reload zip + one workbook). Names over 3 x 30 listed: 775 don't fit, longest 155, only 151 could go on a sales order. No re-extract needed before the trial.",
+   "next_action": "James to send the email with SDI_SDIMIG_reload_v2_SDI.zip and .xlsx. James Ryan is on leave until 4 Jan: agree with Simon / Charlotte who decides the customer-owned values before the final extract. Marc: clear-down date, BOM/route tables, ITMBPC, sales text by import.",
+   "latest": "22 Dec 13:29: reload set version 2. S codes (made copies of sub-assemblies, with open works orders on them) now get their sub-assembly's BOM and route; the build had dropped them. Costs and stock unchanged. Version 1 was never sent.",
    "updated": "2026-12-22"
   },
   {

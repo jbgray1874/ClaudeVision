@@ -64,12 +64,12 @@ def main():
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
-    path, summary = boms.build(run, rows, code, products.CUSTOMER_OWNED)
+    path, summary = boms.build(run, rows, code, products.CUSTOMER_OWNED, products.S_COPIES)
     print(f"BOMs: {path.name}")
     for k, v in summary.items():
         print(f"  {k}: {v}")
 
-    path, summary = routes.build(run, rows, code, products.CUSTOMER_OWNED)
+    path, summary = routes.build(run, rows, code, products.CUSTOMER_OWNED, products.S_COPIES)
     print(f"Routes: {path.name if path else '-'}")
     for k, v in summary.items():
         print(f"  {k}: {v}")

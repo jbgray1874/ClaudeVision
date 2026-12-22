@@ -44,10 +44,12 @@ def date(v):
     return int(v) if v.isdigit() and len(v) == 8 else None
 
 
-def build(run_dir, rows, code, customer_owned=None):
+def build(run_dir, rows, code, customer_owned=None, s_copies=None):
     """rows: {x3 code: ZSDIITM row} from products.build (column 0 = category); code: {Access code: x3}.
     customer_owned: {x3 code: Access Type} from products.build - 17 Dec (SCRUM-427, Simon / Marc) their BOMs don't
-    migrate; each is listed on 'Not migrated' with the reason. A customer-owned COMPONENT of another BOM stays."""
+    migrate; each is listed on 'Not migrated' with the reason. A customer-owned COMPONENT of another BOM stays.
+    s_copies: {PHANT code: its S copy} - 22 Dec: the S copy is a made product (FGML) that works orders sit on, so it
+    takes a copy of its PHANT's BOM (the 7 Dec set did this in top_up.py; the go-live build had dropped it)."""
     customer_owned = customer_owned or {}
     run_dir = Path(run_dir)
     grids, _ = read_grids(run_dir / "extract" / "extract_products.txt")
@@ -59,6 +61,12 @@ def build(run_dir, rows, code, customer_owned=None):
         p, c = r[0].strip(), r[1].strip()
         # a component Access doesn't hold as a product keeps a code X3 can read (4.1), so its line loads and is flagged (1f)
         lines[code.get(p, p)].append((int(num(r[5])) if len(r) > 5 else 0, code.get(c) or product_code(c), r, p, c))
+
+    copied = 0
+    for x, s in (s_copies or {}).items():
+        if s in rows and lines.get(x) and not lines.get(s):
+            lines[s] = list(lines[x])
+            copied += 1
 
     data, held, not_mig, missing, issues = [], [], [], [], []
     why = Counter()
@@ -123,6 +131,7 @@ def build(run_dir, rows, code, customer_owned=None):
                ["Rows", f"{len(data):,} lines on {parents:,} BOMs"],
                ["Rules", "Parent in the product file and made (FGML / PHANT); a quantity; component in the product "
                          "file; exact repeats out. BOM code 10, use status 2, sequence 10, 20 ... in Access's line order"],
+               ["S copies", f"{copied:,} made (FGML) copies of a sub-assembly take a copy of its BOM"],
                ["Held back", "none - every line of a migrated parent is in the load (runbook 1f)"],
                ["With an issue", f"{len(issues):,}, in the load and highlighted ('Issues to fix'): "
                 + ", ".join(f"{k} {v:,}" for k, v in why.items() if k != 'parent not migrated')],
@@ -132,7 +141,7 @@ def build(run_dir, rows, code, customer_owned=None):
     wb.save(out)
     txt, n, lost = write_load(out, "Data with Headings", 3)
     assert n == len(data), (n, len(data))
-    return out, dict(lines=len(data), boms=parents, held=len(held), issues=len(issues),
+    return out, dict(lines=len(data), boms=parents, s_copies_given_their_phants_bom=copied, held=len(held), issues=len(issues),
                      held_why={k: v for k, v in why.items() if k not in ("parent not migrated", "customer-owned")},
                      customer_owned_left_out=f"{sum(1 for r in not_mig if r[3].startswith('customer-owned')):,} BOMs "
                                              f"({why['customer-owned']:,} lines)",

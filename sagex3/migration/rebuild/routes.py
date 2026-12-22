@@ -51,8 +51,9 @@ def work_centres():
         return {r["access_work_centre"]: r for r in csv.DictReader(f)}
 
 
-def build(run_dir, rows, code, customer_owned=None):
-    """rows: {x3 code: ZSDIITM row} (column 0 = category); code: {Access code: x3 code}."""
+def build(run_dir, rows, code, customer_owned=None, s_copies=None):
+    """rows: {x3 code: ZSDIITM row} (column 0 = category); code: {Access code: x3 code}.
+    s_copies: {PHANT code: its S copy} - 22 Dec: the S copy takes a copy of its PHANT's route, as its BOM (boms.py)."""
     run_dir = Path(run_dir)
     path = run_dir / "extract" / "extract_routes.txt"
     if not path.exists():
@@ -65,6 +66,12 @@ def build(run_dir, rows, code, customer_owned=None):
     for r in g["ROU"]:
         raw = r[0].strip()
         ops[code.get(raw, raw)].append(r)
+
+    copied = 0
+    for x, s in (s_copies or {}).items():
+        if s in rows and ops.get(x) and not ops.get(s):
+            ops[s] = list(ops[x])
+            copied += 1
 
     data, held, not_mig, issues = [], [], [], []
     why = Counter()
@@ -119,6 +126,7 @@ def build(run_dir, rows, code, customer_owned=None):
                ["Rows", f"{len(data):,} operations on {len({r[0] for r in data}):,} products"],
                ["Rules", "Route 10, site S01A, use status 2 (available to use), minutes, mode 4; operations 5, 10, 15 in Access order; "
                          "run time per unit = run time / per quantity; Access work centres mapped as the 27 Oct file"],
+               ["S copies", f"{copied:,} made (FGML) copies of a sub-assembly take a copy of its route"],
                ["Held back", "none - every operation of a migrated product is in the load (runbook 1f)"],
                ["With an issue", f"{len(issues):,}, in the load and highlighted ('Issues to fix'): "
                 + "; ".join(f"{k} {v:,}" for k, v in why.items() if k != "product not migrated")],
@@ -129,7 +137,7 @@ def build(run_dir, rows, code, customer_owned=None):
     wb.save(out)
     txt, n, _ = write_load(out, "ZSDROU2", 4)
     assert n == len(data), (n, len(data))
-    return out, dict(operations=len(data), products=len({r[0] for r in data}), held=len(held), issues=len(issues),
+    return out, dict(operations=len(data), products=len({r[0] for r in data}), s_copies_given_their_phants_route=copied, held=len(held), issues=len(issues),
                      held_why={k: v for k, v in why.items() if k not in ("product not migrated", "customer-owned")},
                      customer_owned_left_out=f"{why['customer-owned']:,} routes (SCRUM-427)",
                      not_migrated_products=len(not_mig), over_150=len(long), load_file=f"{txt.name} ({n:,} lines)")
