@@ -353,6 +353,8 @@ def main(argv=None):
             src = "no route of its own (components only)"
         route_lm, acc = lm, None
         b = booked.get(p)
+        if not b and p.endswith("S") and cat.get(p[:-1]) == "PHANT":
+            b = booked.get(p[:-1])           # 22 Dec: an S copy holds its sub-assembly's stock, so it takes that labour
         if b and b[0] > 0 and p in placeholder:
             src = "placeholder route: Access's figure not used (it comes from the 99,999-minute route)"
         elif b and b[0] > 0:

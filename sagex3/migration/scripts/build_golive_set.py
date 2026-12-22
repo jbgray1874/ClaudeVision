@@ -474,6 +474,11 @@ def main(argv=None):
     run("5c YITC2 mapping workbook", ["yitc2.py", out, "--suffix", a.suffix, "--workbook"])   # 22 Dec: after the stock file
     # it styles itself (its template tab has three heading rows), so it isn't in `files`; it stays in the set folder
     run("5d names over 3 x 30", ["long_product_names.py", out, rdir / "out" / "ZSDIITM_product_texts.csv", "--suffix", a.suffix])
+    # 22 Dec (James Gray: "our data needs to be rock solid"): every line traced to the raw extract by a script that shares
+    # no code with the build. Anything it can't explain stops the build here, before a zip is made
+    run("5e trace every line back to Access", ["trace_to_access.py", "--extract", rdir / "extract", "--sql", sql, "--set", out,
+        "--suffix", a.suffix, "--book", out / "Access work-station rates for Sage X3 work centres.xlsx"]
+        + (["--stock-source", a.stock, "--stock-sheet", a.stock_sheet] if a.stock else []))
     if a.previous_set:
         from compare_golive_sets import compare
         print("== 6 compare with the previous set")
