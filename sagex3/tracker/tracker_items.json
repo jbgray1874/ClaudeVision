@@ -4038,7 +4038,7 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "James to send the email with SDI_SDIMIG_reload_v3_SDI.zip and .xlsx only. Live run: run trace_to_access.py on the cut-over stock file too. James Ryan is on leave until 4 Jan: agree with Simon / Charlotte who decides the customer-owned values before the final extract.",
+   "next_action": "James to send the email with SDI_SDIMIG_reload_v3_SDI.zip and .xlsx only. Claude, before the live run: make trace_to_access.py read the lots in extract_transactions.txt. James Ryan is on leave until 4 Jan: agree with Simon / Charlotte who decides the customer-owned values before the final extract.",
    "latest": "22 Dec 13:46: reload set version 3. Every line traced to the raw Access extract by an independent check, now a build step that stops the build. It found S codes in stock weren't taking Access's own labour: fixed, stock +£3,106.90 to £5,858,262.26. Gap to Jim unchanged, £7,505.81.",
    "updated": "2026-12-22"
   },
