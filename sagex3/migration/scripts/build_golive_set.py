@@ -436,6 +436,9 @@ def main(argv=None):
     run("3 labour and manufacturing", ["add_labour_and_manufacturing.py", out, "--access-rates",
         sql / "access_work_station_rates.txt", "--access-labour", sql / "access_lot_labour.txt", "--extract", extract]
         + (["--labour-on-kept"] if a.base == "access" else []))
+    # 22 Dec (Acuity's YITC2, Ethan): labour in its own column. Built from YITC + the labour workbook; STOPS if a
+    # standard isn't material + labour. YITC stays in the set for the stock build; the zip carries YITC2.
+    run("3b YITC2: labour in its own column", ["yitc2.py", out, "--suffix", a.suffix])
     run("4 check", ["check_acuity_set.py", "--suffix", a.suffix, "--our-products",
         rdir / "out" / "ZSDIITM_products_MAPPED.txt", "--x3-products", a.x3_products, out,
         out / "SDI_check_of_go-live_master_data.xlsx"])
@@ -449,7 +452,7 @@ def main(argv=None):
     print(f"   rates, data sources, cost per quantity ({n} parts)")
     # 21 Dec: ZSDIITM_ADD exists only on the acuity base (products Acuity's file lacked); from Access every product
     # is already in ZSDIITM
-    files = [f"{s}{a.suffix}.txt" for s in ("ZSDIITM", "ZSDIITM_ADD", "YA004BOMP", "ZSDIROU2", "YITC")
+    files = [f"{s}{a.suffix}.txt" for s in ("ZSDIITM", "ZSDIITM_ADD", "YA004BOMP", "ZSDIROU2", "YITC2")
              if s != "ZSDIITM_ADD" or a.base == "acuity"] + [
         "SDI_changes_to_go-live_master_data.xlsx", "SDI_standard_material_cost.xlsx",
         "SDI_labour_and_manufacturing.xlsx", "SDI_check_of_go-live_master_data.xlsx",

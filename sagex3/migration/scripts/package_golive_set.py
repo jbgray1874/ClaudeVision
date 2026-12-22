@@ -22,7 +22,8 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
-LOADS = ("ZSDIITM", "ZSDIITM_ADD", "YA004BOMP", "ZSDIROU2", "YITC", "YA004SMR")
+# 22 Dec: YITC2 (Acuity's cost template with a labour column, yitc2.py) replaces YITC in the zip
+LOADS = ("ZSDIITM", "ZSDIITM_ADD", "YA004BOMP", "ZSDIROU2", "YITC2", "YA004SMR")
 
 
 def x3_categories(path):
@@ -81,6 +82,8 @@ def main(argv=None):
     ap.add_argument("--suffix", default="_SDI")
     a = ap.parse_args(argv)
     d = Path(a.set_dir)
+    if (d / f"YITC{a.suffix}.txt").exists() and not (d / f"YITC2{a.suffix}.txt").exists():
+        raise SystemExit(f"STOP: no YITC2{a.suffix}.txt in the set - run  yitc2.py {d}  first (Acuity's cost template)")
     names = [f"{s}{a.suffix}.txt" for s in LOADS if (d / f"{s}{a.suffix}.txt").exists()]
     inside, why = zip_load_files(d, names, a.out, a.x3_products, a.suffix)
     for n, c in inside.items():

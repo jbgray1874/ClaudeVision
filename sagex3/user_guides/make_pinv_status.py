@@ -99,17 +99,36 @@ never posts anything: what gets posted is always Finance's decision.</li>
 can't write to live Sage X3 by accident. Before 4 January it has to be connected to live Sage X3, with its own Sage X3
 user from Acuity, and allowed to create purchase invoices there (and nothing else). Until that's done, invoices are keyed
 by hand in Sage X3.</li>
-<li><b>No deliveries in Sage X3 yet.</b> Until 4 January, Goods In books deliveries in Access, so Sage X3 has the purchase
-orders but nothing booked in against them. That's why I tested against Access's own orders and deliveries
-(<b>Match against Access (test)</b>). That switch turns itself off on 4 January.</li>
+<li><b>No delivery notes in Sage X3 yet.</b> Until 4 January, Goods In books every delivery (the supplier's delivery note)
+in Access, so the Sage X3 test copies have the purchase orders but nothing booked in against them. An invoice can only be
+matched to what has been delivered, so in Sage X3 alone every invoice stops at "not booked in".</li>
+<li><b>Different PO numbers.</b> Suppliers print the Access PO number (50xxxxx). Sage X3 gave each migrated order a new
+number, so on the invoice and in Sage X3 the same order has two numbers. The screen links them through a mapping built
+from the migration load.</li>
+<li><b>So the test was run against Access.</b> Because of both points, I tested against Access's own orders and delivery
+notes (<b>Match against Access (test)</b>), scored against what Finance keyed. That proves the reading and the matching
+rules. It can't prove the three-way match inside Sage X3, which needs deliveries booked in Sage X3.</li>
 <li><b>Creating in Sage X3 hasn't been done on a real delivery.</b> It has only been tried against a stand-in, because there
 is nothing booked in to create against. The first real ones will be in the first days live.</li>
-<li><b>Old purchase order numbers.</b> Invoices for orders raised in Access print the Access number (50xxxxx). Sage X3 gives
-every migrated order a new number, so the go-live load must carry the Access number on each one. Acuity are adding it to
-their template. Until that's confirmed, such an invoice may show No PO and need matching by hand.</li>
 <li><b>Not matched, by design:</b> credit notes; invoices with no PO number; a PDF holding two invoices (save each as its
 own PDF). These are keyed by hand, as now.</li>
 <li><b>It creates, it doesn't post.</b> Finance posts in Sage X3.</li></ul>"""),
+
+        ("After go-live: Access orders and Sage X3 orders side by side", """<p>For some weeks after 4 January, invoices
+will arrive for orders raised in Access as well as orders raised in Sage X3. The screen handles all three kinds, so nothing
+has to wait until every order is raised in Sage X3:</p>
+<table><tr><th>The invoice is for</th><th>How it's matched</th><th>In Sage X3</th></tr>
+<tr><td><b>An order raised in Sage X3</b> (from 4 January)</td><td>Its Sage X3 PO and the delivery Goods In books in Sage X3:
+the full three-way match</td><td>Created, not posted, for Finance to post</td></tr>
+<tr><td><b>An Access order still open at go-live</b>, delivered after 4 January</td><td>The Access number on the invoice is
+looked up in the mapping to find the order's new Sage X3 number. Then it's matched to that PO and the delivery booked in
+Sage X3</td><td>Created, not posted, as above</td></tr>
+<tr><td><b>Goods delivered in Access before go-live</b>, invoiced after (received, not invoiced)</td><td>There is no delivery
+in Sage X3 to match. The screen matches it against Access's final copy of the orders and delivery notes, taken at
+cut-over, as in today's testing</td><td>Posted against Finance's accrual for goods received not invoiced. How depends on
+how Acuity brings that accrual into Sage X3</td></tr></table>
+<p>The third kind shrinks as suppliers invoice the last Access deliveries. At the 9 December count there were about 1,750
+such lines.</p>"""),
 
         ("What I need from Finance", """<table><tr><th>Question</th><th>Why</th></tr>
 <tr><td><b>Carriage not on the purchase order</b>: accept it up to an amount (for example £25), or always check?</td>
@@ -119,7 +138,9 @@ own PDF). These are keyed by hand, as now.</li>
 <tr><td><b>Dice Display 8144</b>: the PDF shows one invoice of £249.48; Access has £498.96 keyed. Which is right?</td>
 <td>The only invoice in the test whose total differed from Finance's</td></tr>
 <tr><td><b>Who does what</b>: Farhana and Debbie create the Matched invoices; Finance checks and posts them</td>
-<td>To confirm before 4 January</td></tr></table>"""),
+<td>To confirm before 4 January</td></tr>
+<tr><td><b>Goods received in Access, invoiced after go-live</b>: how should these be posted in Sage X3 against the accrual?</td>
+<td>The screen will match them against Access's cut-over records. Finance and Acuity decide how they're posted</td></tr></table>"""),
 
         ("What can only be tested once Sage X3 is live", """<p>The real test is the three-way match inside Sage X3: the
 supplier's invoice, the Sage X3 purchase order, and the delivery Goods In books in Sage X3. None of that exists until

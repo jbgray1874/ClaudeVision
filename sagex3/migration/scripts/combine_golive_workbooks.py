@@ -113,12 +113,13 @@ def load_file_rows(folder):
         t = p.read_text(encoding="cp850").replace("\r", "").replace("\n", "").split(";")[:-1]
         ops = [t[i:i + 11] for i in range(0, len(t), 11)]
         rows.append(("ZSDIROU2_SDI.txt", f"Routes: {len(ops):,} operations on {len({o[0] for o in ops}):,} products."))
-    f = lines(folder / "YITC_SDI.txt")
-    if f:
+    f = lines(folder / "YITC2_SDI.txt")
+    if f:                   # 22 Dec: Acuity's YITC2 - labour in its own column (yitc2.py)
         yrs = Counter(x[8] for x in f if len(x) > 8)
-        rows.append(("YITC_SDI.txt", f"Standard costs: {len(f):,} lines, one per product per cost year "
-                     f"({', '.join(f'year {k}: {v:,}' for k, v in sorted(yrs.items()))}). The Material Cost field holds "
-                     "the full standard: material, plus labour and manufacturing on made products."))
+        lab = sum(1 for x in f if len(x) > 10 and float(x[10] or 0) > 0)
+        rows.append(("YITC2_SDI.txt", f"Standard costs: {len(f):,} lines, one per product per cost year "
+                     f"({', '.join(f'year {k}: {v:,}' for k, v in sorted(yrs.items()))}). Material Cost holds the "
+                     f"material; Labour Cost holds labour and manufacturing on made products ({lab:,} lines)."))
     f = lines(folder / "YA004SMR_SDI.txt")
     if f:
         val = sum(float(x[11] or 0) * float(x[12] or 0) for x in f if len(x) > 12)
