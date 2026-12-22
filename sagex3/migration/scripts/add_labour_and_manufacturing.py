@@ -202,8 +202,8 @@ def write_readme(ws, rows, yitc_changed, loops_cut, batch, rate_name="Access's w
         ["Not in stock", f"Set-up is spread over {batch:g}, so labour per unit is lower than Access would show for a small "
          "lot. That affects future works orders, not the take-on value."],
         ["Overhead", "Access's labour views hold no overhead, so 'labour and manufacturing' is set-up + run."],
-        ["Where it sits in Sage X3", "Material + labour in Material Cost, with Material Cost Level the same (MATCST and "
-         "MATLEVCST on every YITC_SDI line of the product), as the original cost import did."],
+        ["Where it sits in Sage X3", "In the standard cost file YITC2_SDI (Acuity's template of 22 Dec): material in Material Cost, "
+         "labour and manufacturing in Labour Cost. See YITC2_SDI_mapping.xlsx."],
         ["Sage X3 roll-up", "Sage X3 spreads set-up over a costing quantity, not per lot, so a later roll-up will "
          "differ. Don't run one over YITC_SDI before go-live."],
         ["Flags", "Operations on a work centre with no rate add nothing; runs of 100+ minutes per unit are as Access "

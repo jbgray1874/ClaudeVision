@@ -464,6 +464,8 @@ def main(argv=None):
             "--sheet", a.stock_sheet, "--access-co", sql / "customer_owned_parts.txt", "--access-field",
             sql / "standard_material_cost.txt", "--extract", extract] + (["--zero-at-standard"] if a.zero_at_standard else []))
         files += ["YA004SMR_SDI.txt", "SDI_stock_take-on.xlsx"]
+    run("5c YITC2 mapping workbook", ["yitc2.py", out, "--suffix", a.suffix, "--workbook"])   # 22 Dec: after the stock file
+    # it styles itself (its template tab has three heading rows), so it isn't in `files`; it stays in the set folder
     if a.previous_set:
         from compare_golive_sets import compare
         print("== 6 compare with the previous set")
