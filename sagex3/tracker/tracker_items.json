@@ -4038,7 +4038,7 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "James to send the email. Marc: date for the clear-down, BOM/route tables, ITMBPC, sales text by import. James to run access_order_line_text_length.sql.",
+   "next_action": "James to send the email with the reload zip and workbook only. James Ryan is on leave until 4 Jan: agree with Simon / Charlotte who decides the customer-owned values before the final extract. Marc: clear-down date, BOM/route tables, ITMBPC, sales text by import.",
    "latest": "22 Dec 12:58: one email to Marc and Ethan drafted, two attachments (reload zip + one workbook). Names over 3 x 30 listed: 775 don't fit, longest 155, only 151 could go on a sales order. No re-extract needed before the trial.",
    "updated": "2026-12-22"
   },
