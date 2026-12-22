@@ -4038,8 +4038,8 @@
    "kind": "Jira item",
    "jira_updated": "16 Dec 14:13",
    "sdi_only": false,
-   "next_action": "Send Marc YITC2 and the reload reply; agree the day for a same-day full extract (stock included) for the trial stock import; S copies for every sub-assembly SDI Mig already holds.",
-   "latest": "22 Dec 09:48: YITC2 (labour column) built and in the build; Marc proposes clear-and-reload of SDI Mig products before next week's trial stock import - reply drafted (1,065 of the 1,377 from Access; 312 not; 334 SDI Mig products in neither file).",
+   "next_action": "Cut-over journal figures for Charlotte and Claire (GL at 31 Dec v take-on by category, WIP labour); WIP opening balance in Sage X3 without double-charging labour (Finance, Acuity); 132200 in Sage X3's chart (Acuity); customer-owned values in James Ryan's field before the cut-over extract. Send Marc YITC2 and the reload reply; agree the day for a same-day full extract (stock included) for the trial stock import; S copies for every sub-assembly SDI Mig already holds.",
+   "latest": "22 Dec 10:34: Claire answered: labour journal = WIP labour on started jobs (Live Orders sheet x process cost); period 11 closed (processing period 12), so 30 Nov GL is final; 132200 China not take-on, nominal to exist in Sage X3; cut-over journal with Charlotte at the time; customer-owned to be amended at go-live to actuals. 22 Dec 09:48: YITC2 (labour column) built and in the build; Marc proposes clear-and-reload of SDI Mig products before next week's trial stock import - reply drafted (1,065 of the 1,377 from Access; 312 not; 334 SDI Mig products in neither file).",
    "updated": "2026-12-22"
   },
   {

@@ -12159,3 +12159,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Section 2 trimmed to the Sage X3 data each screen or tool uses: no users, no Dashboard, Tracker, Monday2Friday or the rest of the menu.
   - Estimate costs move to YITC2 at go-live (new S10); the question to Acuity is gone. PDF re-exported (19 pages).
   - Ready to send: the handover email to Marc's developers (PDF), the reload reply to Marc and Ethan (YITC2_SDI.txt), and the Finance matching email. Open: Dave's emails (James to paste), Claire's reimport question and the account fixes not in Acuity's files.
+- **10:34 - Claire's answers to the Charlotte / Claire questions in the 21 Dec email (her reply to Charlotte and James, 22 Dec) (SCRUM-414).**
+  - **Monthly labour journal:** WIP labour is worked out from the Live Orders sheet and the cost of each process, for jobs that have started; jobs not started are left alone. So 132100 (£106,961.13 at 30 Nov) is labour on started works orders (WIP), not labour in finished stock: the GL carries no labour on finished made stock, while the take-on puts £711,785.32 of labour on it. The cut-over journal has to cover both.
+  - **Period 11:** closed in Access; Finance is processing period 12. The 30 Nov GL figures are final (139000 £4,083,250.26 + 132100 £106,961.13 = £4,190,211.39).
+  - **132200 (China):** not part of the stock take-on. It's just a nominal code, which needs to exist in Sage X3 (to check with Acuity).
+  - **Cut-over journal:** Claire will need Charlotte's help with the figures at the time.
+  - **Customer-owned (her note on the table):** "We will amend these at Go-live to reflect actuals." The build already takes James Ryan's field for customer-owned products from the next run, so values set in Access before the cut-over extract go straight into the stock file; values changed in Sage X3 afterwards are a stock revaluation there.
+  - **Open:** WIP at cut-over. Started works orders are migrated as works orders, so the WIP in 132000 / 132100 needs an opening balance in Sage X3, without Sage X3 charging that labour again when those orders finish. For Finance and Acuity.
+  - James hasn't yet sent the earlier reply to Claire (reimport question and account fixes). Redrafted with her answers.
