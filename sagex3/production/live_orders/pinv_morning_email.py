@@ -122,6 +122,7 @@ def build(L, created, auto, waiting, env, since, today=None):
     live = [r for r in rows if r["work"]["state"] != "done"]
     ready = [r for r in rows if r["status"] == "matched" and not r["test"] and not r["x3_id"]]
     test_ok = [r for r in rows if r["status"] == "matched" and r["test"] and not r["x3_id"]]
+    in_access = [r for r in live if r["status"] == "access"]      # 23 Dec: goods received in Access before go-live
     check = [r for r in live if r["status"] == "check"]
     nopo = [r for r in live if r["status"] == "no_po"]
     notread = [r for r in live if r["status"] == "not_read"]
@@ -202,6 +203,10 @@ def build(L, created, auto, waiting, env, since, today=None):
                     "Each matched its PO and the delivery booked in. On the screen: Tick all Matched, then Create ticked in "
                     "Sage X3 - they go in not posted, for Finance to post.")
         + test_section
+        + (T.section("Goods received in Access before go-live - to enter by hand",
+                     table(in_access, base + [("Work", work, False)], "to enter"),
+                     "Each matched its Access order and delivery. Sage X3 has no delivery for them, so they can't be created "
+                     "there: open the invoice on the screen to see what to enter, then mark it Done.") if in_access else "")
         + T.section("To check - something doesn't agree", table(check, base + [("Why", why, False), ("Work", work, False)],
                                                                  "to check"))
         + T.section("No PO found", table(nopo, base[:3] + [("Why", why, False), ("Work", work, False)], "with no PO"))
@@ -223,6 +228,7 @@ def build(L, created, auto, waiting, env, since, today=None):
         width="100%", extra=";max-width:1100px;background:#FFFFFF;border:1px solid #E2E8F0")
     subject = (("TEST (SDI Mig) · " if env == "mig" else "")
                + f"Supplier invoices: {len(ready)} ready to create, {len(check)} to check, {len(nopo)} no PO"
+               + (f", {len(in_access)} to enter by hand" if in_access else "")
                + (f" · {len(created)} created" if created else "") + f" · {today:%d %b}")
     return subject, body
 

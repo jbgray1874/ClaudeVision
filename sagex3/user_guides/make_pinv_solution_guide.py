@@ -58,7 +58,7 @@ h3{font-size:15.5px;margin:18px 0 4px}p{margin:8px 0}
 @media(max-width:760px){.routes{grid-template-columns:1fr}nav.toc{columns:1}h1{font-size:23px}.card{padding:16px}}
 """
 
-TAG = {"ok": "Built", "wip": "Still to build", "wait": "Waiting for Acuity", "live": "Needs live Sage X3"}
+TAG = {"ok": "Built", "wip": "Built, still to test", "wait": "Waiting for Acuity", "live": "Needs live Sage X3"}
 
 
 def tag(kind, text=None):
@@ -106,11 +106,12 @@ as the open parts are finished.</p>
 <div class="scroll"><table><tr><th>Part</th><th>Status</th><th>Detail</th></tr>
 <tr><td><b>Reading invoices and the matching rules</b></td><td>{tag("ok", "Built and tested")}</td><td>Tested on {READ} real invoices against
 Access's orders and deliveries. Of the {KEYED} Finance had keyed, {SAME} ({pct}%) matched exactly as keyed</td></tr>
-<tr><td><b>Creating matched invoices in Sage X3</b></td><td>{tag("wip", "Built, still to test")}</td><td>Tried with a stand-in for Sage X3.
+<tr><td><b>Creating matched invoices in Sage X3</b></td><td>{tag("wip")}</td><td>Tried with a stand-in for Sage X3.
 Not yet done against a real delivery in a Sage X3 test copy</td></tr>
 <tr><td><b>Access orders that have moved to Sage X3</b></td><td>{tag("wait")}</td><td>Works now from our own list of old and new
 order numbers, which isn't complete. Acuity's mapping will complete it (section 3)</td></tr>
-<tr><td><b>Goods received in Access before go-live, invoiced after</b></td><td>{tag("wip")}</td><td>The design is in section 2</td></tr>
+<tr><td><b>Goods received in Access before go-live, invoiced after</b></td><td>{tag("wip")}</td><td>Built on 23 December and tested on made-up invoices. Next, a trial on
+real ones (section 7)</td></tr>
 <tr><td><b>Connection to live Sage X3</b></td><td>{tag("wip", "To do before 4 January")}</td><td>Today the screen is connected to the Sage X3
 test copies only</td></tr>
 <tr><td><b>The full match inside Sage X3</b></td><td>{tag("live")}</td><td>Needs Goods In to be booking deliveries in Sage X3, from
@@ -142,7 +143,8 @@ their invoice to.</li></ul>
 <div class="route"><h4>C. Goods received in Access before go-live</h4>Delivered before 4 January, invoiced after
 <dl><dt>Order number</dt><dd>The Access number, as printed</dd>
 <dt>Matched against</dt><dd>A final copy of Access's orders and delivery notes, taken when Access stops. Read-only</dd>
-<dt>In Sage X3</dt><dd>Posted against Finance's accrual for goods received but not invoiced. How is still to be agreed</dd>
+<dt>In Sage X3</dt><dd>Entered by hand against Finance's accrual for goods received but not invoiced. The screen lists what to enter. How it's
+posted is still to be agreed</dd>
 <dt>Status</dt><dd>{tag("wip")}</dd></dl></div></div>
 
 <h3>One order can be in both systems</h3>
@@ -156,10 +158,14 @@ systems' numbers side by side, the whole order can be seen in one place. An exam
 <tr><td><b>Awaiting invoice</b></td><td><b>20</b>, matched to Access's final copy (C)</td><td><b>40</b>, matched to the Sage X3 delivery (B)</td></tr></table></div>
 <ul><li>An invoice for the <b>20</b> will be matched to Access's delivery.</li>
 <li>An invoice for the <b>40</b> will be matched to the Sage X3 delivery, and created in Sage X3.</li>
-<li>One invoice for <b>all 60</b> will show as a Check, with both parts listed, for Finance to enter by hand.</li></ul>
-<p>Two safeguards stop anything being paid twice. An invoice number already in Sage X3 for that supplier is always stopped,
-including the open invoices brought over from Access. And once an invoice is matched to an Access delivery (C), the screen will count that
-quantity as used, because Access itself will no longer be updated. The second safeguard is part of what's still to build.</p>
+<li>One invoice for <b>all 60</b> will show as a Check that gives both quantities, for Finance to enter by hand.</li>
+<li>If an invoice could be for either delivery, and its delivery note doesn't say, it's a Check too. The screen never guesses.</li></ul>
+<p>Three safeguards stop anything being paid twice:</p>
+<ul><li>An invoice number already in Sage X3 for that supplier is always stopped, including the open invoices brought over from
+Access.</li>
+<li>An invoice already entered in Access before go-live is stopped too, and marked Done.</li>
+<li>Once an invoice is matched to an Access delivery (C), that quantity counts as used. A second invoice for the same goods shows as
+a Check, and names the first one.</li></ul>
 <p>C gets smaller as suppliers invoice their last Access deliveries. On 9 December there were {RNI_LINES} order lines received
 and not yet invoiced.</p>"""),
 
@@ -209,6 +215,8 @@ Debbie and me.</p>"""),
         ("results", "What each result means, and what to do", f"""
 <div class="scroll"><table><tr><th>Result</th><th>Why</th><th>What to do</th></tr>
 <tr><td><b>Matched</b></td><td>Every line is on the order at the right price, delivered and not yet invoiced</td><td>Create it, then post it in Sage X3</td></tr>
+<tr><td><b>Matched - in Access</b></td><td>From 4 January: the goods were received in Access before go-live, and everything agrees (C)</td><td>Open it to see what to
+enter, enter it by hand in Sage X3 against the accrual, then mark it Done</td></tr>
 <tr><td><b>Check</b></td><td>The price differs from the order's</td><td>Ask the buyer or supplier. If the order is corrected in Sage X3, it turns Matched by itself</td></tr>
 <tr><td><b>Check</b></td><td>The goods aren't booked in yet</td><td>Ask Goods In. It turns Matched once they book the delivery</td></tr>
 <tr><td><b>Check</b></td><td>More is invoiced than is awaiting invoice</td><td>Ask the supplier: a part delivery, or charged too much</td></tr>
@@ -222,15 +230,19 @@ Debbie and me.</p>"""),
 <div class="scroll"><table><tr><th>What you see</th><th>What it means</th><th>What to do</th></tr>
 <tr><td><b>Matched</b>, with a Sage X3 PO beside the Access number</td><td>The order moved, and the goods were booked in Sage X3 (B)</td><td>Create it as normal</td></tr>
 <tr><td><b>Matched</b>, with a note that it's one of several possible Sage X3 orders</td><td>Our own list couldn't be certain</td><td>Check it's the right order before creating it. The mapping will end these</td></tr>
-<tr><td><b>Check</b>: goods aren't booked in yet</td><td>The order moved, but Sage X3 has no delivery for it</td><td>If the goods came before 4 January, it's C. If not, ask Goods In</td></tr>
-<tr><td><b>No PO</b></td><td>Everything on the order was received in Access, so it never moved (C), or the order isn't in our list</td><td>Until C is built: find the delivery
-in Access and key the invoice by hand against the accrual</td></tr></table></div>"""),
+<tr><td><b>Matched - in Access</b></td><td>The goods were received in Access before 4 January (C)</td><td>Enter it by hand against the accrual, from the list on the
+screen, then mark it Done</td></tr>
+<tr><td><b>Check</b>: could be for either delivery, or covers goods from both systems</td><td>The order was part-delivered at go-live</td><td>Look at the paper delivery note, and enter
+it by hand</td></tr>
+<tr><td><b>Check</b>: already entered in Access before go-live</td><td>Finance keyed it in Access</td><td>Nothing. It's marked Done, unless the totals differ</td></tr>
+<tr><td><b>Check</b>: goods aren't booked in yet</td><td>The order moved, but neither system has a delivery awaiting invoice</td><td>Ask Goods In</td></tr>
+<tr><td><b>No PO</b></td><td>The order number isn't in Sage X3, our list or Access</td><td>Check the number with the supplier or the buyer</td></tr></table></div>"""),
 
         ("limits", "What it can't do yet", f"""
 <ul><li><b>It isn't connected to live Sage X3.</b> It works with the two Sage X3 test copies, and is built so that it can't write to
 live by accident. Before 4 January it needs connecting to live, allowed to create purchase invoices.</li>
-<li><b>Goods received in Access before go-live (C)</b> aren't handled after 4 January yet. Today's matching against Access
-switches itself off that day. I'll change it to carry on from the final copy, for those deliveries only.</li>
+<li><b>Goods received in Access before go-live (C)</b> are matched, but not created in Sage X3. Finance enters them by hand until
+we've agreed how they're posted against the accrual.</li>
 <li><b>Our own list of order numbers isn't complete</b> until Acuity's mapping arrives.</li>
 <li><b>The match inside Sage X3 is unproven.</b> Goods In books real deliveries in Access until 4 January, so the test copies
 don't hold the deliveries that these invoices are for.</li></ul>
@@ -241,7 +253,8 @@ don't hold the deliveries that these invoices are for.</li></ul>
 <tr><td><b>Compare again with what Finance has keyed</b></td><td>Over the coming days</td><td>That results hold on the newest invoices</td></tr>
 <tr><td><b>Create an invoice in a Sage X3 test copy</b>, against a trial delivery booked there</td><td>Before 4 January</td><td>That Sage X3 accepts it, with the right
 prices, VAT and accounts. I'll ask Finance to look at the result</td></tr>
-<tr><td><b>Goods received in Access (C)</b>: build it, then test it with today's Access records as if Access had stopped</td><td>Before 4 January</td><td>That invoices for
+<tr><td><b>Goods received in Access (C)</b>, on real invoices: with a copy of Access as if it had stopped on an earlier day, compared with what
+Finance has keyed since</td><td>Before 4 January</td><td>That invoices for
 earlier deliveries match, and nothing can be matched twice</td></tr>
 <tr><td><b>Acuity's mapping</b></td><td>When it arrives</td><td>That every open Access order leads to its Sage X3 order</td></tr>
 <tr><td><b>The live connection</b></td><td>Before 4 January</td><td>That the screen can read live Sage X3, and create purchase invoices there</td></tr>
@@ -256,8 +269,8 @@ the delivery.</li>
 
         ("finance", "What I need from Finance", f"""
 <div class="scroll"><table><tr><th>Question</th><th>Why it matters</th></tr>
-<tr><td><b>Goods received in Access, invoiced after go-live:</b> how should these be posted in Sage X3 against the accrual?</td><td>It decides what the screen creates for C, if
-anything. It may need Acuity too</td></tr>
+<tr><td><b>Goods received in Access, invoiced after go-live:</b> how should these be posted in Sage X3 against the accrual?</td><td>It decides how these are entered, and whether the
+screen can ever create them. It may need Acuity too</td></tr>
 <tr><td><b>Old lines received and never invoiced:</b> can any be closed in Access before 4 January?</td><td>Of the {RNI_LINES} lines, {RNI_2023} are from 2023 and {RNI_2024} from 2024.
 Closing them leaves fewer to match against</td></tr>
 <tr><td><b>Carriage that isn't on the order:</b> accept it up to an amount, say £25, or always check it?</td><td>11 of the test invoices stopped only for carriage

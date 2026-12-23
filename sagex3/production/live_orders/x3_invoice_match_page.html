@@ -76,7 +76,7 @@ th.sk{cursor:pointer;white-space:nowrap}th.sk:hover{text-decoration:underline}th
 tr.cfrow th{padding:2px 3px;top:31px}tr.cfrow input{width:100%;min-width:56px;box-sizing:border-box;font-size:12px;padding:3px 5px}
 tr.cfrow input.on{outline:2px solid var(--y)}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-weight:700;font-size:12px;white-space:nowrap}
-.p-matched{background:var(--gb);color:var(--g)}.p-created{background:var(--g);color:#fff}.p-check{background:var(--ab);color:var(--a)}.p-no_po{background:var(--rb);color:var(--r)}.p-not_read{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.p-matched{background:var(--gb);color:var(--g)}.p-created{background:var(--g);color:#fff}.p-access{background:var(--gb);color:var(--g);box-shadow:inset 0 0 0 1px var(--g)}.p-check{background:var(--ab);color:var(--a)}.p-no_po{background:var(--rb);color:var(--r)}.p-not_read{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
 .tbl{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{position:sticky;top:0;background:var(--soft);z-index:1;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
@@ -187,7 +187,7 @@ body.sideopen #sdiChrome{display:none}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'},ST={matched:'Matched',created:'Created in Sage X3',check:'Check',no_po:'No PO',not_read:'Not read'};
+const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'},ST={matched:'Matched',access:'Matched - in Access',created:'Created in Sage X3',check:'Check',no_po:'No PO',not_read:'Not read'};
 let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search),m=location.hash.match(/key=([^&]+)/);
   HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;
   if(m)sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));if(m||HENV)history.replaceState(null,'',location.pathname);
@@ -224,7 +224,7 @@ function status(i){INFO=i;
    +(d.po_lines&&!i.suppliers?`<div class="si amber"><b class="wa">~ Sage X3 purchase orders: no suppliers yet</b><span class="muted">${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}). Suppliers are being read from Sage X3 with the receipts (a few minutes) - until then the supplier is found only through the PO, with no VAT check.</span></div>`:it(!!d.po_lines,'Sage X3 purchase orders',d.po_lines?`${i.po_lines.toLocaleString('en-GB')} PO lines (${ukd(d.po_lines)}), ${i.suppliers.toLocaleString('en-GB')} suppliers (${ukd(d.suppliers)})`:'Not pulled yet - Regenerate on Live Orders.'))
    +rtile(i)
    +ctile(i)
-   +qtile(i.test||{})+atile(i.access||{})
+   +qtile(i.test||{})+atile(i.access||{})+gtile(i.final||{})
    +it(i.register,'Access PO numbers → Sage X3',i.register?`legacy-number register: ${i.legacy_pos.toLocaleString('en-GB')} POs · price tolerance ${i.price_tol} per unit`:'No legacy-number register on the server yet: an invoice quoting an Access PO (5xxxxxx) finds no Sage X3 PO until it\'s built at the go-live load.')}
 
 // 9 Dec (James: "yes, build the test switch"): before go-live goods are booked in on Access and the migrated PO lines show
@@ -256,11 +256,25 @@ function setType(){const by=who();if(!by)return;const v=($('#itype')||{}).value|
   post('setting',JSON.stringify({invoice_type:v,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
 function qtile(t){TEST=t;testban();
   if(t.on)return `<div class="si amber"><b class="wa">~ Quantity check: TEST MODE</b><span class="muted">Invoiced quantities are compared with the PO line, NOT with what has been received. Switched on by ${esc(t.by)} ${esc(String(t.at).replace('T',' '))}; stops by itself on ${ukday(t.until)} (go-live).</span><div><button id="testoff" style="margin-top:6px">Switch test mode off</button></div></div>`;
-  return `<div class="si"><b class="ok">✓ Quantity check: against what's been received</b><span class="muted">The real check.${t.expired?' The test switch stopped working at go-live.':` Before go-live, receipts are still booked in Access, so nothing can match yet - switch test mode on for ${esc(ENVS[ENV])} to compare with the PO line's quantity instead (until ${ukday(t.until)}).`}</span><div><button id="teston" style="margin-top:6px">Switch test mode on</button></div></div>`}
+  return `<div class="si"><b class="ok">✓ Quantity check: against what's been received</b><span class="muted">The real check.${t.expired?' The test switch stopped working at go-live.':` Before go-live, receipts are still booked in Access, so nothing can match yet - switch test mode on for ${esc(ENVS[ENV])} to compare with the PO line's quantity instead (until ${ukday(t.until)}).`}</span>${t.expired?'':'<div><button id="teston" style="margin-top:6px">Switch test mode on</button></div>'}</div>`}
 // 15 Dec (James): a second test switch - match against Access's own purchase orders (an export on the server) until the
 // go-live load carries the Access order number. Results are TEST: they can't be created in Sage X3.
 let ACC={};
+// 23 Dec (James: "build Access matching"): from go-live, goods Goods In booked in ACCESS before it are matched to a final
+// copy of Access's orders and deliveries - always on from go-live; before it, a trial on one environment
+let FIN={};
+const fmoney=v=>Object.entries(v||{}).map(([c,x])=>`${esc(c)} ${Number(x).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}`).join(', ');
+function gtile(f){FIN=f;testban();const w=f.awaiting||{},
+    held=f.on?`Copy taken ${ukday(String(f.taken||'').slice(0,10))} ${esc(String(f.taken||'').slice(11,16))}${f.as_at?`, as if Access had stopped on ${ukday(f.as_at)}`:''}: ${(f.pos||0).toLocaleString('en-GB')} orders, ${(f.deliveries||0).toLocaleString('en-GB')} deliveries${w.lines!=null?`; received and not invoiced: ${w.lines.toLocaleString('en-GB')} lines, ${fmoney(w.value)}`:''}.`:'';
+  if(f.live&&f.missing)return `<div class="si ${f.on?'amber':''}"><b class="${f.on?'wa':'bad'}">${f.on?'~':'✗'} Goods received in Access: the final copy hasn't been taken</b><span class="muted">${f.on?'Using the last export from before go-live until it is. '+held:'Invoices for goods received in Access before go-live can\'t be matched.'} Tell James.</span></div>`;
+  if(f.live)return `<div class="si"><b class="ok">✓ Goods received in Access before go-live: matched to the final copy</b><span class="muted">${held} Each quantity is used once. These can't be created in Sage X3 - enter them by hand against the accrual and mark them Done.</span></div>`;
+  if(f.on)return `<div class="si amber"><b class="wa">~ Trial: as after go-live, with a trial copy of Access</b><span class="muted">Each invoice is matched to Sage X3 first, then to goods received in Access. ${held} Switched on by ${esc(f.by)} ${esc(String(f.set_at).replace('T',' '))}.</span><div><button id="finoff" style="margin-top:6px">Switch the trial off</button></div></div>`;
+  return `<div class="si"><b class="muted">— Goods received in Access before go-live: starts ${ukday(f.until)}</b><span class="muted">From then, invoices for goods booked in on Access are matched to a final copy of Access.${f.trial_there?' A trial copy is on the server, so it can be tried now.':''}</span>${f.trial_there?'<div><button id="finon" style="margin-top:6px">Try it on '+esc(ENVS[ENV])+'</button></div>':''}</div>`}
+function setFin(on){const by=who();if(!by)return;
+  if(on&&!confirm(`Try the go-live way of matching on ${ENVS[ENV]}?\n\nFor everyone using this screen on ${ENVS[ENV]}, until it's switched off: each invoice is matched to Sage X3 first, then to goods received in Access (the trial copy). "Match against Access (test)" is switched off.`))return;
+  post('setting',JSON.stringify({trial_final:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
 function atile(a){ACC=a;testban();
+  if(a.expired)return '';
   if(a.on)return `<div class="si amber"><b class="wa">~ Matching against ACCESS (test)</b><span class="muted">Invoices are matched to Access's own purchase orders and the deliveries Goods In booked in Access - the PO number as printed, part, price, and each delivery with the supplier's delivery note. Switched on by ${esc(a.by)} ${esc(String(a.at).replace('T',' '))}. Access PO lines ${a.exported?`as at <b>${esc(a.exported)}</b> (${a.pos} POs, ${a.deliveries||0} deliveries) - refreshed every ${a.every||5} minutes while this screen is open, and by the background reader`:'are being exported now - press Refresh in a minute'}.${a.error?` <b class="bad">Last refresh failed (${esc(String(a.error_at).replace('T',' '))}): ${esc(a.error)}</b>`:''} Nothing matched this way can be created in Sage X3. It stops by itself on ${ukday(a.until)} (go-live).</span><div><button id="accnow" style="margin-top:6px">↻ Refresh from Access now</button> <button id="accoff" style="margin-top:6px">Switch Access matching off</button></div></div>`;
   return `<div class="si"><b class="ok">✓ Matching against Sage X3's purchase orders</b><span class="muted">Until the go-live load carries the Access order number, most invoices quote an Access PO that Sage X3 can't be led to. To test the reading and matching on real invoices now, match them against Access's own purchase orders instead (test only, until ${ukday(a.until)}).</span><div><button id="accon" style="margin-top:6px">Match against Access (test)</button></div></div>`}
 function setAcc(on){const by=who();if(!by)return;
@@ -270,11 +284,11 @@ function setAcc(on){const by=who();if(!by)return;
 function accNow(b){b.disabled=true;b.textContent='Reading Access…';
   post('access_refresh','{}').then(r=>{$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg info">Access read: ${r.lines} PO lines, ${r.access.deliveries||0} deliveries, as at ${esc(r.access.exported)}.</div>`);load()})
   .catch(e=>{b.disabled=false;b.textContent='↻ Refresh from Access now';$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`)})}
-function testban(){$('#testban').innerHTML=(ACC.on?`<div class="testban">⚠ MATCHING AGAINST ACCESS for ${esc(ENVS[ENV])}: "Matched" here means Access's PO and what Access says was delivered cover the invoice. For testing only - nothing matched this way can be created in Sage X3.</div>`:'')+(TEST.on&&!ACC.on?`<div class="testban">⚠ TEST MODE for ${esc(ENVS[ENV])}: "Matched" here means the PO line's quantity covers the invoice - goods received are NOT checked. For testing before go-live only; it stops by itself on ${ukday(TEST.until)}.</div>`:'')}
+function testban(){$('#testban').innerHTML=(FIN.on&&FIN.trial?`<div class="testban">⚠ TRIAL on ${esc(ENVS[ENV])}: working as after go-live${FIN.as_at?`, as if Access had stopped on ${ukday(FIN.as_at)}`:''}. "Matched - in Access" means goods received in Access before then, from a trial copy.</div>`:'')+(ACC.on?`<div class="testban">⚠ MATCHING AGAINST ACCESS for ${esc(ENVS[ENV])}: "Matched" here means Access's PO and what Access says was delivered cover the invoice. For testing only - nothing matched this way can be created in Sage X3.</div>`:'')+(TEST.on&&!ACC.on?`<div class="testban">⚠ TEST MODE for ${esc(ENVS[ENV])}: "Matched" here means the PO line's quantity covers the invoice - goods received are NOT checked. For testing before go-live only; it stops by itself on ${ukday(TEST.until)}.</div>`:'')}
 function setTest(on){const by=who();if(!by)return;
   if(on&&!confirm(`Switch TEST MODE on for ${ENVS[ENV]}?\n\nInvoiced quantities will be compared with the PO line's quantity instead of what's been received, for everyone using this screen on ${ENVS[ENV]}, until you switch it off or go-live (${ukday(TEST.until)}).`))return;
   post('setting',JSON.stringify({test_qty_ordered:on,by})).then(()=>load()).catch(e=>$('#msgs').insertAdjacentHTML('beforeend',`<div class="msg err">${esc(e.message)}</div>`))}
-$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false);if(e.target.id==='itypeset')setType();if(e.target.id==='accon')setAcc(true);if(e.target.id==='accoff')setAcc(false);if(e.target.id==='accnow')accNow(e.target);
+$('#status').addEventListener('click',e=>{if(e.target.id==='teston'){e.preventDefault();setTest(true)}if(e.target.id==='testoff')setTest(false);if(e.target.id==='itypeset')setType();if(e.target.id==='accon')setAcc(true);if(e.target.id==='accoff')setAcc(false);if(e.target.id==='accnow')accNow(e.target);if(e.target.id==='finon')setFin(true);if(e.target.id==='finoff')setFin(false);
   if(e.target.id==='autoon'||e.target.id==='autooff')setAuto(e.target.id==='autoon')});
 // 14 Dec (James: "let them choose"): read new invoices automatically (the background reader, every 15 minutes) or only
 // when someone presses Read ticked / uploads. For everyone using the screen; who and when kept.
@@ -385,9 +399,9 @@ $('#cfclear').onclick=()=>{Object.keys(CF).forEach(k=>delete CF[k]);SORT={k:'',d
 // 16 Dec (James: "not useable ... show what is being worked on ... and what is next"): the control panel - each step with
 // what it is doing now; the next PDFs the reader will take, by name; the last ones read. Every count is a filter.
 const fname=s=>String(s||'').split(/[\\/]/).pop(),ukdt=d=>{d=String(d||'');return d.length>=16?d.slice(8,10)+'/'+d.slice(5,7)+' '+d.slice(11,16):ukd(d)};
-function flow(){const a=INFO.auto||{},n={matched:0,created:0,check:0,no_po:0,not_read:0},w={todo:0,query:0,done:0};
+function flow(){const a=INFO.auto||{},n={matched:0,access:0,created:0,check:0,no_po:0,not_read:0},w={todo:0,query:0,done:0};
   ROWS.forEach(r=>{n[r.status]=(n[r.status]||0)+1;w[wk(r)]++});
-  const src=ACC.on?'Access (test)':'Sage X3',base=(a.source||'').includes('copy')?'the copy on the server':'PL Invoices';
+  const src=ACC.on?'Access (test)':FIN.on?'Sage X3, and Access for goods received before go-live':'Sage X3',base=(a.source||'').includes('copy')?'the copy on the server':'PL Invoices';
   const rd=a.paused?['Switched off','nothing new is read until it\'s switched on (Settings and checks)','off']
     :a.state==='running'?['Reading now',esc(fname(a.current)||'…')+(a.read_now?` · ${a.read_now} done this run`:''),'live']
     :a.state==='capped'?['Day\'s limit reached',`${a.today} of ${a.max_day} read today - carries on tomorrow`,'warn']
@@ -399,7 +413,7 @@ function flow(){const a=INFO.auto||{},n={matched:0,created:0,check:0,no_po:0,not
   $('#cpsub').textContent=`· ${ENVS[ENV]} · updates itself every 30 seconds`;
   $('#flow').innerHTML=box('1 · Saved by Finance',`${a.found!=null?a.found:'-'} PDFs`,`in ${base}, saved in the last ${a.days||14} days`)+ar
     +box('2 · Reading - automatic',rd[0],rd[1]+`<br>${a.waiting!=null&&!a.paused?`<b>${a.waiting}</b> waiting · `:''}every ${a.every||15} minutes`,rd[2])+ar
-    +box('3 · Matched - straight away',`${ROWS.length} read`,`against ${esc(src)}:${ACC.on?' <button class="accb" id="flacc0" title="Match against Sage X3\'s own purchase orders again">Switch back to Sage X3</button>':(ACC.expired?'':' <button class="accb" id="flacc1" title="Testing before go-live: match against Access\'s own POs and deliveries (nothing matched this way can be created in Sage X3)">Match against Access (test)</button>')}<br>${cf('matched',n.matched+' matched')}${cf('check',n.check+' check')}${cf('no_po',n.no_po+' no PO')}${n.not_read?cf('not_read',n.not_read+' not read'):''}`)+ar
+    +box('3 · Matched - straight away',`${ROWS.length} read`,`against ${esc(src)}:${ACC.on?' <button class="accb" id="flacc0" title="Match against Sage X3\'s own purchase orders again">Switch back to Sage X3</button>':(ACC.expired?'':' <button class="accb" id="flacc1" title="Testing before go-live: match against Access\'s own POs and deliveries (nothing matched this way can be created in Sage X3)">Match against Access (test)</button>')}<br>${cf('matched',n.matched+' matched')}${FIN.on||n.access?cf('access',n.access+' in Access'):''}${cf('check',n.check+' check')}${cf('no_po',n.no_po+' no PO')}${n.not_read?cf('not_read',n.not_read+' not read'):''}`)+ar
     +box('4 · Finance\'s to-do list',cw('todo',w.todo+' to do'),`${cw('query',w.query+' query')}${cw('done',w.done+' done')}<br>Farhana and Debbie`)+ar
     +box('5 · In Sage X3',cf('created',n.created+' created'),'not posted - Finance posts them in Sage X3');
   const q=(a.queue||[]).filter(x=>x.name!==a.current),more=Math.max(0,(a.waiting||0)-q.length-(a.current?1:0));
@@ -423,11 +437,11 @@ $('#flow').onclick=e=>{if(e.target.id==='flacc1'){setAcc(true);return}if(e.targe
 $('#qdone').onclick=e=>{const d=e.target.closest('[data-id]');if(d)detail(d.dataset.id)};
 $('#attn').onclick=e=>{if(e.target.id!=='opset')return;e.preventDefault();$('#setd').open=true;$('#setd').scrollIntoView({behavior:'smooth',block:'start'})};
 setInterval(()=>{if(document.hidden||BUSY)return;const gen=GEN;get('info').then(i=>{if(gen!==GEN)return;const more=i.read!==INFO.read;status(i);if(more)list();else flow()}).catch(()=>{})},30000);
-function rows(keepHead){const c={matched:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
+function rows(keepHead){const c={matched:0,access:0,check:0,no_po:0,not_read:0};ROWS.forEach(r=>c[r.status]=(c[r.status]||0)+1);
   const wc={todo:0,query:0,done:0};ROWS.forEach(r=>wc[wk(r)]++);
   $('#chips').innerHTML=`<span class="chip${!FILTER&&WF==='*'?' on':''}" data-all="1">All ${ROWS.length}</span><span class="cl">To-do list:</span>`
     +['todo','query','done'].map(k=>`<span class="chip${WF===k?' on':''}" data-w="${k}">${WS[wst(k)]} ${wc[k]}</span>`).join('')
-    +`<span class="cl">Match:</span>`+Object.keys(ST).map(s=>`<span class="chip${FILTER===s?' on':''}" data-f="${s}"><span class="pill p-${s}">${ST[s]}</span> ${c[s]||0}</span>`).join('');
+    +`<span class="cl">Match:</span>`+Object.keys(ST).filter(s=>s!=='access'||FIN.on||c.access).map(s=>`<span class="chip${FILTER===s?' on':''}" data-f="${s}"><span class="pill p-${s}">${ST[s]}</span> ${c[s]||0}</span>`).join('');
   const q=$('#q').value.trim().toLowerCase(),v=cfApply(ROWS.filter(r=>(!FILTER||r.status===FILTER)&&(WF==='*'||wk(r)===WF)&&(!q||JSON.stringify(r).toLowerCase().includes(q))));
   if(!keepHead||!$('#thead').children.length)thead();
   {const parts=[FILTER?ST[FILTER]:'',WF!=='*'?WS[wst(WF)]:'',...COLS.filter(x=>(CF[x.k]||'').trim()).map(x=>`${x.t}: ${CF[x.k].trim()}`),q?`search: ${q}`:''].filter(Boolean);
@@ -491,6 +505,7 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
   h+=`<div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${String(v??'').startsWith('<')?v:esc(v)}</div>`).join('')}</div>`;
   if(m.notes&&m.notes.length)h+=`<div class="msg info" style="margin-top:10px">${m.notes.map(esc).join('<br>')}</div>`;
   if((m.reasons||[]).length)h+=`<div class="msg ${m.status==='check'?'warn':'err'}" style="margin-top:10px"><b>Why it needs a look:</b><br>${m.reasons.map(esc).join('<br>')}</div>`;
+  else if(m.status==='access')h+=`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched to goods received in Access before go-live${m.test?' (trial)':''}:</b> every line found on Access's order at its price, against deliveries booked in there and not invoiced, and the totals add up. Sage X3 has no delivery for these goods, so it can't be created there: enter it by hand against the accrual, then mark it Done.</div>`;
   else if(m.status==='matched'&&m.source==='access')h+=`<div class="testban" style="margin-top:10px">✓ Matched against ACCESS (test): every line found on Access's PO at its price, against the deliveries Goods In booked in Access that are awaiting invoice, and the totals add up. A test match - it can't be created in Sage X3.</div>`;
   else if(m.status==='matched')h+=m.test?`<div class="testban" style="margin-top:10px">✓ Matched in TEST MODE: every line found on the PO at the PO's price, no more than the PO line's quantity, and the totals add up. Goods received were NOT checked.</div>`
     :`<div class="msg info" style="margin-top:10px;background:var(--gb);color:var(--g)"><b>✓ Matched:</b> every line found on the PO at the PO's price, against deliveries booked in and awaiting invoice in Sage X3, the totals add up and it isn't in Sage X3 already.</div>`;
@@ -514,6 +529,10 @@ function show(D){const r=D.row,d=D.data||{},m=D.match,c=D.claude||{};
     +`</tbody></table></div>`).join('')
     +`<p class="muted" style="margin:4px 0">The delivery note itself is paper - Goods In types its number when they book the goods in, which is what's shown here.</p>`;
   if(m.created){const c=m.created;h+=`<div class="msg info" style="margin-top:10px;background:var(--g);color:#fff"><b>✓ Created in Sage X3:</b> purchase invoice <b>${esc(c.id)}</b>, not posted - for Finance to check and post in Sage X3 (Purchasing &gt; Invoices). By ${esc(c.by)}, ${esc(String(c.at).replace('T',' '))}.${c.url?` <a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">Open it in Sage X3</a>`:''}</div>`}
+  if(m.access_entry){const v=m.access_entry;h+=`<h3>What to enter by hand</h3>
+    <div class="kv"><div>Supplier</div><div>${esc(v.supplier)}</div><div>Supplier's invoice no.</div><div>${esc(v.supplier_document)}</div><div>Invoice date</div><div>${ukd(v.document_date)}</div><div>Currency</div><div>${esc(v.currency)}</div><div>Net / VAT / gross</div><div>${money(v.net)} / ${money(v.vat)} / ${money(v.gross)}</div></div>
+    <div class="tbl" style="max-height:none;margin-top:6px"><table><thead><tr><th>Delivery in Access</th><th>Access PO / line</th><th>Part</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Net</th></tr></thead><tbody>`
+    +v.lines.map(x=>`<tr><td>${esc(x.receipt)}</td><td>${esc(x.po)} / ${esc(x.po_line)}</td><td>${esc(x.part)}</td><td class="n">${x.qty??''}</td><td class="n">${x.price??''}</td><td class="n">${money(x.net)}</td></tr>`).join('')+`</tbody></table></div>`}
   if(m.x3_invoice&&!m.created){const v=m.x3_invoice,c=INFO.create||{},can=c.allowed&&c.write&&c.type&&!v.test&&v.lines.every(x=>x.receipt);h+=`<h3>Step 6 - the Sage X3 purchase invoice, not posted</h3>
     <p class="muted" style="margin:0 0 6px">${can?`<b>Create in Sage X3</b> makes this purchase invoice in ${esc(ENVS[ENV])}, not posted, each line against its receipt - for Finance to check and post there. Created once only, with your name.`:`What the portal would create in Sage X3 (not posted), for Finance to check. ${v.test?'<b>TEST MODE: no receipts behind it - it can\'t be created.</b>':!c.allowed?`Creating is switched on for ${(c.envs||[]).map(e=>esc(ENVS[e])).join(', ')||'no environment'} only.`:!c.write?'The write connection isn\'t set up on the server.':!c.type?'Choose the invoice type in the Ready panel first.':''}`}</p>
     ${can?`<p><button class="btn" id="mkx3" style="background:var(--g);color:#fff;border-color:var(--g)">Create in Sage X3 (${esc(ENVS[ENV])}) - not posted</button> <span class="muted">invoice type ${esc(c.type)}</span></p>`:''}

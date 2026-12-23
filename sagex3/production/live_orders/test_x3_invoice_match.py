@@ -693,6 +693,212 @@ d = look(read(inv("A06")))
 ok(d["match"]["pos"] == ["POH-T001"] and not d["row"]["test"] and "awaiting invoice" in reasons(d),
    "switched off: back to Sage X3's own POs and receipts (POH-T001, checked against its deliveries)")
 
+print("== 23 Dec: goods received in Access before go-live - matched from go-live to a final copy of Access")
+_quiet = lambda *_: None
+ok(M.FINAL_PO_WHERE in M.ACCESS_EXPORT_SQL.replace("WHERE  p.POR_ORDER_DATE >= DATEADD(month, -18, GETDATE())", M.FINAL_PO_WHERE)
+   and M.FINAL_DVY_WHERE in M.ACCESS_DVY_SQL.replace(
+       "WHERE  d.DVY_TRANS_TYPE = 'RS' AND d.DVY_DATE >= DATEADD(month, -18, GETDATE())", M.FINAL_DVY_WHERE),
+   "the final copy reads every line still awaiting invoice, however old")
+
+
+class FakeCur:                                       # stands in for Access: keeps the SQL, gives nothing back
+    seen = []
+    description = [("PUL_SUPCODE",)]
+
+    def execute(self, q, *a):
+        FakeCur.seen.append(q)
+
+    def fetchall(self):
+        return []
+
+    def fetchone(self):
+        return None
+
+
+class FakeCn:
+    def cursor(self):
+        return FakeCur()
+
+    def close(self):
+        pass
+
+
+_conn = M._access_conn
+M._access_conn = lambda: FakeCn()
+try:
+    M.access_final(say=_quiet)
+    _r = "taken"
+except M.ReadError as e:
+    _r = str(e)
+M._access_conn = _conn
+ok("Not taken" in _r and not M.access_file(M._copy_dir()).exists(), "Access giving nothing back: no final copy is written, and it says so")
+ok(all(q.lstrip().upper().startswith(("SELECT", "WITH", "--")) for q in FakeCur.seen) and "POR_QTY_INVOICED, 0)" in FakeCur.seen[0]
+   and "DVY_QTY_INVOICED, 0))" in FakeCur.seen[1], "  ... it only ever reads (SELECT), with the wider rule in both queries")
+
+#  Access when it stopped. 5029998 is on Sage X3 too, as POH-T001 (the register): 8 of BOX06 came in on Access, 12 were still to come
+F_ROWS = [["5029998", 1, "20261120", "TPK01", "S1", "BOX06", "EA", "GBP", 20, 8, 0, 0, 5.0],
+          ["5060001", 1, "20230310", "TPK01", "S1", "BOX06", "EA", "GBP", 10, 10, 0, 0, 5.0],
+          ["5060002", 1, "20261101", "TPK01", "S1", "RAIL1", "EA", "GBP", 6, 6, 2, 0, 9.0],
+          ["5060003", 1, "20261101", "TPK01", "S1", "PNL02", "EA", "GBP", 5, 5, 0, 5, 12.5],
+          ["5060004", 1, "20261101", "TPK01", "S1", "BOX06", "EA", "GBP", 30, 30, 0, 0, 5.0]]
+F_DVY = [[911, 8001, 1, "5029998", "BOX06", "20261128", 8, 0, 8, 40.0, "OLD-1", "TPK01"],
+         [912, 8002, 2, "5060001", "BOX06", "20230320", 10, 0, 10, 50.0, "OLD-2", "TPK01"],
+         [913, 8003, 3, "5060002", "RAIL1", "20261110", 6, 0, 6, 54.0, "OLD-3", "TPK01"],
+         [914, 8004, 4, "5060003", "PNL02", "20261110", 5, 5, 0, 62.5, "OLD-4", "TPK01"],
+         [915, 8005, 5, "5060004", "BOX06", "20261110", 10, 0, 10, 50.0, "OLD-5A", "TPK01"],
+         [916, 8006, 6, "5060004", "BOX06", "20261117", 20, 0, 20, 100.0, "OLD-5B", "TPK01"]]
+F_PL = [["TPK01", "S1", "F-DONE", "INV", "20261110", "GBP", 75.00, "5060003", "90001"],
+        ["TPK01", "S1", "F-DIFF", "INV", "20261110", "GBP", 99.00, "5060003", "90002"],
+        ["OTH01", "S2", "F-SAME", "INV", "20250110", "GBP", 60.00, "5011111", "90003"]]
+M.TEST_UNTIL = "2026-12-20"                          # go-live has passed
+_inf = M.get_info("mig")["final"]
+ok(_inf["live"] and _inf["missing"] and _inf["on"] and not _inf["final"], "from go-live with no final copy yet: the last export is used, and the screen says it's missing")
+A_ = M.access_final(say=_quiet, data=(F_ROWS, F_DVY, F_PL))
+ok(A_["awaiting"]["lines"] == 4 and A_["awaiting"]["value"] == {"GBP": 40.0 + 50.0 + 36.0 + 150.0} and A_["awaiting"]["years"] == {"2023": 1, "2026": 3},
+   f"the final copy says what is received and not invoiced, for Finance's accrual ({A_['awaiting']})")
+_inf = M.get_info("mig")["final"]
+ok(_inf["on"] and _inf["final"] and not _inf["missing"] and _inf["pos"] == 5 and M.get_info("uat")["final"]["on"],
+   "the final copy is used from then on, on every environment, with no switch")
+try:
+    M.access_final(say=_quiet, data=(F_ROWS, F_DVY, F_PL)); _r = "overwritten"
+except M.ReadError as e:
+    _r = str(e)
+ok("taken already" in _r, "a second final copy is refused")
+M.access_final(say=_quiet, data=(F_ROWS, F_DVY, F_PL), again=True)
+ok(len(list((TMP / "work" / "access").glob("final_*"))) == 1 and M.access_file(M._copy_dir()).exists(), "  ... unless asked for (--again), and the earlier one is kept")
+
+
+def when(key, day):
+    READS[key]["invoice_date"] = day
+    return key
+
+
+def st_(d):
+    return d["row"]["status"]
+
+
+d = look(read(inv("F1", po="5060001", lines=(("BOX06", 6, 5.00),))))
+ok(st_(d) == "access" and not d["row"]["test"] and d["match"]["access_entry"]["lines"][0]["qty"] == 6 and d["po_view"],
+   f"an order only Access had (2023): matched to the goods received there, with what to enter by hand ({reasons(d)})")
+f1 = d["row"]["id"]
+ok("received in Access before go-live" in refused({"id": f1, "by": "Tester", "confirm": "F1"}), "  ... and it can't be created in Sage X3")
+time.sleep(1.1)                                      # read_at is to the second, and decides who comes first
+d = look(read(inv("F2", po="5060001", lines=(("BOX06", 6, 5.00),))))
+ok(st_(d) == "check" and "only 4" in reasons(d) and "matched to invoice F1" in reasons(d),
+   f"a second invoice for the same goods: only the 4 left, and it names the invoice that took the rest ({reasons(d)})")
+time.sleep(1.1)
+d = look(read(inv("F3", po="5060001", lines=(("BOX06", 4, 5.00),))))
+ok(st_(d) == "access", f"  ... a third for exactly the 4 left is matched ({reasons(d)})")
+time.sleep(1.1)
+d = look(read(inv("F4", po="5060001", lines=(("BOX06", 1, 5.00),))))
+ok(st_(d) == "check" and "nothing left to invoice" in reasons(d) and "F1" in reasons(d) and "F3" in reasons(d),
+   f"  ... and a fourth finds nothing left ({reasons(d)})")
+ok(st_(look(f1)) == "access", "  ... while the first keeps its match when looked at again")
+d = look(read(inv("F5", po="5060002", lines=(("RAIL1", 6, 9.00),))))
+ok(st_(d) == "check" and "rejected in Access" in reasons(d), f"goods rejected in Access aren't paid for ({reasons(d)})")
+d = look(read(inv("F6", po="5060002", lines=(("RAIL1", 4, 9.00),))))
+ok(st_(d) == "access", f"  ... the 4 accepted are ({reasons(d)})")
+d = look(read(inv("F-DONE", po="5060003", lines=(("PNL02", 5, 12.50),))))
+ok(st_(d) == "check" and "Already entered in Access before go-live (dated 10/11/26)" in reasons(d) and d["row"]["work"]["state"] == "done",
+   f"entered in Access before go-live: stopped, and Done by itself ({reasons(d)[:90]})")
+d = look(read(inv("F-DIFF", po="5060003", lines=(("PNL02", 5, 12.50),))))
+ok(st_(d) == "check" and "gross of 99.00" in reasons(d) and d["row"]["work"]["state"] == "", "  ... with a different gross: stopped, but left To do for someone to look at")
+d = look(read(inv("F-SAME", po="5060004", lines=(("BOX06", 10, 5.00),), dn=("OLD-5A",))))
+ok(st_(d) == "access", f"another supplier's old invoice with the same number doesn't stop a new one ({reasons(d)})")
+d = look(read(inv("F7", po="5060004", lines=(("BOX06", 15, 5.00),), dn=("OLD-5B",))))
+ok(st_(d) == "access" and d["match"]["lines"][0]["receipts"][0]["receipt"] == "GRN 8006", "the delivery note picks the delivery in Access")
+
+# one order on both systems: 8 received in Access; on Sage X3 6 awaiting on DN-23709
+d = look(read(inv("G1", po="5029998", lines=(("BOX06", 6, 5.00),), dn=("DN-23709",))))
+ok(st_(d) == "matched" and d["match"]["route"] == "x3" and d["match"]["pos"] == ["POH-T001"] and d["match"]["x3_invoice"],
+   f"on both systems, the delivery note is Sage X3's: matched there, and can be created ({reasons(d)})")
+d = look(read(inv("G2", po="5029998", lines=(("BOX06", 6, 5.00),))))
+ok(st_(d) == "check" and "either delivery" in reasons(d) and not d["match"]["x3_invoice"], f"  ... no delivery note, either could be right: Check, never a guess ({reasons(d)[:80]})")
+d = look(read(inv("G3", po="5029998", lines=(("BOX06", 14, 5.00),))))
+ok(st_(d) == "check" and "Covers goods from both systems" in reasons(d), f"  ... 14 invoiced = 8 in Access + 6 in Sage X3: Check, says so ({reasons(d)[:90]})")
+d = look(read(when(inv("G4", po="5029998", lines=(("BOX06", 7, 5.00),)), "2026-12-22")))
+ok(st_(d) == "check" and "may not be booked in on Sage X3 yet" in reasons(d),
+   f"  ... dated after go-live, only Access has enough, but more was still to come: Check ({reasons(d)[:80]})")
+d = look(read(inv("G5", po="5029998", lines=(("BOX06", 8, 5.00),), dn=("OLD-1",))))
+ok(st_(d) == "access" and d["match"]["pos"] == ["5029998"], f"  ... the delivery note is Access's: matched there ({reasons(d)})")
+d = look(read(inv("G6", po="POH-T001", lines=(("BOX06", 6, 5.00),), dn=("DN-23709",))))
+ok(st_(d) == "matched" and d["match"]["route"] == "x3", "an invoice quoting a Sage X3 order is matched only there, as before")
+d = look(read(inv("G7", po="5099999", lines=(("BOX06", 6, 5.00),))))
+ok(st_(d) == "no_po", "an order in neither: No PO")
+
+# Finance marks one Done after entering it by hand: its goods stay used, and it goes first
+f2 = [r["id"] for r in M.get_list("mig")["rows"] if r["invoice_number"] == "F2"][0]
+M.post_mark(json.dumps({"ids": [f1], "state": "done", "by": "Tester"}).encode())
+rows_ = {r["invoice_number"]: r for r in M.get_list("mig")["rows"]}
+ok(rows_["F1"]["status"] == "access" and rows_["F1"]["work"]["state"] == "done" and rows_["F2"]["status"] == "check", "an invoice marked Done keeps the goods it was matched to")
+n_ = M.get_list("mig")["counts"] if "counts" in M.get_list("mig") else {}
+ok(sum(1 for r in rows_.values() if r["status"] == "access") >= 6 and "Access delivery, received before go-live" in M.get_csv("mig")[1],
+   "the list and the Excel (CSV) say which are for goods received in Access")
+import pinv_morning_email as ME  # noqa: E402
+try:
+    _L = M.get_list("mig")
+    subj, body = ME.build(_L, [], {}, [], "mig", dt.date.today())
+    ok("to enter by hand" in subj and "Goods received in Access before go-live" in body, f"the morning email lists them apart ({subj})")
+except Exception as e:                               # noqa: BLE001
+    ok(False, f"the morning email lists them apart ({type(e).__name__}: {e})")
+try:
+    M.post_setting(json.dumps({"trial_final": True, "by": "Tester"}).encode(), env="mig"); _r = "accepted"
+except M.ReadError as e:
+    _r = str(e)
+ok("Go-live has passed" in _r, "after go-live there is no trial to switch on")
+M.TEST_UNTIL = _until
+
+# before go-live: the trial
+ok(not M.get_info("mig")["final"]["on"] and st_(look(f1)) == "no_po", "before go-live none of this is on, even with a final copy there")
+try:
+    M.post_setting(json.dumps({"trial_final": True, "by": "Tester"}).encode(), env="mig"); _r = "accepted"
+except M.ReadError as e:
+    _r = str(e)
+ok("no trial copy" in _r, "the trial needs a trial copy first")
+#  as at 15 Dec: delivery 922 came after; T-LATE was entered in Access on 16 Dec for delivery 921, T-EARLY on 10 Dec
+#  T-NEW is for delivery 922 itself: goods that would be booked in on Sage X3, so the trial must not match it
+T_ROWS = [["5070001", 1, "20261101", "TPK01", "S1", "BOX06", "EA", "GBP", 30, 20, 0, 20, 5.0]]
+T_DVY = [[921, 8101, 1, "5070001", "BOX06", "20261130", 15, 15, 0, 75.0, "T-1", "TPK01"],
+         [922, 8102, 2, "5070001", "BOX06", "20261218", 5, 5, 0, 25.0, "T-2", "TPK01"]]
+T_PL = [["TPK01", "S1", "T-EARLY", "INV", "20261210", "GBP", 30.00, "5070001", "91001"],
+        ["TPK01", "S1", "T-LATE", "INV", "20261216", "GBP", 60.00, "5070001", "91002"],
+        ["TPK01", "S1", "T-NEW", "INV", "20261219", "GBP", 30.00, "5070001", "91003"]]
+M.access_export(rows=T_ROWS, deliveries=T_DVY, pl=T_PL, say=_quiet)
+tl = read(inv("T-LATE", po="5070001", lines=(("BOX06", 10, 5.00),), dn=("T-1",)))
+tn = read(when(inv("T-NEW", po="5070001", lines=(("BOX06", 5, 5.00),), dn=("T-2",)), "2026-12-19"))
+te = read(inv("T-EARLY", po="5070001", lines=(("BOX06", 5, 5.00),), dn=("T-1",)))
+try:
+    M.access_final(as_at="2026-12-15", say=_quiet, data=(T_ROWS, T_DVY, T_PL)); _r = "taken"
+except M.ReadError as e:
+    _r = str(e)
+ok("trial copy only" in _r, "the final copy is always Access as it stands, never as at another day")
+A_ = M.access_final(trial=True, as_at="2026-12-15", say=_quiet, data=(T_ROWS, T_DVY, T_PL))
+ok(A_["awaiting"]["lines"] == 1 and A_["awaiting"]["value"] == {"GBP": 50.0} and A_["deliveries"] == 1 and A_["ledger"] == 1,
+   f"a trial as at 15 Dec: the later delivery is left out, and the 10 invoiced on the 16th are back to awaiting ({A_['awaiting']})")
+r_ = M.post_setting(json.dumps({"trial_final": True, "by": "Tester"}).encode(), env="mig")
+ok(r_["final"]["on"] and r_["final"]["trial"] and not M.access_on("mig") and not M.get_info("uat")["final"]["on"],
+   "the trial is on for SDI Mig only, and the older Access test is off")
+d = look(tl)
+ok(st_(d) == "access" and d["row"]["test"] and d["row"]["access_keyed"]["found"],
+   f"in the trial, the invoice Finance entered later is matched to Access's delivery - and shown as keyed since ({reasons(d)})")
+d = look(te)
+ok(st_(d) == "check" and "Already entered in Access before go-live" in reasons(d), "  ... and the one entered before that day is stopped")
+import pinv_selftest as PS  # noqa: E402
+import contextlib  # noqa: E402
+import io  # noqa: E402
+_keep = (M._settings, M.access_on)
+with contextlib.redirect_stdout(io.StringIO()):
+    f_ = PS.from_screen("mig", trial=True)
+    tk_ = PS.trial_key(M, "mig")
+M._settings, M.access_on = _keep
+s_ = PS.score(PS.read_csv(f_))
+ok("_TRIAL" in f_.name and any(r["invoice"] == "T-LATE" for r in s_["agree"]) and any(r["invoice"] == "T-EARLY" for r in s_["before"]) and not s_["wrong"],
+   f"the self-test scores the trial against what Finance keyed ({PS.summary_lines(s_)[2]})")
+ok(st_(look(tn)) != "access" and (tk_["before"], tk_["before_ok"], tk_["after"], tk_["after_wrong"]) == (1, 1, 1, []),
+   f"  ... with its own answer key: goods in before that day must match, later ones must not ({'; '.join(x.strip() for x in PS.trial_lines(tk_)[1:])})")
+M.post_setting(json.dumps({"trial_final": False, "by": "Tester"}).encode(), env="mig")
+ok(not M.get_info("mig")["final"]["on"] and st_(look(tl)) != "access", "the trial switched off: back to Sage X3 only")
+
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{'ALL PASS' if not FAILS else f'{len(FAILS)} FAILED'} - SDI Purchase Stock Invoice Match tests")
 sys.exit(1 if FAILS else 0)

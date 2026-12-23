@@ -24,7 +24,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-STATUS = {"matched": "Matched", "created": "Created in Sage X3", "check": "Check", "no_po": "No PO",
+STATUS = {"matched": "Matched", "access": "Matched - in Access", "created": "Created in Sage X3", "check": "Check", "no_po": "No PO",
           "not_read": "Not read"}
 
 # a Check reason -> the kind of difference, first match wins (the screen's own wording, x3_invoice_match.match)
@@ -45,7 +45,7 @@ KINDS = [
 
 # the session's scenarios (training plan, section 3): how to find a real invoice for each in the CSV
 SCENARIOS = [
-    ("S1", "Matched, already keyed in Access", lambda r: r["status"] == "matched" and r["keyed"] == "yes"),
+    ("S1", "Matched, already keyed in Access", lambda r: r["status"] in ("matched", "access") and r["keyed"] == "yes"),
     ("S2", "Matched, not keyed yet", lambda r: r["status"] == "matched" and r["keyed"] == "no"),
     ("S3", "Price differs", lambda r: "Price differs" in r["kinds"]),
     ("S4", "Goods not booked in yet", lambda r: "Not booked in yet" in r["kinds"]),
@@ -92,19 +92,21 @@ def read_csv(path):
 
 def score(rows):
     n = len(rows)
-    access = sum(1 for r in rows if "Access" in r["basis"])
+    access = sum(1 for r in rows if "Access" in r["basis"] or r["keyed"])
     by = Counter(r["status"] for r in rows)
     # 15 Dec (fix 1): a copy of a PDF already read isn't an invoice to process - left out of the scoring, counted apart
     copies = [r for r in rows if r["status"] == "not_read" and r["reasons"].startswith("A copy")]
-    keyed = [r for r in rows if r["keyed"] == "yes" and r not in copies]
-    agree = [r for r in keyed if r["status"] in ("matched", "created")]
-    differ = [r for r in keyed if r["status"] not in ("matched", "created")]
+    # 23 Dec (--trial): entered in Access before the copy was taken - rightly refused, so not one to agree on
+    before = [r for r in rows if r["reasons"].startswith("Already entered in Access before go-live")]
+    keyed = [r for r in rows if r["keyed"] == "yes" and r not in copies and r not in before]
+    agree = [r for r in keyed if r["status"] in ("matched", "access", "created")]
+    differ = [r for r in keyed if r["status"] not in ("matched", "access", "created")]
     misread = [r for r in rows if r["same_gross"] == "NO"]
     # 15 Dec (the test plan): the one result that must be 0 before go-live - Matched (it could be created in Sage X3 as
     # it stands) but its gross isn't what Finance keyed in Access for that invoice
     # 15 Dec: a Check whose only reason is Access's different gross would have been Matched on the rules alone - still a
     # wrong match (the screen only stops it while testing against Access)
-    wrong = [r for r in misread if r["status"] in ("matched", "created") or (r["status"] == "check" and all(
+    wrong = [r for r in misread if r["status"] in ("matched", "access", "created") or (r["status"] == "check" and all(
         x.strip().startswith("Keyed in Access") for x in r["reasons"].split(" | ") if x.strip()))]
     kinds = Counter(k for r in rows for k in r["kinds"])
     nopo = Counter(re.sub(r"\d{3,}", "#", (r["reasons"].split("|")[0] if r["reasons"] else "no reason given")).strip()[:90]
@@ -115,7 +117,7 @@ def score(rows):
             if len(cases[sid]) < 3 and test(r):
                 cases[sid].append(r)
     return dict(n=n, access=access, by=by, keyed=keyed, agree=agree, differ=differ, misread=misread, kinds=kinds,
-                nopo=nopo, cases=cases, wrong=wrong, copies=copies)
+                nopo=nopo, cases=cases, wrong=wrong, copies=copies, before=before)
 
 
 def summary_lines(s):
@@ -125,6 +127,8 @@ def summary_lines(s):
                                         "no answer key; switch it on and download again"),
              "By result: " + ", ".join(f"{STATUS.get(x, x)} {c}" for x, c in s["by"].most_common())
              + (f" (of the Not read, {len(s['copies'])} are copies of a PDF read already - left out below)" if s.get("copies") else ""),
+             *([f"Entered in Access before the copy was taken: {len(s['before'])} - all stopped, none matched again"]
+               if s.get("before") else []),
              f"Keyed in Access by Finance: {k}; the screen agrees (Matched) on {a}"
              + (f" ({a / k:.0%})" if k else "") + f"; differs on {len(s['differ'])}",
              f"Gross not as keyed in Access (readings to check): {len(s['misread'])}",
@@ -189,7 +193,7 @@ def write_book(s, out):
 
 
 
-def from_screen(env, as_screen=False):
+def from_screen(env, as_screen=False, trial=False):
     """The screen's own CSV, made on the server from what it has read - the same as pressing Excel (CSV) on the screen,
     with whatever switch is on for that environment. Saved in the work folder's selftest\\ folder."""
     import os
@@ -210,20 +214,77 @@ def from_screen(env, as_screen=False):
     if not n:
         sys.exit(f"Nothing read in {reads}. If the screen shows invoices, its work folder is elsewhere: "
                  "add --work <the folder> (the reader's scheduled task uses C:\\ProgramData\\SDI\\LiveOrders\\PurchaseInvoices).")
-    if not as_screen:
+    if trial:
+        # 23 Dec: as after go-live, from the trial copy of Access (x3_invoice_match.py access-final --trial) - in THIS run
+        # only, whatever the screen's switches say. Scored against what Finance has keyed in Access since the copy
+        if not M.access_file(M._copy_dir(True)).exists():
+            sys.exit("No trial copy of Access on the server yet - run: x3_invoice_match.py access-final --trial --as-at <date>")
+        base = M._settings
+        M._settings = lambda: dict(base(), trial_final={env: {"on": True}}, test_qty_ordered={}, test_access={})
+        f_ = M._final_info(env)
+        print(f"Trial copy of Access taken {str(f_['taken']).replace('T', ' ')}"
+              + (f", as if Access had stopped on {f_['as_at']}" if f_.get("as_at") else "")
+              + f"; received and not invoiced: {(f_.get('awaiting') or {}).get('lines', '?')} PO lines")
+    elif not as_screen:
         # the self-test is about Access: match against Access's POs and deliveries in THIS run only - the screen's own
         # switch (which everyone using that environment sees) is left as it is
         M.access_on = lambda _env: True
         if not M._access_index():
             sys.exit("No Access export on the server yet - run: x3_invoice_match.py access-export")
     _, text, name = M.get_csv(env)
-    if not as_screen:
-        name = name.replace(".csv", "_ACCESS.csv")
+    if trial or not as_screen:
+        name = name.replace(".csv", "_TRIAL.csv" if trial else "_ACCESS.csv")
     folder = M.work_dir() / "selftest"
     folder.mkdir(parents=True, exist_ok=True)
     f = folder / name
     f.write_text(text, encoding="utf-8")
     return f
+
+
+def trial_key(M, env):
+    """23 Dec: the trial's own answer key. Every invoice Finance has keyed that the ordinary Access test matches, by when its
+    goods were booked in: all before the day the trial says Access stopped -> the trial must match it to Access's delivery;
+    any from that day on -> it must NOT (after go-live those goods would be booked in on Sage X3, not Access)."""
+    st = M.final_state(env)
+    cut, A, dups = st["cut"].replace("-", ""), M._access_index(), M._dups()
+    if not A:
+        return None
+    X0, XT = dict(M._x3(env)), M._xb(env)
+    X0.update(A, basis="received", source="access")
+    k = dict(cut=st["cut"], before=0, before_ok=0, after=0, after_wrong=[], miss=[])
+    for f in sorted((M.work_dir() / "reads").glob("*.json")):
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        d = rec.get("data") or {}
+        m0 = M.match(rec, X0, dups)
+        a = m0.get("access_keyed") or {}
+        days = [str(t.get("date") or "").replace("-", "") for L in m0["lines"] for t in L.get("receipts") or []]
+        if m0["status"] != "matched" or not a.get("found") or str(a.get("date") or "") < cut or not days:
+            continue
+        m = M.matched_for(rec, env, XT, dups)
+        who = f"{(d.get('supplier_name') or '')[:28]} inv {d.get('invoice_number')} -> {STATUS.get(m['status'], m['status'])}: {'; '.join(m['reasons'])[:170]}"
+        if max(days) < cut:
+            k["before"] += 1
+            if m["status"] == "access":
+                k["before_ok"] += 1
+            else:
+                k["miss"].append(who)
+        else:
+            k["after"] += 1
+            if m["status"] == "access":
+                k["after_wrong"].append(who)
+    return k
+
+
+def trial_lines(k):
+    p = f" ({k['before_ok'] / k['before']:.0%})" if k["before"] else ""
+    return [f"THE TRIAL, against what Finance has keyed on invoices dated from {k['cut']}:",
+            f"  Goods booked in on Access before {k['cut']}: {k['before']} invoices, {k['before_ok']} matched to them{p}",
+            f"  Goods booked in from {k['cut']} on (these would be on Sage X3): {k['after']} invoices, "
+            f"{len(k['after_wrong'])} matched to an earlier delivery (must be 0)",
+            *[f"    not matched: {x}" for x in k["miss"][:40]], *[f"    WRONGLY matched: {x}" for x in k["after_wrong"]]]
 
 
 def explain(env, out):
@@ -307,6 +368,7 @@ def main(argv=None):
     ap.add_argument("--work", help="the screen's work folder (default: as the portal has it)")
     ap.add_argument("--as-screen", action="store_true",
                     help="with --env: use the screen's own switches instead of matching against Access")
+    ap.add_argument("--trial", action="store_true", help="with --env: match as after go-live, from the trial copy of Access")
     ap.add_argument("--out", default="")
     ap.add_argument("--show", action="store_true", help="also print each invoice to look at and the session cases")
     ap.add_argument("--explain", action="store_true",
@@ -317,7 +379,7 @@ def main(argv=None):
     if a.work:
         import os
         os.environ["PINV_WORK"] = a.work
-    src = Path(a.csv) if a.csv else from_screen(a.env, a.as_screen)
+    src = Path(a.csv) if a.csv else from_screen(a.env, a.as_screen, a.trial)
     rows = read_csv(src)
     if not rows:
         sys.exit(f"No invoices in {src}.")
@@ -333,6 +395,11 @@ def main(argv=None):
         for line in summary_lines(s):
             print(line)
         print(f"Scorecard: {out}")
+        if a.trial and a.env:
+            import x3_invoice_match as M
+            tk = trial_key(M, a.env)
+            if tk:
+                print("\n" + "\n".join(trial_lines(tk)))
         show(s)                       # always in the report file; on screen only with --show
     report = out.with_name(out.stem.replace("_scorecard", "") + "_report.txt")
     report.write_text(buf.getvalue(), encoding="utf-8")

@@ -34,6 +34,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -416,7 +417,7 @@ def post_read(body=b"", env="uat", force="", **_):
         raise ReadError("Say which PDF to read.")
     pdf, name, source, rel = _pdf_of(src)
     rec, _now = _read_rec(pdf, name, source, rel, str(force) == "1")
-    return _row(rec, match(rec, _xb(env), _dups()), env, _marks())
+    return _row(rec, matched_for(rec, env, _xb(env), _dups()), env, _marks())
 
 
 # ---------------------------------------------------------------- 2a. the pre-go-live test switch
@@ -486,6 +487,23 @@ def post_setting(body=b"", env="uat", **_):
         if on and not access_file().exists():        # first time: export now (read-only), in the background
             threading.Thread(target=lambda: _try_export(), daemon=True).start()
         return dict(ok=True, access=_access_info(env))
+    if "trial_final" in d:                           # 23 Dec: try the go-live way, from the trial copy of Access
+        on = bool(d.get("trial_final"))
+        if dt.date.today().isoformat() >= TEST_UNTIL:
+            raise ReadError("Go-live has passed: goods received in Access are matched from the final copy, with no switch.")
+        if on and not access_file(_copy_dir(True)).exists():
+            raise ReadError("There's no trial copy of Access on the server yet (x3_invoice_match.py access-final --trial).")
+        at = dt.datetime.now().isoformat(timespec="seconds")
+        with _lock:
+            st = _settings()
+            st.setdefault("trial_final", {})[env] = dict(on=on, by=by, at=at)
+            if on:                                   # the trial is the real check: Sage X3 first, then Access's copy
+                st.setdefault("test_access", {})[env] = dict(on=False, by=by, at=at)
+                st.setdefault("test_qty_ordered", {})[env] = dict(on=False, by=by, at=at)
+            _jsave(work_dir() / "settings.json", st)
+            with open(work_dir() / "settings_log.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(dict(at=at, by=by, env=env, trial_final=on)) + "\n")
+        return dict(ok=True, final=_final_info(env), access=_access_info(env))
     on = bool(d.get("test_qty_ordered"))
     if on and dt.date.today().isoformat() >= TEST_UNTIL:
         raise ReadError(f"The test switch stopped working on {TEST_UNTIL} (go-live): quantities are checked against "
@@ -518,9 +536,12 @@ def _auto_work(d, m):
         x3 = (m.get("created") or {}).get("id", "")
         return dict(state="done", note=f"Created in Sage X3{' as ' + str(x3) if x3 else ''} - marked Done by itself",
                     by="SDI Intelligence", at=(m.get("created") or {}).get("at", ""), auto=True)
-    if dt.date.today().isoformat() >= TEST_UNTIL or not d.get("invoice_number"):
-        return None
     k = m.get("access_keyed")
+    if k and k.get("before") and k.get("same_gross") is not False:      # 23 Dec: in Access's final copy, the same total
+        return dict(state="done", note="Entered in Access before go-live - marked Done by itself", by="SDI Intelligence", at="",
+                    auto=True)
+    if dt.date.today().isoformat() >= TEST_UNTIL or not d.get("invoice_number") or (k and k.get("before")):
+        return None
     if k is None:
         A = _access_index()
         if A and A.get("pl_read"):
@@ -649,6 +670,12 @@ LEFT JOIN (SELECT LTRIM(RTRIM(PMA_PART_ONLY)) AS part,
        ON m.part = LTRIM(RTRIM(p.POR_PART_ONLY)) COLLATE DATABASE_DEFAULT
 WHERE  p.POR_ORDER_DATE >= DATEADD(month, -18, GETDATE())
 """
+# 23 Dec: the FINAL copy (access-final, below) also takes every older line still awaiting invoice - Finance's list of goods
+# received and not invoiced goes back to 2023, and an invoice for one of those has to find its order too
+FINAL_PO_WHERE = ("WHERE  p.POR_ORDER_DATE >= DATEADD(month, -18, GETDATE())\n"
+                  "   OR  ISNULL(p.POR_QTY_DELIVERED, 0) - ISNULL(p.POR_QTY_REJECTED, 0) > ISNULL(p.POR_QTY_INVOICED, 0)")
+FINAL_DVY_WHERE = ("WHERE  d.DVY_TRANS_TYPE = 'RS' AND (d.DVY_DATE >= DATEADD(month, -18, GETDATE())\n"
+                   "   OR  ISNULL(d.DVY_QTY, 0) > ISNULL(d.DVY_QTY_INVOICED, 0))")
 ACCESS_COLS = ["po", "line", "order_date", "access_supplier", "supplier", "part", "unit", "currency", "ordered",
                "delivered", "rejected", "invoiced", "price", "description"]
 # 15 Dec (James's profile of ASC_DVY_TBL): Access keeps every goods-in booking, two rows each - RS (the receipt as the
@@ -740,8 +767,8 @@ def post_access_refresh(body=b"", env="uat", **_):
     return dict(ok=True, lines=n, access=_access_info(_env(env)))
 
 
-def access_file():
-    return work_dir() / "access" / "access_po_lines.csv"
+def access_file(folder=None):
+    return (folder or work_dir() / "access") / "access_po_lines.csv"
 
 
 def access_on(env):
@@ -771,8 +798,8 @@ def _access_conn():
     return pyodbc.connect(conn, readonly=True, timeout=20, autocommit=True)
 
 
-def access_dvy_file():
-    return work_dir() / "access" / "access_deliveries.csv"
+def access_dvy_file(folder=None):
+    return (folder or work_dir() / "access") / "access_deliveries.csv"
 
 
 def _write_csv(f, cols, rows):
@@ -809,29 +836,41 @@ WHERE  t.PT_DATE >= DATEADD(month, -3, GETDATE()) AND LTRIM(RTRIM(ISNULL(t.PT_HE
 """
 
 
-def access_pl_file():
-    return work_dir() / "access" / "access_pl_invoices.csv"
+def access_pl_file(folder=None):
+    return (folder or work_dir() / "access") / "access_pl_invoices.csv"
+
+
+def _access_read(final=False, say=print):
+    """Access's PO lines, goods-in deliveries and purchase ledger invoices, read-only -> (rows, deliveries, pl or None).
+    final: the wider read for the final copy (every line still awaiting invoice; 24 months of the ledger)."""
+    po_sql, dv_sql = ACCESS_EXPORT_SQL, ACCESS_DVY_SQL
+    if final:
+        po_sql = po_sql.replace("WHERE  p.POR_ORDER_DATE >= DATEADD(month, -18, GETDATE())", FINAL_PO_WHERE)
+        dv_sql = dv_sql.replace("WHERE  d.DVY_TRANS_TYPE = 'RS' AND d.DVY_DATE >= DATEADD(month, -18, GETDATE())", FINAL_DVY_WHERE)
+    cn = _access_conn()
+    try:
+        cur = cn.cursor()
+        cur.execute(po_sql)
+        rows = [list(r) for r in cur.fetchall()]
+        cur.execute(dv_sql)
+        deliveries = [list(r) for r in cur.fetchall()]
+        try:
+            q = _access_pl_sql(cur)
+            cur.execute(q.replace("DATEADD(month, -3, GETDATE())", "DATEADD(month, -24, GETDATE())") if final else q)
+            pl = [list(r) for r in cur.fetchall()]
+        except Exception as e:                       # noqa: BLE001 - the PO side still works without it
+            say(f"  (Access purchase ledger not read: {str(e)[:160]})")
+            pl = None
+    finally:
+        cn.close()
+    return rows, deliveries, pl
 
 
 def access_export(rows=None, deliveries=None, say=print, pl=None):
     """Write Access's purchase order lines and goods-in deliveries (last 18 months) to the export files - read-only on
     Access. rows / deliveries: given in tests. The deliveries are written first, so the PO lines' time stamps both."""
     if rows is None:
-        cn = _access_conn()
-        try:
-            cur = cn.cursor()
-            cur.execute(ACCESS_EXPORT_SQL)
-            rows = [list(r) for r in cur.fetchall()]
-            cur.execute(ACCESS_DVY_SQL)
-            deliveries = [list(r) for r in cur.fetchall()]
-            try:
-                cur.execute(_access_pl_sql(cur))
-                pl = [list(r) for r in cur.fetchall()]
-            except Exception as e:                   # noqa: BLE001 - the PO side still works without it
-                say(f"  (Access purchase ledger not read: {str(e)[:160]})")
-                pl = None
-        finally:
-            cn.close()
+        rows, deliveries, pl = _access_read(say=say)
     if pl is not None:
         _write_csv(access_pl_file(), ACCESS_PL_COLS, pl)
     _write_csv(access_dvy_file(), ACCESS_DVY_COLS, deliveries or [])
@@ -841,14 +880,14 @@ def access_export(rows=None, deliveries=None, say=print, pl=None):
     return len(rows)
 
 
-def _access_index():
-    """The export, indexed like Sage X3's PO lines (cached by the file's time)."""
-    f = access_file()
+def _access_index(folder=None):
+    """The export (or, 23 Dec, the final copy in `folder`), indexed like Sage X3's PO lines (cached by the file's time)."""
+    f = access_file(folder)
     if not f.exists():
         return None
     key = f.stat().st_mtime
-    if _ACC.get("key") == key:
-        return _ACC["idx"]
+    if _ACC.get(str(f), {}).get("key") == key:
+        return _ACC[str(f)]["idx"]
     po = {}
     with open(f, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
@@ -859,7 +898,7 @@ def _access_index():
             po.setdefault(n, []).append(dict(
                 po=n, line=str(r.get("line") or "").strip(), supplier=(r.get("supplier") or r.get("access_supplier") or "").strip(),
                 part=(r.get("part") or "").strip(), desc=(r.get("description") or "").strip(), unit=(r.get("unit") or "").strip(), ordered=num(r.get("ordered")),
-                received=max(0.0, dlv - rej), to_receive=max(0.0, num(r.get("ordered")) - dlv), price=num(r.get("price")),
+                received=max(0.0, dlv - rej), rejected=rej, to_receive=max(0.0, num(r.get("ordered")) - dlv), price=num(r.get("price")),
                 # the PO line is only the fallback when the export has no deliveries file; then what Access has invoiced is
                 # shown, not taken off (no delivery to count an invoice keyed in Access back to). With deliveries, see below.
                 gross=num(r.get("price")), invoiced=0.0, access_invoiced=inv_, pid=f"ACCESS:{n}/{r.get('line')}", tolerance="",
@@ -871,7 +910,7 @@ def _access_index():
     # waits. Only for an invoice Finance has keyed in Access already (its own entry is in what Access has invoiced) is that
     # quantity counted back ("back"): the delivery the invoice names, else the newest ones (_allocate_keyed).
     rc_by_part, slips, n_dv = {}, set(), 0
-    fd = access_dvy_file()
+    fd = access_dvy_file(folder)
     if fd.exists():
         with open(fd, encoding="utf-8", newline="") as fh:
             for r in csv.DictReader(fh):
@@ -890,7 +929,7 @@ def _access_index():
                     access_invoiced=num(r.get("invoiced")), awaiting=max(0.0, q - num(r.get("invoiced"))),
                     back=min(q, num(r.get("invoiced"))), price=round(num(r.get("value")) / q, 5) if q else 0.0, supplier=""))
     pl_by_sup, pl_by_ref = {}, {}
-    fp = access_pl_file()
+    fp = access_pl_file(folder)
     if fp.exists():
         with open(fp, encoding="utf-8", newline="") as fh:
             for r in csv.DictReader(fh):
@@ -907,7 +946,7 @@ def _access_index():
                pl_by_ref=pl_by_ref,
                access=dict(file=str(f), at=dt.datetime.fromtimestamp(key).strftime("%d/%m/%y %H:%M"),
                            pos=len(po), lines=sum(len(v) for v in po.values()), deliveries=n_dv))
-    _ACC.update(key=key, idx=idx)
+    _ACC[str(f)] = dict(key=key, idx=idx)
     return idx
 
 
@@ -920,6 +959,199 @@ def _access_info(env):
                 expired=dt.date.today().isoformat() >= TEST_UNTIL,
                 exported=(A or {}).get("access", {}).get("at", ""), pos=(A or {}).get("access", {}).get("pos", 0),
                 lines=(A or {}).get("access", {}).get("lines", 0), deliveries=(A or {}).get("access", {}).get("deliveries", 0))
+
+
+# ---------------------------------------------------------------- 3c. goods received in Access before go-live (23 Dec)
+# James: "it's [a] hybrid solution where we have to be able to cover [the] half way house ... YES, build Access matching".
+# From go-live an invoice can be for goods Goods In booked in ACCESS: the go-live load moves only what was still to come, so
+# Sage X3 has no delivery for them. They are matched against a FINAL COPY of Access's orders, deliveries and purchase
+# ledger, taken once when Access stops (`access-final`, read-only on Access) into access\\final. Rules:
+#   * every invoice is matched to Sage X3 first; one quoting an order in the final copy is matched to that too, and
+#     _route decides which delivery it is for - by the delivery note, else when only one can be right. Never a guess: when
+#     it could be either, it's a Check that says so.
+#   * the copy never moves, so what each invoice takes from an Access delivery is counted here (_route_all): two invoices
+#     can't both be matched to the same goods.
+#   * an invoice already entered in Access before go-live is never matched again.
+#   * a match to Access's goods has its own status ("access") and can't be created in Sage X3 - there is no receipt there.
+#     Finance enters it against the accrual (how is Finance's and Acuity's decision) and marks it Done.
+# Before go-live the same thing can be tried on one environment with a TRIAL copy (`access-final --trial`, access\\trial).
+def _copy_dir(trial=False):
+    return work_dir() / "access" / ("trial" if trial else "final")
+
+
+def final_state(env):
+    """Whether goods received in Access are matched on this environment now, and from which copy: {folder, trial, final,
+    cut (the day Access stopped), at} - or None. From go-live: always, from the final copy - or, until that has been
+    taken, from the last export the test switch made (said on the screen). Before: only where the trial is switched on."""
+    live = dt.date.today().isoformat() >= TEST_UNTIL
+    if live:
+        d, is_final = _copy_dir(), True
+        if not access_file(d).exists():
+            d, is_final = work_dir() / "access", False
+    else:
+        if not ((_settings().get("trial_final") or {}).get(env) or {}).get("on"):
+            return None
+        d, is_final = _copy_dir(trial=True), False
+    if not access_file(d).exists():
+        return None
+    about = _jload(d / "about.json", {})
+    return dict(folder=d, trial=not live, final=is_final, cut=about.get("cut") or TEST_UNTIL,
+                at=about.get("at") or dt.datetime.fromtimestamp(access_file(d).stat().st_mtime).isoformat(timespec="seconds"))
+
+
+def _final_x(env, X, used=None):
+    """The final copy as match() wants it: Access's orders and deliveries, with Sage X3's suppliers and invoices."""
+    st = final_state(env)
+    A = _access_index(st["folder"]) if st else None
+    if not A:
+        return None
+    return dict(X, **dict(A, pl_read=False), basis="received", source="access", final=True, trial=st["trial"],
+                used=used or {}, ledger=dict(sup=A["pl_by_sup"], ref=A["pl_by_ref"]), cut=st["cut"])
+
+
+def _awaiting_totals(rows, deliveries):
+    """What the copy holds awaiting invoice, for Finance to agree to the accrual: PO lines, and value by currency and by
+    the year of the order (delivered less rejected less invoiced, at the PO price)."""
+    n, by_cur, by_year = 0, {}, {}
+    for r in rows:
+        r = dict(zip(ACCESS_COLS, r))
+        q = round(num(r["delivered"]) - num(r["rejected"]) - num(r["invoiced"]), 6)
+        if q <= 0:
+            continue
+        n += 1
+        cur = str(r["currency"] or "GBP").strip()
+        by_cur[cur] = round(by_cur.get(cur, 0) + q * num(r["price"]), 2)
+        y = str(r["order_date"] or "")[:4] or "?"
+        by_year[y] = by_year.get(y, 0) + 1
+    return dict(lines=n, value=by_cur, years=dict(sorted(by_year.items())))
+
+
+def _as_at(rows, deliveries, pl, day):
+    """For a TRIAL only: the copy as if Access had stopped on `day` (YYYY-MM-DD). Deliveries booked from that day on are
+    left out; invoices DATED that day or later (the ledger holds the invoice's date, not the day it was keyed) are taken
+    out of the ledger, and what they invoiced is put back as awaiting -
+    found by matching each one that has been read, exactly as the Access test does."""
+    d8 = day.replace("-", "")
+    X = None
+    for env in ENVS:
+        if _x3(env).get("po"):
+            X = dict(_x3(env))
+            break
+    A = _access_index()
+    back, n = {}, 0
+    if X is not None and A:
+        X.update(A, basis="received", source="access")
+        dups = _dups()
+        waits = {x["rid"]: x["awaiting"] for v in A["rc_by_part"].values() for x in v}
+        for f in sorted((work_dir() / "reads").glob("*.json")):
+            rec = _jload(f, {})
+            if not rec.get("data") or rec.get("error"):
+                continue
+            m = match(rec, X, dups)
+            k = m.get("access_keyed") or {}
+            if m.get("copy_of") or not k.get("found") or str(k.get("date") or "") < d8:
+                continue
+            n += 1
+            for L in m["lines"]:
+                for t in L.get("receipts") or []:
+                    b = t["qty"] if t.get("back") else max(0.0, t["qty"] - waits.get(t["rid"], 0.0))
+                    if b > 0:                         # only what Access counts as invoiced, never what was waiting anyway
+                        back[t["line"]] = back.get(t["line"], 0) + b
+    out_d, gone, freed = [], {}, {}
+    for r in deliveries:
+        r = dict(zip(ACCESS_DVY_COLS, r))
+        k = (str(r["po"]).strip(), str(r["part"]).strip().upper())
+        if str(r["dvy_date"] or "") >= d8:
+            gone.setdefault(k, [0.0, 0.0])
+            gone[k][0] += num(r["qty"])
+            gone[k][1] += num(r["invoiced"])
+            continue
+        b = min(num(r["invoiced"]), back.get(str(r["id"]), 0.0))
+        if b > 0:
+            r["invoiced"] = round(num(r["invoiced"]) - b, 6)
+            r["outstanding"] = round(num(r["outstanding"]) + b, 6)
+            freed[k] = freed.get(k, 0.0) + b
+        out_d.append([r.get(c, "") for c in ACCESS_DVY_COLS])
+    out_r = []
+    for r in rows:
+        r = dict(zip(ACCESS_COLS, r))
+        if str(r["order_date"] or "") >= d8:
+            continue
+        k = (str(r["po"]).strip(), str(r["part"]).strip().upper())
+        if k in gone:                                 # the same part twice on a PO: taken off the first line, then the next
+            t = min(num(r["delivered"]), gone[k][0])
+            i = min(num(r["invoiced"]), gone[k][1])
+            gone[k][0] -= t
+            gone[k][1] -= i
+            r["delivered"], r["invoiced"] = round(num(r["delivered"]) - t, 6), round(num(r["invoiced"]) - i, 6)
+        if freed.get(k):
+            t = min(num(r["invoiced"]), freed[k])
+            freed[k] -= t
+            r["invoiced"] = round(num(r["invoiced"]) - t, 6)
+        out_r.append([r.get(c, "") for c in ACCESS_COLS])
+    out_p = [r for r in pl or [] if str(dict(zip(ACCESS_PL_COLS, r))["pl_date"] or "") < d8]
+    return out_r, out_d, out_p, n
+
+
+def access_final(trial=False, again=False, as_at="", say=print, data=None):
+    """Take the final copy of Access (once, when Finance and Goods In have stopped using it) - or a trial copy. Read-only on
+    Access. The copy is written whole and then moved into place; an earlier final copy is kept beside it, never
+    overwritten. data: (rows, deliveries, pl), given in tests."""
+    dst = _copy_dir(trial)
+    if as_at and not trial:
+        raise ReadError("--as-at is for a trial copy only.")
+    if as_at and not re.fullmatch(r"\d{4}-\d\d-\d\d", as_at):
+        raise ReadError("--as-at wants a date as YYYY-MM-DD.")
+    if access_file(dst).exists() and not trial and not again:
+        raise ReadError(f"The final copy was taken already ({_jload(dst / 'about.json', {}).get('at', '?')}). Add --again to "
+                        "take a newer one; the earlier copy is kept.")
+    rows, deliveries, pl = data if data else _access_read(final=True, say=say)
+    if not rows or not deliveries or not pl:
+        raise ReadError(f"Not taken: Access gave {len(rows or [])} PO lines, {len(deliveries or [])} deliveries and "
+                        f"{len(pl or [])} ledger invoices - all three are needed. Nothing was changed.")
+    n_back = 0
+    if as_at:
+        rows, deliveries, pl, n_back = _as_at(rows, deliveries, pl, as_at)
+    now = dt.datetime.now()
+    tot = _awaiting_totals(rows, deliveries)
+    about = dict(at=now.isoformat(timespec="seconds"), cut=as_at or (now.date().isoformat() if trial else TEST_UNTIL),
+                 trial=trial, as_at=as_at, po_lines=len(rows), deliveries=len(deliveries), ledger=len(pl), awaiting=tot)
+    tmp = dst.with_name(dst.name + "_new")
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    _write_csv(access_pl_file(tmp), ACCESS_PL_COLS, pl)
+    _write_csv(access_dvy_file(tmp), ACCESS_DVY_COLS, deliveries)
+    _write_csv(access_file(tmp), ACCESS_COLS, rows)
+    _jsave(tmp / "about.json", about)
+    if dst.exists():
+        dst.rename(dst.with_name(f"{dst.name}_{now:%Y%m%d-%H%M%S}"))
+    tmp.rename(dst)
+    say(f"{'Trial' if trial else 'FINAL'} copy of Access taken: {len(rows):,} PO lines, {len(deliveries):,} deliveries, "
+        f"{len(pl):,} purchase ledger invoices -> {dst}")
+    say(f"Received and not invoiced: {tot['lines']:,} PO lines - "
+        + (", ".join(f"{c} {v:,.2f}" for c, v in sorted(tot["value"].items())) or "none")
+        + "  (by order year: " + ", ".join(f"{y} {c:,}" for y, c in tot["years"].items()) + ")")
+    if as_at:
+        say(f"As if Access had stopped on {as_at}: {n_back} invoice(s) dated from then on were counted back as not yet entered.")
+    elif not trial:
+        say("Agree that figure to Finance's accrual. An invoice entered in Access after this copy isn't in it.")
+    return about
+
+
+def _final_info(env):
+    """For the screen: is it on, from which copy, and what the copy holds."""
+    st = final_state(env)
+    t = (_settings().get("trial_final") or {}).get(env) or {}
+    trial_there = access_file(_copy_dir(True)).exists()
+    live = dt.date.today().isoformat() >= TEST_UNTIL
+    out = dict(on=bool(st), live=live, trial_there=trial_there, by=t.get("by", ""), set_at=t.get("at", ""), until=TEST_UNTIL,
+               missing=live and not access_file(_copy_dir()).exists())
+    if st:
+        a = _jload(st["folder"] / "about.json", {})
+        A = _access_index(st["folder"]) or {}
+        out.update(trial=st["trial"], final=st["final"], cut=st["cut"], taken=st["at"], as_at=a.get("as_at", ""),
+                   deliveries=A.get("receipt_lines", 0), pos=A.get("access", {}).get("pos", 0), awaiting=a.get("awaiting") or {})
+    return out
 
 
 def _x3(env):
@@ -1160,8 +1392,19 @@ def _receipt_lines(X, b):
     """The receipt lines booked against one PO line: by Sage X3's own link where both sides have it, else PO + part."""
     if b.get("pid") and b["pid"] in X.get("rc_by_pid", {}):
         return X["rc_by_pid"][b["pid"]]
-    return [x for x in X.get("rc_by_part", {}).get((b["po"], b["part"].upper()), [])
-            if not (b.get("pid") and x["pid"] and x["pid"] != b["pid"])]
+    out = [x for x in X.get("rc_by_part", {}).get((b["po"], b["part"].upper()), [])
+           if not (b.get("pid") and x["pid"] and x["pid"] != b["pid"])]
+    used = X.get("used")                             # 23 Dec: what other invoices took from Access's final copy
+    if used:
+        out = [dict(x, awaiting=round(max(0.0, x["awaiting"] - sum(q for _i, _n, q in used[x["rid"]])), 6),
+                    taken=[(n_, q) for _i, n_, q in used[x["rid"]]]) if x["rid"] in used else x for x in out]
+    return out
+
+
+def _taken_by(pool):
+    t = sorted({n_ for x in pool for n_, _q in x.get("taken") or []})
+    q = sum(q for x in pool for _n, q in x.get("taken") or [])
+    return f" - {q:g} matched to invoice {', '.join(t)} on this screen" if t else ""
 
 
 def _allocate(q, rl, notes):
@@ -1212,8 +1455,8 @@ def _allocate_keyed(q, rl, notes):
 
 
 def _unit_factor(a, b):
-    """15 Dec (the self-test: Häfele 500 x 0.6235 against the PO's 10 x 31.18; Harrison 40.71 per 100 against 0.4071;
-    Preferred Tubes 6 x 8.90 against 1 x 53.40): the same goods priced in a different unit. The line's value must equal
+    """15 Dec (the self-test: one supplier 500 x 0.6235 against the PO's 10 x 31.18; another 40.71 per 100 against 0.4071;
+    a third 6 x 8.90 against 1 x 53.40): the same goods priced in a different unit. The line's value must equal
     a whole number of the PO's units at the PO's price, and the units must differ by a clean factor (50, 100, 1000 or
     1/2) - so a price rise is never taken for it. Returns (quantity in the PO line's units, how) or None."""
     net, p, q, P = a["net"], a["p"], a["q"], b["price"]
@@ -1339,6 +1582,16 @@ def _qty_check(X, res, b, q_use, rl, notes_dn, basis, tag, out, d):
         if keyed and not by_dn:
             by_dn = bool([x for x in rl if x["slip"] and _norm(x["slip"]) in notes_dn])
         on = f" for delivery note {', '.join(sorted({x['slip'] for x in pool}))}" if by_dn else ""
+        if X.get("final") and b.get("rejected") and ok:
+            # 23 Dec: Access's deliveries don't say which one a rejected quantity came from, so on a PO line with goods
+            # rejected the line's own total has to cover the invoice too
+            mine = sum(q for x in rl for _n, q in x.get("taken") or [])
+            left = round(b["received"] - (b.get("access_invoiced") or 0) - mine, 6)
+            if q_use > left + 1e-9:
+                why = (f"{b['rejected']:g} of the goods on this PO line were rejected in Access: {q_use:g} invoiced, only "
+                       f"{max(0.0, left):g} accepted and not invoiced")
+                out.append(dict(ok=False, what="Rejected", detail=why))
+                res["reasons"].append(f"{tag}: {why}")
         if ok:
             out.append(dict(ok=True, what="Delivery", detail="; ".join(
                 (f"{t['qty']:g} on {t['receipt']} (invoiced in Access - by this invoice, keyed there)" if t.get("back")
@@ -1350,14 +1603,17 @@ def _qty_check(X, res, b, q_use, rl, notes_dn, basis, tag, out, d):
             res["reasons"].append(f"{tag}: {why}")
         elif waiting <= 1e-9:
             inv_ = sum(x["invoiced"] for x in pool)
-            why = (f"already invoiced - every {'delivery' if X.get('source') == 'access' else 'receipt'}"
+            why = (f"nothing left to invoice{on}: {sum(x['received'] for x in pool):g} booked in, {inv_:g} invoiced in Access"
+                   f"{_taken_by(pool)}" if _taken_by(pool) else
+                   f"already invoiced - every {'delivery' if X.get('source') == 'access' else 'receipt'}"
                    f"{on or ' for this PO line'} is invoiced in {'Access' if X.get('source') == 'access' else 'Sage X3'} "
                    f"({sum(x['received'] for x in pool):g} booked in, {inv_:g} invoiced)")
             out.append(dict(ok=False, what="Delivery", detail=why))
             res["reasons"].append(f"{tag}: {why}")
         else:
             why = (f"{q_use:g} invoiced, only {waiting:g} awaiting invoice on {len(pool)} receipt(s){on} "
-                   f"({sum(x['received'] for x in pool):g} booked in, {sum(x['invoiced'] for x in pool):g} already invoiced)")
+                   f"({sum(x['received'] for x in pool):g} booked in, {sum(x['invoiced'] for x in pool):g} already invoiced)"
+                   f"{_taken_by(pool)}")
             out.append(dict(ok=False, what="Delivery", detail=why))
             res["reasons"].append(f"{tag}: {why}")
         if alloc and notes_dn:
@@ -1398,7 +1654,7 @@ def match(rec, X, dups=None):
     d = rec.get("data") or {}
     res = dict(status="", reasons=[], checks=[], lines=[], pos=[], supplier=None, notes=[])
     basis = X.get("basis", "received")
-    res["test"] = basis == "ordered" or X.get("source") == "access"
+    res["test"] = basis == "ordered" or (X.get("source") == "access" and not X.get("final")) or bool(X.get("trial"))
     res["source"] = X.get("source", "x3")
     if rec.get("error") or not d:
         res.update(status="not_read", reasons=[rec.get("error") or "Not read."])
@@ -1480,7 +1736,7 @@ def match(rec, X, dups=None):
             h = hits[0]
             g_read, g_acc = _n(d.get("gross_total")), _n(h["gross"])
             same = None if g_read is None or g_acc is None else abs(abs(g_read) - abs(g_acc)) <= 0.05
-            # 15 Dec (the self-test: Agence Marquise EUR 780.00 keyed as 674.16, EcoVadis EUR 1,949.00 as 1,684.53 - both
+            # 15 Dec (the self-test: one supplier's EUR 780.00 keyed as 674.16, another's EUR 1,949.00 as 1,684.53 - both
             # x 0.8643): Access's ledger keeps the gross in pounds, so a foreign-currency invoice can't be compared with it
             fx = (d.get("currency") or "GBP").strip().upper() not in ("", "GBP")
             if fx:
@@ -1546,7 +1802,7 @@ def match(rec, X, dups=None):
                         carr=bool(CARRIAGE.search(str(ln.get("description") or ""))),
                         valued=bool((net or 0) or ((q or 0) and (p or 0)))))
     net_t = _n(d.get("net_total"))
-    if net_t and not any(a["valued"] for a in inv):        # an install priced only in total (HUNTERDUNN)
+    if net_t and not any(a["valued"] for a in inv):        # an install priced only in total
         inv.append(dict(i=len(inv), ln={"description": "the invoice's net total - its lines carry no prices",
                                         "net_amount": net_t}, q=None, p=None, net=net_t, p_eff=None, charge=True,
                         carr=False, valued=True, synth=True))
@@ -1874,6 +2130,180 @@ def match(rec, X, dups=None):
     return res
 
 
+# ---------------------------------------------------------------- 4b. Sage X3's delivery, or Access's? (23 Dec)
+def _got(m):
+    """(the quantity this match found deliveries for, the quantity invoiced) over the lines with a PO line."""
+    got = need = 0.0
+    for L in m["lines"]:
+        if L.get("po") and not L.get("lumped"):
+            got += sum(t["qty"] for t in L.get("receipts") or [])
+            need += (L["q_po"] if L.get("q_po") is not None else _n(L["inv"].get("quantity"))) or 0.0
+    return round(got, 6), round(need, 6)
+
+
+def _slips(m, X):
+    """The supplier's delivery notes booked for the PO lines this match used."""
+    return {_norm(x["slip"]) for L in m["lines"] if L.get("po") for x in _receipt_lines(X, L["po"]) if x.get("slip")}
+
+
+def _ledger_hit(d, sup, XA):
+    """This supplier's invoice number in the final copy of Access's purchase ledger. The supplier has to agree: from
+    go-live another supplier's old invoice can have the same number, and that must never stop a new one."""
+    n = _norm(d.get("invoice_number"))
+    hits = XA["ledger"]["sup"].get(((sup or "").upper(), n)) if n and sup else None
+    if not hits:
+        return None
+    h = hits[0]
+    a, b = _n(d.get("gross_total")), _n(h["gross"])
+    fx = (d.get("currency") or "GBP").strip().upper() not in ("", "GBP")
+    return dict(found=True, date=h["date"], gross=h["gross"], type=h["type"], before=True,
+                same_gross=None if fx or a is None or b is None else abs(abs(a) - abs(b)) <= 0.05)
+
+
+def _check(m, why, **kw):
+    m.update(kw, status="check", x3_invoice=None)
+    m["reasons"] = [why] + [r for r in m["reasons"] if r != why]
+    return m
+
+
+def _route(rec, X, XA, dups):
+    """One invoice, from go-live: Sage X3's delivery, Access's from before go-live, or a Check that says why it isn't
+    clear. m["route"]: "x3", "access" or "either" (only "access" counts against Access's delivery)."""
+    mx = match(rec, X, dups)
+    mx["route"] = "x3"
+    if mx["status"] in ("created", "not_read"):
+        return mx
+    d = rec.get("data") or {}
+    pos, _notes = _find_pos(d, XA)
+    ma = match(rec, XA, dups) if pos else None
+    sup = (mx.get("supplier") or {}).get("code") or ((ma or {}).get("supplier") or {}).get("code") or ""
+    k = _ledger_hit(d, sup, XA)
+    if k:
+        dd = k["date"]
+        when = f" (dated {dd[6:8]}/{dd[4:6]}/{dd[2:4]})" if len(dd) == 8 else ""
+        base = mx if mx["pos"] or not ma else dict(ma, route="access")
+        return _check(base, f"Already entered in Access before go-live{when} - don't enter it again" + (
+            f". Access has a gross of {abs(_n(k['gross'])):,.2f}, this one says {_n(d.get('gross_total')):,.2f}: make sure "
+            "it's the same invoice" if k["same_gross"] is False else ""), access_keyed=k, counts=False)
+    n_ = _norm(d.get("invoice_number"))
+    if not sup and n_ in XA["ledger"]["ref"]:        # the supplier isn't recognised, so it can only be a warning
+        mx["notes"].append(f"Access's ledger has an invoice {d.get('invoice_number')} too (supplier "
+                           f"{XA['ledger']['ref'][n_][0]['supplier']}): make sure this isn't the same one.")
+    if not ma:
+        if mx["status"] == "no_po" and d.get("po_numbers"):
+            mx["notes"].append("Not an order in the final copy of Access either.")
+        return mx
+    ma["route"] = "access"
+    dn = {_norm(x) for x in d.get("delivery_note_numbers") or [] if _norm(x)}
+    sx, sa = _slips(mx, X) if mx["pos"] else set(), _slips(ma, XA)
+    dn_x, dn_a = bool(dn & sx), bool(dn & sa)
+    cut = f"{XA['cut'][8:10]}/{XA['cut'][5:7]}/{XA['cut'][2:4]}"
+
+    def access(m):
+        if m["status"] == "matched":
+            m.update(status="access", access_entry=m.pop("x3_invoice", None), x3_invoice=None)
+            m["notes"].append(f"Goods received in Access before go-live ({cut}): matched to Access's final copy.")
+        return m
+    if dn_a and not dn_x:
+        return access(ma)
+    if dn_x and not dn_a:
+        return mx
+    ok_x, ok_a = mx["status"] == "matched", ma["status"] == "matched"
+    gx, need = _got(mx)
+    ga, need_a = _got(ma)
+    need = need or need_a
+    if ok_x and ok_a:
+        return _check(ma, f"Could be for either delivery: {ga:g} received in Access before go-live, or {gx:g} booked in on Sage "
+                          "X3. The invoice's delivery note doesn't settle it - check which goods it's for, and enter it by "
+                          "hand", route="either", counts=False)
+    if ok_x:
+        return mx
+    if ok_a:
+        # only Access has the goods. Certain when nothing more was to come on those PO lines (so nothing of them moved to
+        # Sage X3), or the invoice is dated before go-live and names no other delivery. Otherwise the goods may simply not
+        # be booked in on Sage X3 yet - and taking Access's for them would leave the right invoice with nothing
+        to_come = [L["po"] for L in ma["lines"] if L.get("po") and L["po"].get("to_receive", 0) > 1e-9]
+        before = bool(d.get("invoice_date")) and str(d["invoice_date"])[:10] < XA["cut"]
+        if not to_come or (before and not (dn and sa)):
+            return access(ma)
+        b = to_come[0]
+        return _check(ma, f"Check which delivery it's for: Access has {ga:g} received before go-live and awaiting invoice, but "
+                          f"{b['to_receive']:g} more were still to come on PO {b['po']} line {b['line']} and may not be booked in on "
+                          "Sage X3 yet" + (f". The invoice gives delivery note {', '.join(d['delivery_note_numbers'])}; Access's "
+                          f"{'is' if len(sa) == 1 else 'are'} {', '.join(sorted(sa))}" if dn and sa else ""),
+                      route="either", counts=False)
+    if gx > 0 and ga > 0 and need and gx < need - 1e-9 and ga < need - 1e-9 and gx + ga >= need - 1e-9:
+        return _check(ma, f"Covers goods from both systems: {need:g} invoiced - {ga:g} received in Access before go-live and "
+                          f"{gx:g} booked in on Sage X3. Enter it by hand", route="either", counts=False)
+    if not mx["pos"] or (ga > 0 and gx <= 0):
+        return access(ma)
+    if not ga:
+        mx["notes"].append("Nothing on this order is awaiting invoice in Access: what was received there before go-live is "
+                           "all invoiced or matched.")
+    return mx
+
+
+_ROUTE = {}
+
+
+def _route_all(env, X, dups):
+    """Every invoice routed, in one pass, so each quantity in Access's final copy is used once: {reading id: match}, and
+    what each delivery was used for. Invoices marked Done go first (Finance has entered them), then in the order they were
+    read. Kept until anything it depends on changes. None when goods received in Access aren't matched here."""
+    if X.get("source") == "access":                  # the Access test switch, or the self-test: everything is Access's
+        return None
+    st = final_state(env)
+    XA = _final_x(env, X)
+    if not XA:
+        return None
+    stamp = lambda f: (f.stat().st_mtime_ns, f.stat().st_size) if f.exists() else 0
+    files = sorted((work_dir() / "reads").glob("*.json"))
+    key = (X.get("key"), X.get("basis"), str(st["folder"]), stamp(access_file(st["folder"])), st["cut"],
+           tuple((f.name,) + stamp(f) for f in files), stamp(access_pl_file()) if st["trial"] else 0, stamp(work_dir() / "marks.json"), stamp(work_dir() / "created.json"),
+           stamp(work_dir() / "supplier_codes.json"))
+    if _ROUTE.get(env, {}).get("key") == key:
+        return _ROUTE[env]
+    marks, recs = _marks(), []
+    for f in files:
+        rec = _jload(f, {})
+        if rec.get("id"):
+            w = marks.get(rec["id"]) or {}
+            recs.append(((0, w.get("at", "")) if w.get("state") == "done" else (1, rec.get("read_at") or ""), rec["id"], rec))
+    used, out = {}, {}
+    for (rank, _t), i, rec in sorted(recs, key=lambda x: x[:2]):
+        XA["used"] = used
+        m = out[i] = _route(rec, X, XA, dups)
+        if XA["trial"] and not m.get("access_keyed"):    # a trial is scored against what Finance has keyed since
+            now = _access_index()
+            k = _ledger_hit(rec.get("data") or {}, (m.get("supplier") or {}).get("code"),
+                            dict(ledger=dict(sup=now["pl_by_sup"]))) if now else None
+            m["access_keyed"] = dict(k, before=False) if k else dict(found=False)
+        if m["route"] == "access" and m.get("counts", True) and (m["status"] == "access" or rank == 0):
+            no = (rec.get("data") or {}).get("invoice_number") or i[:8]
+            for L in m["lines"]:
+                for t in L.get("receipts") or []:
+                    used.setdefault(t["rid"], []).append((i, no, t["qty"]))
+    _ROUTE[env] = dict(key=key, m=out, used=used)
+    return _ROUTE[env]
+
+
+def matched_for(rec, env, X, dups):
+    """An invoice's match as the screen shows it: through _route from go-live (or in a trial), else as match()."""
+    if "routes" not in X:                            # once per look (X is this look's own copy), not once per invoice
+        X["routes"] = _route_all(env, X, dups)
+    R = X["routes"]
+    return (R["m"].get(rec.get("id")) if R else None) or match(rec, X, dups)
+
+
+def _view_x(m, env, X, rid):
+    """The data to show an invoice's order from: Access's final copy when that's what it was matched to, with what the
+    OTHER invoices took from it (so 'awaiting' is what this one had to match against)."""
+    if m.get("source") != "access" or X.get("source") == "access":
+        return X
+    R = _ROUTE.get(env) or {}
+    return _final_x(env, X, {r: w for r, v in (R.get("used") or {}).items() if (w := [x for x in v if x[0] != rid])}) or X
+
+
 def _ukd(s):
     s = str(s or "")
     return f"{s[8:10]}/{s[5:7]}/{s[2:4]}" if re.match(r"\d{4}-\d\d-\d\d", s) else s
@@ -1936,7 +2366,7 @@ def _row(rec, m, env, marks=None):
                 kind=d.get("document_type", ""), lines=len(d.get("lines") or []),
                 work=(_work(marks, rec.get("id")) if rec.get("id") in (marks or {}) else
                       _auto_work(d, m) or _work(marks, rec.get("id"))),
-                test=bool(m.get("test")), match_source=m.get("source", "x3"),
+                test=bool(m.get("test")), match_source=m.get("source", "x3"), route=m.get("route", ""),
                 access_keyed=m.get("access_keyed"),
                 x3_id=(m.get("created") or {}).get("id", ""))
 
@@ -1949,8 +2379,8 @@ def get_list(env="uat", **_):
             rec = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        rows.append(_row(rec, match(rec, X, dups), env, marks))
-    n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "created", "check", "no_po", "not_read")}
+        rows.append(_row(rec, matched_for(rec, env, X, dups), env, marks))
+    n = {s: sum(1 for r in rows if r["status"] == s) for s in ("matched", "access", "created", "check", "no_po", "not_read")}
     w = {k: sum(1 for r in rows if r["work"]["state"] == k) for k in STATES}
     return dict(env=env, label=ENVS[env], rows=rows, counts=n, work=w, days=X["days"], register=X["register"],
                 test=X["basis"] == "ordered", access=X.get("source") == "access")
@@ -1962,9 +2392,9 @@ def get_detail(id="", env="uat", **_):
     if not rec:
         raise ReadError("Not read yet.")
     X = _xb(env)
-    m = match(rec, X, _dups())
+    m = matched_for(rec, env, X, _dups())
     return dict(env=env, row=_row(rec, m, env, _marks()), data=rec.get("data"), match=m, claude=rec.get("claude"),
-                error=rec.get("error", ""), po_view=_po_view(X, m))
+                error=rec.get("error", ""), po_view=_po_view(_view_x(m, env, X, rec.get("id")), m))
 
 
 def _po_view(X, m):
@@ -1972,8 +2402,8 @@ def _po_view(X, m):
     the PO(s) the invoice was matched to - not only the lines on the invoice - each with every delivery Goods In booked
     (booking number, date, the supplier's delivery note, quantity, how much is invoiced and awaiting), and which lines
     this invoice uses. From Access while matching against Access, else from Sage X3."""
-    used = {id(L["po"]) for L in m.get("lines") or [] if L.get("po")}
-    src = "Access" if X.get("source") == "access" else "Sage X3"
+    used = {id(L["po"]) for L in m.get("lines") or [] if L.get("po")}      # the same PO line objects (cached index)
+    src = ("Access's final copy" if X.get("final") else "Access") if X.get("source") == "access" else "Sage X3"
     out = []
     for p in m.get("pos") or []:
         lines = []
@@ -2029,6 +2459,7 @@ def get_csv(env="uat", **_):
                     " ".join(r["po_numbers"]), " ".join(r["pos"]), r["currency"], r["net"], r["vat"], r["gross"],
                     " | ".join(r["reasons"]), STATES.get(r["work"]["state"], ""), r["work"]["note"], r["work"]["by"],
                     str(r["work"]["at"]).replace("T", " "),
+                    "Access delivery, received before go-live" + (" (TRIAL)" if r["test"] else "") if r.get("route") == "access" else
                     ("Access PO line: delivered less rejected and invoiced (TEST)" if r.get("match_source") == "access" else
                      "PO line quantity (TEST - receipts not checked)") if r["test"] else "quantity received",
                     r["rel"] or r["name"], r["read_at"],
@@ -2176,8 +2607,11 @@ def _create_one(env, sha, by, confirm=None):
         if _created().get(key):
             raise ReadError(f"Already created in Sage X3: {_created()[key].get('id')} (by {_created()[key].get('by')}).")
         X = _xb(env)
-        m = match(rec, X, _dups())
+        m = matched_for(rec, env, X, _dups())
         data = rec.get("data") or {}
+        if m["status"] == "access":
+            raise ReadError("These goods were received in Access before go-live, so Sage X3 has no delivery to create the "
+                            "invoice against. Enter it by hand in Sage X3 against the accrual, then mark it Done.")
         if m["status"] != "matched" or not m.get("x3_invoice"):
             raise ReadError("Only a Matched invoice can be created in Sage X3. " + "; ".join(m["reasons"][:4]))
         if m.get("test") or any(not x.get("receipt") for x in m["x3_invoice"]["lines"]):
@@ -2209,7 +2643,7 @@ def _create_one(env, sha, by, confirm=None):
                          supplier=payload.get("billBySupplier"))
         _jsave(work_dir() / "created.json", allc)
         _learn_codes(m)                               # 15 Dec: the supplier's own codes this match relied on
-    return dict(ok=True, x3_id=out, row=_row(rec, match(rec, _xb(env), _dups()), env, _marks()))
+    return dict(ok=True, x3_id=out, row=_row(rec, matched_for(rec, env, _xb(env), _dups()), env, _marks()))
 
 
 def _create_info(env):
@@ -2319,7 +2753,8 @@ def get_info(env="uat", **_):
                 price_tol=PRICE_TOL, read=len(_read_ids()), auto=_auto_info(), usage=_usage_info(), test=_test_info(_env(env)),
                 receipts_read=X["receipts_read"], receipts=X["receipts"], receipt_lines=X["receipt_lines"],
                 invoices_read=X["invoices_read"], x3_invoices=X["x3_invoices"], pull=pull,
-                itypes=X.get("itypes") or [], create=_create_info(env), access=_access_info(_env(env)))
+                itypes=X.get("itypes") or [], create=_create_info(env), access=_access_info(_env(env)),
+                final=_final_info(_env(env)))
 
 
 def get_guide(**_):
@@ -2615,6 +3050,17 @@ def _usage_info():
 
 
 # ---------------------------------------------------------------- command line (testing on the server)
+def _portal_settings():
+    """The portal's own settings (its .env), so a command run by hand uses the same folders as the screen."""
+    backend = Path(os.getenv("SDI_BACKEND_DIR", r"C:\ClaudeVision\sdi-intelligence-backend"))
+    if backend.is_dir() and str(backend) not in sys.path:
+        sys.path.insert(0, str(backend))
+    try:
+        import config  # noqa: F401
+    except ImportError:
+        pass
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -2638,7 +3084,22 @@ def main(argv=None):
     r.add_argument("--work", help="the work folder (PurchaseInvoices)")
     x = sub.add_parser("access-export", help="write Access's PO lines (last 18 months) for the Access test switch - read-only")
     x.add_argument("--work", help="the work folder (PurchaseInvoices)")
+    fc = sub.add_parser("access-final", help="take the final copy of Access's orders, deliveries and ledger, once, when Access "
+                                             "stops - read-only on Access")
+    fc.add_argument("--work", help="the work folder (PurchaseInvoices)")
+    fc.add_argument("--trial", action="store_true", help="a trial copy instead, to try it before go-live")
+    fc.add_argument("--as-at", default="", help="trial only: as if Access had stopped on this day (YYYY-MM-DD)")
+    fc.add_argument("--again", action="store_true", help="take a newer final copy (the earlier one is kept)")
     a = ap.parse_args(argv)
+    if a.cmd == "access-final":
+        if a.work:
+            os.environ["PINV_WORK"] = a.work
+        _portal_settings()
+        try:
+            access_final(trial=a.trial, again=a.again, as_at=a.as_at)
+        except ReadError as e:
+            sys.exit(str(e))
+        return
     if a.cmd == "access-export":
         if a.work:
             os.environ["PINV_WORK"] = a.work
@@ -2654,13 +3115,7 @@ def main(argv=None):
     if a.cmd in ("read", "reread", "match"):
         # 15 Dec (reread 8144 looked in C:\Users\...\PurchaseInvoices): run by hand, take the portal's own settings first
         # (as pinv_selftest.py does), so it uses the same work folder and Sage X3 exports as the screen
-        backend = Path(os.getenv("SDI_BACKEND_DIR", r"C:\ClaudeVision\sdi-intelligence-backend"))
-        if backend.is_dir() and str(backend) not in sys.path:
-            sys.path.insert(0, str(backend))
-        try:
-            import config  # noqa: F401
-        except ImportError:
-            pass
+        _portal_settings()
         print(f"Work folder: {work_dir()}")
     if a.cmd in ("read", "reread"):
         _key_from_env_file()            # 15 Dec: as the screen and the background reader - the portal's key, never shown
