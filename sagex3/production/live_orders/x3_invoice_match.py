@@ -398,7 +398,7 @@ def _read_rec(pdf, name, source, rel, force=False):
             except OSError:
                 pass
         if old and rec.get("error"):
-            # 15 Dec (a re-read of Dice Display 8144 from the command line had no key): reading again never throws away
+            # 15 Dec (a re-read of invoice 8144 from the command line had no key): reading again never throws away
             # a good reading - when the new read fails, the earlier one stays and the failure is said
             raise ReadError(f"Not read again: {rec['error']} The earlier reading is kept.")
         _jsave(work_dir() / "reads" / f"{sha}.json", rec)
@@ -1433,7 +1433,7 @@ def match(rec, X, dups=None):
     if kind == "credit_note":
         chk(False, "Credit note", "credit notes aren't matched yet - enter it by hand in Sage X3")
     chk(bool(d.get("invoice_number")), "Invoice number", d.get("invoice_number") or "not found on the document")
-    # 15 Dec (the self-test: Dice Display 8144 read as 249.48, keyed in Access as 498.96 - the PDF held two invoices and
+    # 15 Dec (the self-test: invoice 8144 read as 249.48, keyed in Access as 498.96 - the PDF held two invoices and
     # only the first was read): a PDF with more than one invoice is never matched as one. The same invoice printed twice
     # (a "copy" page) is only noted. PDFs read before this field existed say nothing - "Read again" fills it in.
     oth = [str(x).strip() for x in d.get("other_invoice_numbers") or [] if str(x).strip()]
@@ -1493,7 +1493,7 @@ def match(rec, X, dups=None):
                                              + ("" if same is None else " - the same as read" if same else
                                                 f" - read {g_read:,.2f}: check the reading")))
             if same is False:
-                # 15 Dec (the self-test: Dice Display 8144 read as 249.48, keyed as 498.96 - two invoices in one PDF, read
+                # 15 Dec (the self-test: invoice 8144 read as 249.48, keyed as 498.96 - two invoices in one PDF, read
                 # before Claude was asked for the others): while testing against Access, a gross that isn't what Finance
                 # keyed is never Matched - the PDF holds more than was read, or it was misread. The self-test still counts
                 # it as a wrong match (only Access caught it), so its score stays honest.
@@ -2342,7 +2342,7 @@ def _auto_files():
 
 
 def reread(which, env="mig", say=print):
-    """15 Dec (James: Dice Display 8144): read one invoice again - found by its invoice number as read, or its reading's
+    """15 Dec (James: invoice 8144): read one invoice again - found by its invoice number as read, or its reading's
     id - from where it was read (an upload, the PL Invoices folder or its copy), exactly as Read again on the screen.
     A failed read keeps the earlier reading."""
     w = str(which).strip()

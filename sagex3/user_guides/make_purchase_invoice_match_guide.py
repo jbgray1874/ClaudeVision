@@ -50,8 +50,9 @@ Goods In booked in - the system's record of the goods and the supplier's paper d
 goods that have arrived and haven't been invoiced already, at the price agreed.</p></section>
 
 <section class="card"><h2>The same process on Sage X3 - step by step</h2>
-<p style="margin:0 0 8px">On 4 January Sage X3 replaces Access. This is a Sage X3 solution: the screen reads <b>only Sage
-X3</b> (no connection to Access) and the supplier's PDF. Each step, today and on Sage X3, and where this screen is:</p>
+<p style="margin:0 0 8px">On 4 January Sage X3 replaces Access. The screen matches against <b>Sage X3</b>
+and the supplier's PDF; goods received in Access before go-live are the one exception (see <b>Reconciling Access and Sage X3 at
+go-live</b>). Each step, today and on Sage X3, and where this screen is:</p>
 <div style="overflow-x:auto"><table style="min-width:680px"><tr><th>Step</th><th>Today (Access and Capture)</th><th>On Sage X3</th><th>This screen</th></tr>
 <tr><td>1. Purchase order</td><td>Access PO: ordered, delivered, accepted, invoiced, rejected, outstanding</td><td>Sage X3 purchase order (POH-...)</td><td>✓ Reads every PO line: supplier, part, quantity ordered, received and invoiced, net price, currency</td></tr>
 <tr><td>2. Goods booked in</td><td>Each delivery booked in: a voucher, with the supplier's delivery note</td><td>Sage X3 <b>purchase receipt</b> (PTH-...): one per delivery, the supplier's delivery note on it</td><td>✓ Reads every receipt line: what was booked in, returned, rejected and <b>already invoiced</b>, and the delivery note</td></tr>
@@ -94,15 +95,17 @@ an <b>open in Sage X3</b> link straight to the record (Sage X3's own link for it
 Access. What Sage X3 holds for them depends on what the go-live load moved across:</p>
 <div style="overflow-x:auto"><table style="min-width:680px"><tr><th>The invoice is for...</th><th>What Sage X3 holds</th><th>What the screen shows</th><th>What Finance does</th></tr>
 <tr><td>Goods booked in on Sage X3 (from 4 January) - against a new PO or a PO moved across</td><td>The PO and the receipt</td><td><b>Matched</b>, or Check with the reason</td><td>The normal process</td></tr>
-<tr><td>An open Access PO quoted by its old number (5xxxxxx)</td><td>The PO under its new POH-... number</td><td>Found through the <b>legacy-number register</b></td><td>Nothing different</td></tr>
-<tr><td>Goods booked in on Access <b>before</b> go-live, invoiced after</td><td>No receipt: the load moved across only what was <b>still to receive</b> on each open PO line; a PO line fully received in Access isn't there at all</td><td>Check: "goods aren't booked in yet" - or No PO</td><td>Enter it by hand against the <b>received-not-invoiced accrual</b> taken at go-live</td></tr>
+<tr><td>An open Access PO quoted by its old number (5xxxxxx)</td><td>The PO under its new POH-... number</td><td>Found through the list of old and new numbers: our own (the <b>legacy-number register</b>) until Acuity's mapping templates arrive</td><td>Nothing different; if a note says it's one of several possible orders, check it's the right one</td></tr>
+<tr><td>Goods booked in on Access <b>before</b> go-live, invoiced after</td><td>No receipt: the load moved across only what was <b>still to receive</b> on each open PO line; a PO line fully received in Access isn't there at all</td><td>Check: "goods aren't booked in yet" - or No PO. <b>Still to build (23 Dec):</b> to be matched against a final, read-only copy of Access's orders and delivery notes taken when Access stops</td><td>Until that's built, enter it by hand against the <b>received-not-invoiced accrual</b> taken at go-live. How Sage X3 posts these is to agree with Finance and Acuity</td></tr>
 <tr><td>An invoice already entered in Access (an open item moved to the Sage X3 supplier ledger)</td><td>The supplier invoice, with the supplier's number</td><td>Check: "<b>already in Sage X3</b>"</td><td>Nothing - it's a copy</td></tr></table></div>
 <p style="margin:10px 0 0"><b>Does it change the data mapping?</b> Not for the match itself: suppliers keep their codes (CUT02),
 parts keep their codes (BOX06), and each PO line moved across carries its price. What the load files show:</p><ul>
 <li><b>Deliveries received before go-live but not invoiced</b> have no receipt in Sage X3: the PO load carries only
 ordered less delivered less rejected, a fully delivered line isn't loaded, and no receipts are loaded. Loading them as receipts
-would add their stock a second time (the stock load already counts it). So their invoices are entered by hand against the
-received-not-invoiced accrual - Finance's process, a question for Farhana.</li>
+would add their stock a second time (the stock load already counts it). So their invoices will be matched against
+Access's final copy (still to build) and posted against the received-not-invoiced accrual - how is to agree with Finance and Acuity.</li>
+<li><b>An order part-delivered at go-live is in both systems:</b> the delivered part stays in Access and the rest moves to Sage X3.
+One invoice covering both parts is a Check, for Finance to enter by hand.</li>
 <li><b>Discounts:</b> Access's PO lines hold a unit price and no line discount, and the PO load carries that price
 (gross price = net price in Sage X3). So an invoice should match the PO price as it does today; the screen still compares with
 the net price in case a discount is added to a PO in Sage X3.</li>
@@ -141,7 +144,7 @@ checks it and posts it there.</li>
 <li><b>Credit notes</b> are listed for a look, not matched. <b>Invoices with no PO</b> (services, utilities) aren't matched.</li></ul></section>
 
 <section class="card"><h2><span class="n">1</span>Open it</h2><ol>
-<li>Open <b>SDI Purchase Stock Invoice Match Sage X3</b> from the menu, or go to <b>http://10.0.0.5:8071/#pinvmatch</b>.</li>
+<li>Open <b>SDI Purchase Stock Invoice Match Sage X3</b> from the menu, or go to <b>https://sdi-app01.sdi.local:8443/#pinvmatch</b>.</li>
 <li>Choose <b>We are SDI</b> at the top (SDI Mig is the migration test copy). The match is always against the
 environment shown - the two never mix.</li>
 <li>Look at <b>What's happening</b> at the top (below). If a setting needs attention it says so there.</li></ol>
