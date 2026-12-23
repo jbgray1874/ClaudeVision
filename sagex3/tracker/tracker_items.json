@@ -4020,7 +4020,8 @@
    "status": "To Do",
    "owner": "Ethan Davies (Acuity)",
    "title": "SDI Mig customers: 19 export customers missing their VAT number, 8 of them set up as domestic",
-   "answer": "11 Dec 10:07: 19 SDI Mig customers lack the VAT number Access holds. 8 are set up as domestic (DOM / GB) although abroad, including both French ones (SAS101, TEC120). They came from an early customer load, before the 4 Nov VAT fill; the reload sets carry only new customers. Update list (tax rule ROWC, category ROW, country, VAT number) sent to Acuity. TEC116's Access number isn't a valid PL number: Finance to confirm. The go-live customer file carries the right values. 11 Dec 13:48: TEC116's Polish VAT number is Claire's to give: its own item, SCRUM-418."
+   "answer": "11 Dec 10:07: 19 SDI Mig customers lack the VAT number Access holds. 8 are set up as domestic (DOM / GB) although abroad, including both French ones (SAS101, TEC120). They came from an early customer load, before the 4 Nov VAT fill; the reload sets carry only new customers. Update list (tax rule ROWC, category ROW, country, VAT number) sent to Acuity. TEC116's Access number isn't a valid PL number: Finance to confirm. The go-live customer file carries the right values. 11 Dec 13:48: TEC116's Polish VAT number is Claire's to give: its own item, SCRUM-418. 23 Dec 10:10: Acuity's 16 Dec customer file still has 16 overseas customers set up as domestic. Asking Jim which environment his hand changes go into, whether live is loaded from a fresh export, and the cut-off date; Claire to say whether any of the 16 should stay domestic.",
+   "next_action": "James: send the emails to Claire and Jim. Then check each account in Sage X3 once Jim says it's done."
   },
   {
    "id": "SCRUM-414",
