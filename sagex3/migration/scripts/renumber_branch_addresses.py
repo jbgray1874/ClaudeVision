@@ -1,40 +1,47 @@
+#!/usr/bin/env python3
 """
-renumber_branch_addresses.py - a customer's X3 address codes become its stores' branch numbers (data action MIG-BR,
-Marc / James 30 Nov). Written 30 Nov 2026.
+renumber_branch_addresses.py - a customer's Sage X3 address codes become its stores' own numbers (data action MIG-BR,
+SCRUM-369). Marc and James, 30 Nov; Marc again 14 and 23 Dec. Rewritten 23 Dec 2026.
 
-Marc (Teams, 30 Nov): "we will need to look to renumber/update the big [supermarket] customer with the addresses.
-Rather than having 001-1399 we should remove those addresses and use the actual [store] branch code as the number.
-Also update the Description of the address to match Access." James: "It is held currently in the Contact field in
-access and you can see the Site number at the beginning. This should be extracted and should become the *ADD code for
-this customer only. So the new address number would be '2526' and the description would be '<Name> - 2526'."
+Wanted: "we should remove those addresses [001-1399] and use the actual [store] branch code as the number. Also update
+the Description of the address to match Access." The number is at the start of the address's Contact field in Access
+("2526 <STORE NAME> - 2526"), so the new address code is 2526 and the description "<STORE NAME> - 2526".
+
+23 Dec: WHY IT NO LONGER GOES BY THE ADDRESS NUMBER. The first version took the code in the customer file as Access's
+address number. For the store account it isn't: the file counts its own 1-1399, and Access 461 is number 240 there. It
+would have given every store another store's number. Each address is now found in Access by its postcode and its words,
+and one that can't be found for certain keeps its code and is listed.
 
 Inputs:
-  * the customer load files (YA004BPC, YA004BPCDL - ; separated, cp850), as they are about to be loaded;
-  * sql/branch_addresses.sql's output: the account's Access address numbers with their Contact field;
-  * --customer: the account's X3 code(s) in those files (BPCNUM), e.g. TES100.
-For each address of those accounts:
-  * the Contact field starts with the branch number ("2526 <STORE NAME> - 2526") -> address code 2526 (column R),
-    description "<STORE NAME> - 2526" (column S: the Contact without its leading number, as Access has it - Marc's
-    screenshot, 14 Dec);
-  * an address with no branch number (head office, invoice address) keeps its code;
-  * the default-address columns (F-I: BPAINV, BPAPYR, BPAADD, BPDADD) follow the default address if it is renumbered;
-  * YA004BPCDL: the address code, and the delivery name (BPDNAM) becomes the same description.
-Nothing is guessed: a branch number used twice, a kept code that is also a branch number, or a code longer than 5
-characters stops the run with the list - fix those in Access or decide, then run again.
-The open sales orders (YA004SOHPJ) carry no address code, so they are not touched.
+  --accounts   the output of rebuild/sql/extract_accounts.sql (its COLUMN, XREFC and ADR grids); branch_addresses.sql is
+               no longer needed
+  --bpc        the customer file as it is about to be loaded (YA004BPC, ; separated, cp850)
+  --customer   the Sage X3 account(s)
+Nothing waits (rule 1f): the same store number on two addresses goes to the one added to Access last (the higher address
+number) and both are listed for Customer Services. An address without a store number (head office, the second address, one
+not found) keeps its code, unless that code is any store's number in Access: then "A" goes in front, so that a code that
+reads as a store's number is always that store.
+Stores Access has and the file doesn't are listed; --add-missing adds them.
 
-    python renumber_branch_addresses.py --customer TES100 --contacts branch_addresses.txt
-           --bpc YA004BPC.txt --bpcdl YA004BPCDL.txt --out <folder>
+Writes, for those accounts only (Acuity clear the account's old addresses, then load):
+  YA004BPC_<account>.txt, YA004BPCDL_<account>.txt (delivery addresses) and Store_numbers_<account>.xlsx (every address:
+  old code, new code, what happened)
+
+    python renumber_branch_addresses.py --customer TES100 --accounts extract_accounts.txt --bpc YA004BPC.txt
+           --out <folder> [--add-missing]
 """
 import argparse
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
+
+import build_new_customers as bnc
 
 ENC = "cp850"
 BPCNUM, DEFAULTS, ADDR, DESC = 1, (5, 6, 7, 8), 17, 18          # columns B, F-I, R, S
+LINES, POST, COUNTY, COUNTRY, FLAG, TOWN = (19, 20, 21), 22, 23, 24, 32, 33
 MAX_ADD = 5                                                      # X3's address code length
-SMALL = {"and", "of", "the", "for", "at", "on", "in"}
+NOISE = {"THE", "ROAD", "RD", "STREET", "ST", "AVENUE", "LANE", "LTD", "LIMITED", "STORES", "STORE", "AND", "OF", "UK"}
 
 
 def read_load(path):
@@ -47,22 +54,47 @@ def write_load(path, rows):
         f.write("".join(";".join(r) + "\r\n" for r in rows))
 
 
-def contacts(path):
-    """{address number (int): contact text} from branch_addresses.sql's output (grid 'ADDR', tab delimited)."""
-    out = {}
-    for line in Path(path).read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n").split("\n"):
-        f = line.split("\t")
-        if len(f) < 4 or f[0].strip() != "ADDR" or not f[2].strip().isdigit():
+def access_addresses(path, customers):
+    """{Sage X3 account: [address]} from extract_accounts.sql; address = dict(no, contact, lines, postcode, country, town,
+    words). Columns are found by name, and the reader's fixed positions are checked against those names."""
+    cols, sage, rows = {}, defaultdict(set), []
+    for line in Path(path).read_bytes().decode("utf-8-sig", errors="replace").replace("\r\n", "\n").split("\n"):
+        f = [("" if x.strip() == "NULL" else x) for x in line.split("\t")]
+        if f[0].strip() == "COLUMN" and len(f) > 5 and f[1].strip() == "ADR" and f[5].strip() not in (
+                "image", "varbinary", "binary", "timestamp", "xml"):
+            cols[f[4].strip().upper()] = len(cols)
+        elif f[0].strip() == "XREFC" and len(f) > 2:
+            sage[f[2].strip().upper()].add(f[1].strip().upper())      # one Access account can be several in Sage X3
+        elif f[0].strip() == "ADR":
+            rows.append(f[1:])
+    con = [i for n, i in cols.items() if "CONTACT" in n]
+    if not rows or not con or cols.get("AD_ACC_CODE") is None or cols.get("AD_CODE") != 1:
+        raise SystemExit(f"{path}: this isn't extract_accounts.sql's output (Results To File, tab delimited), or its address "
+                         "columns have changed")
+    if not next((n for n, i in cols.items() if i == 4 and "POST" in n), None):
+        raise SystemExit(f"{path}: the postcode isn't where the address reader expects it - check SL_ADDRESSES' columns")
+    out = defaultdict(list)
+    for r in rows:
+        accs = sage.get(r[cols["AD_ACC_CODE"]].strip().upper(), set()) & set(customers)
+        if not accs or not r[1].strip().isdigit():
             continue
-        text = next((v.strip() for v in f[3:] if v.strip() and v.strip() != "NULL"), "")
-        out[int(f[2])] = text
+        r = r + [""] * (len(cols) - len(r))
+        texts = [r[i].strip() for i in con if r[i].strip()]
+        contact = next((t for t in texts if branch_of(t)[0]), texts[0] if texts else "")
+        lines, pc, cry, town = bnc.address(r, "", [], "")
+        a = dict(no=int(r[1]), contact=contact, lines=lines, postcode=pc, country=cry, town=town,
+                 words=words(" ".join([r[3], *lines, town])))
+        for acc in accs:
+            out[acc].append(a)
     return out
 
 
-def title(s):
-    words = s.split()
-    return " ".join(w if any(ch.isdigit() for ch in w) else (w.lower() if i and w.lower() in SMALL else w.capitalize())
-                    for i, w in enumerate(words))
+def words(text):
+    return {w for w in re.findall(r"[A-Z0-9]+", text.upper()) if len(w) > 1 and w not in NOISE}
+
+
+def squash(v):
+    return re.sub(r"[^A-Z0-9]", "", (v or "").upper())
 
 
 def branch_of(contact):
@@ -83,95 +115,144 @@ def branch_of(contact):
     return m.group(1), desc[:30].rstrip()
 
 
-def main():
+def match(rows, addresses):
+    """{row index: address} for the addresses that are certain: same postcode, and the best (only) agreement on its words;
+    without a postcode, at least three words in common and no other as good."""
+    by_pc, found, taken = defaultdict(list), {}, Counter()
+    for a in addresses:
+        by_pc[squash(a["postcode"])].append(a)
+    for i, r in rows:
+        w, pc = words(" ".join([*(r[k] for k in LINES), r[TOWN] if len(r) > TOWN else ""])), squash(r[POST])
+        pool = by_pc.get(pc, []) if pc else addresses
+        need = 1 if pc else 3
+        score = sorted(((len(w & a["words"]), a["no"]) for a in pool), reverse=True)
+        if not score or score[0][0] < need:
+            continue
+        best = [a for a in pool if len(w & a["words"]) == score[0][0]]
+        if len(best) > 1:                                  # the same address keyed twice in Access: one store, or none
+            nums = {branch_of(a["contact"])[0] for a in best}
+            if len(nums) > 1:
+                continue
+        found[i] = max(best, key=lambda a: a["no"])
+        taken[found[i]["no"]] += 1
+    return found
+
+
+def plan_account(rows, addresses):
+    """[(row index, old code, new code, description, note, address)] with every code used once."""
+    found, want = match(rows, addresses), defaultdict(list)
+    for i, r in rows:
+        num = branch_of(found[i]["contact"])[0] if i in found else None
+        if num and len(num) <= MAX_ADD:
+            want[num].append(i)
+    keep = {num: max(ix, key=lambda i: found[i]["no"]) for num, ix in want.items()}
+    stores = {branch_of(a["contact"])[0] for a in addresses} - {None}
+    used, out = set(keep) | stores, []
+    for i, r in rows:
+        old, a = r[ADDR].strip(), found.get(i)
+        num, desc = branch_of(a["contact"]) if a else (None, None)
+        if num and keep.get(num) == i:
+            out.append((i, old, num, desc, "Store number" + (" (on two addresses: this one was added to Access last)"
+                                                             if len(want[num]) > 1 else ""), a))
+            continue
+        if num and num in keep:
+            note = f"Store {num} is on two addresses: the other one has the number. Customer Services to check"
+        elif num:
+            note = f"Store number {num} is longer than Sage X3 allows ({MAX_ADD}): code kept"
+        elif a:
+            note = "No store number in Access: code kept"
+        else:
+            note = "Not found in Access for certain: code kept. To check"
+        new = old if old not in used else ("A" + old)[:MAX_ADD]
+        while new in used:
+            new = "A" + str(int(re.sub(r"\D", "", new) or 0) + 1).zfill(3)
+        used.add(new)
+        out.append((i, old, new, desc if num else r[DESC], note, a))
+    return out, found
+
+
+def missing(addresses, codes):
+    """The stores Access has and the file doesn't: one address per store number, the last added."""
+    best = {}
+    for a in addresses:
+        num = branch_of(a["contact"])[0]
+        if num and len(num) <= MAX_ADD and num not in codes and (num not in best or a["no"] > best[num]["no"]):
+            best[num] = a
+    return best
+
+
+def renumber(bpc, access, cust, add=False):
+    """-> (the account's rows, its delivery addresses, the list of what happened, stores not in the file)"""
+    rows = [(i, list(r)) for i, r in enumerate(bpc) if len(r) > DESC and r[BPCNUM].strip() == cust]
+    if not rows:
+        raise SystemExit(f"{cust} isn't in the customer file")
+    plan, _ = plan_account(rows, access.get(cust, []))
+    byi, to = dict(rows), {old: new for _, old, new, *_ in plan}
+    log = []
+    for i, old, new, desc, note, a in plan:
+        r = byi[i]
+        log.append([old, new, r[DESC], desc, r[LINES[0]], r[POST], note, a["no"] if a else ""])
+        r[ADDR], r[DESC] = new, desc
+        for k in DEFAULTS:
+            r[k] = to.get(r[k].strip(), r[k])
+    out = [byi[i] for i, *_ in plan]
+    gone = missing(access.get(cust, []), {r[ADDR] for r in out})
+    if add and gone:
+        like = next((r for r in out if r[ADDR] != r[DEFAULTS[2]]), out[-1])
+        for num, a in sorted(gone.items(), key=lambda t: int(t[0])):
+            r = list(like) + [""] * (TOWN + 1 - len(like))
+            r[ADDR], r[DESC] = num, branch_of(a["contact"])[1]
+            for k, v in zip(LINES, a["lines"]):
+                r[k] = v
+            for k in range(COUNTRY + 1, FLAG):
+                r[k] = ""
+            r[POST], r[COUNTY], r[COUNTRY], r[FLAG], r[TOWN] = a["postcode"], "", a["country"], "1", a["town"]
+            out.append(r[:len(like)])
+            log.append(["", num, "", r[DESC], a["lines"][0], a["postcode"], "Added: in Access, not in the file", a["no"]])
+    codes = Counter(r[ADDR] for r in out)
+    if max(codes.values()) > 1 or any(not c or len(c) > MAX_ADD for c in codes):
+        raise SystemExit(f"STOP - nothing written: {cust} would have a code twice, blank or too long")
+    return out, [[cust, r[ADDR], r[DESC]] for r in out], log, gone
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--customer", required=True, nargs="+", help="the account's X3 code(s) in the files (BPCNUM)")
-    ap.add_argument("--contacts", required=True, help="branch_addresses.sql's output")
-    ap.add_argument("--bpc", required=True)
-    ap.add_argument("--bpcdl", required=True)
-    ap.add_argument("--out", required=True)
-    a = ap.parse_args()
+    ap.add_argument("--customer", required=True, nargs="+", help="the Sage X3 account(s)")
+    for k in ("accounts", "bpc", "out"):
+        ap.add_argument("--" + k, required=True)
+    ap.add_argument("--add-missing", action="store_true", help="add the stores Access has and the file doesn't")
+    a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    if out.resolve() in (Path(a.bpc).resolve().parent, Path(a.bpcdl).resolve().parent):
-        raise SystemExit("--out must be a different folder from the input files")
-    cust = set(a.customer)
-    con = contacts(a.contacts)
-    if not con:
-        raise SystemExit(f"{a.contacts}: no ADDR rows - was branch_addresses.sql run and saved with Results To File?")
-    bpc, dl = read_load(a.bpc), read_load(a.bpcdl)
-
-    # the map, per account: old code -> (new code, description)
-    plan, log, stops = {}, [], []
-    for r in bpc:
-        if len(r) <= DESC or r[BPCNUM] not in cust:
-            continue
-        old = r[ADDR].strip()
-        c = con.get(int(old)) if old.isdigit() else None
-        new, desc = branch_of(c) if c else (None, None)
-        if c is None:
-            log.append([r[BPCNUM], old, old, r[DESC], r[DESC], "no Access contact for this address number - kept"])
-        elif new is None:
-            log.append([r[BPCNUM], old, old, r[DESC], r[DESC], f"contact '{c[:40]}' has no branch number - kept"])
-        plan[(r[BPCNUM], old)] = (new or old, desc or r[DESC], c)
-    for acc in cust:
-        mine = {k: v for k, v in plan.items() if k[0] == acc}
-        counts = Counter(v[0] for v in mine.values())
-        dup = sorted(c for c, n in counts.items() if n > 1)
-        if dup:
-            stops.append(f"{acc}: address codes used twice after renumbering: {', '.join(dup[:20])}"
-                         + (f" (+{len(dup) - 20} more)" if len(dup) > 20 else "")
-                         + " - two Access addresses carry the same branch number, or a kept code equals a branch number")
-        long = sorted(v[0] for v in mine.values() if len(v[0]) > MAX_ADD)
-        if long:
-            stops.append(f"{acc}: codes longer than {MAX_ADD} characters: {', '.join(long[:10])}")
-    if stops:
-        Path(out / "Branch_renumber_STOPPED.txt").write_text("\n".join(stops) + "\n", encoding="utf-8")
-        raise SystemExit("STOP - nothing written:\n  " + "\n  ".join(stops))
-
-    # apply: the address rows, then the default-address columns on every row of the account
-    default_new = {}
-    n_rows = 0
-    for r in bpc:
-        if len(r) <= DESC or r[BPCNUM] not in cust:
-            continue
-        old = r[ADDR].strip()
-        new, desc, c = plan[(r[BPCNUM], old)]
-        if new != old or desc != r[DESC]:
-            log.append([r[BPCNUM], old, new, r[DESC], desc, f"from the Access contact '{c}'" if c else ""])
-            n_rows += 1
-        r[ADDR], r[DESC] = new, desc
-    for (acc, old), (new, _, _) in plan.items():
-        default_new.setdefault(acc, {})[old] = new
-    for r in bpc:
-        if len(r) > max(DEFAULTS) and r[BPCNUM] in cust:
-            for i in DEFAULTS:
-                v = r[i].strip()
-                if v in default_new[r[BPCNUM]] and default_new[r[BPCNUM]][v] != v:
-                    r[i] = default_new[r[BPCNUM]][v]
-    n_dl = 0
-    for r in dl:
-        if len(r) > 1 and r[0] in cust and (r[0], r[1].strip()) in plan:
-            new, desc, _ = plan[(r[0], r[1].strip())]
-            if r[1] != new or (len(r) > 2 and r[2] != desc):
-                n_dl += 1
-            r[1] = new
-            if len(r) > 2:
-                r[2] = desc
-    write_load(out / Path(a.bpc).name, bpc)
-    write_load(out / Path(a.bpcdl).name, dl)
+    cust = [c.strip().upper() for c in a.customer]
+    access, bpc = access_addresses(a.accounts, set(cust)), read_load(a.bpc)
     from openpyxl import Workbook
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Renumbered"
-    ws.append(["Customer", "Old address code", "New address code", "Old description", "New description", "Note"])
-    for row in log:
-        ws.append(row)
-    for col, w in zip("ABCDEF", (10, 10, 10, 32, 32, 70)):
-        ws.column_dimensions[col].width = w
-    wb.save(out / "Branch_renumber_log.xlsx")
-    print(f"YA004BPC: {n_rows} addresses renumbered / re-described; YA004BPCDL: {n_dl} rows; "
-          f"{sum(1 for x in log if 'kept' in x[5])} kept their code")
+    from workbook_style import style_workbook
+    for c in cust:
+        rows, dl, log, gone = renumber(bpc, access, c, a.add_missing)
+        write_load(out / f"YA004BPC_{c}.txt", rows)
+        write_load(out / f"YA004BPCDL_{c}.txt", dl)
+        wb = Workbook()
+        tabs = [("Store numbers", lambda n: True), ("To check", lambda n: "check" in n.lower() or "two addresses" in n)]
+        for k, (t, keep) in enumerate(tabs):
+            ws = wb.active if not k else wb.create_sheet()
+            ws.title = t
+            ws.append(["Old code", "New code", "Old description", "New description", "Address", "Postcode", "What happened",
+                       "Access address number"])
+            for r in log:
+                if keep(r[6]):
+                    ws.append(r)
+        ws = wb.create_sheet("In Access, not in Sage X3")
+        ws.append(["Store number", "Description", "Address", "Postcode", "Access address number", "Added to the file"])
+        for num, x in sorted(gone.items(), key=lambda t: int(t[0])):
+            ws.append([num, branch_of(x["contact"])[1], x["lines"][0], x["postcode"], x["no"], "Yes" if a.add_missing else "No"])
+        wb.save(out / f"Store_numbers_{c}.xlsx")
+        style_workbook(out / f"Store_numbers_{c}.xlsx")
+        n = Counter(re.split(r"[:(]", r[6])[0].strip() if not r[6].startswith("Store ") else
+                    ("Store number" if r[6].startswith("Store number") and "longer" not in r[6] else "Second address or too long")
+                    for r in log)
+        print(f"{c}: {len(rows)} addresses written; " + "; ".join(f"{k} {v}" for k, v in n.most_common()))
+        print(f"{c}: stores in Access that weren't in the file: {len(gone)}" + (" (added)" if a.add_missing else ""))
     print(f"-> {out}")
 
 

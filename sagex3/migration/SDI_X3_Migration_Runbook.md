@@ -50,7 +50,7 @@ an old file. Read section 1 before every run.
 > | YA004SMR stock | `extract_transactions.sql` + `bins_and_delivery.txt` + Jim's location list | `run_transactions.py --load-all` | yes |
 > | YA004POH, YA004SOHPJ, YA004MFG, YA004BICY, YA004BISY | `extract_transactions.sql` (`extract_transactions.txt`) | `run_transactions.py --load-all` | yes; the check FAILs if any of the six is missing |
 > | YA004BPC / BPCDL / BPS - the accounts the files name that the target doesn't hold | `extract_accounts.sql` (`extract_accounts.txt`) | `build_accounts_load_first.py`, called by `run_transactions.py` (8 Dec) | yes - the check FAILs on any account in neither the target nor the set |
-> | The full customer / supplier files (YA004BPC, BPCDL, BPS, BPSC) for a master-data reload | `extract_accounts.sql`, `branch_addresses.sql`, `supplier_bank_details.sql` | Run 5's files + `apply_run5_customer_fixes.py`, `renumber_branch_addresses.py`, `fix_suppliers.py`, `build_bpsc.py` | **not yet one step** (only needed if the accounts are reloaded whole) |
+> | The full customer / supplier files (YA004BPC, BPCDL, BPS, BPSC) for a master-data reload | `extract_accounts.sql`, `supplier_bank_details.sql` | Run 5's files + `apply_run5_customer_fixes.py`, `renumber_branch_addresses.py`, `fix_suppliers.py`, `build_bpsc.py` | **not yet one step** (only needed if the accounts are reloaded whole) |
 >
 > Any account an order or item names must be in Sage X3 or in the set's own customer / supplier file - the check
 > FAILs otherwise (it reads the set's YA004BPC / YA004BPS files as well as the target's lists).
@@ -1425,7 +1425,7 @@ under exactly these names. All read-only. One session, one after the other.
 | 7 | `sql\product_suppliers_v4.sql` | `product_suppliers.txt` | |
 | 8 | `rebuild\sql\extract_routes.sql` | `extract_routes.txt` | |
 | 9 | `rebuild\sql\extract_transactions.sql` | `extract_transactions.txt` | **the cut-off** - after close of business |
-| 10 | `sql\branch_addresses.sql` | `branch_addresses.txt` | |
+| 10 | `sql\branch_addresses.sql` | `branch_addresses.txt` | not needed since 23 Dec: `extract_accounts.sql` carries the Contact field |
 | 11 | `sql\bins_and_delivery.sql` | `bins_and_delivery.txt` | |
 | 12 | `sql\supplier_bank_details.sql` | `supplier_bank_details.txt` | bank details: never git, never email |
 | 13 | `sql\customer_owned_parts.sql` | `customer_owned_parts.txt` | go-live set (12c) |
@@ -12292,3 +12292,15 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Set-up in two stages.** (1) Read only: the endpoint's name from Administration > Endpoints; connected application "SDI Live Orders read-only" (same fields as training, 20 Nov); `x3_load.py setup-live --app read`; `x3_verify.py connections --env live` (the loader line says FAIL until stage 2). (2) Write: the second connected application, AOWSIMPORT published, a SOAP pool, `setup-live --app write --soap-pool ..`, then `live-writes --from 2027-01-04`.
   - Both start on James's login and move to an integration user before go-live (on 17 Dec a change to James's default role stopped the training pool).
   - Rehearsed with made-up settings: the check passes on a live system with no products yet. **Nothing has been run against PROD.**
+- **11:11 - TES101 store numbers: Marc's screenshot of 23 Dec checked; the renumbering rebuilt before it was ever run (SCRUM-369).** Marc's timeline (22 Dec) has the address codes as an SDI job for 24 Dec, before sales orders go in.
+  - **Same request as 30 Nov and 14 Dec.** Acuity's 16 Dec customer file still has the old codes: 1,399 addresses, 001 to 1399, 1,377 of them with the company name as the description.
+  - **Fault found in our script.** It read the file's code as Access's address number. It isn't: Access 461 is 240 in the file, and 461 in the file is another store. Run as it was, stores would have been given other stores' numbers. It had never been run on a real file.
+  - **Now:** each address is found in Access by postcode and wording. One that isn't certain keeps its code and is listed. Description as Access.
+  - **Nothing waits (rule 1f):** a store number on two addresses goes to the address added to Access last, and both are listed for Customer Services. So the 59 no longer hold it up. A kept code that is any store's number gets an "A" in front.
+  - **Missing stores:** the 7 Dec Access list had 3,751 addresses on the account, the file 1,399. The script lists the stores that aren't in the file; `--add-missing` adds them. **To decide (James).**
+  - **Input:** `extract_accounts.sql` only. Output: YA004BPC and YA004BPCDL for the account, and one workbook. Acuity must clear the account's old addresses first, or both sets will be there.
+  - **Tests:** `test_renumber_branch_addresses.py` ALL PASS, and 1,399 of 1,399 right at full size with scrambled numbers. That test uses the file's own wording, so the real match rate is only known once the extract is in.
+  - **Not fixed by this:** the sales order template (YA004SOHPJ) has no delivery address, and Access doesn't record one on the order or line (section 6.6). Migrated orders will take the account's default address; Customer Services pick the store.
+- **11:11 - Marc's timeline of 22 Dec, points to settle.** 24 Dec at close: SDI regenerate sales orders, purchase orders, works orders and stock. 29 Dec: PROD master data, and a trial of the four files in SDI Mig. 30 Dec: the same four into PROD.
+  - All twelve extracts still run together on the day. A product, BOM or cost added since 22 Dec would otherwise be on an order or a stock line but not in Sage X3.
+  - Anything booked in Access after the 24 Dec extract won't be in PROD, while Access closes on 4 January. Either nothing is booked in Access after it, or the four files are run again.
