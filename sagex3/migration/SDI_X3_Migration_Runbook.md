@@ -12287,3 +12287,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Suppliers on 21 Dec, compared field by field with the 16 Dec file: no differences, and the same seven still held made-up numbers (AGE500, AMG500, BAL500, ECO500, GRO500, SOG500, VUS500).
   - Then: `finance_answers.py check --x3 <folder> --bpc .. --bps .. --bpsc ..` with Finance's VAT / SIRET sheet, the five new accounts' rows from `extract_accounts.sql`, and the email to Jim.
   - Reply to Claire redrafted: it no longer says Acuity have the list, and asks for TEC107's number.
+  - The check also asks for any EU customer with no VAT number anywhere: ACN100, KAS100, PER102, SCU100, WIL101. In the email to Claire.

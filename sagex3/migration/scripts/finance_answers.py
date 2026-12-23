@@ -36,6 +36,7 @@ NAME = 2                                                   # the account name, i
 LABEL = dict(category="Category", country="Country", currency="Currency", company_no="Company number", vat="EU VAT number",
              tax="Tax rule", accounting="Accounting code")
 HOME = {"GB", "XI", "GG", "JE", "IM", ""}
+EU = set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split())
 ABROAD = dict(category="ROW", tax="ROWC")
 TEST = "test number"
 UPD = "the 11 Dec update list (Access has them as overseas)"
@@ -229,6 +230,10 @@ def check(bpc, bps, bpsc=None, given=None, numbers=None):
                 told.add((kd, code))
                 out.append([code, name[(kd, code)], "Customer" if kd == "C" else "Supplier", "Ask", LABEL["vat"], v,
                             "the right number: this one fails its check digit", "not asked before"])
+            elif not v and kd == "C" and cry in EU and first_address(r) and (kd, code) not in told | set(NUMBER):
+                told.add((kd, code))
+                out.append([code, name[(kd, code)], "Customer", "Ask", LABEL["vat"], "(empty)",
+                            "its VAT number (none in Access or Sage X3)", "not asked before"])
     return out
 
 

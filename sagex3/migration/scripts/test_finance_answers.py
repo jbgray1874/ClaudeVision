@@ -85,6 +85,10 @@ for r in c:
 fa.apply(c, s)
 ok(all(r[12] == "" for r in c if r[1] == "TEC106"), "a number that fails its check digit isn't put in")
 ok("TEC106" in {r[0] for r in fa.check(c, s) if r[3] == "Ask" and r[4] == "EU VAT number"}, "  ... it's on the list for Finance")
+for r in c:
+    if r[1] == "TEC106":
+        r[10] = ""
+ok("TEC106" in {r[0] for r in fa.check(c, s) if r[3] == "Ask" and r[5] == "(empty)"}, "an EU customer with no number anywhere is asked about")
 ok(fa.vat_ok("") and fa.vat_ok("ESB12345678") and not fa.vat_ok("DE" + bad), "numbers it can't test are left alone")
 
 # what Sage X3 holds now (Acuity change accounts by hand after the files are cut)
