@@ -99,7 +99,7 @@ def read_rows(path: Path):
         return list(csv.DictReader(f))
 
 
-ENV = {"mig": "", "uat": "_UAT"}       # 9 Dec: the exports folder of each environment (x3_api.exports_root)
+ENV = {"mig": "", "uat": "_UAT", "live": "_LIVE"}       # 9 Dec: the exports folder of each environment (x3_api.exports_root)
 USED = {}                              # data set -> the file read (for the report)
 
 

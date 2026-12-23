@@ -27,7 +27,6 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 HOME = Path(os.getenv("CS_MORNING_HOME", r"C:\ProgramData\SDI\cs_morning"))
 PORTAL = os.getenv("CS_URL", "")                    # default: the Tracker email's address + /#csorders (PORTAL_BASE)
-ENV_NAMES = {"uat": "We are SDI", "mig": "SDI Mig (test)"}
 LIMIT = 25
 
 
@@ -63,6 +62,15 @@ def log(msg):
             f.write(line + "\n")
     except OSError:
         pass
+
+
+def E():
+    """The Sage X3 environments (x3_envs.py). Asked for only after the portal's .env is loaded: it says where they are."""
+    folder = str(REPO / "sagex3" / "integration" / "x3_api")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import x3_envs
+    return x3_envs
 
 
 def pull(env):
@@ -195,7 +203,7 @@ def build(rows, cs, asat, env, today=None, acc=None, pf=None):
         f'<tr><td style="background:#111827;border-bottom:4px solid #F5D947;padding:18px 28px">'
         f'<div style="font:800 12px {T.FONT};color:#F5D947;letter-spacing:.08em">WE.ARE.SDI · SAGE X3</div>'
         f'<div style="font:800 24px {T.FONT};color:#FFFFFF;margin-top:4px">Customer Services - {today:%A %d %B}</div>'
-        f'<div style="font:400 13px {T.FONT};color:#CBD5E1;margin-top:4px">From {esc(ENV_NAMES.get(env, env))}, order lines '
+        f'<div style="font:400 13px {T.FONT};color:#CBD5E1;margin-top:4px">From {esc(E().NAMES.get(env, env))}, order lines '
         f'as at {esc(asat or "?")}. What needs doing today - nobody has to go and check.</div></td></tr>'
         f'<tr><td style="padding:16px 22px 0">{T.T("<tr>" + tiles + "</tr>")}</td></tr>'
         f'<tr><td style="padding:12px 28px 0">{T.button("Open Customer Services", portal, width=260)}</td></tr>'
@@ -220,7 +228,7 @@ def build(rows, cs, asat, env, today=None, acc=None, pf=None):
           f'Intelligence. "Can it go?" shares free stock out in required-date order, so two lines never count the same '
           f'stock. Questions: James Gray.</td></tr>',
         width="100%", extra=";max-width:1100px;background:#FFFFFF;border:1px solid #E2E8F0")
-    subject = (("TEST (SDI Mig) · " if env == "mig" else "") + f"Customer Services: {len(late)} late, {len(week)} due this week, {len(ready)} ready to ship"
+    subject = (E().subject(env) + f"Customer Services: {len(late)} late, {len(week)} due this week, {len(ready)} ready to ship"
                + (f", {money(dni, 'DNI value')} to invoice" if dni else "") + f" · {today:%d %b}")
     return subject, body
 
@@ -238,7 +246,8 @@ def main(argv=None):
     ap.add_argument("cmd", choices=["check", "preview", "send"])
     ap.add_argument("--out")
     ap.add_argument("--to")
-    ap.add_argument("--env", default="uat", choices=["uat", "mig"])
+    ap.add_argument("--env", default="uat", choices=["uat", "mig", "live"],
+                    help="from go-live an email to its real recipients is always from live (x3_envs.sending)")
     ap.add_argument("--pull", action="store_true")
     a = ap.parse_args(argv)
     try:
@@ -263,13 +272,19 @@ def main(argv=None):
 def run(T, a):
     if (T.BACKEND / "config.py").exists():
         T._portal(lambda mr: None)          # loads the portal's .env: where the Sage X3 data is (X3_EXPORT_DIR)
+    asked = a.env                           # 23 Dec: from go-live the real email is from live, whatever the task names
+    a.env = E().sending(asked) if a.cmd != "preview" and not a.to else asked
+    if a.env not in E().NAMES:
+        raise RuntimeError("live Sage X3 isn't set up on this server yet")
+    if a.env != asked:
+        log(f"{a.cmd}: from live Sage X3 (the command says {asked})")
     if a.pull:
         pull(a.env)
     rows, cs, asat, acc, pf = data(a.env)
     subject, body = build(rows, cs, asat, a.env, acc=acc, pf=pf)
     if a.cmd == "check":
         r = recipients()
-        print(f"Sage X3: {ENV_NAMES[a.env]}, order lines as at {asat or '?'}; {len(rows):,} lines to deliver or invoice")
+        print(f"Sage X3: {E().NAMES[a.env]}, order lines as at {asat or '?'}; {len(rows):,} lines to deliver or invoice")
         print(f"Recipients ({len(r)}): " + (", ".join(r) or f"none yet - add them to {HOME / 'recipients.txt'}"))
         print(f"Subject today: {subject}")
         return 0

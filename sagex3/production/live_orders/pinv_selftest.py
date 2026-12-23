@@ -365,7 +365,7 @@ def main(argv=None):
         sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("csv", nargs="?", help="the screen's CSV; leave out and give --env to make it on the server")
-    ap.add_argument("--env", choices=("mig", "uat"), help="make the CSV from the screen's own data (on the server)")
+    ap.add_argument("--env", choices=("mig", "uat", "live"), help="make the CSV from the screen's own data (on the server)")
     ap.add_argument("--work", help="the screen's work folder (default: as the portal has it)")
     ap.add_argument("--as-screen", action="store_true",
                     help="with --env: use the screen's own switches instead of matching against Access")

@@ -28,7 +28,6 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 HOME = Path(os.getenv("PINV_MORNING_HOME", r"C:\ProgramData\SDI\pinv_morning"))
 PORTAL = os.getenv("PINV_URL", "")                  # default: the Tracker email's address + /#pinvmatch (PORTAL_BASE)
-ENV_NAMES = {"uat": "We are SDI", "mig": "SDI Mig (test)"}
 LIMIT = 30
 
 
@@ -62,6 +61,15 @@ def log(msg):
             f.write(line + "\n")
     except OSError:
         pass
+
+
+def E():
+    """The Sage X3 environments (x3_envs.py). Asked for only after the portal's .env is loaded: it says where they are."""
+    folder = str(REPO / "sagex3" / "integration" / "x3_api")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import x3_envs
+    return x3_envs
 
 
 def pull(env):
@@ -193,7 +201,7 @@ def build(L, created, auto, waiting, env, since, today=None):
         f'<tr><td style="background:#111827;border-bottom:4px solid #F5D947;padding:18px 28px">'
         f'<div style="font:800 12px {T.FONT};color:#F5D947;letter-spacing:.08em">WE.ARE.SDI · SAGE X3</div>'
         f'<div style="font:800 24px {T.FONT};color:#FFFFFF;margin-top:4px">Supplier invoices - {today:%A %d %B}</div>'
-        f'<div style="font:400 13px {T.FONT};color:#CBD5E1;margin-top:4px">From {esc(ENV_NAMES.get(env, env))}: the invoices '
+        f'<div style="font:400 13px {T.FONT};color:#CBD5E1;margin-top:4px">From {esc(E().NAMES.get(env, env))}: the invoices '
         f'read from PL Invoices, matched against Sage X3\'s purchase orders and receipts (Sage X3 data of '
         f'{esc(L["days"].get("po_receipt_lines") or L["days"].get("po_lines") or "?")}).</div></td></tr>'
         f'<tr><td style="padding:16px 22px 0">{T.T("<tr>" + tiles + "</tr>")}</td></tr>'
@@ -226,7 +234,7 @@ def build(L, created, auto, waiting, env, since, today=None):
           f'nothing is created in Sage X3 by this email. Invoices marked Done on the screen aren\'t listed. Questions: '
           f'James Gray.</td></tr>',
         width="100%", extra=";max-width:1100px;background:#FFFFFF;border:1px solid #E2E8F0")
-    subject = (("TEST (SDI Mig) · " if env == "mig" else "")
+    subject = (E().subject(env)
                + f"Supplier invoices: {len(ready)} ready to create, {len(check)} to check, {len(nopo)} no PO"
                + (f", {len(in_access)} to enter by hand" if in_access else "")
                + (f" · {len(created)} created" if created else "") + f" · {today:%d %b}")
@@ -246,7 +254,8 @@ def main(argv=None):
     ap.add_argument("cmd", choices=["check", "preview", "send"])
     ap.add_argument("--out")
     ap.add_argument("--to")
-    ap.add_argument("--env", default="mig", choices=["uat", "mig"])
+    ap.add_argument("--env", default="mig", choices=["uat", "mig", "live"],
+                    help="from go-live an email to its real recipients is always from live (x3_envs.sending)")
     ap.add_argument("--pull", action="store_true")
     a = ap.parse_args(argv)
     try:
@@ -271,13 +280,19 @@ def main(argv=None):
 def run(T, a):
     if (T.BACKEND / "config.py").exists():
         T._portal(lambda mr: None)          # loads the portal's .env: where the Sage X3 data and the readings are
+    asked = a.env                           # 23 Dec: from go-live the real email is from live, whatever the task names
+    a.env = E().sending(asked) if a.cmd != "preview" and not a.to else asked
+    if a.env not in E().NAMES:
+        raise RuntimeError("live Sage X3 isn't set up on this server yet")
+    if a.env != asked:
+        log(f"{a.cmd}: from live Sage X3 (the command says {asked})")
     if a.pull:
         pull(a.env)
     L, created, auto, waiting, since = data(a.env)
     subject, body = build(L, created, auto, waiting, a.env, since)
     if a.cmd == "check":
         r = recipients()
-        print(f"Sage X3: {ENV_NAMES[a.env]}; {len(L['rows']):,} invoices read; counts {L['counts']}")
+        print(f"Sage X3: {E().NAMES[a.env]}; {len(L['rows']):,} invoices read; counts {L['counts']}")
         print(f"Recipients ({len(r)}): " + (", ".join(r) or f"none yet - add them to {HOME / 'recipients.txt'}"))
         out = T.set_outside() if hasattr(T, "set_outside") else ""
         print("Button: " + (f"{out}/api/live-orders/pinv/page - the outside address (phones anywhere, Microsoft sign-in, "

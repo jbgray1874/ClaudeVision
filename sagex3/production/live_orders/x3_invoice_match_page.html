@@ -33,7 +33,7 @@ button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.y{background:v
 .ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.3);border-radius:9px;overflow:hidden}.envsw button{border:0;border-radius:0;background:transparent;color:#fff;font-weight:700}
 .envsw button.on{background:var(--y);color:#1c1c1c}
-.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:#d9dcd8;color:#1c1c1c;font-weight:700;font-size:12px}.envb.uat{background:#7ee2a0}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:#d9dcd8;color:#1c1c1c;font-weight:700;font-size:12px}.envb.uat{background:#7ee2a0}.envb.live{background:#1f5fbf;color:#fff}
 .prov{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}
 main{padding:14px 0 40px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:14px 16px;margin:0 0 14px;min-width:0}
@@ -116,7 +116,7 @@ body.sideopen #sdiChrome{display:none}
   <div><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Purchase Stock Invoice Match Sage X3</h1>
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb"></span><span class="prov" title="Reads supplier invoices, matches them to Sage X3, and creates the matched ones in Sage X3 (not posted) when you press Create">Reads · matches · creates in Sage X3</span></div></div>
   <div class="bar">
-    <span class="envsw" id="envsw" title="Which Sage X3 environment to match against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to match against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span>
     <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
     <button id="archbtn" class="ghost" title="How it's built: the portal, Claude, Sage X3 and how they connect">🏗 Architecture</button>
     <button id="reload" class="ghost" title="Read the latest Sage X3 data and results again">⟳ Refresh</button>
@@ -187,12 +187,12 @@ body.sideopen #sdiChrome{display:none}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'},ST={matched:'Matched',access:'Matched - in Access',created:'Created in Sage X3',check:'Check',no_po:'No PO',not_read:'Not read'};
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/},ST={matched:'Matched',access:'Matched - in Access',created:'Created in Sage X3',check:'Check',no_po:'No PO',not_read:'Not read'};
 let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search),m=location.hash.match(/key=([^&]+)/);
-  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:window.SDI_ENV0||'uat',sdimig:'mig'}[HENV]||HENV;
   if(m)sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));if(m||HENV)history.replaceState(null,'',location.pathname);
   sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+let ENV=window.SDI_ENV0||'uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
 const HD=(x={})=>Object.assign(sdiKey?{'X-SDI-Key':sdiKey}:{},x);
 const U=p=>'/api/live-orders/pinv/'+p+(p.includes('?')?'&':'?')+'env='+ENV;
 const ans=r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw new Error(j.detail||('error '+r.status));return j});
@@ -203,7 +203,7 @@ const ukd=d=>/^\d{4}-\d\d-\d\d/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d
 let GEN=0,ROWS=[],FILTER='',FPATH='',FILES=[],CUR='',BUSY=false,WF='*',SEL=new Set(),SHOWN=[];
 const WS={'':'To do',query:'Query',done:'Done'},wk=r=>(r.work&&r.work.state)||'todo',wst=k=>k==='todo'?'':k;
 
-function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));$('#envb').textContent=ENVS[ENV];$('#envb').className='envb'+(ENV==='uat'?' uat':'');$('#envl').textContent=ENVS[ENV]}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));$('#envb').textContent=ENVS[ENV];$('#envb').className='envb'+(ENV==='mig'?'':' '+ENV);$('#envl').textContent=ENVS[ENV]}
 function load(){showEnv();const gen=++GEN;$('#msgs').innerHTML='';
   get('info').then(i=>{if(gen!==GEN)return;status(i);flow()}).catch(e=>{$('#status').innerHTML=`<div class="si bad"><b>✗ The screen's server part didn't answer</b>${esc(e.message)}</div>`});
   list();if(!FILES.length)folder(FPATH)}
@@ -246,6 +246,7 @@ function rtile(i){const d=i.days||{},p=i.pull||{};
 // 9 Dec (James: "when we go live.. this will be through the portal.. we auto create"): step 6 - the portal creates the
 // Sage X3 purchase invoice, not posted, for Finance to post - SDI Mig and We are SDI; the invoice type is worked out from Sage X3.
 function ctile(i){const c=i.create||{},ty=i.itypes||[];
+  if(!c.allowed&&c.blocked)return `<div class="si"><b class="muted">— Create in Sage X3: not on ${esc(ENVS[ENV])} yet</b><span class="muted">${esc(c.blocked)}</span></div>`;
   if(!c.allowed)return `<div class="si"><b class="muted">— Create in Sage X3: not for ${esc(ENVS[ENV])} yet</b><span class="muted">Step 6 (the portal creates the purchase invoice, not posted) is switched on for ${c.envs&&c.envs.length?c.envs.map(e=>esc(ENVS[e])).join(', '):'no environment'} only - James decides when.</span></div>`;
   const opts=ty.map(t=>`<option value="${esc(t.code)}" ${t.code===c.type?'selected':''}>${esc(t.code)} - ${esc(t.name)}${t.category?' ('+esc(t.category)+')':''}</option>`).join('');
   const pick=ty.length?`<select id="itype" aria-label="Sage X3 invoice type"><option value="">- choose -</option>${opts}</select> <button class="btn" id="itypeset" style="padding:3px 10px">Save</button>`

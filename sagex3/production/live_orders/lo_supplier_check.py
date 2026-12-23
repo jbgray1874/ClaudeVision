@@ -20,6 +20,7 @@ try:
 except ImportError:
     print(f"(the portal's settings weren't found at {BACKEND} - set SDI_BACKEND_DIR)")
 from x3_api import exports_root  # noqa: E402
+from x3_envs import NAMES  # noqa: E402
 
 
 def rows(f):
@@ -36,7 +37,7 @@ def newest(root, name):
     return fs[-1] if fs else None
 
 
-for env in ("mig", "uat"):
+for env in NAMES:
     root = exports_root(env)
     print(f"\n== {env.upper()} - exports folder {root}")
     names = {}

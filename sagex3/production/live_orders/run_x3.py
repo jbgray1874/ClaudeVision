@@ -47,13 +47,13 @@ MASTER = ["products", "boms", "routes", "suppliers"]                            
 # always show the supplier's name - before, Live Orders only had names when another screen had pulled them
 
 
-BOOK = re.compile(r"^SDI_Live_Orders_(?:(MIG|UAT)_)?(\d{4}-\d\d-\d\d_\d{4,6})$")
+BOOK = re.compile(r"^SDI_Live_Orders_(?:(MIG|UAT|LIVE)_)?(\d{4}-\d\d-\d\d_\d{4,6})$")
 
 
 def book_env(stem):
     """mig / uat from a workbook name; names from before 22 Nov carry no tag and are SDI Mig's."""
     m = BOOK.match(stem)
-    return None if not m else ("uat" if m[1] == "UAT" else "mig")
+    return None if not m else {"UAT": "uat", "LIVE": "live"}.get(m[1], "mig")
 
 
 def newest_workbook(folder, env="mig"):

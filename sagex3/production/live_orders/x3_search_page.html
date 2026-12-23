@@ -34,7 +34,7 @@ button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y)
 .ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
 .envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
-.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}.envb.live{background:#1f5fbf;color:#fff}
 nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
 nav.tabs a{padding:7px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap;text-decoration:none}nav.tabs a:hover{background:var(--card);color:var(--t)}
@@ -87,7 +87,7 @@ details.qs .ans{color:var(--g);font-size:12.5px}
   <div><div class="brand">we.are.sdi · Sage X3</div><h1>SDI Sage X3 Search</h1>
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span><span id="live" class="live"></span></div></div>
   <div class="bar">
-    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span>
     <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
     <button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button>
     <button id="reload" class="ghost" title="Read the latest Sage X3 data again (Live Orders' Regenerate pulls fresh data)">⟳ Refresh</button>
@@ -135,17 +135,17 @@ details.qs .ans{color:var(--g);font-size:12.5px}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/};
 // 8 Dec: a link can say which tab and environment to open (the portal's #x3search/groups/wearesdi -> go=groups&env=wearesdi;
 // James: no "uat" in a link - wearesdi / sdimig, the environments' own names)
 // (in the address before # - the portal puts them there so its frame reloads - or after it, with the key)
 let sdiKey='',GO='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search),
     m=location.hash.match(/key=([^&]+)/),g0=hp.get('go')||qp.get('go')||'';
-  GO=/^[a-z]+$/.test(g0)?g0:'';HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;
+  GO=/^[a-z]+$/.test(g0)?g0:'';HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:window.SDI_ENV0||'uat',sdimig:'mig'}[HENV]||HENV;
   if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]))}
   if(m||GO||HENV){qp.delete('go');qp.delete('env');history.replaceState(null,'',location.pathname+(qp.toString()?'?'+qp:''))}
   sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q;
+let ENV=window.SDI_ENV0||'uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q;
   if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
@@ -243,7 +243,7 @@ $('#xback').onclick=()=>{const c=XSTACK.pop();if(c)explore(c,false);$('#xback').
 $('#xlv').onchange=()=>{if(XCUR)explore(XCUR,false)};
 
 // ---------------------------------------------------------------- loading
-function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='mig'?'':' '+ENV)}
 const OPT={parts:()=>({row:x=>explore(x[0])}),
   // 9 Dec (James: Search "should cover customers and their invoices"): every invoice / credit note line; the filtered total per currency
   invs:()=>({link:{7:1,9:1},go:(v,c)=>{if(+c===9){explore(v)}else{$('#so-open').checked=false;$('#so-dni').checked=false;setFilter('sos',0,'='+v);$('#sos').scrollIntoView({behavior:'smooth'})}},after:r=>{const t={};r.forEach(x=>{const c=x[15]||'';t[c]=(t[c]||0)+(+x[14]||0)});const s=Object.entries(t).map(([c,v])=>`${c} ${v.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}`).join(' · ');if(G.invs&&!G.invs.rows.length)$('#invs-cnt').textContent='No sales invoices read for this environment yet - Daily Sales\' Build reads them once, then they\'re kept up to date';else if(s)$('#invs-cnt').textContent+=' · value '+s}}),

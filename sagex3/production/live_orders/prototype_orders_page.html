@@ -37,7 +37,7 @@ button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
 .ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
 .envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
-.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}.envb.live{background:#1f5fbf;color:#fff}
 #rstat{color:#cfd1ce;font-size:12px;max-width:520px}
 main{padding:18px 0 48px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:16px}
@@ -90,7 +90,7 @@ details.help summary{cursor:pointer;font-weight:700}
   <div><div class="brand">we.are.sdi · Production</div><h1>Prototype Live Orders</h1>
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
   <div class="bar">
-    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span>
     <span id="rstat"></span>
     <button id="ugbtn" class="ghost" title="How to use Prototype Orders, step by step, with pictures">📖 User guide</button>
     <button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button>
@@ -130,9 +130,9 @@ details.help summary{cursor:pointer;font-weight:700}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/};
 let sdiKey='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q}catch(e){}
+let ENV=window.SDI_ENV0||'uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q])ENV=q}catch(e){}
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 let B=null,NOTES={},OPEN=new Set(),LOPEN=new Set(),TILE='',PN={};
@@ -140,7 +140,7 @@ const ukd=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
 const fmt=n=>n===''||n==null?'':(+n).toLocaleString('en-GB',{maximumFractionDigits:3});
 try{$('#pf').value=localStorage.getItem('protoPf')||'';$('#noproj').checked=localStorage.getItem('protoNoProj')!=='0';$('#done').checked=localStorage.getItem('protoDone')!=='0'}catch(e){}
 
-function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='mig'?'':' '+ENV)}
 function load(){showEnv();$('#asat').textContent='Loading…';$('#board').innerHTML='';
   Promise.all([fetch(U('/api/live-orders/prototypes'),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j})),
     fetch(U('/api/live-orders/notes'),{headers:HD()}).then(r=>r.ok?r.json():{notes:{}}).catch(()=>({notes:{}}))])

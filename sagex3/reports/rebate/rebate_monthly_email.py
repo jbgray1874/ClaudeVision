@@ -23,7 +23,7 @@ The rules are build_rebate_report.py's: the parts on rebate_parts.csv, not order
     python rebate_monthly_email.py send --to me@...          build and send it to one address (a test)
     python rebate_monthly_email.py send --scheduled         the scheduled task: only on the 2nd working day, once a month
 Options: --month YYYY-MM (the month to accrue; default the month before today), --env (Sage X3 environment, default
-REBATE_X3_ENV or uat - set it to the live one after go-live), --no-pull (use the newest pull on disk).
+REBATE_X3_ENV, else We are SDI until go-live and live from then), --no-pull (use the newest pull on disk).
 """
 import argparse
 import csv
@@ -97,6 +97,15 @@ def working_day(n, year, month):
             if k == n:
                 return d
         d += dt.timedelta(days=1)
+
+
+def x3_env():
+    """We are SDI until go-live, live from then (integration/x3_api/x3_envs.py)."""
+    folder = str(REPO / "sagex3" / "integration" / "x3_api")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import x3_envs
+    return x3_envs.default("uat")
 
 
 def month_before(d):
@@ -290,12 +299,13 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--to")
     ap.add_argument("--month", help="the month to accrue, YYYY-MM (default: the month before today)")
-    ap.add_argument("--env", default=os.getenv("REBATE_X3_ENV", "uat"), help="Sage X3 environment for months from Jan 2027")
+    ap.add_argument("--env", help="Sage X3 environment for months from Jan 2027 (default: REBATE_X3_ENV, else live from go-live)")
     ap.add_argument("--no-pull", action="store_true")
     ap.add_argument("--scheduled", action="store_true", help="send only on the 2nd working day, once a month")
     a = ap.parse_args(argv)
     if (T.BACKEND / "config.py").exists():
         T._portal(lambda mr: None)                        # loads the portal's .env (Access connection, Sage X3 settings)
+    a.env = a.env or os.getenv("REBATE_X3_ENV") or x3_env()
     today = dt.date.today()
     end = tuple(int(x) for x in a.month.split("-")) if a.month else month_before(today)
     try:
@@ -356,6 +366,8 @@ def run(T, a, end, today):
               f"year to date £{res['grand']:,.2f}, rebate £{res['rebate']:,.2f}")
         print(f"Files: {res['xlsx']}")
         return 0
+    if a.cmd == "send" and not a.to and end >= (GO_LIVE.year, GO_LIVE.month) and a.env != "live":
+        raise RuntimeError(f"{label(end)} comes from live Sage X3, and live isn't set up here - test invoices are never sent as the figure")
     res, rows, source = make(end, a.env, pull=not a.no_pull)
     note, updated = "", False
     if a.cmd == "send" and a.scheduled and early:         # sent before the month ended: once more, only if it changed

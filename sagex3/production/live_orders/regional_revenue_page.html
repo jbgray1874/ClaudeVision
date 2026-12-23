@@ -133,7 +133,7 @@ details.how{margin-top:4px}details.how summary{cursor:pointer;font-weight:700}
   <div><div class="brand">we.are.sdi · Board · Sage X3</div><h1>Regional Revenue Generation</h1>
     <p class="sub" id="sub">Sage X3 sales by where the product comes from</p></div>
   <div class="btns">
-    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span>
     <button id="ugbtn" title="How to use this screen">📖 User guide</button>
     <button id="archbtn" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button>
     <button id="pull" title="Read the invoices, suppliers, customers and purchase orders fresh from Sage X3 (read-only)">↻ Read fresh from Sage X3</button>
@@ -190,7 +190,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.setItem('sdiKey',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname+location.search)}key=sessionStorage.getItem('sdiKey')||''}catch(e){}
 let fin='';try{fin=sessionStorage.getItem('sdiRev')||''}catch(e){}   // 6 Dec: its own passcode, kept apart from Daily Sales' sdiFin
-let ENV='uat';try{ENV=localStorage.getItem('sdiX3Env')||'uat'}catch(e){}
+/*LIVE_FIRST*/let ENV=window.SDI_ENV0||'uat';try{ENV=localStorage.getItem('sdiX3Env')||ENV}catch(e){}
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const HD=()=>({'X-SDI-Key':key,'X-SDI-Finance':fin,'Content-Type':'application/json'});
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;

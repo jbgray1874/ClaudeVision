@@ -84,7 +84,7 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600;margin-right:10px;white-space
 .pvt{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.pvt button{padding:4px 10px;font-size:12px}.pvt button.on{background:var(--ink);color:#fff}
 tr.files td{background:var(--soft)}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden;margin-right:8px;vertical-align:middle}.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px;width:auto}
-.envsw button.on{background:var(--y);color:#1c1c1c}.etag{border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap;background:var(--y);color:#1c1c1c}.etag.uat{background:#7fd39a;color:#0f2a17}
+.envsw button.on{background:var(--y);color:#1c1c1c}.etag{border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap;background:var(--y);color:#1c1c1c}.etag.uat{background:#7fd39a;color:#0f2a17}.etag.live{background:#1f5fbf;color:#fff}
 .banner span{min-width:0;overflow-wrap:anywhere}.banner .tag{white-space:normal}.saved,#x3box{overflow-wrap:anywhere}#x3box pre{overflow-wrap:anywhere}
 /* 26 Nov (James): the user guide to the side - a panel that slides in from the right (📖 User guide, Esc or ✕ closes);
    the estimate workspace sits straight under the heading */
@@ -121,7 +121,7 @@ details#guide>summary::-webkit-details-marker{display:none}details#guide>summary
 <body>
 <header><div class="w hd" style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap"><div><div class="brand">we.are.sdi · Estimating</div><h1>Estimate → Sage X3</h1>
 <div class="sub">Add one or several estimates, pre-check them against Sage X3's own product list, look through each one's product, BOM and route, then publish the READY ones to Sage X3 (test environments). Every run is kept; READY ones are saved in <b id="savedto">K:\Operations\Reporting\SageEstimates</b>.</div></div>
-<div><span class="envsw" id="envsw" title="Which Sage X3 environment the estimate is checked against and loaded into"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><button class="ghost" id="svbtn" title="Every estimate saved in the SageEstimates folder">📂 Saved estimates</button><button class="ghost" id="ugbtn" title="How to use this page">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Sage X3 and how they connect (the same for Live Orders)">🏗 Architecture</button></div></div></header>
+<div><span class="envsw" id="envsw" title="Which Sage X3 environment the estimate is checked against and loaded into"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span><button class="ghost" id="svbtn" title="Every estimate saved in the SageEstimates folder">📂 Saved estimates</button><button class="ghost" id="ugbtn" title="How to use this page">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Sage X3 and how they connect (the same for Live Orders)">🏗 Architecture</button></div></div></header>
 <main class="w">
 <div id="archscrim" class="hide" title="Close"></div>
 <div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders and Estimate → X3</span><button class="ghost" id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
@@ -224,10 +224,10 @@ fetch(ARCHURL).then(r=>r.ok?r.text():'').then(t=>{const m=t&&new DOMParser().par
   if(c.n.length)out.push(c);ARCHP=out.map(s=>({h:s.h,html:s.n.map(x=>x.outerHTML).join(''),t:(s.h+' '+s.n.map(x=>x.textContent).join(' ')).toLowerCase()}))}).catch(()=>{});
 let FILE=null,R=null,tab='ex';
 // The X3 environment (22 Nov): SDI Mig (test) or We are SDI (the users' UAT). Shared with the Live Orders page.
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};let ENV='mig';
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/};let ENV=window.SDI_ENV0||'mig';
 try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q]){ENV=q;localStorage.setItem('sdiX3Env',q)}}catch(e){}   // ?env=uat in a link picks the environment (23 Nov)
 const envOf=j=>((j&&j.env&&j.env.key)||'mig');
-const etag=e=>`<span class="etag ${e==='uat'?'uat':''}" title="${esc(ENVS[e||'mig'])}">${(e||'mig')==='uat'?'UAT':'MIG'}</span>`;
+const etag=e=>`<span class="etag ${e==='mig'?'':(e||'')}" title="${esc(ENVS[e||'mig']||e)}">${(e||'mig').toUpperCase()}</span>`;
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));
   if(typeof qRender==='function')qRender();if(SV.length)renderSaved()}
 
@@ -258,7 +258,7 @@ function qRender(){const n=Q.length,ck=Q.filter(q=>q.run).length,rd=Q.filter(isR
     return `<tr data-q="${q.id}" class="${R&&j&&R.id===j.id?'sel':''}"><td class="fn" title="${esc(q.name)}"><b>${esc(q.name)}</b><br><span class="muted">${(q.size/1024).toFixed(0)} KB${j?' · '+etag(envOf(j)):''}</span></td><td><b>${esc(j&&j.code||'')}</b>${j&&j.ok?`<br><span class="muted">${j.existing?'already in X3':'new part'}</span>`:''}</td><td>${st}</td><td class="n">${j&&j.ok?j.bom:''}</td><td class="n">${j&&j.ok?j.ops:''}</td><td>${x3}</td>
       <td class="qa2">${j&&j.ok?'<a data-view="1">👁 View</a>':''}${q.state!=='checking'&&!BUSY?'<a class="rm" data-rm="1" title="Take it off the list (runs already done stay under Earlier runs)">✕</a>':''}</td></tr>`}).join(''):'';
   const todo=Q.filter(q=>q.state!=='done'||q.err).length,pubOk=Q.filter(q=>isReady(q)&&!inX3(q)).length;
-  $('#go').disabled=BUSY||!todo;$('#go').textContent=`① Pre-check${todo?` ${todo} estimate${todo==1?'':'s'}`:''} (${ENV==='uat'?'We are SDI':'SDI Mig'})`;
+  $('#go').disabled=BUSY||!todo;$('#go').textContent=`① Pre-check${todo?` ${todo} estimate${todo==1?'':'s'}`:''} (${ENVS[ENV]})`;
   $('#pub').disabled=BUSY||!pubOk;$('#pub').textContent=`② Publish ${pubOk?pubOk+' ':''}to Sage X3`;
   $('#fast').disabled=BUSY||!(todo||pubOk);
   $('#s1n').textContent=n?`${n} estimate${n==1?'':'s'} on the list`:'one or several';

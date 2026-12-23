@@ -56,7 +56,7 @@ GETS = ("info", "data", "csv", "status", "guide")
 GUIDE = HERE.parent.parent / "user_guides" / "Reconciliation_how_to.html"
 POSTS = ("run",)
 KEEP_SNAPSHOTS = 20
-ENVS = ("mig", "uat")
+from x3_envs import NAMES as ENVS  # noqa: E402  (23 Dec: live too, once it's set up)
 KINDS = {"creditors": dict(label="Purchase invoices (creditors)", node="supplier_invoices")}
 
 
@@ -451,7 +451,7 @@ def get_csv(env="uat", **_):
     w.writerow(d["cols"])
     w.writerows(d["rows"])
     return ("csv", "\ufeff" + buf.getvalue(),
-            f"Purchase_invoice_reconciliation_{'SDIMig' if d['env'] == 'mig' else 'WeAreSDI'}_{dt.date.today()}.csv")
+            f"Purchase_invoice_reconciliation_{dict(mig='SDIMig', uat='WeAreSDI').get(d['env'], 'Live')}_{dt.date.today()}.csv")
 
 
 if __name__ == "__main__":                               # python recon.py [mig|uat]: the walk, for a quick look

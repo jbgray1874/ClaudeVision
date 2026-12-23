@@ -176,7 +176,19 @@ def _address(r, pre):
 #   customer addresses + lines    -> invoice address (the customer's default), delivery address before a delivery
 # Country of origin isn't on the product in X3's data (SCRUM-374): it comes from the customs register (15 Dec), else
 # it shows as missing for Lee to type.
-X3_ENV = os.getenv("CI_X3_ENV", "uat")                      # We are SDI until go-live
+
+
+def x3_env():
+    """We are SDI until go-live, then live (x3_envs.default). CI_X3_ENV in .env still picks one by hand."""
+    if os.getenv("CI_X3_ENV"):
+        return os.environ["CI_X3_ENV"]
+    folder = str(HERE.parent.parent / "integration" / "x3_api")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import x3_envs
+    return x3_envs.default("uat")
+
+
 PICK_SETS = ["pick_tickets", "pick_ticket_lines", "deliveries", "delivery_address_lines"]   # fresh at every Find
 REF_SETS = ["customers", "products_customs", "customer_addresses", "customer_address_lines", "ship_to_addresses"]
 FAMILY = {"M": "METAL", "J": "JOINERY", "A": "ACRYLIC"}
@@ -194,9 +206,10 @@ def _x3_tools():
     return x3_api, xs
 
 
-def pull_x3(names, env=X3_ENV, timeout=900):
+def pull_x3(names, env=None, timeout=900):
     """Pull these X3 data sets now (read-only) into today's exports folder. Returns what x3_api said, briefly."""
     import subprocess
+    env = env or x3_env()
     api = HERE.parent.parent / "integration" / "x3_api" / "x3_api.py"
     try:
         r = subprocess.run([sys.executable, str(api), "pull", *names, "--env", env], capture_output=True, text=True,
@@ -211,7 +224,8 @@ def pull_x3(names, env=X3_ENV, timeout=900):
 
 class X3Data:
     """Each data set from the newest day's pull that has it."""
-    def __init__(self, env=X3_ENV):
+    def __init__(self, env=None):
+        env = env or x3_env()
         x3_api, self.xs = _x3_tools()
         self.root = x3_api.exports_root(env)
         self.days = sorted((d for d in self.root.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name)),
@@ -303,7 +317,7 @@ def customs_register():
     return _CUSTOMS["rows"]
 
 
-def lines_x3(picks, env=X3_ENV, pull=True):
+def lines_x3(picks, env=None, pull=True):
     """The lines of these pick tickets, from Sage X3 (read-only)."""
     notes = []
     if pull:
@@ -370,7 +384,7 @@ def lines_x3(picks, env=X3_ENV, pull=True):
     return out, [n for n in notes if n]
 
 
-def open_picks_x3(picks, lines, env=X3_ENV):
+def open_picks_x3(picks, lines, env=None):
     """The same customer's other pick tickets that aren't invoiced yet (no delivery, or a delivery not invoiced)."""
     if not lines:
         return []

@@ -827,7 +827,11 @@ def load_conf(path=None):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-ENV_LABEL = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
+sys.path.insert(0, str(HERE.parent.parent / "integration" / "x3_api"))
+try:
+    from x3_envs import NAMES as ENV_LABEL                 # 23 Dec: live too, once it's set up
+except Exception:                                          # noqa: BLE001 - x3_api not there: as before
+    ENV_LABEL = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
 
 
 # ---------------------------------------------------------------------------------------------- Finance's inputs
@@ -911,7 +915,7 @@ def x3_day(env):
         root = exports_root(env)
     except Exception:                                   # noqa: BLE001 - x3_api not there: the default folders
         base = Path(os.environ.get("X3_EXPORT_DIR", Path.home() / "SDI_X3_exports"))
-        root = base if env == "mig" else base.with_name(f"{base.name}_UAT")
+        root = base if env == "mig" else base.with_name(f"{base.name}_{env.upper()}")
     if not root.exists():
         return None
     days = sorted((d for d in root.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d", d.name)

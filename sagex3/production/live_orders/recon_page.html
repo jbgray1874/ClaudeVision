@@ -37,7 +37,7 @@ button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y)
 .ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
 .envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
-.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}.envb.live{background:#1f5fbf;color:#fff}
 .ledgers{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:12px}
 .ledgers button{border:1px solid rgba(255,255,255,.3);background:transparent;color:#e9eae7;font-weight:700;border-radius:99px;padding:6px 13px}
 .ledgers button.on{background:#fff;color:#1c1c1c;border-color:#fff}.ledgers button[disabled]{opacity:.55;cursor:default}
@@ -106,7 +106,7 @@ body.sideopen #sdiChrome{display:none}
     <div><div class="brand">we.are.sdi · Sage X3</div><h1>Reconciliation</h1>
       <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
     <div class="bar">
-      <span class="envsw" id="envsw" title="Which Sage X3 environment to reconcile against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+      <span class="envsw" id="envsw" title="Which Sage X3 environment to reconcile against"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span>
       <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
       <button id="archbtn" class="ghost" title="How it's built: where the data comes from and how it connects">🏗 Architecture</button>
       <button id="runbtn" class="y" title="Read Access and Sage X3 as they are now, then compare them">⟳ Reconcile now</button>
@@ -186,11 +186,11 @@ body.sideopen #sdiChrome{display:none}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/};
 let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search);const m=hp.get('key');
-  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:window.SDI_ENV0||'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
   if(m||HENV)history.replaceState(null,'',location.pathname);sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let ENV='mig';try{const e=localStorage.getItem('sdiReconEnv');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiReconEnv',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+let ENV=window.SDI_ENV0||'mig';try{const e=localStorage.getItem('sdiReconEnv');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiReconEnv',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
@@ -260,7 +260,7 @@ function go(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.classList.toggle('on',b
   if(LISTS[v])LIST=v;
   $('#sum').classList.toggle('hide',v!=='sum');$('#list').classList.toggle('hide',!LISTS[v]);$('#soon').classList.toggle('hide',v!=='soon');$('#help').classList.toggle('hide',v!=='help');
   try{sessionStorage.setItem('reconTab',v)}catch(e){}draw()}
-function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='mig'?'':' '+ENV)}
 function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Working it out…';$('#msgs').innerHTML='';
   get('/api/live-orders/recon/data').then(d=>{if(gen!==GEN||env!==ENV)return;
     if(!d.ready){D=null;ROWS=[];SUP=[];counts();$('#asat').textContent='Not ready';$('#verdict').innerHTML='';$('#tiles').innerHTML='';$('#walk').innerHTML='';$('#files').innerHTML='';
@@ -280,7 +280,7 @@ $('#clr').onclick=()=>{['#q','#fst','#fty','#fcy'].forEach(s=>$(s).value='');dra
 $('#csv').onclick=()=>{const cols=LISTS[LIST].cols,rows=filtered(),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));
-  a.download=`Purchase_invoice_reconciliation_${LIST}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+  a.download=`Purchase_invoice_reconciliation_${LIST}_${{uat:'WeAreSDI',mig:'SDIMig',live:'Live'}[ENV]}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
 $('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiReconEnv',ENV)}catch(x){}$('#runbar').classList.add('hide');load();poll(ENV)});
 let POLL=null;
 function runbar(st){const b=$('#runbar');if(!st||(!st.running&&!st.finished)){b.classList.add('hide');return}

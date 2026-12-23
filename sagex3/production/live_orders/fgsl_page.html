@@ -34,7 +34,7 @@ button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y)
 .ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
 .envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
-.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}.envb.live{background:#1f5fbf;color:#fff}
 nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
 nav.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
@@ -82,7 +82,7 @@ body.sideopen #sdiChrome{display:none}
   <div><div class="brand">we.are.sdi · Sage X3</div><h1>FGSL Stock Lines</h1>
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
   <div class="bar">
-    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span>
     <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
     <button id="archbtn" class="ghost" title="How it's built: where the data comes from and how it connects">🏗 Architecture</button>
     <button id="reload" class="ghost" title="Read the latest Sage X3 data again">⟳ Refresh</button>
@@ -129,11 +129,11 @@ body.sideopen #sdiChrome{display:none}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/};
 let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search);const m=hp.get('key');
-  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:window.SDI_ENV0||'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
   if(m||HENV)history.replaceState(null,'',location.pathname);sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+let ENV=window.SDI_ENV0||'uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
@@ -211,7 +211,7 @@ function counts(){$('#n-lines').textContent=fmt(T.lines.filter(r=>r.Status==='Ne
 function stOptions(){const v=$('#fst').value;$('#fst').innerHTML='<option value="">Status: all</option>'+(ST[VIEW]||[]).map(s=>`<option>${esc(s)}</option>`).join('');if((ST[VIEW]||[]).includes(v))$('#fst').value=v}
 const ORDER={parts:['Order now','PO overdue','On order','Stock order - no sales order','In stock']};
 function rowsOf(t){return (t.rows||[]).map(a=>{const o={};(t.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o})}
-function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='mig'?'':' '+ENV)}
 function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';$('#msgs').innerHTML='';T={lines:[],parts:[],pos:[],mrp:[]};
   get('/api/live-orders/search/data?what=fgsl').then(d=>{if(gen!==GEN||env!==ENV)return;D=d;
     Object.assign(T,{lines:rowsOf(d.lines||{}),parts:rowsOf(d.parts||{}),pos:rowsOf(d.pos||{})});   // keeps T.mrp (loaded alongside)
@@ -235,7 +235,7 @@ let CFT=null;$('#tbl').addEventListener('input',e=>{const i=e.target.closest('in
 $('#clr').onclick=()=>{['#q','#fst','#fdue','#rd1','#rd2','#ftype'].forEach(s=>$(s).value='');CF[VIEW]={};draw()};
 $('#csv').onclick=()=>{if(!VIEWS[VIEW])return;const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),qt=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>qt(r[c])).join(','))).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`FGSL_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`FGSL_${VIEW}_${{uat:'WeAreSDI',mig:'SDIMig',live:'Live'}[ENV]}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
 $('#envsw').addEventListener('click',e=>{const b=e.target.closest('button[data-env]');if(!b||b.dataset.env===ENV)return;ENV=b.dataset.env;try{localStorage.setItem('sdiX3Env',ENV)}catch(x){}load()});
 $('#reload').onclick=load;
 function side(url,title){const f=$('#sideframe');f.src=url;$('#stitle').textContent=title;$('#snew').href=url;$('#side').classList.remove('hide');$('#scrim').classList.remove('hide');document.body.classList.add('sideopen')}

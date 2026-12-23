@@ -35,7 +35,7 @@ button{cursor:pointer}.y{background:var(--y);color:#1c1c1c;border-color:var(--y)
 .ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff;font-weight:700}.ghost:hover{border-color:var(--y)}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}
 .envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}.envsw button.on{background:var(--y);color:#1c1c1c}
-.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}
+.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}.envb.uat{background:#7fd39a}.envb.live{background:#1f5fbf;color:#fff}
 nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav.tabs .w{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
 nav.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:99px;font-weight:600;color:var(--muted);white-space:nowrap}
@@ -89,7 +89,7 @@ thead tr.flt input{width:100%;min-width:56px;padding:3px 6px;font-size:12px;bord
   <div><div class="brand">we.are.sdi · Sage X3</div><h1>Customer Services</h1>
     <div class="sub"><span id="asat">Loading…</span><span id="envb" class="envb hide"></span></div></div>
   <div class="bar">
-    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span>
+    <span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span>
       <button id="ugbtn" class="ghost" title="How to use this screen">📖 User guide</button>
       <button id="archbtn" class="ghost" title="How it's built: where the data comes from and how it connects">🏗 Architecture</button>
     <button id="feedbtn" class="ghost" title="A link Excel can read, so a spreadsheet refreshes itself from Sage X3">🔗 Excel that refreshes</button>
@@ -196,11 +196,11 @@ thead tr.flt input{width:100%;min-width:56px;padding:3px 6px;font-size:12px;bord
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/};
 let sdiKey='',HENV='';try{const hp=new URLSearchParams(location.hash.slice(1)),qp=new URLSearchParams(location.search);const m=hp.get('key');
-  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
+  HENV=hp.get('env')||qp.get('env')||'';HENV={wearesdi:window.SDI_ENV0||'uat',sdimig:'mig'}[HENV]||HENV;if(m)sessionStorage.setItem('sdiKey',m);
   if(m||HENV)history.replaceState(null,'',location.pathname);sdiKey=sessionStorage.getItem('sdiKey')||''}catch(e){}
-let ENV='uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
+let ENV=window.SDI_ENV0||'uat';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;if(ENVS[HENV]){ENV=HENV;localStorage.setItem('sdiX3Env',ENV)}}catch(e){if(ENVS[HENV])ENV=HENV}
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const get=p=>fetch(U(p),{headers:HD()}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}));
@@ -376,7 +376,7 @@ function counts(){[['out'],['ready'],['dni'],['chk']].forEach(([v])=>{const n=RO
 function loadAcc(gen,env){AD=null;AROWS=[];get('/api/live-orders/search/data?what=dni').then(d=>{if(gen!==GEN||env!==ENV)return;AD=d;
     AROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});counts();if(VIEW==='acc')draw()})
   .catch(e=>{if(gen!==GEN)return;AD={error:e.message,rows:[]};if(VIEW==='acc')draw()})}
-function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='uat'?' uat':'')}
+function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');b.textContent=ENVS[ENV];b.className='envb'+(ENV==='mig'?'':' '+ENV)}
 function load(){showEnv();const gen=++GEN,env=ENV;$('#asat').textContent='Loading…';loadAcc(gen,env);loadPart(gen,env);loadWork(gen);loadPf(gen,env);pfPoll(env);
   get('/api/live-orders/search/data?what=cs').then(d=>{if(gen!==GEN||env!==ENV)return;D=d;COL={};(d.cols||[]).forEach((c,i)=>COL[c[0]]=i);
     ROWS=(d.rows||[]).map(a=>{const o={};(d.cols||[]).forEach((c,i)=>o[c[0]]=a[i]);return o});
@@ -409,7 +409,7 @@ function msShow(p){MSP=p;const ok=p.lines.filter(x=>x.ok).length;
   h+=`<div class="tbl"><table><thead><tr><th>Row</th><th>Store</th><th>Sage X3 address</th><th>Product</th><th>Description</th><th>Quantity</th><th>Price</th><th>Required</th><th>Check</th></tr></thead><tbody>${p.lines.map(x=>`<tr${x.ok?'':' style="background:rgba(220,38,38,.08)"'}><td class="n">${x.row}</td><td>${esc(x.store)}</td><td>${x.address?`<b>${esc(x.address)}</b> ${esc(x.address_name)}`:''}</td><td>${esc(x.product)}</td><td class="wrap">${esc(x.description)}</td><td class="n">${fmt(x.qty)}</td><td class="n">${x.price==null?'':fmt(x.price,2)}</td><td>${dd(x.required)}</td><td>${x.ok?'✓':esc(x.why)}</td></tr>`).join('')}</tbody></table></div>`;
   if(p.ready)h+=`<div class="ok" style="margin-top:10px">All ${fmt(p.lines.length)} lines check out. Type the customer PO to confirm, then create the order in ${esc(ENVS[ENV])}:
     <input id="msconf" placeholder="${esc(p.po)}" size="20"> <button id="mscreate" class="y">Create the order in Sage X3</button> <span id="msout"></span></div>`;
-  else if(!p.can_create&&!p.stops.length&&!p.bad)h+=`<div class="note" style="margin-top:10px">The list checks out. Creating orders is switched on for SDI Mig (test) first - switch to it at the top to create this one there.</div>`;
+  else if(!p.can_create&&!p.stops.length&&!p.bad)h+=`<div class="note" style="margin-top:10px">The list checks out. ${esc(p.why||('Creating orders is switched on for '+(p.create_envs||['SDI Mig (test)']).join(' and ')+' - switch to it at the top to create this one there.'))}</div>`;
   $('#msres').innerHTML=h;
   const b=$('#mscreate');if(b)b.onclick=()=>{const by=myName();if(!by)return;b.disabled=true;$('#msout').textContent='Creating…';
     msPost('create',{id:p.id,by,confirm:$('#msconf').value}).then(r=>{$('#msout').innerHTML=`<b>Created: Sage X3 order ${esc(r.order)}</b> - ${fmt(r.lines)} lines to ${fmt(r.stores)} stores.`;msHist()})
@@ -477,7 +477,7 @@ $('#pfread').onclick=()=>{const env=ENV;$('#pfread').disabled=true;fetch(U('/api
 $('#clr').onclick=()=>{['#q','#od1','#od2','#rd1','#rd2','#fship','#fready','#fdue','#fstat','#fwork','#fpf','#fpart'].forEach(s=>$(s).value='');$('#byord').checked=false;CF[VIEW]={};draw()};
 $('#csv').onclick=()=>{const cols=VIEWS[VIEW].cols,rows=filtered(VIEW),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const text='﻿'+[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`Customer_Services_${VIEW}_${ENV==='uat'?'WeAreSDI':'SDIMig'}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`Customer_Services_${VIEW}_${{uat:'WeAreSDI',mig:'SDIMig',live:'Live'}[ENV]}_${new Date().toISOString().slice(0,10)}.csv`;a.click()};
 $('#dnifile').onchange=()=>{const f=$('#dnifile').files[0];if(!f)return;const env=ENV;$('#msgs').innerHTML='<div class="warn">Uploading the list…</div>';
   f.arrayBuffer().then(buf=>fetch(U('/api/live-orders/cs/dni-upload'),{method:'POST',headers:Object.assign({'Content-Type':'text/csv'},HD()),body:buf}))
     .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.detail||r.status);return j}))

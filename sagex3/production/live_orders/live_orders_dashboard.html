@@ -131,7 +131,7 @@ button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
 table.gt{margin:6px 0 10px}table.gt td,table.gt th{white-space:normal;vertical-align:top}table.gt td:first-child{font-weight:700;white-space:nowrap}
 .envsw{display:inline-flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden}.envsw button{border:0;border-radius:0;background:transparent;color:#e9eae7;font-weight:700;padding:7px 12px}
 .envsw button.on{background:var(--y);color:#1c1c1c}.envb{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--y);color:#1c1c1c;font-weight:800;font-size:12px}
-.envb.uat{background:#7fd39a}#x3rep pre{white-space:pre-wrap;font-size:12px;margin:6px 0 0;overflow-wrap:anywhere}#x3rep.warn{border-color:var(--a)}
+.envb.uat{background:#7fd39a}.envb.live{background:#1f5fbf;color:#fff}#x3rep pre{white-space:pre-wrap;font-size:12px;margin:6px 0 0;overflow-wrap:anywhere}#x3rep.warn{border-color:var(--a)}
 .pill{display:inline-block;padding:1px 7px;border-radius:99px;background:var(--soft);border:1px solid var(--line);font-size:11px;margin:1px 2px 1px 0}
 
 /* 29 Nov (James): the System architecture behind a button - the same page on Live Orders and Estimate -> X3 */
@@ -160,7 +160,7 @@ label.tick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-s
 <header><div class="w hd">
   <div><div class="brand">we.are.sdi · Production</div><h1>Live Orders</h1><div class="sub"><span id="asat">No data loaded</span><span id="envb" class="envb hide"></span><span id="viewing"></span></div></div>
   <div class="bar" style="margin:0" id="filebar"><label class="sub" for="file">Data file</label><input type="file" id="file" accept=".json,application/json"></div>
-  <div class="bar hide" style="margin:0" id="portalbar"><span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button></span><span id="rstat"></span><span class="zoom" title="Make everything smaller to see more (remembered on this PC)"><button id="zout" aria-label="Zoom out">−</button><span id="zval">100%</span><button id="zin" aria-label="Zoom in">+</button></span><button id="fullbtn" class="ghost" title="Use the whole screen (opens Live Orders in its own tab)">⛶ Full screen</button><button id="ugbtn" class="ghost" title="How to use Live Orders">📖 User guide</button><button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect (the same for Estimate → X3)">🏗 Architecture</button><button id="wbbtn" class="ghost" title="Every Live Orders spreadsheet in Production's folder">📂 Workbooks</button><button id="regen" class="y" title="Pull fresh data from Sage X3, build, and save a new workbook">↻ Regenerate</button></div>
+  <div class="bar hide" style="margin:0" id="portalbar"><span class="envsw" id="envsw" title="Which Sage X3 environment to read"><button data-env="mig">SDI Mig (test)</button><button data-env="uat">We are SDI (UAT)</button><!--LIVE_BTN--></span><span id="rstat"></span><span class="zoom" title="Make everything smaller to see more (remembered on this PC)"><button id="zout" aria-label="Zoom out">−</button><span id="zval">100%</span><button id="zin" aria-label="Zoom in">+</button></span><button id="fullbtn" class="ghost" title="Use the whole screen (opens Live Orders in its own tab)">⛶ Full screen</button><button id="ugbtn" class="ghost" title="How to use Live Orders">📖 User guide</button><button id="archbtn" class="ghost" title="How it's built: the portal, Sage X3 and how they connect (the same for Estimate → X3)">🏗 Architecture</button><button id="wbbtn" class="ghost" title="Every Live Orders spreadsheet in Production's folder">📂 Workbooks</button><button id="regen" class="y" title="Pull fresh data from Sage X3, build, and save a new workbook">↻ Regenerate</button></div>
 </div></header>
 <nav class="tabs hide" id="tabs"><div class="w">
   <button id="topc" class="sqbtn" title="Hide the top section (more room for the list)" aria-label="Hide the top section" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M12 4 4 13h5v7h6v-7h5z" fill="#f5d947" stroke="#6b5a00" stroke-width="1.2" stroke-linejoin="round"/></svg></button><span id="topc-lab"></span>
@@ -623,7 +623,7 @@ document.addEventListener('click',e=>{if(!e.target.closest)return;
     const L=[hs.map(q).join(',')].concat([...t.tBodies[0].rows].filter(tr=>!tr.classList.contains('x')&&tr.style.display!=='none').map(tr=>[...tr.cells].slice(0,hs.length).map(td=>q(cfTxt(td))).join(',')));
     const nm=(($('#'+id).closest('section')||{}).querySelector?.('h2')?.textContent||id).trim().replace(/[^\w]+/g,'_');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+L.join('\r\n')],{type:'text/csv'}));
-    a.download=`SDI_${nm}_${ENV==='uat'?'UAT':'MIG'}_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
+    a.download=`SDI_${nm}_${ENV.toUpperCase()}_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
   const th=e.target.closest('th.cfs');if(!th||e.target.closest('input'))return;const tb=th.closest('.tbl');if(!tb||!CFS[tb.id])return;
   const id=tb.id,nm=cwName(th),o=CFS[id]['\u0000sort'];CFS[id]['\u0000sort']=o&&o.h===nm?{h:nm,dir:-o.dir}:{h:nm,dir:1};cfSort(id)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.classList&&e.target.classList.contains('cf')){e.target.value='';e.target.dispatchEvent(new Event('input',{bubbles:true}))}});
@@ -947,8 +947,8 @@ let sdiKey='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorag
 const onPortal=/\/api\/live-orders\/dashboard$/.test(location.pathname);
 if(!onPortal)$('#wbx').style.display='none';   // the watch list is kept by the portal
 // The X3 environment (22 Nov): SDI Mig (test) or We are SDI (UAT, where the users test). Remembered on this PC.
-const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'};
-let ENV='mig';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q]){ENV=q;localStorage.setItem('sdiX3Env',q)}}catch(e){}
+/*LIVE_FIRST*/const ENVS={mig:'SDI Mig (test)',uat:'We are SDI (UAT)'/*LIVE_ENV*/};
+let ENV=window.SDI_ENV0||'mig';try{const e=localStorage.getItem('sdiX3Env');if(ENVS[e])ENV=e;const q=new URLSearchParams(location.search).get('env');if(ENVS[q]){ENV=q;localStorage.setItem('sdiX3Env',q)}}catch(e){}
 const U=p=>p+(p.includes('?')?'&':'?')+'env='+ENV;
 const src=new URLSearchParams(location.search).get('data')||(onPortal?U('/api/live-orders/latest'):null);
 const HD=()=>sdiKey?{'X-SDI-Key':sdiKey}:{};
@@ -956,7 +956,7 @@ function load(url,name){return fetch(url,{headers:HD()}).then(r=>{if(!r.ok)throw
   $('#asat').textContent=`No Live Orders data yet for ${ENVS[ENV]}`;
   $('#drop').classList.remove('hide');$('#drop').innerHTML=`<b>No Live Orders data yet for ${esc(ENVS[ENV])}</b><br><span class="muted">${none?"It hasn't been generated in this environment yet":esc(e.message)}${onPortal?' - press Regenerate':''}</span>`;showEnv()})}
 function showEnv(){$$('#envsw button').forEach(b=>b.classList.toggle('on',b.dataset.env===ENV));const b=$('#envb');if(!onPortal)return;
-  const de=D&&D.env&&D.env.key;b.classList.remove('hide');b.classList.toggle('uat',ENV==='uat');
+  const de=D&&D.env&&D.env.key;b.classList.remove('hide');b.classList.toggle('uat',ENV==='uat');b.classList.toggle('live',ENV==='live');
   b.textContent='Sage X3: '+ENVS[ENV]+(de&&de!==ENV?` - ⚠ this data is from ${ENVS[de]||de}`:'')}
 // What X3 sent and what was kept, per data set (22 Nov: "the sheet was blank despite us having some data in Sage X3").
 // Opens by itself when no works orders came through, so a blank sheet always says why.
@@ -987,7 +987,7 @@ function loadFiles(){return fetch(U('/api/live-orders/files'),{headers:HD()}).th
 function renderFiles(){const by=Object.fromEntries(hist.map(h=>[h.name,h]));const sort=$('#fsort').value,kind=$('#fkind').value,q=$('#fq2').value.trim().toLowerCase();
   let L=files.filter(f=>(!kind||(kind==='gen')===f.generated)&&(!q||f.name.toLowerCase().includes(q)));
   L.sort(sort==='name'?(a,b)=>a.name.localeCompare(b.name):sort==='old'?(a,b)=>a.modified<b.modified?-1:1:(a,b)=>a.modified<b.modified?1:-1);
-  $('#histnote').textContent=`Live Orders spreadsheets in ${folder} for ${ENVS[ENV]} - ${files.length} file${files.length==1?'':'s'}, ${files.filter(f=>f.generated).length} generated by the portal (named …_${ENV==='uat'?'UAT':'MIG'}_<date>_<time>; switch at the top to see the other environment's). Each generation is saved with its date and time in the name, never overwritten.`;
+  $('#histnote').textContent=`Live Orders spreadsheets in ${folder} for ${ENVS[ENV]} - ${files.length} file${files.length==1?'':'s'}, ${files.filter(f=>f.generated).length} generated by the portal (named …_${ENV.toUpperCase()}_<date>_<time>; switch at the top to see the other environment's). Each generation is saved with its date and time in the name, never overwritten.`;
   $('#fcount').textContent=`${L.length} shown`;
   $('#files').innerHTML='<tr><th>File</th><th>Saved</th><th class="n">Size</th><th></th><th class="n">Works orders</th><th class="n">Red</th><th class="n">Amber</th><th class="n">Green</th><th class="n">Hours</th><th class="n">Notes carried</th><th></th></tr>'+
    L.map(f=>{const h=by[f.stem];return `<tr data-n="${esc(f.stem)}"><td><b>${esc(f.name)}</b>${hist.length&&f.stem===hist[0].name?' <span class="st GREEN">latest</span>':''}</td><td>${esc(fwhen(f.modified))}</td><td class="n">${fsize(f.size)}</td>

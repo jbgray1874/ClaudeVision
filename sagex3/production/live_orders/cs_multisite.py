@@ -45,7 +45,7 @@ CREATE_ENVS = {e.strip() for e in os.environ.get("MS_CREATE_ENVS", "mig").split(
 SITE = os.environ.get("MS_SITE", "S01A")              # every SDI sales order: sales and shipping site S01A, type SON
 ORDER_TYPE = os.environ.get("MS_ORDER_TYPE", "SON")    # (the migration's YA004SOHPJ data, which Sage X3 accepted)
 MAX_LINES = int(os.environ.get("MS_MAX_LINES", "500"))
-ENV_NAMES = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
+from x3_envs import NAMES as ENV_NAMES, can_write as live_open  # noqa: E402  (23 Dec: live too, once it's set up)
 READ_SETS = ("customers", "customer_addresses", "products", "so_lines")
 GUIDE = HERE.parent.parent / "user_guides" / "Customer_Services_how_to.html"
 _lock = threading.Lock()
@@ -57,6 +57,13 @@ class MsError(ValueError):
 
 def _env(env):
     return env if env in ENV_NAMES else "uat"
+
+
+def can_create(env):
+    """(yes / no, why not). Live: only while writing to it is open (x3_load.may_write: from go-live day)."""
+    if env == "live":
+        return live_open() if env in ENV_NAMES else (False, "Live Sage X3 isn't set up yet.")
+    return env in CREATE_ENVS, ""
 
 
 def _norm(s):
@@ -309,7 +316,8 @@ def check(env, name, data, over=None):
                 products=len({x["product"] for x in out}), qty=sum(x["qty"] or 0 for x in out),
                 value=round(sum((x["qty"] or 0) * x["price"] for x in out if x["price"] is not None), 2),
                 priced=sum(1 for x in out if x["price"] is not None), read=X["read"],
-                ready=not stops and not bad and env in CREATE_ENVS, can_create=env in CREATE_ENVS,
+                ready=not stops and not bad and can_create(env)[0], can_create=can_create(env)[0], why=can_create(env)[1],
+                create_envs=[ENV_NAMES[e] for e in sorted(CREATE_ENVS) if e in ENV_NAMES],
                 checked=dt.datetime.now().isoformat(timespec="seconds"))
     plan["id"] = hashlib.sha1(json.dumps([env, cust, po, out], sort_keys=True, default=str).encode()).hexdigest()[:16]
     (MS_HOME / "plans").mkdir(parents=True, exist_ok=True)
@@ -365,8 +373,9 @@ def _send(env, data):
 def create(env, body):
     pid = re.sub(r"[^0-9a-f]", "", str(body.get("id") or ""))[:16]
     by = _norm(body.get("by"))[:60]
-    if env not in CREATE_ENVS:
-        raise MsError(f"Creating orders isn't switched on for {ENV_NAMES[env]} yet - check the list there, create in "
+    ok, why = can_create(env)
+    if not ok:
+        raise MsError(why or f"Creating orders isn't switched on for {ENV_NAMES[env]} yet - check the list there, create in "
                       f"{', '.join(ENV_NAMES[e] for e in sorted(CREATE_ENVS) if e in ENV_NAMES)}.")
     if not by:
         raise MsError("Say who you are - your name is asked once on each PC.")
@@ -453,7 +462,7 @@ def get_status(env="uat", **_):
     except Exception:                                    # noqa: BLE001
         st = {}
     X = x3_data(env)
-    return dict(read=st, data=X["read"], can_create=env in CREATE_ENVS,
+    return dict(read=st, data=X["read"], can_create=can_create(env)[0],
                 create_envs=[ENV_NAMES[e] for e in sorted(CREATE_ENVS) if e in ENV_NAMES])
 
 

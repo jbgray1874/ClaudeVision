@@ -110,7 +110,7 @@ a.lk{color:var(--m);cursor:pointer;font-weight:600}
 <body>
 <header><div class="w hd"><div><div class="brand">we.are.sdi · Finance</div><h1>Daily Sales &amp; Invoice Report</h1>
 <div class="sub">Finance's daily sales by account manager - loaded, invoiced, delivered not invoiced, rebates, forecast and budget - rebuilt on <b>Sage X3 only</b> (read-only, like Live Orders), with the old Access document numbers beside X3's. Tested on We are SDI until go-live. <b>Finance only.</b></div></div>
-<div><span class="srcsw" id="srcsw" title="Where the report reads its data from"><button data-src="uat">We are SDI (UAT)</button><button data-src="mig">SDI Mig (test)</button></span><button class="ghost" id="ugbtn" title="How to use this page and how every figure is worked out">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button><button class="ghost hide" id="lockbtn" title="Lock the page again (the passcode is forgotten in this tab)">🔒 Lock</button></div></div></header>
+<div><span class="srcsw" id="srcsw" title="Where the report reads its data from"><button data-src="uat">We are SDI (UAT)</button><button data-src="mig">SDI Mig (test)</button><!--LIVE_BTN--></span><button class="ghost" id="ugbtn" title="How to use this page and how every figure is worked out">📖 User guide</button><button class="ghost" id="archbtn" title="How it's built: the portal, Sage X3 and how they connect">🏗 Architecture</button><button class="ghost hide" id="lockbtn" title="Lock the page again (the passcode is forgotten in this tab)">🔒 Lock</button></div></div></header>
 <main class="w">
 <div id="archscrim" class="hide" title="Close"></div>
 <div id="archp" class="hide" role="dialog" aria-label="System architecture"><div class="archbar"><b>🏗 System architecture</b><span class="muted">- the same for Live Orders, Estimate → X3 and Daily Sales</span><button id="archx" aria-label="Close the system architecture">✕ Close</button></div><iframe id="archf" title="System architecture"></iframe></div>
@@ -225,8 +225,8 @@ let key='';try{const m=location.hash.match(/key=([^&]+)/);if(m){sessionStorage.s
 let fin='';try{fin=sessionStorage.getItem('sdiFin')||''}catch(e){}
 const API='/api/daily-sales';
 const HD=(f=fin)=>({...(key?{'X-SDI-Key':key}:{}),...(f?{'X-SDI-Finance':f}:{})});
-const SRCL={uat:'We are SDI',mig:'SDI Mig'};   // Sage X3 only (1 Dec)
-let SRC='uat';try{SRC=localStorage.getItem('dsSrc')||'uat'}catch(e){}if(!SRCL[SRC])SRC='uat';
+const SRCL={uat:'We are SDI',mig:'SDI Mig'/*LIVE_ENV*/};   // Sage X3 only (1 Dec)
+/*LIVE_FIRST*/let SRC=window.SDI_ENV0||'uat';try{SRC=localStorage.getItem('dsSrc')||SRC}catch(e){}if(!SRCL[SRC])SRC='uat';
 let R=null,tab='sum',UP='';
 function api(path,opt={},f){return fetch(API+path,{...opt,headers:{...HD(f),...(opt.headers||{})}}).then(r=>r.json().catch(()=>({detail:r.statusText})).then(j=>{if(!r.ok){const e=new Error(j.detail||('error '+r.status));e.status=r.status;throw e}return j}))}
 function guard(e){if(e&&e.status===403&&/passcode/i.test(e.message)){lock(e.message);return true}return false}

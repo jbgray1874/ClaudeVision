@@ -73,6 +73,42 @@ FILE = re.compile(r"^[\w.\- ]{1,120}\.(txt|xlsx)$")
 SAVED = re.compile(r"^[\w][\w.\-]{0,99}$")
 ENVS = {"mig": {"label": "SDI Mig (test)", "tag": "MIG"}, "uat": {"label": "We are SDI (UAT)", "tag": "UAT"}}
 MAX_BYTES = 20 * 1024 * 1024
+
+
+def _x3_envs():
+    """The Sage X3 environments every screen offers: SDI Mig, We are SDI and, once its settings are here, live (x3_envs.py)."""
+    folder = str(X3_LOAD.parent)
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import x3_envs
+    return x3_envs
+
+
+def _envs():
+    """ENVS as it stands now: live joins it as soon as it's set up - no restart."""
+    try:
+        now = dict(_x3_envs().INFO)
+        ENVS.update(now)
+        for k in set(ENVS) - set(now):
+            ENVS.pop(k, None)
+    except Exception:                                      # noqa: BLE001 - the list can't be read: the two test ones
+        ENVS.pop("live", None)
+    return ENVS
+
+
+def _tag_env(m):
+    """The environment in a saved folder's name (none: SDI Mig's)."""
+    return {"UAT": "uat", "LIVE": "live"}.get(m[2] if m else "", "mig")
+
+
+def _screen(path):
+    """A screen's page, with live on its switch once it's set up (and opened on live from go-live)."""
+    try:
+        return HTMLResponse(_x3_envs().page(Path(path).read_text(encoding="utf-8")), headers={"Cache-Control": "no-store"})
+    except Exception:                                      # noqa: BLE001 - never lose a screen over this
+        return FileResponse(path, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 # the load files are data rows only (; separated, code page 850): these headings go on top in a preview
 TXT_HEAD = {"ZSDIITM": ["Category", "Product", "Description", "Description 2", "Description 3", "Stock unit",
                         "Purchase unit", "PUR-STK", "Sales unit", "SAL-STK", "Weight unit", "Weight", "Base price"],
@@ -151,7 +187,7 @@ def architecture():
 def page():
     if not PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Page not found: {PAGE}")
-    return FileResponse(PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(PAGE)
 
 
 @router.post("/run")
@@ -159,8 +195,8 @@ async def run(request: Request, name: str, parent: str = "", category: str = "FG
               rev_in_code: bool = False, env: str = "mig", x_sdi_key: str | None = Header(default=None)):
     """The estimate file is the request body (the page sends it as is). Runs the converter, returns run.json."""
     _check_key(x_sdi_key)
-    if env not in ENVS:
-        raise HTTPException(status_code=400, detail="env is mig (SDI Mig) or uat (We are SDI)")
+    if env not in _envs():
+        raise HTTPException(status_code=400, detail="env is mig (SDI Mig), uat (We are SDI) or live (once it's set up)")
     base = Path(name).name
     if not re.search(r"\.(xls|xlsx|xlsm)$", base, re.I):
         raise HTTPException(status_code=400, detail="An estimate is an .xls or .xlsx file")
@@ -342,10 +378,10 @@ def saved(x_sdi_key: str | None = Header(default=None)):
                 run = {}
                 if (d / "run.json").exists():
                     run = json.loads((d / "run.json").read_text(encoding="utf-8"))
-                m = re.match(r"^(.*?)(?:_(MIG|UAT))?_(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)(\d\d)?$", d.name)
+                m = re.match(r"^(.*?)(?:_(MIG|UAT|LIVE))?_(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)(\d\d)?$", d.name)
                 when = run.get("started") or (f"{m[3]}-{m[4]}-{m[5]}T{m[6]}:{m[7]}:{m[8] or '00'}" if m else
                                              dt.datetime.fromtimestamp(d.stat().st_mtime).isoformat(timespec="seconds"))
-                env = (run.get("env") or {}).get("key") or ("uat" if m and m[2] == "UAT" else "mig")
+                env = (run.get("env") or {}).get("key") or _tag_env(m)
                 out.append({"folder": d.name, "path": f"{SHARE_USER}\\{d.name}", "when": when, "env": env,
                             "code": run.get("code") or (m[1] if m else d.name), "estimate": run.get("estimate"),
                             "ready": run.get("ready"), "bom": run.get("bom"), "ops": run.get("ops"), "by": run.get("by"),
@@ -361,9 +397,9 @@ def saved_one(folder: str, x_sdi_key: str | None = Header(default=None)):
     """A saved folder, shown again on the page: its run.json if it has one (saved from 20 Nov night), else just its files."""
     _check_key(x_sdi_key)
     d = _saved_dir(folder)
-    m = re.match(r"^(.*?)(?:_(MIG|UAT))?_\d{4}-\d\d-\d\d_\d{4,6}$", folder)
+    m = re.match(r"^(.*?)(?:_(MIG|UAT|LIVE))?_\d{4}-\d\d-\d\d_\d{4,6}$", folder)
     j = {"ok": True, "saved_only": True, "code": m[1] if m else folder,
-         "env": {"key": "uat" if m and m[2] == "UAT" else "mig"}}
+         "env": {"key": _tag_env(m)}}
     if (d / "run.json").exists():
         j = json.loads((d / "run.json").read_text(encoding="utf-8"))
     j.pop("trace", None)
@@ -418,8 +454,8 @@ def _x3(args, timeout=180):
 @router.get("/x3/status")
 def x3_status(env: str = "mig", x_sdi_key: str | None = Header(default=None)):
     _check_key(x_sdi_key)
-    if env not in ENVS:
-        raise HTTPException(status_code=400, detail="env is mig (SDI Mig) or uat (We are SDI)")
+    if env not in _envs():
+        raise HTTPException(status_code=400, detail="env is mig (SDI Mig), uat (We are SDI) or live (once it's set up)")
     if not X3_LOAD.exists():
         return {"setup": False, "ready": False, "problem": f"x3_load.py not found: {X3_LOAD}"}
     return _x3(["status", "--env", env], 60)

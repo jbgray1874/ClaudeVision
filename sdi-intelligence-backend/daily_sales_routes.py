@@ -78,6 +78,32 @@ REPORT = re.compile(r"^Daily_Sales_[A-Za-z0-9]+(_[A-Z]{3})?_\d{4}-\d\d-\d\d_\d{6
 UPLOAD = re.compile(r"^\d{8}-\d{6}_[\w.\- ]{1,80}\.(xlsx|xlsm)$")
 SOURCES = {"uat": "Sage X3 - We are SDI (UAT)", "mig": "Sage X3 - SDI Mig (test)"}   # Sage X3 only (1 Dec)
 MAX_BYTES = 60 * 1024 * 1024
+
+
+def _x3_envs():
+    """The Sage X3 environments every screen offers: SDI Mig, We are SDI and, once its settings are here, live (x3_envs.py)."""
+    folder = str(HOME.parent.parent / "integration" / "x3_api")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import x3_envs
+    return x3_envs
+
+
+def _sources():
+    try:
+        return SOURCES | {k: f"Sage X3 - {v}" for k, v in _x3_envs().NAMES.items()}
+    except Exception:                                      # noqa: BLE001 - the list can't be read: the two test ones
+        return SOURCES
+
+
+def _screen(path):
+    """The page, with live on its switch once it's set up (and opened on live from go-live)."""
+    try:
+        return HTMLResponse(_x3_envs().page(Path(path).read_text(encoding="utf-8")), headers={"Cache-Control": "no-store"})
+    except Exception:                                      # noqa: BLE001 - never lose a screen over this
+        return FileResponse(path, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 _build_lock = threading.Lock()
 _inputs_lock = asyncio.Lock()                             # one save of Finance's inputs at a time
 _fails = {"n": 0, "until": 0.0}
@@ -174,7 +200,7 @@ def _upload_path(upload):
 def page():
     if not PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Page not found: {PAGE}")
-    return FileResponse(PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(PAGE)
 
 
 @router.get("/architecture", response_class=HTMLResponse)
@@ -317,8 +343,8 @@ async def build(source: str, x_sdi_key: str | None = Header(default=None),
                 x_sdi_finance: str | None = Header(default=None)):
     """Build a report from Sage X3's newest pull: uat (We are SDI) or mig (SDI Mig). One build at a time."""
     _check(x_sdi_key, x_sdi_finance)
-    if source not in SOURCES:
-        raise HTTPException(status_code=400, detail="source is uat (We are SDI) or mig (SDI Mig) - Sage X3 only")
+    if source not in _sources():
+        raise HTTPException(status_code=400, detail="source is uat (We are SDI), mig (SDI Mig) or live (once it's set up) - Sage X3 only")
     RUNS.mkdir(parents=True, exist_ok=True)
     args = ["--json", "x3", "--env", source, "--out", str(RUNS)] + _conf_arg() \
         + ([] if os.getenv("DS_PULL", "1") == "0" else ["--pull"])   # invoices + deliveries first (DS_PULL=0: not)

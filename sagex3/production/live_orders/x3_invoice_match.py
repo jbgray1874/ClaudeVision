@@ -54,7 +54,7 @@ PRICE_TOL = float(os.environ.get("PINV_PRICE_TOL") or 0.01)   # per unit, in the
 TOTAL_TOL = 0.02
 MAX_MB = 25
 REGISTER = Path(os.environ.get("LEGACY_NUMBERS", r"C:\ProgramData\SDI\legacy_numbers\legacy_numbers.csv"))
-ENVS = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
+from x3_envs import NAMES as ENVS, can_write as live_open  # noqa: E402  (23 Dec: SDI Mig, We are SDI and, once set up, live)
 GETS = ("info", "folder", "list", "detail", "pdf", "csv", "guide",   # what the portal's route may ask for (no restart)
         "suppliers")                 # 16 Dec: supplier names for Live Orders' PO Suggestions
 GUIDE = HERE.parent.parent / "user_guides" / "SDI_Purchase_Stock_Invoice_Match_how_to.html"
@@ -92,6 +92,14 @@ PULL_SETS = CAPTURE_SETS + ("suppliers",)
 # We are SDI), with Estimate -> Sage X3's write route and safety (x3_load.send_create: test site and endpoints only,
 # create only, no retry). 9 Dec (James: "CAN WE STOP WITH ALL THESE CAVEATS"): on in both environments, no setting.
 CREATE_ENVS = {"mig", "uat"}
+
+
+def can_create(env):
+    """(yes / no, why not). Live: only while writing to it is open (x3_load.may_write: from go-live day)."""
+    if env == "live":
+        return live_open() if env in ENVS else (False, "Live Sage X3 isn't set up yet.")
+    return env in CREATE_ENVS, ""
+
 SITE = os.environ.get("PINV_SITE") or "S01A"          # the purchasing / receiving site of the PO load (POHFCY, PRHFCY)
 NO_PULL = bool(os.environ.get("PINV_NO_PULL"))                   # tests / screenshots: never start a Sage X3 read
 
@@ -599,7 +607,7 @@ _X3 = {}
 
 def _env(env):
     if env not in ENVS:
-        raise ReadError("env is mig (SDI Mig) or uat (We are SDI)")
+        raise ReadError("env is mig (SDI Mig), uat (We are SDI) or live (once it's set up)")
     return env
 
 
@@ -2595,8 +2603,9 @@ def post_create_all(body=b"", env="mig", **_):
 def _create_one(env, sha, by, confirm=None):
     """One invoice into Sage X3 (see post_create). confirm=None: the batch, confirmed by the count instead."""
     sha = re.sub(r"[^0-9a-f]", "", sha)
-    if env not in CREATE_ENVS:
-        raise ReadError(f"Creating invoices in Sage X3 isn't available for {ENVS[env]}.")
+    ok, why = can_create(env)
+    if not ok:
+        raise ReadError(why or f"Creating invoices in Sage X3 isn't available for {ENVS[env]}.")
     if not by:
         raise ReadError("Say who you are - your name is asked once on each PC.")
     rec = _load_read(sha)
@@ -2655,7 +2664,8 @@ def _create_info(env):
         write = False
     t = (_settings().get("invoice_type") or {}).get(env) or {}
     auto, why = default_type(_x3(env))
-    return dict(allowed=env in CREATE_ENVS, envs=sorted(CREATE_ENVS), write=write, type=t.get("code") or auto,
+    ok, blocked = can_create(env)
+    return dict(allowed=ok, blocked=blocked, envs=sorted(CREATE_ENVS), write=write, type=t.get("code") or auto,
                 type_how=f"saved by {t.get('by')} {str(t.get('at', '')).replace('T', ' ')}" if t.get("code") else
                 (f"worked out from Sage X3: {why}" if auto else ""), auto=auto,
                 created=sum(1 for k in _created() if k.startswith(env + ":")))

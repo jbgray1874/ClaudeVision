@@ -93,7 +93,7 @@ HOME = Path(os.getenv("LIVE_ORDERS_HOME", r"C:\SDI_X3\repo\sagex3\production\liv
 ROUTES = os.getenv("LIVE_ORDERS_ROUTES", "")
 PYTHON = os.getenv("LIVE_ORDERS_PYTHON", sys.executable)
 DASHBOARD = Path(os.getenv("LIVE_ORDERS_DASHBOARD", str(Path(__file__).with_name("live_orders_dashboard.html"))))
-NAME = re.compile(r"^SDI_Live_Orders_(?:(MIG|UAT)_)?\d{4}-\d\d-\d\d_\d{4,6}$")   # only our own files can be asked for
+NAME = re.compile(r"^SDI_Live_Orders_(?:(MIG|UAT|LIVE)_)?\d{4}-\d\d-\d\d_\d{4,6}$")   # only our own files can be asked for
 ENVS = {"mig": {"label": "SDI Mig (test)", "tag": "MIG"}, "uat": {"label": "We are SDI (UAT)", "tag": "UAT"}}
 
 _proc = {"p": None, "started": None, "env": None}
@@ -143,15 +143,44 @@ def _check_pinv(key, request):
     _check_key(key)
 
 
+def _x3_envs():
+    """The Sage X3 environments every screen offers: SDI Mig, We are SDI and, once its settings are here, live (x3_envs.py)."""
+    folder = str(X3_API.parent)
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import x3_envs
+    return x3_envs
+
+
+def _envs():
+    """ENVS as it stands now: live joins it as soon as it's set up - no restart."""
+    try:
+        now = dict(_x3_envs().INFO)
+        ENVS.update(now)
+        for k in set(ENVS) - set(now):
+            ENVS.pop(k, None)
+    except Exception:                                      # noqa: BLE001 - the list can't be read: the two test ones
+        ENVS.pop("live", None)
+    return ENVS
+
+
+def _screen(path):
+    """A screen's page, with live on its switch once it's set up (and opened on live from go-live)."""
+    try:
+        return HTMLResponse(_x3_envs().page(Path(path).read_text(encoding="utf-8")), headers={"Cache-Control": "no-store"})
+    except Exception:                                      # noqa: BLE001 - never lose a screen over this
+        return FileResponse(path, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 def _env(env):
-    if env not in ENVS:
-        raise HTTPException(status_code=400, detail="env is mig (SDI Mig) or uat (We are SDI)")
+    if env not in _envs():
+        raise HTTPException(status_code=400, detail="env is mig (SDI Mig), uat (We are SDI) or live (once it's set up)")
     return env
 
 
 def _env_of(stem):
     m = NAME.match(stem)
-    return None if not m else ("uat" if m.group(1) == "UAT" else "mig")
+    return None if not m else {"UAT": "uat", "LIVE": "live"}.get(m.group(1), "mig")
 
 
 def _when(stem):
@@ -159,8 +188,8 @@ def _when(stem):
 
 
 def _runs(env):
-    """SDI Mig keeps the original runs folder; We are SDI gets <folder>_UAT beside it."""
-    return RUNS if env == "mig" else RUNS.with_name(f"{RUNS.name}_{ENVS[env]['tag']}")
+    """SDI Mig keeps the original runs folder; We are SDI gets <folder>_UAT beside it, live <folder>_LIVE."""
+    return RUNS if env == "mig" else RUNS.with_name(f"{RUNS.name}_{env.upper()}")
 
 
 def _runs_in_share(env="mig"):
@@ -301,7 +330,7 @@ def _overnight_loop():
             nxt += dt.timedelta(days=1)
         threading.Event().wait((nxt - now).total_seconds())
         results = []
-        for env in ENVS:                                  # SDI Mig, then We are SDI
+        for env in list(_envs()):                         # SDI Mig, We are SDI, then live
             try:
                 results.append(_overnight_once(env))
             except Exception as e:                         # noqa: BLE001 - never stops the loop or the portal
@@ -742,7 +771,7 @@ def prototypes_guide():
 def prototypes_page():
     if not PROTO_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Prototype page not found: {PROTO_PAGE} (set PROTO_PAGE)")
-    return FileResponse(PROTO_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(PROTO_PAGE)
 
 
 # ---------------------------------------------------------------- Regional Revenue Generation (4 Dec, the board)
@@ -910,7 +939,7 @@ def revenue_guide():
 def revenue_page():
     if not REVENUE_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Regional Revenue page not found: {REVENUE_PAGE} (set REVENUE_PAGE)")
-    return FileResponse(REVENUE_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(REVENUE_PAGE)
 
 
 # ---------------------------------------------------------------- SDI Sage X3 Search (2 Dec)
@@ -1025,7 +1054,7 @@ CS_PAGE = Path(os.getenv("CS_PAGE", str(HOME / "cs_page.html")))
 def cs_page():
     if not CS_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Customer Services page not found: {CS_PAGE} (set CS_PAGE)")
-    return FileResponse(CS_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(CS_PAGE)
 
 
 # 14 Dec (James: the copy of Selina's list to the server failed): the list is uploaded from the screen itself, for the
@@ -1224,7 +1253,7 @@ FGSL_GUIDE = Path(os.getenv("FGSL_GUIDE", str(HOME.parent.parent / "user_guides"
 def fgsl_page():
     if not FGSL_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"FGSL page not found: {FGSL_PAGE} - pull and robocopy")
-    return FileResponse(FGSL_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(FGSL_PAGE)
 
 
 @router.get("/fgsl/guide", response_class=HTMLResponse)
@@ -1238,7 +1267,7 @@ def fgsl_guide():
 def search_page():
     if not SEARCH_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Search page not found: {SEARCH_PAGE} (set SEARCH_PAGE)")
-    return FileResponse(SEARCH_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(SEARCH_PAGE)
 
 
 # 8 Dec (SCRUM-384, INT-X3-07; James: "we need to build the provisional screen SDI PurchaseStockInvoiceMatchSageX3 .
@@ -1284,7 +1313,7 @@ def pinv_page(request: Request):
                                 "from outside the office. Ask James Gray to add you.</p>", status_code=403)
     if not PINV_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Page not found: {PINV_PAGE} (set PINV_PAGE)")
-    return FileResponse(PINV_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(PINV_PAGE)
 
 
 @router.get("/pinv/{what}")
@@ -1340,7 +1369,7 @@ def _recon_mod():
 def recon_page():
     if not RECON_PAGE.exists():
         raise HTTPException(status_code=404, detail=f"Page not found: {RECON_PAGE} (set RECON_PAGE)")
-    return FileResponse(RECON_PAGE, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(RECON_PAGE)
 
 
 @router.get("/recon/{what}")
@@ -1399,4 +1428,4 @@ def architecture():
 def dashboard():
     if not DASHBOARD.exists():
         raise HTTPException(status_code=404, detail=f"Dashboard page not found: {DASHBOARD} (set LIVE_ORDERS_DASHBOARD)")
-    return FileResponse(DASHBOARD, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _screen(DASHBOARD)

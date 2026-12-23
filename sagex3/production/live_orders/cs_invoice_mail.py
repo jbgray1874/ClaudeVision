@@ -40,7 +40,7 @@ COPY_TO = os.environ.get("INV_MAIL_CC", "").strip()               # optional: a 
 INTERNAL = os.environ.get("INV_MAIL_INTERNAL_DOMAIN", "wearesdi.com").lower()
 COMPANY = os.environ.get("INV_MAIL_COMPANY", "SDI Displays Limited")
 MAX_MB = 10
-ENV_NAMES = {"mig": "SDI Mig (test)", "uat": "We are SDI (UAT)"}
+from x3_envs import NAMES as ENV_NAMES  # noqa: E402  (23 Dec: live too, once it's set up)
 EMAIL = re.compile(r"^[^@\s;,]+@[^@\s;,]+\.[^@\s;,]+$")
 _lock = threading.Lock()
 
