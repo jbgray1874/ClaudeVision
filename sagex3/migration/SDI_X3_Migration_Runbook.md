@@ -12283,3 +12283,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   2. **The five accounts to add (MAR103, MAR104, DEL102, EAR100, HMR100):** Acuity can't add them from a code. We send their rows, from a fresh `extract_accounts.sql`.
   3. **Acuity have been changing accounts by hand since the 16 Dec files.** So the list is to be rebuilt from what SDI Mig holds now: `x3_api.py pull customers suppliers --env mig`, then `finance_answers.py check --x3 <folder> --bpc .. --bps ..`, which also prints what has changed since the files.
   - No record that the 10 / 11 Dec update lists (accounting codes, export customers) were ever sent to Acuity.
+- **10:57 - Customers and suppliers read from SDI Mig by James (`x3_api.py pull customers suppliers --env mig`; SCRUM-413).** 332 customers and 751 suppliers, the same totals as Acuity's 16 Dec files. Copied to James's PC; to be attached for the list to be rebuilt.
+  - Suppliers on 21 Dec, compared field by field with the 16 Dec file: no differences, and the same seven still held made-up numbers (AGE500, AMG500, BAL500, ECO500, GRO500, SOG500, VUS500).
+  - Then: `finance_answers.py check --x3 <folder> --bpc .. --bps .. --bpsc ..` with Finance's VAT / SIRET sheet, the five new accounts' rows from `extract_accounts.sql`, and the email to Jim.
+  - Reply to Claire redrafted: it no longer says Acuity have the list, and asks for TEC107's number.
