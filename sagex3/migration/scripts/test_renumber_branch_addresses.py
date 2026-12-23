@@ -53,6 +53,9 @@ acc = [(1, "ACCOUNTS PAYABLE", "HEAD HOUSE  KING WAY  OLDTOWN", "AA1 1AA"),
        (501, "2700 SHOP STORES - 2700", "STATION ROAD  FARTOWN", "GG1 1GG"),
        (600, "7 A BUILDER", "YARD LANE  BUILDTOWN", "HH1 1HH"),
        (650, "246 SHOP STORES - 246", "DOCK ROAD  DOCKTOWN", "KK1 1KK"),
+       (651, "2900 SHOP STORES - 2900", "TOWER ROAD  TOWERTOWN", "SE1 OHX"),
+       (652, "2901 SHOP STORES - 2901", "MOAT ROAD  MOATTOWN", "LE5"),
+       (653, "2902 SHOP STORES - 2902", "UNIT 4 BRIDGE QUAY RETAIL PARK  QUAYTOWN", "LL1 1LL"),
        (700, "2800 SHOP STORES - 2800", "UNIT 1 MALL  TWINTOWN", "JJ1 1JJ"),
        (701, "2801 SHOP STORES - 2801", "UNIT 1 MALL  TWINTOWN", "JJ1 1JJ")]
 extract(tmp / "acc.txt", acc)
@@ -66,9 +69,10 @@ bpc = [row("001", "Shop Limited", "HEAD HOUSE", "KING WAY", "OLDTOWN", "AA1 1AA"
        row("245", "Shop Limited", "PIER ROAD", "PORTTOWN", "", "FF1 1FF"),
        row("246", "Shop Limited", "YARD LANE", "BUILDTOWN", "", "HH1 1HH"),
        row("247", "Shop Limited", "UNIT 1 MALL", "TWINTOWN", "", "JJ1 1JJ"),
+       row("249", "Shop Limited", "UNIT 4 BRIDGE QUAY", "RETAIL PARK", "QUAYTOWN", ""),
        row("248", "Shop Limited", "NOWHERE ROAD", "NOWHERE", "", "ZZ9 9ZZ"),
        ["DOM", "OTH100"] + [""] * 32]
-out, dl, log, gone = R.renumber(bpc, A, "SHP100")
+out, dl, log, gone = R.renumber(bpc, A, "SHP100", add=False)
 new = {l[0]: l[1] for l in log}
 ok("store number from the address, not the file's number", new["240"], "2526")
 ok("4-digit number not repeated at the end", new["242"], "6730")
@@ -81,12 +85,17 @@ ok("a store whose number is an old code", new["245"], "240")
 ok("a kept code that is another store's number gets an A", new["246"], "A246")
 ok("two stores at one address: not guessed", new["247"], "247")
 ok("not in Access: kept", new["248"], "248")
-ok("missing stores listed", sorted(gone), ["246", "2700", "2800", "2801"])
+ok("missing stores listed", sorted(gone), ["246", "2700", "2800", "2801", "2900", "2901"])
 ok("delivery file in step", [d[1] for d in dl], [r[17] for r in out])
 ok("other accounts left out", {r[1] for r in out}, {"SHP100"})
-out2, _, _, _ = R.renumber(bpc, A, "SHP100", add=True)
+out2, dl2, log2, _ = R.renumber(bpc, A, "SHP100")
 extra = [r for r in out2 if r[17] == "2700"][0]
 ok("missing store added", (extra[18], extra[19], extra[22], extra[5], extra[32]), ("SHOP STORES - 2700", "STATION ROAD", "GG1 1GG", "001", "1"))
+ok("no postcode in the file: found by its words", new["249"], "2902")
+ok("letter O typed for zero is put right", [r[22] for r in out2 if r[17] == "2900"], ["SE1 0HX"])
+ok("a part postcode is loaded and listed", [(l[5], "Postcode to check" in l[6]) for l in log2 if l[1] == "2901"], [("LE5", True)])
+ok("added stores are in the delivery file", {"2700", "2900"} <= {d[1] for d in dl2}, True)
+ok("a long name keeps its number", R.branch_of("6730 A VERY LONG STORE NAME INDEED HERE - 6730")[1], "A VERY LONG STORE NAME - 6730")
 ok("every code once", len({r[17] for r in out2}), len(out2))
 
 ap = argparse.ArgumentParser()

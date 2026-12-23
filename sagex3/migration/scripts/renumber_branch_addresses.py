@@ -21,14 +21,16 @@ Nothing waits (rule 1f): the same store number on two addresses goes to the one 
 number) and both are listed for Customer Services. An address without a store number (head office, the second address, one
 not found) keeps its code, unless that code is any store's number in Access: then "A" goes in front, so that a code that
 reads as a store's number is always that store.
-Stores Access has and the file doesn't are listed; --add-missing adds them.
+Stores Access has and the file doesn't are added (James, 23 Dec), one address per store number, and listed;
+--no-add leaves them out. Their postcodes get the customer file's own O / 0 repair; one that still isn't a UK postcode is
+loaded as Access has it and listed first, because Sage X3 can refuse a whole customer over one address.
 
 Writes, for those accounts only (Acuity clear the account's old addresses, then load):
   YA004BPC_<account>.txt, YA004BPCDL_<account>.txt (delivery addresses) and Store_numbers_<account>.xlsx (every address:
   old code, new code, what happened)
 
     python renumber_branch_addresses.py --customer TES100 --accounts extract_accounts.txt --bpc YA004BPC.txt
-           --out <folder> [--add-missing]
+           --out <folder> [--no-add]
 """
 import argparse
 import re
@@ -36,6 +38,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import build_new_customers as bnc
+from fix_customer_addresses import fix_gb, valid
 
 ENC = "cp850"
 BPCNUM, DEFAULTS, ADDR, DESC = 1, (5, 6, 7, 8), 17, 18          # columns B, F-I, R, S
@@ -82,6 +85,8 @@ def access_addresses(path, customers):
         texts = [r[i].strip() for i in con if r[i].strip()]
         contact = next((t for t in texts if branch_of(t)[0]), texts[0] if texts else "")
         lines, pc, cry, town = bnc.address(r, "", [], "")
+        if cry == "GB" and pc and not valid("GB", pc):
+            pc = fix_gb(pc) or pc
         a = dict(no=int(r[1]), contact=contact, lines=lines, postcode=pc, country=cry, town=town,
                  words=words(" ".join([r[3], *lines, town])))
         for acc in accs:
@@ -112,29 +117,42 @@ def branch_of(contact):
     desc = " ".join(rest.split()) if rest else m.group(1)   # 14 Dec (Marc's screenshot; SCRUM-369): as Access has it
     if rest and not end:
         desc = f"{desc} - {m.group(1)}"                    # "<Store Name> - 6730", as the others read
+    tail = f" - {m.group(1)}"
+    if len(desc) > 30 and desc.endswith(tail):             # the name is cut short, never the number
+        desc = desc[:30 - len(tail)].rstrip(" -") + tail
     return m.group(1), desc[:30].rstrip()
 
 
 def match(rows, addresses):
-    """{row index: address} for the addresses that are certain: same postcode, and the best (only) agreement on its words;
-    without a postcode, at least three words in common and no other as good."""
-    by_pc, found, taken = defaultdict(list), {}, Counter()
+    """{row index: address} for the addresses that are certain. First by postcode, and the best (only) agreement on the
+    words; then, for what is left, by words alone: at least three in common and four in five of the row's, one store only."""
+    by_pc, found = defaultdict(list), {}
     for a in addresses:
         by_pc[squash(a["postcode"])].append(a)
+
+    def best(w, pool, need):
+        score = max((len(w & a["words"]) for a in pool), default=0)
+        if score < need:
+            return None
+        top = [a for a in pool if len(w & a["words"]) == score]
+        if len({branch_of(a["contact"])[0] for a in top}) > 1:    # two stores as good as each other: not guessed
+            return None
+        return max(top, key=lambda a: a["no"])                    # the same address keyed twice: the last added
+
+    left = []
     for i, r in rows:
         w, pc = words(" ".join([*(r[k] for k in LINES), r[TOWN] if len(r) > TOWN else ""])), squash(r[POST])
-        pool = by_pc.get(pc, []) if pc else addresses
-        need = 1 if pc else 3
-        score = sorted(((len(w & a["words"]), a["no"]) for a in pool), reverse=True)
-        if not score or score[0][0] < need:
-            continue
-        best = [a for a in pool if len(w & a["words"]) == score[0][0]]
-        if len(best) > 1:                                  # the same address keyed twice in Access: one store, or none
-            nums = {branch_of(a["contact"])[0] for a in best}
-            if len(nums) > 1:
-                continue
-        found[i] = max(best, key=lambda a: a["no"])
-        taken[found[i]["no"]] += 1
+        a = best(w, by_pc.get(pc, []), 1) if pc else None
+        if a:
+            found[i] = a
+        else:
+            left.append((i, w))
+    taken = {a["no"] for a in found.values()}
+    rest = [a for a in addresses if a["no"] not in taken]
+    for i, w in left:
+        a = best(w, rest, max(3, -(-len(w) * 4 // 5)))
+        if a:
+            found[i] = a
     return found
 
 
@@ -181,7 +199,7 @@ def missing(addresses, codes):
     return best
 
 
-def renumber(bpc, access, cust, add=False):
+def renumber(bpc, access, cust, add=True):
     """-> (the account's rows, its delivery addresses, the list of what happened, stores not in the file)"""
     rows = [(i, list(r)) for i, r in enumerate(bpc) if len(r) > DESC and r[BPCNUM].strip() == cust]
     if not rows:
@@ -208,7 +226,8 @@ def renumber(bpc, access, cust, add=False):
                 r[k] = ""
             r[POST], r[COUNTY], r[COUNTRY], r[FLAG], r[TOWN] = a["postcode"], "", a["country"], "1", a["town"]
             out.append(r[:len(like)])
-            log.append(["", num, "", r[DESC], a["lines"][0], a["postcode"], "Added: in Access, not in the file", a["no"]])
+            log.append(["", num, "", r[DESC], a["lines"][0], a["postcode"], "Added: in Access, not in the file" + (
+                "" if a["country"] != "GB" or valid("GB", a["postcode"]) else ". Postcode to check"), a["no"]])
     codes = Counter(r[ADDR] for r in out)
     if max(codes.values()) > 1 or any(not c or len(c) > MAX_ADD for c in codes):
         raise SystemExit(f"STOP - nothing written: {cust} would have a code twice, blank or too long")
@@ -220,7 +239,7 @@ def main(argv=None):
     ap.add_argument("--customer", required=True, nargs="+", help="the Sage X3 account(s)")
     for k in ("accounts", "bpc", "out"):
         ap.add_argument("--" + k, required=True)
-    ap.add_argument("--add-missing", action="store_true", help="add the stores Access has and the file doesn't")
+    ap.add_argument("--no-add", action="store_true", help="leave out the stores Access has and the file doesn't")
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -229,11 +248,12 @@ def main(argv=None):
     from openpyxl import Workbook
     from workbook_style import style_workbook
     for c in cust:
-        rows, dl, log, gone = renumber(bpc, access, c, a.add_missing)
+        rows, dl, log, gone = renumber(bpc, access, c, not a.no_add)
         write_load(out / f"YA004BPC_{c}.txt", rows)
         write_load(out / f"YA004BPCDL_{c}.txt", dl)
         wb = Workbook()
         tabs = [("Store numbers", lambda n: True), ("To check", lambda n: "check" in n.lower() or "two addresses" in n)]
+        log.sort(key=lambda r: "Postcode to check" not in r[6])      # what could stop the load comes first
         for k, (t, keep) in enumerate(tabs):
             ws = wb.active if not k else wb.create_sheet()
             ws.title = t
@@ -245,14 +265,14 @@ def main(argv=None):
         ws = wb.create_sheet("In Access, not in Sage X3")
         ws.append(["Store number", "Description", "Address", "Postcode", "Access address number", "Added to the file"])
         for num, x in sorted(gone.items(), key=lambda t: int(t[0])):
-            ws.append([num, branch_of(x["contact"])[1], x["lines"][0], x["postcode"], x["no"], "Yes" if a.add_missing else "No"])
+            ws.append([num, branch_of(x["contact"])[1], x["lines"][0], x["postcode"], x["no"], "No" if a.no_add else "Yes"])
         wb.save(out / f"Store_numbers_{c}.xlsx")
         style_workbook(out / f"Store_numbers_{c}.xlsx")
         n = Counter(re.split(r"[:(]", r[6])[0].strip() if not r[6].startswith("Store ") else
                     ("Store number" if r[6].startswith("Store number") and "longer" not in r[6] else "Second address or too long")
                     for r in log)
         print(f"{c}: {len(rows)} addresses written; " + "; ".join(f"{k} {v}" for k, v in n.most_common()))
-        print(f"{c}: stores in Access that weren't in the file: {len(gone)}" + (" (added)" if a.add_missing else ""))
+        print(f"{c}: stores in Access that weren't in the file: {len(gone)}" + ("" if a.no_add else " (added)"))
     print(f"-> {out}")
 
 
