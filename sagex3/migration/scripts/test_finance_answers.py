@@ -39,7 +39,7 @@ GIVEN = {"AMG500": ("FR", asi.fr_vat(siren), siret), "GRO500": ("FR", asi.fr_vat
 
 
 def rows():
-    return ([cust("ECO100"), cust("TEC126", "ROW", "ROWC", cry="DE", cur="EUR"), cust("TEC116", cry="PL", regno="262222222", cur="EUR"),
+    return ([cust("ECO100"), cust("TEC126", "ROW", "ROWC", cry="DE", cur="EUR", vat="DE811111113"), cust("TEC116", cry="PL", regno="262222222", cur="EUR"),
              cust("TEC116", cry="CH", regno="262222222", addr="002", cur="EUR"), cust("TEC106", "ROW", "ROWC", cry="DE", regno="811111113"),
              cust("BEA101", cry="AU"), cust("COS100", cry="DE"), cust("OTH100"), cust("OTH100", cry="IE", addr="002")],
             [supp("AMG500", siret=fake_siret, vat=fake_vat), supp("GRO500", siret=fake_siret, vat=fake_vat),
