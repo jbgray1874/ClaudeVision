@@ -609,6 +609,21 @@ def plan(target, runs, opts):
     return changes
 
 
+def runs_with(env, key):
+    """The Python the portal runs a screen with: .env's, else the one running this (which .env is then given). 23 Dec: the
+    warning looked at the Python running this script, so it cried wolf when that was the portal's .venv."""
+    m = re.search(rf"(?m)^{key}=(.*)$", env.read_text(encoding="utf-8")) if env.exists() else None
+    return (m.group(1).strip().strip('"') if m else "") or sys.executable
+
+
+def has_module(python, mod):
+    import subprocess
+    try:
+        return subprocess.run([python, "-s", "-c", f"import {mod}"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def _clipboard(clear=False):
     """Windows clipboard via PowerShell - the secret is never typed on a command line or shown."""
     import subprocess
@@ -790,13 +805,13 @@ def main():
         return set_secret(target / ".env", "passcode" if a.finance_passcode else "revenue" if a.revenue_passcode else "sql")
     if a.heal:
         return heal(target, a)
-    for mod, why in (("openpyxl", "Live Orders and Estimate -> X3 will fail"),   # both run with THIS Python
-                     ("xlrd", "Estimate -> X3 can't read old .xls estimates (.xlsx still works)")):
-        try:
-            __import__(mod)
-        except ImportError:
-            print(f"WARNING: {sys.executable} has no {mod} - {why} until you run:\n"
-                  f'    "{sys.executable}" -s -m pip install {mod}\n  (in PowerShell as administrator; -s skips your own '
+    for key, mod, why in (("LIVE_ORDERS_PYTHON", "openpyxl", "Live Orders will fail"),
+                          ("EST_PYTHON", "openpyxl", "Estimate -> X3 will fail"),
+                          ("EST_PYTHON", "xlrd", "Estimate -> X3 can't read old .xls estimates (.xlsx still works)")):
+        py = runs_with(target / ".env", key)
+        if not has_module(py, mod):
+            print(f"WARNING: {py} has no {mod} - {why} until you run:\n"
+                  f'    "{py}" -s -m pip install {mod}\n  (in PowerShell as administrator; -s skips your own '
                   f'user folder, so it installs where the service can see it)')
     changes = plan(target, a.runs, a)
     if not changes:

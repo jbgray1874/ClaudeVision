@@ -1,4 +1,5 @@
 """Tests for finance_answers.py (23 Dec): made-up rows and numbers only. Run: python test_finance_answers.py"""
+import csv
 import datetime as dt
 import sys
 import tempfile
@@ -39,7 +40,7 @@ GIVEN = {"AMG500": ("FR", asi.fr_vat(siren), siret), "GRO500": ("FR", asi.fr_vat
 
 def rows():
     return ([cust("ECO100"), cust("TEC126", "ROW", "ROWC", cry="DE", cur="EUR"), cust("TEC116", cry="PL", regno="262222222", cur="EUR"),
-             cust("TEC116", cry="CH", regno="262222222", addr="002", cur="EUR"), cust("TEC106", "ROW", "ROWC", cry="DE", regno="811111111"),
+             cust("TEC116", cry="CH", regno="262222222", addr="002", cur="EUR"), cust("TEC106", "ROW", "ROWC", cry="DE", regno="811111113"),
              cust("BEA101", cry="AU"), cust("COS100", cry="DE"), cust("OTH100"), cust("OTH100", cry="IE", addr="002")],
             [supp("AMG500", siret=fake_siret, vat=fake_vat), supp("GRO500", siret=fake_siret, vat=fake_vat),
              supp("BAL500", siret=fake_siret, vat=fake_vat, tax="DOM", cur="GBP"), supp("VUS500", siret=fake_siret, vat=fake_vat),
@@ -54,7 +55,7 @@ by = {r[1]: r for r in reversed(c)}
 ok(by["ECO100"][16] == "ID" and by["TEC126"][16] == "EU", "accounting codes ID and EU")
 ok(by["TEC116"][24] == "DE" and by["TEC116"][14] == "ROWC" and by["TEC116"][12] == "DE262222222", "TEC116: Germany, overseas, German VAT number")
 ok(c[3][24] == "CH" and c[3][12] == "DE262222222", "  ... its delivery address keeps its country; the number is on every row")
-ok(by["TEC106"][12] == "DE811111111", "a VAT number in the company number field goes to its own field")
+ok(by["TEC106"][12] == "DE811111113", "a VAT number in the company number field goes to its own field")
 ok(by["BEA101"][14] == "DOM" and by["OTH100"] == rows()[0][7], "an account Finance hasn't answered on isn't changed")
 sb = {r[1]: r for r in s}
 ok(sb["AMG500"][5] == siret and sb["AMG500"][6] == asi.fr_vat(siren), "a made-up supplier number is replaced from Finance's sheet")
@@ -75,10 +76,55 @@ ok(got("Bank") == {"BAL500", "LKW500"} and got("Leave out") == {"VUS500"}, "the 
 ok(got("Ask") == {"BEA101", "COS100"}, "only overseas accounts nobody has answered on are asked about")
 ok(not any(fake_vat in str(r) or fake_siret in str(r) for r in out), "made-up numbers are never printed as if real")
 
+# a VAT number that can't be right is asked about, never moved into place (23 Dec)
+bad = "811111114"
+c, s = rows()
+for r in c:
+    if r[1] == "TEC106":
+        r[10] = bad
+fa.apply(c, s)
+ok(all(r[12] == "" for r in c if r[1] == "TEC106"), "a number that fails its check digit isn't put in")
+ok("TEC106" in {r[0] for r in fa.check(c, s) if r[3] == "Ask" and r[4] == "EU VAT number"}, "  ... it's on the list for Finance")
+ok(fa.vat_ok("") and fa.vat_ok("ESB12345678") and not fa.vat_ok("DE" + bad), "numbers it can't test are left alone")
+
+# what Sage X3 holds now (Acuity change accounts by hand after the files are cut)
+import acccod  # noqa: E402
+X = Path(tempfile.mkdtemp())
+c, s = rows()
+back = {v: k for k, v in acccod.X3_NAME.items()}
+
+
+def x3_csv(path, rs, cols, fields, edit):
+    seen = {}
+    for r in rs:
+        if r[1] not in seen and fa.first_address(r) or cols is fa.S:
+            seen[r[1]] = {"_id": r[1], "companyName1": r[2], **{k: r[cols[f]] for f, k in fields.items()}}
+            if cols is fa.C:
+                seen[r[1]][fields["accounting"]] = back.get(r[cols["accounting"]], r[cols["accounting"]])
+    edit(seen)
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, list(next(iter(seen.values()))))
+        w.writeheader()
+        w.writerows(seen.values())
+
+
+x3_csv(X / "customers.csv", c, fa.C, fa.X3_FIELDS["C"], lambda d: None)
+same, changed = fa.from_x3(X / "customers.csv", "C", c)
+ok(changed == [] and sorted(same) == sorted(c), "Sage X3 as in the file: nothing changed, every address row kept")
+x3_csv(X / "customers.csv", c, fa.C, fa.X3_FIELDS["C"], lambda d: (d["ECO100"].update({"accountingCode.localizedDescription": back["ID"]}), d.pop("OTH100")))
+now, changed = fa.from_x3(X / "customers.csv", "C", c)
+ok({(r[0], r[2]) for r in changed} == {("ECO100", "Accounting code"), ("OTH100", "Gone")}, "a change made by hand, and an account taken out, are listed")
+ok("ECO100" not in {r[0] for r in fa.check(now, None) if r[3] == "Correct"}, "  ... and what Acuity have already put right comes off the list")
+x3_csv(X / "suppliers.csv", s, fa.S, fa.X3_FIELDS["S"], lambda d: None)
+now, changed = fa.from_x3(X / "suppliers.csv", "S", s)
+ok(changed == [] and now == s, "suppliers the same way")
+fa.main(["check", "--x3", str(X), "--out", str(X / "o.xlsx")])
+ok((X / "o.xlsx").exists(), "it runs on a Sage X3 read alone, without the files")
+
 # the go-live accounts: the two-year cut-off with Finance's answers
 T = Path(tempfile.mkdtemp())
 (T / "run/ref").mkdir(parents=True)
-(T / "run/ref/Finance_account_numbers.csv").write_text("kind,code,field,value\nC,COS100,vat,DE 811 111 111\nS,BAL500,vat,GB999999973\n")
+(T / "run/ref/Finance_account_numbers.csv").write_text("kind,code,field,value\nC,COS100,vat,DE 811 111 113\nS,BAL500,vat,GB999999973\n")
 c, s = rows()
 cut.write_load(T / "YA004BPC.txt", c)
 cut.write_load(T / "YA004BPS.txt", s)
@@ -87,7 +133,7 @@ cut.activity = lambda run: (d, {("S", "VUS500"): dict(open=0, last=dt.date(2020,
 sys.argv = ["x", str(T / "run"), "--bpc", str(T / "YA004BPC.txt"), "--bps", str(T / "YA004BPS.txt"), "--out", str(T / "out")]
 cut.main()
 c2, s2 = cut.read_load(T / "out/YA004BPC.txt"), cut.read_load(T / "out/YA004BPS.txt")
-ok(next(r for r in c2 if r[1] == "COS100")[12] == "DE811111111", "a number from the private file is used, spaces taken out")
+ok(next(r for r in c2 if r[1] == "COS100")[12] == "DE811111113", "a number from the private file is used, spaces taken out")
 b = next(r for r in s2 if r[1] == "BAL500")
 ok(b[6] == "GB999999973" and b[3] == "GB", "  ... for a supplier too")
 ok("VUS500" not in {r[1] for r in s2}, "a supplier not used for two years is left out")

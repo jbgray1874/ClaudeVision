@@ -1545,9 +1545,9 @@
    "kind": "Jira item",
    "jira_updated": "2026-11-16",
    "sdi_only": false,
-   "latest": "17 Dec 15:03: November 2026 sent automatically to Nick, Claire, Debbie, James (nil). Monthly from here, on the 2nd working day; next Tue 5 Jan (December). Waiting on Nick: HH Associates line, Heinz rule, Coca-Cola standbay.",
+   "latest": "23 Dec: December sent (nil). 32,953 explained: the twelve-month total on the early November report, not a month's figure. Invoice 5019203 was delivered in September, so it belongs to last year's statement (+£1,144.80).",
    "updated": "2026-12-23",
-   "next_action": "James: send December's report from the server (Claire wants it before the move to Sage X3) and reply to Claire. Nick: confirm November and answer the two open lines. Nothing to do on 4 Jan: the scheduled run keeps Access's December lines itself, and 5 Jan sends an update only if a figure has changed."
+   "next_action": "Nick: add invoice 5019203 to last year's statement (total £53,901.56) and say if CCE, REG and PEP count. 5 Jan sends an update only if December has changed."
   },
   {
    "id": "SCRUM-276",
@@ -4024,7 +4024,7 @@
    "owner": "Ethan Davies (Acuity)",
    "title": "SDI Mig customers: 19 export customers missing their VAT number, 8 of them set up as domestic",
    "answer": "11 Dec 10:07: 19 SDI Mig customers lack the VAT number Access holds. 8 are set up as domestic (DOM / GB) although abroad, including both French ones (SAS101, TEC120). They came from an early customer load, before the 4 Nov VAT fill; the reload sets carry only new customers. Update list (tax rule ROWC, category ROW, country, VAT number) sent to Acuity. TEC116's Access number isn't a valid PL number: Finance to confirm. The go-live customer file carries the right values. 11 Dec 13:48: TEC116's Polish VAT number is Claire's to give: its own item, SCRUM-418. 23 Dec 10:10: Acuity's 16 Dec customer file still has 16 overseas customers set up as domestic. Asking Jim which environment his hand changes go into, whether live is loaded from a fresh export, and the cut-off date; Claire to say whether any of the 16 should stay domestic.",
-   "next_action": "James: send the corrections workbook (46 accounts) and Finance's VAT / SIRET sheet to Jim; Claire to answer on the eight overseas customers. Then check Acuity's next files with finance_answers.py."
+   "next_action": "James: read customers and suppliers from SDI Mig and run extract_accounts.sql, so the list (39 accounts to correct) is rebuilt on what Sage X3 holds now, with rows for the five new accounts. Then send it to Jim. Claire: the eight overseas customers and TEC107's VAT number."
   },
   {
    "id": "SCRUM-414",

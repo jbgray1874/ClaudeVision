@@ -8,6 +8,10 @@ and Acuity's go-live files (16 Dec) are an export of SDI Mig without them. Now e
 
     python finance_answers.py check --bpc YA004BPC.txt --bps YA004BPS.txt [--bpsc YA004BPSC.txt] --out corrections.xlsx
            [--sheet Finance_Suppliers_VAT_SIRET.xlsx]  [--numbers Finance_account_numbers.csv]
+           [--x3 <folder with customers.csv and suppliers.csv from  x3_api.py pull customers suppliers>]
+
+With --x3 the check is on what Sage X3 holds NOW (Acuity change accounts by hand after the files are cut), and it says
+what has changed since the files. Fields the read doesn't return (a customer's company number) stay as in the files.
 
 Codes only here (the repository is public): numbers come from the file itself, Finance's sheet, or the private --numbers
 file (kind,code,field,value: C or S; field vat or siret). Bank details are never listed, only whether a line is there.
@@ -62,6 +66,45 @@ def made_up(value):
     return asi.is_mock(value)
 
 
+def vat_ok(value):
+    """False only when an EU VAT number fails its own country's check digit; True when it passes or can't be tested."""
+    v = re.sub(r"[^A-Z0-9]", "", (value or "").upper())
+    c, n = v[:2], v[2:]
+    d = [int(x) for x in n if x.isdigit()]
+    mix = lambda w: sum(a * b for a, b in zip(w, d))
+    dbl = lambda x: 2 * x // 10 + 2 * x % 10
+    try:
+        if c == "DE":
+            t = 10
+            for x in d[:8]:
+                t = 2 * ((x + t) % 10 or 10) % 11
+            return len(d) == 9 and (11 - t) % 10 == d[8]
+        if c == "FR" and n.isdigit():
+            return len(n) == 11 and int(n[:2]) == (12 + 3 * (int(n[2:]) % 97)) % 97
+        if c == "IT":
+            return len(d) == 11 and (10 - (sum(d[0:10:2]) + sum(dbl(x) for x in d[1:10:2])) % 10) % 10 == d[10]
+        if c == "PL":
+            return len(d) == 10 and mix((6, 5, 7, 2, 3, 4, 5, 6, 7)) % 11 == d[9]
+        if c == "DK":
+            return len(d) == 8 and mix((2, 7, 6, 5, 4, 3, 2, 1)) % 11 == 0
+        if c == "HU":
+            return len(d) == 8 and (10 - mix((9, 7, 3, 1, 9, 7, 3)) % 10) % 10 == d[7]
+        if c == "AT":
+            t = sum(dbl(x) if i % 2 else x for i, x in enumerate(d[:7]))
+            return len(d) == 8 and (10 - (t + 4) % 10) % 10 == d[7]
+        if c == "RO":
+            return mix((7, 5, 3, 2, 1, 7, 5, 3, 2)[-(len(d) - 1):]) * 10 % 11 % 10 == d[-1]
+        if c == "NL":
+            return len(n) == 12 and (mix(range(9, 1, -1)) % 11 == d[8]
+                                     or int("".join(str(int(x, 36)) for x in v)) % 97 == 1)
+        if c == "IE" and n[:7].isdigit():
+            t = mix(range(8, 1, -1)) + (9 * (ord(n[8]) - 64) if n[8:] not in ("", "W") else 0)
+            return n[7] == "WABCDEFGHIJKLMNOPQRSTUV"[t % 23]
+    except (IndexError, ValueError):
+        return False
+    return True
+
+
 def numbers_file(path):
     if not path or not Path(path).exists():
         return {}
@@ -93,7 +136,7 @@ def apply(bpc=None, bps=None, given=None, numbers=None):
             vat[code] = (re.sub(r"\s", "", n).upper(), NUMBER.get(("C", code), ("", "Finance"))[1])
         elif first_address(r) and cry not in HOME and not r[C["vat"]].strip() and r[C["company_no"]].strip():
             good, _ = clean(r[C["company_no"]], cry)
-            if good:
+            if good and vat_ok(good):                     # one that fails its check digit is asked about, never moved
                 vat[code] = (good, "its VAT number is in the company number field")
     for r in bpc or []:
         if r[C["code"]].strip().upper() in vat:
@@ -150,7 +193,7 @@ def check(bpc, bps, bpsc=None, given=None, numbers=None):
                         TEST if made_up(was) else was or "(empty)", now or "(empty)", why])
     for (kd, code), why in WANTED.items():
         if bpc is not None and (kd, code) not in name:
-            out.append([code, "", "Customer", "Add", "The whole account", "not in the file", "in the file", why])
+            out.append([code, "", "Customer", "Add", "The whole account", "not in the file", "SDI will send its row", why])
     for (kd, code), (field, why) in NUMBER.items():
         rows, cols = (b2, C) if kd == "C" else (s2, S)
         r = next((x for x in rows if x[1].strip() == code), None)
@@ -175,6 +218,17 @@ def check(bpc, bps, bpsc=None, given=None, numbers=None):
             asked.add(code)
             out.append([code, name[("C", code)], "Customer", "Ask", "Tax rule and category", f"DOM, country {cry}",
                         "ROWC / ROW, unless Finance says domestic", "not asked before"])
+    told = set()
+    for kd, rows, cols in (("C", b2, C), ("S", s2, S)):   # a VAT number that can't be right, wherever it sits
+        for r in rows:
+            code, cry = r[1].strip(), r[cols["country"]].strip().upper()
+            v = r[cols["vat"]].strip()
+            if not v and kd == "C" and cry not in HOME and first_address(r):
+                v = clean(r[cols["company_no"]], cry)[0] or ""
+            if v and (kd, code) not in told and not made_up(v) and not vat_ok(v):
+                told.add((kd, code))
+                out.append([code, name[(kd, code)], "Customer" if kd == "C" else "Supplier", "Ask", LABEL["vat"], v,
+                            "the right number: this one fails its check digit", "not asked before"])
     return out
 
 
@@ -208,17 +262,64 @@ def read(path):
     return [l.split(";") for l in Path(path).read_bytes().decode(ENC).split("\r\n") if l]
 
 
+# what a Sage X3 read calls each field (x3_api.py, data sets customers and suppliers)
+X3_FIELDS = {"C": dict(category="customerCategory.code", country="country.code", currency="currency.code",
+                       vat="europeanUnionVatNumber", tax="taxRule.code", accounting="accountingCode.localizedDescription"),
+             "S": dict(country="country.code", currency="currency.code", company_no="siteIdentificationNumber",
+                       vat="europeanUnionVatNumber", tax="taxRule.code")}
+
+
+def from_x3(path, kind, rows=None):
+    """The accounts as Sage X3 holds them now, in the load file's columns -> (rows, changes since the file). An account
+    no longer in Sage X3 is dropped; one that isn't in the file is added."""
+    from acccod import X3_NAME
+    cols, width = (C, 25) if kind == "C" else (S, 8)
+    mine, out, changed = {}, [], []
+    for r in rows or []:
+        mine.setdefault(r[1].strip().upper(), []).append(list(r))
+    for x in csv.DictReader(open(path, encoding="utf-8-sig")):
+        code = (x.get("_id") or "").strip().upper()
+        if not code:
+            continue
+        name = (x.get("companyName1") or "").strip()
+        if code not in mine:
+            changed.append([code, name, "New account", "", "in Sage X3, not in the file"])
+        for r in mine.pop(code, None) or [["", code, name] + [""] * (width - 3)]:
+            for f, k in X3_FIELDS[kind].items():
+                if x.get(k) is None or (f == "country" and kind == "C" and not first_address(r)):
+                    continue                              # not in this read, or a delivery address's own country
+                v = x[k].strip()
+                if f == "accounting":
+                    v = X3_NAME.get(v, v)
+                if r[cols[f]].strip() != v:
+                    row = [code, name, LABEL[f], r[cols[f]].strip(), v]
+                    if len(r) > cols["code"] and r[0] and row not in changed:
+                        changed.append(row)
+                    r[cols[f]] = v
+            out.append(r)
+    changed += [[c, r[0][NAME].strip(), "Gone", "in the file", "not in Sage X3 now"] for c, r in mine.items()]
+    return out, changed
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["check"])
-    for k in ("bpc", "bps", "bpsc", "sheet", "numbers"):
+    for k in ("bpc", "bps", "bpsc", "sheet", "numbers", "x3"):
         ap.add_argument(f"--{k}")
     ap.add_argument("--title", default="Customer and supplier corrections for Sage X3")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    rows = check(a.bpc and read(a.bpc), a.bps and read(a.bps), a.bpsc and read(a.bpsc),
+    bpc, bps, changed = a.bpc and read(a.bpc), a.bps and read(a.bps), []
+    if a.x3:
+        bpc, c1 = from_x3(Path(a.x3) / "customers.csv", "C", bpc)
+        bps, c2 = from_x3(Path(a.x3) / "suppliers.csv", "S", bps)
+        changed = [["Customer", *r] for r in c1] + [["Supplier", *r] for r in c2]
+        print(f"Changed in Sage X3 since the files: {len({(r[0], r[1]) for r in changed})} accounts")
+        for r in changed[:60]:
+            print("   " + " | ".join(TEST if made_up(v) else v or "(empty)" for v in r))
+    rows = check(bpc, bps, a.bpsc and read(a.bpsc),
                  asi.finance_sheet(a.sheet) if a.sheet else None, numbers_file(a.numbers))
-    cur = {r[1].strip(): (r[C["currency"]].strip(), r[C["accounting"]].strip()) for r in (read(a.bpc) if a.bpc else [])}
+    cur = {r[1].strip(): (r[C["currency"]].strip(), r[C["accounting"]].strip()) for r in bpc or []}
     eur, std = sum(c == "EUR" for c, _ in cur.values()), sum(c == "EUR" and x == "STD" for c, x in cur.values())
     notes = [["Accounting codes", f"{std} of the {eur} euro customers in the file are STD. Finance's customer list of 10 December has the "
               "right code for every account."]] if std else []
