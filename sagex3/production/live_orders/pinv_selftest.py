@@ -92,7 +92,8 @@ def read_csv(path):
 
 def score(rows):
     n = len(rows)
-    access = sum(1 for r in rows if "Access" in r["basis"] or r["keyed"])
+    # matched against Access: the ordinary test says so in its own column; a trial (23 Dec) by its results
+    access = sum(1 for r in rows if "Access" in r["basis"] or r["status"] == "access" or "before go-live" in r["reasons"])
     by = Counter(r["status"] for r in rows)
     # 15 Dec (fix 1): a copy of a PDF already read isn't an invoice to process - left out of the scoring, counted apart
     copies = [r for r in rows if r["status"] == "not_read" and r["reasons"].startswith("A copy")]

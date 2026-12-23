@@ -66,6 +66,12 @@ RETRY_WAITS = (15, 45, 120)                       # back off on 5xx / connection
 # The X3 environments the portal offers (James, 22 Nov: "SDI Mig / Stage choice ... We are SDI is the users' UAT").
 # One site, one connected application: the endpoint picks the folder. Each environment's pulls go to their own
 # exports folder, so the two never mix. Read-only here; x3_load.py decides what may be written.
+# 23 Dec (Marc, 22 Dec: "This is the live (PROD) server that will be used on go-live"): LIVE is a third environment on its
+# OWN server, so it has its own settings file beside this one (x3_api_live.json: its endpoint, connected application and
+# user). It joins the list below only once that file is there and complete (add_live) - until then nothing offers it.
+# Live is always told apart by its SITE, never by the endpoint's name: PROD may use the same names as training.
+LIVE_SITE = "https://sdi-displays-prd.uk.sagex3.com"
+GO_LIVE = "2027-01-04"
 ENVS = {
     "mig": {"label": "SDI Mig (test)", "tag": "MIG", "endpoint": "X3ERPV12_SDIMIG", "folder": "SDIMIG"},
     "uat": {"label": "We are SDI (UAT)", "tag": "UAT", "endpoint": "X3ERPV12_ACUX3", "folder": "ACUX3"},
@@ -78,24 +84,71 @@ def exports_root(env=None):
 
 
 def for_env(c, env):
-    """The settings with that environment's endpoint (this run only; the saved settings are not changed)."""
-    return c if env in (None, "") else dict(c, endpoint=ENVS[env]["endpoint"], folder=ENVS[env]["folder"])
+    """The settings with that environment's endpoint (this run only; the saved settings are not changed). Live: its own
+    settings file, whole - nothing of training's goes to live, and nothing of live's to training."""
+    if env in (None, ""):
+        return c
+    if env == "live":
+        return live_settings(c.get("_file"))
+    if is_live(c):
+        raise SystemExit(f"Refused: live's settings can't be used for {ENVS[env]['label']}")
+    return dict(c, endpoint=ENVS[env]["endpoint"], folder=ENVS[env]["folder"])
 
 
 # ---------------------------------------------------------------- settings
 def load_conf():
     if not CONF.exists():
         sys.exit(f"No settings yet: run  python x3_api.py setup   (they go in {CONF})")
-    return json.loads(CONF.read_text())
+    return dict(json.loads(CONF.read_text()), _file=str(CONF))
 
 
 def save_conf(c):
-    CONF.parent.mkdir(parents=True, exist_ok=True)
-    CONF.write_text(json.dumps(c, indent=2))
+    f = live_file(c.get("_file")) if is_live(c) else CONF
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({k: v for k, v in c.items() if not k.startswith("_")}, indent=2))
     try:
-        os.chmod(CONF, 0o600)
+        os.chmod(f, 0o600)
     except OSError:
         pass
+
+
+def is_live(c):
+    return str((c or {}).get("site") or "").rstrip("/").lower() == LIVE_SITE
+
+
+def live_file(conf=None):
+    """x3_api.json -> x3_api_live.json; x3_load.json -> x3_load_live.json (the write connection's)."""
+    p = Path(conf or CONF)
+    return p.with_name(p.stem + "_live.json")
+
+
+def live_settings(conf=None):
+    """Live's own settings, or a plain reason why it can't be used yet."""
+    f = live_file(conf)
+    if not f.exists():
+        raise SystemExit(f"Live Sage X3 isn't set up yet: no {f} (x3_load.py setup-live)")
+    c = json.loads(f.read_text())
+    gaps = [k for k in ("site", "endpoint", "client_id", "user", "secret") if not c.get(k)]
+    if gaps:
+        raise SystemExit(f"Live Sage X3's settings aren't complete: {', '.join(gaps)} missing in {f}")
+    if not is_live(c):
+        raise SystemExit(f"Refused: {f} must point at {LIVE_SITE}, not {c['site']}")
+    return dict(c, _file=str(conf or CONF))
+
+
+def add_live():
+    """Live joins the environments only when its read settings are there and complete. True if it's in the list."""
+    try:
+        c = live_settings()
+    except (SystemExit, OSError, ValueError):
+        ENVS.pop("live", None)
+        return False
+    ENVS["live"] = {"label": "We are SDI (LIVE)", "tag": "LIVE", "endpoint": c["endpoint"],
+                    "folder": c.get("folder") or c["endpoint"]}
+    return True
+
+
+add_live()
 
 
 def setup(_):
@@ -374,9 +427,9 @@ def gql(c, query, variables=None):
     return out["data"]
 
 
-def probe(_):
+def probe(a):
     """Try each URL / audience / header form with a harmless query; save the first one X3 accepts."""
-    c = load_conf()
+    c = for_env(load_conf(), "live" if getattr(a, "live", False) else None)
     tried, found = [], None
     forms = [(p, a, e) for p in ([c["graphql_path"]] if c.get("graphql_path") else []) + GRAPHQL_PATHS
              for a in ("empty", "endpoint", "connector", "url", "") for e in (True, False)]
@@ -1079,13 +1132,20 @@ def stamp_env(day, env):
 
 
 def folder_env(day):
-    """'mig' / 'uat': which Sage X3 a day folder's data came from (environment.json, else the pull's api_log.json)."""
-    for name, key in (("environment.json", "endpoint"), ("api_log.json", "endpoint")):
+    """'mig' / 'uat' / 'live': which Sage X3 a day folder's data came from (environment.json, else the pull's
+    api_log.json). 23 Dec: by the name it was stamped with, then by the server - live's endpoint may have the same name
+    as training's. A live folder says 'live' even where live isn't set up, so it's never shown as training's."""
+    for name in ("environment.json", "api_log.json"):
         try:
-            ep = json.loads((Path(day) / name).read_text(encoding="utf-8-sig")).get(key)
+            d = json.loads((Path(day) / name).read_text(encoding="utf-8-sig"))
+            ep, said, site = d.get("endpoint"), d.get("env"), d.get("site")
         except (OSError, ValueError, AttributeError):
             continue
-        hit = next((e for e, v in ENVS.items() if v["endpoint"] == ep), None)
+        if said == "live" or is_live({"site": site}):
+            return "live"
+        if said in ENVS:
+            return said
+        hit = next((e for e, v in ENVS.items() if e != "live" and v["endpoint"] == ep), None)
         if hit:
             return hit
     return None
@@ -1195,8 +1255,8 @@ def _pull_sets(a, c, sets, names, day, log, down):
                 print("Stopping: Sage X3 isn't answering for this environment, so the other data sets would only wait "
                       "for the same answer.", flush=True)
     day.mkdir(parents=True, exist_ok=True)           # even when every data set failed (20 Nov)
-    entry = dict(at=dt.datetime.now().isoformat(timespec="seconds"), endpoint=c.get("endpoint"), runs=log,
-                 unavailable=down)
+    entry = dict(at=dt.datetime.now().isoformat(timespec="seconds"), site=c.get("site"), endpoint=c.get("endpoint"),
+                 runs=log, unavailable=down)
     (day / "api_log.json").write_text(json.dumps(entry, indent=1))   # this pull (run_x3 reads it)
     with open(day / "api_log_history.jsonl", "a", encoding="utf-8") as f:   # every pull of the day, kept (20 Nov:
         f.write(json.dumps(entry) + "\n")                                # a later pull overwrote the routes note)
@@ -1727,7 +1787,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Read-only Sage X3 API client")
     sp = ap.add_subparsers(dest="cmd", required=True)
     sp.add_parser("setup").set_defaults(fn=setup)
-    sp.add_parser("probe").set_defaults(fn=probe)
+    pb = sp.add_parser("probe")
+    pb.add_argument("--live", action="store_true", help="the live server (x3_api_live.json)")
+    pb.set_defaults(fn=probe)
     sp.add_parser("diagnose").set_defaults(fn=diagnose)
     sp.add_parser("claims").set_defaults(fn=claims_test)
     s = sp.add_parser("schema")

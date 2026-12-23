@@ -17,8 +17,8 @@ whose name runs on past Description 1 (rebuild/products.py, 9 Dec).
     [--fields text|ean|both]   one field at a time, to find which one Sage X3 objects to (default both)
 
 Safety, in the code (not settings):
-  * Test environments only: x3_load.guard (the -trn site; SDI Mig or We are SDI). We are SDI is refused from go-live
-    day (GO_LIVE) - production live data is never changed from here (James: "under any circumstances").
+  * Where: x3_load.guard (SDI Mig or We are SDI on the training site; live only when it's set up). Live is written to
+    only from the day James switches writing on (x3_load.may_write, 23 Dec).
   * One mutation only: x3MasterData { product { update } }. data holds the product's key, code (ITMREF -> code in
     Sage X3's schema), and only productSalesText and globalTradeItemNumber - checked before anything is sent.
     First test, 9 Dec 19:30: with the _id argument alone Sage X3 answered "Product: Record not found: {}" (nothing
@@ -44,7 +44,6 @@ sys.path.insert(0, str(HERE))
 import x3_api  # noqa: E402
 import x3_load  # noqa: E402
 
-GO_LIVE = dt.date(2027, 1, 4)
 FIELDS = ("productSalesText", "globalTradeItemNumber")
 UPDATES = (("by code", "mutation($data: Product_Input) { x3MasterData { product { update(data: $data) { code } } } }"),
            ("by code and _id", "mutation($id: ID, $data: Product_Input) { x3MasterData { product { "
@@ -53,10 +52,7 @@ PAGE = 500
 
 
 def connect(env):
-    c = x3_load.guard(x3_api.for_env(x3_load.load_conf(), env))
-    if env == "uat" and dt.date.today() >= GO_LIVE:
-        raise SystemExit(f"Refused: We are SDI is live from {GO_LIVE:%d %b %Y} - product texts are written before go-live only")
-    return c
+    return x3_load.guard(x3_api.for_env(x3_load.load_conf(), env))
 
 
 def read_list(path, only=(), limit=0):
@@ -112,7 +108,7 @@ def plan(c, rows, fields=FIELDS):
 
 
 def _post(c, query, variables):
-    x3_load.guard(c)
+    x3_load.may_write(c)
     url = c["site"] + c.get("graphql_path", x3_api.GRAPHQL_PATHS[0])
     h = x3_api.headers(c, endpoint_header=c.get("endpoint_header", True))
     h["User-Agent"] = "sdi-x3-product-text/1"
@@ -158,7 +154,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("action", choices=("plan", "apply"))
     ap.add_argument("texts")
-    ap.add_argument("--env", choices=("mig", "uat"), required=True)
+    ap.add_argument("--env", choices=sorted(x3_api.ENVS), required=True)
     ap.add_argument("--only", default="", help="product codes, comma-separated (a first test on one product)")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--confirm", type=int, help="apply: the number of products the plan says it will write")

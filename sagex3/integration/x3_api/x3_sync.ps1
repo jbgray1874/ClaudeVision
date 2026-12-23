@@ -20,6 +20,8 @@ param(
     [string]$Exports = "C:\ProgramData\SDI\LiveOrders\X3_exports",     # the portal's exports (X3_EXPORT_DIR; _UAT beside it)
     [string[]]$Envs = @("uat", "mig")
 )
+# 23 Dec: live joins in once its own settings are there (x3_api_live.json, beside the portal's)
+if (-not $PSBoundParameters.ContainsKey('Envs') -and (Test-Path ($Config -replace '\.json$', '_live.json'))) { $Envs = @("live") + $Envs }
 $env:X3_API_CONFIG = $Config
 $env:X3_EXPORT_DIR = $Exports
 $env:PYTHONIOENCODING = "utf-8"

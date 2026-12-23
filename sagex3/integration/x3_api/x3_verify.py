@@ -81,6 +81,9 @@ def connections(a):
         c = x3_load.guard(x3_api.for_env(x3_load.load_conf(), a.env))
         ok, why = _try_read(c)
         print(f"  {_ok(ok)}  Estimate loader connection, as {c.get('user')}: {why}")
+        if a.env == "live":
+            d = x3_load.writes_from(c)
+            print(f"  --    Writing to live: {'starts ' + d if d else 'switched off'}")
     except SystemExit as e:
         ok, c = False, None
         print(f"  FAIL  Estimate loader connection: {e}")
@@ -359,7 +362,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("connections", "part", "files", "stock", "descriptions"):
         s = sub.add_parser(name)
-        s.add_argument("--env", choices=sorted(x3_api.ENVS), default="uat", help="mig = SDI Mig, uat = We are SDI")
+        s.add_argument("--env", choices=("live", "mig", "uat"), default="uat", help="mig = SDI Mig, uat = We are SDI, "
+                                                                                    "live = the live server")
         if name == "part":
             s.add_argument("part", help="the part code")
         if name == "stock":
@@ -370,6 +374,16 @@ def main(argv=None):
             s.add_argument("items", nargs="+", help="a part code (its newest saved folder), an Estimate run / saved folder, "
                                                     "or the .txt load files")
     a = ap.parse_args(argv)
+    if a.env == "live":                                      # 23 Dec: only once live has its own settings
+        alt = x3_load.CONF.parent / "x3_api.json"
+        if not os.environ.get("X3_API_CONFIG") and not x3_api.live_file().exists() and x3_api.live_file(alt).exists():
+            x3_api.CONF = alt
+        if not x3_api.add_live():
+            try:
+                x3_api.live_settings()
+            except SystemExit as e:
+                print(e)
+            return 1
     return {"connections": connections, "part": part, "files": files, "stock": stock,
             "descriptions": descriptions}[a.cmd](a)
 

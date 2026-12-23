@@ -146,6 +146,9 @@ POOLS = {"X3ERPV12_ACUX3": "SDIEST"}
 
 
 def pool_for(c):
+    """Live's pool is in its own settings (x3_load_live.json, soap_pool): its endpoint may be named like training's."""
+    if x3_api.is_live(c):
+        return c.get("soap_pool") or None
     return POOLS.get(c.get("endpoint"))
 SEP = "|"                       # record separator sent with the file; refused if a line contains it
 ENC = "cp850"                   # the load files' code page (migration/rebuild/common.py write_load)
@@ -160,6 +163,7 @@ def import_lines(c, pool, template, lines):
     """THE WRITE: run the X3 import template on these lines, now (REALTIME). Same as Usage -> Imports by hand."""
     if template not in TEMPLATES:
         raise SystemExit(f"Refused: only {', '.join(TEMPLATES)} can be imported from here")
+    x3_load.may_write(c)                                       # 23 Dec: live only from the day it's switched on
     if any(SEP in ln for ln in lines):
         raise SystemExit(f"Refused: a line contains '{SEP}', the record separator - it would split the line")
     inp = {"GRP1": {"I_MODIMP": template, "I_AOWSTA": "NO", "I_EXEC": "REALTIME", "I_RECORDSEP": SEP,

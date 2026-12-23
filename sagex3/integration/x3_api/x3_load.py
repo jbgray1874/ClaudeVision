@@ -21,9 +21,12 @@ change, a BOM keeps X3's line number for each component it has (no swaps), nothi
 saved first so it can be put back. Elsewhere (SDI Mig) the GraphQL create-only route below still applies.
 
 Safety, in the code (not settings):
-  * TEST ONLY: refuses any site but the training site (sdi-displays-trn) and any endpoint but X3ERPV12_SDIMIG (SDI
-    Mig) and X3ERPV12_ACUX3 (We are SDI, UAT).
-    Production live data is never changed (James: "under any circumstances"). Live needs a code change and sign-off.
+  * WHERE: only the training site (sdi-displays-trn: X3ERPV12_SDIMIG, SDI Mig, and X3ERPV12_ACUX3, We are SDI UAT) and,
+    from 23 Dec (James: "everything is going live. non negotiable"), the live server (sdi-displays-prd). Any other
+    address is refused.
+  * LIVE IS LOCKED until James switches writing on, from a date (`live-writes --from`): until that day it can only be
+    read. Every write passes may_write(): this file's create, the import web service, the product texts. On live only
+    a product, a supplier invoice (not posted) and a sales order can be created, plus the import templates.
   * CREATE ONLY: the only mutation this file can send is `create`. No update, no delete. Before each create it reads X3
     (live) and skips the record if X3 already has it (a product with that code; any BOM or route for that part) -
     an existing part, BOM or route is never changed. A replace is a separate, explicit decision (Acuity B6).
@@ -158,17 +161,47 @@ WHAT = {"product": "the product (ZSDIITM)", "bom": "the BOM (YA004BOMP)", "route
 def load_conf(path=CONF):
     if not path.exists():
         raise SystemExit(f"Loading into X3 isn't set up: no {path}. Run  python x3_load.py setup  (runbook, 20 Nov night)")
-    return json.loads(path.read_text())
+    return dict(json.loads(path.read_text()), _file=str(path))
 
 
 def guard(c):
-    """Test environments only (SDI Mig, We are SDI UAT) - in code, so no settings file can point it at live."""
+    """The training site's two test endpoints, or the live server with its own settings - in code, so no settings file can
+    point this anywhere else. Being let through here is only being allowed to CONNECT: may_write decides on writing."""
     site, ep = c.get("site", ""), c.get("endpoint", "")
+    if x3_api.is_live(c) and ep:
+        return c
     if not TEST_SITE.match(site) or ep not in TEST_ENDPOINTS:
-        raise SystemExit(f"Refused: loads go only to the test environments (the -trn site, endpoints "
-                         f"{', '.join(sorted(TEST_ENDPOINTS))}). These settings point at {site} / {ep}. "
-                         "Production live data is never changed from here.")
+        raise SystemExit(f"Refused: loads go only to the training site (endpoints {', '.join(sorted(TEST_ENDPOINTS))}) "
+                         f"or the live site. These settings point at {site} / {ep}.")
     return c
+
+
+# What may be created on live through the API (the import web service has its own list: x3_soap.TEMPLATES)
+LIVE_CREATES = {("x3MasterData", "product"), ("x3Purchasing", "purchaseInvoice"), ("x3Sales", "salesOrder")}
+
+
+def writes_from(c):
+    """The day writing to live starts (YYYY-MM-DD), or '' while it's switched off."""
+    d = str((c or {}).get("writes_from") or "")
+    return d if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else ""
+
+
+def may_write(c, node=None):
+    """The last check before EVERY write. Training: as guard. Live: only once writing is switched on, from its day."""
+    guard(c)
+    if x3_api.is_live(c):
+        day = writes_from(c)
+        if not day or dt.date.today().isoformat() < day:
+            raise SystemExit("Live Sage X3 can only be read " + (f"until {dt.date.fromisoformat(day):%d %B %Y}" if day else
+                             "for now: writing to it hasn't been switched on") + ". Nothing was sent.")
+        if node is not None and tuple(node) not in LIVE_CREATES:
+            raise SystemExit(f"Refused: {'.'.join(node)} can't be created on live from here. Nothing was sent.")
+    return c
+
+
+def schema_key(c):
+    """Each environment's saved schema: by endpoint, but live by its own name (its endpoint may be named like training's)."""
+    return "LIVE" if x3_api.is_live(c) else c.get("endpoint")
 
 
 def schema_file(endpoint):
@@ -179,7 +212,10 @@ def schema_file(endpoint):
 def run_env(run):
     """The X3 environment a run was checked against (run.json, 22 Nov); runs from before then are SDI Mig's."""
     k = (run.get("env") or {}).get("key") or "mig"
-    return k if k in x3_api.ENVS else "mig"
+    if k not in x3_api.ENVS:                               # never into another environment than the one it was checked in
+        raise SystemExit(f"This estimate was checked against {(run.get('env') or {}).get('label') or k}, which isn't set "
+                         "up here - check it again against the one you want")
+    return k
 
 
 def _clipboard():
@@ -241,6 +277,79 @@ def setup(a):
         pass
     print(f"Saved to {CONF} - private: never in git, email or chat. Next: python x3_load.py mutations --env mig "
           "(and --env uat)")
+
+
+LIVE_KEEP = ("connector", "graphql_path", "aud", "endpoint_header", "token_seconds", "token_url", "token_mode", "soap_lang")
+
+
+def setup_live(a):
+    """23 Dec: live's own settings, for the read connection (x3_api_live.json) or the write one (x3_load_live.json). HOW to
+    sign in is copied from training's settings (it was found by experiment there); WHO signs in is live's own: its
+    endpoint, connected application, user and secret. Nothing is asked: the secret comes from the clipboard."""
+    conf = CONF if a.app == "write" else READ_CONF
+    f = x3_api.live_file(conf)
+    base = json.loads(conf.read_text()) if conf.exists() else {}
+    old = json.loads(f.read_text()) if f.exists() else {}
+    c = {**{k: base[k] for k in LIVE_KEEP if k in base}, **old, "site": x3_api.LIVE_SITE}
+    for k in ("endpoint", "client_id", "user", "connector", "folder", "soap_pool"):
+        if getattr(a, k, ""):
+            c[k] = getattr(a, k).strip()
+    c.setdefault("folder", str(c.get("endpoint") or "").split("_", 1)[-1])
+    c.setdefault("token_seconds", 300)
+    gaps = [k for k in ("endpoint", "client_id", "user") if not c.get(k)]
+    if gaps:
+        raise SystemExit("Nothing saved. Still needed: " + ", ".join("--" + k.replace("_", "-") for k in gaps))
+    if c["client_id"] == base.get("client_id"):
+        raise SystemExit("Nothing saved: that's TRAINING's client ID. Live needs the connected application made on live.")
+    if a.secret_from_clipboard:
+        sec = _clipboard()
+        if not sec or len(sec) < 16 or any(ch.isspace() for ch in sec):
+            raise SystemExit("Nothing saved: the clipboard doesn't hold a secret. Copy it from live Sage X3, then press "
+                             "Enter on this command again.")
+        c["secret"] = sec
+        print(f"Secret read from the clipboard ({len(sec)} characters) and the clipboard cleared.")
+    if not c.get("secret"):
+        raise SystemExit("Nothing saved: no secret yet. Add --secret-from-clipboard")
+    if a.app == "read":
+        c.pop("writes_from", None)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(c, indent=2))
+    try:
+        os.chmod(f, 0o600)
+    except OSError:
+        pass
+    print(f"Saved to {f} - private: never in git, email or chat.\nLive {c['endpoint']} as {c['user']}, "
+          + ("read-only" if a.app == "read" else "writing " + (f"from {writes_from(c)}" if writes_from(c) else "switched off"))
+          + ".\nNext: x3_verify.py connections --env live")
+    return 0
+
+
+def live_writes(a):
+    """Show, set or clear the day SDI Intelligence may start writing to live. Takes effect on the next write (no restart)."""
+    f = x3_api.live_file(CONF)
+    c = x3_api.live_settings(CONF)
+    if a.off or a.from_:
+        if a.from_:
+            try:
+                day = dt.date.fromisoformat(a.from_).isoformat()
+            except ValueError:
+                raise SystemExit("Nothing changed: the date is YYYY-MM-DD")
+            if day < x3_api.GO_LIVE and not a.early:
+                raise SystemExit(f"Nothing changed: {day} is before go-live ({x3_api.GO_LIVE}). Add --early only if Acuity "
+                                 "know SDI Intelligence will write to live before then.")
+        saved = json.loads(f.read_text())
+        saved.pop("writes_from", None)
+        if a.from_:
+            saved["writes_from"] = day
+        f.write_text(json.dumps(saved, indent=2))
+        with open(HISTORY, "a", encoding="utf-8") as h:
+            h.write(json.dumps({"when": dt.datetime.now().isoformat(timespec="seconds"), "what": "live writes",
+                                "by": a.by, "from": saved.get("writes_from", "off")}) + "\n")
+        c = x3_api.live_settings(CONF)
+    d = writes_from(c)
+    print(f"Live Sage X3 ({c['endpoint']}): " + ("can only be read - writing is switched off" if not d else
+          f"writing is on, since {d}" if d <= dt.date.today().isoformat() else f"can only be read until {d}, then writing starts"))
+    return 0
 
 
 # ---------------------------------------------------------------- X3's schema: what can be created, and how
@@ -458,7 +567,7 @@ def mutations(a):
     c = load_conf() if CONF.exists() else x3_api.load_conf()
     c = x3_api.for_env(c, a.env)
     sch = x3_api.gql(c, INTROSPECT)                     # a query - the read-only client sends it
-    f = schema_file(c.get("endpoint"))
+    f = schema_file(schema_key(c))
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"as_at": dt.datetime.now().isoformat(timespec="seconds"), "site": c.get("site"),
                              "endpoint": c.get("endpoint"), "schema": sch}))
@@ -615,9 +724,9 @@ def plan(run_dir, c=None, update=False, keep=None):
     if not run.get("ok") or not run.get("ready"):
         stop("This run isn't READY TO LOAD: fix the STOP checks and run the estimate again.")
         return out
-    env = run_env(run)
-    out["env"] = dict(key=env, **x3_api.ENVS[env])
     try:
+        env = run_env(run)
+        out["env"] = dict(key=env, **x3_api.ENVS[env])
         c = c or guard(x3_api.for_env(load_conf(), env))     # the environment the estimate was checked against
     except SystemExit as e:
         stop(str(e))
@@ -628,7 +737,7 @@ def plan(run_dir, c=None, update=False, keep=None):
     pool = x3_soap.pool_for(c)
     if pool:
         return _plan_soap(run_dir, run, c, pool, out, update, keep)
-    sch = load_schema(c["endpoint"])
+    sch = load_schema(schema_key(c))
     if not sch:
         stop(f"X3's API hasn't been read yet for {x3_api.ENVS[env]['label']}: run  python x3_load.py mutations "
              f"--env {env}  once (read-only).")
@@ -713,7 +822,7 @@ def send_create(c, node, arg, sig, ret, data):
     q = f"mutation($data: {sig}) {{ {node[0]} {{ {node[1]} {{ create({arg}: $data) {{ {' '.join(ret)} }} }} }} }}"
     if not CREATE_ONLY.match(q):
         raise SystemExit("Refused: only a create mutation can be sent")
-    guard(c)
+    may_write(c, node)
     url = c["site"] + c.get("graphql_path", x3_api.GRAPHQL_PATHS[0])
     h = x3_api.headers(c, endpoint_header=c.get("endpoint_header", True))
     h["User-Agent"] = "sdi-x3-estimate-loader/1"
@@ -736,10 +845,10 @@ def load(run_dir, confirm, by="", update=False):
     if not run.get("code") or same(confirm) != same(run.get("code")):
         log["error"] = f"Not loaded: type the part code ({run.get('code')}) to confirm"
         return _save_log(run_dir, run, log)
-    env = run_env(run)
-    log["env"] = dict(key=env, **x3_api.ENVS[env])
     try:
-        c = guard(x3_api.for_env(load_conf(), env))           # back into the environment it was checked against
+        env = run_env(run)
+        log["env"] = dict(key=env, **x3_api.ENVS[env])
+        c = may_write(x3_api.for_env(load_conf(), env))       # back into the environment it was checked against
     except SystemExit as e:
         log["error"] = f"Not loaded: {e}"
         return _save_log(run_dir, run, log)
@@ -752,7 +861,7 @@ def load(run_dir, confirm, by="", update=False):
     if not p["ok"]:
         log["error"] = "Not loaded: " + " | ".join(p["stops"])
         return _save_log(run_dir, run, log)
-    res = resolve(load_schema(c["endpoint"])["schema"])
+    res = resolve(load_schema(schema_key(c))["schema"])
     for rec in p["records"]:
         if rec["action"] != "create":
             log["results"].append({"what": rec["what"], "action": rec["action"], "why": rec["why"],
@@ -944,14 +1053,17 @@ def _load_soap(run_dir, run, c, pool, log, by, update):
 
 
 def status(env="mig"):
-    ep = x3_api.ENVS[env]["endpoint"]
-    out = {"setup": CONF.exists(), "config": str(CONF), "schema": None, "test_only": sorted(TEST_ENDPOINTS),
+    ep = "LIVE" if env == "live" else x3_api.ENVS[env]["endpoint"]
+    f, c = x3_api.live_file(CONF) if env == "live" else CONF, None
+    out = {"setup": f.exists(), "config": str(f), "schema": None, "test_only": sorted(TEST_ENDPOINTS),
            "env": dict(key=env, **x3_api.ENVS[env])}
-    if CONF.exists():
+    if f.exists():
         try:
-            c = x3_api.for_env(json.loads(CONF.read_text()), env)
+            c = x3_api.for_env(load_conf(CONF) if CONF.exists() else {"_file": str(CONF)}, env)
             out.update(site=c.get("site"), endpoint=c.get("endpoint"), user=c.get("user"))
-            guard(c)
+            if env == "live":
+                out["writes_from"] = writes_from(c)
+            may_write(c)
             out["target_ok"] = True
         except (SystemExit, ValueError) as e:
             out["target_ok"], out["problem"] = False, str(e)
@@ -964,7 +1076,7 @@ def status(env="mig"):
     out["ready"] = bool(out.get("target_ok") and sch and all((out.get("can_create") or {}).values())
                         and not any((out.get("gaps") or {}).values()))
     import x3_soap
-    pool = x3_soap.POOLS.get(ep)
+    pool = x3_soap.pool_for(c) if c else None
     if pool:                                   # 26 Nov: product, BOM and route through X3's import templates
         out.update(soap_pool=pool, can_create={"product": "template ZSDIITM", "bom": "template YA004BOMP",
                                                "route": "template ZSDIROU2"}, gaps={},
@@ -983,6 +1095,16 @@ def main(argv=None):
     su.add_argument("--endpoint", default="")
     su.add_argument("--secret-from-clipboard", dest="secret_from_clipboard", action="store_true",
                     help="read the secret from the clipboard (copy it first); never type it into the console")
+    sl = sub.add_parser("setup-live", help="23 Dec: live's own settings, read or write connection (asks nothing)")
+    sl.add_argument("--app", choices=("read", "write"), required=True)
+    for k in ("endpoint", "client-id", "user", "connector", "folder", "soap-pool"):
+        sl.add_argument("--" + k, dest=k.replace("-", "_"), default="")
+    sl.add_argument("--secret-from-clipboard", dest="secret_from_clipboard", action="store_true")
+    lw = sub.add_parser("live-writes", help="show or set the day SDI Intelligence may start writing to live")
+    lw.add_argument("--from", dest="from_", default="", help="YYYY-MM-DD")
+    lw.add_argument("--off", action="store_true")
+    lw.add_argument("--early", action="store_true", help="allow a day before go-live")
+    lw.add_argument("--by", default="")
     m = sub.add_parser("mutations")
     m.add_argument("--json", action="store_true")
     m.add_argument("--env", choices=sorted(x3_api.ENVS), default="mig", help="mig = SDI Mig, uat = We are SDI")
@@ -1008,6 +1130,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "setup":
         return setup(a)
+    if a.cmd == "setup-live":
+        return setup_live(a)
+    if a.cmd == "live-writes":
+        return live_writes(a)
     if a.cmd == "mutations":
         return mutations(a)
     if a.cmd == "create-fields":
