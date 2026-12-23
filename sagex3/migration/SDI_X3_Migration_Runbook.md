@@ -12288,3 +12288,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - Then: `finance_answers.py check --x3 <folder> --bpc .. --bps .. --bpsc ..` with Finance's VAT / SIRET sheet, the five new accounts' rows from `extract_accounts.sql`, and the email to Jim.
   - Reply to Claire redrafted: it no longer says Acuity have the list, and asks for TEC107's number.
   - The check also asks for any EU customer with no VAT number anywhere: ACN100, KAS100, PER102, SCU100, WIL101. In the email to Claire.
+- **11:00 - James has Super administrator on PROD (SCRUM-384).** Screenshot: signed in to `sdi-displays-prd`, endpoint "We are SDI PRODUCTION", role list Super administrator / SDI - Full User. The email asking Acuity for the role isn't needed.
+  - **Set-up in two stages.** (1) Read only: the endpoint's name from Administration > Endpoints; connected application "SDI Live Orders read-only" (same fields as training, 20 Nov); `x3_load.py setup-live --app read`; `x3_verify.py connections --env live` (the loader line says FAIL until stage 2). (2) Write: the second connected application, AOWSIMPORT published, a SOAP pool, `setup-live --app write --soap-pool ..`, then `live-writes --from 2027-01-04`.
+  - Both start on James's login and move to an integration user before go-live (on 17 Dec a change to James's default role stopped the training pool).
+  - Rehearsed with made-up settings: the check passes on a live system with no products yet. **Nothing has been run against PROD.**
