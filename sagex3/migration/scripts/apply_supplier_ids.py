@@ -49,7 +49,7 @@ MOCK_SIREN = re.compile(r"^0{7}\d{2}$")
 
 
 def is_mock(value):
-    v = re.sub(r"\D", "", str(value or ""))
+    v = re.sub(r"\D", "", re.sub(r"^FR\d\d", "", str(value or "").upper().replace(" ", "")))      # 23 Dec: also inside a VAT number
     return bool(MOCK_SIREN.match(v[:9])) or str(value or "").upper().startswith("ESB000000")
 
 

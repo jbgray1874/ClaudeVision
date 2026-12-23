@@ -34,6 +34,7 @@ import build_new_customers as bnc                                   # noqa: E402
 import build_new_suppliers as bns                                   # noqa: E402
 import acccod                                                       # noqa: E402
 import apply_supplier_ids as asi                                    # noqa: E402
+import finance_answers as fa                                        # noqa: E402
 
 ENC = "cp850"
 HF, FILL = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="44546A")
@@ -199,6 +200,16 @@ def build(run):
                 fixed.append(r[1])
         if fixed:
             fin_note = f"{len(set(fixed))} accounts set from Finance's answers (on 'Check')"
+    # 23 Dec: every answer Finance has given on a single account, from one place (finance_answers.py)
+    got = fa.apply(bpc_rows, bps_rows, asi.finance_sheet(sheet_ids[0]) if sheet_ids else {},
+                   fa.numbers_file(Path(run, "ref", "Finance_account_numbers.csv")))
+    for kind, code, field, was, now, why in {(g[1], g[2]): g for g in got}.values():
+        if kind == "customer":
+            c_report.append([code, "", field, was, now, why])
+        else:
+            s_report.append([code, field, was, now, why])
+    if got:
+        fin_note = ("" if fin_note == "no change needed" else fin_note + "; ") + f"{len({g[1] for g in got})} accounts from finance_answers.py"
 
     notes = lambda title, what: [[title], [], src,
                                  ["What", what],

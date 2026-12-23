@@ -6,7 +6,7 @@ values are checked here, not assumed:
   * a French VAT number is FR + a 2-digit key + the 9-digit SIREN, and the key is fixed by the
     SIREN: key = (12 + 3 x (SIREN mod 97)) mod 97, and a SIREN passes the Luhn check. A value
     that passes both is a real FR VAT number, whatever prefix Access gave it - it's restored
-    with FR. (GAL500 "GB65572062594" -> FR65572062594; ICE500 "GB73539546192" -> FR73539546192)
+    with FR. (GAL500 "GB..." -> FR...; ICE500 "GB..." -> FR...)
   * a value that passes no check (FR, GB or SIREN) stays blank, for Finance
   * the CRN can't be derived: the SIRET is the SIREN plus a 5-digit site number Access doesn't hold
 Every change and everything still missing is listed. A complete file (rule 1b) with its load file.

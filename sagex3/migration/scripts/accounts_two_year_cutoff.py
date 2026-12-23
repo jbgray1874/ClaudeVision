@@ -10,8 +10,10 @@ Everything else is left out of YA004BPC / YA004BPCDL (customers) and YA004BPS / 
 its last activity on "Accounts_two_year_cutoff.xlsx" - nothing disappears without a line on that list. An account in
 the files with no ACTC / ACTS row (not in the cross-reference) is KEPT and listed, never dropped on a guess.
 
-Finance's corrections to single accounts (OVERRIDES) are applied to the rows kept:
-  * BAL500: tax rule DOM (Claire, 6 Dec, on the 11 Nov email: "tax treatment should be DOM").
+Finance's answers on single accounts (finance_answers.py, 23 Dec) are put on the rows kept: tax rules, countries,
+accounting codes, VAT and company numbers. Numbers come from <run>/ref/*VAT_SIRET*.xlsx (Finance's sheet) and
+<run>/ref/Finance_account_numbers.csv (private: kind,code,field,value). A made-up number from the November trial load is
+never written: it's blanked, and the account is named at the end for Finance.
 
     python accounts_two_year_cutoff.py <run folder> --bpc YA004BPC.txt --bpcdl YA004BPCDL.txt --bps YA004BPS.txt
            [--bpsc YA004BPSC.txt] --out <folder> [--months 24]
@@ -28,15 +30,13 @@ from openpyxl.styles import Font, PatternFill
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rebuild"))
 from common import read_grids  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import apply_supplier_ids as asi  # noqa: E402
+import finance_answers as fa  # noqa: E402
 
 ENC = "cp850"
 CODE_COL = {"bpc": 1, "bpcdl": 0, "bps": 1, "bpsc": 0}           # the account code's column in each load file
 KIND = {"bpc": "C", "bpcdl": "C", "bps": "S", "bpsc": "S"}
-# Finance's corrections: {(kind, Sage code): {file: {column: value}}} - each with who asked and when
-OVERRIDES = {
-    ("S", "BAL500"): {"bps": {7: "DOM"}},        # tax rule (VACBPR, column H) - Claire, 6 Dec: "should be DOM"
-}
-WHY = {("S", "BAL500"): "tax rule DOM (Claire, 6 Dec)"}
 # Accounts Finance wants in Sage X3 although nothing is open on them (Claire, 10 Dec - SCRUM-394 / SCRUM-395; added to
 # the cross-reference by sql/add_accounts_2026-12-10.sql): kept by name, and listed as kept on the workbook
 FINANCE_KEEP = {
@@ -115,7 +115,11 @@ def main():
             return True, ""
         return False, f"nothing open; last activity {x['last'] or 'none'}"
 
-    left, odd, changed, counts = {}, {}, [], {}
+    left, odd, changed, counts, missing = {}, {}, [], {}, []
+    ref = Path(a.run) / "ref"
+    sheets = sorted(ref.glob("*VAT_SIRET*.xlsx"))
+    given = asi.finance_sheet(sheets[0]) if sheets else {}
+    numbers = fa.numbers_file(ref / "Finance_account_numbers.csv")
     for k in CODE_COL:
         path = getattr(a, k)
         if not path:
@@ -129,11 +133,17 @@ def main():
                 continue
             if why:
                 odd[(KIND[k], code)] = why
-            for col, val in OVERRIDES.get((KIND[k], code), {}).get(k, {}).items():
-                if col < len(r) and r[col] != val:
-                    changed.append([k.upper(), code, col + 1, r[col], val, WHY.get((KIND[k], code), "")])
-                    r[col] = val
             kept.append(r)
+        if k in ("bpc", "bps"):
+            seen = set()
+            for _, code, field, was, now, why in fa.apply(**{k: kept}, given=given, numbers=numbers):
+                if (code, field) not in seen:                 # a customer's rows repeat: listed once
+                    seen.add((code, field))
+                    changed.append([k.upper(), code, field, was, now, why])
+            missing += [f"{c} (customer): {w}" for (kd, c), w in fa.WANTED.items()
+                        if k == "bpc" and c not in {r[1].strip() for r in kept}]
+            missing += [f"{r[1]} (supplier): no VAT or company number, which Sage X3 needs in {r[3]}" for r in kept
+                        if k == "bps" and r[3].strip() in ("FR", "ES") and not (r[5].strip() and r[6].strip())]
         write_load(out / Path(path).name, kept)
         counts[k] = (len(rows), len(kept))
 
@@ -162,6 +172,8 @@ def main():
                  ["Left out", f"{sum(1 for k in left if k[0] == 'C')} customers, {sum(1 for k in left if k[0] == 'S')} suppliers"],
                  ["Corrections", f"{len(changed)} (Finance's, by account)"]]:
             nt.append(line)
+    for m in missing:
+        ws2.append(["Still needed", m.split(" ")[0], m])
     for s in (ws, ws2, ws3):
         for c in s[1]:
             c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="44546A")
@@ -170,6 +182,8 @@ def main():
     wb.save(out / "Accounts_two_year_cutoff.xlsx")
     print(f"as at {as_at}, cut-off {cutoff}: " + "; ".join(f"{k} {n}->{m}" for k, (n, m) in counts.items())
           + f"; left out {len(left)}; corrections {len(changed)}")
+    for m in missing:
+        print("STILL NEEDED:", m)
 
 
 if __name__ == "__main__":

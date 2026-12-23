@@ -1624,7 +1624,7 @@
    "kind": "Jira item",
    "jira_updated": "9 Dec 15:16",
    "sdi_only": false,
-   "next_action": "James: get Super administrator on live Sage X3 (PROD), then set up its two connected applications, import web service and pool; send the Finance email with the guide. Claude: add live to each screen, email and job; test one create in a Sage X3 test copy; load Acuity's mapping when it arrives. At cut-over: take the final copy of Access. Finance: accrual posting, old received-not-invoiced lines, carriage and lower-price rules, invoice 8144.",
+   "next_action": "James: get Super administrator on live Sage X3 (PROD), then set up its two connected applications, import web service and pool, and run setup-live: live then appears on every screen (built 23 Dec). Claude: test one create in a Sage X3 test copy; load Acuity's mapping when it arrives. At cut-over: take the final copy of Access. Finance: accrual posting, old received-not-invoiced lines, carriage.",
    "actions": "\n23 Dec 10:02: live Sage X3 is a separate server (Marc, 22 Dec). The connection to it is built, for every tool: its own settings, not offered until they exist, and locked for writing until a date James sets. 38 tests pass; nothing has been run against live yet.\n23 Dec 09:43: the trial on 570 real invoices passed. Goods booked in on Access before 10 December: 35 of 35 matched. Booked in later: 142, none wrongly matched. 301 already entered in Access: all stopped.\n23 Dec 09:15: matching for goods received in Access before go-live is built: from 4 January each invoice is matched to Sage X3 first, then to a final copy of Access, with each quantity used once. It has its own result, Matched - in Access, for Finance to enter by hand. 199 tests pass on made-up invoices; the trial on real ones is next.\n23 Dec 08:44: hybrid solution written up with a user guide for Finance (one page: SDI_Purchase_Invoice_Match_solution_and_user_guide.html). It will work from Acuity's new mapping templates (Access and Sage X3 numbers side by side), which we're waiting for; our own list until then. Email drafted. James is still testing and will update Finance over the coming days.\n22 Dec 09:48: hybrid period designed - Sage X3 orders, Access orders open at go-live (register), and goods received in Access before go-live (frozen cut-over Access export; to build). Email and status page updated.\n22 Dec 09:31: go-live gap - live Sage X3 not connected; creating is refused outside the test environments by design. Needs: the live environment in the portal, Acuity's integration user, and James's decision to allow purchaseInvoice.create on live only.\n22 Dec 08:54: self-test (21 Dec run) - 536 read, Matched 434, Check 64, No PO 22, Not read 16; agreement 85% (434 of 510 keyed); 1 'wrong match' = invoice 8144 (Check; PDF holds £249.48, Finance keyed £498.96 - Finance to confirm). Rule candidates: carriage, supplier printing SDI's end-product code, note lines, LeenGate net read £10 low, per-trip haulage.\n15 Dec 18:20: round 3 - lines paired by value (discounts, packs, charges, sizes, one line split across PO lines, priced in parts, carriage in the total, misread net total; lower price taken with a note only when certain - Finance to confirm). Access export now carries part descriptions. Offline replay: 48 of the 68 Checks now match. Deploy + re-run the self-test next.\n15 Dec 18:22: deployed - self-test agreement 87% (248/284), up from 72%; 33 Checks left; 1 wrong match to confirm (invoice 8144, read again).\n15 Dec 18:27: wrong match = invoice 8144 (two invoices in one PDF, needs Read again). A gross not as Finance keyed in Access is now a Check while testing; the self-test still counts it.\n15 Dec 19:00: Access export now kept within 5 minutes + Refresh from Access now button.\n15 Dec 19:02: work status Done by itself - created in Sage X3, or already keyed in Access (until go-live); hand choice wins.\n15 Dec 19:14: screen: column searches + sort, clearer tiles, Working-as box (no pop-up), status buttons only when ticked.",
    "updated": "2026-12-23"
   },
@@ -2096,7 +2096,8 @@
    "finance_only": false,
    "kind": "Fix",
    "jira_updated": "2026-12-11",
-   "sdi_only": false
+   "sdi_only": false,
+   "next_action": "GRO500's SIRET from the supplier (or the French public register). The real numbers for AGE500, AMG500, ECO500 and SOG500 are on Finance's sheet of 10 Dec but Acuity's file still has the trial's test numbers - on the corrections workbook."
   },
   {
    "id": "R5-BPSC",
@@ -2115,7 +2116,8 @@
    "finance_only": false,
    "kind": "Fix",
    "jira_updated": "2026-12-11",
-   "sdi_only": false
+   "sdi_only": false,
+   "next_action": "BAL500: a UK supplier in our build, UK VAT number from Kate; Finance keys the LKW500 and BAL500 bank lines in Sage X3."
   },
   {
    "id": "R5-ITM",
@@ -3867,7 +3869,8 @@
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-11",
-   "sdi_only": false
+   "sdi_only": false,
+   "next_action": "Acuity: load Finance's accounting codes - 23 of the 26 euro customers in their 16 Dec file are still STD. ECO100 / KAO100 = ID and TEC126 = EU are in our build. COS101: Kate to check."
   },
   {
    "id": "SCRUM-396",
@@ -4021,7 +4024,7 @@
    "owner": "Ethan Davies (Acuity)",
    "title": "SDI Mig customers: 19 export customers missing their VAT number, 8 of them set up as domestic",
    "answer": "11 Dec 10:07: 19 SDI Mig customers lack the VAT number Access holds. 8 are set up as domestic (DOM / GB) although abroad, including both French ones (SAS101, TEC120). They came from an early customer load, before the 4 Nov VAT fill; the reload sets carry only new customers. Update list (tax rule ROWC, category ROW, country, VAT number) sent to Acuity. TEC116's Access number isn't a valid PL number: Finance to confirm. The go-live customer file carries the right values. 11 Dec 13:48: TEC116's Polish VAT number is Claire's to give: its own item, SCRUM-418. 23 Dec 10:10: Acuity's 16 Dec customer file still has 16 overseas customers set up as domestic. Asking Jim which environment his hand changes go into, whether live is loaded from a fresh export, and the cut-off date; Claire to say whether any of the 16 should stay domestic.",
-   "next_action": "James: send the emails to Claire and Jim. Then check each account in Sage X3 once Jim says it's done."
+   "next_action": "James: send the corrections workbook (46 accounts) and Finance's VAT / SIRET sheet to Jim; Claire to answer on the eight overseas customers. Then check Acuity's next files with finance_answers.py."
   },
   {
    "id": "SCRUM-414",
@@ -4080,7 +4083,8 @@
    "owner": "Claire Newall (Finance)",
    "raised_by": "Marc Davies (Acuity)",
    "title": "TEC116: its Polish VAT number (Access holds TEC103's German one)",
-   "answer": "11 Dec 13:48: one of Marc's 19 customers (SCRUM-413). The VAT number in Access isn't a valid Polish number; it looks like TEC103's German one, so the 11 Dec reload set leaves it blank. Asked of Claire on 11 Dec (point 6). Done when it's corrected in Access and the customer file is rebuilt. 14 Dec 11:39: TEC116: Claire 11 Dec - it should carry the German VAT number; Access can't change the country PL to DE (goods made in Poland for delivery to Germany). Sage X3: load with country DE so the German number validates, Polish address kept - Marc to confirm."
+   "answer": "11 Dec 13:48: one of Marc's 19 customers (SCRUM-413). The VAT number in Access isn't a valid Polish number; it looks like TEC103's German one, so the 11 Dec reload set leaves it blank. Asked of Claire on 11 Dec (point 6). Done when it's corrected in Access and the customer file is rebuilt. 14 Dec 11:39: TEC116: Claire 11 Dec - it should carry the German VAT number; Access can't change the country PL to DE (goods made in Poland for delivery to Germany). Sage X3: load with country DE so the German number validates, Polish address kept - Marc to confirm.",
+   "next_action": "Answered by Claire (11 Dec): use the German VAT number, country DE. In our build; not in Acuity's file - on the corrections workbook."
   },
   {
    "parent": "SCRUM-40",

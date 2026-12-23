@@ -1036,13 +1036,13 @@ address is settled.
 - A French VAT number is FR + a 2-digit key + the 9-digit SIREN, where the key is
   (12 + 3 × (SIREN mod 97)) mod 97 and the SIREN passes the Luhn check. A value passing both is
   a real FR VAT number whatever prefix Access gave it, so it's restored with FR. GAL500 →
-  FR65572062594 and ICE500 → FR73539546192 (Access had "GB…").
+  FR (number in Access) and ICE500 → FR (number in Access) (Access had "GB…").
 - A value passing no check (FR, GB or SIREN) stays blank, for Finance. Nothing is made up.
 - The CRN (SIRET, 14 digits) can't be derived: it's the SIREN plus a 5-digit site number Access
   doesn't hold. Ethan has been asked whether X3 accepts the 9-digit SIREN meanwhile.
 - Each rejected supplier is listed on "Supplier check" with what it still needs.
 - **The VAT numbers are read straight from Access** (PL_ACCOUNTS.SU_VAT_REG_NO, via
-  `bp_identifiers_run3.sql`). That found a third: BUR500 → FR96790182786, a new account of 27 Oct
+  `bp_identifiers_run3.sql`). That found a third: BUR500 → FR (number in Access), a new account of 27 Oct
   whose VAT number never reached the file. It also showed GAL500 and ICE500 are stored in Access
   with no prefix: the "GB" was added by the earlier build.
 - **Supplier postcodes:** the customer rule 1 is applied to every supplier address. French and
@@ -1079,14 +1079,14 @@ Of the 303 customers, 32 had a number. A blank EECNUM is filled only when all of
 - no other customer has it;
 - it's the customer's only number, or the only one on an invoice, statement or main address.
 
-Spaces, dots, dashes and NBSP are removed and the country prefix added (GB342074427), matching the
+Spaces, dots, dashes and NBSP are removed and the country prefix added (GB (number in Access)), matching the
 numbers already in the file. Everything else goes on the "VAT check" tab with the reason, e.g.
 a Dutch-format number on a UK customer, or a number shared with another customer. Numbers
 already in the file are never changed. Afterwards, copy the file to the current set and rerun
 `exclude_customers.py` for the without-Tesco copy.
 
 Tested on the six customers' addresses held from `bp_identifiers_run3.sql`:
-- TEC105 gets GB342074427 (one copy in Access has NBSPs);
+- TEC105 gets GB (number in Access) (one copy in Access has NBSPs);
 - PER101 gets NL001875607B01;
 - a number shared with another account, and a GB number with bad check digits, are both held for checking.
 
@@ -1460,6 +1460,7 @@ The run folder is `runs/<extract date>` (scratchpad in a Claude session - privat
 | Jim's `Locations.xlsx` (Sage X3 location list) | `<run>/ref/` - the last one, unless Jim sends a new one |
 | Finance's `Customer_List_master.xlsx` (Claire's list: column T = each customer's accounting code) | `<run>/ref/` - required from 10 Dec; the build stops without it (every customer would go out STD) |
 | Finance's `Finance_Suppliers_VAT_SIRET.xlsx` (Claire, 10 Dec: the FR / ES suppliers' VAT numbers and SIRET / CIF) | `<run>/ref/` - the load-first supplier file takes each number after its check (SIRET Luhn, FR VAT key, ES CIF); without it, those suppliers stay in fix-first |
+| `Finance_account_numbers.csv` (23 Dec; private, never git: `kind,code,field,value`, e.g. `C,COS100,vat,...`) | `<run>/ref/` - numbers Finance gave by email: COS100's German VAT number, BAL500's UK VAT number, GRO500's SIRET. Without it those stay blank and the build names them |
 | `products.csv`, `customers.csv`, `suppliers.csv` (step 4) | `<run>/ref/x3/` |
 | `supplier_code_corrections.csv` | `<run>/ref/` - only if Sage codes were corrected after the extract (8 Dec) |
 | `stock_values.csv` - the value decided for each stock lot Access holds at £0 (Simon, 15 Dec; made by `scripts/stock_values.py` from his returned zero-value sheet; master copy in the session's `decisions/`) | `<run>/ref/` - every run; the build prices or zeroes each matching lot in the stock file and lists the lots still undecided |
@@ -1771,7 +1772,7 @@ fixes themselves are what every rerun must repeat.
 
 | File | Fixes applied |
 |---|---|
-| **YA004BPS** suppliers | **4 Nov (`scripts/fix_suppliers.py`), Run 2's FR rejections:** 3 VAT numbers restored from Access: GAL500 → FR65572062594, ICE500 → FR73539546192 and BUR500 → FR96790182786. All pass the French key and SIREN checks. 11 supplier postcodes moved out of the address lines (continental order; 22 field changes). The other 8 have nothing valid in Access. Each is listed on "Supplier check" with what Finance must supply: EECNUM; CRN = the 14-digit SIRET, whose 5-digit site number isn't in Access; BAL500's tax rule DOM; PLS500 is ES with a GB number. **VAT:** 186 dummy numbers blanked. These were two Polish numbers copied across 117 suppliers, TEMPJAF placeholders, and GB numbers on overseas companies; they were the cause of the 180 rejections in UAT. **Tax rule:** 28 suppliers on EU set to ROWS. **Text:** 211 name and address cells cleaned. Address flag 2 on all (already right). A reload file of the 179 rejected suppliers was made for UAT. |
+| **YA004BPS** suppliers | **4 Nov (`scripts/fix_suppliers.py`), Run 2's FR rejections:** 3 VAT numbers restored from Access: GAL500 → FR (number in Access), ICE500 → FR (number in Access) and BUR500 → FR (number in Access). All pass the French key and SIREN checks. 11 supplier postcodes moved out of the address lines (continental order; 22 field changes). The other 8 have nothing valid in Access. Each is listed on "Supplier check" with what Finance must supply: EECNUM; CRN = the 14-digit SIRET, whose 5-digit site number isn't in Access; BAL500's tax rule DOM; PLS500 is ES with a GB number. **VAT:** 186 dummy numbers blanked. These were two Polish numbers copied across 117 suppliers, TEMPJAF placeholders, and GB numbers on overseas companies; they were the cause of the 180 rejections in UAT. **Tax rule:** 28 suppliers on EU set to ROWS. **Text:** 211 name and address cells cleaned. Address flag 2 on all (already right). A reload file of the 179 rejected suppliers was made for UAT. |
 | **YA004BPC** customers | **4 Nov (`scripts/fix_customer_addresses.py`), Run 2's XPOSCOD / XSAT rejections: 507 address fixes by rule, on every customer** (223 on the six X3 rejected), each listed on "Address fixes"; rules in section 6.5. **1 address left to check.** First pass, for the record:
   - postcode moved out of the address lines, 120;
   - GB postcode O/0 or I/1 confusion and spacing, 12, only where one reading is valid and the district is unchanged;
@@ -2065,7 +2066,7 @@ It builds three complete files, each with its `;` load file and the change repor
   product file a product is FGSL when it's in no BOM, neither as a parent nor as a component.
 - **The FR numbers** = the two identifiers X3 requires on a French supplier:
   - **EECNUM**, the intra-EU VAT number: "FR" + 2 check characters + the 9-digit SIREN, e.g.
-    FR12345678901;
+    FR (number in Access);
   - **CRN**, the company registration number: the SIRET, 14 digits (the 9-digit SIREN plus a
     5-digit site number).
   Both are on the supplier's invoices and letterhead. Finance supplies them; they're never made up.
@@ -12256,3 +12257,19 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **10:11 - "They seem to think we are missing data" (James; taken as the commission report, REP-22, SCRUM-275).** Access gave the same number of lines today as on 17 Dec (23), so nothing on the part list has been invoiced since. What the report leaves out: goalposts not on the list (part 10932-00-GA CCE in December, commission £158.59; 10932-00-GA1 REG and PEP in October, £2,694.41, not in the final statement either) and the line on invoice 5019203 (£1,144.80), whose due date moved out of the new year.
   - **Never explained:** the accounts team's 7 Dec note quotes 32,953 "for last month". It matches none of the lines above, as sales, with VAT or at 6%. Asked where it comes from (email drafted).
   - To settle it: rerun `rebate_double_check.sql` in SSMS (read-only; every goalpost invoiced since 1 Sep, on the list or not, plus open orders).
+- **10:26 - Live Sage X3 on every screen, email and job (SCRUM-384; James: "now add live to all the screens - can we do this without the permissions ?"). Yes, and it's done.** New `integration/x3_api/x3_envs.py` is the one list everything asks.
+  - **Until live's settings are on the server** nothing changes: the ten screens show SDI Mig and We are SDI as today.
+  - **Once `x3_load.py setup-live` has been run**, live joins the switch on all ten (Live Orders, Prototypes, Regional Revenue, Search, Customer Services, FGSL, Purchase Invoice Match, Reconciliation, Estimate, Daily Sales), with no restart, plus the overnight run and the five-minute top-up. Restart the portal service once after `setup-live` so its 30-second reader starts for live too.
+  - **From 4 January** the screens open on live, old bookmarks to "wearesdi" go to live, and an email going to its real recipients is read from live even if its scheduled task still names SDI Mig. A test send (`--to`) uses whatever it's told. An email from a test environment says TEST. The commission report won't go out from test invoices.
+  - **Writing to live stays shut** until `x3_load.py live-writes --from 2027-01-04`; the screens say why.
+  - Live's workbooks, folders and exports are its own (`_LIVE`).
+  - Tests: `sdi-intelligence-backend/test_live_screens.py` (three stages: not set up, set up early, from go-live), a browser run of all ten screens at each stage (30 of 30), both morning emails, and the existing tests, all pass. Not tested against the real live Sage X3: no access yet.
+  - Deploy: pull, robocopy, `add_live_orders_to_portal.py --apply`, restart the service.
+- **10:26 - Finance's answers on customers and suppliers: we had them, Acuity's files don't (SCRUM-413, 416, 417, 418, 395; James: "I thought we'd grabbed a lot of her responses already").** Checked Acuity's go-live files (16 Dec, an export of SDI Mig) against every answer Finance has given. **40 accounts need correcting, and 6 more are only a question for Finance (46 on the list).**
+  - **CORRECTION, and the most important: seven suppliers still hold the made-up VAT and company numbers of the November trial load** (AGE500, AMG500, BAL500, ECO500, GRO500, SOG500, VUS500), in the file and in SDI Mig (21 Dec). Finance gave the real ones on 10 Dec. An earlier check today counted them as real: `is_mock()` didn't recognise a made-up SIREN inside a VAT number. Fixed, with tests.
+  - 25 to correct: 7 overseas customers still domestic (the 11 Dec update list) and TEC116 (Germany); 20 customers and TEC116 whose VAT number sits in the company number field; accounting codes ECO100 / KAO100 = ID, TEC126 = EU; BAL500 as a UK supplier. 5 to add: MAR103, MAR104, DEL102, EAR100, HMR100. 3 to leave out: BUR500, GAL500, VUS500 (not used for two years). Bank lines for LKW500 and BAL500: keyed by Finance.
+  - **Accounting codes:** 23 of the file's 26 euro customers are STD; Finance's list of 10 Dec didn't reach it.
+  - **Still to answer (Finance):** eight overseas customers set up as domestic that nobody has asked about (BEA101, COR102, COS100, KAS100, NEW101, SCU100, TEC107, WIL101); GRO500's SIRET; COS101's accounting code.
+  - **In the build:** new `scripts/finance_answers.py` holds every answer by account code, once. `accounts_two_year_cutoff.py` and `build_accounts_load_first.py` both use it, so the next run has them all; a made-up number is never written to a go-live file. `finance_answers.py check` compares anyone's customer and supplier files with it and writes a corrections workbook (sent to James, not in git). Tests: `test_finance_answers.py`.
+  - Real VAT numbers written in this file and in `fix_suppliers.py` are masked (the repository is public; they remain in its history).
+  - Emails to Claire and Jim redrafted.

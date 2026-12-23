@@ -1,0 +1,236 @@
+"""Finance's answers on single customers and suppliers, kept in ONE place (23 Dec, SCRUM-413 / 416 / 417 / 418 / 395).
+
+James, 23 Dec: "I thought we'd grabbed a lot of her responses already". We had, but some were only written in the runbook,
+and Acuity's go-live files (16 Dec) are an export of SDI Mig without them. Now every answer is here, by account code, and:
+
+  * the go-live accounts take them: accounts_two_year_cutoff.py and build_accounts_load_first.py call apply()
+  * any customer / supplier file from anyone is checked against them, one row per account still wrong:
+
+    python finance_answers.py check --bpc YA004BPC.txt --bps YA004BPS.txt [--bpsc YA004BPSC.txt] --out corrections.xlsx
+           [--sheet Finance_Suppliers_VAT_SIRET.xlsx]  [--numbers Finance_account_numbers.csv]
+
+Codes only here (the repository is public): numbers come from the file itself, Finance's sheet, or the private --numbers
+file (kind,code,field,value: C or S; field vat or siret). Bank details are never listed, only whether a line is there.
+"""
+import argparse
+import csv
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "rebuild"))
+import apply_supplier_ids as asi  # noqa: E402
+from fill_customer_vat import clean  # noqa: E402
+
+ENC = "cp850"
+# 0-based columns of the two load files
+C = dict(category=0, code=1, currency=9, company_no=10, vat=12, tax=14, accounting=16, own_address=17, country=24)
+S = dict(category=0, code=1, country=3, currency=4, company_no=5, vat=6, tax=7)
+NAME = 2                                                   # the account name, in both files
+LABEL = dict(category="Category", country="Country", currency="Currency", company_no="Company number", vat="EU VAT number",
+             tax="Tax rule", accounting="Accounting code")
+HOME = {"GB", "XI", "GG", "JE", "IM", ""}
+ABROAD = dict(category="ROW", tax="ROWC")
+TEST = "test number"
+UPD = "the 11 Dec update list (Access has them as overseas)"
+
+CUSTOMERS = {
+    "ECO100": (dict(accounting="ID"), "Claire, 11 Dec"),
+    "KAO100": (dict(accounting="ID"), "Claire, 11 Dec"),
+    "TEC126": (dict(accounting="EU"), "Claire, 11 Dec"),
+    "CRC100": (dict(ABROAD, accounting="EU", country="SE"), "Claire, 11 Dec"),
+    "TEC116": (dict(ABROAD, country="DE"), "Claire, 11 Dec: use its German VAT number"),
+    **{k: (dict(ABROAD), UPD) for k in ("BOO104", "SAS101", "TEC108", "TEC112", "TEC120", "TEC121", "WIL102")},
+}
+SUPPLIERS = {                                              # a UK branch: no French company number
+    "BAL500": (dict(category="DOM", country="GB", currency="GBP", tax="DOM", company_no=""),
+               "Claire, 6, 10 and 11 Dec: London branch, a UK supplier"),
+}
+WANTED = {("C", k): "Claire, 10 Dec: wanted in Sage X3" for k in ("MAR103", "MAR104", "DEL102", "EAR100", "HMR100")}
+NUMBER = {("C", "COS100"): ("vat", "Claire, 17 Dec: its German VAT number (in her email)"),
+          ("S", "BAL500"): ("vat", "Kate, 14 Dec: its UK VAT number (in Kate's message)")}
+SHEET = {"AMG500", "AGE500", "SOG500", "ECO500", "GRO500", "ICE500", "PLS500"}     # on Finance's VAT / SIRET sheet, 10 Dec
+UNUSED = {"GAL500", "VUS500", "BUR500"}                    # Finance, 10 Dec: not used for over two years - left out of go-live
+BANK = {"LKW500": "Claire, 11 Dec: the IBAN is on the Access account", "BAL500": "Access holds its bank (10 Dec)"}
+OPEN = {("S", "GRO500"): "SIRET: Claire has asked the supplier (11 Dec)", ("C", "COS101"): "accounting code: Kate to check (11 Dec)"}
+
+
+def made_up(value):
+    """One of the November trial's made-up numbers: SIREN 0000000nn, on its own or inside a VAT number."""
+    return asi.is_mock(value)
+
+
+def numbers_file(path):
+    if not path or not Path(path).exists():
+        return {}
+    return {(r["kind"].strip().upper(), r["code"].strip().upper(), r["field"].strip().lower()): r["value"].strip()
+            for r in csv.DictReader(open(path, encoding="utf-8-sig")) if r.get("value", "").strip()}
+
+
+def _set(row, cols, field, value, done, kind, why):
+    i = cols[field]
+    if i < len(row) and row[i] != value:
+        done.append([kind, row[cols["code"]], LABEL[field], row[i], value, why])
+        row[i] = value
+
+
+def apply(bpc=None, bps=None, given=None, numbers=None):
+    """Finance's answers put on the rows, in place. given: finance_sheet(); numbers: numbers_file().
+    -> [[customer / supplier, code, field, was, now, why]]"""
+    done, numbers, given = [], numbers or {}, given or {}
+    vat = {}                                              # {customer: (number, why)}: goes on every one of its rows
+    for r in bpc or []:
+        code = r[C["code"]].strip().upper()
+        want, why = CUSTOMERS.get(code, ({}, ""))
+        for f, v in want.items():
+            if f == "country" and not first_address(r):
+                continue                                  # a delivery address keeps its own country
+            _set(r, C, f, v, done, "customer", why)
+        cry, n = r[C["country"]].strip().upper(), numbers.get(("C", code, "vat"))
+        if n:
+            vat[code] = (re.sub(r"\s", "", n).upper(), NUMBER.get(("C", code), ("", "Finance"))[1])
+        elif first_address(r) and cry not in HOME and not r[C["vat"]].strip() and r[C["company_no"]].strip():
+            good, _ = clean(r[C["company_no"]], cry)
+            if good:
+                vat[code] = (good, "its VAT number is in the company number field")
+    for r in bpc or []:
+        if r[C["code"]].strip().upper() in vat:
+            _set(r, C, "vat", vat[r[C["code"]].strip().upper()][0], done, "customer", vat[r[C["code"]].strip().upper()][1])
+    for r in bps or []:
+        code = r[S["code"]].strip().upper()
+        want, why = SUPPLIERS.get(code, ({}, ""))
+        for f, v in want.items():
+            _set(r, S, f, v, done, "supplier", why)
+        cry = r[S["country"]].strip().upper()
+        if code in given and code not in SUPPLIERS:
+            vat, crn, _ = asi.check(given[code][0] or cry, given[code][1], given[code][2])
+            for f, v in (("vat", vat), ("company_no", crn)):
+                if v:
+                    _set(r, S, f, v, done, "supplier", "Finance's VAT / SIRET sheet, 10 Dec")
+        for f in ("vat", "company_no"):
+            n = numbers.get(("S", code, "siret" if f == "company_no" else "vat"))
+            if n:
+                _set(r, S, f, re.sub(r"\s", "", n).upper(), done, "supplier", "Finance")
+            elif made_up(r[S[f]]):
+                _set(r, S, f, "", done, "supplier", "a made-up number from the November trial load: never on live")
+    return done
+
+
+def first_address(r):
+    """The customer's main address row (the file repeats the customer on one row per address)."""
+    return len(r) <= C["own_address"] or r[C["own_address"]].strip() == r[7].strip()
+
+
+def check(bpc, bps, bpsc=None, given=None, numbers=None):
+    """What a file still has wrong against Finance's answers -> [[account, name, kind, group, what, in the file, should be,
+    source]]. Groups: Correct, Add, Number, Bank, Ask."""
+    out, given = [], given or {}
+    name = {}
+    for r in bpc or []:
+        name.setdefault(("C", r[1].strip()), r[NAME].strip())
+    for r in bps or []:
+        name.setdefault(("S", r[1].strip()), r[NAME].strip())
+    b2, s2 = [list(r) for r in bpc or []], [list(r) for r in bps or []]
+    seen = {}
+    for kind, code, field, was, now, why in apply(b2, s2, given, numbers):
+        k = ("C" if kind == "customer" else "S", code)
+        seen.setdefault((k, field), (was, now, why))
+    for ((kd, code), field), (was, now, why) in seen.items():
+        if kd == "S" and code in UNUSED:
+            continue
+        if kd == "S" and not now and code in SHEET:
+            src = "on Finance's sheet of 10 Dec" if code != "GRO500" or field == LABEL["vat"] else "from the supplier"
+            out.append([code, name[(kd, code)], "Supplier", "Number", field, TEST, f"the real one, {src}", "Claire, 10 Dec"])
+        elif kd == "S" and code == "BAL500" and field == LABEL["vat"] and not now:
+            continue                                      # listed once below: the number to put in
+        else:
+            out.append([code, name[(kd, code)], "Customer" if kd == "C" else "Supplier", "Correct", field,
+                        TEST if made_up(was) else was or "(empty)", now or "(empty)", why])
+    for (kd, code), why in WANTED.items():
+        if bpc is not None and (kd, code) not in name:
+            out.append([code, "", "Customer", "Add", "The whole account", "not in the file", "in the file", why])
+    for (kd, code), (field, why) in NUMBER.items():
+        rows, cols = (b2, C) if kd == "C" else (s2, S)
+        r = next((x for x in rows if x[1].strip() == code), None)
+        if r is not None and not r[cols[field]].strip():
+            out.append([code, name[(kd, code)], "Customer" if kd == "C" else "Supplier", "Number", LABEL[field], "(empty)" if kd == "C" else TEST,
+                        "the number Finance gave", why])
+    if bpsc is not None:
+        have = {x.strip() for r in bpsc for x in r}
+        for code, why in BANK.items():
+            if ("S", code) in name and code not in have:
+                out.append([code, name[("S", code)], "Supplier", "Bank", "Bank line", "none", "keyed by Finance in Sage X3", why])
+    for code in sorted(UNUSED):
+        r = next((x for x in bps or [] if x[1].strip() == code), None)
+        if r is not None:
+            out.append([code, name[("S", code)], "Supplier", "Leave out", "The whole account",
+                        "in the file" + (", with made-up numbers" if made_up(r[S["vat"]]) else ""), "not in the file",
+                        "Claire, 10 Dec: not used for over two years"])
+    asked = set()
+    for r in b2:                                          # overseas, still domestic, and nobody has said
+        code, cry = r[1].strip(), r[C["country"]].strip().upper()
+        if first_address(r) and cry not in HOME and r[C["tax"]].strip() == "DOM" and code not in CUSTOMERS and code not in asked:
+            asked.add(code)
+            out.append([code, name[("C", code)], "Customer", "Ask", "Tax rule and category", f"DOM, country {cry}",
+                        "ROWC / ROW, unless Finance says domestic", "not asked before"])
+    return out
+
+
+GROUPS = [("Correct", "Correct"), ("Add", "Add the account"), ("Number", "Put in the real number"), ("Bank", "Bank details"),
+          ("Leave out", "Leave out of live"), ("Ask", "Finance to confirm")]
+
+
+def book(rows, path, title, notes=()):
+    from openpyxl import Workbook
+    from workbook_style import style_workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Read me"
+    n = {g: len({r[0] for r in rows if r[3] == g}) for g, _ in GROUPS}
+    for r in ([title, None], ["What this is", "Every customer and supplier whose details differ from Finance's answers, one row per change."],
+              ["Accounts", len({r[0] for r in rows})], *[[t, n[g]] for g, t in GROUPS if n[g]],
+              ["Test number", "A made-up number SDI used for the November trial load. None may reach live."], *notes,
+              ["Bank details", "Not in this list. Finance keys them in Sage X3; they are never emailed."]):
+        ws.append(r)
+    for tab, groups in (("Corrections", ("Correct", "Add", "Number", "Leave out", "Bank")), ("Finance to confirm", ("Ask",))):
+        t = wb.create_sheet(tab)
+        t.append(["Account", "Name", "Customer / supplier", "What to do", "Field", "In the file now", "Should be", "Source"])
+        lab = dict(GROUPS)
+        for r in sorted((r for r in rows if r[3] in groups), key=lambda r: (groups.index(r[3]), r[2], r[0])):
+            t.append([*r[:3], lab[r[3]], *r[4:]])
+    wb.save(path)
+    style_workbook(path)
+
+
+def read(path):
+    return [l.split(";") for l in Path(path).read_bytes().decode(ENC).split("\r\n") if l]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["check"])
+    for k in ("bpc", "bps", "bpsc", "sheet", "numbers"):
+        ap.add_argument(f"--{k}")
+    ap.add_argument("--title", default="Customer and supplier corrections for Sage X3")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    rows = check(a.bpc and read(a.bpc), a.bps and read(a.bps), a.bpsc and read(a.bpsc),
+                 asi.finance_sheet(a.sheet) if a.sheet else None, numbers_file(a.numbers))
+    cur = {r[1].strip(): (r[C["currency"]].strip(), r[C["accounting"]].strip()) for r in (read(a.bpc) if a.bpc else [])}
+    eur, std = sum(c == "EUR" for c, _ in cur.values()), sum(c == "EUR" and x == "STD" for c, x in cur.values())
+    notes = [["Accounting codes", f"{std} of the {eur} euro customers in the file are STD. Finance's customer list of 10 December has the "
+              "right code for every account."]] if std else []
+    book(rows, a.out, a.title, notes)
+    for g, t in GROUPS:
+        codes = sorted({r[0] for r in rows if r[3] == g})
+        if codes:
+            print(f"{t}: {len(codes)} - {', '.join(codes)}")
+    for (kd, code), why in OPEN.items():
+        print(f"Still open with Finance: {code} - {why}")
+    print(f"-> {a.out}")
+
+
+if __name__ == "__main__":
+    main()
