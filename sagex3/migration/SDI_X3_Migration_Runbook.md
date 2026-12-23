@@ -12304,3 +12304,6 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **11:11 - Marc's timeline of 22 Dec, points to settle.** 24 Dec at close: SDI regenerate sales orders, purchase orders, works orders and stock. 29 Dec: PROD master data, and a trial of the four files in SDI Mig. 30 Dec: the same four into PROD.
   - All twelve extracts still run together on the day. A product, BOM or cost added since 22 Dec would otherwise be on an order or a stock line but not in Sage X3.
   - Anything booked in Access after the 24 Dec extract won't be in PROD, while Access closes on 4 January. Either nothing is booked in Access after it, or the four files are run again.
+- **14:54 - New server: IT say it's ready.** A host, and one VM on it running Windows 11 Pro; James signs in by Remote Desktop with their own admin login. Nothing moved yet.
+  - **To settle with IT before anything goes on it:** is the VM meant for SDI Intelligence? SDI-APP01 is Windows Server 2022. Windows 11 Pro allows one Remote Desktop session at a time, its licence doesn't cover serving a whole company, and Microsoft's App Proxy connector needs Windows Server. Ask for a Windows Server VM.
+  - **Service account:** still to be created. It runs the SDI services; not an admin login. It needs write on the LiveOrders share, read on the file shares and read on SDILive.
