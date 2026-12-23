@@ -12,6 +12,9 @@ Where the lines come from (read-only, nothing is changed anywhere):
   * January 2027 on: Sage X3 - sales invoice lines dated from go-live (4 Jan 2027) - read by rebate_from_x3.py from a
     fresh pull, plus the kept Access lines for November and December 2026. An invoice dated before go-live is Access's
     (Sage X3 holds the open ones too, migrated), so nothing counts twice.
+A month sent before it ended (23 Dec 2026: Claire asked for December early, before the move to Sage X3) is looked at again
+on its send day: it goes out a second time, marked Updated, only if a figure has changed.
+On 1 to 4 January 2027 the weekday run also keeps Access's lines to the end of December, so nobody has to on go-live day.
 The rules are build_rebate_report.py's: the parts on rebate_parts.csv, not orders placed by Morrisons itself
 (rebate_excluded_customers.csv), 6%, months by the order line's due date.
 
@@ -162,28 +165,42 @@ def x3_folder(env, pull=True):
     return days[-1]
 
 
+def _kept():
+    """The kept Access lines, the note of when they were taken, and whether they hold all of December 2026 (only a copy
+    taken after the month ended does)."""
+    keep = HOME / "access" / "access_lines_latest.tsv"
+    stamp = HOME / "access" / "access_lines_latest.json"
+    st = json.loads(stamp.read_text(encoding="utf-8")) if stamp.exists() else {}
+    return keep, stamp, st, keep.exists() and st.get("end") == "2026-12" and st.get("taken", "") >= "2027-01-01"
+
+
+def keep_access(end):
+    """Read Access's lines to the end of a month and keep a copy (read-only: nothing in Access changes)."""
+    keep, stamp, _, _ = _kept()
+    rows = access_lines(end)
+    save(rows, HOME / "access" / f"access_lines_{end[0]}-{end[1]:02d}.tsv")
+    save(rows, keep)
+    stamp.write_text(json.dumps({"taken": dt.datetime.now().isoformat(timespec="seconds"),
+                                 "end": f"{end[0]}-{end[1]:02d}"}), encoding="utf-8")
+    return rows
+
+
 def gather(end, env, pull=True):
     """-> (lines, source text). Access for a month up to Dec 2026; Access's kept lines + Sage X3 from Jan 2027."""
-    keep = HOME / "access" / "access_lines_latest.tsv"
-    stamp = HOME / "access" / "access_lines_latest.json"     # when the kept lines were taken, and to which month
+    keep, stamp, st, complete = _kept()
     if end < (GO_LIVE.year, GO_LIVE.month):
-        rows = access_lines(end)
-        save(rows, HOME / "access" / f"access_lines_{end[0]}-{end[1]:02d}.tsv")
-        save(rows, keep)
-        stamp.write_text(json.dumps({"taken": dt.datetime.now().isoformat(timespec="seconds"),
-                                     "end": f"{end[0]}-{end[1]:02d}"}), encoding="utf-8")
-        return rows, "Access SupplyChain"
+        try:
+            return keep_access(end), "Access SupplyChain"
+        except Exception:                                    # 23 Dec: Access is switched off on 4 Jan, December goes on 5 Jan
+            if end != (2026, 12) or not complete:
+                raise
+            log(f"Access can't be read any more - using its lines kept on {st['taken'][:16].replace('T', ' ')}")
+            return load(keep), f"Access SupplyChain, as at {st['taken'][:10]}"
     # 17 Dec: the kept lines count only if taken after December 2026 ended (a copy from a check run mid-December would
     # miss the rest of the month); otherwise Access is read again, and if it can't be, the email stops and says so
-    st = json.loads(stamp.read_text(encoding="utf-8")) if stamp.exists() else {}
-    complete = keep.exists() and st.get("end") == "2026-12" and st.get("taken", "") >= "2027-01-01"
     if not complete:
         try:
-            rows = access_lines((2026, 12))
-            save(rows, HOME / "access" / "access_lines_2026-12.tsv")
-            save(rows, keep)
-            stamp.write_text(json.dumps({"taken": dt.datetime.now().isoformat(timespec="seconds"), "end": "2026-12"}),
-                             encoding="utf-8")
+            keep_access((2026, 12))
         except Exception as ex:                            # noqa: BLE001
             raise RuntimeError("Access's lines to the end of December 2026 aren't kept on this server (" +
                                (f"the copy was taken {st.get('taken')}, before December ended" if st else "no copy")
@@ -206,7 +223,13 @@ def make(end, env, pull=True):
     return res, rows, source
 
 
-def email(res, end, source):
+def figures(res):
+    """What a second look compares: the month's sales and commission, and the year to date."""
+    _, sales, reb = res["latest"]
+    return [round(float(x), 2) for x in (sales, reb, res["grand"], res["rebate"])]
+
+
+def email(res, end, source, note="", updated=False):
     B = __import__("build_rebate_report")
     meta = res["meta"]
     lab, sales, reb = res["latest"]
@@ -231,7 +254,7 @@ def email(res, end, source):
            if month_rows else f"<p>Nothing on the list was due in {e(lab)}.</p>")
     ytd_s, ytd_r = res["grand"], res["rebate"]
     left = len(meta.get("left_out") or [])
-    subject = f"Morrisons commission: {lab} to accrue {gbp(reb)} (sales {gbp(sales)}) · year to date {gbp(ytd_r)}"
+    subject = ("Updated - " if updated else "") + f"Morrisons commission: {lab} to accrue {gbp(reb)} (sales {gbp(sales)}) · year to date {gbp(ytd_r)}"
     tile = lambda t, v, s: (f"<td style='background:#FBFBF8;border:1px solid #E6E7E4;padding:12px;width:50%'>"
                             f"<div style='color:#6B6F6C;font-size:12px;text-transform:uppercase'>{t}</div>"
                             f"<div style='font-size:24px;font-weight:700;color:#282928'>{v}</div>"
@@ -244,7 +267,7 @@ def email(res, end, source):
 <table style="width:100%;border-collapse:separate;border-spacing:8px;margin-top:8px"><tr>
 {tile(f'{e(lab)} – to accrue', gbp(reb), f'sales {gbp(sales)}')}
 {tile('Morrisons year to date', gbp(ytd_r), f'sales {gbp(ytd_s)} since 1 November')}
-</tr></table>
+</tr></table>{f"<p style='background:#FFF8D6;border-left:4px solid #F5D947;padding:8px 12px;font-size:13px'>{e(note)}</p>" if note else ""}
 <h3 style="margin:16px 0 6px">Lines due in {e(lab)}</h3>{tbl}
 <p style="font-size:13px">Nick: please sense-check and pass {e(lab)}'s figure to Claire for the accrual.</p>
 <p style="font-size:12px;color:#6B6F6C">The workbook (every line, by month, by customer, by part) and the report are
@@ -300,13 +323,24 @@ def run(T, a, end, today):
     sent = json.loads(sent_file.read_text(encoding="utf-8")) if sent_file.exists() else {}
     key = f"{end[0]}-{end[1]:02d}"
     day2 = working_day(2, today.year, today.month)
+    fig_file = HOME / "sent_figures.json"
+    figs = json.loads(fig_file.read_text(encoding="utf-8")) if fig_file.exists() else {}
+    last = dt.date(end[0] + end[1] // 12, end[1] % 12 + 1, 1) - dt.timedelta(days=1)          # the month's last day
+    early = key in sent and sent[key][:10] <= last.isoformat()
+    if a.cmd == "send" and a.scheduled and today >= dt.date(2027, 1, 1) and (today <= GO_LIVE or not _kept()[3]):
+        try:                                              # 23 Dec: Access's December, kept while Access is still there
+            log(f"kept Access's lines to the end of December 2026: {len(keep_access((2026, 12)))} lines")
+        except Exception as ex:                           # noqa: BLE001
+            if today <= GO_LIVE and not _kept()[3]:
+                raise RuntimeError(f"Access's December lines couldn't be kept, and Access is being switched off: {ex}") from ex
+            log(f"Access's December lines couldn't be read: {type(ex).__name__}: {ex}")
     if a.cmd == "send" and a.scheduled:
         if today != day2:                                 # not the day: one line in the log, so each run shows
             nxt = day2 if today < day2 else working_day(2, *(((today.year + 1, 1) if today.month == 12
                                                              else (today.year, today.month + 1))))
             log(f"scheduled: not the send day - next send {nxt:%a %d %b %Y} ({label(month_before(nxt))})")
             return 0
-        if key in sent:
+        if key in sent and not early:
             log(f"{key}: already sent on {sent[key]} - not sent again")
             return 0
     if a.cmd == "check":
@@ -323,7 +357,21 @@ def run(T, a, end, today):
         print(f"Files: {res['xlsx']}")
         return 0
     res, rows, source = make(end, a.env, pull=not a.no_pull)
-    subject, body = email(res, end, source)
+    note, updated = "", False
+    if a.cmd == "send" and a.scheduled and early:         # sent before the month ended: once more, only if it changed
+        if figs.get(key) == figures(res):
+            log(f"{key}: sent early on {sent[key]}; looked at again, no figure has changed - not sent again")
+            sent[key] = f"{dt.datetime.now():%Y-%m-%d %H:%M}"
+            sent_file.write_text(json.dumps(sent, indent=1), encoding="utf-8")
+            return 0
+        updated, was = True, figs.get(key)
+        note = (f"This replaces the report sent on {dt.date.fromisoformat(sent[key][:10]):%d %B}, before {label(end)} had ended"
+                + (f". It said £{was[1]:,.2f} to accrue, and £{was[3]:,.2f} for the year to date." if was else "."))
+    elif today <= last:
+        note = (f"Taken early, on {today:%d %B %Y}, before {label(end)} has ended. It is looked at again on "
+                f"{working_day(2, last.year + last.month // 12, last.month % 12 + 1):%d %B}: you'll get an updated report "
+                "only if a figure has changed.")
+    subject, body = email(res, end, source, note, updated)
     if a.cmd == "preview":
         Path(a.out).write_text(body, encoding="utf-8")
         print(subject)
@@ -346,6 +394,8 @@ def run(T, a, end, today):
     if ok and not a.to:
         sent[key] = f"{dt.datetime.now():%Y-%m-%d %H:%M}"
         sent_file.write_text(json.dumps(sent, indent=1), encoding="utf-8")
+        figs[key] = figures(res)
+        fig_file.write_text(json.dumps(figs, indent=1), encoding="utf-8")
     return 0 if ok == len(to) else 1
 
 

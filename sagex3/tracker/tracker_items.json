@@ -1546,8 +1546,8 @@
    "jira_updated": "2026-11-16",
    "sdi_only": false,
    "latest": "17 Dec 15:03: November 2026 sent automatically to Nick, Claire, Debbie, James (nil). Monthly from here, on the 2nd working day; next Tue 5 Jan (December). Waiting on Nick: HH Associates line, Heinz rule, Coca-Cola standbay.",
-   "updated": "2026-12-17",
-   "next_action": "Nick: answer the three questions; James: on 4 Jan run check --month 2026-12 before Access goes"
+   "updated": "2026-12-23",
+   "next_action": "James: send December's report from the server (Claire wants it before the move to Sage X3) and reply to Claire. Nick: confirm November and answer the two open lines. Nothing to do on 4 Jan: the scheduled run keeps Access's December lines itself, and 5 Jan sends an update only if a figure has changed."
   },
   {
    "id": "SCRUM-276",
