@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""
+sales_text_file.py - product names too long for Sage X3's three 30-character descriptions, as Acuity's sales text import
+ZSDIITMTXT (24 Dec 2026, SCRUM-414 / CSQ-51).
+
+Acuity's template, 24 Dec: two columns, ; separated: product code; the text between <p> and </p>; CR LF after each line.
+
+    python sales_text_file.py <ZSDIITM file> <run>/out/ZSDIITM_product_texts.csv --out <folder> [--all] [--over 90]
+    python sales_text_file.py --test
+
+By default only the products asked for on 24 Dec: codes or names carrying the account's own code words (WORDS below).
+--all takes every product. A name goes in when it is over 90 characters, or shorter but still cut off by the way words
+break over the three lines; --over 90 keeps to the first kind. Names come from the build, so from that day's Access.
+Writes ZSDIITMTXT_SDI.txt (the load file) and SDI_sales_text.xlsx (the same rows, with why, and wording to check first:
+sales text prints on the customer's paperwork).
+"""
+import argparse
+import csv
+import re
+import sys
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from long_product_names import cut_off  # noqa: E402
+
+WORDS = re.compile(r"^TIE\d*-|\bTTI\b|MILW|\bRYO|\bAEG\b", re.I)
+NOTES = re.compile(r"\bGBP\b|£|\bEUR\b|ONCE STOCK|STOCK GONE|REPLACED|NEXT ORD|ON ORDER|CH[A]?NGE\b|LEAD TIME|CHECK WEB|NEW DRAWING|NEW ONE|\bUSE\b.*\bINSTEAD", re.I)
+
+
+def clean(text):
+    """One line of plain text. ; is the file's separator and < > & belong to the text's own format."""
+    text = re.sub(r"[\x00-\x1f]+", " ", text).replace(";", ",").replace("&", "and").replace("<", "(").replace(">", ")")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def choose(items, texts, everything=False, over=None):
+    """[(product, category, line 1, line 2, line 3, full name, characters, why, wording to check)], longest first."""
+    out = []
+    for code, full in texts.items():
+        f = items.get(code)
+        if not f or not (everything or WORDS.search(code) or WORDS.search(full)):
+            continue
+        cut = cut_off(f[2:5], full)
+        if len(full) > (over or 90):
+            why = f"Over {over or 90} characters"
+        elif cut and over is None:
+            why = "90 or under, but still cut off"
+        else:
+            continue
+        note = NOTES.search(full)
+        out.append((code, f[0], *f[2:5], clean(full), len(full), why, note.group(0) if note else ""))
+    return sorted(out, key=lambda r: (-r[6], r[0]))
+
+
+def read(itm, texts):
+    items = {f[1]: f for f in (ln.split(";") for ln in Path(itm).read_text(encoding="cp850").splitlines()) if len(f) > 4}
+    with open(texts, encoding="utf-8-sig", newline="") as fh:
+        return items, {r["product"]: r["sales_text"] for r in csv.DictReader(fh)}
+
+
+def write(rows, out):
+    from openpyxl import Workbook
+    from workbook_style import style_workbook
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    body = "".join(f"{r[0]};<p>{r[5]}</p>\r\n" for r in rows)
+    (out / "ZSDIITMTXT_SDI.txt").write_bytes(body.encode("cp850", errors="replace"))
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Read me"
+    why = Counter(r[7] for r in rows)
+    for line in (["Product names for Sage X3's sales text (import ZSDIITMTXT)"], [],
+                 ["COUNTS"], ["Products", f"{len(rows):,}"], *([k, f"{v:,}"] for k, v in why.most_common()),
+                 ["Wording to check", f"{sum(bool(r[8]) for r in rows):,}: the name holds a note, such as a price or 'once stock gone'. "
+                                      "Sales text can print on the customer's paperwork"],
+                 [], ["TABS"], ["Sales text", "Every line of ZSDIITMTXT_SDI.txt, longest first, beside the three descriptions Sage X3 holds."],
+                 ["Wording to check", "The lines to read before the file is loaded. Correct the name in Access, and the next build carries it."]):
+        ws.append(line)
+    for tab, keep in (("Sales text", lambda r: True), ("Wording to check", lambda r: r[8])):
+        ws = wb.create_sheet(tab)
+        ws.append(["Product", "Category", "Line 1", "Line 2", "Line 3", "Full name (text)", "Characters", "Why", "Wording to check"])
+        for r in rows:
+            if keep(r):
+                ws.append(r)
+    wb.save(out / "SDI_sales_text.xlsx")
+    style_workbook(out / "SDI_sales_text.xlsx")
+    return why
+
+
+def test():
+    long = "TTI " + "LONG NAME " * 9 + "ENDS HERE; & <NOW>"
+    items = {"TIE-1": ["FGML", "TIE-1", "TTI LONG NAME LONG NAME LONG", "NAME LONG NAME LONG NAME LONG", "NAME LONG NAME LONG NAME"],
+             "TIE-2": ["FGML", "TIE-2", "SHORT", "", ""], "TIE-3": ["FGSL", "TIE-3", "ONE TWO", "THREE", "FOUR"],
+             "OTHER": ["FGML", "OTHER", "X", "", ""]}
+    texts = {"TIE-1": long, "TIE-2": "SHORT", "TIE-3": "ONE TWO THREE FOUR ONCE STOCK GONE", "OTHER": "X" * 95, "GONE": "TTI " + "Y" * 95}
+    rows = choose(items, texts)
+    assert [r[0] for r in rows] == ["TIE-1", "TIE-3"] and rows[1][8] == "ONCE STOCK" and not rows[0][8]
+    assert [r[0] for r in choose(items, texts, over=90)] == ["TIE-1"]
+    assert [r[0] for r in choose(items, texts, everything=True)] == ["TIE-1", "OTHER", "TIE-3"]
+    with tempfile.TemporaryDirectory() as t:
+        write(rows, t)
+        b = (Path(t) / "ZSDIITMTXT_SDI.txt").read_bytes()
+    first = b.split(b"\r\n")[0]
+    assert b.count(b"\r\n") == 2 and first.startswith(b"TIE-1;<p>TTI LONG") and first.endswith(b"ENDS HERE, and (NOW)</p>") and first.count(b";") == 1
+    print("sales_text_file: ALL PASS")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("itm", nargs="?")
+    ap.add_argument("texts", nargs="?")
+    ap.add_argument("--out")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--over", type=int)
+    ap.add_argument("--test", action="store_true")
+    a = ap.parse_args()
+    if a.test:
+        return test()
+    if not (a.itm and a.texts and a.out):
+        ap.error("the ZSDIITM file, the names file and --out are needed")
+    rows = choose(*read(a.itm, a.texts), a.all, a.over)
+    print(dict(write(rows, a.out)), "| category", dict(Counter(r[1] for r in rows)), "| wording to check", sum(bool(r[8]) for r in rows))
+
+
+if __name__ == "__main__":
+    main()
