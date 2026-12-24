@@ -12313,3 +12313,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - A long store name is cut short in the description; its number never is.
   - **Rehearsed at full size on made-up stores:** 1,399 renumbered and 2,293 added, every code once. The real count comes with `extract_accounts.sql`'s output.
 - **14:56 - New server:** the message on Windows Server and the service account is sent to IT.
+
+### 24 Dec 2026
+
+- **10:18 - The new server is in the Tracker, for the daily Sage meeting (James, 23 Dec: "add the server and jira tickets to our daily sage check out meetings").**
+  - **39 open server tickets** added as their own group, "New server" (11 with IT, 28 with James), with due dates. They show on the Tracker page and in its daily emails, and are left out of Acuity's copy. `build_tracker.py` knows the eight server epics, so a rebuild keeps them.
+  - **Three new tickets for what the server plan didn't cover:** SCRUM-430 (a Windows Server VM for SDI Intelligence, to agree), SCRUM-431 (the Sage X3 side set up and tested beside the current server, scheduled jobs off), SCRUM-432 (switch-over, proposed after go-live).
+  - **Correction to the 23 Dec entry.** VM 1 is Windows 11 on purpose: it is for estimating, SOLIDWORKS and the graphics card (epic SCRUM-280), and stays as built. The message sent to IT on 23 Dec asked for Windows Server instead; a correction is drafted. The proposal is a third, small Windows Server VM for the portal.
+  - **The two Windows points, checked with Microsoft's pages:** the Windows 11 licence lets up to 20 other devices use a short list of features (file sharing, printing, IIS and similar); the outside-access connector needs Windows Server 2016 or later.
+  - **Service accounts (SCRUM-303):** IT asked on 22 Dec what to create, and were waiting on us. Proposed on the ticket: two ordinary domain users, one for the estimating runner and one for the SDI Intelligence service. James to confirm.

@@ -39,6 +39,10 @@ GROUP_BY_REF = [("REP", "Reports"), ("LO", "Live Orders"), ("INT-X3-06", "Live O
                 ("INT-X3-03", "Estimating"), ("CS", "Customer Services"), ("UAT", "Customer Services"),
                 ("OPP", "Opportunities (SDI Live)"), ("SHT", "Spreadsheets"), ("PM", "Programme"),
                 ("MIG", "Data migration"), ("INT-X3", "Integrations")]
+# the new server (James, 23 Dec: "add the server and jira tickets to our daily sage" meetings): SDI's own, not Acuity's
+SERVER_EPICS = {"SCRUM-278": "Licences and preparation", "SCRUM-279": "Host", "SCRUM-280": "VM 1 (Windows 11, graphics card)",
+                "SCRUM-281": "VM 2 (Linux)", "SCRUM-282": "VM 1 software", "SCRUM-283": "VM 2 software",
+                "SCRUM-284": "Backups, updates, power", "SCRUM-285": "Handover and go-live"}
 FINANCE_ONLY = {"SCRUM-275": "REP-22 Rebate report (finance only)",
                 "SCRUM-277": "REP-23 Partnership rebate tracking (finance only)"}
 # SDI's own items, left out of Acuity's copy like the finance ones (1 Dec, James: the portal's direct loading into
@@ -78,6 +82,8 @@ def split_ref(summary):
 def group_of(key, parent, ref):
     if key in INCLUDE:
         return INCLUDE[key]
+    if parent in SERVER_EPICS:
+        return "New server"
     if parent in GROUP_BY_PARENT:
         return GROUP_BY_PARENT[parent]
     for p, g in GROUP_BY_REF:
@@ -92,13 +98,13 @@ def from_jira(rows):
         key, parent, summary = r["key"], r.get("parent"), r.get("summary") or ""
         if key in LEFT_OUT:
             continue
-        if not (key in X3_PARENTS or key in INCLUDE or parent in X3_PARENTS or (not parent and X3_REF.match(summary))):
+        if not (key in X3_PARENTS or key in INCLUDE or parent in X3_PARENTS or parent in SERVER_EPICS or (not parent and X3_REF.match(summary))):
             continue
         fin = key in FINANCE_ONLY
         ref, title = split_ref(FINANCE_ONLY.get(key, summary))
         out.append(dict(id=key, ref=ref, jira=key, parent=parent or "", group=group_of(key, parent, ref),
-                        area="", title=clean(title), status=r.get("status") or "", priority="", owner="",
-                        raised_by="", raised="", answer="", finance_only=fin, sdi_only=key in SDI_ONLY,
+                        area=SERVER_EPICS.get(parent, ""), title=clean(title), status=r.get("status") or "", priority="", owner="",
+                        raised_by="", raised="", answer="", finance_only=fin, sdi_only=key in SDI_ONLY or parent in SERVER_EPICS,
                         kind="Jira item",
                         jira_updated=(r.get("updated") or "")[:10]))
     return out
