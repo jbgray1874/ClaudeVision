@@ -5165,12 +5165,12 @@
    "owner": "James Gray",
    "raised_by": "James Gray",
    "raised": "2026-12-24",
-   "answer": "24 Dec 17:32: the 9am and 5pm email already covers every work stream. The second page and the daily reading of Jira come with the new server.",
+   "answer": "24 Dec 17:32: the 9am and 5pm email already covers every work stream. The second page and the daily reading of Jira come with the new server. 24 Dec 17:39: layout proposed (James: a section for each project, a status on each, figures by week and month from the Grid Runners and similar).",
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2026-12-24",
-   "next_action": "With the new server: a read-only Jira sign-in, the daily job, then the page."
+   "next_action": "James: agree the layout on the ticket. Then, with the new server: a read-only Jira sign-in, the daily job, the page. Yogesh and Muhammad: which figures their tools record."
   }
  ]
 }

@@ -12376,3 +12376,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Three Sage X3 tickets were missing from the Tracker and are added:** SCRUM-331, 416, 417. SCRUM-418, 419 and 420 now link to Jira. Eight items had a last-change date typed as "9 Dec 12:49", which made the briefing call them updated every day: corrected.
   - **Second page:** all AI and software updates, read from Jira every day, comes with the new server: SCRUM-433.
   - Tested by preview only. It reaches the emails with the next pull and robocopy (no restart needed).
+- **17:39 - The second page: a section for each project (James: "a section for each of the projects and a status on each ... things like estimates completed..for the week, for the month etc. that we can easily get from the grid runners").** Design only, on SCRUM-433; nothing built.
+  - Each project: a status with its reason, this week and month against the last, now and next, waiting on whom, Jira.
+  - Estimating's figures exist already in Grid Control (filed estimates, run history, parity). Run history is kept 30 days / 2,000 runs, filed estimates for good. Design Vault records part of Technical Design's. Creative Design and SDI Apps: to confirm with Muhammad.
+  - Rules: an estimate counts once per drawing, re-runs apart; a figure that can't be read says so, never zero; figures saved once a day.
