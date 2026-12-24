@@ -1540,14 +1540,14 @@
    "owner": "",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": " 24 Dec 18:40: Nick - last year is closed; Pepsi, Guinness, Regina and Coke count this year. They weren't in the November and December reports: Guinness and the drinks bays were missed by our check (fixed), the others weren't on the part list.",
    "finance_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-11-16",
+   "jira_updated": "2026-12-24",
    "sdi_only": false,
    "latest": "23 Dec: December sent (nil). 32,953 explained: the twelve-month total on the early November report, not a month's figure. Invoice 5019203 was delivered in September, so it belongs to last year's statement (+£1,144.80).",
    "updated": "2026-12-23",
-   "next_action": "Nick: add invoice 5019203 to last year's statement (total £53,901.56) and say if CCE, REG and PEP count. 5 Jan sends an update only if December has changed."
+   "next_action": "James: run rebate_double_check.sql (v3) in SSMS and send the output. Nick: whether Pepsi and Regina (dated 30 Oct in Access) go in November, and whether the Pepsi and Coke drinks bays count. Then the parts go on the list and November / December are sent again."
   },
   {
    "id": "SCRUM-276",
