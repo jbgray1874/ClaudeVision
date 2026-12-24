@@ -4436,17 +4436,17 @@
    "group": "New server",
    "area": "VM 1 (Windows 11, graphics card)",
    "title": "Graphics card driver in VM 1; card checked over Remote Desktop",
-   "status": "To Do",
+   "status": "In Progress",
    "priority": "",
    "owner": "Jack Calow",
    "raised_by": "",
    "raised": "",
-   "answer": "",
+   "answer": "24 Dec: the card shows in VM 1 with its driver and no faults.",
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "",
-   "next_action": "Due 24 Dec."
+   "jira_updated": "2026-12-24",
+   "next_action": "Check the card's 24 GB and the Remote Desktop graphics policy. Due 24 Dec."
   },
   {
    "id": "SCRUM-304",
