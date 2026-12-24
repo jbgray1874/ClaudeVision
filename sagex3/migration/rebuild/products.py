@@ -402,6 +402,11 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                 else:
                     d2_kept_out.append([x, d2, d3])
             d2 = ""
+        # 24 Dec (James: "are these ALL the rows?"): a product with a Description 1 of its own keeps its name in
+        # Description 3, where only 30 characters fit. The rest was lost: no run-on, no sales text. The whole name now goes
+        # to the sales text too. The descriptions themselves don't change.
+        if x not in full_names and len(full3) > 30 and not code_only(full3, x):
+            full_names[x] = full3
         rows[x] = [cat, x, d1, d2, d3] + units
 
     # ---- PHANT: the usage test --------------------------------------------------------------
