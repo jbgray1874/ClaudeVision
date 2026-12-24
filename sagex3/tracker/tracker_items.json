@@ -137,7 +137,7 @@
    "answer": " 9 Dec 11:42 (James: 'add it to every screen's architecture section.. not a copy and paste of This one though.. every case will be different'): every screen's section on the System architecture page now ends with its own 'What it's built with' table, taken from that screen's code (imports, where and why each is used, checked line by line): Live Orders (openpyxl, xlrd, anthropic for Ask the guide only), Estimate -> X3 (openpyxl, xlrd, the SOAP import - the one screen that writes to Sage X3), Daily Sales (openpyxl, passcode hashing), Prototype Orders (openpyxl for the download only), SDI Sage X3 Search and Product groups (nothing installed - CSV), Regional Revenue (nothing installed - SVG charts and an Excel file built by the page; history via PowerShell + SqlClient from a PC), the screens staying current (nothing installed - the Sage X3 connection is the standard library; Windows Task Scheduler), and SDI Purchase Stock Invoice Match. 12:49 (James: 'yes, add sections for Commercial Invoices and Tracker. need all done'): two new sections, each with a step-by-step diagram, how it works and its own 'What it's built with' table - Commercial Invoices (Sage X3 pick tickets read-only; kept on the server and K:\\Logistics; PDF by Microsoft Edge, openpyxl for Excel; never Access) and the Tracker (from a Jira export, customer names out; edits with who and when; Excel / web exports; import with a one-off token; no connection to Jira, Access or Sage X3). The parts table gained Commercial Invoices, Tracker and SDI Purchase Stock Invoice Match rows, and the portal pages row names all ten screens.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "9 Dec 12:49",
+   "jira_updated": "2026-12-09",
    "sdi_only": false
   },
   {
@@ -1622,7 +1622,7 @@
    "answer": "8 Dec 14:19: requirement on record (Farhana's 14 Oct notes; James 7 Dec: full functional ask requested). Today Capture reads supplier invoice PDFs and matches lines to PO deliveries (quantity, unit price); matched invoices go to Access's Purchase Invoice Register on hold and are released and posted by hand. Proposal: a new screen - read the PDFs, match each line to the Sage X3 PO line and receipt, show matched / needs a look with the PDF; later post into Sage X3 (SDI Mig first, We are SDI only with Finance's sign-off). Waiting on Farhana: 12 questions (volumes, Capture's future, tolerances, non-PO invoices, credits, currency, VAT, due dates, approvals, duplicates, inbox and K: folder, after-checks). Training set \\\\sdi-dc01\\shareddata$\\Shared\\Finance\\Purchase Ledger\\PL Invoices (UNC path; read in place). 14:51: PROVISIONAL SCREEN BUILT - SDI Purchase Stock Invoice Match Sage X3: Claude reads each PDF (from the PL Invoices folder on the server, or uploaded); matched per environment to Sage X3 PO lines (Sage X3 or Access PO numbers via the legacy-number register) on part, price, received quantity, supplier, totals, duplicates; Matched / Check / No PO / Not read with reasons; read-only. Tested on made-up invoices. To deploy: pull + robocopy; main-2026 + laptop deploy + restart. Go / no-go Friday 11 Dec. 18:12: pushed to main-2026 (209c4252) - deploy: pull + robocopy, laptop deploy, restart. 9 Dec: on the server (Claude ✓, 1,097 PO lines, 695 suppliers in We are SDI). The PL Invoices folder refused the server ('Access is denied' - the portal runs as the server's own account): IT to give the computer account SDI-APP01$ read-only access; meanwhile the screen reads a copy of the folder on the server. User guide and Architecture buttons added; user guide written (HTML + PDF). The legacy-number register isn't on the server yet: until then invoices quoting an Access PO number show No PO. 10:52 (9 Dec, James: 'build both, keep the reader off until I say'): BUILT, tested on made-up invoices with a fake reader, not on the server yet. (1) WORK STATUS on every invoice - To do / Query / Done plus a note, one at a time or on every ticked invoice, kept on the server with who and when, logged, filterable, in the Excel download; never changes the match or Sage X3. (2) BACKGROUND READER, switched OFF: 'x3_invoice_match.py auto', run by a scheduled task every 15 minutes once James says; reads the newest unread PDFs of the last 14 days, 10 a run / 150 a day, stops if the key is refused or 3 fail in a row, _auto_off file pauses it, --dry-run counts without calling Claude; the Ready panel has an Auto-read tile. (3) What does the analysis (James: 'something must be doing it'): CLAUDE, an AI model, not OCR software or rules or templates we run - it looks at each page as an image and fills a fixed list of fields; our own code then does the matching (exact comparisons, no AI). Written into the Architecture page and the guide. (4) Memory measured on test data: reader about 91 MB while it runs and nothing between runs (69 MB is the Anthropic package; the analysis happens at Anthropic); the match index about 25 MB per environment in the portal for a real 20,130-product file with 8,000 PO lines (46 MB peak while built). (5) Token counts kept per reading plus a running total, shown on the Claude tile with the cost at list price. (6) The guide has two new sections (work status; reading automatically) and a 'what does the analysis?' box; the Architecture page has the reading, matching, work status, reader, memory and files, with a second diagram. 11:35 (James: 'yes, build the test switch'; 'That table and the explanation is the level of detail that needs to also be in the architecture document'): PRE-GO-LIVE TEST SWITCH built - per environment, switched on in the Ready panel (who and when kept and logged): compares the invoiced quantity with the PO line's quantity instead of what's been received, because before go-live goods are booked in on Access and the migrated PO lines show 0 received. Amber banner, 'Matched - TEST', the check labelled 'Ordered (TEST)', the Excel download says which quantity; it STOPS BY ITSELF on 4 Jan 2027 (go-live) and can't be switched on after. ARCHITECTURE PAGE: a 'What it's built with' table (anthropic - the only library to install, used in one function; the rest Python's standard library or SDI's code; FastAPI/Starlette; plain HTML/JS page), what is NOT used (no OCR, no PDF-reading library, no machine learning, no templates), test-only tools, and the test switch. 13:12 (James: 'fully tested and deployed and a user guide and architecture write up and an e-mail ... to Farhana and Charlotte'): test_x3_invoice_match.py added - 41 checks on made-up invoices with a stand-in for Claude (every matching rule, the register, environments never mixing, the test switch, work status, the background reader); it found a real gap - a line could pair on price alone with a different product - now flagged when the invoice's SDI part code isn't the PO line's. Register fixed to leave out lines the load held back (231 of 242 loaded POs on a clean simulated load). Guide and architecture updated (the register in plain words, 'received' = goods booked in against the PO line, the tests). Still open: 'already invoiced' needs Sage X3's invoiced-quantity field name on PO lines (one read-only fields command on the server). Email to Farhana and Charlotte drafted for James. 13:16 (James: 'can we actually detail what is actually matching.. delivery notes to stock and purchase invoices is it? Paper and system matching? ... and where each lives / is retrieved from'): the guide and Architecture page now say exactly - Capture today: a three-way match (PO, goods booked in, invoice). This screen: the invoice PDF (PL Invoices folder or upload, read by Claude) against the Sage X3 PO line (part, price, currency, supplier) and the TOTAL booked in on that line (Sage X3's quantity received) - read-only from Sage X3, kept current every 5 minutes. GAPS named: each delivery on its own, already invoiced, the delivery note number, net price where POs carry discounts - they need Sage X3's purchase receipts and purchase invoices (field names from the server's schema). The supplier's paper delivery note isn't seen by the screen. 13:21 (James, with Farhana's Capture document again: 'THIS IS NOT WHAT we are trying to achieve here... this is what we are trying to solve'): the target is Farhana's 8 steps on Sage X3 - PO; each delivery booked in (a receipt with the supplier's delivery note); invoice arrives; Capture reads it; each line matched to its DELIVERY's quantity awaiting invoice at the PO price; a purchase invoice made ON HOLD with lines linked to the delivery; Finance releases and posts (hope: automate); in the supplier ledger with the PDF. Built: steps 1, 3, 4 and half of 5 (PO line price, total received). Next: per-receipt and already-invoiced matching from Sage X3's purchase receipts / invoices (new read-only command `x3_api.py find-fields` gets their fields in one go), then the invoice on hold in Sage X3 (SDI Mig first; needs Finance's rules and Acuity's route into Sage X3). Guide and Architecture page now open with this step table. 13:44: step 5 done on Sage X3 - each invoice line to the receipts (deliveries) awaiting invoice, the delivery note, the PO line's net price, and 'already in Sage X3' (purchase / supplier invoices); step 6 shown (the invoice it would make), not created. Four read-only data sets (receipt lines, receipts, purchase invoices, supplier invoices) read by the screen once a day and topped up every 5 minutes. 55 tests ALL PASS. Guide: the Access back story with Farhana's screenshots (supplier details blanked), the Sage X3 process, Access -> Sage X3 mapping, go-live reconciliation. Data mapping unchanged for the match; pre-go-live deliveries not invoiced = Finance's accrual; PO line discounts to carry. 13:56: step 6 is the portal's (James: 'we auto create') - read-only discovery `x3_load.py create-fields` first, then the create in SDI Mig with Estimate's write safety. Discounts, pre-go-live receipts and supplier VAT numbers answered from the load files; remaining questions go to Farhana (guide section 10), not Ethan. 14:12: step 6 built - Create in Sage X3 on a Matched invoice (x3Purchasing.purchaseInvoice.create, not posted, lines against their receipt lines), SDI Mig only until James says; guarded, logged; 71 tests ALL PASS. 14:18: invoice type worked out from Sage X3 itself (the type its own invoices use); question 4 dropped. 72 tests ALL PASS. 14:37: detailed email for Farhana / Charlotte (old vs new with screenshots, technical, exact steps, every non-match and error) and the guide's result table; diagram runs to the Sage X3 create. 14:46: creating works in SDI Mig and We are SDI with no setting (switch removed). 14:50: invoice type = INV (Invoice), Sage X3's standard type - never the 'Migrated AP' types. 15:02: email adds where invoices are saved / read, the Sage X3 API, real Sage X3 screens; screen links receipts and created invoices to Sage X3 (recordUrl). 9 Dec 15:16: 'PROVISIONAL · read-only' badge removed - out of date since the screen creates the matched invoices in Sage X3 (not posted); it now reads 'Reads · matches · creates in Sage X3', and the guide and architecture say the same. Suppliers added to the screen's own daily Sage X3 read (SDI Mig showed 0 suppliers: Live Orders' Regenerate doesn't read them), so invoices are recognised by supplier VAT number / name and the VAT check runs.\n14 Dec 17:46: SDI-APP01$ given read-only access to the PL Invoices folder - the screen reads Finance's folder directly; no more robocopy copy.\n14 Dec 18:32: Create ticked in Sage X3 (all Matched in one go, one confirm) and an on / off switch for automatic reading on the screen. Users: Farhana and Debbie Marshall. Tests ALL PASS.\n14 Dec 18:40: morning email for Farhana and Debbie Marshall (ready to create, to check, no PO, created, unread PDFs), weekdays 07:50, SDI Mig until go-live.\n14 Dec 18:46: reader task created (246 PDFs from the last 14 days to read, 150 a day); switch on the screen.\n14 Dec 18:59: reader running (first run 18:56); 07:50 email scheduled to James, Farhana, Debbie Marshall; first 10 read on SDI Mig all No PO - to look at 15 Dec.\n14 Dec 19:33: opens from a phone outside the office (Microsoft sign-in, only the people named in PINV_OUTSIDE_USERS); the morning email's button uses the outside address.\n15 Dec 10:41: candidates for the 85 Access POs the register couldn't pair; the screen picks by the invoice's lines. Debbie's deliveries are in We are SDI (no register there yet).\n15 Dec 11:54: of 269 No PO on SDI Mig - 168 Access POs never in SDI Mig, 83 should be found (stale register; rebuild with the v2 guides), 10 no PO, 8 prefixed (fixed). We are SDI: its POs aren't from the 2 Dec set (22 of 262 pair).\n15 Dec 12:22: asked Acuity to carry the Access order number on migrated POs, sales orders and works orders (as the order number, or a named header field) - then no register guesswork.\n15 Dec 12:50: Access test switch built - match invoices against Access's own POs (delivered quantity) until the go-live load carries the Access number; TEST only, can't be created.\n15 Dec 13:35: Access deliveries (ASC_DVY_TBL RS rows) added to the Access test switch - match delivery by delivery with the delivery note, as against Sage X3 receipts.\n15 Dec 13:45: 'Keyed in Access' check (purchase ledger) for self-testing; Marc to add an Access order number column to the load templates. 15 Dec 14:17: Access test switch now behaves as Sage X3: a delivery waits only for what Access hasn't invoiced; an invoice already keyed in Access gets its own delivery counted back. 113 tests pass. 15 Dec 15:12: matching prep - self-test scorer (pinv_selftest.py: the screen's CSV against what Finance keyed in Access) and the session plan for Farhana and Debbie (Purchase_Invoice_Match_session_plan.html: self-test, agenda, 15 scenarios, daily routine, 7 rules to confirm, sign-off). Next: James runs the self-test with the Access switch on. 15 Dec 17:18: step-by-step test plan before go-live (Purchase_Invoice_Match_test_plan.html): reading and rules against Finance's Access keying (daily self-test), the Sage X3 end on 5 receipts in SDI Mig, a daily parallel run, a sign-off checklist and the first week. Access matching now stops on go-live like the test mode; the self-test counts wrong matches (must be 0). Today: agreement 172 of 288 (60%). Self-test 15 Dec 17:32: wrong matches 1 (invoice 8144 - to clear); agreement 172 of 288 (60%); gross not as keyed 3 (1.0%); Checks: price 38, other 37, line not on PO 24, already invoiced 15, no qty/price 14, read twice 13, carriage 13, totals 12, credit notes 5. 15 Dec 17:44: four matching fixes built and tested - copies of the same PDF, prices in a different unit, the supplier's own part codes (learned on create), lump sums on a one-line PO; copies left out of the self-test. Next: deploy, re-run the self-test; Finance to decide the price tolerance and carriage. Self-test 15 Dec 17:51 (after the fixes): agreement 204 of 283 (72%); wrong matches 1 (invoice 8144: read 249.48, keyed 498.96 - the PDF to check); readings to check 1 once euro invoices are no longer compared with Access's pounds; copies left out 6. 15 Dec 17:52: invoice 8144 was two invoices in one PDF - a PDF with more than one invoice is now a Check (Claude lists the others); Read again on 8144 after deploying, then the self-test should show 0 wrong matches.\n16 Dec 08:39: screen rebuilt round a control panel at the top - what's being read now, what's next, what was just read, the five steps with every count a filter; settings and reading by hand in closed drawers; 'work status' is now Finance's to-do list. Guide and architecture updated.",
    "finance_only": true,
    "kind": "Jira item",
-   "jira_updated": "9 Dec 15:16",
+   "jira_updated": "2026-12-09",
    "sdi_only": false,
    "next_action": "James (Super administrator on PROD since 23 Dec): the read connection first (endpoint name, connected application, setup-live, check), then the write one with AOWSIMPORT and its pool. Integration user before go-live. Claude: test one create in a Sage X3 test copy; load Acuity's mapping when it arrives. At cut-over: take the final copy of Access. Finance: accrual posting, old received-not-invoiced lines, carriage.",
    "actions": "\n23 Dec 10:02: live Sage X3 is a separate server (Marc, 22 Dec). The connection to it is built, for every tool: its own settings, not offered until they exist, and locked for writing until a date James sets. 38 tests pass; nothing has been run against live yet.\n23 Dec 09:43: the trial on 570 real invoices passed. Goods booked in on Access before 10 December: 35 of 35 matched. Booked in later: 142, none wrongly matched. 301 already entered in Access: all stopped.\n23 Dec 09:15: matching for goods received in Access before go-live is built: from 4 January each invoice is matched to Sage X3 first, then to a final copy of Access, with each quantity used once. It has its own result, Matched - in Access, for Finance to enter by hand. 199 tests pass on made-up invoices; the trial on real ones is next.\n23 Dec 08:44: hybrid solution written up with a user guide for Finance (one page: SDI_Purchase_Invoice_Match_solution_and_user_guide.html). It will work from Acuity's new mapping templates (Access and Sage X3 numbers side by side), which we're waiting for; our own list until then. Email drafted. James is still testing and will update Finance over the coming days.\n22 Dec 09:48: hybrid period designed - Sage X3 orders, Access orders open at go-live (register), and goods received in Access before go-live (frozen cut-over Access export; to build). Email and status page updated.\n22 Dec 09:31: go-live gap - live Sage X3 not connected; creating is refused outside the test environments by design. Needs: the live environment in the portal, Acuity's integration user, and James's decision to allow purchaseInvoice.create on live only.\n22 Dec 08:54: self-test (21 Dec run) - 536 read, Matched 434, Check 64, No PO 22, Not read 16; agreement 85% (434 of 510 keyed); 1 'wrong match' = invoice 8144 (Check; PDF holds £249.48, Finance keyed £498.96 - Finance to confirm). Rule candidates: carriage, supplier printing SDI's end-product code, note lines, LeenGate net read £10 low, per-trip haulage.\n15 Dec 18:20: round 3 - lines paired by value (discounts, packs, charges, sizes, one line split across PO lines, priced in parts, carriage in the total, misread net total; lower price taken with a note only when certain - Finance to confirm). Access export now carries part descriptions. Offline replay: 48 of the 68 Checks now match. Deploy + re-run the self-test next.\n15 Dec 18:22: deployed - self-test agreement 87% (248/284), up from 72%; 33 Checks left; 1 wrong match to confirm (invoice 8144, read again).\n15 Dec 18:27: wrong match = invoice 8144 (two invoices in one PDF, needs Read again). A gross not as Finance keyed in Access is now a Check while testing; the self-test still counts it.\n15 Dec 19:00: Access export now kept within 5 minutes + Refresh from Access now button.\n15 Dec 19:02: work status Done by itself - created in Sage X3, or already keyed in Access (until go-live); hand choice wins.\n15 Dec 19:14: screen: column searches + sort, clearer tiles, Working-as box (no pop-up), status buttons only when ticked.",
@@ -4086,7 +4086,8 @@
    "raised_by": "Marc Davies (Acuity)",
    "title": "TEC116: its Polish VAT number (Access holds TEC103's German one)",
    "answer": "11 Dec 13:48: one of Marc's 19 customers (SCRUM-413). The VAT number in Access isn't a valid Polish number; it looks like TEC103's German one, so the 11 Dec reload set leaves it blank. Asked of Claire on 11 Dec (point 6). Done when it's corrected in Access and the customer file is rebuilt. 14 Dec 11:39: TEC116: Claire 11 Dec - it should carry the German VAT number; Access can't change the country PL to DE (goods made in Poland for delivery to Germany). Sage X3: load with country DE so the German number validates, Polish address kept - Marc to confirm.",
-   "next_action": "Answered by Claire (11 Dec): use the German VAT number, country DE. In our build; not in Acuity's file - on the corrections workbook."
+   "next_action": "Answered by Claire (11 Dec): use the German VAT number, country DE. In our build; not in Acuity's file - on the corrections workbook.",
+   "jira": "SCRUM-418"
   },
   {
    "parent": "SCRUM-40",
@@ -4104,7 +4105,8 @@
    "owner": "Simon Foister / James Ryan",
    "raised_by": "Jim Hildreth (Acuity)",
    "title": "Production: 408 placeholder routes (\"ROUTE TO CLEAR DOWN\") - a real route or none before Sage X3 recalculates costs",
-   "answer": "11 Dec 13:48: 408 products have a placeholder route (run time 99,999.999). Sage X3 adds the route's labour to a made product's cost, so their standards are absurd (JRL01-11640-09: £48,377.50 against £770.93). The 25 in the stock Jim reconciled account for £116,964.27 of the c. £820k (SCRUM-414); 26 hold stock in the 11 Dec reload set. List: 'Production and stock follow-ups - 11 Dec.xlsx' (Placeholder routes; Long run times: 47 more), sent to Simon and James Ryan 11 Dec. Done when no stocked product has a placeholder route."
+   "answer": "11 Dec 13:48: 408 products have a placeholder route (run time 99,999.999). Sage X3 adds the route's labour to a made product's cost, so their standards are absurd (JRL01-11640-09: £48,377.50 against £770.93). The 25 in the stock Jim reconciled account for £116,964.27 of the c. £820k (SCRUM-414); 26 hold stock in the 11 Dec reload set. List: 'Production and stock follow-ups - 11 Dec.xlsx' (Placeholder routes; Long run times: 47 more), sent to Simon and James Ryan 11 Dec. Done when no stocked product has a placeholder route.",
+   "jira": "SCRUM-419"
   },
   {
    "parent": "SCRUM-40",
@@ -4122,7 +4124,8 @@
    "owner": "Selina Kuddus",
    "raised_by": "Marc Davies (Acuity)",
    "title": "Customer Services: set each customer's invoicing method by hand in Sage X3 at go-live (agreed 9 Dec)",
-   "answer": "11 Dec 13:48: the invoicing method isn't migrated (one of the Run 5 drop-in points, SCRUM-362). Agreed 9 Dec and confirmed by Marc: Customer Services sets it by hand in Sage X3 on the customers that need it, at go-live; nothing needed before. Told Selina 11 Dec. Related: SCRUM-377."
+   "answer": "11 Dec 13:48: the invoicing method isn't migrated (one of the Run 5 drop-in points, SCRUM-362). Agreed 9 Dec and confirmed by Marc: Customer Services sets it by hand in Sage X3 on the customers that need it, at go-live; nothing needed before. Told Selina 11 Dec. Related: SCRUM-377.",
+   "jira": "SCRUM-420"
   },
   {
    "parent": "",
@@ -4179,7 +4182,7 @@
    "answer": "15 Dec 13:35: raised. Built from the Sage X3 data the portal already reads (products, stock, sales order lines, PO lines, receipts, BOMs), per environment, read-only; guide and architecture buttons. 15 Dec 14:07: built - FGSL Stock Lines Sage X3 under Customer Services: Order lines (each line's supply: stock, PO due in time / after required / overdue, or not ordered), Parts to buy (To order, order-by date, last supplier and price), On order (POs) (received so far, days late). 31 tests pass; on SDI Mig 2,166 lines, 405 parts to order. Next: deploy, then Dave to check it's what he needs.",
    "finance_only": "False",
    "kind": "Jira item",
-   "jira_updated": "15 Dec 13:35",
+   "jira_updated": "2026-12-15",
    "sdi_only": "False",
    "next_action": "Deploy (pull, robocopy, apply, restart); Dave to try it and say what's missing."
   },
@@ -4199,7 +4202,7 @@
    "answer": "15 Dec 16:16: built - new tab 🧩 Part-completed orders on Customer Services Sage X3. Only what was still to deliver moved from Access, so here each part-done order is whole again: Access's ordered / delivered / invoiced (with its invoice numbers, read-only, refreshed hourly) beside what moved to Sage X3 and what Sage X3 has delivered and invoiced since, with both order numbers and a status per line. 16 tests pass; browser check on made-up orders, no errors. Next: deploy, then Selina to look at it. 15 Dec 17:08: user guide and architecture page updated; walkthrough with screenshots for Selina: Part_completed_orders_walkthrough.html; email drafted for James to send. 15 Dec 17:13: deployed; walkthrough email sent to Selina. Waiting on Selina.",
    "finance_only": "False",
    "kind": "Jira item",
-   "jira_updated": "15 Dec 16:16",
+   "jira_updated": "2026-12-15",
    "sdi_only": "False",
    "next_action": "Deploy (pull, robocopy, apply); Selina to try it and say what's missing."
   },
@@ -4219,7 +4222,7 @@
    "answer": "15 Dec 16:34: built - 🧭 SDI MRP tab on FGSL Stock Lines Sage X3: one row per need (FGSL from open sales order lines, raw materials from open works orders' material lines), stock then open POs shared out in date order, Remaining qty to order, supplier (last PO), order-by date, source document, customer / made-for part, project; FGSL / raw materials switch; a search box under every heading on all four tabs. Live Orders' PO Suggestions links to it. Tests pass; browser check on made-up data, no errors. 15 Dec 16:41: deployed on SDI-APP01 after the load-order fix; James confirms the FGSL screen works (SDI MRP tab, search boxes). 15 Dec 16:52: Live Orders WO Suggestions now lists FGSL stock lines too, with a Made / FGSL / Both switch (Made by default), Type and Supplier columns (last PO's supplier) on the screen and in the workbook; made rows unchanged. SDI MRP counts every bought-in works order material (as PO Suggestions), not only RAWML. Next: deploy, Regenerate Live Orders, Ctrl+F5. 15 Dec 16:56: a search box under every heading of WO Suggestions, PO Suggestions, Late POs and Shortages (Part, Drawing, Rev, Supplier, Type...), and a 🧭 SDI MRP button on WO Suggestions. Not yet deployed on SDI-APP01 (James's screenshot showed the 8 Dec board). 15 Dec 16:59: deployed and regenerated on SDI-APP01 (James). Added sort by heading, Clear filters and ⬇ Excel (CSV) on WO Suggestions, PO Suggestions, Late POs and Shortages, as on SDI Sage X3 Search; FGSL supplier shown as code · name. Next: deploy (page only), Ctrl+F5. 15 Dec 17:01: deployed and checked on SDI-APP01 (James). Next: Dave to confirm it's what he needs. 15 Dec 17:03: email sent to Dave asking if it's what he needs. Waiting on Dave. 15 Dec 17:08: user guide and architecture page updated; walkthrough with screenshots for Dave: SDI_MRP_and_FGSL_on_Live_Orders_walkthrough.html; email drafted for James to send. 15 Dec 17:13: deployed; walkthrough email sent to Dave. Waiting on Dave. 15 Dec 17:24: corrected - FGSL moved from WO Suggestions to PO Suggestions (works orders are for made parts): FGSL sales order lines are needs beside the works orders' materials, with a Works orders / FGSL / both box, For and Sales orders columns and the supplier's name; WO Suggestions back to made parts only. Walkthrough redone; correction email to Dave drafted. Deploy + Regenerate.",
    "finance_only": "False",
    "kind": "Jira item",
-   "jira_updated": "15 Dec 16:34",
+   "jira_updated": "2026-12-15",
    "sdi_only": "False",
    "next_action": "Dave to try SDI MRP on SDI Mig / We are SDI and say what's missing (email drafted)."
   },
@@ -4239,7 +4242,7 @@
    "answer": "16 Dec 09:25: built. Watch list box on PO Suggestions where Dave marked it: type a part code or any part of it and a small window shows each matching part in full, without changing the list; + Watch adds it to one shared list (who and when), and those parts sit at the top of PO Suggestions in yellow whatever the filters. A plain rule, not AI. The Description column and searches cover all three Sage X3 descriptions. Regenerate now pulls the supplier list daily, so the last supplier shows by name.\n16 Dec 10:05: the name still showed as a code after Regenerate, so it's now looked up on the page from Sage X3's supplier list: Last supplier keeps the code, a new Supplier name column sits beside it.\n16 Dec 10:06: deployed; supplier names confirmed showing on the server.\n16 Dec 10:30: the watch list is a saved drop-down list; choosing or adding a code puts its parts first in the list; Remove from the list.",
    "finance_only": "False",
    "kind": "Jira item",
-   "jira_updated": "16 Dec 10:30",
+   "jira_updated": "2026-12-16",
    "sdi_only": "False",
    "next_action": "Dave to add his trouble parts and say if it works the way he wants."
   },
@@ -4259,7 +4262,7 @@
    "answer": "17 Dec: Simon's rule, agreed by Marc. 240 products (177 change category to FGSL), 175 BOMs and routes left out and listed, cost and stock £0.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "17 Dec 13:30",
+   "jira_updated": "2026-12-17",
    "sdi_only": false,
    "next_action": "Clarify the customer-owned approach (keep BOMs / routes? category as in Access?). If kept: build rule in amend_acuity_set.py restores the 420 BOM lines and 409 route operations; cost and stock stay £0 as the placeholder.",
    "latest": "21 Dec 12:46: the go-live set removes the BOMs (420 lines) and routes (409 operations) of customer-owned products; James: they go back in once the approach is clarified. Set sent as it is.",
@@ -4281,7 +4284,7 @@
    "answer": "17 Dec: Sage X3's mass roll-up only runs at quantity 1 (set-up charged to one unit), so the build calculates the standards, checked against Access's labour.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "17 Dec 13:30",
+   "jira_updated": "2026-12-17",
    "sdi_only": false,
    "next_action": "Marc: work-centre rates and the cost fields; Finance: batch quantity and which products take it; Simon: real routes for the placeholders",
    "latest": "17 Dec 13:41: Sage X3's WorkCenter has no rate field in the API, only costingDimension - reading that type next.",
@@ -5088,6 +5091,86 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-24",
    "next_action": "Jack and James to agree a date after go-live."
+  },
+  {
+   "answer": "",
+   "finance_only": false,
+   "kind": "Jira item",
+   "sdi_only": false,
+   "parent": "SCRUM-40",
+   "status": "To Do",
+   "id": "SCRUM-416",
+   "ref": "MIG-FIN-04",
+   "jira": "SCRUM-416",
+   "group": "Data migration",
+   "area": "Finance",
+   "title": "GRO500: its full SIRET (the one held is 13 digits, one short)",
+   "priority": "P1",
+   "owner": "Claire Newall (Finance)",
+   "raised_by": "James Gray",
+   "raised": "2026-12-11",
+   "jira_updated": "2026-12-11",
+   "next_action": "Finance: the supplier's 14-digit SIRET."
+  },
+  {
+   "answer": "",
+   "finance_only": false,
+   "kind": "Jira item",
+   "sdi_only": false,
+   "parent": "SCRUM-40",
+   "status": "To Do",
+   "id": "SCRUM-417",
+   "ref": "MIG-FIN-05",
+   "jira": "SCRUM-417",
+   "group": "Data migration",
+   "area": "Finance",
+   "title": "BAL500: UK VAT number and UK address (London branch, a UK supplier); LKW500: IBAN",
+   "priority": "P1",
+   "owner": "Claire Newall (Finance)",
+   "raised_by": "James Gray",
+   "raised": "2026-12-11",
+   "jira_updated": "2026-12-11",
+   "next_action": "Finance: the UK VAT number and address. The IBAN is keyed straight into Sage X3 by Finance, never emailed."
+  },
+  {
+   "answer": "",
+   "finance_only": false,
+   "kind": "Jira item",
+   "sdi_only": false,
+   "parent": "",
+   "status": "To Do",
+   "id": "SCRUM-331",
+   "ref": "",
+   "jira": "SCRUM-331",
+   "group": "Customer Services",
+   "area": "Data Migration",
+   "title": "Top-level part codes for one account: review spreadsheet for its Customer Services team before the transfer",
+   "priority": "P2",
+   "owner": "",
+   "raised_by": "James Gray",
+   "raised": "2026-11-17",
+   "jira_updated": "2026-11-17",
+   "next_action": ""
+  },
+  {
+   "id": "SCRUM-433",
+   "ref": "",
+   "jira": "SCRUM-433",
+   "parent": "SCRUM-282",
+   "group": "New server",
+   "area": "VM 1 software",
+   "title": "AI and software page: a second Tracker page with every work stream, read from Jira every day",
+   "status": "To Do",
+   "priority": "",
+   "owner": "James Gray",
+   "raised_by": "James Gray",
+   "raised": "2026-12-24",
+   "answer": "24 Dec 17:32: the 9am and 5pm email already covers every work stream. The second page and the daily reading of Jira come with the new server.",
+   "finance_only": false,
+   "sdi_only": true,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-24",
+   "next_action": "With the new server: a read-only Jira sign-in, the daily job, then the page."
   }
  ]
 }

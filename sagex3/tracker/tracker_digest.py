@@ -11,8 +11,14 @@ sender of the HR morning summary).
     python tracker_digest.py send --to name@wearesdi.com      one address only (a test); today isn't remembered
     python tracker_digest.py check                            say what's set up (recipients, mail settings); sends nothing
 
+24 Dec (James): the email covers all AI and software work, as a management overview - Sage X3, the new server, estimating,
+creative design, technical design and the SDI apps. The Tracker page stays Sage X3 only, so the other streams' tickets
+come from their own list (software_items.json, build_software.py). Without that list, and in any copy that goes outside
+SDI, the email is the Sage X3 one it was.
+
 What it reads - the same list the Tracker page shows:
   TRACKER_ITEMS   the item list (default C:\\SDI_X3\\repo\\sagex3\\tracker\\tracker_items.json)
+  SOFTWARE_ITEMS  the other streams' tickets (default: software_items.json beside the item list)
   TRACKER_RUNS    what people typed on the page (edits.json, changes.jsonl; default: the newest edits.json under
                   any account's ~\\SDI_X3_runs\\tracker - so it runs as SYSTEM too)
   DIGEST_HOME     this email's own folder (default C:\\ProgramData\\SDI\\tracker_digest):
@@ -55,6 +61,9 @@ from email.message import EmailMessage
 from pathlib import Path
 
 ITEMS = Path(os.getenv("TRACKER_ITEMS", r"C:\SDI_X3\repo\sagex3\tracker\tracker_items.json"))
+SOFTWARE = Path(os.getenv("SOFTWARE_ITEMS") or ITEMS.parent / "software_items.json")
+
+
 def _runs_default():
     """Where the portal keeps the Tracker page's edits (edits.json): under the home folder of the account the portal
     runs as. This email may run as another account (SYSTEM, like the HR summary's task - no password needed), so the
@@ -115,6 +124,8 @@ def audio_link(view="internal"):
 
 
 def item_link(i):
+    if i.get("stream"):                              # not on the Tracker page (Sage X3 only): its ticket in Jira
+        return JIRA_URL + str(i["id"])
     if OUTSIDE:
         return f"{OUTSIDE}/api/tracker/page?open={urllib.parse.quote(str(i['id']))}"
     return f"{PORTAL_BASE}/#tracker/{urllib.parse.quote(str(i['id']))}"
@@ -137,6 +148,7 @@ SENDER = "SDI Intelligence <sdi-intelligence@wearesdi.com>"
 SENDER_ADDR = "sdi-intelligence@wearesdi.com"
 BACKEND = Path(os.getenv("SDI_BACKEND_DIR", r"C:\ClaudeVision\sdi-intelligence-backend"))
 ENV_FILES = [os.getenv("DIGEST_ENV_FILE", ""), r"C:\ClaudeVision\.env", r"C:\ClaudeVision\sdi-intelligence-backend\.env"]
+JIRA_URL = "https://wearesdi.atlassian.net/browse/"
 EDITABLE = ("status", "priority", "owner", "next_action", "answer", "notes")
 
 # one palette, email-safe (no CSS variables; Outlook reads bgcolor and inline styles). Text always in INK / MUTED;
@@ -202,6 +214,25 @@ def merged():
     return doc, items
 
 
+def software():
+    """The other AI and software tickets -> (the list's own details, its tickets); ({}, []) when it isn't there."""
+    try:
+        d = json.loads(SOFTWARE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, []
+    return d, d.get("items", [])
+
+
+def streams(items, soft, sdoc):
+    """Every work stream with its tickets, Sage X3 first: [(name, [items])]. The new server's open tickets are on the
+    Tracker page and its finished ones in the other list; a heading (a ticket with tickets under it) isn't counted."""
+    heads = set(sdoc.get("headings", []))
+    out = [("Sage X3", [i for i in items if i.get("group") != "New server"]),
+           ("New server", [i for i in items if i.get("group") == "New server" and i["id"] not in heads]
+            + [i for i in soft if i["stream"] == "New server"])]
+    return out + [(n, [i for i in soft if i["stream"] == n]) for n in sdoc.get("streams", []) if n != "New server"]
+
+
 def page_changes(since):
     out, f = [], RUNS / "changes.jsonl"
     if not f.exists():
@@ -259,12 +290,15 @@ def counts(items):
             "in_progress": sum(1 for i in open_ if "progress" in str(i.get("status")).lower())}
 
 
-def remember(items, today):
+def remember(items, today, soft=(), sdoc=None):
     _write_json("state.json", {"at": dt.datetime.now().isoformat(timespec="seconds"),
                                "items": {i["id"]: {"status": i.get("status", ""), "title": i.get("title", "")}
-                                         for i in items}})
+                                         for i in list(items) + list(soft)}})
     hist = [h for h in _read_json("history.json", []) if h.get("date") != today.isoformat()]
-    hist.append(dict(date=today.isoformat(), **counts(items)))
+    day = dict(date=today.isoformat(), **counts(items))
+    if soft:                                          # each stream's open and done, day by day (for a trend later)
+        day["streams"] = {n: [counts(g)["open"], counts(g)["done"]] for n, g in streams(items, soft, sdoc or {})}
+    hist.append(day)
     _write_json("history.json", sorted(hist, key=lambda h: h["date"])[-60:])
 
 
@@ -494,7 +528,8 @@ def item_rows(rows, jira_url, show_from=False, limit=12):
             + '</td></tr>')
     if len(rows) > limit:
         out.append(f'<tr><td style="padding:8px 12px;font:400 12px/17px {FONT};color:{MUTED}">… and '
-                   f'{len(rows) - limit} more on the Tracker.</td></tr>')
+                   f'{len(rows) - limit} more {"on the Tracker and in Jira" if any(i.get("stream") for i, _ in rows) else "on the Tracker"}.'
+                   f'</td></tr>')
     return T("".join(out))
 
 
@@ -826,10 +861,109 @@ def minutes(lines):
     return max(1, round(sum(len(x.split()) for x in lines) / 165))
 
 
+# ------------------------------------------------------------------------------------------- the management overview
+# 24 Dec (James: "we should add all Jiras' into this.. estimating, creative and technical design also. so, it's a
+# management overview"): one row per work stream, then what each is working on.
+STREAM_NOTE = {"Sage X3": "The move from Access, go-live 4 January", "New server": "The AI and design server",
+               "Estimating": "AI estimating", "Creative Design": "Debrief, Scout, Search, Presentation",
+               "Technical Design": "Design Vault and SOLIDWORKS tools", "SDI Apps": "SDI Live, CRM, HR and other apps"}
+
+
+def short_day(v):
+    try:
+        d = dt.date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return ""
+    return f"{d.day} {d:%b}"
+
+
+def last_change(g):
+    days = [str(i.get(k) or "")[:10] for i in g for k in ("jira_updated", "changed_at")]
+    return max((d for d in days if re.fullmatch(r"\d{4}-\d\d-\d\d", d)), default="")
+
+
+def stream_figures(ss, today):
+    out = []
+    for name, g in ss:
+        st = Counter(norm_status(i.get("status")) for i in g)
+        dn, last = st["Done"] + st["Answered"], last_change(g)
+        lead = Counter(i["owner"].split(" (")[0] for i in g if i.get("owner") and not done(i.get("status"))).most_common(1)
+        try:
+            quiet = (today - dt.date.fromisoformat(last)).days
+        except ValueError:
+            quiet = None
+        out.append(dict(name=name, total=len(g), done=dn, open=len(g) - dn, st=st, last=last, quiet=quiet,
+                        working=st["In Progress"] + st["In Review"], lead=lead[0][0] if lead else "",
+                        pct=100.0 * dn / len(g) if g else 0))
+    return out
+
+
+def overview_table(figs):
+    head = (f'<tr><td width="150" style="padding:0 10px 6px 0;font:600 11px/14px {FONT};color:{MUTED}">Work stream</td>'
+            f'<td style="padding:0 0 6px;font:600 11px/14px {FONT};color:{MUTED}">Done, being worked on, not started</td>'
+            f'<td width="52" align="right" style="padding:0 0 6px 8px;font:600 11px/14px {FONT};color:{MUTED}">Open</td>'
+            f'<td width="52" align="right" style="padding:0 0 6px 8px;font:600 11px/14px {FONT};color:{MUTED}">Done</td>'
+            f'<td width="70" align="right" style="padding:0 0 6px 8px;font:600 11px/14px {FONT};color:{MUTED}">Last change'
+            f'</td></tr>')
+    rows = []
+    for f in figs:
+        old = f["quiet"] is not None and f["quiet"] > 14 and f["open"]
+        cell = f"border-top:1px solid {LINE};padding:9px 0 9px 8px"
+        rows.append(
+            f'<tr><td width="150" style="padding:9px 10px 9px 0;border-top:1px solid {LINE};font:700 13px/17px {FONT};'
+            f'color:{INK}">{esc(f["name"])}<div style="font:400 11px/15px {FONT};color:{MUTED}">'
+            f'{esc(STREAM_NOTE.get(f["name"], ""))}</div></td>'
+            f'<td style="padding:9px 0;border-top:1px solid {LINE}">'
+            f'{stacked([(f["st"][s], STATUS_COL[s]) for s in STATUS_ORDER], 14)}'
+            f'<div style="font:400 11px/15px {FONT};color:{MUTED};margin-top:4px">{f["working"]} being worked on, '
+            f'{f["open"] - f["working"]} not started</div></td>'
+            f'<td align="right" style="{cell};font:800 15px/18px {FONT};color:{INK}">{f["open"]}</td>'
+            f'<td align="right" style="{cell};font:800 15px/18px {FONT};color:{GREEN}">{f["pct"]:.0f}%</td>'
+            f'<td align="right" style="{cell};font:{"700" if old else "400"} 12px/18px {FONT};'
+            f'color:{AMBER if old else INK}">{esc(short_day(f["last"]) or "-")}</td></tr>')
+    st = Counter()
+    for f in figs:
+        st.update(f["st"])
+    leg = legend([(STATUS_COL[s], s, st[s]) for s in STATUS_ORDER if st[s]])
+    return T(head + "".join(rows)) + f'<div style="padding-top:12px;border-top:1px solid {LINE}">{leg}</div>'
+
+
+def working_on(ss, limit=3):
+    """What each stream is working on: its latest-changed items in progress or in review (go-live ones first)."""
+    out = []
+    for name, g in ss:
+        now = [i for i in g if norm_status(i.get("status")) in ("In Progress", "In Review")]
+        now.sort(key=lambda i: last_change([i]), reverse=True)
+        now.sort(key=lambda i: i.get("priority") != "P1")
+        lines = "".join(
+            f'<div style="font:400 13px/19px {FONT};color:{INK};padding:2px 0 2px 12px;text-indent:-12px">&#8226;&nbsp; '
+            f'<a href="{esc(item_link(i))}" target="_blank" style="color:{INK};text-decoration:none">'
+            f'{esc(re.sub(r"^[A-Z]{2,5}-[0-9]+ ", "", i.get("title", ""))[:120])}</a></div>' for i in now[:limit])
+        more = (f'<div style="font:400 11px/16px {FONT};color:{MUTED};padding-left:12px">and {len(now) - limit} more</div>'
+                if len(now) > limit else "")
+        out.append(f'<tr><td width="150" valign="top" style="padding:9px 10px 9px 0;border-top:1px solid {LINE};'
+                   f'font:700 13px/19px {FONT};color:{INK}">{esc(name)}</td><td valign="top" style="padding:7px 0;'
+                   f'border-top:1px solid {LINE}">'
+                   + (lines + more or f'<div style="font:400 13px/19px {FONT};color:{MUTED}">Nothing marked as in '
+                                      f'progress in Jira.</div>') + '</td></tr>')
+    return T("".join(out))
+
+
+def overview_lines(figs):
+    """The overview, for the spoken briefing."""
+    o, w = sum(f["open"] for f in figs), sum(f["working"] for f in figs)
+    return [f"Across all AI and software work, {o} items are open and {w} are being worked on.",
+            " ".join(f"{f['name']}: {f['open']} open, {f['pct']:.0f} percent done." for f in figs)]
+
+
 # ---------------------------------------------------------------------------------------------------------- the email
-def build(items, doc, state, reader="", today=None, history=None, reader_full="", audio=None, view="internal"):
+def build(items, doc, state, reader="", today=None, history=None, reader_full="", audio=None, view="internal",
+          soft=(), sdoc=None):
     """audio: (file name, minutes) of the spoken briefing attached to this email, or None. view: the email's view
-    (internal / finance), for the briefing's play link."""
+    (internal / finance), for the briefing's play link. soft, sdoc: the other AI and software tickets (software());
+    with them the email is the management overview, without them the Sage X3 email."""
+    soft, sdoc = list(soft or []), sdoc or {}
+    ss = streams(items, soft, sdoc) if soft else []
     today = today or dt.date.today()
     history = history if history is not None else _read_json("history.json", [])
     jira_url = doc.get("jira_url") or "https://wearesdi.atlassian.net/browse/"
@@ -843,7 +977,14 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
     p1_pct = 100.0 * (len(p1_all) - len(p1)) / len(p1_all) if p1_all else 0
     days = (GO_LIVE - today).days
     new, finished, started, other = movements(items, state)
+    seen = (state or {}).get("items") or {}
+    if any(i["id"] in seen for i in soft):            # the other streams' moves, once an email has remembered them
+        for have, more in zip((new, finished, started, other), movements(soft, state)):
+            have.extend(more)
     moved = len(new) + len(finished) + len(started) + len(other)
+    figs = stream_figures(ss, today)
+    all_open, all_total = sum(f["open"] for f in figs), sum(f["total"] for f in figs)
+    all_working = sum(f["working"] for f in figs)
     first = not (state or {}).get("items")
     since = (state or {}).get("at", "")
     part = "morning" if dt.datetime.now().hour < 12 else "afternoon"   # 10 Dec: sent at 9am and 5pm
@@ -855,22 +996,34 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
     when = today.strftime("%A %d %B %Y").replace(" 0", " ")
     count = (f"{days} days to go-live" if days > 1 else "Go-live tomorrow" if days == 1 else
              "Go-live today" if days == 0 else f"Day {-days + 1} after go-live")
+    if ss:
+        count_gl = count.replace("to go-live", "to Sage X3 go-live")
     pre = f"{c['open']} open · {c['p1_open']} needed for go-live · {moved} moved since the last email · {count}"
+    if ss:
+        pre = f"{all_open} open across {len(ss)} work streams · {c['p1_open']} needed for Sage X3 go-live · {count_gl}"
+    kick = "SDI Intelligence &nbsp;·&nbsp; " + ("AI and software" if ss else "Sage X3 programme")
+    line = (f"Here is where all our AI and software work stands this {part}: Sage X3, the new server, estimating, creative "
+            f"design, technical design and the SDI apps." if ss else
+            f"Here is where every Sage X3 item stands this {part}, what has moved since the last email, and what is "
+            f"waiting on whom.")
+    pill_1 = count_gl if ss else count
+    pill_2 = "of all items done" if ss else "of go-live items done"
+    pct_2 = 100.0 * (all_total - all_open) / all_total if ss and all_total else p1_pct
     head = (f'<tr><td bgcolor="{NAVY}" style="background:{NAVY};padding:28px 28px 24px;border-radius:14px 14px 0 0">'
             + T(f'<tr><td style="font:700 12px/16px {FONT};color:#93C5FD;letter-spacing:2px;text-transform:uppercase">'
-                f'SDI Intelligence &nbsp;·&nbsp; Sage X3 programme</td>'
+                f'{kick}</td>'
                 f'<td align="right" style="font:600 12px/16px {FONT};color:#CBD5E1">{esc(when)}</td></tr>')
             + f'<div style="font:800 30px/36px {FONT};color:#FFFFFF;margin-top:14px;letter-spacing:-0.5px">'
             f'Daily Tracker</div>'
-            f'<div style="font:400 15px/22px {FONT};color:#CBD5E1;margin-top:6px">{esc(hello)} Here is where every Sage X3 '
-            f'item stands this {part}, what has moved since the last email, and what is waiting on whom.</div>'
+            f'<div style="font:400 15px/22px {FONT};color:#CBD5E1;margin-top:6px">{esc(hello)} '
+            f'{esc(line)}</div>'
             + T(f'<tr><td bgcolor="#13284B" style="background:#13284B;border:1px solid #1E3A66;border-radius:10px;'
-                f'padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">{esc(count.split(" ")[0])}'
-                f'</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">{esc(" ".join(count.split(" ")[1:]))}'
+                f'padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">{esc(pill_1.split(" ")[0])}'
+                f'</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">{esc(" ".join(pill_1.split(" ")[1:]))}'
                 f' &nbsp;·&nbsp; {GO_LIVE.strftime("%d %B %Y").lstrip("0")}</span></td>'
                 f'<td width="12"></td><td bgcolor="#13284B" style="background:#13284B;border:1px solid #1E3A66;'
                 f'border-radius:10px;padding:10px 16px"><span style="font:800 22px/26px {FONT};color:#FFFFFF">'
-                f'{p1_pct:.0f}%</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">of go-live items done'
+                f'{pct_2:.0f}%</span> <span style="font:600 13px/26px {FONT};color:#93C5FD">{pill_2}'
                 f'</span></td></tr>', width="auto", extra=";margin-top:18px")
             + f'<div style="padding-top:20px">{button("Open the Tracker  →", PORTAL, BLUE, width=220)}&nbsp;&nbsp;'
             f'{button("🔊 Listen: the last 2 days", LISTEN, "#F5D947", NAVY, width=250)}</div>'
@@ -901,9 +1054,10 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
 
     # ---- tiles
     tiles = (f'<tr><td bgcolor="{BG}" style="background:{BG};padding:16px 22px 8px">'
-             + T('<tr>' + tile(c["open"], "Open", f"of {c['total']} items", BLUE)
-                 + tile(c["p1_open"], "Needed for go-live", "P1, not done", RED)
-                 + tile(c["in_progress"], "In progress", "being worked on", AMBER)
+             + T('<tr>' + tile(all_open if ss else c["open"], "Open", f"of {all_total if ss else c['total']} items", BLUE)
+                 + tile(c["p1_open"], "Needed for go-live", "Sage X3, not done" if ss else "P1, not done", RED)
+                 + tile(all_working if ss else c["in_progress"], "Being worked on" if ss else "In progress",
+                        "in progress or in review" if ss else "being worked on", AMBER)
                  + tile(moved if not first else "—", "Moved since last email",
                         "new, started or done" if not first else "from the next email", TEAL) + '</tr>')
              + '</td></tr>')
@@ -925,20 +1079,31 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
     mine = []
     if reader_full:
         rf = reader_full.lower()
-        mine = sorted([i for i in open_ if rf in (i.get("owner") or "").lower()],
-                      key=lambda i: ({"P1": 0, "P2": 1}.get(i.get("priority"), 2), -age.get(i["id"], 0)))
+        soft_open = [i for i in soft if not done(i.get("status"))]
+        mine = sorted([i for i in open_ + soft_open if rf in (i.get("owner") or "").lower()],
+                      key=lambda i: ({"P1": 0, "P2": 1}.get(i.get("priority"), 2), bool(i.get("stream")),
+                                     -age.get(i["id"], 0)))
     oldest_q = max((age.get(i["id"], 0) for i in qs), default=0)
     pts = []
+    if ss:
+        slow = [f for f in figs if f["quiet"] is not None and f["quiet"] > 14 and f["open"]]
+        pts.append(f"<b>{all_open}</b> of {all_total} items are open across {len(ss)} work streams, and "
+                   f"<b>{all_working}</b> are being worked on.")
+        if slow:
+            pts.append("No change in Jira for over two weeks: "
+                       + ", ".join(f"<b>{esc(f['name'])}</b> (since {short_day(f['last'])})" for f in slow) + ".")
     if not first:
         pts.append(f"<b>{len(new)}</b> new, <b>{len(started)}</b> started and <b>{len(finished)}</b> finished since the "
                    f"last email.")
-    pts.append(f"<b>{c['p1_open']}</b> go-live items still open: <b>{len(todo_p1)}</b> not started"
+    pts.append(f"<b>{c['p1_open']}</b> {'Sage X3 ' if ss else ''}go-live items still open: <b>{len(todo_p1)}</b> not started"
                + (f", <b>{len(blocked)}</b> blocked" if blocked else "") + f", {count.lower()}.")
     if mine:
-        pts.append(f"<b>{len(mine)}</b> item{'s are' if len(mine) != 1 else ' is'} waiting on you - listed below.")
+        pts.append(f"<b>{len(mine)}</b> item{'s are' if len(mine) != 1 else ' is'} waiting on you - "
+                   + ("the most urgent are listed below." if len(mine) > 10 else "listed below."))
     if qs:
         pts.append(f"<b>{len(qs)}</b> Customer Services questions open; the longest has waited <b>{oldest_q}</b> days.")
-    pts.append("Click an item's title to open it in the Tracker, or its number to open it in Jira. "
+    pts.append(("Click any item to open it. " if ss else
+                "Click an item's title to open it in the Tracker, or its number to open it in Jira. ")
                + (f"&#128264; <b>Listen</b>: the spoken briefing of the last two working days is attached "
                   f"(<b>{esc(audio[0])}</b>)." if audio else
                   f"<a href=\"{esc(LISTEN)}\" style=\"color:{BLUE};font-weight:700;text-decoration:none\">🔊 Listen</a> to "
@@ -952,6 +1117,16 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
     mine_sec = (section(f"Waiting on you &nbsp;<span style=\"color:{BLUE}\">{len(mine)}</span>",
                         item_rows([(i, None) for i in mine], jira_url, limit=10),
                         "Items with your name as the owner, go-live items first.", "For you") if mine else "")
+
+    over = ""
+    if ss:
+        read = str(sdoc.get("jira_read", ""))
+        over = (section("Every work stream", overview_table(figs),
+                        "Each bar is one stream's items by status. A last change over two weeks old is in amber."
+                        + (f" The four other streams are as read from Jira on {short_day(read)}{read[10:]}." if read else ""),
+                        "Management overview")
+                + section("What each stream is working on", working_on(ss),
+                          "The items in progress that changed most recently, go-live ones first.", "Now"))
 
     # ---- since yesterday
     if first:
@@ -1046,7 +1221,7 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
         f'<tr><td align="center" style="padding:24px 10px">'
         f'<table role="presentation" class="wrap" width="680" cellpadding="0" cellspacing="0" bgcolor="{PAPER}" '
         f'style="width:680px;max-width:680px;background:{PAPER};border-radius:14px;box-shadow:0 2px 14px rgba(15,23,42,.08)">'
-        + head + tiles + intro + alert + mine_sec + secure_notice(today)
+        + head + tiles + intro + over + alert + mine_sec + secure_notice(today)
         + section("Since the last email", mv, "" if first else f"Compared with the email of {esc(since[:16].replace('T', ' '))}.",
                   "What moved")
         + section(f"Needed for go-live &nbsp;<span style=\"color:{RED}\">{len(p1)}</span>",
@@ -1054,10 +1229,10 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
                   "P1 items not done yet - blocked and in-progress first.", "Go-live")
         + section("Go straight to your screen", screens_block(), "Each link opens that screen in SDI Intelligence.",
                   "SDI Intelligence")
-        + section("The programme at a glance", glance,
+        + section("Sage X3 and the new server at a glance" if ss else "The programme at a glance", glance,
                   "Every item by status, and how far the go-live items have come.", "Progress")
         + trend
-        + section("Every workstream", workstreams, "Each bar is a workstream's items by status; open items on the right.",
+        + section("Sage X3, area by area" if ss else "Every workstream", workstreams, "Each bar is a workstream's items by status; open items on the right.",
                   "Progress")
         + section("Where the open work is", areas, area_note, "By area")
         + section("How long items have been open", ageing, age_note, "Age")
@@ -1072,12 +1247,16 @@ def build(items, doc, state, reader="", today=None, history=None, reader_full=""
         f'&nbsp;&nbsp;{button("Open Jira", jira_home, NAVY, width=150)}</td></tr>'
         f'<tr><td style="padding:18px 28px 26px;font:400 11px/17px {FONT};color:{MUTED};border-top:1px solid {LINE}">'
         f'Sent at 9am and 5pm every weekday by SDI Intelligence from the Tracker\'s own list (Jira, Customer Services\' questions '
-        f'and the data-migration fixes), with what people typed on the Tracker page. An item\'s number opens it in Jira, '
+        f'and the data-migration fixes), with what people typed on the Tracker page'
+        + (', and from Jira for the other AI and software work. The Tracker page itself is Sage X3 only' if ss else '')
+        + f'. An item\'s number opens it in Jira, '
         f'its title opens it in the Tracker. The Tracker opens on the SDI network: '
         f'<a href="{esc(PORTAL)}" style="color:{BLUE}">{esc(PORTAL)}</a>. To be added or taken off this email, email '
         f'James Gray.</td></tr>'
         '</table></td></tr></table></body></html>')
     subject = (f"Daily Tracker: {c['open']} open, {c['p1_open']} for go-live · {count}")
+    if ss:
+        subject = f"Daily Tracker, AI and software: {all_open} open, {c['p1_open']} for Sage X3 go-live · {count}"
     return subject, body
 
 
@@ -1267,10 +1446,12 @@ def main(argv=None):
         set_outside()                                # the Tracker links: the outside address, when published
     state = _read_json("state.json", {})
     today = dt.date.today()
+    sdoc, soft = software()
+    inside = lambda tags: [] if "external" in tags else soft     # the other streams stay inside SDI
     if a.cmd == "preview":
         tags = {t for t in a.tags.split(",") if t}
         subject, body = build(visible(items, tags), doc, state, a.name or (first_name(a.to) if a.to else ""), today,
-                              reader_full=full_name(a.to) if a.to else "")
+                              reader_full=full_name(a.to) if a.to else "", soft=inside(tags), sdoc=sdoc)
         Path(a.out).write_text(body, encoding="utf-8")
         print(subject)
         print(a.out)
@@ -1287,6 +1468,8 @@ def main(argv=None):
     if a.cmd == "check":
         r = recipients()
         print(f"Items: {ITEMS} ({len(items)}); page edits: {RUNS}; this email's folder: {HOME}")
+        print(f"The other AI and software work: {SOFTWARE} ({len(soft)} tickets"
+              + (f", read from Jira {sdoc.get('jira_read')})" if soft else "; not there - the email is Sage X3 only)"))
         print(f"Recipients ({len(r)}): " + ", ".join(f"{x}{' [' + ','.join(sorted(t)) + ']' if t else ''}" for x, t in r))
         try:
             mc = mail_conf()
@@ -1319,6 +1502,8 @@ def main(argv=None):
         k = tuple(sorted(tags))
         if k not in audio:
             lines = briefing_lines(view, today, max_new=5, max_up=6)   # about 2 minutes
+            if inside(tags):
+                lines[1:1] = overview_lines(stream_figures(streams(view, soft, sdoc), today)) + ["Now Sage X3 in detail."]
             wav, note = speak_wav(lines, HOME / f"briefing_{'_'.join(k) or 'internal'}.mp3")
             name = f"SDI Tracker briefing - {today:%a} {today.day} {today:%b}{wav.suffix if wav else '.mp3'}"
             audio[k] = ((name, minutes(lines), wav.read_bytes(),
@@ -1327,14 +1512,15 @@ def main(argv=None):
                                                                  else f"not attached - {note}"))
         a_file, a_note = audio[k]
         subject, body = build(view, doc, state, first_name(to), today, reader_full=full_name(to),
-                              audio=(a_file[0], a_file[1]) if a_file else None, view="_".join(k) or "internal")
+                              audio=(a_file[0], a_file[1]) if a_file else None, view="_".join(k) or "internal",
+                              soft=inside(tags), sdoc=sdoc)
         miss = send_one(conf, to, subject, body, [(a_file[0], a_file[3], a_file[2])] if a_file else None)
         with open(HOME / "sent.log", "a", encoding="utf-8") as f:
             f.write(f"{dt.datetime.now().isoformat(timespec='seconds')}\t{to}\t{subject}"
                     + (f"\t{miss}" if miss else ("\twith the briefing" if a_file else f"\tno briefing: {a_note}")) + "\n")
         print(f"sent to {to}: {subject}" + (f" - {miss}" if miss else ""))
     if not a.to:
-        remember(items, today)
+        remember(items, today, soft, sdoc)
     return 0
 
 

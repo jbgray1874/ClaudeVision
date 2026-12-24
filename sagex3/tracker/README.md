@@ -56,7 +56,17 @@ Then commit, pull and robocopy. What people typed is kept, because it's stored s
 - INT-X3-01 / 03 / 05 / 06, REP-X3-01 and UAT-01, with their children;
 - top-level items with an X3 reference (REP, EST, LO, CS, MIG, SHT, OPP, PM).
 
-## The daily email (10 Dec)
+## The daily email (10 Dec; a management overview since 24 Dec)
+
+**24 Dec (James):** the email covers all AI and software work, one row per work stream: Sage X3, New server, Estimating,
+Creative Design, Technical Design and SDI Apps. **The Tracker page stays Sage X3 only.**
+
+- `software_items.json` holds every Jira ticket that isn't on the Tracker page. `build_software.py` makes it from a Jira
+  export of both projects (SCRUM and SDI), with names taken out of the titles by a private list. Only the email reads it.
+- A ticket with tickets under it is a heading and isn't counted.
+- Acuity's copy (`external`) never includes it. Without the file, the email is the Sage X3 one it was.
+- The other streams are as last read from Jira, and the email says when. A daily reading, and a second page for all of
+  this, come with the new server (SCRUM-433).
 
 `tracker_digest.py` emails where the Tracker stands every weekday morning: the open, go-live (P1) and in-progress counts,
 the go-live countdown, every item added, started or finished since the email before, what people typed on the page,
