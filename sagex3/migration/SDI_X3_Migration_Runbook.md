@@ -12322,3 +12322,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Correction to the 23 Dec entry.** VM 1 is Windows 11 on purpose: it is for estimating, SOLIDWORKS and the graphics card (epic SCRUM-280), and stays as built. The message sent to IT on 23 Dec asked for Windows Server instead; a correction is drafted. The proposal is a third, small Windows Server VM for the portal.
   - **The two Windows points, checked with Microsoft's pages:** the Windows 11 licence lets up to 20 other devices use a short list of features (file sharing, printing, IIS and similar); the outside-access connector needs Windows Server 2016 or later.
   - **Service accounts (SCRUM-303):** IT asked on 22 Dec what to create, and were waiting on us. Proposed on the ticket: two ordinary domain users, one for the estimating runner and one for the SDI Intelligence service. James to confirm.
+- **11:31 - James is signed in to VM 1 on the new server by Remote Desktop.** IT is on holiday, so James did it. The admin login's name in the domain is not the one IT gave. James reset its password from SDI-APP01.
+  - **For next time:** PowerShell ISE can't show a typed prompt, so `net user <name> * /domain` hangs in it. Nothing is changed when that happens. Use a command that opens a pop-up (`Get-Credential`), or an ordinary PowerShell window.
+  - Remote Desktop offers the everyday login first: More choices > Use a different account.
+  - **Next:** a read-only check of VM 1, then of the host, against the open tickets (SCRUM-302, 304, 305, 309, 322, 323, 324).
