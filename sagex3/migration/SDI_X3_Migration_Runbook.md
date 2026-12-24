@@ -1549,6 +1549,17 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
 
 ### The go-live run (31 Dec) – what differs
 
+**Taken in two stages (James, 24 Dec 2026):**
+
+| When | What | Extracts |
+|---|---|---|
+| 24 Dec, after the last booking | sales orders (YA004SOHPJ), works orders (YA004MFG), the sales text (ZSDIITMTXT) | `add_open_accounts_to_xref.sql`, then `extract_transactions`, `extract_products`, `extract_accounts`, `extract_routes`, `bins_and_delivery` |
+| 1 Jan | purchase orders (YA004POH) with the finance data (YA004BICY, YA004BISY). Stock (YA004SMR) with them: proposed, James to confirm | the whole of step 3 again |
+
+- **Stock and purchase orders must be taken at the same moment.** Goods received between the two would come off the PO and never reach the stock, or be counted twice.
+- `extract_transactions.sql` returns every file's rows each time, so the 1 January run also shows any sales or works order that moved after 24 December: compare the two before the live load.
+- Sales orders on their own: `order_layout.py ... --only YA004SOHPJ`.
+
 - Target: the go-live Sage X3 folder - its lists pulled with its own `--env`, `--target` set to its name.
 - `--stock-date 20261231`; costs dated 2027 (automatic); `--load-day` = the day Acuity loads in January.
 - Not in this set: a whole customer / supplier master-data reload (section 0 table: "not yet one step"). Accounts the
@@ -12343,3 +12354,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Built:** the extract already returns each line's Access order number (REF_ORDER_NUMBER), so no SQL changes. Inside the build it travels in the blank Order no, so every check still reads the columns it always did; `scripts/order_layout.py` puts it in Acuity's column as the files are written: `rules_gate.py` does it for the zip, and the command on its own makes `YA004SOHPJ_SDI.txt` / `YA004POH_SDI.txt` and fills in Ethan's two workbooks. New rules check 392: every order line has a number, an order's lines share one and stay together. The command also compares each Access number's lines and quantity with the extract and stops on any difference. `test_order_layout.py` ALL PASS, also with Ethan's own workbooks. Not yet run on real orders.
   - **Needs:** `add_open_accounts_to_xref.sql`, then the extracts after the last booking in Access. `branch_addresses.sql` isn't needed any more, and bank details are keyed by Finance.
   - **To ask Acuity (email drafted):** the same column on the works order file (YA004MFG), and that the field can be searched and read through the API: the invoice matching can then find a migrated PO by its Access number on Sage X3 itself (SCRUM-384).
+- **16:44 - Two stages agreed (James; SCRUM-429):** sales orders and works orders today; purchase orders on 1 January "along with other finance data", because they will still change. Section 12 has the table. James OK'd the reply to Ethan on the new templates (SCRUM-392). This moves the purchase orders from Marc's plan of 22 Dec (all four files on 24 Dec, in SDI Mig 29 Dec, PROD 30 Dec), so Marc needs telling. Sales text (over 90 characters, Techtronic): built this morning from the 21 Dec extract, 40 products; to be rebuilt from today's products extract.

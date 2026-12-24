@@ -3643,7 +3643,7 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-24",
    "sdi_only": false,
-   "next_action": "James: the extracts after the last booking in Access; then the two completed templates go to Ethan. Acuity: the same column for works orders."
+   "next_action": "James: today's extracts, then the completed sales order template goes to Ethan. Purchase orders: 1 January. Acuity: the same column for works orders."
   },
   {
    "id": "SCRUM-393",
@@ -4295,17 +4295,17 @@
    "group": "Data migration",
    "area": "Data Migration",
    "title": "Cut-over 24 Dec: rebuild the go-live master data set and stock file from a fresh Access extract",
-   "status": "To Do",
+   "status": "In Progress",
    "priority": "P1",
    "owner": "James Gray",
    "raised_by": "James Gray",
    "raised": "2026-12-18",
-   "answer": "18 Dec 10:59: one command (scripts/build_golive_set.py) rebuilds the amended set; tested identical. Stock file prices made lines at the same standard. Steps in runbook 12c. | 21 Dec 08:28: waiting for James Ryan / Simon to finish changing Access; re-run = same logic on a fresh extract; build lists every change since the last set (--previous-set). Lot-cost edits reach the stock file only where the material field is empty.",
+   "answer": "18 Dec 10:59: one command (scripts/build_golive_set.py) rebuilds the amended set; tested identical. Stock file prices made lines at the same standard. Steps in runbook 12c. | 21 Dec 08:28: waiting for James Ryan / Simon to finish changing Access; re-run = same logic on a fresh extract; build lists every change since the last set (--previous-set). Lot-cost edits reach the stock file only where the material field is empty. 24 Dec: taken in two stages. Sales orders and works orders today; purchase orders on 1 January with the finance data.",
    "finance_only": "",
    "kind": "",
-   "jira_updated": "",
+   "jira_updated": "2026-12-24",
    "sdi_only": "",
-   "next_action": "",
+   "next_action": "James: today's extracts after the last booking in Access; confirm that stock is taken with the purchase orders on 1 January; tell Marc the purchase orders move.",
    "latest": "",
    "updated": ""
   },

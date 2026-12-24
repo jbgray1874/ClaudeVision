@@ -9,7 +9,10 @@ else: Order no blank, the Access number in YA031MIGREF. rules_gate.py does it as
 does it for the two order files on their own and fills in Ethan's workbooks:
 
     python order_layout.py <folder with the two built load files> --extract extract_transactions.txt --templates <folder
-           with Ethan's two guide_V2 workbooks> --out <folder>
+           with Ethan's two guide_V2 workbooks> --out <folder> [--only YA004SOHPJ]
+
+--only: one of the two. James, 24 Dec: sales orders (and works orders) are taken on 24 December, purchase orders on
+1 January with the finance data.
 
 It stops, and writes nothing, unless every line has an Access number, an order's lines share one number and stay together,
 and each number has the lines and the quantity Access has for it.
@@ -145,13 +148,14 @@ def main(argv=None):
     ap.add_argument("built")
     for k in ("extract", "templates", "out"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--only", choices=list(FILES), help="just this file")
     a = ap.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rebuild"))
     from common import read_grids
     (grids, _), ready, wrong = read_grids(a.extract), {}, []
     if not {f["grid"] for f in FILES.values()} <= set(grids):
         raise SystemExit(f"STOP - {a.extract}: no SOH or POH grid - was the whole of extract_transactions.sql saved?")
-    for kind in FILES:
+    for kind in [a.only] if a.only else FILES:
         src = [p for p in sorted(Path(a.built).rglob("*.txt")) if kind_of(p.name) == kind and "fix_first" not in str(p)]
         guide = [p for p in sorted(Path(a.templates).glob("*.xlsx")) if kind_of(p.name) == kind]
         if len(src) != 1 or len(guide) != 1:

@@ -89,6 +89,10 @@ got = (tmp / "out" / "YA004POH_SDI.txt").read_bytes().decode("cp850").split("\r\
 ok("purchase order file", got[1].split(";")[:5], ["S01A", "", "5000002", "20261201", "CCC500"])
 ws = load_workbook(tmp / "out" / "YA004SOHPJ_V2_SDI.xlsx")["Data with Headings"]
 ok("Ethan's workbook: his headings, our lines, no examples", (ws["D1"].value, ws["D3"].value, ws["C3"].value, ws.max_row), (O.FIELD, "1001", None, 5))
+(tmp / "built" / "YA004POH_guide_MAPPED_clean_run.txt").rename(tmp / "po.keep")
+ok("--only: sales orders on their own", (O.main([str(tmp / "built"), "--extract", str(tmp / "x.txt"), "--templates", str(tpl), "--out",
+   str(tmp / "one"), "--only", "YA004SOHPJ"]), sorted(p.name for p in (tmp / "one").iterdir())), (0, ["YA004SOHPJ_SDI.txt", "YA004SOHPJ_V2_SDI.xlsx"]))
+(tmp / "po.keep").rename(tmp / "built" / "YA004POH_guide_MAPPED_clean_run.txt")
 lost = grid("YA004SOHPJ", sos + [so("1003", "BBB100", "1000", "P1", "4")]) + [[""]] + grid("YA004POH", pos)
 (tmp / "y.txt").write_text("\r\n".join("\t".join(r) for r in lost) + "\r\n", encoding="utf-8")
 try:
