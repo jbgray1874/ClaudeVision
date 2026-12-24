@@ -817,6 +817,10 @@ def main():
             n = dict(GRIDS)[k]
             if g[k] and len(g[k][0]) > n:
                 g[k].sort(key=lambda r: (r[n].strip(), float(r[ln] or 0)))
+                # 24 Dec (SCRUM-392): the Access order number travels in the blank 'Order no'; order_layout.py puts it in
+                # Acuity's YA031MIGREF column as the files are written for them
+                for r in g[k]:
+                    r[{"SOH": 2, "POH": 1}[k]] = r[n].strip()
         blocks = [["X\t0"]] * 6 + [["\t".join(r[:n]) for r in g[k]] for k, n in GRIDS]
         n_accounts = {r[0]: r[1] for r in g["CHECK"]}
         if n_accounts.get("new customer accounts in the cross-reference") == "0":

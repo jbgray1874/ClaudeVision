@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from openpyxl import load_workbook                                   # noqa: E402
+from order_layout import to_build                                    # noqa: E402
 
 ENC = "cp850"
 FIX_FIRST = "4_fix_first_load_after_the_fix"
@@ -44,7 +45,7 @@ WHAT = [
     ("YA004BISY", "Supplier open items (purchase ledger)"),
 ]
 # columns that move with the load day (past dates become it): a row whose only change is one of these is 're-dated'
-DATED = {"YA004POH": [12], "YA004SOHPJ": [5, 8], "YA004MFG": [3, 4]}
+DATED = {"YA004POH": [1, 12], "YA004SOHPJ": [2, 5, 8], "YA004MFG": [3, 4]}
 # description columns: a row whose only change is one of these (and the dates) is 're-described'
 DESCRIBED = {"ZSDIITM": [2, 3, 4], "YA004SOHPJ": [17], "YA004POH": [8]}
 FIXES = [
@@ -96,7 +97,7 @@ def load_files(files, fix_first=False):
             continue
         k = kind_of(n)
         if k:
-            out.setdefault(k, []).extend(rows_of(b))
+            out.setdefault(k, []).extend(to_build(k, r) for r in rows_of(b))
     return out
 
 

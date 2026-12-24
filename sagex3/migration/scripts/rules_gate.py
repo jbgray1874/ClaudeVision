@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "rebuild"))
 
+import order_layout as OL                                     # noqa: E402
 import x3_refusals as RF                                      # noqa: E402
 
 FIX_FIRST = "4_fix_first_load_after_the_fix"
@@ -144,10 +145,13 @@ def check(files, a):
         g.add("1c", n, "CRLF after every line", 0 if (not b or (b.endswith(b"\r\n") and b.count(b"\n") == b.count(b"\r\n"))) else 1,
               ["a line ends without CRLF"])
         lines = text[:-2].split("\r\n") if text.endswith("\r\n") else text.split("\r\n")
-        rows = [ln.split(";") for ln in lines if ln != ""]
+        rows = [OL.to_build(k, ln.split(";")) for ln in lines if ln != ""]      # a sent file is in Acuity's columns
         g.add("1c", n, "no quotes", sum(1 for ln in lines if '"' in ln), [f"line {i + 1}" for i, ln in enumerate(lines) if '"' in ln])
         bad = [i + 1 for i, r in enumerate(rows) if len(r) != KINDS[k]["n"]]
         g.add("9", n, f"field count = template ({KINDS[k]['n']})", len(bad), [f"line {i}" for i in bad])
+        if k in OL.FILES:                                 # 24 Dec (SCRUM-392): the Access order number on every order
+            no = OL.problems(k, rows) if not bad else []
+            g.add("392", n, "every order carries its Access order number", len(no), no)
         parsed[n] = (k, rows)
     # S codes made for PHANT parts (Marc, 7 Dec: FGML), listed by the build - products to be loaded first
     for n, b in files.items():
@@ -521,7 +525,13 @@ def main(argv=None):
         with zipfile.ZipFile(a.zip, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(src.rglob("*")):
                 if f.is_file():
-                    z.write(f, f.relative_to(src))
+                    k, name = OL.kind_of(f.name), str(f.relative_to(src)).replace("\\", "/")
+                    if k and f.suffix.lower() == ".txt":      # 24 Dec: the order files in Acuity's columns
+                        z.writestr(name, OL.text_for_acuity(k, f.read_bytes()))
+                    elif k and f.suffix.lower() == ".xlsx":
+                        z.writestr(name, OL.workbook_for_acuity(k, f.read_bytes()))
+                    else:
+                        z.write(f, name)
         print(f"-> {a.zip} (with RULES_CHECK.md)")
     return 0
 
