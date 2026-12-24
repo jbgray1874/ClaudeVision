@@ -6,8 +6,12 @@ ZSDIITMTXT (24 Dec 2026, SCRUM-414 / CSQ-51).
 Acuity's template, 24 Dec: two columns, ; separated: product code; the text between <p> and </p>; CR LF after each line.
 
     python sales_text_file.py <ZSDIITM file> <run>/out/ZSDIITM_product_texts.csv --out <folder> [--all] [--over 90]
+    python sales_text_file.py <ZSDIITM file> <the names file> --out <folder> --whole <run>/out/ZSDIITM_product_names.csv
+           [--ordered account_products.txt]
     python sales_text_file.py --test
 
+--whole (James, 24 Dec: "we need the FULL list - not just the ones greater than 30 x 3"): every product of the account, its
+whole name whatever its length. --ordered adds what the account has ordered (sql/account_products.sql), whatever its name says.
 By default only the products asked for on 24 Dec: codes or names carrying the account's own code words (WORDS below).
 --all takes every product. A name goes in when it is over 90 characters, or shorter but still cut off by the way words
 break over the three lines; --over 90 keeps to the first kind. Names come from the build, so from that day's Access.
@@ -27,7 +31,7 @@ sys.path.insert(0, str(HERE))
 from long_product_names import cut_off  # noqa: E402
 
 # the account's code words, and its own article numbers (4939... / 5139...)
-WORDS = re.compile(r"^TIE\d*-|\bTTI\b|MILW|\bRYO|\bAEG\b|\b(?:4939|5139)\d{6}\b", re.I)
+WORDS = re.compile(r"^TIE\d*-|\bTIE\d\d|\bTTI\b|MILW|\bRYO|RYOBI|\bAEG\b|\b(?:4939|5139)\d{6}\b", re.I)
 NOTES = re.compile(r"\bGBP\b|£|\bEUR\b|ONCE STOCK|STOCK GONE|REPLACED|NEXT ORD|ON ORDER|CH[A]?NGE\b|LEAD TIME|CHECK WEB|NEW DRAWING|NEW ONE|\bUSE\b.*\bINSTEAD", re.I)
 
 
@@ -67,6 +71,24 @@ def everyone(items, texts, rows):
     return sorted(out, key=lambda r: (-r[6], r[0]))
 
 
+def whole(items, texts, names, ordered=()):
+    """(rows for the file, ordered codes the product file doesn't have): every product of the account with its whole name."""
+    fits = {r[0]: r[7] for r in everyone(items, texts, choose(items, texts))}
+    missing = []
+    for code in ordered:
+        hits = [c for c in (code, code + "S") if c in items]          # a sub-assembly is ordered on its S copy
+        missing += [] if hits else [code]
+        for c in hits:
+            fits.setdefault(c, "Ordered by the account; nothing in the name says so")
+    rows = []
+    for code, how in fits.items():
+        how = how.replace("In the text file: ", "Cut off by the three lines: ").replace(", but still cut off", "")
+        f, name = items[code], clean(names.get(code) or items[code][2])
+        note = NOTES.search(name)
+        rows.append((code, f[0], *f[2:5], name, len(name), how, note.group(0) if note else ""))
+    return sorted(rows, key=lambda r: r[0]), missing
+
+
 def read(itm, texts):
     items = {f[1]: f for f in (ln.split(";") for ln in Path(itm).read_text(encoding="cp850").splitlines()) if len(f) > 4}
     with open(texts, encoding="utf-8-sig", newline="") as fh:
@@ -90,7 +112,7 @@ def write(rows, out, all_of_them=()):
                                       "Sales text can print on the customer's paperwork"],
                  *([[k, f"{v:,}"] for k, v in [("All the account's products", len(all_of_them)),
                                                *Counter(r[7] for r in all_of_them).most_common()]] if all_of_them else []),
-                 [], ["TABS"], ["Sales text", "Every line of ZSDIITMTXT_SDI.txt, longest first, beside the three descriptions Sage X3 holds."],
+                 [], ["TABS"], ["Sales text", "Every line of ZSDIITMTXT_SDI.txt beside the three descriptions Sage X3 holds."],
                  ["Wording to check", "The lines to read before the file is loaded. Correct the name in Access, and the next build carries it."],
                  *([["All products", "Every one of the account's products in the go-live product file, and how its name fits."]] if all_of_them else [])):
         ws.append(line)
@@ -124,6 +146,9 @@ def test():
     assert [(r[0], r[7]) for r in full] == [("TIE-1", "In the text file: over 90 characters"), ("TIE-3", "In the text file: 90 or under, but still cut off"),
                                             ("V1", "In the text file: 90 or under, but still cut off"),
                                             ("TIE-2", "Fits in the three lines")], full
+    w, gone = whole(items, texts, {"TIE-2": "SHORT", "TIE-1": long, "OTHER": "PLAIN"}, ["OTHER", "OLD1"])
+    assert [(r[0], r[5]) for r in w] == [("OTHER", "PLAIN"), ("TIE-1", clean(long)), ("TIE-2", "SHORT"), ("TIE-3", "ONE TWO"),
+                                         ("V1", "V1 FOR MILWAUKEE")] and gone == ["OLD1"], w
     with tempfile.TemporaryDirectory() as t:
         write(rows, t, full)
         b = (Path(t) / "ZSDIITMTXT_SDI.txt").read_bytes()
@@ -139,6 +164,8 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--over", type=int)
+    ap.add_argument("--whole", help="ZSDIITM_product_names.csv: every product of the account, any length")
+    ap.add_argument("--ordered", help="the output of sql/account_products.sql")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     if a.test:
@@ -146,6 +173,17 @@ def main():
     if not (a.itm and a.texts and a.out):
         ap.error("the ZSDIITM file, the names file and --out are needed")
     items, texts = read(a.itm, a.texts)
+    if a.whole:
+        ordered = []
+        if a.ordered:
+            sys.path.insert(0, str(HERE.parent / "rebuild"))
+            from common import product_code, read_grids
+            ordered = [product_code(r[0]) for r in read_grids(a.ordered)[0]["ORDERED"]]
+        with open(a.whole, encoding="utf-8-sig", newline="") as fh:
+            rows, missing = whole(items, texts, {r["product"]: r["name"] for r in csv.DictReader(fh)}, ordered)
+        print(len(rows), "products", dict(write(rows, a.out)), dict(Counter(r[1] for r in rows)), "| wording to check", sum(bool(r[8]) for r in rows),
+              "| ordered", len(ordered), "of which not in the product file", len(missing), missing[:20])
+        return
     rows = choose(items, texts, a.all, a.over)
     full = [] if a.all else everyone(items, texts, rows)
     print("all of the account's products", len(full), dict(Counter(r[7] for r in full)))

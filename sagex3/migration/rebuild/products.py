@@ -285,7 +285,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         return ("PHANT" if comps.get(x) and parents.get(x) else "FGML" if comps.get(x)
                 else "RAWML" if parents.get(x) else "FGSL")
 
-    rows, held, codes_only, grouped, desc_check, run_ons, full_names = {}, [], [], [], [], [], {}
+    rows, held, codes_only, grouped, desc_check, run_ons, full_names, names = {}, [], [], [], [], [], {}, {}
     drawings = {}                                     # product -> (drawing, revision, where it goes), SCRUM-411
     customs = {}                                      # product -> (commodity code, origin, check), SCRUM-374
     ptype = {}                                        # product -> Access part Type (PMA_OTHER_FIELD), SCRUM-427
@@ -407,6 +407,8 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         # to the sales text too. The descriptions themselves don't change.
         if x not in full_names and len(full3) > 30 and not code_only(full3, x):
             full_names[x] = full3
+        # 24 Dec (James: "we need the FULL list, not just the ones greater than 30 x 3"): every product's whole name
+        names[x] = full3 if len(full3) > 3 and not code_only(full3, x) else d1
         rows[x] = [cat, x, d1, d2, d3] + units
 
     # ---- PHANT: the usage test --------------------------------------------------------------
@@ -680,6 +682,12 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         for s_ in sorted(S_COPIES):                          # a PHANT's S copy carries the same name
             if s_ in full_names:
                 w.writerow([S_COPIES[s_], full_names[s_], ean_of(full_names[s_])])
+
+    with open(out.with_name("ZSDIITM_product_names.csv"), "w", encoding="utf-8", newline="") as f:   # every product, any length
+        w = csv.writer(f)
+        w.writerow(["product", "name"])
+        w.writerows([x, names[x]] for x in sorted(names) if x in rows)
+        w.writerows([S_COPIES[s_], names[s_]] for s_ in sorted(S_COPIES) if s_ in names)
 
     # read back: what was saved is what was built
     got = [r for r in load_workbook(out, read_only=True)["Data with Headings"].iter_rows(min_row=4, values_only=True)
