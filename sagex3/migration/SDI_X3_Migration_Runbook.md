@@ -1553,8 +1553,8 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
 
 | When | What | Extracts |
 |---|---|---|
-| 24 Dec, after the last booking | sales orders (YA004SOHPJ), works orders (YA004MFG), the sales text (ZSDIITMTXT) | `add_open_accounts_to_xref.sql`, then `extract_transactions`, `extract_products`, `extract_accounts`, `extract_routes`, `bins_and_delivery` |
-| 1 Jan | purchase orders (YA004POH) with the finance data (YA004BICY, YA004BISY). Stock (YA004SMR) with them: proposed, James to confirm | the whole of step 3 again |
+| Now (from 27 Dec), nobody booking | sales orders (YA004SOHPJ), works orders (YA004MFG) | `add_open_accounts_to_xref.sql`, then four in one sitting: `extract_transactions`, `extract_products`, `extract_accounts`, `extract_routes`. Build with `run_transactions.py --without-stock --load-all`; no bins file needed |
+| 1 Jan | purchase orders (YA004POH), stock (YA004SMR), sales ledger (YA004BICY), purchase ledger (YA004BISY) - confirmed 27 Dec; the final sales text (ZSDIITMTXT, with `account_products.sql`) | the whole of step 3 again |
 
 - **Stock and purchase orders must be taken at the same moment.** Goods received between the two would come off the PO and never reach the stock, or be counted twice.
 - `extract_transactions.sql` returns every file's rows each time, so the 1 January run also shows any sales or works order that moved after 24 December: compare the two before the live load.
@@ -12405,3 +12405,6 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Deploy before 1 January:** the job keeps Access's December lines on 1 and 4 January with this query, and re-checks December on 5 January.
   - Tests: `test_rebate_monthly.py`, 7 new checks, all pass. Last year's figures don't change.
 - **00:05 - New server: can only the Sage X3 menu items move, or all of SDI Intelligence? (James)** Checked in the code: the Sage X3 screens are routes and menu entries inside the one portal service (`add_live_orders_to_portal.py`), sharing its sign-in, settings file, outside address and jobs. Moving only those means running and updating two portals, with two addresses and two sign-in set-ups. **Proposed: the whole of SDI Intelligence moves once, after go-live, to a small Windows Server VM (SCRUM-430), built and tested beside the current server (SCRUM-431), then switched over in one evening (SCRUM-432).** Other suppliers' software on the current server stays. After the move, the Sage X3 connected applications need the new address if it changes.
+- **20:38 - Fewer scripts for the sales and works orders (James: "why did we run so much more?").** The full rebuild on 21 Dec needed every extract, because it made products, BOMs, routes, costs, suppliers and stock. Orders alone need **four**: transactions, products, accounts and routes, in one sitting (the rules check fails extracts more than 60 minutes apart). Two on the list given to James weren't needed now: `bins_and_delivery` is for stock, and `account_products` is for the final sales text; both move to 1 January.
+  - `run_transactions.py --without-stock` no longer asks for the bins file.
+  - **Dry run on made-up orders** (400 sales lines, 300 works orders, real product codes): both files built and passed their checks, and `order_layout.py` put the Access order number on all 200 orders in Acuity's V2 layout. The rules check's other failures were the made-up ledger rows, the missing stock file (left out on purpose) and the old date of the 21 Dec products.

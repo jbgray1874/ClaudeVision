@@ -674,6 +674,9 @@ def reference_inputs(run, work, a):
     bins = Path(a.bins) if a.bins else _first(ref, "bins_and_delivery*.txt", "bins*.txt", "bins*.rpt")
     if bins and bins.exists():
         shutil.copy(bins, work / "bins" / "out.txt")
+    elif getattr(a, "without_stock", False):
+        # 27 Dec: no stock file in this run, so its bins aren't needed (sales and works orders before 1 January)
+        (work / "bins" / "out.txt").write_text("WH01\tA001\t0\t0\t0\t0\n", encoding="utf-8")
     else:
         problems.append(f"the output of sql/bins_and_delivery.sql (read-only): put it in {ref} as bins_and_delivery.txt")
     for name, attr, stem, not_ in (("customers", "customers", "YA004BPC", "YA004BPCDL"),
