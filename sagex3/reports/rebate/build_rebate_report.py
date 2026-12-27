@@ -84,6 +84,22 @@ def read_excluded(path):
             for r in csv.DictReader(open(f, encoding="utf-8-sig")) if (r.get("customer_code") or "").strip()}
 
 
+def read_months(path=None):
+    """27 Dec (Nick Garrish, 23 Dec): a line counted in another month than its due date's, one row each in
+    rebate_months.csv: {(part, due date): (year, month)}."""
+    f = Path(path or HERE / "rebate_months.csv")
+    if not f.exists():
+        return {}
+    return {(part_key(r["part_code"]), day(r["due_date"])): tuple(int(x) for x in r["month"].split("-"))
+            for r in csv.DictReader(open(f, encoding="utf-8-sig")) if (r.get("part_code") or "").strip()}
+
+
+def looks_morrisons(r):
+    """A Morrisons goalpost or branded bay by its code or description, on the commission list or not."""
+    return (part_key(r.get("part_code")).startswith(("10932", "12264", "LRS01", "WMM01GOAL"))
+            or "MORRISON" in (r.get("description") or "").upper())
+
+
 def read_lines(path):
     text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     delim = "\t" if text.split("\n", 1)[0].count("\t") > text.split("\n", 1)[0].count(",") else ","
@@ -92,7 +108,7 @@ def read_lines(path):
 
 
 def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=None, sample=False, start=None,
-          excluded_path=None, source="Access SupplyChain"):
+          excluded_path=None, source="Access SupplyChain", months_path=None):
     """start: the Morrisons year's first month, e.g. (2026, 11) - the report runs from it to `end` (the latest complete
     month, the one to accrue); without it, the rolling 12 months ending with `end`, as before."""
     out = Path(out_dir)
@@ -109,11 +125,16 @@ def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=No
              if r["part_code"].strip()]
     pset = {part_key(p) for p in parts}
     excluded = read_excluded(excluded_path)
+    moved = read_months(months_path)
 
-    rows, skipped, left_out = [], 0, []
+    rows, skipped, left_out, unlisted = [], 0, [], []
     for r in read_lines(lines_path):
         if part_key(r["part_code"]) not in pset:
             skipped += 1
+            w = day(r.get("due_date")) or day(r.get("invoice_date"))
+            if (looks_morrisons(r) and r["customer_code"].strip().upper() not in excluded
+                    and w and (w.year, w.month) in window and window.index((w.year, w.month)) <= latest):
+                unlisted.append(r)
             continue
         if r["customer_code"].strip().upper() in excluded:
             # listed only when it falls in the period reported (a Morrisons line from an earlier year isn't news)
@@ -125,7 +146,10 @@ def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=No
         d = {"invoice": day(r.get("invoice_date")), "due": day(r.get("due_date") or r.get("delivery_date")),
              "order": day(r.get("order_date"))}
         when = d[basis]
-        r.update(price=price, qty=qty, value=money(price * qty), dates=d,
+        to = moved.get((part_key(r["part_code"]), d["due"])) if basis == "due" else None
+        if to:                                         # Nick said which month (rebate_months.csv)
+            when = dt.date(to[0], to[1], 1)
+        r.update(counted=when, price=price, qty=qty, value=money(price * qty), dates=d,
                  col=(window.index((when.year, when.month)) if when and (when.year, when.month) in window
                       and window.index((when.year, when.month)) <= latest else None))
         rows.append(r)
@@ -148,7 +172,8 @@ def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=No
     stamp = f"{today:%d %B %Y}"
     meta = dict(period=period, stamp=stamp, rate=rate, basis=basis, sample=sample, lines=len(rows),
                 in_window=len(in_window), customers=len(by_cust), skipped=skipped, parts=parts, latest=latest,
-                year=bool(start), left_out=left_out, excluded=excluded, source=source)
+                year=bool(start), left_out=left_out, excluded=excluded, source=source, unlisted=unlisted,
+                moved=[r for r in rows if r["counted"] != r["dates"][basis] and r["col"] is not None])
     name = (f"SDI_Morrisons_Commission_{end[0]}-{end[1]:02d}" if start
             else f"SDI_Rebate_Rolling_{window[-1][0]}-{window[-1][1]:02d}") + ("_SAMPLE" if sample else "")
     write_xlsx(out / f"{name}.xlsx", rows, window, labels, month_tot, month_reb, grand, rebate, by_cust, by_part, meta)
@@ -325,7 +350,7 @@ def write_xlsx(path, rows, window, labels, mt, mr, grand, rebate, by_cust, by_pa
     for i, r in enumerate(rows):
         rr = 6 + i
         d = r["dates"]
-        when = d[meta["basis"]]
+        when = r["counted"]
         vals = [r["customer_code"], r["customer_name"], r["part_code"], r["description"], float(r["price"]),
                 float(r["qty"]), float(r["value"]), r.get("invoice_no", ""), d["invoice"], d["due"],
                 r.get("order_no", ""), d["order"], when.strftime("%b %Y") if when else "", "Yes" if r["col"] is not None else "No",
@@ -377,6 +402,22 @@ def write_xlsx(path, rows, window, labels, mt, mr, grand, rebate, by_cust, by_pa
             c.fill, c.font = ink, W
         for col, w in zip("ABCDEFGHIJK", [10, 26, 18, 30, 9, 10, 12, 12, 11, 11, 60]):
             lo.column_dimensions[col].width = w
+    if meta.get("unlisted"):                         # 27 Dec: a Morrisons goalpost or bay nobody has put on the list yet
+        un = wb.create_sheet("Not on the list - check")
+        un.append(["Customer", "Customer name", "Part", "Description", "Quantity", "Price per", "Value", "Invoice",
+                   "Invoice date", "Due date", "Commission if it counts"])
+        for i, r in enumerate(meta["unlisted"], 2):
+            q, pr = Decimal(r.get("quantity") or "0"), Decimal(r.get("price_per") or "0")
+            un.append([r["customer_code"], r.get("customer_name", ""), r["part_code"], r.get("description", ""), float(q),
+                       float(pr), float(money(q * pr)), r.get("invoice_no", ""), r.get("invoice_date", ""),
+                       r.get("due_date", ""), f"=ROUND(G{i}*RebateRate,2)"])
+        for c in un[1]:
+            c.fill, c.font = ink, W
+        for col, w in zip("ABCDEFGHIJK", [10, 26, 18, 40, 9, 10, 12, 12, 11, 11, 22]):
+            un.column_dimensions[col].width = w
+        for row in un.iter_rows(min_row=2):
+            for c in (row[5], row[6], row[10]):
+                c.number_format = gbp
     wb.save(path)
 
 
@@ -415,7 +456,10 @@ def notes(meta):
         "2. The rate is a flat 6% on every part and customer, paid to Morrisons. Access's own per-customer rebate % "
         "(customer account) is 0% for every customer on this report, so the 6% is a separate agreement.",
         "3. Lines due before the window are listed but not counted, as on the Access report.",
-        "4. The part list is complete – other 10932-00-GA variants (e.g. PEP, DOV, CCE, REG) are sold but are not on the report.",
+        "4. The part list is complete. Any other Morrisons goalpost or bay invoiced in the period is on 'Not on the list - "
+        f"check' ({len(meta.get('unlisted') or [])} here); it adds nothing until it's put on the list.",
+    ] + [f"Counted in {r['counted']:%B %Y} although due {r['dates']['due']:%d %B %Y}: {r['part_code']}, invoice "
+         f"{r.get('invoice_no', '')} (rebate_months.csv)." for r in meta.get("moved") or []] + [
     ] + (["", "THIS IS A SAMPLE: lines, quantities and prices rebuilt from the November 2026 PDF; dates are the month only "
           "(15th of the month). It reproduces the PDF to the penny: £549,211.31 and rebate £32,952.68."] if meta["sample"] else [])
 

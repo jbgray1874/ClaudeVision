@@ -10,6 +10,9 @@
 -- 16 Dec: 10932-00-GA1 HEI (Heinz, sold to Morrisons itself) removed - not on Nick's final statement to Morrisons.
 -- 17 Dec (Nick Garrish): HEI back - the rule is who ordered: 'It was a PO from the retailer, not the brand'. Lines
 -- invoiced to Morrisons itself are left out by build_rebate_report.py (rebate_excluded_customers.csv), listed.
+-- 27 Dec (Nick Garrish, 23 Dec): CCE, PEP, REG and OS Guinness Bay added. The query now also brings back any other Morrisons
+-- goalpost or bay (10932..., 12264..., LRS01..., or a description naming Morrisons): build_rebate_report.py doesn't count
+-- those, it lists them as 'not on the list - check', so a new brand can't be missed.
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 
@@ -37,10 +40,13 @@ LEFT JOIN SL_ACCOUNTS2 s  ON s.CUCODE2 = i.TBI_CUS COLLATE LATIN1_GENERAL_BIN
 LEFT JOIN SL_ACCOUNTS a   ON a.CUCODE = i.TBI_CUS COLLATE LATIN1_GENERAL_BIN
 OUTER APPLY (SELECT TOP 1 PMA_DESC_1 FROM PMA_TBL WHERE PMA_PART_ONLY = i.TBI_PART_ONLY) p   -- one row per part, never duplicates
 WHERE i.TBI_INVOICE_DATE >= @from AND i.TBI_INVOICE_DATE < @to
-  AND LTRIM(RTRIM(i.TBI_PART_ONLY)) IN (
+  AND (LTRIM(RTRIM(i.TBI_PART_ONLY)) IN (
       '10932-00-GA1 HAR', '10932-00-GA1 M&M', '10932-00-GA HVL', '10932-00-GA1 KEN', '10932-00-GA1 B/B',
       '10932-00-GA1 BEL', '10932-00-GA1 CAD', '10932-00-GA1 TOB', '10932-00-GA1 BRU', '10932-00-GA1 NES',
       '10932-00-GA1 ROW', '10932-00-GA1 GOU', '10932-00-GA1 VOL', '10932-00-GA1 SH', '10932-00-GA1 TET',
       '10932-00-GA1 QW', '10932-00-GA1 COM', 'LRS01- RIBENA',
-      'LRS01- LUCOZADE', 'WMM01-GOALPOST', '10932-00-GA1 HEI')
+      'LRS01- LUCOZADE', 'WMM01-GOALPOST', '10932-00-GA1 HEI',
+      '10932-00-GA CCE', '10932-00-GA1 PEP', '10932-00-GA1 REG', 'OS Guinness Bay')
+    OR LTRIM(RTRIM(i.TBI_PART_ONLY)) LIKE '10932%' OR LTRIM(RTRIM(i.TBI_PART_ONLY)) LIKE '12264%'
+    OR LTRIM(RTRIM(i.TBI_PART_ONLY)) LIKE 'LRS01%' OR UPPER(p.PMA_DESC_1) LIKE '%MORRISON%')
 ORDER BY customer_code, part_code, i.TBI_INVOICE_DATE;

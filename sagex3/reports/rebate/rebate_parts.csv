@@ -20,3 +20,7 @@ LRS01- RIBENA,
 LRS01- LUCOZADE,
 WMM01-GOALPOST,
 10932-00-GA1 HEI,back 17 Dec: counts when the brand orders; Morrisons' own orders are left out by customer (rebate_excluded_customers.csv)
+10932-00-GA CCE,"24 Dec: Nick Garrish, 23 Dec - counts from November 2026"
+10932-00-GA1 PEP,"24 Dec: Nick Garrish, 23 Dec - counts from November 2026 (rebate_months.csv)"
+10932-00-GA1 REG,"24 Dec: Nick Garrish, 23 Dec - counts from November 2026 (rebate_months.csv)"
+OS Guinness Bay,"24 Dec: Nick Garrish, 23 Dec - counts from November 2026"

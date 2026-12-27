@@ -229,6 +229,7 @@ def make(end, env, pull=True):
     run = HOME / "runs" / f"{end[0]}-{end[1]:02d}_{dt.datetime.now():%Y%m%d-%H%M%S}"
     save(rows, run / "lines.tsv")
     res = B.build(run / "lines.tsv", run, end=end, start=morrisons_start(end), source=source)
+    res["start"] = morrisons_start(end)
     return res, rows, source
 
 
@@ -236,6 +237,11 @@ def figures(res):
     """What a second look compares: the month's sales and commission, and the year to date."""
     _, sales, reb = res["latest"]
     return [round(float(x), 2) for x in (sales, reb, res["grand"], res["rebate"])]
+
+
+def months_of(meta, res):
+    """The report's months in order, as (year, month): the Morrisons year from November."""
+    return __import__("build_rebate_report").months_from(res["start"])
 
 
 def email(res, end, source, note="", updated=False):
@@ -246,12 +252,12 @@ def email(res, end, source, note="", updated=False):
     gbp = lambda x: f"£{x:,.2f}"
     month_rows = []
     lines = [r for r in B.read_lines(Path(res["xlsx"]).parent / "lines.tsv")]
-    pset = {B.part_key(p) for p in meta["parts"]}
+    pset, moved = {B.part_key(p) for p in meta["parts"]}, B.read_months()
     for r in lines:
         if B.part_key(r["part_code"]) not in pset or r["customer_code"].strip().upper() in meta["excluded"]:
             continue
         d = B.day(r.get("due_date")) or B.day(r.get("invoice_date"))
-        if d and (d.year, d.month) == end:
+        if d and moved.get((B.part_key(r["part_code"]), d), (d.year, d.month)) == end:
             q, p = float(r.get("quantity") or 0), float(r.get("price_per") or 0)
             month_rows.append((r.get("customer_name") or r["customer_code"], r["part_code"], r.get("invoice_no", ""),
                                r.get("due_date", "")[:10], q * p))
@@ -260,7 +266,15 @@ def email(res, end, source, note="", updated=False):
     tbl = (f"<table style='border-collapse:collapse;width:100%;font-size:13px' cellpadding='6'>"
            f"<tr style='background:#282928;color:#fff'><th align='left'>Customer</th><th align='left'>Part</th>"
            f"<th align='left'>Invoice</th><th align='left'>Due</th><th align='right'>Value</th></tr>{tbl}</table>"
-           if month_rows else f"<p>Nothing on the list was due in {e(lab)}.</p>")
+           if month_rows else f"<p>Nothing on the list falls in {e(lab)}.</p>")
+    by_month = [(m, s, x) for m, s, x in zip([label(w) for w in months_of(meta, res)], res["month_tot"], res["month_reb"]) if s]
+    earlier = [f"{m} {gbp(x)} (sales {gbp(s)})" for m, s, x in by_month if m != lab]
+    earlier = f"<p style='font-size:13px'>Earlier months this year: {e('; '.join(earlier))}.</p>" if earlier else ""
+    un = meta.get("unlisted") or []
+    check = ("<p style='background:#FFF8D6;border-left:4px solid #F5D947;padding:8px 12px;font-size:13px'><b>Not counted - "
+             f"should {'these' if len(un) > 1 else 'this'} be on the list?</b><br>" + "<br>".join(
+                 f"{e(r.get('customer_name') or r['customer_code'])}: {e(r['part_code'])}, invoice {e(r.get('invoice_no', ''))}, "
+                 f"{gbp(float(r.get('quantity') or 0) * float(r.get('price_per') or 0))}" for r in un) + "</p>") if un else ""
     ytd_s, ytd_r = res["grand"], res["rebate"]
     left = len(meta.get("left_out") or [])
     subject = ("Updated - " if updated else "") + f"Morrisons commission: {lab} to accrue {gbp(reb)} (sales {gbp(sales)}) · year to date {gbp(ytd_r)}"
@@ -277,7 +291,7 @@ def email(res, end, source, note="", updated=False):
 {tile(f'{e(lab)} – to accrue', gbp(reb), f'sales {gbp(sales)}')}
 {tile('Morrisons year to date', gbp(ytd_r), f'sales {gbp(ytd_s)} since 1 November')}
 </tr></table>{f"<p style='background:#FFF8D6;border-left:4px solid #F5D947;padding:8px 12px;font-size:13px'>{e(note)}</p>" if note else ""}
-<h3 style="margin:16px 0 6px">Lines due in {e(lab)}</h3>{tbl}
+<h3 style="margin:16px 0 6px">Lines counted in {e(lab)}</h3>{tbl}{earlier}{check}
 <p style="font-size:13px">Nick: please sense-check and pass {e(lab)}'s figure to Claire for the accrual.</p>
 <p style="font-size:12px;color:#6B6F6C">The workbook (every line, by month, by customer, by part) and the report are
 attached. Counted: the parts on the rebate list, at {meta['rate'] * 100:.0f}% of the invoiced value, in the month the order

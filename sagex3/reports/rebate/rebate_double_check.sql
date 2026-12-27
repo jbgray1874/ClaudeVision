@@ -9,6 +9,8 @@
 -- at the short description (PMA_DESC_1, 30 characters), so 'OS DIA01 Guinness Morrisons Branded Bays' (part OS Guinness Bay)
 -- and the 12264 drinks bays (12264-01 OS, 12264-01 OS CCE) were cut off before the words it looked for. v3 reads every
 -- description Access holds, takes the whole 12264 range, and lists everything invoiced to those four brands' own accounts.
+USE SDILive;
+GO
 SET NOCOUNT ON;
 SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
 DECLARE @since date = '2026-09-01';
