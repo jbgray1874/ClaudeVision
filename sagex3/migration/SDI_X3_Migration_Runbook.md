@@ -1553,7 +1553,7 @@ python sagex3/migration/scripts/regenerate.py runs/<yyyy-mm-dd> --load-day <yyyy
 
 | When | What | Extracts |
 |---|---|---|
-| Now (from 27 Dec), nobody booking | sales orders (YA004SOHPJ), works orders (YA004MFG) | `add_open_accounts_to_xref.sql`, then four in one sitting: `extract_transactions`, `extract_products`, `extract_accounts`, `extract_routes`. Build with `run_transactions.py --without-stock --load-all`; no bins file needed |
+| Now (from 27 Dec), nobody booking | sales orders (YA004SOHPJ), works orders (YA004MFG) | `add_open_accounts_to_xref.sql`, then **`extract_transactions` only**. Build with `run_transactions.py --orders-only --load-all` against the product set already sent (21 Dec) |
 | 1 Jan | purchase orders (YA004POH), stock (YA004SMR), sales ledger (YA004BICY), purchase ledger (YA004BISY) - confirmed 27 Dec; the final sales text (ZSDIITMTXT, with `account_products.sql`) | the whole of step 3 again |
 
 - **Stock and purchase orders must be taken at the same moment.** Goods received between the two would come off the PO and never reach the stock, or be counted twice.
@@ -12408,3 +12408,6 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **20:38 - Fewer scripts for the sales and works orders (James: "why did we run so much more?").** The full rebuild on 21 Dec needed every extract, because it made products, BOMs, routes, costs, suppliers and stock. Orders alone need **four**: transactions, products, accounts and routes, in one sitting (the rules check fails extracts more than 60 minutes apart). Two on the list given to James weren't needed now: `bins_and_delivery` is for stock, and `account_products` is for the final sales text; both move to 1 January.
   - `run_transactions.py --without-stock` no longer asks for the bins file.
   - **Dry run on made-up orders** (400 sales lines, 300 works orders, real product codes): both files built and passed their checks, and `order_layout.py` put the Access order number on all 200 orders in Acuity's V2 layout. The rules check's other failures were the made-up ledger rows, the missing stock file (left out on purpose) and the old date of the 21 Dec products.
+- **20:41 - Orders need ONE extract, not four (James: "I didn't ask for BOMs and routes ... we don't need these").** Correct. This replaces the entry above. PROD's products, BOMs and routes are the 21 Dec set already sent, so the orders are checked against that set, and none of it is extracted again. James runs `add_open_accounts_to_xref.sql` and `extract_transactions.sql`; `rebate_double_check.sql` is for the commission.
+  - New `run_transactions.py --orders-only`: writes YA004SOHPJ and YA004MFG only, and the rules check then expects just those two and records the product set's date. Without the option nothing changes.
+  - Dry run (401 made-up sales lines, 301 works orders): passes, except for one made-up new product and one new customer put in on purpose. Both were named by the check, and both stayed in the files. So a product or customer opened since the last extract is listed by code, and only that one needs adding.

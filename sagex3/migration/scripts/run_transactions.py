@@ -735,6 +735,9 @@ def main():
     ap.add_argument("--without-stock", action="store_true",
                     help="build the other five files when Marc's X3 location list isn't here yet: YA004SMR is not built "
                          "(its bins can't be mapped) and the run summary says so. Re-run with the list for stock (3 Dec)")
+    ap.add_argument("--orders-only", action="store_true",
+                    help="27 Dec: sales orders and works orders only, from a fresh extract_transactions.txt, checked against the "
+                         "product, BOM and route set already sent (the run folder's out/). No other extract is taken again")
     ap.add_argument("--accounting-date", help="BICY / BISY Accounting Date (column F). Default: the extract's "
                     "'as at' date (James, 12 Nov) - go-live 20261231")
     ap.add_argument("--zero-at-standard", action="store_true",
@@ -770,6 +773,7 @@ def main():
     ap.add_argument("--legacy-wor", help="test only: an old works_orders_extract output")
     ap.add_argument("--extra", help="test only: the 27 Oct new-accounts export")
     a = ap.parse_args()
+    a.without_stock = a.without_stock or a.orders_only
     run = Path(a.run_dir)
     work, out = run / "work", run / "out"
     if work.exists():
@@ -917,11 +921,13 @@ def main():
             if a.hold_phant and "products" not in lists else {})
     applied, checked = [], []
     s_all, new_s = None, {}
-    if a.without_stock:
+    if a.without_stock and not a.orders_only:
         summary.append("\n**YA004SMR (opening stock) NOT BUILT: Marc's X3 location list isn't in this run, so the bins can't be "
                        "mapped. Re-run with the list in <run>/ref for the stock file. The other five files are complete.**\n")
     for rel, sheet, first in OUTPUTS:
         if a.without_stock and "YA004SMR" in rel:
+            continue
+        if a.orders_only and not any(k in rel for k in ("YA004SOHPJ", "YA004MFG")):
             continue
         src = work / rel
         dst = out / src.name
@@ -1043,7 +1049,7 @@ def main():
     import rules_gate
     gate_rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", a.stock_date or "",
                                "--required-date", a.required_date, "--extract", as_at[:16],
-                               "--before-fix-first"])   # 10 Dec: refused rows move at regenerate step 3b
+                               "--before-fix-first"] + (["--orders-only"] if a.orders_only else []))   # 10 Dec: refused rows move at regenerate step 3b
     if a.previous:
         sys.path.insert(0, str(HERE.parent / "rebuild"))
         import changes

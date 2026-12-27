@@ -377,9 +377,12 @@ def check(files, a):
     # ---- 1e a transactions set is complete: all six transaction files, never one quietly missing (7 Dec)
     six = ("YA004SMR", "YA004POH", "YA004SOHPJ", "YA004MFG", "YA004BICY", "YA004BISY")
     have = {kind_of(n) for n in loads}
+    if getattr(a, "orders_only", False):
+        six = ("YA004SOHPJ", "YA004MFG")            # 27 Dec: the two order files now, the other four on 1 January
     if have & set(six):
         miss = [k for k in six if k not in have]
-        g.add("1e", "(set)", "all six transaction files are in the set", len(miss), miss)
+        g.add("1e", "(set)", "both order files are in the set (orders only)" if getattr(a, "orders_only", False) else "all six transaction files are in the set",
+              len(miss), miss)
     # ---- 1c every load file has its spreadsheet (and the other way round), with the same rows
     stem = lambda s: re.sub(r"\.(txt|xlsx)$", "", s, flags=re.I)
     tx, xl = {stem(n): n for n in loads}, {stem(n): n for n in books}
@@ -472,6 +475,12 @@ def check(files, a):
               [] if m else ["its Notes give no 'as at' time" + (" - the extract has none (re-extract, 1d)" if "isn't recorded" in text else "")])
         if m:
             times[n] = _d.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M")
+    if getattr(a, "orders_only", False):                            # the products, BOMs and routes are the set already sent, on purpose
+        old = {n: t for n, t in times.items() if kind_of(n) not in ("YA004SOHPJ", "YA004MFG")}
+        times = {n: t for n, t in times.items() if n not in old}
+        if old:
+            g.add("1", "(set)", f"products, BOMs and routes are the set already sent, extracted {min(old.values()):%d %b %H:%M} "
+                  "(orders only)", 0)
     if times:
         span = (max(times.values()) - min(times.values())).total_seconds() / 60
         g.add("1", "(set)", "one extract session: every file's 'as at' within 60 minutes", 0 if span <= 60 else 1,
@@ -504,6 +513,8 @@ def main(argv=None):
     ap.add_argument("--extract", default="", help="the extract's as-at as the Notes sheets state it, e.g. '2 Dec 2026 18:51'")
     ap.add_argument("--zip", default="", help="make this zip of the set - only if the check passes")
     ap.add_argument("--report", default="", help="folder for RULES_CHECK.md (default: the set folder)")
+    ap.add_argument("--orders-only", action="store_true",
+                    help="sales and works orders alone, against the product set already sent (27 Dec)")
     ap.add_argument("--before-fix-first", action="store_true",
                     help="a build's own out folder, before fix_first.py splits it (regenerate step 3b): rows Sage X3 "
                          "refuses are listed (NOTE), not a stop - the hand-over set's check stops on them")
