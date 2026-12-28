@@ -1695,6 +1695,27 @@ Tested 18 Dec: a rebuild from the 18 Dec inputs reproduced all five data files b
 
 Answers still to come go in as rules before the re-run: James Ryan (valuation, double postings, the 102 cost-per-quantity parts, and the 608 raw-material / bought-in stock lines with no value in his field, which keep their lot price), Simon (placeholder routes, long run times, the defaults on customer-owned parts), Charlotte / Claire (the labour journal, period 11, 132200 China, the cut-over journal).
 
+### 12d. The 1 January run: stock, purchase orders, sales ledger, purchase ledger (28 Dec, rehearsed)
+
+The master data (version 4) and the sales and works orders are already built, so this run needs three scripts only. All in one sitting, nobody booking in Access.
+
+1. **Laptop:** `git -C C:\SDI_X3\repo pull`
+2. **Results to Grid:** `migration\sql\add_open_accounts_to_xref.sql`. Codes for the eight new accounts, and EBA02PL's own code. Send back the ADDED ACCOUNTS grid.
+3. **Results to File:** `migration\rebuild\sql\extract_accounts.sql` -> `extract_accounts.txt` (the new accounts' details, for Acuity to load first).
+4. **Results to File:** `migration\rebuild\sql\extract_transactions.sql` -> `extract_transactions.txt`.
+5. **Also needed:** Jim's `Locations.xlsx` (7 Dec; Sage X3's stock locations). It isn't in the session any more.
+
+Not needed: products, BOMs, routes, costs and bins. The business is closed from 24 December to 4 January, so the 27 December ones stand.
+
+**Build:** a run folder with version 4's `extract` and `out`, the two new extracts, `ref/` holding `Locations.xlsx`, the 27 Dec `bins_and_delivery.txt`, the YA004BPC / BPS files, `x3/`, and `golive_set/` with version 4's `ZSDIITM_SDI.txt` and `YITC_SDI.txt` (not YITC2: exactly one cost file). Then:
+
+```
+python run_transactions.py <run> --load-all --master-sent --zero-at-standard --stock-date 20261231 --required-date 20270105 --leave-out-order 0000010002558
+python order_layout.py <run>/out --extract <run>/extract/extract_transactions.txt --templates <V2 templates> --out <run>/final --only YA004POH
+```
+
+`--zero-at-standard` is on because of James's rule of 27 Dec: a £0 cost takes its price from Access where there is one. Compare its sales and works orders with the 27 Dec extract.
+
 ## 13. State at 27 October 2026
 
 **Files for the clean run (mapped spreadsheets):**
@@ -12483,3 +12504,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Asked Claire as well:** the supplier marks stop at the letter F; DAN500 and DNU501 are named "do not use" but aren't marked; TOP101, FAN100, SPA100 and CHA103 are "FR VAT" in Access without a French rule on the list.
   - Short titles: 39 accounts. Sage X3 allows 10 characters, so six had to be shortened, in Jim's PLPL / PLFR style.
   - Tests: `test_finance_answers.py`, all pass.
+- **19:46 - What's next, and the 1 January build rehearsed (James: "keep updating the .md and build and jira ... stock and purchase orders on the 1st Jan ... the prod environment as a new option ... moving to the new server ... 2nd January").**
+  - **1 January rehearsed end to end on the 27 Dec extract, nothing sent (SCRUM-429).** All four files build; every extract row is accounted for: 6,920 lots, 763 purchase order lines (205 orders, in Acuity's V2 layout with the Access number), 703 customer items, 2,162 supplier items. Stock comes to £4,151,672.24. Steps in section 12d.
+  - **Fault found and fixed:** a PHANT lot was priced before it moved to its S copy, at material only. 207 lots were £44,405.76 too low, and Sage X3 would have posted a different value from our file. `run_transactions.py` prices them again after the move and stops if any made line isn't at the standard. New `test_stock_standard.py`.
+  - **£0 stock lines:** 72 raw-material and bought-in lots take Access's price (£7,513.14). 585 stay at £0: 494 customer-owned with no price from James Ryan, 91 with none in Access.
+  - **New option `--master-sent`:** the master data is the set Acuity already has, so only the transaction files must come from one extract.
+  - **Six checks still fail in the rehearsal, all expected:** nine accounts not in Sage X3 yet (GOR100, EBA501, ELL501, HHA500, JOH501, LOG501, PUR500, SQU501, TEX500), Jim's location list and Finance's customer list not in the folder. The accounts load before the four files. 2,928 lots go to the general location A001 with the locations taken from the last stock file.
+  - **Still to do before 1 January:** `trace_to_access.py` to read the lots from `extract_transactions.txt`, so the stock file is traced line by line like the master data.
+  - **Live Sage X3 on the screens: new ticket SCRUM-434.** Already built (23 Dec); it needs its connection. James has Super administrator there since 24 Dec. Read connection 29 or 30 Dec, write connection before 4 January, both off James's login before go-live.
+  - **DATE SET (James): SDI Intelligence moves to the new server on Saturday 2 January** (SCRUM-432). This replaces the proposal to wait until after go-live. The whole of SDI Intelligence moves, with its scheduled jobs; other suppliers' software stays. Sunday 3 January is spare. Check on the evening of 31 December: the Windows Server machine is running (SCRUM-430, 30 Dec) and tested (SCRUM-431, 31 Dec). If not, go-live runs on SDI-APP01 and the move is 9 January.
+  - **The risk to the date is SCRUM-430:** the new machine doesn't exist yet and IT is on holiday. It depends on James being able to sign in to the host.

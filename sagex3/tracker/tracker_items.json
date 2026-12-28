@@ -4312,8 +4312,8 @@
    "kind": "",
    "jira_updated": "2026-12-28",
    "sdi_only": "",
-   "next_action": "Acuity: load version 4, export to PROD, and send the project import template. James: send the project questions.",
-   "latest": "27 Dec, agreed: sales orders and works orders now; purchase orders, stock, sales ledger and purchase ledger on 1 January.",
+   "next_action": "1 January: James runs three scripts and attaches Jim's location list; the four files go to Acuity the same day. Acuity: load version 4 and create the nine new accounts first.",
+   "latest": "28 Dec: the 1 January build (stock, purchase orders, both ledgers) was rehearsed end to end. One pricing fault found and fixed.",
    "updated": ""
   },
   {
@@ -5053,8 +5053,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-24",
-   "next_action": "Jack and James to agree in the daily meeting."
+   "jira_updated": "2026-12-28",
+   "next_action": "James: check whether they can sign in to the host, so the machine can be made by 30 December while IT is away.",
+   "latest": "28 Dec: needed by 30 December for the move on 2 January."
   },
   {
    "id": "SCRUM-431",
@@ -5073,9 +5074,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-27",
-   "next_action": "James: agree that all of SDI Intelligence moves together. Starts once VM 3 and the service account are there.",
-   "latest": "27 Dec: the Sage X3 screens are part of one SDI Intelligence service (same menu, sign-in and settings), so the whole of SDI Intelligence moves together. Proposed.",
+   "jira_updated": "2026-12-28",
+   "next_action": "James: install and test beside the current server by 31 December, jobs switched off. Starts once VM 3 is there.",
+   "latest": "28 Dec: all of SDI Intelligence moves together, on 2 January.",
    "updated": null
   },
   {
@@ -5085,19 +5086,19 @@
    "parent": "SCRUM-285",
    "group": "New server",
    "area": "SDI Intelligence (Sage X3)",
-   "title": "SDI Intelligence switch-over from the current server, after Sage X3 go-live",
+   "title": "SDI Intelligence switch-over from the current server to the new one: Saturday 2 January",
    "status": "To Do",
    "priority": "P2",
    "owner": "James Gray",
    "raised_by": "",
    "raised": "",
-   "answer": "Proposed: not before 4 January, so the server and the ERP don't change in the same week.",
+   "answer": "James, 28 Dec: the move is on Saturday 2 January, with the office closed and Sunday spare. It goes ahead only if the new machine is tested by 31 December; otherwise 9 January.",
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-27",
-   "next_action": "Jack and James to agree a date after go-live.",
-   "latest": "27 Dec: proposal is one move of the whole of SDI Intelligence after go-live; Sage X3 screens are not split off.",
+   "jira_updated": "2026-12-28",
+   "next_action": "James: go or no-go on the evening of 31 December.",
+   "latest": "28 Dec: date set by James.",
    "updated": null
   },
   {
@@ -5179,6 +5180,28 @@
    "kind": "Jira item",
    "jira_updated": "2026-12-24",
    "next_action": "James: agree the layout on the ticket. Then, with the new server: a read-only Jira sign-in, the daily job, the page. Yogesh and Muhammad: which figures their tools record."
+  },
+  {
+   "id": "SCRUM-434",
+   "ref": "",
+   "jira": "SCRUM-434",
+   "parent": "SCRUM-285",
+   "group": "Integrations",
+   "area": "Finance",
+   "title": "Live Sage X3 (PROD) as a third choice on the SDI Intelligence screens: connect it and check it",
+   "status": "To Do",
+   "priority": "P1",
+   "owner": "James Gray",
+   "raised_by": "James Gray",
+   "raised": "2026-12-28",
+   "answer": "Built on 23 December for all ten screens, the emails and the jobs. Live appears as soon as its connection is saved on the server. Writing to live stays off until 4 January.",
+   "finance_only": false,
+   "sdi_only": true,
+   "kind": "Jira item",
+   "jira_updated": "2026-12-28",
+   "next_action": "James: the read connection on 29 or 30 December, then the write connection before 4 January.",
+   "latest": "28 Dec: ticket raised.",
+   "updated": null
   }
  ]
 }

@@ -491,12 +491,14 @@ def check(files, a):
               [] if m else ["its Notes give no 'as at' time" + (" - the extract has none (re-extract, 1d)" if "isn't recorded" in text else "")])
         if m:
             times[n] = _d.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M")
-    if getattr(a, "orders_only", False):                            # the products, BOMs and routes are the set already sent, on purpose
-        old = {n: t for n, t in times.items() if kind_of(n) not in ("YA004SOHPJ", "YA004MFG")}
+    if getattr(a, "orders_only", False) or getattr(a, "master_sent", False):   # the products, BOMs and routes are the set already sent, on purpose
+        now = ("YA004SOHPJ", "YA004MFG") if getattr(a, "orders_only", False) else \
+            ("YA004SOHPJ", "YA004MFG", "YA004SMR", "YA004POH", "YA004BICY", "YA004BISY")
+        old = {n: t for n, t in times.items() if kind_of(n) not in now}
         times = {n: t for n, t in times.items() if n not in old}
         if old:
             g.add("1", "(set)", f"products, BOMs and routes are the set already sent, extracted {min(old.values()):%d %b %H:%M} "
-                  "(orders only)", 0)
+                  "(only the transaction files are new)", 0)
     if times:
         span = (max(times.values()) - min(times.values())).total_seconds() / 60
         g.add("1", "(set)", "one extract session: every file's 'as at' within 60 minutes", 0 if span <= 60 else 1,
@@ -528,6 +530,7 @@ def main(argv=None):
     ap.add_argument("--required-date", required=True, help="the date past required / expected dates were moved to")
     ap.add_argument("--extract", default="", help="the extract's as-at as the Notes sheets state it, e.g. '2 Dec 2026 18:51'")
     ap.add_argument("--zip", default="", help="make this zip of the set - only if the check passes")
+    ap.add_argument("--master-sent", action="store_true", help="28 Dec: products, BOMs and routes are the set Acuity has")
     ap.add_argument("--report", default="", help="folder for RULES_CHECK.md (default: the set folder)")
     ap.add_argument("--orders-only", action="store_true",
                     help="sales and works orders alone, against the product set already sent (27 Dec)")

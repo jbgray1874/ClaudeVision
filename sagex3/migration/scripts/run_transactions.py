@@ -391,6 +391,17 @@ def golive_standard_price(path, sheet, first, set_dir, zero_at_standard=False):
         wb.save(path)
     return n, round(before, 2), round(after, 2), missing, (z_n, round(z_v, 2))
 
+
+def not_at_standard(path, sheet, first, set_dir):
+    """28 Dec: the FGML stock lines whose cost isn't the product's standard in the go-live set (must be none)."""
+    cat, std = set_standards(set_dir)
+    out = []
+    for r in load_workbook(path, read_only=True)[sheet].iter_rows(min_row=first, values_only=True):
+        p = str(r[7] or "").strip()
+        if r[0] is not None and cat.get(p) == "FGML" and p in std and abs(float(r[12] or 0) - std[p][1]) > 0.00001:
+            out.append(p)
+    return out
+
 ORDER_S_COLS = {"YA004POH": (7, None), "YA004SOHPJ": (16, None), "YA004MFG": (2, 7)}   # product col, routing col
 
 
@@ -738,6 +749,9 @@ def main():
     ap.add_argument("--orders-only", action="store_true",
                     help="27 Dec: sales orders and works orders only, from a fresh extract_transactions.txt, checked against the "
                          "product, BOM and route set already sent (the run folder's out/). No other extract is taken again")
+    ap.add_argument("--master-sent", action="store_true",
+                    help="28 Dec: the products, BOMs, routes and costs are the set Acuity already has (1 January: stock, "
+                         "purchase orders and the ledgers only), so only the transaction files must come from one extract")
     ap.add_argument("--leave-out-order", action="append", default=[], metavar="ACCESS_ORDER",
                     help="an Access sales order SDI has decided isn't loaded, e.g. a reporting entry (28 Dec)")
     ap.add_argument("--account-code", action="append", default=[], metavar="ACCESS=SAGE",
@@ -1018,6 +1032,15 @@ def main():
             n_s, v_s = stock_on_s_copies(dst, sheet, first, s_map, lambda c: cat_of(c) == "PHANT")
             applied.append(f"- {dst.name}: {n_s:,} PHANT lots (GBP {v_s:,.2f}) put on their S copies "
                            f"({len(s_map):,} S copies in {s_file.name}); nothing held back (--stock-all)")
+            # 28 Dec: a lot moved to its S copy is now a made product (FGML), so it takes that product's standard, labour
+            # included; it was priced under its PHANT code, at material only (207 lots, GBP 44,406 too low in the rehearsal)
+            gset = run / "ref" / "golive_set"
+            golive_standard_price(dst, sheet, first, gset)
+            off = not_at_standard(dst, sheet, first, gset)
+            if off:
+                raise SystemExit(f"STOP (SCRUM-414): {len(off):,} made-product stock lines aren't at the go-live standard, "
+                                 "so Sage X3 would post a different value: " + ", ".join(off[:8]))
+            applied.append(f"- {dst.name}: every made-product (FGML) line checked: at the go-live standard, S copies included")
         h, d = x3_rules(dst, sheet, first, {} if stock_all else cats, a.required_date, a.order_floor, a.order_to)
         if h or d:
             applied.append(f"- {dst.name}: {h:,} lines held back on PHANT products; {d:,} past dates set to {a.required_date}")
@@ -1074,7 +1097,8 @@ def main():
     import rules_gate
     gate_rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", a.stock_date or "",
                                "--required-date", a.required_date, "--extract", as_at[:16],
-                               "--before-fix-first"] + (["--orders-only"] if a.orders_only else []))   # 10 Dec: refused rows move at regenerate step 3b
+                               "--before-fix-first"] + (["--orders-only"] if a.orders_only else [])
+                            + (["--master-sent"] if a.master_sent else []))   # 10 Dec: refused rows move at regenerate step 3b
     if a.previous:
         sys.path.insert(0, str(HERE.parent / "rebuild"))
         import changes
