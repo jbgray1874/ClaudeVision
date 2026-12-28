@@ -5187,7 +5187,7 @@
    "jira": "SCRUM-434",
    "parent": "SCRUM-285",
    "group": "Integrations",
-   "area": "Finance",
+   "area": "SDI Intelligence (Sage X3)",
    "title": "Live Sage X3 (PROD) as a third choice on the SDI Intelligence screens: connect it and check it",
    "status": "To Do",
    "priority": "P1",
