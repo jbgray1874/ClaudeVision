@@ -125,9 +125,11 @@ def check(files, a):
     pre = bool(getattr(a, "before_fix_first", False))
     lists = x3_lists(a.run)
     summary_md = Path(a.run) / "out" / "RUN_SUMMARY.md" if a.run else None      # 28 Dec: codes given with --account-code
+    summary_text = summary_md.read_text(encoding="utf-8") if summary_md and summary_md.exists() else ""
+    left_out = {o: int(n) for o, n in re.findall(r"^Sales order left out by decision, (\S+): (\d+)$", summary_text, flags=re.M)}
     new_codes = Counter({c: int(n) for c, n in re.findall(
         r"^Sales order lines on Access account \S+, given its new code (\S+): (\d+)$",
-        summary_md.read_text(encoding="utf-8") if summary_md and summary_md.exists() else "", flags=re.M)})
+        summary_text, flags=re.M)})
     prods = lists.get("products") or {}
     cat_of = dict(prods) if isinstance(prods, dict) else {}
     known = set(prods)
@@ -436,9 +438,12 @@ def check(files, a):
             main_ = next((n for n, _ in mine if FIX_FIRST not in n), mine[0][0])
             in_load = sum(len(rows) for n, rows in mine if FIX_FIRST not in n)
             in_ff = sum(len(rows) for n, rows in mine if FIX_FIRST in n)
-            short = grid[gname] - in_load - in_ff - not_open[kind]
+            out_ = sum(left_out.values()) if gname == "SOH" else 0          # 28 Dec: --leave-out-order
+            if out_:
+                g.add("1f", main_, "sales orders left out by SDI's decision (--leave-out-order), lines", out_, sorted(left_out), note=True)
+            short = grid[gname] - in_load - in_ff - not_open[kind] - out_
             g.add("1f", main_, f"every extract row is accounted for ({gname} {grid[gname]:,} in the extract: {in_load:,} "
-                  f"in the load, {in_ff:,} fix-first, {not_open[kind]:,} not open)", max(short, 0),
+                  f"in the load, {in_ff:,} fix-first, {not_open[kind]:,} not open" + (f", {out_:,} left out by decision" if out_ else "") + ")", max(short, 0),
                   [f"{short:,} rows missing"] if short > 0 else [])
     # ---- 9 STOP: rows dropped in the extract for want of an account (RUN_SUMMARY / the accounted-for workbook)
     texts = [b.decode("utf-8", "replace") for n, b in files.items() if n.lower().endswith(".md") and "RULES_CHECK" not in n]

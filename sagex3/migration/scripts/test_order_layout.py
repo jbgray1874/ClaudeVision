@@ -101,6 +101,19 @@ try:
 except SystemExit as e:
     ok("an order missing from the file stops it", ("1003: in Access, not in the file" in str(e), (tmp / "out2").exists()), (True, False))
 
+# 28 Dec: an order SDI decided not to load is accounted for by the build's summary, and is refused if it's still in the file
+summ = tmp / "built" / "RUN_SUMMARY.md"
+summ.write_text("# x\nSales order left out by decision, 1003: 1\n", encoding="utf-8")
+ok("an order left out by decision doesn't stop it", O.main([str(tmp / "built"), "--extract", str(tmp / "y.txt"), "--templates", str(tpl),
+   "--out", str(tmp / "out3")]), 0)
+summ.write_text(f"Sales order left out by decision, {sos[0][2]}: 1\n", encoding="utf-8")
+try:
+    O.main([str(tmp / "built"), "--extract", str(tmp / "x.txt"), "--templates", str(tpl), "--out", str(tmp / "out4")])
+    ok("one left out by decision but still in the file stops it", False, True)
+except SystemExit as e:
+    ok("one left out by decision but still in the file stops it", "in the file, not in Access" in str(e), True)
+summ.unlink()
+
 b = io.BytesIO()
 wb = Workbook()
 ws = wb.active

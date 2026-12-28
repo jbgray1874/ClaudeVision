@@ -19,6 +19,7 @@ and each number has the lines and the quantity Access has for it.
 """
 import argparse
 import io
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -125,6 +126,13 @@ def against_access(kind, rows, grid):
     return sorted(out)
 
 
+def left_out(built):
+    """The Access sales orders SDI decided not to load (run_transactions.py --leave-out-order), from the build's summary."""
+    p = Path(built) / "RUN_SUMMARY.md"
+    return set(re.findall(r"^Sales order left out by decision, (\S+): \d+$", p.read_text(encoding="utf-8") if p.exists() else "",
+                          flags=re.M))
+
+
 def fill(template, kind, rows, path):
     """Ethan's own workbook with our lines in it. The columns are checked against his headings first."""
     from openpyxl import load_workbook
@@ -162,7 +170,12 @@ def main(argv=None):
             raise SystemExit(f"STOP - {kind}: need one built file and one template, found {len(src)} and {len(guide)}")
         rows = [to_build(kind, ln.split(";")) for ln in src[0].read_bytes().decode(ENC).split("\r\n") if ln]
         bad = [f"field count: line {i}" for i, r in enumerate(rows, 1) if len(r) != FILES[kind]["n"]]
-        bad = bad or problems(kind, rows) + against_access(kind, rows, grids[FILES[kind]["grid"]])
+        grid = grids[FILES[kind]["grid"]]
+        gone = left_out(a.built) if kind == "YA004SOHPJ" else set()
+        if gone:                                             # so one still in the file is reported as not in Access
+            grid = [r for r in grid if r[FILES[kind]["g"][2]].strip() not in gone]
+            print(f"{kind}: left out by SDI's decision: {', '.join(sorted(gone))}")
+        bad = bad or problems(kind, rows) + against_access(kind, rows, grid)
         wrong += [f"{kind} {b}" for b in bad]
         ready[kind] = (rows, guide[0])
     if wrong:

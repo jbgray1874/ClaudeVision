@@ -3640,12 +3640,12 @@
    "owner": "James Gray",
    "raised_by": "Ethan Davies (Acuity)",
    "raised": "2026-12-09",
-   "answer": "Marc's drop-in, 9 Dec. Waiting on Acuity's updated template and its column; then the build fills it from each order's Access number (REF_ORDER_NUMBER) and the rules check makes sure every line has it. 24 Dec: Acuity's new templates are in (field YA031MIGREF). Our build now fills it for sales and purchase orders and checks every line has it. | 28 Dec: sales orders (1,030 orders, 3,825 lines, all with the Access number) and 506 works orders built and checked; held until the master data is in PROD.",
+   "answer": "Marc's drop-in, 9 Dec. Waiting on Acuity's updated template and its column; then the build fills it from each order's Access number (REF_ORDER_NUMBER) and the rules check makes sure every line has it. 24 Dec: Acuity's new templates are in (field YA031MIGREF). Our build now fills it for sales and purchase orders and checks every line has it. | 28 Dec: sales orders (1,030 orders, 3,825 lines, all with the Access number) and 506 works orders built and checked; held until the master data is in PROD. 28 Dec: James decided the reporting entry (order 0000010002558) is left out; the file is now 1,029 orders, 3,824 lines.",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-28",
    "sdi_only": false,
-   "next_action": "James: decide on the reporting entry (order 0000010002558). Then send both files once the master data is in PROD.",
+   "next_action": "Send the sales order and works order files once the master data is in PROD.",
    "updated": null
   },
   {

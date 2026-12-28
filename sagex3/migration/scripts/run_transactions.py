@@ -738,6 +738,8 @@ def main():
     ap.add_argument("--orders-only", action="store_true",
                     help="27 Dec: sales orders and works orders only, from a fresh extract_transactions.txt, checked against the "
                          "product, BOM and route set already sent (the run folder's out/). No other extract is taken again")
+    ap.add_argument("--leave-out-order", action="append", default=[], metavar="ACCESS_ORDER",
+                    help="an Access sales order SDI has decided isn't loaded, e.g. a reporting entry (28 Dec)")
     ap.add_argument("--account-code", action="append", default=[], metavar="ACCESS=SAGE",
                     help="the Sage X3 code of a customer not in the cross-reference when the extract was taken (28 Dec)")
     ap.add_argument("--accounting-date", help="BICY / BISY Accounting Date (column F). Default: the extract's "
@@ -828,6 +830,15 @@ def main():
             for r in hit:
                 r[3] = sage
             summary.append(f"Sales order lines on Access account {acc}, given its new code {sage}: {len(hit)}")
+        # 28 Dec (James): an Access order that isn't a sale (a reporting entry on SDI's own account) stays out of the load.
+        # Whole orders only, named one by one; the rules gate and order_layout.py read the line below and account for it
+        for no in a.leave_out_order:
+            n = dict(GRIDS)["SOH"]
+            hit = [r for r in g["SOH"] if len(r) > n and r[n].strip() == no]
+            if not hit:
+                raise SystemExit(f"STOP: --leave-out-order {no}: no such sales order in the extract")
+            g["SOH"] = [r for r in g["SOH"] if not (len(r) > n and r[n].strip() == no)]
+            summary.append(f"Sales order left out by decision, {no}: {len(hit)}")
         # 7 Dec: the extract's SELECT had no ORDER BY, so an Access order's lines came back scattered (1,008 sales
         # orders in 3,004 runs, 262 purchase orders in 591) and the build's "line 1000 starts an order" put lines
         # under the wrong order - in the 3 Dec files too. Sort by the Access order number (the first REF_ column,
