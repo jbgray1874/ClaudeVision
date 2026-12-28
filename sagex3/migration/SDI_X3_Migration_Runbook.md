@@ -12466,4 +12466,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **11: customer-owned prices**, at GBP 0 in version 3 on purpose. +GBP 28,193.
   - **11: a newer purchase price or stock cost.** -GBP 1.
   - Products: of 60 added, 41 are S copies made by the build and 19 are new in Access. BOMs and routes: 41 the build's, 11 new in Access.
-  - **To confirm with Acuity:** FGSL is valued FIFO in PROD (Marc said so on 11 Dec). PROTOMISC has 15,867 on open purchase orders worth under GBP 90,000, but its cost in the file is its last purchase price, GBP 2,694 each: about GBP 42.7m if it were ever valued at standard.
+  - **To confirm with Acuity:** FGSL is valued FIFO in PROD (Marc said so on 15 Dec). PROTOMISC has 15,867 on open purchase orders worth under GBP 90,000, but its cost in the file is its last purchase price, GBP 2,694 each: about GBP 42.7m if it were ever valued at standard.
