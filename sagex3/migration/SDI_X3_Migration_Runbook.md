@@ -12467,3 +12467,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **11: a newer purchase price or stock cost.** -GBP 1.
   - Products: of 60 added, 41 are S copies made by the build and 19 are new in Access. BOMs and routes: 41 the build's, 11 new in Access.
   - **To confirm with Acuity:** FGSL is valued FIFO in PROD (Marc said so on 15 Dec). PROTOMISC has 15,867 on open purchase orders worth under GBP 90,000, but its cost in the file is its last purchase price, GBP 2,694 each: about GBP 42.7m if it were ever valued at standard.
+- **18:56 - Commission: November and December corrected (REP-22, SCRUM-275).** Built with `build_rebate_report.py` from James's `rebate_double_check.txt` (27 Dec 20:32).
+  - **November £69,486.16, commission £4,169.17:** 10932-00-GA1 REG £29,047.60, OS Guinness Bay £24,579.36, 10932-00-GA1 PEP £15,859.20. **December £2,643.20, commission £158.59:** 10932-00-GA CCE. Together £4,327.76.
+  - OS Guinness Bay was invoiced on 27 Nov (5020212), credited on 4 Dec (200767) and invoiced again to another account the same day (5020289). It counts once.
+  - **Not counted, for Nick to decide:** the drinks bays 12264-01 OS (invoice 5019796, due 30 Oct) and 12264-01 OS CCE (5020422, December), £83,050.80 each, £4,983.05 commission each. If they count: November £9,152.22, December £5,141.64, £14,293.86 in all.
+  - `rebate_months.csv` has a line for 12264-01 OS, and the "not on the list" check now uses that file, so both bays are flagged. Tests: all pass.
+  - The 5 January check sends the corrected December by itself, because the figures differ from the nil report of 23 December. Copy the update to the server before then, once Nick has answered.
+  - The workbook's totals are formulas with no saved value, so a preview or Protected View can show them blank. The copy for Nick has the values saved.

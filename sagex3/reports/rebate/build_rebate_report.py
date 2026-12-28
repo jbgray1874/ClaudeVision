@@ -132,6 +132,8 @@ def build(lines_path, out_dir, end=None, rate="0.06", basis="due", parts_path=No
         if part_key(r["part_code"]) not in pset:
             skipped += 1
             w = day(r.get("due_date")) or day(r.get("invoice_date"))
+            to = moved.get((part_key(r["part_code"]), w))      # 28 Dec: listed in the month it would count in
+            w = dt.date(to[0], to[1], 1) if to else w
             if (looks_morrisons(r) and r["customer_code"].strip().upper() not in excluded
                     and w and (w.year, w.month) in window and window.index((w.year, w.month)) <= latest):
                 unlisted.append(r)

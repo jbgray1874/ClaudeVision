@@ -1543,11 +1543,11 @@
    "answer": " 24 Dec 18:40: Nick - last year is closed; Pepsi, Guinness, Regina and Coke count this year. They weren't in the November and December reports: Guinness and the drinks bays were missed by our check (fixed), the others weren't on the part list.",
    "finance_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-27",
+   "jira_updated": "2026-12-28",
    "sdi_only": false,
-   "latest": "27 Dec: the four brands Nick named are on the list (goalposts and the branded bay), two of them counted in November. The report now also lists any Morrisons goalpost or bay that is not on the list. Tested; not deployed yet.",
-   "updated": "2026-12-27",
-   "next_action": "James: copy the update to the server before 1 January, and run rebate_double_check.sql (v3) with the order extracts. Nick: do the Pepsi and Coke drinks bays count? Then November and December are sent again."
+   "latest": "28 Dec: corrected figures built - November £4,169.17, December £158.59. The drinks bays (£9,966.10 more) are not counted until Nick answers.",
+   "updated": "2026-12-28",
+   "next_action": "James: send Nick and Claire the corrected figures. Nick: do the Pepsi and Coke drinks bays count? James: copy the update to the server before 5 January, once Nick has answered."
   },
   {
    "id": "SCRUM-276",

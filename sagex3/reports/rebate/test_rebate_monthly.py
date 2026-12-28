@@ -134,6 +134,7 @@ LINES[:] = [dict(line("10", 10, "2026-10-30", "10932-00-GA1 PEP"), description="
             dict(line("14", 7, "2026-12-02", "12264-01 OS CCE"), description="Drinks bay"),
             dict(line("15", 7, "2026-12-02", "12264-01 OS CCE", cust="WMM01"), description="Drinks bay"),
             dict(line("16", 9, "2026-10-01", "12264-01 OS"), description="Drinks bay"),
+            dict(line("19", 8, "2026-10-30", "12264-01 OS"), description="Drinks bay"),
             dict(line("17", 1, "2026-12-03", "99999-X"), description="OS bay for Morrisons"),
             dict(line("18", 1, "2026-12-03", "10083-00-GA1"), description="Another goalpost")]
 r, m = at(2026, 12, 28, "send", "--month", "2026-12")
@@ -142,11 +143,12 @@ ok("to accrue £12.00 (sales £200.00)" in m[0][1] and "year to date £90.00" in
 ok("Earlier months this year: November 2026 £78.00 (sales £1,300.00)" in m[0][2], "November is shown: Pepsi 1,000 + Guinness 300")
 chk = m[0][2].split("Not counted - ", 1)[1].split("</p>")[0]
 ok("12264-01 OS CCE, invoice 14, £700.00" in chk and "99999-X" in chk, "the unlisted drinks bay and the one named Morrisons are flagged")
+ok("12264-01 OS, invoice 19, £800.00" in chk, "28 Dec: the Pepsi drinks bays, dated 30 October, are flagged too and add nothing")
 ok("invoice 15" not in chk and "invoice 16" not in chk and "10083" not in chk,
    "not flagged: Morrisons' own order, last year's, another retailer's")
 import openpyxl  # noqa: E402
 wb = openpyxl.load_workbook(next((H / "runs").glob("2026-12_20261228-*")) / "SDI_Morrisons_Commission_2026-12.xlsx")
-ok("Not on the list - check" in wb.sheetnames and wb["Not on the list - check"].max_row == 3, "and on the workbook's own sheet")
+ok("Not on the list - check" in wb.sheetnames and wb["Not on the list - check"].max_row == 4, "and on the workbook's own sheet")
 B = __import__("build_rebate_report")
 sql = (Path(M.__file__).parent / "rebate_rolling.sql").read_text(encoding="utf-8")
 ok(all(f"'{r['part_code'].strip()}'" in sql for r in B.csv.DictReader(open(Path(M.__file__).parent / "rebate_parts.csv"))),
