@@ -12460,3 +12460,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - 726 existing products changed cost; 31 of them are in stock. Version 3's own 21 Dec quantities come to GBP 4,727,251 at its costs: the rest of the fall is stock moving, not cost.
   - Access's own lot cost for the 27 Dec stock is GBP 2,829,202. The gap to standard is the one already parked for Finance; version 4 doesn't cause it.
   - Catch-all codes take their last purchase price, so they jump: MISCJOINERY 100,000 to 115,000, CARRIAGEIN 90 to 12,720, PROTOMISC 158 to 2,694. None in stock.
+- **18:50 - Why version 4's costs differ from version 3 (James: "users won't have made these changes. how do we explain them ?").** Every one of the 726 traced to its cause. Version 3 was extracted 21 Dec 14:34; staff worked to 24 Dec.
+  - **462: exchange rates only.** The same foreign purchase price, converted at the average rate of recent orders (USD 0.748612 to 0.749452, EUR 0.864323 to 0.864349). None moved 1%. Stock effect: -GBP 1.
+  - **242: Access's own material cost field changed**, nearly all on parts with a BOM (12 had their BOM added or edited). The extract doesn't show who or what changed the rest. Stock effect: +GBP 437.
+  - **11: customer-owned prices**, at GBP 0 in version 3 on purpose. +GBP 28,193.
+  - **11: a newer purchase price or stock cost.** -GBP 1.
+  - Products: of 60 added, 41 are S copies made by the build and 19 are new in Access. BOMs and routes: 41 the build's, 11 new in Access.
+  - **To confirm with Acuity:** FGSL is valued FIFO in PROD (Marc said so on 11 Dec). PROTOMISC has 15,867 on open purchase orders worth under GBP 90,000, but its cost in the file is its last purchase price, GBP 2,694 each: about GBP 42.7m if it were ever valued at standard.
