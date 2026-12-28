@@ -5054,8 +5054,8 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2026-12-28",
-   "next_action": "James: check whether they can sign in to the host, so the machine can be made by 30 December while IT is away.",
-   "latest": "28 Dec: needed by 30 December for the move on 2 January."
+   "next_action": "James: sign in to the host and run the read-only check, then create the machine by 30 December while IT is away.",
+   "latest": "28 Dec: James's admin sign-in works on VM 1; the host is next."
   },
   {
    "id": "SCRUM-431",
