@@ -12455,3 +12455,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - 8 projects are on MAR103 and MAR104, which weren't in Acuity's 16 Dec customer file. With GOR100 (GGE01's code to be), those are the three customers projects and orders need. Acuity to confirm they're in.
   - 90 titles are over 30 characters; 402727 has none.
   - **Order lines:** 62 of the 1,029 open sales orders have their own project in the log; every order line carries the general project P00003 today. Acuity asked whether those should carry their own number once projects are loaded. One order (0000010017398) has four projects, so it can't take one number as it stands.
+- **18:48 - Version 4 against version 3, in money (James: "financially, what are the differences").** The same stock (27 Dec quantities) at both sets of costs: GBP 4,120,245 at version 3, GBP 4,148,873 at version 4, so +GBP 28,627.
+  - GBP 28,193 of it is two customer-owned products that now take James Ryan's price: HIMAC033 (48 at GBP 585 = GBP 28,080) and JRL-11645-05-CO (GBP 113). Everything else nets to GBP 434.
+  - 726 existing products changed cost; 31 of them are in stock. Version 3's own 21 Dec quantities come to GBP 4,727,251 at its costs: the rest of the fall is stock moving, not cost.
+  - Access's own lot cost for the 27 Dec stock is GBP 2,829,202. The gap to standard is the one already parked for Finance; version 4 doesn't cause it.
+  - Catch-all codes take their last purchase price, so they jump: MISCJOINERY 100,000 to 115,000, CARRIAGEIN 90 to 12,720, PROTOMISC 158 to 2,694. None in stock.
