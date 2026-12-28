@@ -158,8 +158,8 @@ def write_readme(ws, rows, yitc_changed, loops_cut, batch, rate_name="Access's w
          "a re-run on a fresh extract applies the same rules to that day's data."],
         [],
         ["HOW EACH TYPE OF STOCK IS VALUED"],
-        ["Customer-owned (Access CO, CO MTC, CO GM)", "£0 cost and £0 stock for now; nothing added. James Ryan and Simon are "
-         "setting values in Access for many of them; the re-run carries those into the stock file."],
+        ["Customer-owned (Access CO, CO MTC, CO GM)", "James Ryan's price where Access has one, else £0; nothing added. Every £0 "
+         "is on the tab 'Costs at £0', with any other figure Access holds."],
         ["Raw materials (RAWML)", "Material only: James Ryan's figure. Nothing added."],
         ["Bought-in (FGSL)", "Material only: James Ryan's figure. Nothing added."],
         ["Made in the UK (FGML)", "James Ryan's figure + labour and manufacturing, as below."],
@@ -300,7 +300,7 @@ def main(argv=None):
         sys.exit("STOP: give --access-rates (Access's work-station rates) or --rates (estimating sheet)")
     wc_rate = rates(a.rates, a.access_rates)
     rate_name = "Access's work-station rate (ASC_WCS_TBL)" if a.access_rates else "2027 estimating sheet's rate"
-    tok = f("ZSDIROU2").read_bytes().decode("latin-1").split(";")
+    tok = f("ZSDIROU2").read_bytes().decode("latin-1").replace("\r\n", ";").split(";")   # CR/LF or run together
     tok = tok[:-1] if tok and tok[-1] == "" else tok
     own, ops, norate, longrun = defaultdict(float), Counter(), Counter(), Counter()
     clear = re.compile(r"CLEAR[\s-]*DO?W?N|(ROUTE|ROUTR|BOM|ROUTING) (TO|FOR) CLEAR\b")   # as check_acuity_set.py

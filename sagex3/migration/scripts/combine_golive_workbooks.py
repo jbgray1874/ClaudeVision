@@ -35,6 +35,10 @@ TABS = [
      "The material cost of every product and where it came from (James Ryan's field first)."),
     ("SDI_standard_material_cost.xlsx", "No value in the field", "No value in James's field",
      "Products with nothing in James Ryan's field, and what was used instead."),
+    ("SDI_costs_at_zero.xlsx", "Costs at £0", "Costs at £0",
+     "Every product at £0 in the cost file, any other figure Access holds, and what the stock would be worth at it."),
+    ("SDI_costs_at_zero.xlsx", "Customer-owned prices", "Customer-owned prices",
+     "Customer-owned products with a price in Access, and those whose price has been removed since the last set."),
     ("SDI_labour_and_manufacturing.xlsx", "Made products", "Made products",
      "Every made product (FGML): material, labour and manufacturing, the standard, and where the labour came from."),
     ("Access work-station rates for Sage X3 work centres.xlsx", "Rates", "Work centre rates",
@@ -48,7 +52,7 @@ TABS = [
     ("YITC2_SDI_mapping.xlsx", "Made, no labour", "Made, no labour",
      "Made products with nothing, or under 1p, in Labour Cost. Those in stock come first."),
     ("SDI_changes_to_go-live_master_data.xlsx", "Products", "Customer-owned products",
-     "Every customer-owned product (Access type CO, CO MTC, CO GM): FGSL, cost £0, no BOM or route."),
+     "Every customer-owned product (Access type CO, CO MTC, CO GM): FGSL, James Ryan's price where Access has one, else £0; no BOM or route."),
     ("SDI_changes_to_go-live_master_data.xlsx", "Every change", "Placeholder routes",
      "Each placeholder (clear-down, 99,999-minute) operation, set to 0 time so it adds no labour."),
     ("SDI_compared_with_Acuity_files.xlsx", "Products", "Vs Acuity - products",
@@ -120,8 +124,8 @@ def load_file_rows(folder):
     if f:
         rows.append(("YA004BOMP_SDI.txt", f"BOMs: {len(f):,} lines on {len({x[0] for x in f}):,} products."))
     p = folder / "ZSDIROU2_SDI.txt"
-    if p.exists():          # 11 fields per operation, each ending ';', no line breaks (Acuity's layout)
-        t = p.read_text(encoding="cp850").replace("\r", "").replace("\n", "").split(";")[:-1]
+    if p.exists():          # 11 fields per operation, CR/LF after each (28 Dec); older sets run together
+        t = p.read_bytes().decode("cp850").replace("\r\n", ";").split(";")[:-1]
         ops = [t[i:i + 11] for i in range(0, len(t), 11)]
         rows.append(("ZSDIROU2_SDI.txt", f"Routes: {len(ops):,} operations on {len({o[0] for o in ops}):,} products."))
     f = lines(folder / "YITC2_SDI.txt")

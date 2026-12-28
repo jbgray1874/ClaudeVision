@@ -157,7 +157,7 @@ def main():
     ops, desc = defaultdict(list), defaultdict(list)
     for r in sorted(Q["PLN"], key=lambda r: (num(r[6]), num(r[7]), num(r[8]))):
         ops[key(r[4])].append((round(num(r[12]), 4), round(num(r[13]) / (num(r[14]) or 1), 4), r[11], num(r[13])))
-    f = (st / f"ZSDIROU2{a.suffix}.txt").read_bytes().decode("cp850").replace("\r", "").replace("\n", "").split(";")
+    f = (st / f"ZSDIROU2{a.suffix}.txt").read_bytes().decode("cp850").replace("\r\n", ";").split(";")
     f = f[:-1] if f[-1] == "" else f
     R = [f[i:i + 11] for i in range(0, len(f), 11)]
     say("routes", "file divides into whole records", int(len(f) % 11 != 0))

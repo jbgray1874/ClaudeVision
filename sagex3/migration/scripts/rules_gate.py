@@ -124,6 +124,10 @@ def check(files, a):
     g = Gate()
     pre = bool(getattr(a, "before_fix_first", False))
     lists = x3_lists(a.run)
+    summary_md = Path(a.run) / "out" / "RUN_SUMMARY.md" if a.run else None      # 28 Dec: codes given with --account-code
+    new_codes = Counter({c: int(n) for c, n in re.findall(
+        r"^Sales order lines on Access account \S+, given its new code (\S+): (\d+)$",
+        summary_md.read_text(encoding="utf-8") if summary_md and summary_md.exists() else "", flags=re.M)})
     prods = lists.get("products") or {}
     cat_of = dict(prods) if isinstance(prods, dict) else {}
     known = set(prods)
@@ -279,7 +283,12 @@ def check(files, a):
             have = set(lists.get(kind) or [])
             if have:
                 miss = sorted({r[col] for r in rows if len(r) > col and r[col] not in have})
+                # 28 Dec: a new customer given its code with run_transactions.py --account-code: its record loads first
+                to_come = [c for c in miss if c in new_codes]
+                miss = [c for c in miss if c not in new_codes]
                 g.add("9", n, f"every {kind[:-1]} is in the target X3", len(miss), miss)
+                if to_come:
+                    g.add("9", n, f"new {kind} to load BEFORE this file (--account-code)", len(to_come), to_come, note=True)
             else:
                 g.add("9", n, f"every {kind[:-1]} is in the target X3", 1, [f"no {kind} list (--run <run>/ref/x3)"])
         # ---- stock: posted date and locations (6.9, 7, 7 Dec decisions)
@@ -446,6 +455,8 @@ def check(files, a):
         # extract on the Access code)" and "... - not in the extract") - every one must be 0 (1f)
         for what, num in re.findall(r"^- ([^:\n]*(?:no Sage account|not in the extract)[^:\n]*): \*\*(\d+)\*\*$", t, flags=re.M):
             dropped[what] = max(dropped[what], int(num))
+    if getattr(a, "orders_only", False):     # 28 Dec: only sales order lines matter to this set, less those given a code
+        dropped = Counter({k: max(v - sum(new_codes.values()), 0) for k, v in dropped.items() if k.startswith("SOH")})
     has_acc = any(kind_of(n) in ("YA004POH", "YA004SOHPJ", "YA004BICY", "YA004BISY") for n in loads)
     if not has_acc:
         pass                                     # stock / master data carry no account: the STOP check is the orders'

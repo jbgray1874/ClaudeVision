@@ -484,6 +484,9 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
         why_s = [w for w, on in (("in stock", a["stock_qty"] > 0),
                                  ("bought", a["po"] or a["last_purchase"] >= recent or x in with_supplier),
                                  ("sold", a["so"] or a["last_sale"] >= recent),
+                                 # 28 Dec: a works order can't be on a PHANT either, so one with only an open works order
+                                 # needs its S copy (41 on the 27 Dec extract); top_up.py made these until now
+                                 ("on an open works order", a["wo"]),
                                  # 22 Dec: an S copy Sage X3 already holds stays, like every other product in --loaded
                                  ("already in Sage X3", x + "S" in in_x3 and x + "S" not in act)) if on]
         if not why_s:
@@ -500,7 +503,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
     for x, s in S_COPIES.items():
         rows[s] = ["FGML", s] + list(rows[x][2:])
         act[s] = dict(act[x])                              # the S copy carries its PHANT's activity
-        why[s] = [f"S copy of PHANT {x} (stocked, bought or sold - Run 5)"]
+        why[s] = [f"S copy of PHANT {x} (stocked, bought, sold or on a works order - Run 5)"]
 
     loaded_lost = [x for x in loaded_lost if x not in rows]      # 22 Dec: an S copy is ours, so it isn't lost
 
@@ -665,7 +668,7 @@ def build(run_dir, today=None, phant="access", recent_years=2, loaded=None, incl
                          "and both codes' stock, orders and BOM lines load on it ('Merged codes')"],
         ["Not migrated", f"{len(not_migrated):,} Access products that are not live - each with its last activity"],
         ["Check", f"{len(check):,} lines for SDI to look at - none stops the load"],
-        ["PHANT S copies", f"{len(S_COPIES):,} PHANT products are stocked, bought or sold: each keeps its PHANT record "
+        ["PHANT S copies", f"{len(S_COPIES):,} PHANT products are stocked, bought, sold or on an open works order: each keeps its PHANT record "
                            "and gets a copy coded <product>S, category FGML (Ethan / Marc, Run 5). Their product-"
                            "suppliers and costs use the S code; phant_s_codes.csv maps them for stock and orders"],
     ], index=0)

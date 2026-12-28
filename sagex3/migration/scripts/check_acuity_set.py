@@ -94,7 +94,7 @@ def main(argv=None):
             find.append(("BOMs", "same parent / sequence twice", p, f"sequence {s} x{n}"))
 
     known = {row["x3_work_centre"] for row in csv.DictReader(open(HERE.parent / "rebuild" / "work_centres.csv"))}
-    tok = f("ZSDIROU2").read_bytes().decode("latin-1").split(";")
+    tok = f("ZSDIROU2").read_bytes().decode("latin-1").replace("\r\n", ";").split(";")   # CR/LF or run together
     tok = tok[:-1] if tok and tok[-1] == "" else tok
     rou = [tok[i:i + 11] for i in range(0, len(tok), 11)]
     ops = Counter()

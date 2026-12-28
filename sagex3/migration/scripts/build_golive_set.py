@@ -7,7 +7,7 @@ if given, are only checked for layout and compared with ours (SDI_compared_with_
 reproduces the set sent on 21 Dec (Acuity's export of SDI Mig, amended). Nothing is edited by hand (golden rule 1g);
 every step is one of the scripts below, run in this order:
   0. base (--base access)           our run's four load files in the import layouts: ZSDIITM, YA004BOMP (= our
-                                    YA00408BOM), ZSDIROU2 (records joined by ';', as Acuity's), YITC (2026 line per
+                                    YA00408BOM), ZSDIROU2 (CR/LF after every record, 28 Dec), YITC (2026 line per
                                     product ensured; step 2 adds 2027)
   1. amend_acuity_set.py            customer-owned -> FGSL / no BOM / no route / £0; placeholder routes zero-timed;
                                     inflated placeholder costs replaced; missing products added (ZSDIITM_ADD);
@@ -324,7 +324,7 @@ CATEGORIES = {"FGML", "FGSL", "RAWML", "PHANT"}
 def acuity_width(path, joined):
     """Fields per record in one of Acuity's files (ZSDIROU2 has no record separator: 11 fields per record)."""
     text = path.read_bytes().decode("latin-1")
-    if joined:
+    if joined and "\r\n" not in text:
         return 11 if len([t for t in text.split(";")]) % 11 in (0, 1) else None
     first = next((ln for ln in text.split("\r\n") if ln), "")
     return len(first.split(";"))
@@ -332,8 +332,7 @@ def acuity_width(path, joined):
 
 def base_from_run(rdir, base, acuity=None):
     """Step 0 (--base access): our run's four load files, written as the Sage X3 import files Acuity loads, into the
-    new folder `base`. The rows are the build's, unchanged; only the file names, ZSDIROU2's record joining (each
-    record ends with ';', no line breaks, as Acuity's) and a 2026 cost line per product (the stock is posted on 31 Dec 2026) are
+    new folder `base`. The rows are the build's, unchanged; only the file names and a 2026 cost line per product (the stock is posted on 31 Dec 2026) are
     added. Stops on a record with the wrong number of fields, an unknown category, or a layout that differs from
     Acuity's file of the same name."""
     base.mkdir(parents=True)
@@ -366,10 +365,9 @@ def base_from_run(rdir, base, acuity=None):
                    for r in recs if r[2] not in has26]      # each line of a product with no 2026 line, as 2026
             recs = sorted(recs + add, key=lambda r: (r[2], r[8], r[4]))
             counts["YITC 2026 lines added"] = len(add)
-        if name == "ZSDIROU2":                       # Acuity's: every record ends with ';', no line breaks
-            data = "".join(";".join(r) + ";" for r in recs)
-        else:
-            data = "\r\n".join(";".join(r) for r in recs) + "\r\n"
+        # 28 Dec (Ethan, Acuity): the routes need a CR/LF after every record like the other files. Until then ZSDIROU2 was
+        # written as Acuity's own export of 16 Dec has it: records run together, each ending ';', no line breaks
+        data = "\r\n".join(";".join(r) for r in recs) + "\r\n"
         (base / f"{name}.txt").write_bytes(data.encode("latin-1"))
         counts[name] = len(recs)
     return counts
@@ -380,6 +378,8 @@ def main(argv=None):
     ap.add_argument("--acuity-set", help="Acuity's files: layout check + comparison (--base access), or the base (--base acuity)")
     ap.add_argument("--base", choices=("access", "acuity"), default="access",
                     help="access (21 Dec, default): rows from our Access build; acuity: Acuity's export amended")
+    ap.add_argument("--previous-extract", help="the extract_products.txt of the set sent last time: lists customer-owned "
+                                               "prices changed since")
     ap.add_argument("--set-name", help="zip name (default SDI_go-live_master_data_<yyyymmdd>, or Acuity's folder name with --base acuity)")
     ap.add_argument("--run", required=True)
     ap.add_argument("--x3-products", required=True)
@@ -473,6 +473,10 @@ def main(argv=None):
         files += ["YA004SMR_SDI.txt", "SDI_stock_take-on.xlsx"]
     run("5c YITC2 mapping workbook", ["yitc2.py", out, "--suffix", a.suffix, "--workbook"])   # 22 Dec: after the stock file
     # it styles itself (its template tab has three heading rows), so it isn't in `files`; it stays in the set folder
+    # 28 Dec (James Gray): every £0 cost, what Access holds for it and the financial impact, in the workbook sent
+    run("5c2 costs at £0", ["zero_cost_list.py", out, "--extract", extract, "--access-co", sql / "customer_owned_parts.txt",
+        "--suffix", a.suffix] + (["--previous-extract", a.previous_extract] if a.previous_extract else []))
+    files.append("SDI_costs_at_zero.xlsx")
     run("5d names over 3 x 30", ["long_product_names.py", out, rdir / "out" / "ZSDIITM_product_texts.csv", "--suffix", a.suffix])
     # 22 Dec (James Gray: "our data needs to be rock solid"): every line traced to the raw extract by a script that shares
     # no code with the build. Anything it can't explain stops the build here, before a zip is made

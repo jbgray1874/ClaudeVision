@@ -174,8 +174,9 @@ def main(argv=None):
         keep.append(r)
     write(out / f"YA004BOMP{a.suffix}.txt", join(keep, bom_end))
 
-    # ZSDIROU2: 11-field records joined by ';' with no record separator
-    rou = read(src / "ZSDIROU2.txt")
+    # ZSDIROU2: 11-field records. Acuity's own export has no record separator (joined by ';'); ours has CR/LF (28 Dec,
+    # Ethan). Both are read; CR/LF is always written
+    rou = read(src / "ZSDIROU2.txt").replace("\r\n", ";")
     tok = rou.split(";")
     tail = []
     if len(tok) % ROU_FIELDS == 1 and tok[-1] == "":
@@ -201,7 +202,7 @@ def main(argv=None):
                 r = r[:9] + ["0" if float(r[9] or 0) > 0 else r[9], "0.0001" if float(r[10] or 0) > 0.0001 else r[10]]
                 changes.append(("ZSDIROU2", r[0], "clear-down operation: set-up 0, run 0.0001", before, ";".join(r)))
         kept_r.append(r)
-    write(out / f"ZSDIROU2{a.suffix}.txt", ";".join([";".join(r) for r in kept_r] + tail))
+    write(out / f"ZSDIROU2{a.suffix}.txt", "".join(";".join(r) + "\r\n" for r in kept_r))
 
     # YITC: Material Cost (10) and Material Cost Level (12) -> 0
     ours = {}
@@ -277,7 +278,7 @@ def main(argv=None):
                 else:
                     kept2.append(r)
             kept_r = kept2
-            write(out / f"ZSDIROU2{a.suffix}.txt", ";".join([";".join(r) for r in kept_r] + tail))
+            write(out / f"ZSDIROU2{a.suffix}.txt", "".join(";".join(r) + "\r\n" for r in kept_r))
             not_ours = [x for x in not_ours if x not in gone]
 
     # ---- what changed, for the email and for Simon -------------------------------------------------

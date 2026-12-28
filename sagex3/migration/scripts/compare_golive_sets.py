@@ -93,7 +93,7 @@ def boms(s):
 
 
 def routes(s):
-    tok = s["ZSDIROU2"].replace("\r\n", "").split(";")     # 11-field records run together, each ending ';'
+    tok = s["ZSDIROU2"].replace("\r\n", ";").split(";")     # 11-field records: CR/LF (28 Dec) or run together
     if tok and tok[-1] == "":
         tok.pop()
     if len(tok) % 11:

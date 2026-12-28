@@ -738,6 +738,8 @@ def main():
     ap.add_argument("--orders-only", action="store_true",
                     help="27 Dec: sales orders and works orders only, from a fresh extract_transactions.txt, checked against the "
                          "product, BOM and route set already sent (the run folder's out/). No other extract is taken again")
+    ap.add_argument("--account-code", action="append", default=[], metavar="ACCESS=SAGE",
+                    help="the Sage X3 code of a customer not in the cross-reference when the extract was taken (28 Dec)")
     ap.add_argument("--accounting-date", help="BICY / BISY Accounting Date (column F). Default: the extract's "
                     "'as at' date (James, 12 Nov) - go-live 20261231")
     ap.add_argument("--zero-at-standard", action="store_true",
@@ -816,6 +818,16 @@ def main():
                         r[0] = "MCRN" if r[0] == "MINV" else "MINV"
                         swapped += 1
             summary.append(f"Credit notes re-typed (--fix-credit-notes, extract made with the pre-3 Dec views): {swapped}")
+        # 28 Dec: a customer opened too late for the cross-reference (add_open_accounts_to_xref.sql not run before the
+        # extract) has its Access code on its order lines; --account-code gives it the Sage X3 code that script will
+        for pair in a.account_code:
+            acc, _, sage = pair.partition("=")
+            hit = [r for r in g["SOH"] if r[3].strip() == acc]
+            if not sage or not hit:
+                raise SystemExit(f"STOP: --account-code {pair}: no sales order line on that Access code")
+            for r in hit:
+                r[3] = sage
+            summary.append(f"Sales order lines on Access account {acc}, given its new code {sage}: {len(hit)}")
         # 7 Dec: the extract's SELECT had no ORDER BY, so an Access order's lines came back scattered (1,008 sales
         # orders in 3,004 runs, 262 purchase orders in 591) and the build's "line 1000 starts an order" put lines
         # under the wrong order - in the 3 Dec files too. Sort by the Access order number (the first REF_ column,
@@ -978,6 +990,8 @@ def main():
             tp = lists.get("products") if lists else None
             cat_of = ((lambda c: tp.get(c) or prod_cats(run).get(c)) if isinstance(tp, dict)  # 8 Dec: new products: the build's category
                       else (lambda c: cats.get(c) or prod_cats(run).get(c)))
+            if a.orders_only:      # 28 Dec: these orders load after this run's own product file, so its category wins (a
+                cat_of = lambda c: prod_cats(run).get(c) or (tp.get(c) if isinstance(tp, dict) else None)   # customer-owned part SDI Mig held as PHANT)
             known = set(prod_cats(run)) | (set(tp) if isinstance(tp, dict) else set())
             n_o = orders_on_s_copies(dst, sheet, first, order_stem, s_all, lambda c: cat_of(c) == "PHANT", new_s, known,
                                      set(prod_cats(run)))

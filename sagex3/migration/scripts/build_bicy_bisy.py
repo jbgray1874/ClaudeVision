@@ -244,7 +244,12 @@ def build(old, new, bp, drop_curled):
         docs = [str(a[NUM - 1]) for a in after]
         assert all(x.isdigit() for x in docs), new + ": a Document is not an Access transaction number (old extract? see SWAP_BISY)"
         assert len(set(docs)) == len(docs), new + ": a Document is used twice"
-        assert not any(str(a[NUM - 1]) == str(a[BPRVCR - 1]) for a in after), new + ": Document = Source Document"
+        # 28 Dec: this catches the two columns being mapped the wrong way (then every row matches). A supplier's own number
+        # can equal Access's transaction number by chance (1 of 2,162 on the 27 Dec extract), so a handful is listed, not refused
+        same = [str(a[NUM - 1]) for a in after if str(a[NUM - 1]) == str(a[BPRVCR - 1])]
+        assert len(same) <= 5, f"{new}: Document = Source Document on {len(same)} rows"
+        if same:
+            print(f"{new}: {len(same)} item(s) whose own reference happens to equal Access's transaction number: {same}")
         assert all(a[LINE - 1] == 1 for a in after), new + ": Line is not 1"
     if expect is not None:
         assert [a[:len(e)] for a, e in zip(after, expect)] == expect and len(after) == len(before), new
