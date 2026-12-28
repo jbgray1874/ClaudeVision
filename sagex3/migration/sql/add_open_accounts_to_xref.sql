@@ -14,7 +14,11 @@
 -- and the first free number - from 100 for a customer, from 500 for a supplier (8 Dec: every SDI Mig supplier is
 -- 5xx and every customer 1xx, and both share one code list in X3) - never a code either cross-reference holds.
 --
--- SAFE TO RE-RUN: insert-only; an account already in the cross-reference is never touched (0 / 0 on a re-run).
+-- 28 Dec (Claire): Access's EBA02 and EBA02PL shared EBA500. A supplier holds one tax rule and the two need different ones
+-- (EBA02 delivers from Poland to the UK, EBA02PL charges Polish VAT), so EBA02PL gets its own code, EBA501. Our table only.
+--
+-- SAFE TO RE-RUN: insert-only apart from that one row, which changes once; an account already in the cross-reference is
+-- otherwise never touched (0 / 0 on a re-run).
 -- Explicit transaction and COMMIT (4 Nov: an implicit transaction rolled back when the tab closed).
 -- Results To Grid is fine: the last grid lists every account added, with its new code - send it back.
 USE SDILive;
@@ -22,6 +26,18 @@ GO
 SET NOCOUNT ON;
 SET IMPLICIT_TRANSACTIONS OFF;
 SET XACT_ABORT ON;
+
+-- EBA02PL: its own code (first, so that no new account can be given EBA501)
+BEGIN TRANSACTION;
+UPDATE x SET SAGE_CODE = 'EBA501'
+FROM migration.XREF_SAGE_BPS x
+WHERE LTRIM(RTRIM(x.ACCESS_CODE)) COLLATE DATABASE_DEFAULT = 'EBA02PL'
+  AND LTRIM(RTRIM(x.SAGE_CODE)) COLLATE DATABASE_DEFAULT = 'EBA500'
+  AND NOT EXISTS (SELECT 1 FROM migration.XREF_SAGE_BPS y WHERE LTRIM(RTRIM(y.SAGE_CODE)) COLLATE DATABASE_DEFAULT = 'EBA501');
+COMMIT TRANSACTION;
+SELECT 'EBA CODES' AS [check], LTRIM(RTRIM(ACCESS_CODE)) AS access_code, LTRIM(RTRIM(SAGE_CODE)) AS sage_code, 'EBA02 = EBA500, EBA02PL = EBA501' AS expected
+FROM migration.XREF_SAGE_BPS
+WHERE LTRIM(RTRIM(ACCESS_CODE)) COLLATE DATABASE_DEFAULT IN ('EBA02', 'EBA02PL');
 
 IF OBJECT_ID('tempdb..#need') IS NOT NULL DROP TABLE #need;
 CREATE TABLE #need (

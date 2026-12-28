@@ -37,7 +37,6 @@ LABEL = dict(category="Category", country="Country", currency="Currency", compan
              tax="Tax rule", accounting="Accounting code")
 HOME = {"GB", "XI", "GG", "JE", "IM", ""}
 EU = set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split())
-ABROAD = dict(category="ROW", tax="ROWC")
 TEST = "test number"
 UPD = "the 11 Dec update list (Access has them as overseas)"
 
@@ -45,10 +44,25 @@ CUSTOMERS = {
     "ECO100": (dict(accounting="ID"), "Claire, 11 Dec"),
     "KAO100": (dict(accounting="ID"), "Claire, 11 Dec"),
     "TEC126": (dict(accounting="EU"), "Claire, 11 Dec"),
-    "CRC100": (dict(ABROAD, accounting="EU", country="SE"), "Claire, 11 Dec"),
-    "TEC116": (dict(ABROAD, country="DE"), "Claire, 11 Dec: use its German VAT number"),
-    **{k: (dict(ABROAD), UPD) for k in ("BOO104", "SAS101", "TEC108", "TEC112", "TEC120", "TEC121", "WIL102")},
+    "CRC100": (dict(category="ROW", accounting="EU", country="SE"), "Claire, 11 Dec"),
+    "TEC116": (dict(category="ROW", country="DE"), "Claire, 11 Dec: use its German VAT number"),
+    **{k: (dict(category="ROW"), UPD) for k in ("BOO104", "SAS101", "TEC108", "TEC112", "TEC120", "TEC121", "WIL102")},
 }
+# Claire, 28 Dec: the tax rule of every account billed through the French or Polish VAT registration. It replaces the
+# overseas rule (ROWC) of 11 Dec on nine of them. Acuity set these by hand; a rule is put on a file only once its code in
+# Sage X3 is confirmed (X3_RULE), and until then the file keeps what it has. BOO104: Polish or French, Claire to say.
+FINANCE_TAX = {
+    "French, zero-rated": "TEC100 TEC103 TEC104 TEC109 TEC111 TEC114 TEC115 TEC118 TEC119 TEC125",
+    "French customer": "CHA101 SAS101 TEC101 TEC113",
+    "Polish domestic": "TEC108 TEC112 WIL102",
+    "Polish EU": "CRC100 TEC116 TEC120 TEC121",
+}
+X3_RULE = {"French, zero-rated": "FRZER", "French customer": None, "Polish domestic": None, "Polish EU": None}
+for _rule, _codes in FINANCE_TAX.items():
+    if X3_RULE[_rule]:
+        for _k in _codes.split():
+            _was = CUSTOMERS.get(_k, ({}, ""))
+            CUSTOMERS[_k] = (dict(_was[0], tax=X3_RULE[_rule]), _was[1] or f"Claire, 28 Dec: {_rule}")
 SUPPLIERS = {                                              # a UK branch: no French company number
     "BAL500": (dict(category="DOM", country="GB", currency="GBP", tax="DOM", company_no=""),
                "Claire, 6, 10 and 11 Dec: London branch, a UK supplier"),
@@ -57,7 +71,12 @@ WANTED = {("C", k): "Claire, 10 Dec: wanted in Sage X3" for k in ("MAR103", "MAR
 NUMBER = {("C", "COS100"): ("vat", "Claire, 17 Dec: its German VAT number (in her email)"),
           ("S", "BAL500"): ("vat", "Kate, 14 Dec: its UK VAT number (in Kate's message)")}
 SHEET = {"AMG500", "AGE500", "SOG500", "ECO500", "GRO500", "ICE500", "PLS500"}     # on Finance's VAT / SIRET sheet, 10 Dec
-UNUSED = {"GAL500", "VUS500", "BUR500"}                    # Finance, 10 Dec: not used for over two years - left out of go-live
+UNUSED = {"GAL500", "VUS500", "BUR500",                    # Finance, 10 Dec: not used for over two years - left out of go-live
+          "APR500", "AGI500", "AMO500", "ANT500", "ARP500", "DAV500", "DNU500", "FEE500"}       # Claire, 28 Dec: not needed
+# Claire, 28 Dec: customers not needed. The four in UNUSED_ORDERS have old open sales orders: Claire to say what happens to them
+UNUSED_C = {"BOO105", "BOW100", "DOY100", "ESP100", "FIS100", "FLA100", "JOH100", "KAS100", "MAK100", "MEL100", "MIC100",
+            "MRS100", "PAS100", "SDI100"}
+UNUSED_ORDERS = {"ACN100", "CHE100", "JMS100", "MEN101"}
 BANK = {"LKW500": "Claire, 11 Dec: the IBAN is on the Access account", "BAL500": "Access holds its bank (10 Dec)"}
 OPEN = {("S", "GRO500"): "SIRET: Claire has asked the supplier (11 Dec)", ("C", "COS101"): "accounting code: Kate to check (11 Dec)"}
 
@@ -182,7 +201,7 @@ def check(bpc, bps, bpsc=None, given=None, numbers=None):
         k = ("C" if kind == "customer" else "S", code)
         seen.setdefault((k, field), (was, now, why))
     for ((kd, code), field), (was, now, why) in seen.items():
-        if kd == "S" and code in UNUSED:
+        if code in (UNUSED if kd == "S" else UNUSED_C):
             continue
         if kd == "S" and not now and code in SHEET:
             src = "on Finance's sheet of 10 Dec" if code != "GRO500" or field == LABEL["vat"] else "from the supplier"
@@ -211,15 +230,19 @@ def check(bpc, bps, bpsc=None, given=None, numbers=None):
         if r is not None:
             out.append([code, name[("S", code)], "Supplier", "Leave out", "The whole account",
                         "in the file" + (", with made-up numbers" if made_up(r[S["vat"]]) else ""), "not in the file",
-                        "Claire, 10 Dec: not used for over two years"])
+                        "Claire, 10 and 28 Dec: not needed"])
+    for code in sorted(UNUSED_C | UNUSED_ORDERS):
+        if ("C", code) in name:
+            out.append([code, name[("C", code)], "Customer", "Leave out" if code in UNUSED_C else "Ask", "The whole account", "in the file",
+                        "not in the file" if code in UNUSED_C else "not needed, but it has old open sales orders", "Claire, 28 Dec: not needed"])
     asked = set()
     for r in b2:                                          # overseas, still domestic, and nobody has said
         code, cry = r[1].strip(), r[C["country"]].strip().upper()
-        if first_address(r) and cry not in HOME and r[C["tax"]].strip() == "DOM" and code not in CUSTOMERS and code not in asked:
+        if first_address(r) and cry not in HOME and r[C["tax"]].strip() == "DOM" and code not in CUSTOMERS and code not in asked | UNUSED_C:
             asked.add(code)
             out.append([code, name[("C", code)], "Customer", "Ask", "Tax rule and category", f"DOM, country {cry}",
                         "ROWC / ROW, unless Finance says domestic", "not asked before"])
-    told = set()
+    told = {("C", k) for k in UNUSED_C} | {("S", k) for k in UNUSED}
     for kd, rows, cols in (("C", b2, C), ("S", s2, S)):   # a VAT number that can't be right, wherever it sits
         for r in rows:
             code, cry = r[1].strip(), r[cols["country"]].strip().upper()
