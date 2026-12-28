@@ -2743,10 +2743,10 @@
    "owner": "",
    "raised_by": "Selina",
    "raised": "13.11.26",
-   "answer": "9 Dec: the migration's open sales order file (YA004SOHPJ, Ethan's template) gives every migrated open order line one general project, P00003. Whether each open Access project becomes its own Sage X3 project at go-live, and how it's set up, is open with Acuity (and ties to CSQ-27, which SDI decides). 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer. 28 Dec: Marc says projects must be in before the export to PROD. Waiting for the project workbook and for Acuity to say which template projects load through.",
+   "answer": "9 Dec: the migration's open sales order file (YA004SOHPJ, Ethan's template) gives every migrated open order line one general project, P00003. Whether each open Access project becomes its own Sage X3 project at go-live, and how it's set up, is open with Acuity (and ties to CSQ-27, which SDI decides). 9 Dec 16:16: sent to Marc (Acuity) in the Customer Services how-to list - waiting for his answer. 28 Dec: Marc says projects must be in before the export to PROD. Waiting for the project workbook and for Acuity to say which template projects load through. 28 Dec: Finance's project log is in (457 projects). Asked Acuity for the import template, whether a project can load without a customer (66), and whether the 62 open orders with a project should carry it.",
    "finance_only": false,
    "kind": "Question",
-   "jira_updated": "2026-12-09",
+   "jira_updated": "2026-12-28",
    "sdi_only": false
   },
   {
@@ -3640,7 +3640,7 @@
    "owner": "James Gray",
    "raised_by": "Ethan Davies (Acuity)",
    "raised": "2026-12-09",
-   "answer": "Marc's drop-in, 9 Dec. Waiting on Acuity's updated template and its column; then the build fills it from each order's Access number (REF_ORDER_NUMBER) and the rules check makes sure every line has it. 24 Dec: Acuity's new templates are in (field YA031MIGREF). Our build now fills it for sales and purchase orders and checks every line has it. | 28 Dec: sales orders (1,030 orders, 3,825 lines, all with the Access number) and 506 works orders built and checked; held until the master data is in PROD. 28 Dec: James decided the reporting entry (order 0000010002558) is left out; the file is now 1,029 orders, 3,824 lines.",
+   "answer": "Marc's drop-in, 9 Dec. Waiting on Acuity's updated template and its column; then the build fills it from each order's Access number (REF_ORDER_NUMBER) and the rules check makes sure every line has it. 24 Dec: Acuity's new templates are in (field YA031MIGREF). Our build now fills it for sales and purchase orders and checks every line has it. | 28 Dec: sales orders (1,030 orders, 3,825 lines, all with the Access number) and 506 works orders built and checked; held until the master data is in PROD. 28 Dec: James decided the reporting entry (order 0000010002558) is left out; the file is now 1,029 orders, 3,824 lines. The 41 works orders already fully made in Access stay in (James).",
    "finance_only": false,
    "kind": "Jira item",
    "jira_updated": "2026-12-28",
@@ -4311,7 +4311,7 @@
    "kind": "",
    "jira_updated": "2026-12-28",
    "sdi_only": "",
-   "next_action": "James: send version 4 to Marc and Ethan. Acuity: load it, then export to PROD. Projects: need the project workbook and the import template.",
+   "next_action": "Acuity: load version 4, export to PROD, and send the project import template. James: send the project questions.",
    "latest": "27 Dec, agreed: sales orders and works orders now; purchase orders, stock, sales ledger and purchase ledger on 1 January.",
    "updated": ""
   },
