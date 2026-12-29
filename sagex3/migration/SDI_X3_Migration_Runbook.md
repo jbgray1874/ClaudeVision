@@ -12533,3 +12533,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Routes alone, checked against version 3:** 7,444 of 7,485 have their product. The other 41 (184 operations) are for S codes added in version 4, so they'd be refused. Also missing: 60 products and 52 BOMs. That stops 41 of the 506 works orders, 5 sales orders (one line each) and 4 purchase orders (11 lines). Eleven more routes are on products that version 3 has as bought-in and without a BOM.
   - Costs matter least: made stock is £437 different.
   - **So all four files go in:** products, BOMs, routes, costs. This assumes version 3 is what's in SDI Mig now; there is still no import log to confirm it. Version 3's routes can't have loaded, as they had no record separator.
+- **09:56 - Sent to Acuity (James): sales orders, works orders and the TES101 address files.** With version 4, the TTI text and the project list already sent, everything on the fixed plan before 1 January is with Acuity.
+  - **Orders:** 1,029 sales orders (3,824 lines) and 506 works orders, from the 27 Dec extract. They need version 4's products, BOMs and routes in first.
+  - **Known when sent:** the two GOR100 orders (0000010017424, 0000010017425) are refused until that customer is in Sage X3. Overdue dates are 5 January, so a later load needs a new file.
+  - **Could still change the sales order file:** Claire's answer on ACN100, CHE100, JMS100 and MEN101 (6 old orders, 36 lines), and Acuity's answer on project numbers for 62 orders. For the first, tell Acuity which orders to leave out; for the second, send a new file. Never load two versions.
+

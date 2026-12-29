@@ -4312,8 +4312,8 @@
    "kind": "",
    "jira_updated": "2026-12-29",
    "sdi_only": "",
-   "next_action": "James: send Acuity the zip; run the codes and accounts scripts today for the new accounts. Acuity: import, export to PROD, and send the project template. 1 January: one script, for stock, purchase orders and the ledgers.",
-   "latest": "29 Dec: Acuity take no more master data after today. One zip with the seven files to import, replacing every earlier version.",
+   "next_action": "Acuity: import, export to PROD, load the orders, and send the import logs. James: the codes and accounts scripts, for the eight new accounts. 1 January: stock, purchase orders and the ledgers.",
+   "latest": "29 Dec: master data version 4, TTI text, Tesco addresses, sales orders and works orders are all with Acuity.",
    "updated": ""
   },
   {
