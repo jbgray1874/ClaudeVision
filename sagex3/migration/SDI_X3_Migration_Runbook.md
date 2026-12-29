@@ -1699,6 +1699,8 @@ Answers still to come go in as rules before the re-run: James Ryan (valuation, d
 
 The master data (version 4) and the sales and works orders are already built, so this run needs three scripts only. All in one sitting, nobody booking in Access.
 
+**29 Dec: steps 1 to 3 move to 29 December,** because Acuity take no more master data after that day and the new accounts are master data. That leaves step 4 (one script) and the location list for 1 January. The business is closed, so no account can be added in between.
+
 1. **Laptop:** `git -C C:\SDI_X3\repo pull`
 2. **Results to Grid:** `migration\sql\add_open_accounts_to_xref.sql`. Codes for the eight new accounts, and EBA02PL's own code. Send back the ADDED ACCOUNTS grid.
 3. **Results to File:** `migration\rebuild\sql\extract_accounts.sql` -> `extract_accounts.txt` (the new accounts' details, for Acuity to load first).
@@ -12515,3 +12517,14 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **DATE SET (James): SDI Intelligence moves to the new server on Saturday 2 January** (SCRUM-432). This replaces the proposal to wait until after go-live. The whole of SDI Intelligence moves, with its scheduled jobs; other suppliers' software stays. Sunday 3 January is spare. Check on the evening of 31 December: the Windows Server machine is running (SCRUM-430, 30 Dec) and tested (SCRUM-431, 31 Dec). If not, go-live runs on SDI-APP01 and the move is 9 January.
   - **The risk to the date is SCRUM-430:** the new machine doesn't exist yet and IT is on holiday. It depends on James being able to sign in to the host.
 - **19:48 - New server: James confirms the admin sign-in (SCRUM-430).** The sign-in on 24 Dec was to VM 1 (10.0.0.249), with the domain admin login. The host (10.0.0.248), where the new machine is made, takes the same kind of login but hasn't been signed in to yet. Next: James signs in to the host and runs a read-only check (free memory and disk, network switch, the VMs there, any Windows Server disc), which decides the new machine's size.
+
+### 29 Dec 2026
+
+- **09:49 - Acuity: no more master data after today; which TTI file to import? (SCRUM-429, SCRUM-413).**
+  - **Why they were confused:** on 24 Dec we sent four TTI files in one email, holding three different counts (a 40-product workbook, a 98-line text file, a 909-line full list in both), and the email named only the 98. A 968-line version followed on 28 Dec.
+  - **Checked:** every line of the 98 and the 909 is in the 968, word for word, and all 968 products are in version 4's product file. So one file is enough: `ZSDIITMTXT_TTI_full_list_v2.txt`.
+  - **One zip replaces everything sent before:** `SDI_import_29Dec.zip`, seven load files numbered in import order: 1 ZSDIITM, 2 YA004BOMP, 3 ZSDIROU2, 4 YITC2 (version 4, 28 Dec), 5 ZSDIITMTXT (968), 6 YA004BPC and 7 YA004BPCDL for TES101 (24 Dec, 3,751 addresses each). Byte for byte the files already sent; every record ends CR/LF. Reply drafted for James.
+  - **Still missing from Sage X3, and master data, so needed today:** up to 15 new accounts. Customers GOR100, DEL102, EAR100, HMR100, MAR103, MAR104, TEC125; suppliers EBA501, ELL501, HHA500, JOH501, LOG501, PUR500, SQU501, TEX500. None is in Acuity's 16 Dec files. The sales orders, purchase orders, ledgers and projects use them.
+  - **James runs today:** `add_open_accounts_to_xref.sql`, then `extract_accounts.sql`. Both were on the 1 January list, so 1 January is down to one script. The codes script's run of 27 Dec added nothing: the accounts extract taken after it still lists all eight without a code. Get its messages this time.
+  - Then `build_accounts_load_first.py` writes the YA004BPC / BPCDL / BPS rows. It takes only accounts that the run's files name, so it needs a way to add the ones they don't (DEL102, HMR100, MAR103, MAR104, TEC125).
+  - **Projects:** same cut-off. Acuity's import template is still to come; asked again.
