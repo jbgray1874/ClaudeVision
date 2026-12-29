@@ -12528,3 +12528,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **James runs today:** `add_open_accounts_to_xref.sql`, then `extract_accounts.sql`. Both were on the 1 January list, so 1 January is down to one script. The codes script's run of 27 Dec added nothing: the accounts extract taken after it still lists all eight without a code. Get its messages this time.
   - Then `build_accounts_load_first.py` writes the YA004BPC / BPCDL / BPS rows. It takes only accounts that the run's files name, so it needs a way to add the ones they don't (DEL102, HMR100, MAR103, MAR104, TEC125).
   - **Projects:** same cut-off. Acuity's import template is still to come; asked again.
+- **09:54 - The TTI email to Acuity on its own (James); and what if only version 4's routes are loaded?**
+  - **TTI:** Acuity asked for it themselves (email of 24 Dec 10:21, template ZSDIITMTXT). All 968 lines match that template: code; text between <p> and </p>; CR/LF. All 968 products were already in version 3, so this file can go in whatever happens to the rest.
+  - **Routes alone, checked against version 3:** 7,444 of 7,485 have their product. The other 41 (184 operations) are for S codes added in version 4, so they'd be refused. Also missing: 60 products and 52 BOMs. That stops 41 of the 506 works orders, 5 sales orders (one line each) and 4 purchase orders (11 lines). Eleven more routes are on products that version 3 has as bought-in and without a BOM.
+  - Costs matter least: made stock is £437 different.
+  - **So all four files go in:** products, BOMs, routes, costs. This assumes version 3 is what's in SDI Mig now; there is still no import log to confirm it. Version 3's routes can't have loaded, as they had no record separator.
