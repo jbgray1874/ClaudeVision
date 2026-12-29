@@ -12537,4 +12537,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Orders:** 1,029 sales orders (3,824 lines) and 506 works orders, from the 27 Dec extract. They need version 4's products, BOMs and routes in first.
   - **Known when sent:** the two GOR100 orders (0000010017424, 0000010017425) are refused until that customer is in Sage X3. Overdue dates are 5 January, so a later load needs a new file.
   - **Could still change the sales order file:** Claire's answer on ACN100, CHE100, JMS100 and MEN101 (6 old orders, 36 lines), and Acuity's answer on project numbers for 62 orders. For the first, tell Acuity which orders to leave out; for the second, send a new file. Never load two versions.
+- **09:59 - Standby pack, in case Acuity load only version 4's routes (James: "can we patch these up with minimal file uploads"). Not sent; James holds it.**
+  - New `scripts/patch_set.py` (tested): the difference between two sets as small load files, in the current set's own bytes. It stops unless previous + patch = current.
+  - **Pack 1, master data:** 75 products (60 new, 15 changed), 53 BOMs (172 lines), 52 routes (257 operations), costs for 786 products (1,572 lines). After it, version 3 is the same as version 4, apart from NEWBELT, which stays because an import can't delete it.
+  - **Pack 2, orders, only if the order files went in before pack 1:** the 5 sales orders (7 lines, whole orders) and the 41 works orders that would have been refused. **Never load the works orders twice:** the file carries no number of ours, so Sage X3 would make each one again. Two of the sales orders also need GOR100.
+  - **13 of the products change category** (11 FGSL to FGML, SUBJOIN23 and SUBMETAL0005 to RAWML). Sage X3 has refused that by import before, so Acuity may need to change them by hand. That applies to the full version 4 file as well.
+  - Purchase orders need no patch: they are built on 1 January, after this.
 
