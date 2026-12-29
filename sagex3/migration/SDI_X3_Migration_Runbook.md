@@ -12546,4 +12546,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **10:06 - CORRECTION (James): only version 4's ROUTES went to Acuity on 28 Dec, not the full set.** Entries above that say version 4 is with Acuity are wrong. Acuity have: version 3's products, BOMs and costs (21 / 22 Dec), version 4's routes, the TTI text, the TES101 files, the project list, and the sales and works orders.
   - **So pack 1 is needed now,** renamed `SDI_update_29Dec.zip` (75 products, 53 BOMs, 52 routes, 786 costs). It must go in before the orders. Without it, 41 routes, 41 works orders and 5 sales orders fail, and the 11 customer-owned products with James Ryan's price stay at £0. Email drafted. Pack 2 only if the orders were loaded first.
   - **Also not sent, because they were in that email:** the workbook with the 1,357 products at £0 and their stock effect, and the question whether FGSL is valued FIFO in PROD. Put both in the 1 January email, before the purchase orders load.
+- **10:59 - Update sent to Acuity (James). Dates from Acuity: sales orders load on 30 December; purchase orders and the ledgers on New Year's Day, once Finance sign off.**
+  - **Before the sales orders load:** the small update (`SDI_update_29Dec.zip`) is in; Jim has set the French and Polish tax rules; GOR100 exists.
+  - **Tax rules matter most.** 71 of the 1,029 orders are on the 21 customers whose rule changes, nearly EUR 4m of the EUR 3,985,590 euro order book. Our understanding, which Jim hasn't confirmed, is that an order takes the customer's rule when it is created.
+  - **GOR100:** 2 orders, GBP 44,696.81. The only customer on the orders that isn't in Acuity's 16 Dec file. Needs the codes and accounts scripts today, or those two orders load later.
+  - **Claire's four customers with old orders:** 6 orders, 36 lines. No answer by the morning: they load, and can be cancelled in Sage X3.
+  - **New for 1 January: Finance sign-off.** Claire to say who can sign off that day. We give them one page: stock, purchase orders and both ledgers, our file against Access.
+  - Acuity said sales orders only: asked whether the works orders go in with them.
 
