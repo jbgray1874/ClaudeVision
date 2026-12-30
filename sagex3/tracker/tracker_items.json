@@ -4313,8 +4313,8 @@
    "kind": "",
    "jira_updated": "2026-12-30",
    "sdi_only": "",
-   "next_action": "James: run the transactions extract today, for the purchase orders. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
-   "latest": "30 Dec: purchase orders are being built today. Sales and works orders stay as sent on 29 December.",
+   "next_action": "James: send the purchase orders to Acuity, and run the codes and accounts scripts before 1 January. Acuity: import logs. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
+   "latest": "30 Dec: purchase orders built and checked against Access (203 orders, 757 lines). No sales or works order has changed since 27 December.",
    "updated": ""
   },
   {

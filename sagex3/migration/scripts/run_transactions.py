@@ -737,6 +737,26 @@ def references(run, work, bom_file, route_file):
     return len(products), len(old_to_x3)
 
 
+def give_code(g, acc, sage):
+    """Put a new Sage X3 code on every row of an Access account. The row's own Access code decides (the reference column
+    after the template's), not the code it carries: two Access accounts can share one Sage X3 code (EBA500, 28 Dec).
+    Rows that had no code come off the extract's own "no Sage account" count, so what's left there is still uncoded."""
+    hits = {}
+    for k, what, ref, cols in (("SOH", "Sales order", dict(GRIDS)["SOH"] + 1, (3,)),
+                               ("POH", "Purchase order", dict(GRIDS)["POH"] + 1, (3,)),
+                               ("BICX", "Customer item", -1, (2, 9)), ("BISX", "Supplier item", -1, (2, 10))):
+        for r in g.get(k, []):
+            if r[ref].strip() == acc:
+                if r[cols[0]].strip() == acc:
+                    for chk in g.get("CHECK", []):
+                        if chk[0].startswith(k + " ") and "no Sage account" in chk[0]:
+                            chk[1] = str(int(chk[1]) - 1)
+                for c in cols:
+                    r[c] = sage
+                hits[what] = hits.get(what, 0) + 1
+    return hits
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("run_dir")
@@ -755,7 +775,8 @@ def main():
     ap.add_argument("--leave-out-order", action="append", default=[], metavar="ACCESS_ORDER",
                     help="an Access sales order SDI has decided isn't loaded, e.g. a reporting entry (28 Dec)")
     ap.add_argument("--account-code", action="append", default=[], metavar="ACCESS=SAGE",
-                    help="the Sage X3 code of a customer not in the cross-reference when the extract was taken (28 Dec)")
+                    help="the Sage X3 code of a customer or supplier not in the cross-reference when the extract was taken "
+                         "(28 Dec; suppliers 30 Dec)")
     ap.add_argument("--accounting-date", help="BICY / BISY Accounting Date (column F). Default: the extract's "
                     "'as at' date (James, 12 Nov) - go-live 20261231")
     ap.add_argument("--zero-at-standard", action="store_true",
@@ -834,16 +855,15 @@ def main():
                         r[0] = "MCRN" if r[0] == "MINV" else "MINV"
                         swapped += 1
             summary.append(f"Credit notes re-typed (--fix-credit-notes, extract made with the pre-3 Dec views): {swapped}")
-        # 28 Dec: a customer opened too late for the cross-reference (add_open_accounts_to_xref.sql not run before the
-        # extract) has its Access code on its order lines; --account-code gives it the Sage X3 code that script will
+        # 28 Dec: an account opened too late for the cross-reference (add_open_accounts_to_xref.sql not run before the
+        # extract) has its Access code on its lines; --account-code gives it the Sage X3 code that script will.
+        # 30 Dec: suppliers as well as customers, on the orders and the ledgers
         for pair in a.account_code:
             acc, _, sage = pair.partition("=")
-            hit = [r for r in g["SOH"] if r[3].strip() == acc]
-            if not sage or not hit:
-                raise SystemExit(f"STOP: --account-code {pair}: no sales order line on that Access code")
-            for r in hit:
-                r[3] = sage
-            summary.append(f"Sales order lines on Access account {acc}, given its new code {sage}: {len(hit)}")
+            hits = give_code(g, acc, sage) if sage else {}
+            if not hits:
+                raise SystemExit(f"STOP: --account-code {pair}: nothing in the extract is on that Access account")
+            summary += [f"{what} lines on Access account {acc}, given its new code {sage}: {n}" for what, n in hits.items()]
         # 28 Dec (James): an Access order that isn't a sale (a reporting entry on SDI's own account) stays out of the load.
         # Whole orders only, named one by one; the rules gate and order_layout.py read the line below and account for it
         for no in a.leave_out_order:

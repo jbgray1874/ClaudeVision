@@ -12569,4 +12569,13 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Three new suppliers, one order each:** TEX500 (22 lines), JOH501 and EBA501 (1 line each). They aren't in Acuity's 16 Dec file, so those three orders are refused until the suppliers exist. The codes and accounts scripts give us their records.
   - Needs `SDI_update_29Dec.zip` loaded first: 11 lines on 4 orders use its new products.
   - **On 1 January:** goods received after today's extract would be in the stock file with their purchase order still open. Compare on that day's extract and send the changes.
+- **15:04 - Purchase orders built from today's extract (30 Dec 14:55): `YA004POH_SDI.txt` and `YA004POH_V2_SDI.xlsx`.** 203 orders, 757 lines, 81 suppliers; USD 4,007,154.71, GBP 995,158.02, EUR 392,856.00.
+  - **Checked:** every line traces to the raw extract (order, line, supplier, currency, quantity, price) except the one negative price: 5001727, a USD 206.61 credit from 2023, loads at 0 as already decided. All 427 products are in version 3 plus the 29 Dec update. Checks failed only on 1 January's files (new ledger accounts, customer list, locations).
+  - **Needs first:** the 29 Dec update (11 lines on 4 orders) and suppliers TEX500, JOH501, EBA501 (3 orders).
+  - **Sales and works orders: nothing has changed since 27 Dec** (row for row), so nothing more to send.
+  - **James: "can we produce just the extra transactions/changes".** Not for this file: no purchase order file has gone to Acuity for PROD (the earlier ones were trials in SDI Mig, before the Access number column). After this one, yes: new `scripts/order_changes.py` (tested) compares two order files. New orders go in a small load file; changed and closed orders are listed to correct by hand, because an import only creates orders and would double them.
+  - Since 27 Dec: 2 purchase orders closed (5031635, 5031668), 1 line added (5031568), 2 lines swapped on 5031661.
+  - **New `--account-code` for suppliers and the ledgers,** decided by the row's own Access code, so EBA02PL gets EBA501 while EBA02 keeps EBA500 (`test_new_account_codes.py`).
+  - **For 1 January:** five more accounts on the purchase ledger have no Sage X3 code (staff expenses entered 29 Dec: CAL100, SAN100, JGE01, STE08, WAR04), so 13 in all. The codes script picks them up.
+  - **Don't use the sales orders from a full run:** the run folder's `ref/x3` is the old SDI Mig list, where GPX-1806-CO and MS-0332362CO are PHANT, so it puts them on S codes that don't exist. The file Acuity have is right. No stock or purchase order line is affected. Fix: take categories from the go-live set.
 
