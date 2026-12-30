@@ -5055,8 +5055,8 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2026-12-30",
-   "next_action": "James: sign in to the host and run the check, then create the machine. Needed by 31 December for the 2 January move.",
-   "latest": "30 Dec: due today and not started. The host still needs its read-only check."
+   "next_action": "James: check the host for room, a Windows Server disc and a licence on 31 December, then create the machine on 2 January.",
+   "latest": "30 Dec: moved to Saturday 2 January."
   },
   {
    "id": "SCRUM-431",
@@ -5075,9 +5075,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-28",
-   "next_action": "James: install and test beside the current server by 31 December, jobs switched off. Starts once VM 3 is there.",
-   "latest": "28 Dec: all of SDI Intelligence moves together, on 2 January.",
+   "jira_updated": "2026-12-30",
+   "next_action": "James: install and test beside the current server on 3 January, jobs switched off.",
+   "latest": "30 Dec: moved to Sunday 3 January.",
    "updated": null
   },
   {
@@ -5087,19 +5087,19 @@
    "parent": "SCRUM-285",
    "group": "New server",
    "area": "SDI Intelligence (Sage X3)",
-   "title": "SDI Intelligence switch-over from the current server to the new one: Saturday 2 January",
+   "title": "SDI Intelligence switch-over from the current server to the new one: Sunday 3 January",
    "status": "To Do",
    "priority": "P2",
    "owner": "James Gray",
    "raised_by": "",
    "raised": "",
-   "answer": "James, 28 Dec: the move is on Saturday 2 January, with the office closed and Sunday spare. It goes ahead only if the new machine is tested by 31 December; otherwise 9 January.",
+   "answer": "James, 30 Dec: 1 January is the Sage X3 migration, and 2 and 3 January are for SDI Intelligence. The switch-over happens on Sunday 3 January only if the new machine passes its tests by 15:00; otherwise 9 January.",
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-28",
-   "next_action": "James: go or no-go on the evening of 31 December.",
-   "latest": "28 Dec: date set by James.",
+   "jira_updated": "2026-12-30",
+   "next_action": "James: go or no-go at 15:00 on Sunday 3 January. If it isn't tested, go live on the current server and move on 9 January.",
+   "latest": "30 Dec: James set 2 and 3 January for the SDI Intelligence work.",
    "updated": null
   },
   {
@@ -5199,9 +5199,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-28",
-   "next_action": "James: the read connection on 29 or 30 December, then the write connection before 4 January.",
-   "latest": "28 Dec: ticket raised.",
+   "jira_updated": "2026-12-30",
+   "next_action": "James: connect live on the current server on 2 January, reading first and then writing.",
+   "latest": "30 Dec: set for Saturday 2 January, before the new machine.",
    "updated": null
   }
  ]

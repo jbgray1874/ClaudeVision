@@ -12590,4 +12590,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **New server:** VM 3 (Windows Server) made on the host; joined to the domain, fixed address; its machine account given the same share and SQL access as SDI-APP01's (the services run as SYSTEM); Python, Git, the code, C:\ProgramData\SDI, the settings; the services and jobs installed with the jobs OFF; tested beside SDI-APP01; then the switch-over: jobs off on the old, on on the new, outside address and connected applications changed to the new address.
   - **Never run the jobs on both:** emails would go twice, and invoices could be read twice.
   - **Position today:** VM 3 was due today and doesn't exist; the host hasn't been checked. The evening of 31 December stays the go / no-go. If it isn't tested by then, go-live runs on SDI-APP01 and the move is 9 January.
+- **15:44 - DAYS SET (James): 1 January is the Access to Sage X3 migration; 2 and 3 January are SDI Intelligence.** This replaces the 31 December test and the move on the 2nd.
+  - **Friday 1 January:** all three scripts in one sitting (12d, steps 1 to 5), in this order: codes, accounts, transactions, so the new accounts' codes are already in the transactions extract. Then build, Finance's one-page sign-off, and to Acuity with the new accounts first. Purchase orders: `order_changes.py` against the file sent on 30 Dec, changes only.
+  - **Saturday 2 January:** connect live Sage X3 on SDI-APP01 first, reading then writing, because go-live needs it. Then make the new machine and install Windows Server.
+  - **Sunday 3 January:** install SDI Intelligence there with the jobs off, test it beside SDI-APP01. **Go / no-go at 15:00:** switch over only if every check passes. If not, go-live runs on SDI-APP01 and the move is 9 January. SDI-APP01 stays ready to go back to either way.
+  - There is no spare day now, so the host check (disc, licence, room) is worth doing on 31 December.
 
