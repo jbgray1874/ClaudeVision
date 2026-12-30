@@ -4313,8 +4313,8 @@
    "kind": "",
    "jira_updated": "2026-12-30",
    "sdi_only": "",
-   "next_action": "James: run the transactions extract today and ask Acuity to hold the earlier sales order file. 1 January: stock, purchase orders and the ledgers, once Finance sign off.",
-   "latest": "30 Dec: sales orders are being regenerated, because Access has changed since 27 December.",
+   "next_action": "James: run the transactions extract today, for the purchase orders. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
+   "latest": "30 Dec: purchase orders are being built today. Sales and works orders stay as sent on 29 December.",
    "updated": ""
   },
   {

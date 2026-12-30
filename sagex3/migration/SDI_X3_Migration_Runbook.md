@@ -12562,4 +12562,11 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Acuity to hold the file sent on 29 Dec** until the new one arrives. If they have already loaded it, send only the orders that changed, not a second full file.
   - Then: compare with the 27 Dec orders (new, changed, gone), and check every product and customer is one Acuity have; anything missing goes in a small add-on.
   - **1 January:** anything booked in Access after today's extract would leave an order open in Sage X3 with its stock already gone. Compare the orders again on that day's extract and send only the changes.
+- **14:54 - James: the sales and works orders stay as sent; today is PURCHASE ORDERS. Stock, sales ledger and purchase ledger on 1 January.** This replaces the 13:08 plan to regenerate the sales orders.
+  - Acuity's own list has purchase orders on 1 January, after Finance's sign-off. Sending the file today is ours to do; when it loads is theirs. Asked in the email.
+  - **One script:** `extract_transactions.sql` (purchase orders are in it). The same extract shows whether any sales or works order has changed since 27 Dec; if so, only those go to Acuity.
+  - **Rehearsed on the 27 Dec extract:** 205 orders, 763 lines, 81 suppliers; USD 4,007,154.71, GBP 994,377.31, EUR 392,856.00. In the V2 layout, each with its Access number. Past dates move to 5 January.
+  - **Three new suppliers, one order each:** TEX500 (22 lines), JOH501 and EBA501 (1 line each). They aren't in Acuity's 16 Dec file, so those three orders are refused until the suppliers exist. The codes and accounts scripts give us their records.
+  - Needs `SDI_update_29Dec.zip` loaded first: 11 lines on 4 orders use its new products.
+  - **On 1 January:** goods received after today's extract would be in the stock file with their purchase order still open. Compare on that day's extract and send the changes.
 
