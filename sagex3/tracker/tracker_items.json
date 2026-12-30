@@ -4311,10 +4311,10 @@
    "answer": "18 Dec 10:59: one command (scripts/build_golive_set.py) rebuilds the amended set; tested identical. Stock file prices made lines at the same standard. Steps in runbook 12c. | 21 Dec 08:28: waiting for James Ryan / Simon to finish changing Access; re-run = same logic on a fresh extract; build lists every change since the last set (--previous-set). Lot-cost edits reach the stock file only where the material field is empty. 24 Dec: taken in two stages. Sales orders and works orders today; purchase orders on 1 January with the finance data. | 28 Dec: master data version 4 built from the 27 Dec extracts, every line traced to Access. Routes now have CR/LF after every record. Costs at £0 are listed with their financial impact.",
    "finance_only": "",
    "kind": "",
-   "jira_updated": "2026-12-29",
+   "jira_updated": "2026-12-30",
    "sdi_only": "",
-   "next_action": "James: run the codes and accounts scripts today for GOR100. Finance: who signs off on 1 January. Acuity: load the update, then the sales orders, and send the logs.",
-   "latest": "29 Dec: the small update is with Acuity. Sales orders load on 30 December; purchase orders and the ledgers on 1 January, once Finance sign off.",
+   "next_action": "James: run the transactions extract today and ask Acuity to hold the earlier sales order file. 1 January: stock, purchase orders and the ledgers, once Finance sign off.",
+   "latest": "30 Dec: sales orders are being regenerated, because Access has changed since 27 December.",
    "updated": ""
   },
   {

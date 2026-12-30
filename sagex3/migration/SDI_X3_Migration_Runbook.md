@@ -12554,3 +12554,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **New for 1 January: Finance sign-off.** Claire to say who can sign off that day. We give them one page: stock, purchase orders and both ledgers, our file against Access.
   - Acuity said sales orders only: asked whether the works orders go in with them.
 
+### 30 Dec 2026
+
+- **13:09 - Sales orders to be regenerated today (James): Access has changed since the 27 Dec extract.**
+  - **Rebuild proved first:** today's build on the 27 Dec extract gives a YA004SOHPJ identical, byte for byte, to the one Acuity have (1,029 orders, 3,824 lines). So any difference in the new file comes from Access, not from the build.
+  - **One script for James:** `extract_transactions.sql`, Results to File. GOR100 is given at the build, so the codes script isn't needed for this. The same extract refreshes the works orders.
+  - **Acuity to hold the file sent on 29 Dec** until the new one arrives. If they have already loaded it, send only the orders that changed, not a second full file.
+  - Then: compare with the 27 Dec orders (new, changed, gone), and check every product and customer is one Acuity have; anything missing goes in a small add-on.
+  - **1 January:** anything booked in Access after today's extract would leave an order open in Sage X3 with its stock already gone. Compare the orders again on that day's extract and send only the changes.
+
