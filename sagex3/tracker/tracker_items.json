@@ -4313,8 +4313,8 @@
    "kind": "",
    "jira_updated": "2026-12-30",
    "sdi_only": "",
-   "next_action": "James: send the purchase orders to Acuity, and run the codes and accounts scripts before 1 January. Acuity: import logs. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
-   "latest": "30 Dec: purchase orders built and checked against Access (203 orders, 757 lines). No sales or works order has changed since 27 December.",
+   "next_action": "James: run the codes and accounts scripts before 1 January. Acuity: say what's loaded and send the import logs. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
+   "latest": "30 Dec: the full purchase order file went to Acuity (203 orders, 757 lines).",
    "updated": ""
   },
   {
@@ -5054,9 +5054,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-28",
-   "next_action": "James: sign in to the host and run the read-only check, then create the machine by 30 December while IT is away.",
-   "latest": "28 Dec: James's admin sign-in works on VM 1; the host is next."
+   "jira_updated": "2026-12-30",
+   "next_action": "James: sign in to the host and run the check, then create the machine. Needed by 31 December for the 2 January move.",
+   "latest": "30 Dec: due today and not started. The host still needs its read-only check."
   },
   {
    "id": "SCRUM-431",
