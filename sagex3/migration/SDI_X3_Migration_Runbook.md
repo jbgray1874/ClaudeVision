@@ -12578,4 +12578,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **New `--account-code` for suppliers and the ledgers,** decided by the row's own Access code, so EBA02PL gets EBA501 while EBA02 keeps EBA500 (`test_new_account_codes.py`).
   - **For 1 January:** five more accounts on the purchase ledger have no Sage X3 code (staff expenses entered 29 Dec: CAL100, SAN100, JGE01, STE08, WAR04), so 13 in all. The codes script picks them up.
   - **Don't use the sales orders from a full run:** the run folder's `ref/x3` is the old SDI Mig list, where GPX-1806-CO and MS-0332362CO are PHANT, so it puts them on S codes that don't exist. The file Acuity have is right. No stock or purchase order line is affected. Fix: take categories from the go-live set.
+- **15:10 - Purchase orders: the full file goes (James), with what's changed since 23 December.** Email redrafted; it asks Acuity to check no purchase orders from the 3 December trial are still there.
+  - **23 Dec:** 6 new orders, 6 lines (5031701, 5031703 to 5031707): GBP 1,809.18 and USD 3,594.13. **24 to 30 Dec:** none; 5031707 is still the highest number on an open order.
+  - **Changed between the two extracts (27 Dec 20:00 and 30 Dec 14:55):** 5031568 gained a line (GBP 1,009.88); 5031661's two lines swapped places, same total; 5031635 (6 lines, GBP 215.50) and 5031668 (1 line, GBP 13.67) are no longer open. Net GBP 780.71, which is the whole difference between the two files. We can't date these more closely.
+  - **Not known:** when, or whether, Acuity loaded the 29 Dec sales and works orders. No log or confirmation has come. Last load on record: the 3 December trial in SDI Mig. James is asking.
 
