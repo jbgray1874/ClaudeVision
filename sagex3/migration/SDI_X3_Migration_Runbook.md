@@ -12582,4 +12582,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **23 Dec:** 6 new orders, 6 lines (5031701, 5031703 to 5031707): GBP 1,809.18 and USD 3,594.13. **24 to 30 Dec:** none; 5031707 is still the highest number on an open order.
   - **Changed between the two extracts (27 Dec 20:00 and 30 Dec 14:55):** 5031568 gained a line (GBP 1,009.88); 5031661's two lines swapped places, same total; 5031635 (6 lines, GBP 215.50) and 5031668 (1 line, GBP 13.67) are no longer open. Net GBP 780.71, which is the whole difference between the two files. We can't date these more closely.
   - **Not known:** when, or whether, Acuity loaded the 29 Dec sales and works orders. No log or confirmation has come. Last load on record: the 3 December trial in SDI Mig. James is asking.
+- **15:28 - Confirmed what went to Acuity on 29 December (James sent back the email and its four files).** All four are byte for byte the ones built on 28 Dec: YA004SOHPJ (1,029 orders, 3,824 lines) and YA004MFG (506), text and workbook. They still match today's Access extract, so nothing needs regenerating. Still open: which file Acuity have loaded, where and when.
 
