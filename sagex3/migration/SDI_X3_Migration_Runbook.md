@@ -12612,4 +12612,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Record does not exist (1):** SUBMETAL198S. Marc reads it as no product, but the product and its BOM are in our files; what's missing is a route (code 10).
   - **Four are already fully made in Access:** SUBCHROME021, SDI-PROTO x2, PROTOMISC. They probably don't need loading at all.
   - **When we come back:** decide with Production which of the other ten are real work. **Never reload the whole file: it would create the other 492 twice.** Only a file of the refused ones.
+- **07:15 - The 14 refused works orders double-checked against the raw Access extracts (James: "make sure we didn't miss anything"; SCRUM-429).**
+  - **Nothing missed:** for all 435 products on the 506 works orders, no BOM or route in Access is missing from our files. The 14 have none in Access either, except SUBMETAL198, which has a BOM (sent) and no route.
+  - **How they can be works orders without one (James asked):** Access lets a works order be raised for any part code; Sage X3 doesn't.
+  - **The 7 plating ones are subcontract orders** ("SC" + the purchase order number; SUBCHROME021 has £65.00 of subcontract cost booked = 8 x £8.125). Purchase orders 5021286 and 5021447 are no longer open. In Sage X3 this is a purchase order, not a works order.
+  - **Also no longer open:** SUBMETAL198's parent works order (70020805) and UUL-REMOVE's sales order (0000010016584). Four of the 14 are fully made. **That leaves PROTOS x2 (70021084, 70021085; 13 each, 12 Oct, no sales order) as the only ones with no sign they're finished.**
+  - **Five that weren't refused look like leftovers too:** 70019850, 70019851, 70019188 (980 to make) and 70021470 (sales order no longer open), 70021304/01 (parent no longer open).
+  - **To confirm:** `migration/sql/check_refused_works_orders.sql` (new, read-only, one grid): those 19 works orders with their parent, purchase and sales orders.
+  - **CORRECTION to 07:10: "492 should be in" isn't proven.** The log's last error is line 62 of 506. Line 63 is MS-035526350, which has no BOM or route in our files, so it should have been refused too and isn't in the log. Either Sage X3 has a BOM for it, or the import stopped after line 62 and the last 444 weren't tried. **Ask Acuity how many works orders were created: 492, or about 48.**
 

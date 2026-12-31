@@ -4313,8 +4313,8 @@
    "kind": "",
    "jira_updated": "2026-12-31",
    "sdi_only": "",
-   "next_action": "Parked: the 14 refused works orders (Acuity checking 7). James: run the codes and accounts scripts on 1 January. Acuity: the sales order and purchase order logs. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
-   "latest": "31 Dec: works orders were loaded on 30 December; 14 of 506 were refused, all ones we had flagged. Parked.",
+   "next_action": "Acuity: how many works orders were created (the log may have stopped early), and the sales and purchase order logs. James: run the read-only check on the 14, then the codes and accounts scripts on 1 January. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
+   "latest": "31 Dec: 14 works orders were refused; checked against Access, and nothing was missed. Most look finished in Access.",
    "updated": ""
   },
   {
