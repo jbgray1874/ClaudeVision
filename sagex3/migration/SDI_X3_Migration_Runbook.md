@@ -12604,4 +12604,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Sunday 3 January:** finish testing, go / no-go at 15:00, switch over (SCRUM-432). Fallback unchanged: go live on SDI-APP01, move on 9 January.
   - **Replaces** the note on SCRUM-431 that the settings would be written by hand: there are about 150, so they're copied directly between the two servers, never by email, chat, Jira or git.
   - **First step, still to do:** the read-only host check. If there is no Windows Server disc or licence, the work stops there and go-live isn't affected.
+- **07:10 - Works orders LOADED by Acuity on 30 December, 16:08 to 16:16: 14 of 506 refused. PARKED by James, to come back to.** Marc's log ("Works Orders 301226"); Marc is looking at the "Product not manufactured" ones first. Environment (SDI Mig or PROD) not stated.
+  - **All 14 are among the 15 we warned about** (no BOM or no route). The other one, MS-035526350, isn't in the log. The log lists no other error, so 492 should be in. None of the 41 works orders on products new on 29 December was refused, so that update is in.
+  - **Reading the log:** the number in brackets is (line in our file x 2) + 2.
+  - **Product not manufactured (7):** SUBCHROME021 and SUBZINC05-1721 to SUBZINC10-1721. They're RAWML, a bought category, with no BOM or route: subcontract plating orders in Access.
+  - **Nonexistent BOM (6):** SDI-PROTO x2, PROTOS x2, PROTOMISC, UUL-REMOVE. General codes, FGSL, no BOM in Access.
+  - **Record does not exist (1):** SUBMETAL198S. Marc reads it as no product, but the product and its BOM are in our files; what's missing is a route (code 10).
+  - **Four are already fully made in Access:** SUBCHROME021, SDI-PROTO x2, PROTOMISC. They probably don't need loading at all.
+  - **When we come back:** decide with Production which of the other ten are real work. **Never reload the whole file: it would create the other 492 twice.** Only a file of the refused ones.
 
