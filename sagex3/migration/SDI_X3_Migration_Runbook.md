@@ -12596,3 +12596,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Sunday 3 January:** install SDI Intelligence there with the jobs off, test it beside SDI-APP01. **Go / no-go at 15:00:** switch over only if every check passes. If not, go-live runs on SDI-APP01 and the move is 9 January. SDI-APP01 stays ready to go back to either way.
   - There is no spare day now, so the host check (disc, licence, room) is worth doing on 31 December.
 
+### 31 Dec 2026
+
+- **06:50 - Server move started a day early (James, 30 Dec evening: "so irs not a rush"); tickets created and updated.**
+  - **Today, 31 December:** create the machine (SCRUM-430, now James's while IT is away); its access to the shares, SDILive read-only and Sage X3 (SCRUM-435, new); its software and code (SCRUM-436, new). No service or job is switched on.
+  - **Saturday 2 January:** live Sage X3 on SDI-APP01 first (SCRUM-434), then the settings and data copied straight from server to server (SCRUM-437, new), then the services installed with the jobs off (SCRUM-431).
+  - **Sunday 3 January:** finish testing, go / no-go at 15:00, switch over (SCRUM-432). Fallback unchanged: go live on SDI-APP01, move on 9 January.
+  - **Replaces** the note on SCRUM-431 that the settings would be written by hand: there are about 150, so they're copied directly between the two servers, never by email, chat, Jira or git.
+  - **First step, still to do:** the read-only host check. If there is no Windows Server disc or licence, the work stops there and go-live isn't affected.
+
