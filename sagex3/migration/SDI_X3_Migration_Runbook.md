@@ -12647,3 +12647,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **What it means:** prototype purchases go to cost, not into stock. Finance to be told.
   - Three works orders are on PROTOMISC and SDI-PROTO. All three were among the 14 refused and are fully made in Access.
   - Two replies drafted for Acuity: one to the progress update, one to the product email.
+- **09:23 - Acuity's question on the 7 plating works orders (their email of 30 Dec 16:21): is RAWML the wrong category? No.** Each one is a plating cost bought from a plater, and each is a component on its finished product's BOM (SUBCHROME021 on MS-0328569, the six SUBZINC ones on MS-0338061). No BOM, route, open order or stock of their own in Access. RAWML stays; the 7 works orders don't need loading. Reply drafted, covering all 14 refusals.
