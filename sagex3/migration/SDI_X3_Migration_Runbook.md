@@ -12734,3 +12734,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Access to Sage X3, in GBP:** paid 2,828,192.08; labour on 598 made products +639,236.03; standard cost on 971 bought-in products +391,534.12, 2,111 raw materials +206,314.22 and the materials in 606 made products +58,691.67; customer-owned products with a price +26,694.24; **opening stock 4,150,662.36.** So nearly half of the 1,322,470.28 is labour that Access's lot costs leave out.
   - **The journal isn't the 1,322,470.28.** It's opening stock less Access's stock account (139000) at 31 December, which needs December closed. The tab works it out. Labour on started works orders (132100) is separate and still open.
   - **To sign:** the version after the last extract, with names on it. This one is for checking.
+- **12:12 - Is the stock difference new? No (James asked). Same size as the 21 December file (SCRUM-429).**
+  - **First trial:** Access GBP 4,520,871.43 at what was paid, Sage X3 posted GBP 5,348,818.94: GBP 827,947.51 higher.
+  - **21 December file:** GBP 5,855,151.41 against the same Access stock: GBP 1,334,279.98 higher (30%), once James Ryan's standard costs went in.
+  - **Today:** GBP 4,150,662.36 against GBP 2,828,192.08: GBP 1,322,470.28 higher (47%). Same pounds, less stock. Net GBP 840,259.94 of it is on the 22 products on "Stock to check".
+  - **The "-GBP 63.03" of 21 December compared our file with Sage X3, not with Access.** The Access difference was noted on 22 December to raise with Finance; no record that it was. The sign-off email does it now.
+  - **Timing (Acuity):** no rush to sign. They start on stock and ledgers tomorrow; stock is the priority and has to be in by Monday morning.
