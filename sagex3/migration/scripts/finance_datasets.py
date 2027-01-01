@@ -25,7 +25,8 @@ from finance_signoff import ACCESS, HEAD, MONEY, OURS, grids, load, num, one, ow
 KIND = {"INV": "Invoice", "MINV": "Invoice", "CRN": "Credit note", "MCRN": "Credit note", "PAY": "Payment", "MREC": "Payment",
         "MPAY": "Payment", "ADR": "Debit adjustment", "MJDT": "Debit adjustment", "ADC": "Credit adjustment", "MJCT": "Credit adjustment"}
 TYPE = {"FGML": "Made", "FGSL": "Bought in", "RAWML": "Raw material"}
-STOCK = ["Line", "Product", "Product in Access", "Description", "Type", "Quantity", "Unit cost, £", "Value, £", "Location"]
+STOCK = ["Line", "Product", "Product in Access", "Description", "Type", "Quantity", "Unit cost, £", "Materials or purchase cost, £", "Labour, £",
+         "Value, £", "Location"]
 LEDGER = ["Document", "Account", "Account in Access", "Name", "Type", "Date", "Due date", "Currency", "Value, £", "Value in currency"]
 
 
@@ -34,8 +35,9 @@ def day(x):
     return f"{x[6:8]}/{x[4:6]}/{x[:4]}" if len(x) == 8 else x
 
 
-def stock_sets(rows, lots, text, cats, owned):
-    """Both sides of the stock, lot by lot: the load file's line number is the lot's line number."""
+def stock_sets(rows, lots, text, cats, owned, labour=None):
+    """Both sides of the stock, lot by lot: the load file's line number is the lot's line number. `labour` = {product: labour each}:
+    Access works it out but leaves it off the lot, so it goes on both sides as its own column."""
     lot = {r[6].strip(): r for r in lots}
     a, b = [], []
     for r in rows:
@@ -45,9 +47,11 @@ def stock_sets(rows, lots, text, cats, owned):
         code, old = r[7], x[7].strip()
         kind = "Customer-owned" if code in owned else TYPE.get(cats.get(code, ""), "")
         q, v = num(x[9]), num(x[20])
-        a.append([int(r[6]), code, old, text.get(code, ""), kind, q, v / q if q else 0, v, x[17].strip() or "(none)"])
+        lab = q * (labour or {}).get(code, 0.0) if kind == "Made" else 0.0
+        a.append([int(r[6]), code, old, text.get(code, ""), kind, q, (v + lab) / q if q else 0, v, lab, v + lab, x[17].strip() or "(none)"])
         q = num(r[9])
-        b.append([int(r[6]), code, old, text.get(code, ""), kind, q, num(r[12]), q * num(r[12]), r[17]])
+        v = q * num(r[12])
+        b.append([int(r[6]), code, old, text.get(code, ""), kind, q, num(r[12]), v - lab, lab, v, r[17]])
     return a, b
 
 
@@ -133,6 +137,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for x in ("--extract", "--out", "--products", "--categories", "--customer-owned", "--to"):
         ap.add_argument(x, required=True)
+    ap.add_argument("--costs", help="the cost file: labour on made products, shown on both sides")
     ap.add_argument("--access-note", action="append", default=[], help="a line for the Access file's Read me tab")
     a = ap.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rebuild"))
@@ -142,12 +147,12 @@ def main(argv=None):
     at = f"{at[11:16]} on {int(at[8:10])} {month_name[int(at[5:7])]} {at[:4]}"
     text = {product_code(r[0]): (r[14] or r[4] or r[2]).strip() for r in grids(a.products)["ITEM"]}
     sets = {"Stock": stock_sets(one(a.out, "YA004SMR"), g["SMR"], text, {r[1]: r[0] for r in load(a.categories)},
-                                owned_codes(a.customer_owned)),
+                                owned_codes(a.customer_owned), {r[2]: num(r[10]) for r in load(a.costs)} if a.costs else None),
             "Sales ledger": ledger_sets(one(a.out, "YA004BICY"), g["AGEDDR"], "AGEDDR"),
             "Purchase ledger": ledger_sets(one(a.out, "YA004BISY"), g["AGEDCR"], "AGEDCR")}
     fails = 0
     for name, (x, y) in sets.items():
-        bad = check(name, x, y, (1, 2, 5) if name == "Stock" else range(1, 10))
+        bad = check(name, x, y, (1, 2, 5, 8) if name == "Stock" else range(1, 10))
         head = STOCK if name == "Stock" else LEDGER
         fails += bool(bad)
         v = head.index("Value, £")
@@ -165,7 +170,7 @@ def main(argv=None):
                                           "Stock is at standard cost, with labour on made products. Location is the Sage X3 location.",
                                           "Payments and credit notes have no due date in Access. Sage X3 needs one, so it's the item's own date."])):
         write(to / name, about + [match, minus],
-              [(n, STOCK if n == "Stock" else LEDGER, s[i], ("Quantity", "Unit cost, £", "Value, £", "Value in currency"))
+              [(n, STOCK if n == "Stock" else LEDGER, s[i], ("Quantity", "Unit cost, £", "Materials or purchase cost, £", "Labour, £", "Value, £", "Value in currency"))
                for n, s in sets.items()])
     return 1 if fails else 0
 

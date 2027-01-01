@@ -148,6 +148,7 @@ def main(argv=None):
     ap.add_argument("--stock-balance", type=float, help="its closing balance, from Finance's trial balance")
     ap.add_argument("--maybe", help="an account Finance have yet to confirm as stock, e.g. '133000 Finished Goods=123.45'")
     ap.add_argument("--also", help="another account that counts as stock, e.g. '133000 Finished Goods=123.45'")
+    ap.add_argument("--labour-note", default="Access works this out, but keeps it apart from stock. Sage X3 includes it in the cost of a made product")
     ap.add_argument("--stock-file", default="YA004SMR_SDI.txt", help="the name the stock load file goes out under")
     ap.add_argument("--journal-note", help="leave the accounts off the stock tab: start at the bins, and say this about the journal")
     ap.add_argument("--also-note", default="", help="who says so, and what is still to confirm")
@@ -202,8 +203,14 @@ def main(argv=None):
         v = sum(x[1] for x in by.values())
         table.append(["Stock", "In the accounts, in £", "", "", round(v, 2), round(books, 2), round(v - books, 2),
                       f"Access column is {a.stock_account}" + (f" and {a.also.split('=')[0]}" if a.also else "") + " on the December trial balance"])
-    row("Stock", "In the bins, in £", n, n, sum(v[1] for v in by.values()), sum(v[2] for v in by.values()),
-        "Ours is at the standard costs (James Ryan). Access's is what each lot cost", must=False)
+    if a.journal_note:                                       # Access works labour out but leaves it off the lot: put it on both sides
+        made, own = {r[1] for r in load(a.categories) if r[0] == "FGML"}, owned_codes(a.customer_owned)
+        each = {r[2]: num(r[10]) for r in load(a.costs)}
+        for c, v in by.items():
+            v[2] += v[0] * each.get(c, 0.0) if c in made and c not in own else 0.0
+    row("Stock", "With labour, in £" if a.journal_note else "In the bins, in £", n, n, sum(v[1] for v in by.values()),
+        sum(v[2] for v in by.values()), "Ours is at the standard costs (James Ryan). Access's is what each lot cost"
+        + (", plus Access's own labour" if a.journal_note else ""), must=False)
 
     text = {}
     if a.products:
@@ -290,9 +297,9 @@ def main(argv=None):
         sums = lambda formula, v: round(v, 2) if books else formula       # plain values once both are known: other tools can read them  # noqa: E731
         if a.journal_note:
             s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
-                ["Stock in Access's bins, at what was paid", "", round(paid, 2), "What each lot cost"],
-                ["Labour on made products", step["labour"][0], round(step["labour"][1], 2),
-                 "Sage X3 includes labour in the cost of a made product. Access's lot cost leaves nearly all of it out"],
+                ["Stock in Access's bins, at what was paid", "", round(paid, 2), "What each lot cost. This leaves out nearly all labour"],
+                ["Labour on made products", step["labour"][0], round(step["labour"][1], 2), a.labour_note],
+                ["Stock in Access, with labour", "", round(paid + step["labour"][1], 2), ""],
                 ["Bought-in products at standard cost", step["FGSL"][0], round(step["FGSL"][1], 2), "Standard cost in place of the price paid"],
                 ["Raw materials at standard cost", step["RAWML"][0], round(step["RAWML"][1], 2), "The same"],
                 ["Materials in made products at standard cost", step["FGML"][0], round(step["FGML"][1], 2), "The same"],
@@ -300,10 +307,10 @@ def main(argv=None):
                  "Most are at £0. A few have a price set in Access"],
                 ["Opening stock in Sage X3", "", round(ours, 2), a.stock_file],
                 [],
-                ["Difference to explain", "", round(ours - paid, 2), "The five steps above, added together"],
+                ["Difference to explain", "", round(ours - paid - step["labour"][1], 2), "Sage X3, less stock in Access with labour: the four steps above"],
                 ["The journal in Access", "", "", a.journal_note],
                 *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
-            for r in (2, 8, 10):
+            for r in (2, 4, 9, 11):
                 for c in s[r]:
                     c.font = Font(bold=True)
             s.auto_filter.ref = None
@@ -339,8 +346,8 @@ def main(argv=None):
     gaps = [[c, text.get(c, ""), round(v[0], 2), v[1] / v[0] if v[0] else 0, v[2] / v[0] if v[0] else 0,
              round(v[1], 2), round(v[2], 2), round(v[1] - v[2], 2)] for c, v in by.items() if abs(v[1] - v[2]) >= a.gap]
     gaps.sort(key=lambda r: -abs(r[7]))
-    tab("Stock to check", ["Product", "Description", "Quantity", "Standard cost (our file)", "Average paid (Access lots)",
-                           "Value, our file", "Value, Access lots", "Difference"], gaps, (2, 3, 4, 5, 6, 7),
+    tab("Stock to check", ["Product", "Description", "Quantity", "Standard cost (our file)", "Cost each in Access, with labour" if a.journal_note else "Average paid (Access lots)",
+                           "Value, our file", "Value in Access, with labour" if a.journal_note else "Value, Access lots", "Difference"], gaps, (2, 3, 4, 5, 6, 7),
         (20, 60, 13, 16, 16, 17, 17, 17))
     for name, acc in people.items():
         rows = sorted(([c, v[0], v[1], round(v[2], 2), round(v[3], 2), round(v[2] - v[3], 2)] for c, v in acc.items()),

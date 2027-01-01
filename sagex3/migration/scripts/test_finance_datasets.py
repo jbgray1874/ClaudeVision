@@ -44,7 +44,10 @@ def line(typ, doc, gbp, amt, ccy="GBP", acc="AAA100"):
 
 
 a, b = fd.stock_sets([smr(1, "P-1", 4, 3), smr(2, "OWN", 1, 0)], [lot(2, "OWN", 1, 5), lot(1, "P/1", 4, 10, "")], {}, {"P-1": "FGML"}, {"OWN"})
-ok(a[0][:3] == [1, "P-1", "P/1"] and a[0][6:] == [2.5, 10.0, "(none)"] and b[0][6:] == [3.0, 12.0, "A001"], "stock: each lot at what was paid, and at standard")
+ok(a[0][:3] == [1, "P-1", "P/1"] and a[0][6:] == [2.5, 10.0, 0.0, 10.0, "(none)"] and b[0][6:] == [3.0, 12.0, 0.0, 12.0, "A001"], "stock: each lot at what was paid, and at standard")
+c, d = fd.stock_sets([smr(1, "P-1", 4, 3), smr(2, "OWN", 1, 0)], [lot(2, "OWN", 1, 5), lot(1, "P/1", 4, 10)], {}, {"P-1": "FGML"}, {"OWN"}, {"P-1": 0.5, "OWN": 9})
+ok(c[0][6:10] == [3.0, 10.0, 2.0, 12.0] and d[0][6:10] == [3.0, 10.0, 2.0, 12.0], "stock: labour is added to Access's cost, and split out of ours")
+ok(c[1][8] == d[1][8] == 0, "stock: no labour on a customer-owned product")
 ok(a[0][4] == "Made" and b[1][4] == "Customer-owned", "stock: made and customer-owned are named")
 ok(not fd.check("Stock", a, b, (1, 2, 5)), "stock: a different value isn't a fault, the quantity agrees")
 ok(fd.check("Stock", a, fd.stock_sets([smr(1, "P-1", 5, 3), smr(2, "OWN", 1, 0)], [lot(2, "OWN", 1, 5), lot(1, "P/1", 4, 10)], {}, {}, set())[1], (5,)) == {5: 1},
