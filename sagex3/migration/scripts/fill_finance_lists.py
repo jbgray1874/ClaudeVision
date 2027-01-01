@@ -1,5 +1,7 @@
 """Fill the yellow columns of Finance's Customer List and Supplier List from Access (Claire, 29 Oct / 7 Dec 2026).
 
+1 Jan 2027: her lists of 30 Dec have other headings and are filled by finance_lists.py. This one is for the earlier layout.
+
 Claire, 7 Dec: "Could you please provide the details in the attached customer and supplier spreadsheets, yellow
 columns, ASAP as this will make it easier for us to review all of the data that has been transferred to Sage?"
 

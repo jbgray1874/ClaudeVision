@@ -57,6 +57,8 @@ FINANCE_TAX = {
     "Polish domestic": "TEC108 TEC112 WIL102",
     "Polish EU": "CRC100 TEC116 TEC120 TEC121",
 }
+# and the suppliers that charge Polish VAT (Claire, 28 Dec); EBA500 stays zero-rated. Acuity set these by hand too
+FINANCE_TAX_S = {"Polish domestic": "ATE501 EBA501 NIN501 PIO500 XIA503"}
 X3_RULE = {"French, zero-rated": "FRZER", "French customer": None, "Polish domestic": None, "Polish EU": None}
 for _rule, _codes in FINANCE_TAX.items():
     if X3_RULE[_rule]:
