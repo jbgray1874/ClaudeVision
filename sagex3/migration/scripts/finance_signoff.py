@@ -91,6 +91,29 @@ def stock(rows, access):
     return by, bad
 
 
+def bridge(rows, access, cats, costs, owned):
+    """Access's stock value to ours, in steps an auditor can follow. Each lot counts once. -> [step, products, £]"""
+    step = {k: [set(), 0.0] for k in ("labour", "FGML", "FGSL", "RAWML", "owned")}
+    paid = ours = 0.0
+    for a, b in zip(rows, access):
+        code, v, p = a[7], num(a[9]) * num(a[12]), num(b[20])
+        paid, ours = paid + p, ours + v
+        if code not in cats:
+            raise SystemExit(f"stock reconciliation: {code} isn't in the product file")
+        kind = "owned" if code in owned else cats[code]
+        if kind not in step:
+            raise SystemExit(f"stock reconciliation: {code} is {kind}, which has no step")
+        lab = num(a[9]) * costs.get(code, 0.0) if kind == "FGML" else 0.0
+        if lab:
+            step["labour"][0].add(code)
+            step["labour"][1] += lab
+        step[kind][0].add(code)
+        step[kind][1] += v - p - lab
+    if abs(paid + sum(x[1] for x in step.values()) - ours) >= 0.01:
+        raise SystemExit("stock reconciliation: the steps don't add up")
+    return paid, {k: (len(x[0]), x[1]) for k, x in step.items()}, ours
+
+
 def purchase(rows, access):
     cur, credits = defaultdict(lambda: [0, 0, 0.0, 0.0]), []
     for r in rows:
@@ -113,6 +136,14 @@ def main(argv=None):
     ap.add_argument("--po")
     ap.add_argument("--products")
     ap.add_argument("--gap", type=float, default=10000.0)
+    ap.add_argument("--categories", help="ZSDIITM load file: adds the 'Stock reconciliation' tab (with --costs, --customer-owned)")
+    ap.add_argument("--costs", help="YITC2 load file")
+    ap.add_argument("--customer-owned", help="customer_owned.csv")
+    ap.add_argument("--stock-account", default="139000", help="Access's stock nominal")
+    ap.add_argument("--note", action="append", default=[], help="a line under the journal on the 'Stock reconciliation' tab")
+    ap.add_argument("--reconciled-by", default="", help="who agrees the figures to Access")
+    ap.add_argument("--approver", action="append", default=[], help="who signs, one column each (Acuity, 1 Jan)")
+    ap.add_argument("--review", action="store_true", help="says on the first tab that the final version is the one to sign")
     a = ap.parse_args(argv)
     g = grids(a.extract)
     asat = next(r[1] for r in g["CHECK"] if r[0] == "as at")
@@ -160,9 +191,10 @@ def main(argv=None):
     wb = Workbook()
     ws = wb.active
     ws.title = "Sign-off"
-    ws.append(["Sage X3 go-live: figures for Finance to sign off"])
+    ws.append(["Sage X3 go-live: figures to sign off"])
     ws["A1"].font = Font(bold=True, size=14)
-    ws.append([f"Everything is from Access at {asat[11:16]} on {int(asat[8:10])}/{asat[5:7]}/{asat[:4]}."])
+    ws.append([f"Everything is from Access at {asat[11:16]} on {int(asat[8:10])}/{asat[5:7]}/{asat[:4]}."
+               + (" This is for checking. The final version, after the last Access extract, is the one to sign." if a.review else "")])
     ws.append([])
     ws.append(["What", "", "Lines, our file", "Lines, Access", "Our file", "Access", "Difference", "Note"])
     top = ws.max_row
@@ -189,13 +221,15 @@ def main(argv=None):
               "If anything is, we need to take the figures again.",
               "2. The ledger totals agree with your own aged debtors and aged creditors reports.",
               "3. You're happy with stock at the standard costs. The products that differ most from what was paid are on "
-              "the 'Stock to check' tab."):
+              "the 'Stock to check' tab.",
+              "4. Once signed, these become the figures Sage X3 is reconciled to."):
         ws.append([x])
-    ws[f"A{ws.max_row - 3}"].font = Font(bold=True)
+    ws[f"A{ws.max_row - 4}"].font = Font(bold=True)
     ws.append([])
-    ws.append(["Signed off", "", "Name", "", "Date and time"])
+    who = ([f"Reconciled to Access by {a.reconciled_by}"] if a.reconciled_by else []) + [f"Approved by {x}" for x in a.approver]
+    ws.append(["Signed off", "", *(who or ["Name", ""]), "Date and time"])
     for c in ws[ws.max_row]:
-        c.font = Font(bold=True)
+        c.font, c.alignment = Font(bold=True), Alignment(wrap_text=True, vertical="top")
     for x in ("Sales ledger", "Purchase ledger", "Purchase orders", "Stock"):
         ws.append([x])
     for col, w in zip("ABCDEFGH", (18, 20, 15, 15, 18, 18, 17, 58)):
@@ -218,6 +252,33 @@ def main(argv=None):
         s.freeze_panes = "A2"
         s.auto_filter.ref = s.dimensions
         return s
+
+    if a.categories:
+        cats = {r[1]: r[0] for r in load(a.categories)}
+        costs = {r[2]: num(r[10]) for r in load(a.costs)}
+        owned = {r.split(",")[0].strip() for r in Path(a.customer_owned).read_text(encoding="utf-8-sig").splitlines()[1:]}
+        paid, step, ours = bridge(one(a.out, "YA004SMR"), g["SMR"], cats, costs, owned)
+        s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
+            ["Stock in Access, at what was paid", "", round(paid, 2), "What each lot cost"],
+            ["Labour on made products", step["labour"][0], round(step["labour"][1], 2),
+             "Sage X3 includes labour in the cost of a made product. Access's lot cost leaves nearly all of it out"],
+            ["Bought-in products at standard cost", step["FGSL"][0], round(step["FGSL"][1], 2), "Standard cost in place of the price paid"],
+            ["Raw materials at standard cost", step["RAWML"][0], round(step["RAWML"][1], 2), "The same"],
+            ["Materials in made products at standard cost", step["FGML"][0], round(step["FGML"][1], 2), "The same"],
+            ["Customer-owned products with a price set", step["owned"][0], round(step["owned"][1], 2),
+             "Most are at £0. A few have a price set in Access"],
+            ["Opening stock in Sage X3", "", round(ours, 2), "YA004SMR_SDI.txt"],
+            [], ["The journal in Access, so its stock account agrees with Sage X3"],
+            [f"Access stock account ({a.stock_account}) at 31 December", "", None, "Finance to enter in the yellow box once December is closed"],
+            ["Opening stock in Sage X3", "", round(ours, 2), ""],
+            ["Journal needed", "", '=IF(C11="","",ROUND(C12-C11,2))', "Works itself out. A plus figure increases stock"],
+            *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
+        s.auto_filter.ref = None
+        for r in (2, 8, 10, 13):
+            for c in s[r]:
+                c.font = Font(bold=True)
+        s["C11"].fill = PatternFill("solid", fgColor="FFF59D")
+        print(f"Stock reconciliation: {paid:,.2f} + " + " + ".join(f"{k} {v[1]:,.2f}" for k, v in step.items()) + f" = {ours:,.2f}")
 
     gaps = [[c, text.get(c, ""), round(v[0], 2), v[1] / v[0] if v[0] else 0, v[2] / v[0] if v[0] else 0,
              round(v[1], 2), round(v[2], 2), round(v[1] - v[2], 2)] for c, v in by.items() if abs(v[1] - v[2]) >= a.gap]

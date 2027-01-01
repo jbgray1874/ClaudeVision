@@ -4315,8 +4315,8 @@
    "kind": "",
    "jira_updated": "2027-01-01",
    "sdi_only": "",
-   "next_action": "Finance: finish December and sign off. James: one last extract, then the final ledger files. James Ryan: say whether MAGVINYLSBULK is stock or a service. Acuity: don't load the ledger files of 11:41; change the service products and clear earlier stock and ledger loads.",
-   "latest": "1 Jan: opening stock sent to Acuity, on hold for Finance's sign-off. Both ledgers will be sent again with the accounting date corrected from 1 January to 31 December, once Finance have finished posting.",
+   "next_action": "Finance: close December and work out the stock journal. Finance Director and James Ryan: check the figures, then sign the final version. James: one last extract, then the final files. Acuity: wait for the sign-off before loading.",
+   "latest": "1 Jan: opening stock is with Acuity, on hold. Acuity want the Finance Director and James Ryan to sign off stock and both ledgers. The sign-off spreadsheet now explains the £1.32m between Access and Sage X3 stock. Both ledgers will be sent again, dated 31 December.",
    "updated": ""
   },
   {

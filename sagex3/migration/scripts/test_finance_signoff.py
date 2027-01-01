@@ -71,5 +71,18 @@ code, said = run(bicy=[item("MINV", "AAA100", "GBP", 100, 100), item("MCRN", "AA
 ok(code == 1 and "EUR" in said, "a different currency amount stops it even when sterling agrees")
 ok(run(smr_qty="3")[0] == 1, "a different stock quantity stops it")
 ok(run(price="6")[0] == 1, "a different order price stops it")
+# 1 Jan: the stock reconciliation. 2 made at 10 (4 of it labour) that cost 8 in all; 5 bought at 3 that cost 20; 1 customer-owned at 7
+lot = lambda code, qty, cost: ["", "", "", "", "", "", "", code, "", str(qty), "", "", str(cost)]                  # noqa: E731
+acc = lambda p: [""] * 20 + [str(p)]                                                                              # noqa: E731
+cats, costs = {"MADE": "FGML", "BUY": "FGSL", "OWN": "FGSL", "ODD": "SERVI"}, {"MADE": 4.0, "BUY": 9.0}
+paid, step, ours = fs.bridge([lot("MADE", 2, 10), lot("BUY", 5, 3), lot("OWN", 1, 7)], [acc(8), acc(20), acc(0)], cats, costs, {"OWN"})
+ok((paid, ours) == (28.0, 42.0) and step == {"labour": (1, 8.0), "FGML": (1, 4.0), "FGSL": (1, -5.0), "RAWML": (0, 0.0), "owned": (1, 7.0)},
+   "the stock steps: labour on made products only, customer-owned on its own, and they add up")
+for rows, why in (([lot("NEW", 1, 1)], "a product not in the product file stops it"), ([lot("ODD", 1, 1)], "so does a category with no step")):
+    try:
+        fs.bridge(rows, [acc(1)], cats, costs, set())
+        ok(False, why)
+    except SystemExit:
+        ok(True, why)
 print("ALL PASS" if not bad else f"{bad} FAILED")
 sys.exit(bool(bad))
