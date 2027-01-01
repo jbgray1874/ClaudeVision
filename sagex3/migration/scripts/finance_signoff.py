@@ -195,7 +195,12 @@ def main(argv=None):
         fails.append(f"stock: {len(bad)} lines with another quantity, e.g. {bad[:3]}")
     n = len(g["SMR"])
     row("Stock", "Quantity", n, n, sum(v[0] for v in by.values()), sum(num(r[9]) for r in g["SMR"]))
-    row("Stock", "Value, in £", n, n, sum(v[1] for v in by.values()), sum(v[2] for v in by.values()),
+    if a.stock_balance:
+        books = a.stock_balance + (float(a.also.split("=")[1]) if a.also else 0)
+        v = sum(x[1] for x in by.values())
+        table.append(["Stock", "In the accounts, in £", "", "", round(v, 2), round(books, 2), round(v - books, 2),
+                      f"Access column is {a.stock_account}" + (f" and {a.also.split('=')[0]}" if a.also else "") + " on the December trial balance"])
+    row("Stock", "In the bins, in £", n, n, sum(v[1] for v in by.values()), sum(v[2] for v in by.values()),
         "Ours is at the standard costs (James Ryan). Access's is what each lot cost", must=False)
 
     text = {}
@@ -275,8 +280,20 @@ def main(argv=None):
         costs = {r[2]: num(r[10]) for r in load(a.costs)}
         owned = owned_codes(a.customer_owned)
         paid, step, ours = bridge(one(a.out, "YA004SMR"), g["SMR"], cats, costs, owned)
+        also = a.also.split("=") if a.also else None
+        why = (a.also_note if also else
+               f"Finance to confirm: {a.maybe.split('=')[0]} is £{float(a.maybe.split('=')[1]):,.2f}. If it's stock, enter it in the yellow box"
+               if a.maybe else "Finance to enter, if there are any")
+        books = a.stock_balance + float(also[1]) if a.stock_balance and also else None
+        sums = lambda formula, v: round(v, 2) if books else formula       # plain values once both are known: other tools can read them  # noqa: E731
         s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
-            ["Stock in Access, at what was paid", "", round(paid, 2), "What each lot cost"],
+            [f"Stock account ({a.stock_account}) at 31 December", "", a.stock_balance,
+             "From the December trial balance" if a.stock_balance else "Finance to enter, once December is closed"],
+            [f"{also[0][7:]} ({also[0][:6]}) at 31 December" if also else "Other accounts that count as stock", "",
+             float(also[1]) if also else None, why],
+            ["Stock in the accounts", "", sums('=IF(C2="","",ROUND(C2+C3,2))', books or 0), ""],
+            ["In the accounts, but not in Access's bins", "", sums('=IF(C2="","",ROUND(C6-C4,2))', paid - (books or 0)), "Finance to explain"],
+            ["Stock in Access's bins, at what was paid", "", round(paid, 2), "What each lot cost"],
             ["Labour on made products", step["labour"][0], round(step["labour"][1], 2),
              "Sage X3 includes labour in the cost of a made product. Access's lot cost leaves nearly all of it out"],
             ["Bought-in products at standard cost", step["FGSL"][0], round(step["FGSL"][1], 2), "Standard cost in place of the price paid"],
@@ -284,25 +301,16 @@ def main(argv=None):
             ["Materials in made products at standard cost", step["FGML"][0], round(step["FGML"][1], 2), "The same"],
             ["Customer-owned products with a price set", step["owned"][0], round(step["owned"][1], 2),
              "Most are at £0. A few have a price set in Access"],
-            ["Opening stock in Sage X3", "", round(ours, 2), "YA004SMR_SDI.txt"],
-            [], ["The journal in Access, so its stock account agrees with Sage X3"],
-            [f"Access stock account ({a.stock_account}) at 31 December", "", a.stock_balance,
-             "From the December trial balance" if a.stock_balance else "Finance to enter, once December is closed"],
-            [f"{a.also.split('=')[0][7:]} ({a.also[:6]}) at 31 December" if a.also else "Other accounts that count as stock", "",
-             float(a.also.split("=")[1]) if a.also else None,
-             a.also_note if a.also else
-             f"Finance to confirm: {a.maybe.split('=')[0]} is £{float(a.maybe.split('=')[1]):,.2f}. If it's stock, enter it in the yellow box"
-             if a.maybe else "Finance to enter, if there are any"],
-            ["Opening stock in Sage X3", "", round(ours, 2), ""],
-            ["Journal needed", "", '=IF(C11="","",ROUND(C13-C11-C12,2))', "Works itself out. A plus figure increases stock"],
-            ["Stock in the accounts, less what Access has in its bins", "", '=IF(C11="","",ROUND(C11+C12-C2,2))',
-             "For Finance to explain: stock in the accounts that Access's bins don't show, or show at a lower cost"],
+            ["Opening stock in Sage X3", "", round(ours, 2), "YA004SMR_SDI_final.txt"],
+            [],
+            ["Journal needed in Access", "", sums('=IF(C2="","",ROUND(C12-C4,2))', ours - (books or 0)),
+             "Opening stock in Sage X3, less stock in the accounts. A plus figure increases stock"],
             *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
         s.auto_filter.ref = None
-        for r in (2, 8, 10, 14):
+        for r in (4, 6, 12, 14):
             for c in s[r]:
                 c.font = Font(bold=True)
-        for c in [x for x, v in (("C11", a.stock_balance), ("C12", a.also)) if not v]:
+        for c in [x for x, v in (("C2", a.stock_balance), ("C3", a.also)) if not v]:
             s[c].fill = PatternFill("solid", fgColor="FFF59D")
         print(f"Stock reconciliation: {paid:,.2f} + " + " + ".join(f"{k} {v[1]:,.2f}" for k, v in step.items()) + f" = {ours:,.2f}")
 

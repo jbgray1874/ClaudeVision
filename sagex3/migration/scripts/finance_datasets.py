@@ -133,6 +133,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for x in ("--extract", "--out", "--products", "--categories", "--customer-owned", "--to"):
         ap.add_argument(x, required=True)
+    ap.add_argument("--access-note", action="append", default=[], help="a line for the Access file's Read me tab")
     a = ap.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rebuild"))
     from common import product_code                                                                    # noqa: E402
@@ -159,7 +160,7 @@ def main(argv=None):
     minus = "On the ledgers, a minus is money the other way: a credit note, or a payment not yet matched to an invoice."
     for i, name, about in (
             (0, "1_Access_figures.xlsx", ["Access: closing position", f"Taken from Access at {at}, after month end.",
-                                         "Stock is at what was paid for each batch. Location is the Access bin."]),
+                                         "Stock is what's in the bins, at what was paid for each batch. Location is the Access bin.", *a.access_note]),
             (1, "2_Sage_X3_figures.xlsx", ["Sage X3: opening position", f"What will be loaded, dated 31 December. Built from Access at {at}.",
                                           "Stock is at standard cost, with labour on made products. Location is the Sage X3 location.",
                                           "Payments and credit notes have no due date in Access. Sage X3 needs one, so it's the item's own date."])):
