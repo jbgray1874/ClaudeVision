@@ -12,6 +12,7 @@ Exit code 1 if any count, quantity or ledger balance differs. Read-only. The wor
 stays with the run, never in git.
 """
 import argparse
+from calendar import month_name
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -42,6 +43,10 @@ def grids(path):
         if len(r) > 1:
             g[r[0]].append(r[1:])
     return g
+
+
+def owned_codes(path):
+    return {r.split(",")[0].strip() for r in Path(path).read_text(encoding="utf-8-sig").splitlines()[1:]}
 
 
 def one(out, stem):
@@ -140,6 +145,9 @@ def main(argv=None):
     ap.add_argument("--costs", help="YITC2 load file")
     ap.add_argument("--customer-owned", help="customer_owned.csv")
     ap.add_argument("--stock-account", default="139000", help="Access's stock nominal")
+    ap.add_argument("--stock-balance", type=float, help="its closing balance, from Finance's trial balance")
+    ap.add_argument("--maybe", help="an account Finance have yet to confirm as stock, e.g. '133000 Finished Goods=123.45'")
+    ap.add_argument("--control", action="append", default=[], help="a ledger's control account on the trial balance, e.g. 'Sales ledger=123.45'")
     ap.add_argument("--note", action="append", default=[], help="a line under the journal on the 'Stock reconciliation' tab")
     ap.add_argument("--reconciled-by", default="", help="who agrees the figures to Access")
     ap.add_argument("--approver", action="append", default=[], help="who signs, one column each (Acuity, 1 Jan)")
@@ -166,6 +174,13 @@ def main(argv=None):
                 fails.append(f"{name} {c}: {note}")
         row(name, "Total, in £", sum(v[0] for v in cur.values()), sum(v[1] for v in cur.values()),
             sum(v[2] for v in cur.values()), sum(v[3] for v in cur.values()), "Net of credits, receipts and payments")
+    for x in a.control:
+        name, v = x.split("=")
+        ours = next(r[4] for r in table if r[0] == name and r[1].startswith("Total"))
+        table.append([name, "Trial balance, in £", "", "", ours, float(v), round(ours - float(v), 2),
+                      "Access column is the control account on the December trial balance"])
+        if abs(ours - float(v)) >= 1:
+            fails.append(f"{name}: the trial balance has {float(v):,.2f}, our file {ours:,.2f}")
     if a.po:
         cur, credits = purchase(load(a.po), g["POH"])
         for c in ("USD", "GBP", "EUR"):
@@ -193,7 +208,7 @@ def main(argv=None):
     ws.title = "Sign-off"
     ws.append(["Sage X3 go-live: figures to sign off"])
     ws["A1"].font = Font(bold=True, size=14)
-    ws.append([f"Everything is from Access at {asat[11:16]} on {int(asat[8:10])}/{asat[5:7]}/{asat[:4]}."
+    ws.append([f"Everything is from Access at {asat[11:16]} on {int(asat[8:10])} {month_name[int(asat[5:7])]} {asat[:4]}."
                + (" This is for checking. The final version, after the last Access extract, is the one to sign." if a.review else "")])
     ws.append([])
     ws.append(["What", "", "Lines, our file", "Lines, Access", "Our file", "Access", "Difference", "Note"])
@@ -220,7 +235,7 @@ def main(argv=None):
               "1. Nothing else will be posted in Access: no invoices, receipts, payments, stock bookings or orders. "
               "If anything is, we need to take the figures again.",
               "2. The ledger totals agree with your own aged debtors and aged creditors reports.",
-              "3. You're happy with stock at the standard costs. The products that differ most from what was paid are on "
+              "3. You're happy with stock at the standard costs. The products that differ most from what was paid are at the top of "
               "the 'Stock to check' tab.",
               "4. Once signed, these become the figures Sage X3 is reconciled to."):
         ws.append([x])
@@ -256,7 +271,7 @@ def main(argv=None):
     if a.categories:
         cats = {r[1]: r[0] for r in load(a.categories)}
         costs = {r[2]: num(r[10]) for r in load(a.costs)}
-        owned = {r.split(",")[0].strip() for r in Path(a.customer_owned).read_text(encoding="utf-8-sig").splitlines()[1:]}
+        owned = owned_codes(a.customer_owned)
         paid, step, ours = bridge(one(a.out, "YA004SMR"), g["SMR"], cats, costs, owned)
         s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
             ["Stock in Access, at what was paid", "", round(paid, 2), "What each lot cost"],
@@ -269,15 +284,20 @@ def main(argv=None):
              "Most are at £0. A few have a price set in Access"],
             ["Opening stock in Sage X3", "", round(ours, 2), "YA004SMR_SDI.txt"],
             [], ["The journal in Access, so its stock account agrees with Sage X3"],
-            [f"Access stock account ({a.stock_account}) at 31 December", "", None, "Finance to enter in the yellow box once December is closed"],
+            [f"Access stock account ({a.stock_account}) at 31 December", "", a.stock_balance,
+             "From the December trial balance" if a.stock_balance else "Finance to enter, once December is closed"],
+            ["Other accounts that count as stock", "", None,
+             (f"Finance to confirm: {a.maybe.split('=')[0]} is £{float(a.maybe.split('=')[1]):,.2f}. If it's stock, enter it in the yellow box"
+              if a.maybe else "Finance to enter, if there are any")],
             ["Opening stock in Sage X3", "", round(ours, 2), ""],
-            ["Journal needed", "", '=IF(C11="","",ROUND(C12-C11,2))', "Works itself out. A plus figure increases stock"],
+            ["Journal needed", "", '=IF(C11="","",ROUND(C13-C11-C12,2))', "Works itself out. A plus figure increases stock"],
             *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
         s.auto_filter.ref = None
-        for r in (2, 8, 10, 13):
+        for r in (2, 8, 10, 14):
             for c in s[r]:
                 c.font = Font(bold=True)
-        s["C11"].fill = PatternFill("solid", fgColor="FFF59D")
+        for c in ("C12",) if a.stock_balance else ("C11", "C12"):
+            s[c].fill = PatternFill("solid", fgColor="FFF59D")
         print(f"Stock reconciliation: {paid:,.2f} + " + " + ".join(f"{k} {v[1]:,.2f}" for k, v in step.items()) + f" = {ours:,.2f}")
 
     gaps = [[c, text.get(c, ""), round(v[0], 2), v[1] / v[0] if v[0] else 0, v[2] / v[0] if v[0] else 0,
