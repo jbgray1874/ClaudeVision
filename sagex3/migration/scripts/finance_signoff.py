@@ -148,6 +148,8 @@ def main(argv=None):
     ap.add_argument("--stock-balance", type=float, help="its closing balance, from Finance's trial balance")
     ap.add_argument("--maybe", help="an account Finance have yet to confirm as stock, e.g. '133000 Finished Goods=123.45'")
     ap.add_argument("--also", help="another account that counts as stock, e.g. '133000 Finished Goods=123.45'")
+    ap.add_argument("--stock-file", default="YA004SMR_SDI.txt", help="the name the stock load file goes out under")
+    ap.add_argument("--journal-note", help="leave the accounts off the stock tab: start at the bins, and say this about the journal")
     ap.add_argument("--also-note", default="", help="who says so, and what is still to confirm")
     ap.add_argument("--control", action="append", default=[], help="a ledger's control account on the trial balance, e.g. 'Sales ledger=123.45'")
     ap.add_argument("--note", action="append", default=[], help="a line under the journal on the 'Stock reconciliation' tab")
@@ -286,32 +288,52 @@ def main(argv=None):
                if a.maybe else "Finance to enter, if there are any")
         books = a.stock_balance + float(also[1]) if a.stock_balance and also else None
         sums = lambda formula, v: round(v, 2) if books else formula       # plain values once both are known: other tools can read them  # noqa: E731
-        s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
-            [f"Stock account ({a.stock_account}) at 31 December", "", a.stock_balance,
-             "From the December trial balance" if a.stock_balance else "Finance to enter, once December is closed"],
-            [f"{also[0][7:]} ({also[0][:6]}) at 31 December" if also else "Other accounts that count as stock", "",
-             float(also[1]) if also else None, why],
-            ["Stock in the accounts", "", sums('=IF(C2="","",ROUND(C2+C3,2))', books or 0), ""],
-            ["In the accounts, but not in Access's bins", "", sums('=IF(C2="","",ROUND(C6-C4,2))', paid - (books or 0)), "Finance to explain"],
-            ["Stock in Access's bins, at what was paid", "", round(paid, 2), "What each lot cost"],
-            ["Labour on made products", step["labour"][0], round(step["labour"][1], 2),
-             "Sage X3 includes labour in the cost of a made product. Access's lot cost leaves nearly all of it out"],
-            ["Bought-in products at standard cost", step["FGSL"][0], round(step["FGSL"][1], 2), "Standard cost in place of the price paid"],
-            ["Raw materials at standard cost", step["RAWML"][0], round(step["RAWML"][1], 2), "The same"],
-            ["Materials in made products at standard cost", step["FGML"][0], round(step["FGML"][1], 2), "The same"],
-            ["Customer-owned products with a price set", step["owned"][0], round(step["owned"][1], 2),
-             "Most are at £0. A few have a price set in Access"],
-            ["Opening stock in Sage X3", "", round(ours, 2), "YA004SMR_SDI_final.txt"],
-            [],
-            ["Journal needed in Access", "", sums('=IF(C2="","",ROUND(C12-C4,2))', ours - (books or 0)),
-             "Opening stock in Sage X3, less stock in the accounts. A plus figure increases stock"],
-            *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
-        s.auto_filter.ref = None
-        for r in (4, 6, 12, 14):
-            for c in s[r]:
-                c.font = Font(bold=True)
-        for c in [x for x, v in (("C2", a.stock_balance), ("C3", a.also)) if not v]:
-            s[c].fill = PatternFill("solid", fgColor="FFF59D")
+        if a.journal_note:
+            s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
+                ["Stock in Access's bins, at what was paid", "", round(paid, 2), "What each lot cost"],
+                ["Labour on made products", step["labour"][0], round(step["labour"][1], 2),
+                 "Sage X3 includes labour in the cost of a made product. Access's lot cost leaves nearly all of it out"],
+                ["Bought-in products at standard cost", step["FGSL"][0], round(step["FGSL"][1], 2), "Standard cost in place of the price paid"],
+                ["Raw materials at standard cost", step["RAWML"][0], round(step["RAWML"][1], 2), "The same"],
+                ["Materials in made products at standard cost", step["FGML"][0], round(step["FGML"][1], 2), "The same"],
+                ["Customer-owned products with a price set", step["owned"][0], round(step["owned"][1], 2),
+                 "Most are at £0. A few have a price set in Access"],
+                ["Opening stock in Sage X3", "", round(ours, 2), a.stock_file],
+                [],
+                ["Difference to explain", "", round(ours - paid, 2), "The five steps above, added together"],
+                ["The journal in Access", "", "", a.journal_note],
+                *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
+            for r in (2, 8, 10):
+                for c in s[r]:
+                    c.font = Font(bold=True)
+            s.auto_filter.ref = None
+        else:
+            s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
+                [f"Stock account ({a.stock_account}) at 31 December", "", a.stock_balance,
+                 "From the December trial balance" if a.stock_balance else "Finance to enter, once December is closed"],
+                [f"{also[0][7:]} ({also[0][:6]}) at 31 December" if also else "Other accounts that count as stock", "",
+                 float(also[1]) if also else None, why],
+                ["Stock in the accounts", "", sums('=IF(C2="","",ROUND(C2+C3,2))', books or 0), ""],
+                ["In the accounts, but not in Access's bins", "", sums('=IF(C2="","",ROUND(C6-C4,2))', paid - (books or 0)), "Finance to explain"],
+                ["Stock in Access's bins, at what was paid", "", round(paid, 2), "What each lot cost"],
+                ["Labour on made products", step["labour"][0], round(step["labour"][1], 2),
+                 "Sage X3 includes labour in the cost of a made product. Access's lot cost leaves nearly all of it out"],
+                ["Bought-in products at standard cost", step["FGSL"][0], round(step["FGSL"][1], 2), "Standard cost in place of the price paid"],
+                ["Raw materials at standard cost", step["RAWML"][0], round(step["RAWML"][1], 2), "The same"],
+                ["Materials in made products at standard cost", step["FGML"][0], round(step["FGML"][1], 2), "The same"],
+                ["Customer-owned products with a price set", step["owned"][0], round(step["owned"][1], 2),
+                 "Most are at £0. A few have a price set in Access"],
+                ["Opening stock in Sage X3", "", round(ours, 2), a.stock_file],
+                [],
+                ["Journal needed in Access", "", sums('=IF(C2="","",ROUND(C12-C4,2))', ours - (books or 0)),
+                 "Opening stock in Sage X3, less stock in the accounts. A plus figure increases stock"],
+                *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
+            s.auto_filter.ref = None
+            for r in (4, 6, 12, 14):
+                for c in s[r]:
+                    c.font = Font(bold=True)
+            for c in [x for x, v in (("C2", a.stock_balance), ("C3", a.also)) if not v]:
+                s[c].fill = PatternFill("solid", fgColor="FFF59D")
         print(f"Stock reconciliation: {paid:,.2f} + " + " + ".join(f"{k} {v[1]:,.2f}" for k, v in step.items()) + f" = {ours:,.2f}")
 
     gaps = [[c, text.get(c, ""), round(v[0], 2), v[1] / v[0] if v[0] else 0, v[2] / v[0] if v[0] else 0,

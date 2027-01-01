@@ -1,0 +1,113 @@
+"""Give opening stock the standard cost of the Access product that actually holds it (1 Jan, SCRUM-429).
+
+Sage X3 codes can't hold spaces, so two Access products whose codes differ only by a space share one Sage X3 code. The
+cost file keeps one cost per code, and it can be the other product's. Where one Access product holds all of a shared
+code's stock and has its own "Standard material/purchase cost", that is the cost (James Ryan's rule), with no labour
+if Access holds it as bought in or a material. A shared code whose stock is split between both is listed, not changed.
+
+  python3 stock_holder_costs.py <run>/out --products extract_products.txt --standards standard_material_cost.txt
+                                --costs YITC2_SDI.txt --to <new out folder> --cost-update <YITC2 update file>
+Copies <run>/out to the new folder with those stock lines repriced, and writes only the cost lines that change.
+"""
+import argparse
+import shutil
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rebuild"))
+from common import product_code  # noqa: E402
+
+STEM = "YA004SMR_guide_MAPPED_clean_run"
+
+
+def num(v):
+    return float(v or 0)
+
+
+def short(v):
+    return f"{v:.5f}".rstrip("0").rstrip(".") or "0"
+
+
+def tabs(p):
+    return [x.rstrip("\r\n").split("\t") for x in open(p, encoding="utf-8-sig", errors="replace")]
+
+
+def semis(p):
+    return [x.split(";") for x in Path(p).read_bytes().decode("cp850").split("\r\n") if x]
+
+
+def find(stock, products, standards, costs):
+    """-> {code: (new material, new labour, Access product, its stock)}, [shared codes with split stock]"""
+    kind = {r[1].strip(): r[2] for r in products if r[0] == "ITEM"}
+    held, shared = defaultdict(dict), defaultdict(set)
+    for r in products:
+        if r[0] in ("ITEM", "USE"):
+            shared[product_code(r[1])].add(r[1].strip())
+        if r[0] == "USE" and num(r[2]) > 0:
+            held[product_code(r[1])][r[1].strip()] = num(r[2])
+    std = {r[1].strip(): num(r[2]) / (num(r[3]) if num(r[3]) > 1 else 1) for r in standards if r[0] == "COST"}
+    now = {}
+    for r in costs:
+        now.setdefault(r[2], (num(r[9]), num(r[10])))
+    fix, split = {}, []
+    for code in sorted({r[7] for r in stock}):
+        h = held.get(code, {})
+        if len(shared[code]) < 2 or not h or code not in now:
+            continue
+        mat, lab = now[code]
+        want = {c: std.get(c, 0.0) for c in h}
+        if all(v == 0 or abs(v - mat) <= max(0.0006, mat * 0.001) for v in want.values()):
+            continue
+        if len(h) > 1:
+            split.append((code, h, want))
+            continue
+        c, q = next(iter(h.items()))
+        fix[code] = (round(want[c], 5), lab if kind.get(c) == "FGML" else 0.0, c, q)
+    return fix, split
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("out")
+    for x in ("--products", "--standards", "--costs", "--to", "--cost-update"):
+        ap.add_argument(x, required=True)
+    a = ap.parse_args(argv)
+    src = Path(a.out)
+    stock, costs = semis(src / f"{STEM}.txt"), semis(a.costs)
+    fix, split = find(stock, tabs(a.products), tabs(a.standards), costs)
+    price = {c: short(v[0] + v[1]) for c, v in fix.items()}
+    value = lambda rows: sum(num(r[9]) * num(r[12]) for r in rows)  # noqa: E731
+    before, to = value(stock), Path(a.to)
+    shutil.copytree(src, to, dirs_exist_ok=True)
+    for code, (mat, lab, acc, _) in fix.items():
+        mine = [r for r in stock if r[7] == code]
+        old = value(mine)
+        for r in mine:
+            r[12] = price[code]
+        print(f"{code}: cost is {acc!r}'s, {short(mat)} + labour {short(lab)}. {len(mine)} lines, {old:,.2f} -> {value(mine):,.2f}")
+    for code, h, want in split:
+        print(f"NOT CHANGED {code}: stock is split between " + ", ".join(f"{c!r} {q:g} at {short(want[c])}" for c, q in h.items()))
+    (to / f"{STEM}.txt").write_bytes("".join(";".join(r) + "\r\n" for r in stock).encode("cp850"))
+    w = load_workbook(to / f"{STEM}.xlsx")
+    for s in w:
+        for r in s.iter_rows():
+            if len(r) > 17 and str(r[0].value) == "19" and r[7].value in price:
+                r[12].value = float(price[r[7].value]) if isinstance(r[12].value, (int, float)) else price[r[7].value]
+    w.save(to / f"{STEM}.xlsx")
+    new = []
+    for r in costs:
+        if r[2] in fix:
+            m, lab = short(fix[r[2]][0]), short(fix[r[2]][1])
+            if r[12:14] != r[9:11]:
+                raise SystemExit(f"{r[2]}: the cost line's two pairs of costs differ, so it can't be repriced safely")
+            new.append(r[:9] + [m, lab, r[11], m, lab] + r[14:])
+    Path(a.cost_update).write_bytes("".join(";".join(r) + "\r\n" for r in new).encode("cp850"))
+    print(f"Stock {before:,.2f} -> {value(stock):,.2f} ({value(stock) - before:,.2f}). {len(new)} cost lines to update")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
