@@ -12709,3 +12709,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **VAT lines:** they agree the four lines on 0000010016638 to 640 (EUR 26,248.75) can come off. The sales order file without them is the same file less those four lines: 1,029 orders, 3,820 lines. For PROD, and for SDI Mig if it's re-run.
   - **To ask:** all the EUR customers except TEC101 show bank GBP01 (our file has no bank field). If invoices print the customer's bank, they'd show the sterling account.
   - **The email with the four final files (stock, purchase orders, both ledgers) hasn't gone to Acuity yet** (James). Finance are still closing December, so it asks them not to load until James confirms the sign-off, and to clear the 21 December stock file first.
+- **11:33 - DECISION (James): only stock, sales ledger and purchase ledger go to Acuity today (SCRUM-429).** Sales and works orders went on 29 December and purchase orders on 30 December.
+  - **Six files, not eight:** the purchase order pair comes off the email, because it's identical to the 30 December file.
+  - **The clear-down note now says stock and ledgers only.** Asking them to clear purchase orders could have removed the 30 December ones.
+  - **The sales order file isn't sent again.** Acuity delete the four VAT lines (orders 0000010016638 to 640) by hand, in SDI Mig and PROD, as their consultant offered. Any later sales order rebuild still leaves them out.
+  - Load only after Finance sign off.
