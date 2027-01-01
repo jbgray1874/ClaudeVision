@@ -4010,8 +4010,8 @@
    "owner": "Marc Davies (Acuity)",
    "title": "Service products (carriage, delivery, installation) as non-managed items in Sage X3",
    "answer": "11 Dec 10:07: Sage X3 holds the service codes as stock-managed products: CARRIAGE, INSTALLATION and DELIVERY are RAWML; TES-DELIVERY and the customer *-INSTALL codes are FGSL, which becomes stock-managed with the FGSL change. 37 of the 237 service codes are on the 10 Dec set (353 sales order lines). Marc to name the non-managed category; Acuity move the listed codes in SDI Mig and We are SDI (an import can't change a loaded product's category); the build then uses it. List sent to Marc and Ethan. 11 Dec 13:54: workbook (Service products sheet) sent to Marc and Ethan with the reply on Marc's 11 points. Waiting on Marc for the non-managed category.",
-   "latest": "1 Jan: final file ready, dated 31 December. It agrees with Access on every line and with the December trial balance.",
-   "next_action": "Finance Director: sign off. Acuity: load it in place of the file sent this morning."
+   "latest": "1 Jan: James Ryan agreed the service products. 93 of 95 can change now; two are waiting for James Ryan's answer. Acuity need the service lines taken off 11 BOMs first; the list is ready to send.",
+   "next_action": "James: send Acuity the list of BOMs. James Ryan: answer on the last two products. Acuity: take the lines off and change the products."
   },
   {
    "parent": "SCRUM-40",
@@ -4031,9 +4031,9 @@
    "owner": "Ethan Davies (Acuity)",
    "title": "SDI Mig customers: 19 export customers missing their VAT number, 8 of them set up as domestic",
    "answer": "11 Dec 10:07: 19 SDI Mig customers lack the VAT number Access holds. 8 are set up as domestic (DOM / GB) although abroad, including both French ones (SAS101, TEC120). They came from an early customer load, before the 4 Nov VAT fill; the reload sets carry only new customers. Update list (tax rule ROWC, category ROW, country, VAT number) sent to Acuity. TEC116's Access number isn't a valid PL number: Finance to confirm. The go-live customer file carries the right values. 11 Dec 13:48: TEC116's Polish VAT number is Claire's to give: its own item, SCRUM-418. 23 Dec 10:10: Acuity's 16 Dec customer file still has 16 overseas customers set up as domestic. Asking Jim which environment his hand changes go into, whether live is loaded from a fresh export, and the cut-off date; Claire to say whether any of the 16 should stay domestic. 24 Dec 17:49: Finance's supplier list for the Polish tax rule is in: ATE501, CSW500, EBA500, NIN501, PIO500. The customer list (PL / FR) isn't yet. 28 Dec: Finance's customer list is in - 21 customers and 5 suppliers for the French and Polish tax rules, short titles, and 24 accounts to leave out. EBA02PL gets its own code, EBA501.",
-   "next_action": "Finance Director: sign off. Acuity: load it in place of the file sent this morning.",
+   "next_action": "Finance: key the supplier bank details on the list before the first payment run, confirm two customers' VAT codes, and check the emails marked. Jim: confirm all the French and Polish rules are set, and which email field Sage X3 uses for each document.",
    "updated": "2026-12-28",
-   "latest": "1 Jan: final file ready, dated 31 December. It agrees with Access on every line and with the December trial balance."
+   "latest": "1 Jan: Acuity have set the French and Polish tax rules. All 26 TEC customers checked against Finance's list and correct. One more (TEC125) arrives with this morning's new accounts file."
   },
   {
    "id": "SCRUM-414",
