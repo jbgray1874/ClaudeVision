@@ -12621,3 +12621,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **To confirm:** `migration/sql/check_refused_works_orders.sql` (new, read-only, one grid): those 19 works orders with their parent, purchase and sales orders.
   - **CORRECTION to 07:10: "492 should be in" isn't proven.** The log's last error is line 62 of 506. Line 63 is MS-035526350, which has no BOM or route in our files, so it should have been refused too and isn't in the log. Either Sage X3 has a BOM for it, or the import stopped after line 62 and the last 444 weren't tried. **Ask Acuity how many works orders were created: 492, or about 48.**
 
+### 1 Jan 2027
+
+- **06:29 - `check_refused_works_orders.sql` failed for James: "Invalid object name 'dbo.ASC_WOR_TBL'".** The script didn't name its database, so SSMS ran it in the default one. Fixed: it now starts with `USE SDILive`. Checked: the three scripts for today's migration (codes, accounts, transactions) already do.
+

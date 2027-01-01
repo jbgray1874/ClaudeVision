@@ -2,6 +2,8 @@
 -- Acuity refused 14 works orders on 30 December. Is each one still real work? One grid, all of it: the 14 themselves,
 -- then the parent works orders, purchase orders and sales orders they were raised for.
 -- status: works orders, C = complete and blank = open.
+USE SDILive;
+GO
 SET NOCOUNT ON;
 SELECT '1 works order' AS what, LTRIM(RTRIM(WOR_ORDER)) AS number, LTRIM(RTRIM(WOR_ITEM_ONLY)) AS product,
        CAST(WOR_ORIG_QTY AS decimal(18, 2)) AS ordered, CAST(WOR_GOOD_QTY AS decimal(18, 2)) AS done,
