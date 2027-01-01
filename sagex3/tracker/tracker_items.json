@@ -4033,7 +4033,7 @@
    "answer": "11 Dec 10:07: 19 SDI Mig customers lack the VAT number Access holds. 8 are set up as domestic (DOM / GB) although abroad, including both French ones (SAS101, TEC120). They came from an early customer load, before the 4 Nov VAT fill; the reload sets carry only new customers. Update list (tax rule ROWC, category ROW, country, VAT number) sent to Acuity. TEC116's Access number isn't a valid PL number: Finance to confirm. The go-live customer file carries the right values. 11 Dec 13:48: TEC116's Polish VAT number is Claire's to give: its own item, SCRUM-418. 23 Dec 10:10: Acuity's 16 Dec customer file still has 16 overseas customers set up as domestic. Asking Jim which environment his hand changes go into, whether live is loaded from a fresh export, and the cut-off date; Claire to say whether any of the 16 should stay domestic. 24 Dec 17:49: Finance's supplier list for the Polish tax rule is in: ATE501, CSW500, EBA500, NIN501, PIO500. The customer list (PL / FR) isn't yet. 28 Dec: Finance's customer list is in - 21 customers and 5 suppliers for the French and Polish tax rules, short titles, and 24 accounts to leave out. EBA02PL gets its own code, EBA501.",
    "next_action": "Finance: key the supplier bank details on the list before the first payment run, confirm two customers' VAT codes, and check the emails marked. Jim: confirm all the French and Polish rules are set, and which email field Sage X3 uses for each document.",
    "updated": "2026-12-28",
-   "latest": "1 Jan: Finance's customer and supplier lists finished from today's Access extract. 4 suppliers' bank details have changed since they were loaded into Sage X3, and 22 have none there."
+   "latest": "1 Jan: Finance's customer and supplier lists finished from today's Access extract and sent to Finance. 4 suppliers' bank details have changed since they were loaded into Sage X3, and 22 have none there."
   },
   {
    "id": "SCRUM-414",
@@ -4315,8 +4315,8 @@
    "kind": "",
    "jira_updated": "2027-01-01",
    "sdi_only": "",
-   "next_action": "Finance: sign off stock, purchase orders and both ledgers, and agree to remove the VAT lines. James: one last extract when they do. Acuity: list of stock locations, change the service products, clear the first load before re-running orders.",
-   "latest": "1 Jan: re-extracted and compared with 30 December. Purchase orders and stock: no change. Sales and purchase ledger files are built, agree with Access to the penny, and are ready to send once Finance sign off.",
+   "next_action": "Finance: sign off stock, purchase orders and both ledgers, and agree to remove the VAT lines. James: one last extract when they do. Acuity: change the service products, clear the first load before loading, and send the import logs.",
+   "latest": "1 Jan: stock file finished, with the full list of stock locations. Stock, purchase orders and both ledgers are ready to send to Acuity in one email once Finance sign off.",
    "updated": ""
   },
   {
