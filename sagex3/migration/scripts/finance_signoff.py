@@ -147,6 +147,8 @@ def main(argv=None):
     ap.add_argument("--stock-account", default="139000", help="Access's stock nominal")
     ap.add_argument("--stock-balance", type=float, help="its closing balance, from Finance's trial balance")
     ap.add_argument("--maybe", help="an account Finance have yet to confirm as stock, e.g. '133000 Finished Goods=123.45'")
+    ap.add_argument("--also", help="another account that counts as stock, e.g. '133000 Finished Goods=123.45'")
+    ap.add_argument("--also-note", default="", help="who says so, and what is still to confirm")
     ap.add_argument("--control", action="append", default=[], help="a ledger's control account on the trial balance, e.g. 'Sales ledger=123.45'")
     ap.add_argument("--note", action="append", default=[], help="a line under the journal on the 'Stock reconciliation' tab")
     ap.add_argument("--reconciled-by", default="", help="who agrees the figures to Access")
@@ -286,17 +288,21 @@ def main(argv=None):
             [], ["The journal in Access, so its stock account agrees with Sage X3"],
             [f"Access stock account ({a.stock_account}) at 31 December", "", a.stock_balance,
              "From the December trial balance" if a.stock_balance else "Finance to enter, once December is closed"],
-            ["Other accounts that count as stock", "", None,
-             (f"Finance to confirm: {a.maybe.split('=')[0]} is £{float(a.maybe.split('=')[1]):,.2f}. If it's stock, enter it in the yellow box"
-              if a.maybe else "Finance to enter, if there are any")],
+            [f"{a.also.split('=')[0][7:]} ({a.also[:6]}) at 31 December" if a.also else "Other accounts that count as stock", "",
+             float(a.also.split("=")[1]) if a.also else None,
+             a.also_note if a.also else
+             f"Finance to confirm: {a.maybe.split('=')[0]} is £{float(a.maybe.split('=')[1]):,.2f}. If it's stock, enter it in the yellow box"
+             if a.maybe else "Finance to enter, if there are any"],
             ["Opening stock in Sage X3", "", round(ours, 2), ""],
             ["Journal needed", "", '=IF(C11="","",ROUND(C13-C11-C12,2))', "Works itself out. A plus figure increases stock"],
+            ["Stock in the accounts, less what Access has in its bins", "", '=IF(C11="","",ROUND(C11+C12-C2,2))',
+             "For Finance to explain: stock in the accounts that Access's bins don't show, or show at a lower cost"],
             *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
         s.auto_filter.ref = None
         for r in (2, 8, 10, 14):
             for c in s[r]:
                 c.font = Font(bold=True)
-        for c in ("C12",) if a.stock_balance else ("C11", "C12"):
+        for c in [x for x, v in (("C11", a.stock_balance), ("C12", a.also)) if not v]:
             s[c].fill = PatternFill("solid", fgColor="FFF59D")
         print(f"Stock reconciliation: {paid:,.2f} + " + " + ".join(f"{k} {v[1]:,.2f}" for k, v in step.items()) + f" = {ours:,.2f}")
 
