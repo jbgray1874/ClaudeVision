@@ -96,15 +96,37 @@ ok("one with a code but not on her list is named", any("ZZZ01" in str(v) for r i
 
 ex = [["CHECK", "as at", "2027-01-01 12:00:00"], [], *[["ACCX"] + r for r in (
     ["C", "AAA01", "SL_ACCOUNTS", "CU_TAX_CODE", "FZ"], ["C", "AAA01", "SL_ACCOUNTS", "CU_WEBX", "inv2@x.com"], ["C", "BBB01", "SL_ACCOUNTS", "CU_NOTES", "hello"],
-    ["C", "AAA01", "SL_ACCOUNTS", "CU_TERMS", "30 DAYS"], ["S", "SSS01", "PL_ACCOUNTS", "SU_BANK_SORT", "04-05-06"],
+    ["C", "AAA01", "SL_ACCOUNTS", "CU_TERMS_LINK", "757"], ["C", "AAA01", "SL_ACCOUNTS", "CU_WEB_PASSWORD", "04"],
+    ["C", "DDD01", "SL_ADDRESSES", "AD_NOTE", "bills@d.com - for invoices"], ["S", "SSS01", "PL_ACCOUNTS", "SU_BANK_SORT", "04-05-06"],
+    ["S", "SSS01", "PL_ACCOUNTS", "SU_DUE_DAYS", "60"], ["S", "SSS01", "PL_ACCOUNTS", "SU_DUEDATE_TYPE", "3"], ["S", "SSS01", "PL_ACCOUNTS", "SU_SETT_DAYS1", "0"],
+    ["S", "SSS01", "PL_ACCOUNTS", "SU_NOTES", "Shop: Username: me@x.com Password: Secret123"],
     ["S", "TTT01", "PL_ACCOUNTS", "SU_BANK_AC_NO", "00999999"])], []]
 (tmp / "ex.txt").write_text("\r\n".join("\t".join(r) for r in ex) + "\r\n", encoding="utf-8")
 L.main(args + ["--extras", str(tmp / "ex.txt"), "--out", str(tmp / "o2")])
 c, s = rows(tmp / "o2" / "SDI_customer_list.xlsx"), rows(tmp / "o2" / "SDI_supplier_list.xlsx")
-ok("with the extract: VAT code, web address, terms, notes", (c["AAA01"]["VAT code Access"], c["AAA01"]["Invoice email address"],
-   c["AAA01"]["Access payment terms"], c["BBB01"]["Access notes"]), ("FZ", "inv2@x.com", "30 DAYS", "hello"))
+ok("with the extract: VAT code, web address, notes; a link isn't shown as terms", (c["AAA01"]["VAT code Access"], c["AAA01"]["Invoice email address"],
+   c["AAA01"]["Access payment terms"], c["BBB01"]["Access notes"]), ("FZ", "inv2@x.com", None, "hello"))
+ok("supplier's terms in words", s["SSS01"]["Access payment terms"], "60 days end of month")
+ok("terms: immediate, from invoice, a type we don't know", [L.supplier_terms(*x) for x in (("0", "0"), ("30", "0"), ("30", "2"), ("", ""))],
+   ["Immediate", "30 days from invoice date", "30 days (date type 2 in Access)", ""])
+n = s["SSS01"]["Access notes"]
+ok("no password in the notes", ("Secret123" in n, "me@x.com" in n, "Password: [removed]" in n), (False, False, True))
+ok("other ways of writing one", [L.no_secrets(x) for x in ("Accounts email password is Abc123", "logon jbloggs P4ss!  Accounts", "password changed 3/2")],
+   ["Accounts email password is [removed]", "logon [removed]  Accounts", "password [removed]"])
+e = rows(tmp / "o2" / "SDI_customer_list.xlsx", "Emails")["DDD01"]
+ok("notes: the address's own note is kept, a repeat isn't, a supplier's old note isn't", [L.all_notes(*x) for x in (
+    (["new A"], "new A | addr", True), (["new  a"], "New a", True), (["now"], "before", False), ([], "only before", True))],
+   ["new A | addr", "new  a", "now", "only before"])
+ok("an invoice address named in a note is listed", (e["What Access says about invoice emails"], "names an invoice address" in e["To check"]),
+   ("bills@d.com - for invoices", True))
 ok("and newer bank details", (s["SSS01"]["Bank sort code"], s["TTT01"]["Bank account number"]), ("04-05-06", "00999999"))
 ok("a web address not in Sage X3 is flagged", "Web address not in Sage X3" in rows(tmp / "o2" / "SDI_customer_list.xlsx", "Emails")["AAA01"]["To check"])
+for name, n14, want in (("same", "04050600012345", 0), ("old", "01020300012345", 1)):
+    (tmp / "ex2.txt").write_text((tmp / "ex.txt").read_text(encoding="utf-8").replace("Secret123", "x") + "ACCX\tS\tSSS01\tPL_ACCOUNTS\tSU_BANK_AC_NO\t12345\r\n", encoding="utf-8")
+    (tmp / "bpsc.txt").write_text(f"SSS500;001;GB;XXXX{n14};;;;GBP;2\r\n", encoding="cp850")
+    L.main(args + ["--extras", str(tmp / "ex2.txt"), "--bpsc", str(tmp / "bpsc.txt"), "--out", str(tmp / "o4")])
+    b = rows(tmp / "o4" / "SDI_supplier_list.xlsx", "Bank details to check")
+    ok(f"bank details {name}: {want} to check", (len(b), [v["To check"][:9] for v in b.values()]), (want, ["Different"] * want))
 (tmp / "half.txt").write_text("ACCX\tC\tAAA01\tT\tCU_NOTES\tx\r\n", encoding="utf-8")
 try:
     L.main(args + ["--extras", str(tmp / "half.txt"), "--out", str(tmp / "o3")])
