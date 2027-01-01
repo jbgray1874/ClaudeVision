@@ -1718,9 +1718,11 @@ python order_layout.py <run>/out --extract <run>/extract/extract_transactions.tx
 
 `--zero-at-standard` is on because of James's rule of 27 Dec: a £0 cost takes its price from Access where there is one. Compare its sales and works orders with the 27 Dec extract.
 
-### 12d. The final stock file (1 Jan 2027): use this for any stock file from here on
+**Before the stock file goes anywhere, follow 12e as well.**
 
-After the 1 January build in 12c (`run_transactions.py`), in this order:
+### 12e. The final stock file (1 Jan 2027): use this for any stock file from here on
+
+After the 1 January build in 12d (`run_transactions.py`), in this order:
 
 ```
 python stock_holder_costs.py <run>/out --products extract_products.txt --standards standard_material_cost.txt --costs <cost file> --to <new>/out --cost-update <new>/YITC2_SDI_update.txt
@@ -12835,4 +12837,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **14:27 - All of this afternoon's emails are SENT (James Gray).** Finance now have the GL codes workbook (SCRUM-412), and Acuity the short reply that the codes will follow as one list. Tracker and Jira brought up to date (SCRUM-385, 412, 429).
   - **Waiting on:** James Ryan (five costs, the peg hook cost); Finance (133000, GL codes, ticket strip invoices, ledger sign-off, then stock); Acuity (the accounts, work in progress, the import log for the cost update, the two products not changed).
   - **Next:** live Sage X3 for SDI Intelligence (SCRUM-434), starting with the endpoint name from Administration > Endpoints in PROD.
-- **14:28 - Build: the shared-code cost check is now part of the procedure, and can't be skipped (SCRUM-429).** It was only in this log, not in section 12. New section 12d is the procedure for any further stock file. `ledger_send_files.py --stock` now needs the products, standards and cost files, and stops if stock carries another product's cost. All 14 tests pass. Re-run on the real files: the corrected stock file comes out identical to the one sent.
+- **14:28 - Build: the shared-code cost check is now part of the procedure, and can't be skipped (SCRUM-429).** It was only in this log, not in section 12. New section 12e is the procedure for any further stock file. `ledger_send_files.py --stock` now needs the products, standards and cost files, and stops if stock carries another product's cost. All 14 tests pass. Re-run on the real files: the corrected stock file comes out identical to the one sent.
