@@ -2,6 +2,7 @@
 
     python ledger_send_files.py <run>/out --out <folder>                                             the two ledgers
     python ledger_send_files.py <run>/out --out <folder> --stock <run>/extract/extract_transactions.txt    opening stock only
+           --products extract_products.txt --standards standard_material_cost.txt --costs <the cost file>
 
   YA004BICY_SDI.txt / YA004BISY_SDI.txt ... byte for byte the built load files
   YA004BICY_SDI.xlsx / YA004BISY_SDI.xlsx . "Read me" (totals by type and currency), "Data with Headings" (the same lines),
@@ -9,7 +10,8 @@
   YA004SMR_SDI.txt / .xlsx ................ "Read me" (totals by area), "Data with Headings", "In A001 to move" (every lot with
                                             no Sage X3 location of its own, with the warehouse and bin Access has)
 The built workbooks' own Notes, Mapping and Guide tabs are SDI's working notes, with figures from October, so they stay out.
-STOPs if a workbook's lines and its load file differ. Both hold customer and supplier balances: private folder, never in git.
+STOPs if a workbook's lines and its load file differ, or if any stock still carries another product's cost
+(stock_holder_costs.py wasn't run). Both hold customer and supplier balances: private folder, never in git.
 """
 import argparse
 import re
@@ -19,6 +21,9 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import stock_holder_costs as holder  # noqa: E402
 
 LEDGERS = {"YA004BICY": ("Sales ledger", "customer", {"MINV": 1, "MJDT": 1, "MCRN": -1, "MREC": -1, "MJCT": -1}),
            "YA004BISY": ("Purchase ledger", "supplier", {"MINV": 1, "MJCT": 1, "MCRN": -1, "MPAY": -1, "MJDT": -1})}
@@ -183,15 +188,31 @@ def build_stock(folder, out, extract):
     return tot, len(move), nobin
 
 
+def check_costs(folder, products, standards, costs):
+    """Two Access products can share one Sage X3 code. Stop if stock has the cost of the one that doesn't hold it (1 Jan: £289,698)."""
+    stock = holder.semis(Path(folder) / f"{holder.STEM}.txt")
+    fix, _ = holder.find(stock, holder.tabs(products), holder.tabs(standards), holder.semis(costs))
+    bad = holder.unfixed(stock, fix)
+    if bad:
+        raise SystemExit(f"STOP: {len(bad)} products carry another product's cost ({', '.join(bad[:5])}). Run stock_holder_costs.py first")
+    return len(fix)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("run_out")
     ap.add_argument("--out", required=True)
     ap.add_argument("--stock", default="", metavar="extract_transactions.txt", help="opening stock only, checked lot by lot against this extract")
+    for x in ("products", "standards", "costs"):
+        ap.add_argument(f"--{x}", default="", help="needed with --stock: checks each product has its own cost")
     a = ap.parse_args(argv)
+    if a.stock and not (a.products and a.standards and a.costs):
+        ap.error("--stock also needs --products, --standards and --costs, to check each product has its own cost")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     if a.stock:
+        fixed = check_costs(a.run_out, a.products, a.standards, a.costs)
+        print(f"each product has its own cost ({fixed} shared codes repriced)")
         tot, n, nobin = build_stock(Path(a.run_out), out, a.stock)
         for k, (c, q, v) in tot.items():
             print(f"{k}: {c:,} lines, {q:,.2f}, {v:,.2f} in pounds")

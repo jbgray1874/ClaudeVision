@@ -69,6 +69,11 @@ def find(stock, products, standards, costs):
     return fix, split
 
 
+def unfixed(stock, fix):
+    """Codes whose stock still isn't at the cost of the Access product that holds it."""
+    return sorted({r[7] for r in stock if r[7] in fix and abs(num(r[12]) - fix[r[7]][0] - fix[r[7]][1]) > 0.00001})
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")

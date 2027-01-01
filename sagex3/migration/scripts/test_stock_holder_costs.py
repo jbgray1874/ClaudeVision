@@ -65,6 +65,19 @@ with tempfile.TemporaryDirectory() as t:
     ok(all(r[9:11] == r[12:14] for r in u) and u[0][9:11] == ["0.69", "0"], "both pairs of costs")
     s = load_workbook(t / "new" / f"{h.STEM}.xlsx").active
     ok(str(s["M2"].value) == "0.69", "workbook repriced too")
+    import ledger_send_files as send
+    A = [t / "p.txt", t / "s.txt", t / "c.txt"]
+    ok(send.check_costs(t / "new", *A) == 3, "the send step accepts repriced stock")
+    try:
+        send.check_costs(t / "out", *A)
+        ok(False, "the send step stops if this step was missed")
+    except SystemExit as e:
+        ok(str(e).startswith("STOP: 3 products") and "PIN1" in str(e), "the send step stops if this step was missed")
+    try:
+        send.main([str(t / "new"), "--out", str(t / "send"), "--stock", str(t / "x.txt")])
+        ok(False, "the send step can't skip the check")
+    except SystemExit as e:
+        ok(e.code == 2 and not (t / "send").exists(), "the send step can't skip the check")
     ok((t / "out" / f"{h.STEM}.txt").read_bytes().count(b";350;") == 1, "the original is left alone")
 print("ALL PASS" if not bad else f"{bad} FAILED")
 sys.exit(bool(bad))

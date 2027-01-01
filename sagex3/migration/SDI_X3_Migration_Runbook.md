@@ -1718,6 +1718,24 @@ python order_layout.py <run>/out --extract <run>/extract/extract_transactions.tx
 
 `--zero-at-standard` is on because of James's rule of 27 Dec: a £0 cost takes its price from Access where there is one. Compare its sales and works orders with the 27 Dec extract.
 
+### 12d. The final stock file (1 Jan 2027): use this for any stock file from here on
+
+After the 1 January build in 12c (`run_transactions.py`), in this order:
+
+```
+python stock_holder_costs.py <run>/out --products extract_products.txt --standards standard_material_cost.txt --costs <cost file> --to <new>/out --cost-update <new>/YITC2_SDI_update.txt
+python ledger_send_files.py <new>/out --out <new>/send --stock <run>/extract/extract_transactions.txt --products extract_products.txt --standards standard_material_cost.txt --costs <cost file>
+python finance_datasets.py <new>/out ...    (the two sets of figures for Finance; options in the script)
+python finance_signoff.py <new>/out ...     (the comparison and sign-off; options in the script)
+```
+
+- **Why the first step exists:** Sage X3 codes can't hold spaces, so two Access products whose codes differ only by a space share one Sage X3 code. Two products' stock carried the other one's cost (GBP 289,698 too high). The cost has to be that of the Access product that holds the stock.
+- **It can't be missed:** `ledger_send_files.py --stock` stops if any stock still has another product's cost. Proven on the real files: it stops the 12:45 file, naming the two products, and passes the corrected one.
+- **If James Ryan changes a standard cost in Access:** run `sql\standard_material_cost.sql` again, update those products in the cost file, then run the steps above. Send Acuity the new stock file and only the cost lines that changed.
+- **Dates:** stock and both ledgers are dated 31/12/2026.
+- **Service products (SCRUM-412):** 93 are now SERVI in Sage X3. MAGVINYLSBULK stays FGSL and BOT-REWORKDRAW stays FGML. A service can't be on a BOM and can't hold stock, so the lines for WMM-SURVEY and MISC may be refused. That's expected.
+- **Sales orders:** the four VAT lines and Access order 0000010002558 stay out of every rebuild (`--leave-out-line`, `--leave-out-order`).
+
 ## 13. State at 27 October 2026
 
 **Files for the clean run (mapped spreadsheets):**
@@ -12817,3 +12835,4 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **14:27 - All of this afternoon's emails are SENT (James Gray).** Finance now have the GL codes workbook (SCRUM-412), and Acuity the short reply that the codes will follow as one list. Tracker and Jira brought up to date (SCRUM-385, 412, 429).
   - **Waiting on:** James Ryan (five costs, the peg hook cost); Finance (133000, GL codes, ticket strip invoices, ledger sign-off, then stock); Acuity (the accounts, work in progress, the import log for the cost update, the two products not changed).
   - **Next:** live Sage X3 for SDI Intelligence (SCRUM-434), starting with the endpoint name from Administration > Endpoints in PROD.
+- **14:28 - Build: the shared-code cost check is now part of the procedure, and can't be skipped (SCRUM-429).** It was only in this log, not in section 12. New section 12d is the procedure for any further stock file. `ledger_send_files.py --stock` now needs the products, standards and cost files, and stops if stock carries another product's cost. All 14 tests pass. Re-run on the real files: the corrected stock file comes out identical to the one sent.
