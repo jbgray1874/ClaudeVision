@@ -4315,8 +4315,8 @@
    "kind": "",
    "jira_updated": "2027-01-01",
    "sdi_only": "",
-   "next_action": "Acuity: list of stock locations, change the service products, clear the first load before re-running orders. Finance: sign off stock, purchase orders and both ledgers. Then stock and ledgers go to Acuity for Saturday and Sunday.",
-   "latest": "1 Jan: final extracts taken. Both ledgers and the purchase orders agree with Access to the penny. Sales, purchase and works orders and stock unchanged since 30 December. New accounts file built.",
+   "next_action": "Finance: sign off stock, purchase orders and both ledgers, and agree to remove the VAT lines. Acuity: list of stock locations, change the service products, clear the first load before re-running orders.",
+   "latest": "1 Jan: final extracts taken. Both ledgers and the purchase orders agree with Access to the penny. New accounts and the service products list sent to Acuity. A sales order file without the four VAT lines (TEC108) is ready.",
    "updated": ""
   },
   {

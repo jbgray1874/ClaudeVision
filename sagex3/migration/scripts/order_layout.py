@@ -127,9 +127,10 @@ def against_access(kind, rows, grid):
 
 
 def left_out(built):
-    """The Access sales orders SDI decided not to load (run_transactions.py --leave-out-order), from the build's summary."""
+    """The Access sales orders, and single lines as order/line, SDI decided not to load (run_transactions.py
+    --leave-out-order and --leave-out-line), from the build's summary."""
     p = Path(built) / "RUN_SUMMARY.md"
-    return set(re.findall(r"^Sales order left out by decision, (\S+): \d+$", p.read_text(encoding="utf-8") if p.exists() else "",
+    return set(re.findall(r"^Sales order (?:line )?left out by decision, (\S+): \d+$", p.read_text(encoding="utf-8") if p.exists() else "",
                           flags=re.M))
 
 
@@ -173,7 +174,8 @@ def main(argv=None):
         grid = grids[FILES[kind]["grid"]]
         gone = left_out(a.built) if kind == "YA004SOHPJ" else set()
         if gone:                                             # so one still in the file is reported as not in Access
-            grid = [r for r in grid if r[FILES[kind]["g"][2]].strip() not in gone]
+            ln, _, no = FILES[kind]["g"]
+            grid = [r for r in grid if not {r[no].strip(), f"{r[no].strip()}/{r[ln].strip()}"} & gone]
             print(f"{kind}: left out by SDI's decision: {', '.join(sorted(gone))}")
         bad = bad or problems(kind, rows) + against_access(kind, rows, grid)
         wrong += [f"{kind} {b}" for b in bad]

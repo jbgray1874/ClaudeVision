@@ -774,6 +774,8 @@ def main():
                          "purchase orders and the ledgers only), so only the transaction files must come from one extract")
     ap.add_argument("--leave-out-order", action="append", default=[], metavar="ACCESS_ORDER",
                     help="an Access sales order SDI has decided isn't loaded, e.g. a reporting entry (28 Dec)")
+    ap.add_argument("--leave-out-line", action="append", default=[], metavar="ACCESS_ORDER/LINE",
+                    help="one line of an Access sales order SDI has decided isn't loaded, e.g. VAT keyed as a line (1 Jan)")
     ap.add_argument("--account-code", action="append", default=[], metavar="ACCESS=SAGE",
                     help="the Sage X3 code of a customer or supplier not in the cross-reference when the extract was taken "
                          "(28 Dec; suppliers 30 Dec)")
@@ -873,6 +875,15 @@ def main():
                 raise SystemExit(f"STOP: --leave-out-order {no}: no such sales order in the extract")
             g["SOH"] = [r for r in g["SOH"] if not (len(r) > n and r[n].strip() == no)]
             summary.append(f"Sales order left out by decision, {no}: {len(hit)}")
+        # 1 Jan 2027: one line, not the order - Sage X3 works VAT out from the tax rule, so a VAT line would charge it twice
+        for pair in a.leave_out_line:
+            n, (no, _, ln) = dict(GRIDS)["SOH"], pair.partition("/")
+            order = [r for r in g["SOH"] if len(r) > n and r[n].strip() == no]
+            hit = [r for r in order if r[13].strip() == ln]
+            if len(hit) != 1 or len(order) < 2:
+                raise SystemExit(f"STOP: --leave-out-line {pair}: {len(hit)} such lines, on an order of {len(order)}")
+            g["SOH"] = [r for r in g["SOH"] if r is not hit[0]]
+            summary.append(f"Sales order line left out by decision, {pair}: 1")
         # 7 Dec: the extract's SELECT had no ORDER BY, so an Access order's lines came back scattered (1,008 sales
         # orders in 3,004 runs, 262 purchase orders in 591) and the build's "line 1000 starts an order" put lines
         # under the wrong order - in the 3 Dec files too. Sort by the Access order number (the first REF_ column,

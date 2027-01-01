@@ -112,6 +112,19 @@ try:
     ok("one left out by decision but still in the file stops it", False, True)
 except SystemExit as e:
     ok("one left out by decision but still in the file stops it", "in the file, not in Access" in str(e), True)
+
+# 1 Jan: one line of an order (VAT keyed as a line), the rest of the order still loads
+extra = grid("YA004SOHPJ", sos + [so(sos[0][2], "AAA100", "9000", "VAT", "1")]) + [[""]] + grid("YA004POH", pos)
+(tmp / "z.txt").write_text("\r\n".join("\t".join(r) for r in extra) + "\r\n", encoding="utf-8")
+summ.write_text(f"# x\nSales order line left out by decision, {sos[0][2]}/9000: 1\n", encoding="utf-8")
+ok("a line left out by decision doesn't stop it", O.main([str(tmp / "built"), "--extract", str(tmp / "z.txt"), "--templates", str(tpl),
+   "--out", str(tmp / "out5")]), 0)
+summ.write_text(f"Sales order line left out by decision, {sos[0][2]}/8000: 1\n", encoding="utf-8")
+try:
+    O.main([str(tmp / "built"), "--extract", str(tmp / "z.txt"), "--templates", str(tpl), "--out", str(tmp / "out6")])
+    ok("another line number doesn't account for it", False, True)
+except SystemExit as e:
+    ok("another line number doesn't account for it", "in Access" in str(e), True)
 summ.unlink()
 
 b = io.BytesIO()

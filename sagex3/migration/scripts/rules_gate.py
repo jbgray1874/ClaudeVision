@@ -126,7 +126,7 @@ def check(files, a):
     lists = x3_lists(a.run)
     summary_md = Path(a.run) / "out" / "RUN_SUMMARY.md" if a.run else None      # 28 Dec: codes given with --account-code
     summary_text = summary_md.read_text(encoding="utf-8") if summary_md and summary_md.exists() else ""
-    left_out = {o: int(n) for o, n in re.findall(r"^Sales order left out by decision, (\S+): (\d+)$", summary_text, flags=re.M)}
+    left_out = {o: int(n) for o, n in re.findall(r"^Sales order (?:line )?left out by decision, (\S+): (\d+)$", summary_text, flags=re.M)}
     new_codes = set(re.findall(
         r"^(?:Sales order|Purchase order|Customer item|Supplier item) lines on Access account \S+, given its new code (\S+): \d+$",
         summary_text, flags=re.M))
@@ -440,7 +440,7 @@ def check(files, a):
             in_ff = sum(len(rows) for n, rows in mine if FIX_FIRST in n)
             out_ = sum(left_out.values()) if gname == "SOH" else 0          # 28 Dec: --leave-out-order
             if out_:
-                g.add("1f", main_, "sales orders left out by SDI's decision (--leave-out-order), lines", out_, sorted(left_out), note=True)
+                g.add("1f", main_, "sales orders and lines left out by SDI's decision (--leave-out-order, --leave-out-line), lines", out_, sorted(left_out), note=True)
             short = grid[gname] - in_load - in_ff - not_open[kind] - out_
             g.add("1f", main_, f"every extract row is accounted for ({gname} {grid[gname]:,} in the extract: {in_load:,} "
                   f"in the load, {in_ff:,} fix-first, {not_open[kind]:,} not open" + (f", {out_:,} left out by decision" if out_ else "") + ")", max(short, 0),
