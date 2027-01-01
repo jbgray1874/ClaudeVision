@@ -12801,3 +12801,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - **MAGVINYLSBULK is goods:** 1,036 bought in two orders at about GBP 3.08, 730 in bin KE16, on 12 open sales order lines at GBP 980. The cost (300.00 or 3.08) is one of the five with James Ryan, so nobody keys it in Sage X3 yet.
     - **BOT-REWORKDRAW is a made product:** it has a route (30 minutes each), two open works orders part done (42 of 63, 18 of 30) and 3 open sales order lines. It has no stock.
   - **Same reply:** the other 93 can go to SERVI now, with the service lines to take off BOMs first.
+- **14:12 - Finished Goods (133000) may not be stock: OPEN AGAIN, with Finance (SCRUM-429).** The decision earlier today to count it as stock assumed the goods are in the bins. There's a second possibility we hadn't checked.
+  - **Account BOD100 has GBP 671,074.47 delivered and not invoiced** (selling price; 261 lines on 6 orders placed June to August; the same on 27 December). At cost that's about GBP 428,000 (price paid) to GBP 483,000 (standard). Finance told their accountant the December journals "capture the costs" and asked how to treat the income due.
+  - **So the balance is either** goods in the bins (GBP 754,849 paid, already in the stock file) **or** the cost of goods already delivered (not in the bins, not in the stock file, and not stock). Neither matches it exactly.
+  - **Journal:** GBP 534,797.87 if it's stock, GBP 1,095,905.09 if it isn't. Both include the GBP 601,655.34 of labour, and both move if James Ryan changes a cost.
+  - **The stock file doesn't change either way.** The 261 lines aren't in the sales order file, which carries only what's left to deliver; they're invoiced from Access or raised from the DNI list.
+  - **Two emails drafted:** to Finance with the question, and to Acuity on the four accounts with no Sage X3 account (133000 to wait for Finance) and how work in progress is carried over.
