@@ -59,7 +59,8 @@ FINANCE_TAX = {
 }
 # and the suppliers that charge Polish VAT (Claire, 28 Dec); EBA500 stays zero-rated. Acuity set these by hand too
 FINANCE_TAX_S = {"Polish domestic": "ATE501 EBA501 NIN501 PIO500 XIA503"}
-X3_RULE = {"French, zero-rated": "FRZER", "French customer": None, "Polish domestic": None, "Polish EU": None}
+# Codes as Acuity set them on the customers in Sage X3 (their screen, 1 Jan)
+X3_RULE = {"French, zero-rated": "FRZER", "French customer": "FRDOM", "Polish domestic": "PLOKR", "Polish EU": "PLOEU"}
 for _rule, _codes in FINANCE_TAX.items():
     if X3_RULE[_rule]:
         for _k in _codes.split():

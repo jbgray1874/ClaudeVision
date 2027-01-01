@@ -45,8 +45,7 @@ NEW = PatternFill("solid", fgColor="E2EFDA")
 GREY = PatternFill("solid", fgColor="D9D9D9")
 # 0-based columns of the two load files: the address row's own flag, web address, first email; then terms and VAT rule
 F = {"C": dict(tax=14, terms=15, short=4, web=27, mail=28, main=32), "S": dict(tax=7, terms=8, short=None, web=21, mail=22, main=None)}
-RULE = {"French, zero-rated": "FRZER", "French customer": "French customer",
-        "Polish domestic": "Polish domestic", "Polish EU": "Polish EU"}
+RULE = fa.X3_RULE
 
 
 # SU_DUEDATE_TYPE, from the 751 loaded suppliers: type 3 is end of month (298 of 308), 0 is from the invoice date.

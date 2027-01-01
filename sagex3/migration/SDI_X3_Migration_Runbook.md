@@ -12702,3 +12702,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Correction (nominal only):** debit 141000 GBP 40,197.16, credit the account the other side of 32710 went to. These reports don't show that account: Finance to look it up, and check the bank if that's where it went.
   - One GBP 0.00 invoice (audit 26180, dated December 2025) is in the nominal only. No effect.
   - **Our 06:42 extract agrees with these reports:** all 419 December invoices and credits have the same amount outstanding, so the ledger hadn't moved when they were printed.
+- **11:19 - Acuity's finance consultant confirmed the tax rules on the TEC customers (10:55), and the VAT order lines can come off (SCRUM-413, SCRUM-429).**
+  - **Checked their Sage X3 screen against the Financial Controller's list:** all 26 TEC customers shown have the rule asked for. French: TEC100, 103, 104, 109, 111, 114, 115, 118, 119 on FRZER; TEC101 and TEC113 on FRDOM. Polish: TEC108 and TEC112 on PLOKR (domestic); TEC116, TEC120, TEC121 on PLOEU (EU). The rest are DOM or ROWC.
+  - **TEC125 isn't on the screen:** it's in this morning's new accounts file, already on FRZER. So that file hadn't been loaded when they looked.
+  - **The codes are now in the build** (`X3_RULE` in `finance_answers.py`: FRZER, FRDOM, PLOKR, PLOEU), so new files and Finance's lists carry them. Tests updated, all pass. Suppliers still to confirm.
+  - **VAT lines:** they agree the four lines on 0000010016638 to 640 (EUR 26,248.75) can come off. The sales order file without them is the same file less those four lines: 1,029 orders, 3,820 lines. For PROD, and for SDI Mig if it's re-run.
+  - **To ask:** all the EUR customers except TEC101 show bank GBP01 (our file has no bank field). If invoices print the customer's bank, they'd show the sterling account.
+  - **The 10:54 email with the four final files looks to have gone with "Finance have signed these off".** Finance haven't: they're still closing December. Follow-up drafted asking Acuity to hold the load, and to clear the 21 December stock file first.

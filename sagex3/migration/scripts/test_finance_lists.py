@@ -75,7 +75,7 @@ L.main(args + ["--out", str(tmp / "o1")])
 c, s = rows(tmp / "o1" / "SDI_customer_list.xlsx"), rows(tmp / "o1" / "SDI_supplier_list.xlsx")
 a = c["AAA01"]
 ok("code, her short title and her Polish answer", (a["Sage Acc code"], a["Sage short acc code"], a["PL DOM / PL EU"]), ("TEC108", "Poland to X", "DOM"))
-ok("the rule Claire asked for, not the one loaded", a["VAT Code Sage"], "Polish domestic")
+ok("the rule Claire asked for, not the one loaded", a["VAT Code Sage"], "PLOKR")
 ok("emails from the main address, invoice email from the website field", (a["Statement email address"], a["Invoice email address"]),
    ("a@x.com", "invoices@x.com"))
 ok("what she typed stays", a["Access notes"], "typed")

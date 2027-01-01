@@ -54,7 +54,7 @@ fa.apply(c, s, GIVEN)
 by = {r[1]: r for r in reversed(c)}
 ok(by["ECO100"][16] == "ID" and by["TEC126"][16] == "EU", "accounting codes ID and EU")
 ok(by["TEC116"][24] == "DE" and by["TEC116"][0] == "ROW" and by["TEC116"][12] == "DE262222222", "TEC116: Germany, overseas, German VAT number")
-ok(by["TEC116"][14] == "DOM", "28 Dec: its Polish tax rule isn't guessed, and it's no longer set to the overseas rule")
+ok(by["TEC116"][14] == "PLOEU", "28 Dec: its Polish tax rule is put on, as Acuity set it")
 ok(c[3][24] == "CH" and c[3][12] == "DE262222222", "  ... its delivery address keeps its country; the number is on every row")
 ok(by["TEC106"][12] == "DE811111113", "a VAT number in the company number field goes to its own field")
 ok(by["BEA101"][14] == "DOM" and by["OTH100"] == rows()[0][7], "an account Finance hasn't answered on isn't changed")
@@ -65,7 +65,7 @@ ok(sb["BAL500"][3] == "GB" and sb["BAL500"][0] == "DOM" and sb["BAL500"][5] == "
 ok(not any(asi.is_mock(r[5]) or asi.is_mock(r[6]) for r in s), "no made-up number is left on any supplier")
 fr = [cust("TEC103", "ROW", "ROWC", cry="DE"), cust("SAS101", cry="FR"), cust("SDI100"), cust("MEN101")]
 fa.apply(fr, [])
-ok(fr[0][14] == "FRZER" and fr[1][14] == "DOM", "28 Dec: the French zero-rated rule is put on; the French customer one waits for its code")
+ok(fr[0][14] == "FRZER" and fr[1][14] == "FRDOM", "28 Dec: the French zero-rated and French customer rules are put on")
 lo = {(r[0], r[3]) for r in fa.check(fr, [])}
 ok(("SDI100", "Leave out") in lo and ("MEN101", "Ask") in lo, "28 Dec: customers not needed are listed; one with open orders is asked about")
 codes = [k for v in fa.FINANCE_TAX.values() for k in v.split()]
