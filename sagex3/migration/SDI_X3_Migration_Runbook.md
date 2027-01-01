@@ -12689,3 +12689,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Nearly half of products that went to nil between 15 and 27 December (407 of 906) have had no sales, purchase or works order of their own since June.** That points to a tidy-up as well as despatches, but a material used on another product's works order wouldn't show, so it's a question for Finance, not a finding.
   - **What the extracts can't show:** whether each product was despatched, used or written off.
   - Both tabs are in Finance's sign-off workbook and in the stock workbook for Acuity. The load file itself is unchanged. Two emails drafted: the sign-off with the full explanation, and the four-file email with a short one. **After the last extract, run `stock_changes.py` again.**
+- **10:57 - DECISION (James Ryan, director, 10:25 to Acuity): all 75 products on Acuity's list are services, so they become SERVI (SCRUM-412).** "Let's proceed on that basis please." This overrides our "leave as stock" list of six.
+  - **The 75 are 69 we already had plus those six.** With our 20 others (storage, packaging, tooling, freight, contracts and prototype codes), 95 in all.
+  - **Four of the six simply change:** BOT-REPACK, JRL01-INVUEKEY, RBT01-CADC-O (none in stock), and MISC (1 in stock, GBP 1,900, so its stock line may be refused, like WMM-SURVEY's GBP 1,500).
+  - **Two go back to him first, because changing them has a consequence:**
+    - MAGVINYLSBULK: 730 in stock in bin KE16, GBP 219,000 at the GBP 300 standard, about GBP 3.08 each paid (GBP 2,246.40). As a service its stock can't load, and opening stock falls to GBP 3,931,662.36. As goods, the GBP 300 standard looks wrong (it's on the "Stock to check" tab). 12 sales order lines.
+    - BOT-REWORKDRAW: two open works orders (21 and 12). As a service they can't load. 3 sales order lines.
+  - **Acuity: change 93 now, hold these two.** Reply drafted. If MAGVINYLSBULK becomes a service, rebuild the stock file without it and update Finance's sign-off figure.
