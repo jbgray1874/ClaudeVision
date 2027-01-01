@@ -12740,3 +12740,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Today:** GBP 4,150,662.36 against GBP 2,828,192.08: GBP 1,322,470.28 higher (47%). Same pounds, less stock. Net GBP 840,259.94 of it is on the 22 products on "Stock to check".
   - **The "-GBP 63.03" of 21 December compared our file with Sage X3, not with Access.** The Access difference was noted on 22 December to raise with Finance; no record that it was. The sign-off email does it now.
   - **Timing (Acuity):** no rush to sign. They start on stock and ledgers tomorrow; stock is the priority and has to be in by Monday morning.
+- **12:20 - Finance: month end is done, green light (SCRUM-429).** Journals from now on can go in both systems. Some stock journals went through too, to balance issues with one retailer (account BOD100).
+  - **That clears the last extract, it isn't the signature Acuity want.** The signed version is the one built from this extract.
+  - **Next:** James runs `extract_transactions.sql` once more (read-only, unchanged since this morning). Rebuild stock and both ledgers with 31 December dates, compare with 06:42, then one final sign-off workbook.
+  - **To check in the new extract:** did that retailer's stock go down in Access? At 06:42 it was 121 lots on 42 products: GBP 441,398.02 at standard, GBP 143,531.66 at what was paid. If the journals were only in the nominal, the stock file still carries it at full value.
+  - **Same account, for Finance to decide:** 10 open sales orders, 264 lines, GBP 880,252.86 (most marked as awaiting a PO) and 3 purchase orders, GBP 19,797.00 (15 lines). All are already with Acuity.
