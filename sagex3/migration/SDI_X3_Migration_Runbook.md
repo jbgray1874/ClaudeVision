@@ -12763,3 +12763,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Everything else is close:** without the seven, standard cost is GBP 109,317 above what was paid, on about GBP 2.45m.
   - **Nothing is changed on our side.** James Ryan's field stays as mandated unless James Ryan changes it. A changed cost means a new stock file and a small YITC2 update, before Acuity load stock.
   - **Advice:** the ledgers can be signed now; stock after James Ryan's answer on the seven.
+- **12:53 - Finished Goods (133000) has no Sage X3 account on our mapping (SCRUM-385).** James asked whether the balance is represented anywhere.
+  - **Where it is:** the December trial balance, which the Finance Director sent to Acuity today, and a note on the "Stock reconciliation" tab. It isn't in any load file: stock comes from the lots, and the ledgers and orders don't hold nominal balances. It reaches Sage X3 only through Jim's opening trial balance.
+  - **The gap:** the mapping sent on 9 December was made from the October trial balance, before this account had a balance. New since then, with no mapping: 133000 Finished Goods, 226000 Holiday Pay, 221900 Payroll Control (Salaries), and 511600 Labels (two departments).
+  - **Still open from 9 December, unless Jim has since added them:** the 14 nominals the Sage X3 chart had no account for.

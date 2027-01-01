@@ -3471,8 +3471,10 @@
    "answer": "9 Dec: Claire's October TB (314 nominals) mapped to SDI Mig's chart (18L, 202 accounts) by map_trial_balance.py, in her own workbook - 232 match, 68 nearest account to confirm, 14 with no account yet (intercompany current accounts, other debtors / creditors, deferred income, payroll and tax creditors, deferred tax, customer volume discount accrual). Department letters are a dimension, not part of the account. Sent to Claire 9 Dec; to Jim (Acuity) in the Run 7 follow-up. Waiting on Jim: the 14 accounts and the 68 to confirm; Claire to check. 10 Dec: the opening TB journal posts control and stock balances against the 999100 / 999200 / 999300 opening accounts the open-item and stock loads use, so each nets to zero when the ledgers tie to the TB; the journal file is built once Jim settles the chart (TB at cut-over).",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-10",
-   "sdi_only": false
+   "jira_updated": "2027-01-01",
+   "sdi_only": false,
+   "latest": "1 Jan: the December trial balance has four accounts that weren't on the October mapping, Finished Goods among them, so they have no Sage X3 account yet.",
+   "next_action": "Jim: give the four new accounts a Sage X3 account, and confirm the 14 from December are set up. Finance: say what Finished Goods covers."
   },
   {
    "id": "SCRUM-330",
