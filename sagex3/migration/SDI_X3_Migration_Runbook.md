@@ -12714,3 +12714,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **The clear-down note now says stock and ledgers only.** Asking them to clear purchase orders could have removed the 30 December ones.
   - **The sales order file isn't sent again.** Acuity delete the four VAT lines (orders 0000010016638 to 640) by hand, in SDI Mig and PROD, as their consultant offered. Any later sales order rebuild still leaves them out.
   - Load only after Finance sign off.
+- **11:46 - SENT (James, 11:41): opening stock, sales ledger and purchase ledger to Acuity, to hold until Finance sign off (SCRUM-429).** Load files and their workbooks: stock 6,919 lines, GBP 4,150,662.36; sales ledger 568 items, GBP 7,884,043.65; purchase ledger 2,180 items, GBP 5,628,567.21.
+  - **The email explains the drop since the 21 December file:** 1,559 fewer lines (1,168 products gone -1,533, fewer batches on 386 products -651, 246 new products +434, more batches on 114 products +191) and GBP 1,704,489 less value. The breakdown by type of product went separately at 11:42.
+  - **It also asks them to** load the 29 December update and this morning's new accounts first, change the service products to SERVI, and clear earlier stock and ledger loads but leave the 30 December purchase orders in.
+  - **Forwarded to the Finance Director and Financial Controller at 11:42, for information only.** It doesn't ask for the sign-off. That request and its workbook still need to go, if they haven't.
+  - **Could still change:** MAGVINYLSBULK (730 in stock, GBP 219,000), waiting for James Ryan; and the ledgers, if Finance post anything else in them.
