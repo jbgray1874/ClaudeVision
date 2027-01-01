@@ -4316,7 +4316,7 @@
    "jira_updated": "2027-01-01",
    "sdi_only": "",
    "next_action": "Finance: sign off stock, purchase orders and both ledgers, and agree to remove the VAT lines. James: one last extract when they do. Acuity: change the service products, clear the first load before loading, and send the import logs.",
-   "latest": "1 Jan: stock file finished, with the full list of stock locations. Stock, purchase orders and both ledgers are ready to send to Acuity in one email once Finance sign off.",
+   "latest": "1 Jan: stock, purchase orders and both ledgers are ready to send to Acuity once Finance sign off. Stock is £1.7m lower than the file of 21 December because Access holds less; the change is explained by date and by product in the sign-off workbook.",
    "updated": ""
   },
   {
