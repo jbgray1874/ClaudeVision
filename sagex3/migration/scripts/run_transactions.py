@@ -1128,6 +1128,7 @@ def main():
     import rules_gate
     gate_rc = rules_gate.main([str(out), "--run", str(run), "--stock-date", a.stock_date or "",
                                "--required-date", a.required_date, "--extract", as_at[:16],
+                               "--accounting-date", a.accounting_date,
                                "--before-fix-first"] + (["--orders-only"] if a.orders_only else [])
                             + (["--master-sent"] if a.master_sent else []))   # 10 Dec: refused rows move at regenerate step 3b
     if a.previous:

@@ -4315,8 +4315,8 @@
    "kind": "",
    "jira_updated": "2027-01-01",
    "sdi_only": "",
-   "next_action": "Finance: sign off stock and both ledgers. James Ryan: say whether MAGVINYLSBULK is stock or a service. James: one last extract once Finance stop posting. Acuity: change the service products, clear earlier stock and ledger loads, then load and send the logs.",
-   "latest": "1 Jan: opening stock and both ledgers sent to Acuity, to hold until Finance sign off. Purchase orders went on 30 December and haven't changed. Stock is £1.7m lower than the file of 21 December because Access holds less, and the email explains it.",
+   "next_action": "Finance: finish December and sign off. James: one last extract, then the final ledger files. James Ryan: say whether MAGVINYLSBULK is stock or a service. Acuity: don't load the ledger files of 11:41; change the service products and clear earlier stock and ledger loads.",
+   "latest": "1 Jan: opening stock sent to Acuity, on hold for Finance's sign-off. Both ledgers will be sent again with the accounting date corrected from 1 January to 31 December, once Finance have finished posting.",
    "updated": ""
   },
   {

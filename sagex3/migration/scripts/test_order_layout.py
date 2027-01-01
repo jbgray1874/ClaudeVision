@@ -144,5 +144,12 @@ g = lambda rows: {r[2]: r[3] for r in rules_gate.check({"YA004POH_x.txt": "".joi
 ok("the rules check passes a built file", set(g(pos).values()), {"PASS"})
 ok("and the file as sent", set(g([O.to_acuity("YA004POH", r) for r in pos]).values()), {"PASS"})
 ok("and fails one without numbers", g([po("", "CCC500", "1000", "R1", "1")])["every order carries its Access order number"], "FAIL")
+# 1 Jan: the two ledgers carry the accounting date asked for, not the day of the extract
+day = lambda d, want: {r[3] for r in rules_gate.check({"YA004BICY_x.txt": (";".join(["MINV", "1", "AAA100", "C01", "S01A", d, "GBP", "1", "1", "20261216"] + ["x"] * 14)
+                       + "\r\n").encode("cp850")}, type("A", (), dict(vars(args.__class__), extract="2027-01-01 06:42", accounting_date=want))()).rows
+                       if r[2].startswith("accounting date")}                         # noqa: E731
+ok("the ledger date asked for passes", day("20261231", "20261231"), {"PASS"})
+ok("the extract's date is refused when another was asked for", day("20270101", "20261231"), {"FAIL"})
+ok("and is the default", day("20270101", ""), {"PASS"})
 print("ALL PASS" if not bad else f"{bad} FAILED")
 sys.exit(bool(bad))

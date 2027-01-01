@@ -343,7 +343,7 @@ for tmpl, rows in DATA.items():
         if late:
             fixes[f"items dated after the accounting date moved to it ({ACCOUNTING_DATE}): "
                   + ", ".join(r[1] for r in late[:20])] = len(late)
-        fixes[f"accounting date (column F) = {ACCOUNTING_DATE}, the extract date"] = len(good)
+        fixes[f"accounting date (column F) = {ACCOUNTING_DATE}"] = len(good)
 
     if tmpl == "YA004BISX":
         filled = 0

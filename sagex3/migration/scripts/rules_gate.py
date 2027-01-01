@@ -227,14 +227,15 @@ def check(files, a):
             continue
         # ---- Finance (Claire, 1 Dec / 12 Nov; runbook 12b): every open item carries its Document (the Access invoice
         # number) and its Source Document (the order / the supplier's own reference - it prints on remittances), and
-        # is dated the extract date (items dated after the cut-off move to it, keeping their amount)
+        # is dated the accounting date: --accounting-date, else the extract date (items dated after it move to it, keeping
+        # their amount). Go-live 20261231 (Acuity, 1 Jan)
         if k in ("YA004BICY", "YA004BISY"):
             g.add("12b", n, "Document (column B) filled on every item", sum(1 for r in rows if len(r) > 1 and not r[1]))
             g.add("12b", n, "Source Document (column N) filled on every item", sum(1 for r in rows if len(r) > 13 and not r[13]))
-            if a.extract:
-                day = a.extract[:10].replace("-", "")
+            day = getattr(a, "accounting_date", "") or a.extract[:10].replace("-", "")
+            if day:
                 bad = Counter(r[5] for r in rows if len(r) > 5 and r[5] != day)
-                g.add("12b", n, f"accounting date = the extract date ({day})", sum(bad.values()),
+                g.add("12b", n, f"accounting date = {day}", sum(bad.values()),
                       [f"{d} x{c}" for d, c in bad.items()])
         if k == "ZSDIROU2":
             bad = Counter(r[3] for r in rows if len(r) > 3 and r[3] != "2")
@@ -527,6 +528,7 @@ def main(argv=None):
     ap.add_argument("set", help="the hand-over folder (or a zip, to check one already made)")
     ap.add_argument("--run", default="", help="the run dir: <run>/ref/x3 (target lists) and <run>/ref/Locations.xlsx")
     ap.add_argument("--stock-date", required=True)
+    ap.add_argument("--accounting-date", default="", help="the two ledgers' accounting date (default: the extract's date)")
     ap.add_argument("--required-date", required=True, help="the date past required / expected dates were moved to")
     ap.add_argument("--extract", default="", help="the extract's as-at as the Notes sheets state it, e.g. '2 Dec 2026 18:51'")
     ap.add_argument("--zip", default="", help="make this zip of the set - only if the check passes")

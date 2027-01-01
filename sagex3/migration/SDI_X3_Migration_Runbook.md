@@ -12721,3 +12721,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Could still change:** MAGVINYLSBULK (730 in stock, GBP 219,000), waiting for James Ryan; and the ledgers, if Finance post anything else in them.
 - **11:48 - SENT (James, 11:14): the December sales ledger difference answer, to Finance.** The three reports attached again are the same ones, so the finding stands: audit 32710 is on the wrong side of the nominal. Waiting for their journal.
   - **The sign-off request hasn't gone yet.** Email redrafted to explain each of the six tabs in `SDI_Finance_sign-off_1Jan.xlsx`, as every attachment has to be explained.
+- **12:03 - Ledger accounting date corrected to 31/12/2026 (Acuity, 1 Jan: stock take-on and both ledgers dated 31 December) (SCRUM-429).**
+  - **Stock was right:** 31/12/2026 on all 6,919 lines. The standard costs cover it (each product has a 2026 and a 2027 cost).
+  - **The ledger files sent at 11:41 are wrong:** 01/01/2027 on all 568 and 2,180 lines. The build took the day of the extract as the accounting date. The option's own note said "go-live 20261231" and the run left it out.
+  - **Rebuilt with `--accounting-date 20261231`.** Every field compared: only the accounting date changes. Same lines, amounts, invoice dates and due dates; GBP 7,884,043.65 and GBP 5,628,567.21.
+  - **Not sent yet, on purpose:** Finance are still posting, so the final files after the last extract will carry both changes. Acuity asked not to load the 11:41 ledger files.
+  - **Rules check:** new `--accounting-date`, passed on by `run_transactions.py`, so a ledger on the wrong date now stops the build. Tests added, all pass.
+  - **The last build is now:** `run_transactions.py <run> --load-all --master-sent --zero-at-standard --stock-date 20261231 --accounting-date 20261231 --required-date 20270105 --leave-out-order 0000010002558`
