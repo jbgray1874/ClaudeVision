@@ -12757,3 +12757,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **`finance_signoff.py`:** checks each ledger against its trial balance control account (`--control`), takes the closing stock account (`--stock-balance`) and a box for an account Finance have yet to confirm (`--maybe`). "Stock to check" now lists every product at least GBP 1 apart, largest first. Tests added, all pass.
   - **Third dataset later:** Sage X3's own position once Acuity have loaded, compared the same way.
   - **Still open:** MAGVINYLSBULK and BOT-REWORKDRAW (James Ryan); Finished Goods 133000 and the BOD100 stock and orders (Finance).
+- **12:50 - Final files SENT to Acuity. The stock difference for the Finance Director: seven products matter most (SCRUM-429).** James asked whether the sign-off email had enough detail. It didn't.
+  - **Five standards look too high against what was paid:** BCR-12439-00-05 (59.92 v 3.70, and its open purchase orders are at 3.70), MAGVINYLSBULK (300.00 v 3.08), SUBMETAL109 (350.00 v 1.38), ELEC-177 (2,842.42 v 31.55) and TIE-MILW150MMS (6.51 with labour v 0.16). Together about GBP 926,000 of the difference.
+  - **Two Access costs look too high:** TICKSTRIPLARGE (5.12 paid v 0.16 standard) and TICKSTRIPSMALL (4.12 v 0.12). Both are on open sales orders at 0.36, so the standard looks right. Together about -GBP 341,000.
+  - **Everything else is close:** without the seven, standard cost is GBP 109,317 above what was paid, on about GBP 2.45m.
+  - **Nothing is changed on our side.** James Ryan's field stays as mandated unless James Ryan changes it. A changed cost means a new stock file and a small YITC2 update, before Acuity load stock.
+  - **Advice:** the ledgers can be signed now; stock after James Ryan's answer on the seven.

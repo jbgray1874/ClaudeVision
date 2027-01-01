@@ -4315,8 +4315,8 @@
    "kind": "",
    "jira_updated": "2027-01-01",
    "sdi_only": "",
-   "next_action": "Finance Director and James Ryan: check the two sets of figures and sign. Acuity: load once they have signed, then send Sage X3's own position to compare.",
-   "latest": "1 Jan: the last Access extract is done and nothing had changed, so the stock and ledger figures are final. Both ledgers agree with the December trial balance.",
+   "next_action": "James Ryan: confirm or correct the cost of seven products. Finance Director: sign the ledgers now, and stock once those are answered. Acuity: hold stock and ledgers until signed.",
+   "latest": "1 Jan: final stock, ledger and sales order files sent to Acuity. Stock is £1.32m higher in Sage X3 than in Access. Seven products cause much of it, and their costs need checking before sign-off.",
    "updated": ""
   },
   {
