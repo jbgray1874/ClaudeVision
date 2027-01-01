@@ -3473,8 +3473,8 @@
    "kind": "Jira item",
    "jira_updated": "2027-01-01",
    "sdi_only": false,
-   "latest": "1 Jan: the December trial balance has four accounts that weren't on the October mapping, Finished Goods among them, so they have no Sage X3 account yet.",
-   "next_action": "Jim: give the four new accounts a Sage X3 account, and confirm the 14 from December are set up. Finance: say what Finished Goods covers."
+   "latest": "1 Jan: questions sent to Acuity on the four accounts with no Sage X3 account, the 14 missing from the chart, and how work in progress is carried over.",
+   "next_action": "Jim: answer the three questions before the opening trial balance is loaded. Claire: say what Finished Goods covers."
   },
   {
    "id": "SCRUM-330",
@@ -4012,8 +4012,8 @@
    "owner": "Marc Davies (Acuity)",
    "title": "Service products (carriage, delivery, installation) as non-managed items in Sage X3",
    "answer": "11 Dec 10:07: Sage X3 holds the service codes as stock-managed products: CARRIAGE, INSTALLATION and DELIVERY are RAWML; TES-DELIVERY and the customer *-INSTALL codes are FGSL, which becomes stock-managed with the FGSL change. 37 of the 237 service codes are on the 10 Dec set (353 sales order lines). Marc to name the non-managed category; Acuity move the listed codes in SDI Mig and We are SDI (an import can't change a loaded product's category); the build then uses it. List sent to Marc and Ethan. 11 Dec 13:54: workbook (Service products sheet) sent to Marc and Ethan with the reply on Marc's 11 points. Waiting on Marc for the non-managed category.",
-   "latest": "1 Jan: James Ryan agreed the service products. 93 of 95 can change now; two are waiting for James Ryan's answer. Acuity need the service lines taken off 11 BOMs first; the list is ready to send.",
-   "next_action": "James: send Acuity the list of BOMs. James Ryan: answer on the last two products. Acuity: take the lines off and change the products."
+   "latest": "1 Jan: the 20 extra products are now services in SDI Mig and the live system. Two of the 95 stay as they are: one is goods we hold in stock, the other is something we make. The services now need accounts to post to.",
+   "next_action": "Claire: confirm the sales and cost accounts for the 93 services. James: send them to Acuity as one list. Acuity: confirm the service lines are off the BOMs and the two products weren't changed."
   },
   {
    "parent": "SCRUM-40",
@@ -4317,8 +4317,8 @@
    "kind": "",
    "jira_updated": "2027-01-01",
    "sdi_only": "",
-   "next_action": "Finance and James Ryan sign off. Acuity load stock after that. Five other costs are with James Ryan to check.",
-   "latest": "1 Jan: corrected stock file (£3,860,964) and a 4-line cost update ready for Acuity. Two products had the wrong cost. Both ledgers unchanged and ready to sign.",
+   "next_action": "James Ryan: confirm the five costs. Charlotte: sign the ledgers, then stock. James: send the final stock file if any cost changes. Acuity load stock and ledgers after sign-off.",
+   "latest": "1 Jan: corrected stock file (£3,860,964) and a 4-line cost update sent to Acuity. The figures have gone to Charlotte and James Ryan to check. Ledgers are ready to sign; stock waits for five costs.",
    "updated": ""
   },
   {
