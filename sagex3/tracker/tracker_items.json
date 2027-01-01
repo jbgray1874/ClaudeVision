@@ -4001,15 +4001,17 @@
    "raised_by": "Marc Davies (Acuity)",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-11",
+   "jira_updated": "2027-01-01",
    "sdi_only": false,
    "id": "SCRUM-412",
    "ref": "MIG-SERV",
    "jira": "SCRUM-412",
-   "status": "To Do",
+   "status": "In Progress",
    "owner": "Marc Davies (Acuity)",
    "title": "Service products (carriage, delivery, installation) as non-managed items in Sage X3",
-   "answer": "11 Dec 10:07: Sage X3 holds the service codes as stock-managed products: CARRIAGE, INSTALLATION and DELIVERY are RAWML; TES-DELIVERY and the customer *-INSTALL codes are FGSL, which becomes stock-managed with the FGSL change. 37 of the 237 service codes are on the 10 Dec set (353 sales order lines). Marc to name the non-managed category; Acuity move the listed codes in SDI Mig and We are SDI (an import can't change a loaded product's category); the build then uses it. List sent to Marc and Ethan. 11 Dec 13:54: workbook (Service products sheet) sent to Marc and Ethan with the reply on Marc's 11 points. Waiting on Marc for the non-managed category."
+   "answer": "11 Dec 10:07: Sage X3 holds the service codes as stock-managed products: CARRIAGE, INSTALLATION and DELIVERY are RAWML; TES-DELIVERY and the customer *-INSTALL codes are FGSL, which becomes stock-managed with the FGSL change. 37 of the 237 service codes are on the 10 Dec set (353 sales order lines). Marc to name the non-managed category; Acuity move the listed codes in SDI Mig and We are SDI (an import can't change a loaded product's category); the build then uses it. List sent to Marc and Ethan. 11 Dec 13:54: workbook (Service products sheet) sent to Marc and Ethan with the reply on Marc's 11 points. Waiting on Marc for the non-managed category.",
+   "latest": "1 Jan: Acuity confirmed the category (SERVI) and sent a list of suspects. Checked against stock, BOMs and orders: 82 to change, 6 to leave as stock, 7 prototype codes for SDI to decide.",
+   "next_action": "Acuity: change the 82 in SDI Mig and PROD before stock and orders load. James: decide the 7 prototype codes. Finance: 8 services held as stock (£48,151.59)."
   },
   {
    "parent": "SCRUM-40",
@@ -4311,10 +4313,10 @@
    "answer": "18 Dec 10:59: one command (scripts/build_golive_set.py) rebuilds the amended set; tested identical. Stock file prices made lines at the same standard. Steps in runbook 12c. | 21 Dec 08:28: waiting for James Ryan / Simon to finish changing Access; re-run = same logic on a fresh extract; build lists every change since the last set (--previous-set). Lot-cost edits reach the stock file only where the material field is empty. 24 Dec: taken in two stages. Sales orders and works orders today; purchase orders on 1 January with the finance data. | 28 Dec: master data version 4 built from the 27 Dec extracts, every line traced to Access. Routes now have CR/LF after every record. Costs at £0 are listed with their financial impact.",
    "finance_only": "",
    "kind": "",
-   "jira_updated": "2026-12-31",
+   "jira_updated": "2027-01-01",
    "sdi_only": "",
-   "next_action": "Acuity: how many works orders were created (the log may have stopped early), and the sales and purchase order logs. James: run the read-only check on the 14, then the codes and accounts scripts on 1 January. 1 January: stock, sales ledger and purchase ledger, once Finance sign off.",
-   "latest": "31 Dec: 14 works orders were refused; checked against Access, and nothing was missed. Most look finished in Access.",
+   "next_action": "Acuity: list of stock locations, change the service products, clear the first load before re-running orders. Finance: sign off stock, purchase orders and both ledgers. Then stock and ledgers go to Acuity for Saturday and Sunday.",
+   "latest": "1 Jan: final extracts taken. Both ledgers and the purchase orders agree with Access to the penny. Sales, purchase and works orders and stock unchanged since 30 December. New accounts file built.",
    "updated": ""
   },
   {

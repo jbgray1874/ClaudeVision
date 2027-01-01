@@ -12624,4 +12624,22 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 ### 1 Jan 2027
 
 - **06:29 - `check_refused_works_orders.sql` failed for James: "Invalid object name 'dbo.ASC_WOR_TBL'".** The script didn't name its database, so SSMS ran it in the default one. Fixed: it now starts with `USE SDILive`. Checked: the three scripts for today's migration (codes, accounts, transactions) already do.
-
+- **06:55 - The 1 January extracts are in, and everything but the stock locations is built (SCRUM-429).** James ran all three scripts: codes, accounts 06:39, transactions 06:42.
+  - **Codes:** 12 accounts added (1 customer, 11 suppliers), and EBA02PL now has its own code, EBA501. No order or ledger item is without a Sage X3 account any more.
+  - **No change since 30 December** in sales orders, purchase orders, works orders or stock (row by row). Only the accounts' new codes differ. The files Acuity already have still stand.
+  - **Ledgers moved:** customer items 665 to 568 (receipts posted), supplier items 2,165 to 2,180.
+  - **New accounts file:** 7 customers (16 addresses) and 13 suppliers. `build_accounts_load_first.py` gains `--also`, for accounts nothing open names yet (DEL102, EAR100, HMR100, MAR103, MAR104, TEC125). GOR100 is the "missing customer" in Acuity's sales order import. TEX500 has no VAT number, which Sage X3 asks for in France; JOH501's postcode in Access isn't a valid one.
+  - **Finance sign-off page:** new `finance_signoff.py` (+ test) works the totals out separately from the raw extract. Sales ledger 568 items, £7,884,043.65; purchase ledger 2,180 items, £5,628,567.21; purchase orders 757 lines; stock 6,919 lots. All agree with Access. Stock is £4,150,662.36 at the standard costs, against £2,828,192.08 in Access's lots; 22 products are £10,000 or more apart and are listed for Finance.
+  - **Stock file not final: needs Jim's list of stock locations.** The stand-in (the 1,684 locations used on 22 December) puts 379 lots with a real racking bin into A001. Quantities and values aren't affected. Asked Acuity for a fresh list.
+- **06:55 - Acuity's update (31 Dec) and what it changes.**
+  - Master data is in SDI Mig and has been copied to PROD. **Checked from their product list: 21,189 products = our 21,188 + NEWBELT, no category differs.** So the 29 December update went in.
+  - Sales orders and works orders went into **SDI Mig** on 30 December and will be **run again**. They must clear the first load before that: the files don't stop a second copy.
+  - Saturday and Sunday: stock and purchase orders, the ledgers if time allows, into SDI Mig and PROD.
+  - **Service products = category SERVI** (the name we'd waited for since 11 December, SCRUM-412). Their keyword search found 75 on sales orders and 594 others. Checked each of the 75 against stock, BOMs, works orders and purchase orders:
+    - **66 to change,** plus **8 it missed** on sales orders and **8 from the other list** on purchase orders: 82 products, on 524 sales order and 52 purchase order lines.
+    - **6 to leave as stock:** MAGVINYLSBULK (730 in stock), BOT-REWORKDRAW (2 works orders), BOT-REPACK, MISC, JRL01-INVUEKEY, RBT01-CADC-O.
+    - **7 general prototype codes for SDI to decide:** SDI-PROTO (109 sales order lines, not on their list), PROTOMISC (105 purchase order lines), HAR-PROTO, MS-PROTOCO, CUST-PROTOTYPE, BOT-PROTOOS, RBU-PROTO. None in stock. Non-stock would also end the PROTOMISC valuation risk.
+    - **The other 594 can't be changed in bulk:** at least 11 are real materials in stock (fixings, MDF, edging). 8 are services held as stock, £48,151.59: Finance to decide.
+    - CARRIAGE, INSTALL, INSTALLATION and WJL-INSTALLATION are on 11 BOM lines: Acuity to confirm a SERVI product can stay on a BOM.
+  - **Change the categories before** stock, purchase orders and the sales order re-run, in both SDI Mig and PROD.
+  - **Polish VAT as an order line:** product VAT is on four lines of three TEC108 orders (0000010016638 to 640, EUR 26,248.75; 23% of the goods). Once TEC108 is on the Polish domestic tax rule, Sage X3 adds VAT itself, so it would be charged twice. For Finance.

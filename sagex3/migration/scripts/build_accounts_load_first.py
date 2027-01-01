@@ -6,7 +6,10 @@ the run's own extract_accounts.txt (migration.vw_BPC, dbo.SL_ADDRESSES, migratio
 cross-reference), with the 18 Nov rules (build_new_customers.py / build_new_suppliers.py: Ethan's character rule, tax
 rule from the Access VAT code, valid VAT numbers only, UK postcodes tidied), so they load before the transactions.
 
-    python build_accounts_load_first.py <run folder>
+    python build_accounts_load_first.py <run folder> [--also CODE,CODE]
+
+--also (1 Jan 2027): accounts in our cross-reference that the target X3 doesn't hold and no open order or item names yet.
+They still need to be there for new orders after go-live.
 
 Reads <run>/out/*.txt (the accounts the files name), <run>/ref/x3/customers.csv and suppliers.csv (what the target
 holds) and <run>/extract/extract_accounts.txt. Writes into <run>/out, each with its spreadsheet and its load file
@@ -100,12 +103,18 @@ def sheet(path, title, layout, rows, notes, check_head, check):
     return txt
 
 
-def build(run):
+def build(run, also=()):
     run = Path(run)
     out = run / "out"
     g, _ = read_grids(run / "extract" / "extract_accounts.txt")
     src = extract_line(run / "extract" / "extract_accounts.txt")
     want_c, want_s = named_accounts(out)
+    coded = [{r[0].strip() for r in g.get(x, [])} for x in ("XREFC", "XREFS")]
+    unknown = [a for a in also if a not in coded[0] | coded[1]]
+    if unknown:
+        raise SystemExit(f"--also: not in the cross-reference: {', '.join(unknown)}")
+    want_c |= {a for a in also if a in coded[0]}
+    want_s |= {a for a in also if a in coded[1]}
     need_c = sorted(want_c - target(run, "customers"))
     need_s = sorted(want_s - target(run, "suppliers"))
     xc, xs = defaultdict(list), defaultdict(list)
@@ -240,4 +249,5 @@ def build(run):
 
 
 if __name__ == "__main__":
-    print(build(sys.argv[1]))
+    extra = sys.argv[sys.argv.index("--also") + 1].split(",") if "--also" in sys.argv else []
+    print(build(sys.argv[1], [x.strip() for x in extra if x.strip()]))

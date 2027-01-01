@@ -1,0 +1,245 @@
+"""One page for Finance to sign: what the load files hold against what Access holds (1 Jan 2027, go-live).
+
+    python finance_signoff.py --extract <run>/extract/extract_transactions.txt --out <run>/out --xlsx <file>
+                              [--po <final YA004POH file>] [--products <extract_products.txt>] [--gap 10000]
+
+Acuity load stock, purchase orders and both ledgers only once Finance sign them off. This reads the finished load files
+and the raw Access extract and works each total out separately, so a fault in the build shows as a difference:
+  ledgers          our file by document type and currency against Access's own aged lists (AGEDDR / AGEDCR)
+  purchase orders  quantity x price by currency; a credit loads at 0, and is listed
+  stock            lots and quantities line by line; value at the standard costs, with Access's lot value beside it
+Exit code 1 if any count, quantity or ledger balance differs. Read-only. The workbook holds names and balances: it
+stays with the run, never in git.
+"""
+import argparse
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+
+MONEY = '#,##0.00;[Red]-#,##0.00;0.00'
+HEAD, WARN = PatternFill("solid", fgColor="1F2937"), PatternFill("solid", fgColor="FDE9D9")
+OURS = {"AGEDDR": {"MINV": 1, "MJDT": 1, "MCRN": -1, "MREC": -1, "MJCT": -1},
+        "AGEDCR": {"MINV": 1, "MJCT": 1, "MCRN": -1, "MPAY": -1, "MJDT": -1}}
+ACCESS = {"AGEDDR": {"INV": 1, "ADR": 1, "CRN": -1, "PAY": -1, "ADC": -1},
+          "AGEDCR": {"INV": 1, "ADC": 1, "CRN": -1, "PAY": -1, "ADR": -1}}
+
+
+def num(v):
+    return float(v) if v not in ("", "NULL", None) else 0.0
+
+
+def load(path):
+    return [x.split(";") for x in Path(path).read_bytes().decode("cp850").split("\r\n") if x]
+
+
+def grids(path):
+    g = defaultdict(list)
+    for x in Path(path).read_bytes().decode("utf-8-sig", "replace").replace("\r", "").split("\n"):
+        r = x.split("\t")
+        if len(r) > 1:
+            g[r[0]].append(r[1:])
+    return g
+
+
+def one(out, stem):
+    f = sorted(Path(out).glob(f"{stem}*.txt"))
+    if len(f) != 1:
+        raise SystemExit(f"{stem}: expected one load file in {out}, found {len(f)}")
+    return load(f[0])
+
+
+def ledger(rows, access, kind):
+    """-> per currency [our lines, Access lines, ours GBP, Access GBP, ours in currency, Access in currency], per account"""
+    cur, acc = defaultdict(lambda: [0, 0, 0.0, 0.0, 0.0, 0.0]), {}
+    for r in rows:
+        s = OURS[kind][r[0]]
+        c = cur[r[6]]
+        c[0] += 1
+        c[2] += s * num(r[7])
+        c[4] += s * num(r[8])
+        a = acc.setdefault(r[2], ["", 0, 0.0, 0.0])
+        a[1] += 1
+        a[2] += s * num(r[7])
+    for r in access:
+        s, ccy = ACCESS[kind][r[3].strip()], r[8].strip()
+        ccy = "GBP" if ccy in ("£", "\ufffd", "") or ord(ccy[0]) > 127 else ccy
+        c = cur[ccy]
+        c[1] += 1
+        c[3] += s * num(r[10])
+        c[5] += s * (num(r[9]) if ccy != "GBP" else num(r[10]))
+        a = acc.setdefault(r[1].strip(), ["", 0, 0.0, 0.0])
+        a[0] = a[0] or r[2].strip()
+        a[3] += s * num(r[10])
+    return dict(cur), acc
+
+
+def stock(rows, access):
+    """-> totals, per product [qty, our value, Access lot value], lines whose quantity differs"""
+    if len(rows) != len(access):
+        raise SystemExit(f"stock: {len(rows)} lines in the file, {len(access)} lots in Access")
+    bad, by = [], defaultdict(lambda: [0.0, 0.0, 0.0])
+    for a, b in zip(rows, access):
+        if abs(num(a[9]) - num(b[9])) > 1e-6:
+            bad.append((a[4], a[9], b[9]))
+        x = by[a[4]]
+        x[0] += num(a[9])
+        x[1] += num(a[9]) * num(a[12])
+        x[2] += num(b[20])
+    return by, bad
+
+
+def purchase(rows, access):
+    cur, credits = defaultdict(lambda: [0, 0, 0.0, 0.0]), []
+    for r in rows:
+        cur[r[5]][0] += 1
+        cur[r[5]][2] += num(r[12]) * num(r[14])
+    for r in access:
+        ccy = r[4].strip()
+        cur[ccy][1] += 1
+        v = num(r[11]) * num(r[13])
+        cur[ccy][3] += v
+        if v < 0:
+            credits.append((r[15], ccy, v))
+    return dict(cur), credits
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    for x in ("--extract", "--out", "--xlsx"):
+        ap.add_argument(x, required=True)
+    ap.add_argument("--po")
+    ap.add_argument("--products")
+    ap.add_argument("--gap", type=float, default=10000.0)
+    a = ap.parse_args(argv)
+    g = grids(a.extract)
+    asat = next(r[1] for r in g["CHECK"] if r[0] == "as at")
+    table, fails = [], []                                    # area, currency, lines ours/Access, value ours/Access, note
+
+    def row(area, unit, n1, n2, v1, v2, note="", must=True):
+        table.append([area, unit, n1, n2, round(v1, 2), round(v2, 2), round(v1 - v2, 2), note])
+        if n1 != n2 or (must and abs(v1 - v2) >= 0.01):
+            fails.append(f"{area} {unit}: lines {n1} / {n2}, value {v1:,.2f} / {v2:,.2f}")
+
+    people = {}
+    for name, stem, kind in (("Sales ledger", "YA004BICY", "AGEDDR"), ("Purchase ledger", "YA004BISY", "AGEDCR")):
+        cur, acc = ledger(one(a.out, stem), g[kind], kind)
+        people[name] = acc
+        for c in sorted(cur, key=lambda c: c != "GBP"):
+            v = cur[c]
+            note = "" if c == "GBP" else f"{v[4]:,.2f} {c} in our file, {v[5]:,.2f} {c} in Access"
+            row(name, f"{c} accounts, in £", v[0], v[1], v[2], v[3], note)
+            if c != "GBP" and abs(v[4] - v[5]) >= 0.01:
+                fails.append(f"{name} {c}: {note}")
+        row(name, "Total, in £", sum(v[0] for v in cur.values()), sum(v[1] for v in cur.values()),
+            sum(v[2] for v in cur.values()), sum(v[3] for v in cur.values()), "Net of credits, receipts and payments")
+    if a.po:
+        cur, credits = purchase(load(a.po), g["POH"])
+        for c in ("USD", "GBP", "EUR"):
+            if c in cur:
+                v, cr = cur[c], [x for x in credits if x[1] == c]
+                note = "; ".join(f"Order {x[0]} is a credit of {-x[2]:,.2f}, which loads at 0" for x in cr)
+                row("Purchase orders", c, v[0], v[1], v[2], v[3] - sum(x[2] for x in cr), note)
+    by, bad = stock(one(a.out, "YA004SMR"), g["SMR"])
+    if bad:
+        fails.append(f"stock: {len(bad)} lines with another quantity, e.g. {bad[:3]}")
+    n = len(g["SMR"])
+    row("Stock", "Quantity", n, n, sum(v[0] for v in by.values()), sum(num(r[9]) for r in g["SMR"]))
+    row("Stock", "Value, in £", n, n, sum(v[1] for v in by.values()), sum(v[2] for v in by.values()),
+        "Ours is at the standard costs (James Ryan). Access's is what each lot cost", must=False)
+
+    text = {}
+    if a.products:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rebuild"))
+        from common import product_code                                    # noqa: E402
+        for r in grids(a.products)["ITEM"]:
+            text[product_code(r[0])] = (r[14] or r[4] or r[2]).strip()
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sign-off"
+    ws.append(["Sage X3 go-live: figures for Finance to sign off"])
+    ws["A1"].font = Font(bold=True, size=14)
+    ws.append([f"Everything is from Access at {asat[11:16]} on {int(asat[8:10])}/{asat[5:7]}/{asat[:4]}."])
+    ws.append([])
+    ws.append(["What", "", "Lines, our file", "Lines, Access", "Our file", "Access", "Difference", "Note"])
+    top = ws.max_row
+    for r in table:
+        ws.append(r)
+    for c in ws[top]:
+        c.font, c.fill = Font(bold=True, color="FFFFFF"), HEAD
+    for c in ws[top][2:7]:
+        c.alignment = Alignment(horizontal="right")
+    for r in ws.iter_rows(min_row=top + 1, max_row=ws.max_row):
+        for c in r[2:4]:
+            c.number_format = "#,##0"
+        for c in r[4:7]:
+            c.number_format = MONEY
+        if str(r[1].value).startswith("Total"):
+            for c in r:
+                c.font = Font(bold=True)
+        for c in r:
+            c.alignment = Alignment(vertical="top")
+        r[7].alignment = Alignment(wrap_text=True, vertical="top", indent=1)
+    ws.append([])
+    for x in ("Before you sign, please check:",
+              "1. Nothing else will be posted in Access: no invoices, receipts, payments, stock bookings or orders. "
+              "If anything is, we need to take the figures again.",
+              "2. The ledger totals agree with your own aged debtors and aged creditors reports.",
+              "3. You're happy with stock at the standard costs. The products that differ most from what was paid are on "
+              "the 'Stock to check' tab."):
+        ws.append([x])
+    ws[f"A{ws.max_row - 3}"].font = Font(bold=True)
+    ws.append([])
+    ws.append(["Signed off", "", "Name", "", "Date and time"])
+    for c in ws[ws.max_row]:
+        c.font = Font(bold=True)
+    for x in ("Sales ledger", "Purchase ledger", "Purchase orders", "Stock"):
+        ws.append([x])
+    for col, w in zip("ABCDEFGH", (18, 20, 15, 15, 18, 18, 17, 58)):
+        ws.column_dimensions[col].width = w
+    ws.page_setup.orientation, ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = "landscape", 1, 1
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+    def tab(title, head, rows, money, widths):
+        s = wb.create_sheet(title)
+        s.append(head)
+        for c in s[1]:
+            c.font, c.fill, c.alignment = Font(bold=True, color="FFFFFF"), HEAD, Alignment(wrap_text=True)
+        for r in rows:
+            s.append(r)
+        for r in s.iter_rows(min_row=2):
+            for i in money:
+                r[i].number_format = MONEY
+        for i, w in enumerate(widths):
+            s.column_dimensions["ABCDEFGHIJ"[i]].width = w
+        s.freeze_panes = "A2"
+        s.auto_filter.ref = s.dimensions
+        return s
+
+    gaps = [[c, text.get(c, ""), round(v[0], 2), v[1] / v[0] if v[0] else 0, v[2] / v[0] if v[0] else 0,
+             round(v[1], 2), round(v[2], 2), round(v[1] - v[2], 2)] for c, v in by.items() if abs(v[1] - v[2]) >= a.gap]
+    gaps.sort(key=lambda r: -abs(r[7]))
+    tab("Stock to check", ["Product", "Description", "Quantity", "Standard cost (our file)", "Average paid (Access lots)",
+                           "Value, our file", "Value, Access lots", "Difference"], gaps, (2, 3, 4, 5, 6, 7),
+        (20, 60, 13, 16, 16, 17, 17, 17))
+    for name, acc in people.items():
+        rows = sorted(([c, v[0], v[1], round(v[2], 2), round(v[3], 2), round(v[2] - v[3], 2)] for c, v in acc.items()),
+                      key=lambda r: -abs(r[3]))
+        fails += [f"{name} {r[0]}: {r[3]} / {r[4]}" for r in rows if abs(r[5]) >= 0.01]
+        tab(name, ["Sage X3 account", "Name", "Items", "Our file, in £", "Access, in £", "Difference"], rows, (3, 4, 5),
+            (17, 44, 9, 18, 18, 14))
+    wb.save(a.xlsx)
+    for r in table:
+        print(" | ".join(f"{v:,.2f}" if isinstance(v, float) else str(v) for v in r))
+    print(f"Products at least {a.gap:,.0f} apart: {len(gaps)}")
+    for f in fails:
+        print("DIFFERENCE  " + f)
+    print("AGREES with Access" if not fails else f"{len(fails)} DIFFERENCES - not for sign-off")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
