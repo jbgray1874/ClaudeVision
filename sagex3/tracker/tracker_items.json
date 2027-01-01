@@ -4010,8 +4010,8 @@
    "owner": "Marc Davies (Acuity)",
    "title": "Service products (carriage, delivery, installation) as non-managed items in Sage X3",
    "answer": "11 Dec 10:07: Sage X3 holds the service codes as stock-managed products: CARRIAGE, INSTALLATION and DELIVERY are RAWML; TES-DELIVERY and the customer *-INSTALL codes are FGSL, which becomes stock-managed with the FGSL change. 37 of the 237 service codes are on the 10 Dec set (353 sales order lines). Marc to name the non-managed category; Acuity move the listed codes in SDI Mig and We are SDI (an import can't change a loaded product's category); the build then uses it. List sent to Marc and Ethan. 11 Dec 13:54: workbook (Service products sheet) sent to Marc and Ethan with the reply on Marc's 11 points. Waiting on Marc for the non-managed category.",
-   "latest": "1 Jan: Acuity confirmed the category (SERVI) and sent a list of suspects. Checked against stock, BOMs and orders: 82 to change, 6 to leave as stock, 7 prototype codes for SDI to decide.",
-   "next_action": "Acuity: change the 82 in SDI Mig and PROD before stock and orders load. James: decide the 7 prototype codes. Finance: 8 services held as stock (£48,151.59)."
+   "latest": "1 Jan: Acuity confirmed the category (SERVI) and sent a list of suspects. Checked against stock, BOMs and orders: 89 to change, including 7 prototype codes (James), and 6 to leave as stock.",
+   "next_action": "Acuity: change the 89 in SDI Mig and PROD before stock and orders load. Finance: 8 services held as stock (£48,151.59)."
   },
   {
    "parent": "SCRUM-40",

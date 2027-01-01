@@ -12643,3 +12643,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
     - CARRIAGE, INSTALL, INSTALLATION and WJL-INSTALLATION are on 11 BOM lines: Acuity to confirm a SERVI product can stay on a BOM.
   - **Change the categories before** stock, purchase orders and the sales order re-run, in both SDI Mig and PROD.
   - **Polish VAT as an order line:** product VAT is on four lines of three TEC108 orders (0000010016638 to 640, EUR 26,248.75; 23% of the goods). Once TEC108 is on the Polish domestic tax rule, Sage X3 adds VAT itself, so it would be charged twice. For Finance.
+- **09:10 - Decision (James): the 7 general prototype codes become non-stock (SERVI) too.** SDI-PROTO, PROTOMISC, HAR-PROTO, MS-PROTOCO, CUST-PROTOTYPE, BOT-PROTOOS, RBU-PROTO. None are in stock. The list for Acuity is now **89 to change** (640 sales order lines, 161 purchase order lines) and 6 to leave as stock.
+  - **What it means:** prototype purchases go to cost, not into stock. Finance to be told.
+  - Three works orders are on PROTOMISC and SDI-PROTO. All three were among the 14 refused and are fully made in Access.
+  - Two replies drafted for Acuity: one to the progress update, one to the product email.
