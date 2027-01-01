@@ -12796,3 +12796,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Checked:** only the unit price differs, on 8 lines (SUBMETAL109 1, TIE-MILW150MMS 7); the workbook matches the load file; the cost lines have the same keys as the ones already loaded.
   - **Could still change:** the five costs with James Ryan. The email says so, and that stock still waits for the sign-off.
 - **13:54 - Corrected stock file and 4-line cost update SENT to Acuity (James Gray) (SCRUM-429).** Next: the sign-off email to James Ryan and Charlotte, copy Claire, with the two sets of figures and the comparison. Waiting on: the import log for the cost update, James Ryan's five costs, and the sign-off before stock and ledgers load.
+- **14:09 - Sign-off email SENT to James Ryan and the Finance Director; corrected stock file sent to Acuity at 13:43 and forwarded to Ethan (James Gray) (SCRUM-429).**
+  - **Acuity asked for a decision on the two held products (SCRUM-412). Checked in Access; recommended to James Gray: leave both as they are, not services.** James Ryan had agreed all 75 as services at 10:25, so they're copied in.
+    - **MAGVINYLSBULK is goods:** 1,036 bought in two orders at about GBP 3.08, 730 in bin KE16, on 12 open sales order lines at GBP 980. The cost (300.00 or 3.08) is one of the five with James Ryan, so nobody keys it in Sage X3 yet.
+    - **BOT-REWORKDRAW is a made product:** it has a route (30 minutes each), two open works orders part done (42 of 63, 18 of 30) and 3 open sales order lines. It has no stock.
+  - **Same reply:** the other 93 can go to SERVI now, with the service lines to take off BOMs first.
