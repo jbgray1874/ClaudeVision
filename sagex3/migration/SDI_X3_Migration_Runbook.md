@@ -12719,3 +12719,5 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **It also asks them to** load the 29 December update and this morning's new accounts first, change the service products to SERVI, and clear earlier stock and ledger loads but leave the 30 December purchase orders in.
   - **Forwarded to the Finance Director and Financial Controller at 11:42, for information only.** It doesn't ask for the sign-off. That request and its workbook still need to go, if they haven't.
   - **Could still change:** MAGVINYLSBULK (730 in stock, GBP 219,000), waiting for James Ryan; and the ledgers, if Finance post anything else in them.
+- **11:48 - SENT (James, 11:14): the December sales ledger difference answer, to Finance.** The three reports attached again are the same ones, so the finding stands: audit 32710 is on the wrong side of the nominal. Waiting for their journal.
+  - **The sign-off request hasn't gone yet.** Email redrafted to explain each of the six tabs in `SDI_Finance_sign-off_1Jan.xlsx`, as every attachment has to be explained.
