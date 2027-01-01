@@ -12792,3 +12792,6 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **The journal still has to include the labour,** because Access's stock account doesn't hold it. It raises the stock value by about GBP 602,000, so the Finance Director should agree the treatment with the accountant.
   - **Files:** the Access and Sage X3 workbooks have "Materials or purchase cost", "Labour" and "Value" for every line; "Stock to check" compares with labour on both sides. `finance_datasets.py --costs`, `finance_signoff.py --labour-note`. The load file hasn't changed.
   - **If the five costs are corrected,** the difference would be about GBP 136,000.
+- **13:39 - DECISION (James Gray): the corrected stock file goes to Acuity now, not after James Ryan's answers (SCRUM-429).** Given to James to send: `YA004SMR_SDI_final_v2.txt/.xlsx` (6,919 lines, GBP 3,860,963.97; replaces the one sent at 12:45) and `YITC2_SDI_1Jan_update.txt` (4 lines, load first).
+  - **Checked:** only the unit price differs, on 8 lines (SUBMETAL109 1, TIE-MILW150MMS 7); the workbook matches the load file; the cost lines have the same keys as the ones already loaded.
+  - **Could still change:** the five costs with James Ryan. The email says so, and that stock still waits for the sign-off.
