@@ -5154,8 +5154,8 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-31",
-   "next_action": "James: install on 2 January with the jobs switched off, and finish testing by 15:00 on 3 January.",
+   "jira_updated": "2027-01-02",
+   "next_action": "James: run the read-only check on VM 1. Then install the portal and the Sage X3 jobs there, and test them before the switch.",
    "latest": "31 Dec: split into smaller tickets; this one is now the services, the jobs and the tests.",
    "updated": null
   },
@@ -5176,9 +5176,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-31",
-   "next_action": "James: go or no-go at 15:00 on Sunday 3 January. If it isn't tested, go live on the current server and move on 9 January.",
-   "latest": "31 Dec: the preparation starts today, so Sunday is only testing and switching over.",
+   "jira_updated": "2027-01-02",
+   "next_action": "James: confirm the machine (VM 1 is proposed for Monday), then install, test and switch over by Sunday 3 January.",
+   "latest": "2 Jan: James Gray decided the Sage X3 pages must be on the new server before Monday 4 January. Staying on the current server is no longer the fallback.",
    "updated": null
   },
   {
