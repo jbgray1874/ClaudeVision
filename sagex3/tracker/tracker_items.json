@@ -4325,8 +4325,8 @@
    "kind": "",
    "jira_updated": "2027-01-02",
    "sdi_only": "",
-   "next_action": "SDI: send the written sign-off. Acuity: load the cost update, then stock v4, and send the import logs. SDI Finance: agree the stock journal in Access.",
-   "latest": "2 Jan: every stock cost is now agreed, with no change to the closing files (stock v4, one cost update). SDI written sign-off of stock and both ledgers is being confirmed.",
+   "next_action": "Acuity: finish the load and send the stock and ledger totals from Sage X3. SDI Finance: confirm the figures in writing.",
+   "latest": "2 Jan: Acuity fixed the stock load errors. The cause was a sync in Sage X3, so the stock file does not change.",
    "updated": ""
   },
   {
