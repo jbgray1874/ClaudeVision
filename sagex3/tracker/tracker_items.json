@@ -3939,8 +3939,8 @@
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "latest": "2 Jan: final list taken from the 1 January data: 298 lines on 15 orders. As agreed on 10 December, these are not in the sales order file and are invoiced by hand in Sage X3.",
-   "next_action": "SDI: load the final list into the 'To invoice from Access' tab before go-live, then Customer Services raise the invoices."
+   "latest": "2 Jan: final list from the 1 January data: 37 lines on 9 orders, invoiced by hand in Sage X3. Account BOD100 is left off, as SDI Finance are correcting its deliveries first.",
+   "next_action": "SDI: load the list into the 'To invoice from Access' tab before go-live. Finance and Acuity: correct BOD100 the week of 4 January."
   },
   {
    "id": "SCRUM-399",
