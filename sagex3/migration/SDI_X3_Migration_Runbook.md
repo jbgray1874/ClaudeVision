@@ -12960,3 +12960,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 - **15:14 - "Were the commodity codes imported from Access?" No (SCRUM-374, SCRUM-330).** Acuity's product template (ZSDIITM) has no column for them. Asked on 17 November and 1 December; no answer seen. Sage X3 does have the field (`intrastatCommodity`).
   - **A list is ready:** `SDI_commodity_codes_2Jan.xlsx` (scratchpad), every Sage X3 product with a code in Access, and the country of origin where Access has one. It can load once Acuity give a layout. It isn't needed for today's load.
   - **Until then:** SDI Sage X3 Search and Commercial Invoices use the codes from our own copy of Access's.
+- **15:19 - Missing commodity codes, the financial effect (SCRUM-374).** None on stock, ledgers, prices or sign-off. The exposure is export orders held up at customs. By the country on the customer account, euros at 0.8643, services left out:
+  - **Export goods on open orders:** GBP 2,842,978; GBP 2,011,729 (71%) has a code in Access. GBP 831,249 has none in Access either: 37 lines on 10 orders. Loading our list fixes the first figure, not the second.
+  - **GBP 704,400 of that is two shopfit lines** for one account (0000010017125 and 0000010017287), due 25 and 29 January. They're sold as one line, so customs would need the actual goods listed.
+  - **Due by 8 January:** 0000010017251 (GBP 685.00) and 0000010017043 (GBP 2,586.42). The next is 21 January.
+  - **Not covered:** UK accounts that ask for delivery abroad.
