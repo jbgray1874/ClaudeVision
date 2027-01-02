@@ -227,6 +227,13 @@ UNION ALL
 SELECT 'TOTALS', 'open purchase order lines', COUNT(*), NULL FROM migration.vw_POH_V2;
 
 SELECT 'SOH' AS grid, * FROM migration.vw_SOH_V2 ORDER BY REF_ORDER_NUMBER, SOPLIN;   -- 7 Dec: an order's lines together
+-- 2 Jan 2027 (Customer Services): the open orders that are barred. Access marks them with the order TYPE SBAR; the STATUS
+-- doesn't say (225 of the 608 had a blank status). The build leaves every order on this list out of the sales order load.
+SELECT DISTINCT 'SBAR' AS grid, LTRIM(RTRIM(c.COR_OUR_NUMBER)) AS order_no
+FROM dbo.COR_TBL c
+WHERE LTRIM(RTRIM(ISNULL(c.COR_ORDER_TYPE, ''))) = 'SBAR' AND ISNULL(c.COR_ORDER_STATUS, '') IN ('', 'B', 'H')
+  AND c.COR_QTY_ORDERED - ISNULL(c.COR_QTY_DELIVERED, 0) >= 0.001
+ORDER BY order_no;
 SELECT 'POH' AS grid, * FROM migration.vw_POH_V2 ORDER BY REF_ORDER_NUMBER, POPLIN;
 SELECT 'SMR' AS grid, * FROM migration.vw_SMR_V2;
 SELECT 'BICX' AS grid, * FROM migration.vw_BICX_V2;

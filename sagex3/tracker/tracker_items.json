@@ -3647,9 +3647,9 @@
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "next_action": "SDI: confirm the barred orders, then send Acuity the replacement sales order file. Acuity: hold the sales order load until then. Works orders are not affected.",
+   "next_action": "SDI Customer Services: confirm the orders to leave out. Then SDI sends Acuity the replacement file. Acuity: hold the sales order load, and clear any sales orders already loaded. Works orders are not affected.",
    "updated": null,
-   "latest": "2 Jan: Customer Services asked whether barred orders are in the sales order file. 393 of the 1,029 orders look barred. A file without them is built and waiting for confirmation."
+   "latest": "2 Jan: confirmed that 607 of the 1,029 sales orders in the file are barred in Access and should not load. Replacement file built: 422 orders, 1,795 lines."
   },
   {
    "id": "SCRUM-393",

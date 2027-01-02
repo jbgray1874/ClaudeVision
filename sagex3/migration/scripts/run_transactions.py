@@ -737,19 +737,23 @@ def references(run, work, bom_file, route_file):
     return len(products), len(old_to_x3)
 
 
-def orders_with_status(rows, status):
-    """2 Jan 2027: the Access sales orders with one status, e.g. B (barred). Whole orders only: an order with lines on
-    another status as well stops the build, so a live line can't go with it. The number is the first column after the
-    template's, then the Access account, then the status."""
-    n, seen = dict(GRIDS)["SOH"], {}
-    for r in rows:
-        seen.setdefault(r[n].strip(), set()).add(r[n + 2].strip())
-    hit = sorted(o for o, st in seen.items() if status in st)
-    mixed = [o for o in hit if len(seen[o]) > 1]
-    if not hit or mixed:
-        raise SystemExit(f"STOP: --leave-out-status {status}: " + (f"these orders have other statuses too: {mixed}" if mixed
-                         else "no sales order in the extract has it"))
-    return hit
+def barred_orders(g, listed="", keep=()):
+    """2 Jan 2027: the Access sales orders that are barred (order TYPE SBAR), which Customer Services keep out of Sage X3.
+    The status doesn't say: 225 of the first 608 had a blank one, and 14 orders with status B aren't barred. They come
+    from the extract's SBAR grid; an extract taken before it had one needs --barred-list. No list stops the build."""
+    if "SBAR" in g:
+        bar = {r[0].strip() for r in g["SBAR"]}
+    elif listed:
+        bar = set(Path(listed).read_text(encoding="utf-8").split())
+    else:
+        raise SystemExit("STOP: this extract doesn't say which sales orders are barred (no SBAR grid). Use the current "
+                         "extract_transactions.sql, or give --barred-list, one Access order number per line")
+    n = dict(GRIDS)["SOH"]
+    there = {r[n].strip() for r in g["SOH"]}
+    odd = ([] if "SBAR" in g else sorted(bar - there)) + sorted(set(keep) - bar)      # a list from a file can be out of date
+    if odd:
+        raise SystemExit(f"STOP: barred orders not in the extract, or --keep-barred orders that aren't barred: {odd[:10]}")
+    return sorted((bar & there) - set(keep))
 
 
 def give_code(g, acc, sage):
@@ -789,8 +793,10 @@ def main():
                          "purchase orders and the ledgers only), so only the transaction files must come from one extract")
     ap.add_argument("--leave-out-order", action="append", default=[], metavar="ACCESS_ORDER",
                     help="an Access sales order SDI has decided isn't loaded, e.g. a reporting entry (28 Dec)")
-    ap.add_argument("--leave-out-status", action="append", default=[], metavar="STATUS",
-                    help="every sales order with this Access status, e.g. B = barred (2 Jan, Customer Services)")
+    ap.add_argument("--barred-list", default="", metavar="FILE",
+                    help="the barred (type SBAR) Access sales orders, one per line, for an extract with no SBAR grid (before 2 Jan)")
+    ap.add_argument("--keep-barred", action="append", default=[], metavar="ACCESS_ORDER",
+                    help="a barred sales order Customer Services want in Sage X3 all the same (2 Jan)")
     ap.add_argument("--leave-out-line", action="append", default=[], metavar="ACCESS_ORDER/LINE",
                     help="one line of an Access sales order SDI has decided isn't loaded, e.g. VAT keyed as a line (1 Jan)")
     ap.add_argument("--account-code", action="append", default=[], metavar="ACCESS=SAGE",
@@ -885,7 +891,7 @@ def main():
             summary += [f"{what} lines on Access account {acc}, given its new code {sage}: {n}" for what, n in hits.items()]
         # 28 Dec (James): an Access order that isn't a sale (a reporting entry on SDI's own account) stays out of the load.
         # Whole orders only, named one by one; the rules gate and order_layout.py read the line below and account for it
-        for no in dict.fromkeys(a.leave_out_order + [o for st in a.leave_out_status for o in orders_with_status(g["SOH"], st)]):
+        for no in dict.fromkeys(a.leave_out_order + barred_orders(g, a.barred_list, a.keep_barred)):
             n = dict(GRIDS)["SOH"]
             hit = [r for r in g["SOH"] if len(r) > n and r[n].strip() == no]
             if not hit:

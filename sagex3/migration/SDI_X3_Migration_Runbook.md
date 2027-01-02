@@ -1737,6 +1737,7 @@ python finance_signoff.py <new>/out ...     (the comparison and sign-off; option
 - **Dates:** stock and both ledgers are dated 31/12/2026.
 - **Service products (SCRUM-412):** 93 are now SERVI in Sage X3. MAGVINYLSBULK stays FGSL and BOT-REWORKDRAW stays FGML. A service can't be on a BOM and can't hold stock, so the lines for WMM-SURVEY and MISC may be refused. That's expected.
 - **Sales orders:** the four VAT lines and Access order 0000010002558 stay out of every rebuild (`--leave-out-line`, `--leave-out-order`).
+- **Barred sales orders (Access order type SBAR) stay out of every rebuild (2 Jan).** The extract lists them in its own `SBAR` grid and the build leaves them out by itself; it stops if it has no list. For an extract taken before 2 January, give `--barred-list <file>`. An order Customer Services want in anyway: `--keep-barred <Access order>`.
 
 ## 13. State at 27 October 2026
 
@@ -12857,5 +12858,12 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **In the file Acuity have (1,029 orders, 3,820 lines): 393 orders, 1,381 lines are status B**, GBP 2,132,794.06 and EUR 100,548.60. 5 orders (8 lines) are H. The reporting entry already left out, 0000010002558, is also B.
   - **Why B looks like "barred":** the orders whose customer reference is just "BARRED" or "SBAR" are all B; and none of the 506 works orders belongs to a B order, while 372 belong to other open orders in the file. "Awaiting PO" proves nothing: it's on orders of both kinds.
   - **Not proved until `sql/check_barred_orders.sql` is run** (new, read-only, two short grids: open orders by type and status, and any order where SBAR and B disagree).
-  - **Ready if it's confirmed:** new `run_transactions.py --leave-out-status B` (whole orders only; stops if an order also has a live line; `test_leave_out_status.py`). Built from the 1 January 12:27 extract: 636 orders, 2,439 lines, GBP 11,509,492.30 and EUR 3,858,792.50, identical to the file sent minus the B orders. The one rules check that fails is GOR100, which Acuity loaded on 1 January.
+  - **Corrected by the next entry:** status B turned out not to mean barred. The file built on it was deleted and never sent.
   - **Not affected:** works orders, purchase orders, stock and the ledgers.
+- **11:15 - Barred sales orders: CONFIRMED, and it's the type, not the status (SCRUM-392).** James Gray ran `sql/check_barred_orders.sql`. Its counts match the 1 January extract exactly (1,030 orders, 3,825 lines).
+  - **608 open orders are type SBAR (2,026 lines):** 380 have status B, 225 a blank status, 3 are H. Another 14 orders have status B but aren't barred, so status B was the wrong test both ways.
+  - **Cross-check:** none of the 506 works orders belongs to a barred order; 372 belong to the orders that stay.
+  - **In the file Acuity have:** 607 barred orders, 2,025 lines, GBP 5,044,207.68 and EUR 580,418.60 (the other one is 0000010002558, already left out).
+  - **Replacement file built, not sent yet:** 422 orders, 1,795 lines, GBP 8,598,078.68 and EUR 3,378,922.50. Identical to the last file minus the barred orders. Rules check PASSED (89), with Acuity's seven new customers of 1 January added to the list of customers in Sage X3.
+  - **Customer Services to confirm first:** Access order 0000010017141 is barred, but they asked on 3 December for it to go in; the five largest barred orders; one barred order with a delivered line not invoiced (GBP 996); and the 16 orders staying in with status B or H.
+  - **Build:** `extract_transactions.sql` has a new `SBAR` grid, and `run_transactions.py` leaves those orders out on its own (`--barred-list`, `--keep-barred`; `test_barred_orders.py`).
