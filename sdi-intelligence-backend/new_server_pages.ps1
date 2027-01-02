@@ -10,7 +10,8 @@ Run ON VM 1 (10.0.0.249), in PowerShell as administrator, after new_server_setup
   3. installs the service SDISagePages on port 8071. Its overnight read and real-time cache are OFF until step 3, so
      nothing runs on both servers
   4. lets only the old server (the front door) reach port 8071
-  5. opens every page here and on the old server, and compares them (new_server_check.py pages)
+  5. opens every page here and on the old server, and compares them (new_server_check.py pages),
+     then reads one product from each Sage X3 environment (new_server_check.py sage)
 Undo:  ... new_server_pages.ps1 -Undo     (removes the service and the firewall rule; the copied files stay)
 #>
 param([string]$From = "10.0.0.5", [string]$OldRoot = "", [string]$Root = "C:", [string]$For = "SDI-AIBVM01", [int]$Port = 8071, [switch]$Undo)
@@ -83,5 +84,6 @@ if (-not $up) {
 Say "  OK    running on $($up.server), port $Port (only $From can reach it); overnight read: $($up.overnight), real-time cache: $(if ($up.real_time -eq '1') { 'on' } else { 'off' })"
 
 & $Py "$Repo\sdi-intelligence-backend\new_server_check.py" pages --backend $Backend --new-url "http://127.0.0.1:$Port" --old-url "http://${From}:8071" 2>&1 | ForEach-Object { Say "$_" }
+& $Py "$Repo\sdi-intelligence-backend\new_server_check.py" sage --backend $Backend --old-root $OldRoot 2>&1 | ForEach-Object { Say "$_" }
 Say ""; Say "Nobody has been moved: everyone is still on the old server."
 Finish

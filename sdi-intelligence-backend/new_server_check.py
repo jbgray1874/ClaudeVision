@@ -181,7 +181,7 @@ def try_sage(a, got):
     for e in envs:
         try:
             r = subprocess.run([sys.executable, str(home / "x3_verify.py"), "connections", "--env", e], cwd=home, env=env,
-                               capture_output=True, text=True, timeout=75)
+                               capture_output=True, text=True, timeout=200)
             got_lines = [x for x in r.stdout.splitlines() if re.match(r"\s*(OK|FAIL|--)\s", x)]
             out += [f"  [{e}] {x.strip()[:230]}" for x in got_lines] or [f"  FAIL  [{e}] {(r.stderr or r.stdout).strip()[-200:]}"]
         except (OSError, subprocess.TimeoutExpired) as x:
@@ -204,6 +204,78 @@ def report_access(a):
         Path(a.out).write_text(text + "\n", encoding="utf-8")
     else:
         print(text)
+    return 0
+
+
+def tls(host, port=443):
+    """None if this Python can make a trusted connection to the host, else why not."""
+    import socket
+    import ssl
+    try:
+        with socket.create_connection((host, port), timeout=15) as c, ssl.create_default_context().wrap_socket(c, server_hostname=host):
+            return None
+    except OSError as e:
+        return str(e)[:160]
+
+
+def windows_visit(host):
+    """Opens the site once the way Windows does, which fetches the site's root certificate if this machine hasn't got it
+    yet. A new Windows machine holds only a few; Python reads the same list but can't fetch to it. Read only."""
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; try { Invoke-WebRequest "
+                        f"'https://{host}/' -UseBasicParsing -TimeoutSec 20 | Out-Null }} catch {{ }}"], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def report_sage(a):
+    """Sage X3 from this machine, a stage at a time, with no retries, so a fault says what it is."""
+    import time
+    got = settings(a.backend)
+    home = Path(__file__).resolve().parent.parent / "sagex3" / "integration" / "x3_api"
+    conf = got.get("X3_API_CONFIG", "")
+    print("\n== Sage X3 from this machine ==")
+    if not conf or not os.path.exists(conf):
+        print("  FAIL  the Sage X3 settings file isn't here")
+        return 1
+    os.environ["X3_API_CONFIG"] = conf
+    sys.path.insert(0, str(home))
+    import x3_api
+    from urllib.parse import urlsplit
+    x3_api.CONF, x3_api.RETRY_WAITS, send = Path(conf), (), x3_api.http
+    x3_api.http = lambda *p, **k: send(*p, **dict(k, timeout=45))
+    done = {}
+    for env in ["mig", "uat"] + (["live"] if Path(conf).with_name(Path(conf).stem + "_live.json").exists() else []):
+        try:
+            c = x3_api.for_env(x3_api.load_conf(), env)
+            host = urlsplit(c["site"]).hostname
+            if host not in done:
+                why = tls(host)
+                if why and "CERTIFICATE" in why.upper():
+                    windows_visit(host)
+                    again = tls(host)
+                    print(f"  {'FAIL ' if again else 'OK   '} {host}: its certificate wasn't trusted here yet"
+                          + (f", and still isn't ({again})" if again else ", and now is"))
+                    why = again
+                else:
+                    print(f"  {'FAIL ' if why else 'OK   '} {host}: " + (why or "trusted connection"))
+                done[host] = why
+            if done[host]:
+                print(f"  --    [{env}] not asked")
+                continue
+            t = time.time()
+            d = x3_api.gql(c, "query { x3MasterData { product { query(first: 1) { edges { node { code } } } } } }")
+            n = len((((d or {}).get("x3MasterData") or {}).get("product") or {}).get("query", {}).get("edges") or [])
+            print(f"  {'OK   ' if n else 'CHECK'} [{env}] read {n} product in {time.time() - t:.1f}s")
+        except (Exception, SystemExit) as e:                # noqa: BLE001 - say why, and carry on to the next
+            print(f"  FAIL  [{env}] {x3_api.redact(str(e))[:220]}")
+    exports = got.get("X3_EXPORT_DIR", "")
+    base = Path(on_old(exports, a.old_root)).parent if exports else None
+    print("  The old server's last Sage X3 round, for comparison:")
+    for f in sorted(base.glob("*/sync.log")) if base and base.exists() else []:
+        last = [x for x in f.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()][-1:]
+        print(f"        {f.parent.name}: {(last or ['nothing yet'])[0].strip()[:170]}")
     return 0
 
 
@@ -255,7 +327,7 @@ def report_pages(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=("drivers", "settings", "access", "pages"))
+    ap.add_argument("part", choices=("drivers", "settings", "access", "pages", "sage"))
     ap.add_argument("--backend", default=r"C:\ClaudeVision\sdi-intelligence-backend")
     ap.add_argument("--old", default="10.0.0.5")
     ap.add_argument("--old-root", default=r"\\10.0.0.5\c$")
@@ -266,6 +338,8 @@ def main(argv=None):
     if a.part == "drivers":
         print("\n".join(drivers(settings(a.backend))))
         return 0
+    if a.part == "sage":
+        return report_sage(a)
     if a.part == "pages":
         return report_pages(a)
     return report_settings(a) if a.part == "settings" else report_access(a)
