@@ -12899,3 +12899,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **The three last costs stand:** INSTALLATION123 GBP 3,730, 12452-02-GAOS GBP 7.00, HIMAC018 GBP 0.60.
   - **What it means for Access:** its stock has the ticket strips GBP 341,461.10 too high, so the journal in Access has to take that out. The journal amount still waits for Finance on account 133000.
   - **Closing email to Acuity ready to send,** with `YITC2_SDI_2Jan_final.txt`, `YA004SMR_SDI_final_v4` (.txt, .xlsx) and the accounting codes list. These are the figures Sage X3 is reconciled to.
+- **13:19 - DECISION (Financial Controller): aged reports go by invoice date in Sage X3, for both ledgers (SCRUM-393).** That matches Access. The email with the ledger checks went to Finance and Acuity at 12:47.
+  - **Not the accounting date:** every opening item has the same one (31/12/2026), so a report run on it would show everything as current. The invoice date is on every item we supplied.
+  - **Nothing changes in the files.** Due dates stay as they are.
+  - **Next, Acuity:** change the 79 accounting codes (SCRUM-395), then send Finance aged debtors and creditors by invoice date, in pounds and in currency.

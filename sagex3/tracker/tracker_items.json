@@ -3669,8 +3669,8 @@
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "latest": "2 Jan: both ledgers are in SDI Mig and every item agrees with Access. The months differ only because Access ages from the invoice date and the Sage X3 report from the due date.",
-   "next_action": "Acuity: run both aged reports from the invoice date, and in currency. SDI Finance: choose the ageing basis, then sign off."
+   "latest": "2 Jan: both ledgers in SDI Mig agree with Access on every item. SDI Finance chose invoice date for aged reports, on both ledgers.",
+   "next_action": "Acuity: send SDI Finance aged debtors and creditors by invoice date, in pounds and in currency, once the 79 accounting codes are changed."
   },
   {
    "id": "SCRUM-401",
