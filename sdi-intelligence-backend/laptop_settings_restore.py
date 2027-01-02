@@ -6,6 +6,7 @@ it. The server's version is kept in C:\\SDI_laptop_recovery. It also reports the
 
     python laptop_settings_restore.py            works it out and writes .env only if it's sure
     python laptop_settings_restore.py --check    works it out and writes nothing
+    python laptop_settings_restore.py --python   puts the laptop's own package versions back in the portal's Python folder
 
 Shows setting NAMES only, never a value. Refuses to run on a server.
 """
@@ -121,9 +122,55 @@ def python_folder(backend, log):
     return {k: sorted(v) for k, v in two.items() if len(v) > 1}, sorted(used)
 
 
+def own_versions(two, brought):
+    """{package: (the laptop's version, [the server's])} for each package there in two versions. The server's is the one
+    whose folder the copy brought; if that doesn't leave exactly one, the package is left alone."""
+    out = {}
+    for n, vs in two.items():
+        srv = [v for v in vs if any(re.match(rf"sdi-intelligence-backend/\.venv/lib/site-packages/{n.replace('_', '[-_.]')}-{re.escape(v.lower())}\.dist-info/", b)
+                                    for b in brought)]
+        mine = [v for v in vs if v not in srv]
+        out[n] = (mine[0], srv) if len(mine) == 1 and srv else (None, srv)
+    return out
+
+
+def put_packages_back(a, log, run=subprocess.run):
+    """Removes the version folders the server's copy brought, then installs the laptop's own versions again."""
+    two, _ = python_folder(a.backend, log)
+    site = Path(a.backend) / ".venv" / "Lib" / "site-packages"
+    py = str(Path(a.backend) / ".venv" / "Scripts" / "python.exe")
+    want = []
+    print("== The portal's Python folder on the laptop ==")
+    for n, (mine, srv) in sorted(own_versions(two, copied_in(log)).items()):
+        if not mine:
+            print(f"  CHECK {n}: can't tell which version was the laptop's, so it was left alone")
+            continue
+        for p in list(site.glob("*.dist-info")):
+            m, _, v = p.name[:-len(".dist-info")].rpartition("-")
+            if m.lower().replace("-", "_") == n and v in srv:
+                shutil.move(str(p), str(Path(a.keep) / ("server_" + p.name)))
+        want.append(f"{n}=={mine}")
+        print(f"  {n}: back to {mine} (the server has {', '.join(srv)})")
+    if not want:
+        print("  nothing to put back")
+        return 0
+    r = run([py, "-m", "pip", "install", "--force-reinstall", "--no-deps", "--disable-pip-version-check", "-q", *want],
+            capture_output=True, text=True)
+    if r.returncode:
+        print("  FAIL  pip: " + " ".join((r.stderr or r.stdout).strip().splitlines()[-3:])[:600])
+    else:
+        print(f"  OK    {len(want)} packages installed")
+    c = run([py, "-m", "pip", "check", "--disable-pip-version-check"], capture_output=True, text=True)
+    print("  pip check: " + ("; ".join(c.stdout.strip().splitlines()[:8]) or "no answer"))
+    t = run([py, "-c", "import fastapi, uvicorn, pydantic, anthropic, openpyxl; print('ok')"], capture_output=True, text=True)
+    print("  the portal's packages load: " + ("yes" if t.stdout.strip() == "ok" else "NO - " + (t.stderr.strip().splitlines() or [""])[-1][:200]))
+    return r.returncode
+
+
 def main(argv=None, running=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--python", action="store_true")
     ap.add_argument("--backend", default=r"C:\ClaudeVision\sdi-intelligence-backend")
     ap.add_argument("--keep", default=r"C:\SDI_laptop_recovery")
     a = ap.parse_args(argv)
@@ -131,6 +178,8 @@ def main(argv=None, running=None):
         print(f"STOPPED: this is {os.environ['COMPUTERNAME']}, a server. Nothing was changed.")
         return 1
     log = Path(a.keep) / "sdi_copy_ClaudeVision.log"
+    if a.python:
+        return put_packages_back(a, log)
     env = Path(a.backend) / ".env"
     server = read(env)
     mine = own_backups(a.backend, copied_in(log))
