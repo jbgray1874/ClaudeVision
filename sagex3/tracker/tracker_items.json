@@ -3338,9 +3338,9 @@
    "sdi_only": false,
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
-   "next_action": "Acuity: provide a layout to load commodity codes, and country of origin if Sage X3 has a field for it. SDI: send the list in that layout.",
+   "next_action": "Acuity: give the despatch team access to update the commodity code on a product. SDI despatch: enter codes, starting with the export orders due in January.",
    "actions": "\n15 Dec 17:56: guide section 5 explains why the codes come from Access for now (not in the data load); switches to Sage X3 per part once loaded. Email + guide ready for Sue.",
-   "latest": "2 Jan: commodity codes are not in Sage X3, because the product template has no column for them. SDI has a list ready to load for every product that has a code in Access."
+   "latest": "2 Jan: SDI decided not to move commodity codes from Access, because many are wrong. The despatch team will enter the right code in Sage X3 when a product needs one. Acuity confirm the field exists."
   },
   {
    "id": "SCRUM-376",

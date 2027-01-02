@@ -12980,3 +12980,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Not in the extracts:** accounting, invoice and due dates. The Aged Debtors report after posting will show them.
   - **Aged reports:** invoice date or due date, and pounds or currency, are chosen each time `YBALAGEHIST` is run. Acuity can make invoice date the default.
   - **Tool note:** these Sage exports don't open in openpyxl (duplicate gradient stops in the style sheet). Read the sheet XML directly.
+- **16:01 - DECISION, commodity codes do NOT move from Access (James Ryan, on Teams; SCRUM-374).** "Many of them are wrong ... No point in transferring incorrect data." The despatch team put the right code on each product in Sage X3 as and when it's needed.
+  - **Don't load** `SDI_commodity_codes_2Jan.xlsx`, and don't ask Acuity for a layout. This replaces the 15:14 and 15:20 entries above. Marc Davies says the fields already exist in Sage X3.
+  - **Needed from Acuity:** despatch must be able to edit that field on the product.
+  - **What despatch have to fill in:** 118 products on the open orders for customers outside the UK (81 that had a code in Access, 37 that didn't). Most are due from 15 January.
+  - **Due next week, for Customer Services to check:** 0000010017251 (4 January in Access, 5 January in our file) and 0000010017043 (8 January). Customer Services say nothing is planned to go overseas next week.
+  - **OPEN, SDI Intelligence still uses the old codes:** where Sage X3 has none, `commercial_invoice.py` fills in Access's code from `product_customs.csv` without saying where it came from, and `x3_search.py` shows it marked "Access". Recommended: Commercial Invoices leaves it blank with the amber box. Waiting for James Gray.
