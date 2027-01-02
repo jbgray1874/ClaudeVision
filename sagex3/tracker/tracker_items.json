@@ -5269,7 +5269,7 @@
    "group": "Integrations",
    "area": "SDI Intelligence (Sage X3)",
    "title": "Live Sage X3 (PROD) as a third choice on the SDI Intelligence screens: connect it and check it",
-   "status": "To Do",
+   "status": "In progress",
    "priority": "P1",
    "owner": "James Gray",
    "raised_by": "James Gray",
@@ -5278,9 +5278,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-31",
-   "next_action": "James: connect live on the current server on 2 January, reading first and then writing.",
-   "latest": "31 Dec: set for Saturday 2 January, before anything is copied to the new server.",
+   "jira_updated": "2027-01-02",
+   "next_action": "James: create the read-only connected application in PROD, then save and test the connection on the current server.",
+   "latest": "2 Jan: started. The live endpoint name is known and the code is checked against it.",
    "updated": null
   }
  ]

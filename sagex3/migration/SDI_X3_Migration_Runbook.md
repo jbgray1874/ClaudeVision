@@ -12990,3 +12990,6 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **New server:** the new machine doesn't exist yet, and the read-only check of the host (10.0.0.248) hasn't been run. That's first, as it shows whether there's room, a Windows Server disc and a licence.
   - **Live Sage X3:** the code is ready. Still needed from PROD: the endpoint name and the connected application.
   - **Unchanged:** go / no-go at 15:00 on Sunday 3 January. If the new machine isn't tested by then, go-live runs on SDI-APP01 and the move is 9 January.
+- **16:16 - LIVE ENDPOINT NAME: `SDIPRD` (from James Gray's screenshot of Endpoints in PROD; SCRUM-434).** Description "We are SDI PRODUCTION", server folder SDIPRD, Sage X3 services ticked. The other three (syracuse, X3ERPV12_SEED, X3ERPV12_X3) aren't ours to use.
+  - **Checked in the code:** `setup-live --app read --endpoint SDIPRD` saves endpoint and folder SDIPRD on the live site, in a trial with made-up details. The live environment tests all pass. Training's names start with X3ERPV12_, and nothing depends on that.
+  - **Next:** the connected application on PROD, then the one command on SDI-APP01 that saves and checks the connection.
