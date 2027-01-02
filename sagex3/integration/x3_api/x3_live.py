@@ -53,6 +53,22 @@ def enabled():
     return os.environ.get("X3_LIVE") == "1" and os.environ.get("X3_LIVE_OFF") != "1"
 
 
+def worker_here():
+    """2 Jan 2027, the new server: the pages run as several processes there. One keeps the copy current; the others
+    (X3_LIVE_WORKER=0) keep rows in memory the same way and show how current it is from that one's heartbeat."""
+    return os.environ.get("X3_LIVE_WORKER", "1") != "0"
+
+
+def _heard(root):
+    """When another process's worker last had an answer from Sage X3, while its heartbeat is fresh; else None."""
+    try:
+        beat = json.loads((Path(root) / x3_api.LIVE_BEAT).read_text(encoding="utf-8"))
+        age = time.time() - dt.datetime.fromisoformat(beat["at"]).timestamp()
+        return beat["at"] if age < max(3 * int(beat.get("interval") or 30), 120) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _read(f):
     try:
         data = json.loads(Path(f).read_text(encoding="utf-8-sig"))
@@ -94,7 +110,7 @@ def cached_rows(f):
 # ---------------------------------------------------------------- the worker
 def start(env):
     """Start the worker for one environment (once per service; a second call does nothing). Off unless X3_LIVE=1."""
-    if env not in x3_api.ENVS or not enabled():
+    if env not in x3_api.ENVS or not enabled() or not worker_here():
         return False
     with _lock:
         t = _workers.get(env)
@@ -170,6 +186,9 @@ def status(env, names=None):
     t = _workers.get(env)
     live = enabled() and bool(t and t.is_alive()) and not (root / OFF_FILE).exists()
     as_at = st.get("last")
+    if enabled() and not worker_here():
+        as_at = _heard(root)
+        live = bool(as_at) and not (root / OFF_FILE).exists()
     if not as_at:
         try:
             state = json.loads((root / x3_api.SYNC_STATE).read_text(encoding="utf-8"))

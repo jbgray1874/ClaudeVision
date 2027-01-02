@@ -212,6 +212,17 @@ WORK = ("/api/live-orders/prototypes", "/api/estimate-x3/runs", "/api/estimate-x
         "/api/live-orders/capacity", "/api/tracker/items")
 
 
+def who_answers(a):
+    """The address that answers each page on this machine: a reader (in turn) for what they may answer, else the main one.
+    The front door will do the same (x3_pages_split.py)."""
+    import itertools
+    from x3_pages_split import can_read
+    first, _, last = (a.readers or "").partition("-")
+    ports = range(int(first), int(last or first) + 1) if first else ()
+    turn, host = itertools.cycle(ports), a.new_url.rsplit(":", 1)[0]
+    return lambda p: f"{host}:{next(turn)}" if ports and can_read("GET", p) else a.new_url
+
+
 def busy(base, key, people, secs):
     """So many people asking at once for so many seconds: (answers, failures, typical seconds, slowest in 20, slowest)."""
     import threading
@@ -220,7 +231,8 @@ def busy(base, key, people, secs):
 
     def one(i):
         while time.time() < stop:
-            r = fetch(base, WORK[i % len(WORK)], key, timeout=60)
+            p = WORK[i % len(WORK)]
+            r = fetch(base(p), p, key, timeout=60)
             took.append(r[2])
             bad[0] += r[0] != 200
             i += 1
@@ -237,9 +249,9 @@ def report_speed(a):
     """The same work on both servers, after a first round that isn't counted. Reads only."""
     key = settings(a.backend).get("SDI_API_KEY", "")
     print("\n== Speed: the same work on both servers ==")
-    for name, base in (("this machine", a.new_url), ("old server", a.old_url)):
-        for p in WORK * 2:
-            fetch(base, p, key)
+    for name, base in (("this machine", who_answers(a)), ("old server", lambda p: a.old_url)):
+        for p in WORK * (12 if name == "this machine" and a.readers else 2):   # every reader has read each one first
+            fetch(base(p), p, key)
         for people in (1, 15):
             n, bad, mid, p95, top = busy(base, key, people, a.secs)
             print(f"  {name:<13} {people:>2} at once: {n / a.secs:6.1f} answers a second; typical {mid:.2f}s, 1 in 20 over {p95:.2f}s, "
@@ -362,8 +374,9 @@ def report_pages(a):
     key = settings(a.backend).get("SDI_API_KEY", "")
     print("\n== Each page: this machine, and the old server ==")
     bad, t_new, t_old = 0, 0.0, 0.0
+    here = who_answers(a)
     for p in PAGES:
-        n, o = fetch(a.new_url, p, key), fetch(a.old_url, p, key)
+        n, o = fetch(here(p), p, key), fetch(a.old_url, p, key)
         t_new, t_old = t_new + n[2], t_old + o[2]
         close = n[0] == o[0] and (n[1] == o[1] or abs(n[1] - o[1]) <= 0.1 * max(n[1], o[1], 1))
         # 403 on both is a page that wants its own passcode (Daily Sales), which this doesn't have
@@ -383,6 +396,7 @@ def main(argv=None):
     ap.add_argument("--out", default="")
     ap.add_argument("--secs", type=int, default=15)
     ap.add_argument("--new-url", default="http://127.0.0.1:8071")
+    ap.add_argument("--readers", default="", help="the readers' ports, e.g. 8072-8077")
     ap.add_argument("--old-url", default="http://10.0.0.5:8071")
     a = ap.parse_args(argv)
     if a.part == "drivers":
