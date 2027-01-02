@@ -4321,8 +4321,8 @@
    "kind": "",
    "jira_updated": "2027-01-02",
    "sdi_only": "",
-   "next_action": "SDI: agree the last costs and sign off stock and both ledgers this afternoon. Acuity: load the closing set, not stock v3.",
-   "latest": "2 Jan: closing set built for Acuity: stock v4 (6,917 lines) and one cost update (6 products). Waiting for SDI sign-off before it goes.",
+   "next_action": "Acuity: load the cost update, then stock v4, and send the import logs. SDI Finance: agree the stock journal in Access.",
+   "latest": "2 Jan: opening stock and both ledgers signed off by SDI. Ticket strip costs confirmed from the supplier invoice. Closing set (stock v4, one cost update) ready for Acuity.",
    "updated": ""
   },
   {

@@ -12894,3 +12894,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Against Access:** GBP 3,428,347.42 with labour, so Sage X3 is GBP 275,572.36 lower. GBP 341,461.10 of that is the two ticket strips, at 0.16 and 0.12 until the invoices are checked.
   - **Master file changes still open:** the 79 customer accounting codes (SCRUM-395); service lines off the BOMs, not confirmed by Acuity; GL codes for the 93 services, with Finance (SCRUM-412). The email addresses are with Acuity (SCRUM-413).
   - **Build:** `--leave-out` / `--left-out` (new, section 12e), shown as its own step on the sign-off workbook. Tests pass.
+- **12:53 - SIGNED OFF: opening stock GBP 3,152,775.06 and both ledgers (SCRUM-429).** James Gray confirmed that James Ryan and the Finance Director agree. Sales ledger GBP 7,884,043.65, purchase ledger GBP 5,628,567.21.
+  - **Ticket strips closed:** the Finance Director checked the supplier's invoice, and 0.16 and 0.12 are right. Nothing in the files changes.
+  - **The three last costs stand:** INSTALLATION123 GBP 3,730, 12452-02-GAOS GBP 7.00, HIMAC018 GBP 0.60.
+  - **What it means for Access:** its stock has the ticket strips GBP 341,461.10 too high, so the journal in Access has to take that out. The journal amount still waits for Finance on account 133000.
+  - **Closing email to Acuity ready to send,** with `YITC2_SDI_2Jan_final.txt`, `YA004SMR_SDI_final_v4` (.txt, .xlsx) and the accounting codes list. These are the figures Sage X3 is reconciled to.
