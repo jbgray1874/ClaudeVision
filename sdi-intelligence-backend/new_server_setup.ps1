@@ -11,10 +11,11 @@ What it does:
   4. runs new_server_check.py twice: as you (what the old server runs, which settings name it) and as SYSTEM, the account
      the portal runs as (can it open each folder, the database and Sage X3?)
 It does NOT start the portal or any scheduled job here. No setting's value is shown, only its name.
+It runs on VM 1 only (2 Jan: it was first run on a laptop by mistake, so it now checks the machine's name before anything).
 The result is put on the clipboard. Safe to run again until the portal runs here; then it refuses, so old data can't
 overwrite new.
 #>
-param([string]$From = "10.0.0.5", [switch]$NoCopy, [string]$Root = "C:", [string]$OldRoot = "")
+param([string]$From = "10.0.0.5", [string]$For = "SDI-AIBVM01", [switch]$NoCopy, [string]$Root = "C:", [string]$OldRoot = "")
 $ErrorActionPreference = "Continue"
 if (-not $OldRoot) { $OldRoot = "\\$From\c`$" }
 $Backend = "$Root\ClaudeVision\sdi-intelligence-backend"
@@ -29,6 +30,7 @@ function Stop-Here([string]$t) { Say "STOPPED: $t"; Finish; exit 1 }
 
 Say "== New server set-up, step 1: $env:COMPUTERNAME, $(Get-Date -Format 'dd MMM yyyy HH:mm') =="
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Stop-Here "open PowerShell as administrator and run it again" }
+if ($env:COMPUTERNAME -ne $For) { Stop-Here "this is $env:COMPUTERNAME, not $For. Sign in to VM 1 (10.0.0.249) by Remote Desktop and run it there. Nothing was changed" }
 if ($env:COMPUTERNAME -eq "SDI-APP01" -or (Get-NetIPAddress -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -eq $From })) { Stop-Here "this is the old server. Run it on VM 1 (10.0.0.249). Nothing was changed" }
 $svc = Get-Service SDIIntelligence -ErrorAction SilentlyContinue
 if ($svc -and $svc.Status -eq "Running") { Stop-Here "the portal is already running on this machine, so copying could overwrite newer data. Nothing was changed" }
