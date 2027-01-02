@@ -207,6 +207,55 @@ def report_access(a):
     return 0
 
 
+# For the speed test: answers the server has to work for, and small enough that the network doesn't decide it.
+WORK = ("/api/live-orders/prototypes", "/api/estimate-x3/runs", "/api/estimate-x3/saved", "/api/live-orders/history",
+        "/api/live-orders/capacity", "/api/tracker/items")
+
+
+def busy(base, key, people, secs):
+    """So many people asking at once for so many seconds: (answers, failures, typical seconds, slowest in 20, slowest)."""
+    import threading
+    import time
+    took, bad, stop = [], [0], time.time() + secs
+
+    def one(i):
+        while time.time() < stop:
+            r = fetch(base, WORK[i % len(WORK)], key, timeout=60)
+            took.append(r[2])
+            bad[0] += r[0] != 200
+            i += 1
+    ts = [threading.Thread(target=one, args=(i,)) for i in range(people)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    took.sort()
+    return len(took), bad[0], took[len(took) // 2], took[int(len(took) * 0.95)], took[-1]
+
+
+def report_speed(a):
+    """The same work on both servers, after a first round that isn't counted. Reads only."""
+    key = settings(a.backend).get("SDI_API_KEY", "")
+    print("\n== Speed: the same work on both servers ==")
+    for name, base in (("this machine", a.new_url), ("old server", a.old_url)):
+        for p in WORK * 2:
+            fetch(base, p, key)
+        for people in (1, 15):
+            n, bad, mid, p95, top = busy(base, key, people, a.secs)
+            print(f"  {name:<13} {people:>2} at once: {n / a.secs:6.1f} answers a second; typical {mid:.2f}s, 1 in 20 over {p95:.2f}s, "
+                  f"slowest {top:.2f}s" + (f"; {bad} FAILED" if bad else ""))
+    print("\n== Can the switch be run from here? (looks only) ==")
+    for what, cmd in (("services on the old server", ["sc.exe", "\\\\" + a.old, "query", "SDICaddy"]),
+                      ("scheduled tasks on the old server", ["schtasks", "/Query", "/S", a.old, "/TN", "SDI Sage X3 top-up"])):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=40)
+            print(f"  {'OK   ' if r.returncode == 0 else 'NO   '} {what}" + ("" if r.returncode == 0 else
+                  ": " + " ".join((r.stderr or r.stdout).split())[:160]))
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"  NO    {what}: {str(e)[:120]}")
+    return 0
+
+
 def tls(host, port=443):
     """None if this Python can make a trusted connection to the host, else why not."""
     import socket
@@ -327,17 +376,20 @@ def report_pages(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=("drivers", "settings", "access", "pages", "sage"))
+    ap.add_argument("part", choices=("drivers", "settings", "access", "pages", "sage", "speed"))
     ap.add_argument("--backend", default=r"C:\ClaudeVision\sdi-intelligence-backend")
     ap.add_argument("--old", default="10.0.0.5")
     ap.add_argument("--old-root", default=r"\\10.0.0.5\c$")
     ap.add_argument("--out", default="")
+    ap.add_argument("--secs", type=int, default=15)
     ap.add_argument("--new-url", default="http://127.0.0.1:8071")
     ap.add_argument("--old-url", default="http://10.0.0.5:8071")
     a = ap.parse_args(argv)
     if a.part == "drivers":
         print("\n".join(drivers(settings(a.backend))))
         return 0
+    if a.part == "speed":
+        return report_speed(a)
     if a.part == "sage":
         return report_sage(a)
     if a.part == "pages":

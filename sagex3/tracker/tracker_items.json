@@ -5155,8 +5155,8 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
-   "next_action": "Install the pages on the new server and compare each one with the old server. Then give the server's account access to the shared folders and database.",
-   "latest": "2 Jan: settings, data and code are copied to the new server. The Sage X3 pages are ready to install there as their own service and passed testing on a copy.",
+   "next_action": "Compare the speed of the two servers with 15 people at once, then move the 7 scheduled jobs at the switch.",
+   "latest": "2 Jan: the Sage X3 pages are installed on the new server and all 31 checks match the old one. Sage X3 test data reads correctly from there.",
    "updated": null
   },
   {
