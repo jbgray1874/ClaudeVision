@@ -34,6 +34,9 @@ if ($env:COMPUTERNAME -ne $For) { Stop-Here "this is $env:COMPUTERNAME, not $For
 if ($env:COMPUTERNAME -eq "SDI-APP01" -or (Get-NetIPAddress -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -eq $From })) { Stop-Here "this is the old server. Run it on VM 1 (10.0.0.249). Nothing was changed" }
 $svc = Get-Service SDIIntelligence -ErrorAction SilentlyContinue
 if ($svc -and $svc.Status -eq "Running") { Stop-Here "the portal is already running on this machine, so copying could overwrite newer data. Nothing was changed" }
+if (Test-Path "$Data\new_server_live.txt") { Stop-Here "people are already using this server, so copying would overwrite newer data. Nothing was changed" }
+$pages = Get-Service SDISagePages -ErrorAction SilentlyContinue
+if ($pages -and $pages.Status -eq "Running") { Stop-Here "the Sage X3 pages are running on this machine. Stop them first: Stop-Service SDISagePages. Nothing was changed" }
 if (-not (Test-Path "$OldRoot\ClaudeVision")) { Stop-Here "can't open $OldRoot as $env:USERNAME. Nothing was changed" }
 
 # ---- 1 and 2: lock the folders that hold settings and data, then copy into them

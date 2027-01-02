@@ -207,17 +207,67 @@ def report_access(a):
     return 0
 
 
+# Pages and data that only read (never /regenerate, which starts work). "data" ones are asked for as the page asks.
+PAGES = ("/api/live-orders/dashboard", "/api/live-orders/latest", "/api/live-orders/history", "/api/live-orders/files",
+         "/api/live-orders/status", "/api/live-orders/capacity", "/api/live-orders/x3/live",
+         "/api/live-orders/prototypes/page", "/api/live-orders/prototypes", "/api/live-orders/revenue/page",
+         "/api/live-orders/search/page", "/api/live-orders/cs/page", "/api/live-orders/fgsl/page",
+         "/api/live-orders/pinv/page", "/api/live-orders/recon/page", "/api/live-orders/architecture",
+         "/api/estimate-x3/page", "/api/estimate-x3/runs", "/api/estimate-x3/saved", "/api/estimate-x3/x3/status",
+         "/api/daily-sales/page", "/api/daily-sales/status", "/api/daily-sales/reports", "/api/daily-sales/inputs",
+         "/api/tracker/page", "/api/tracker/items", "/api/tracker/changes",
+         "/api/commercial-invoice/page", "/api/commercial-invoice/settings", "/api/commercial-invoice/storage",
+         "/api/commercial-invoice/invoices")
+
+
+def fetch(base, path, key, timeout=90):
+    """(status, bytes, seconds) of one page. The key goes in the header and is never shown."""
+    import time
+    import urllib.error
+    import urllib.request
+    r = urllib.request.Request(base + path, headers={"X-SDI-Key": key} if key else {})
+    t = time.time()
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r, timeout=timeout) as f:
+            return f.status, len(f.read()), time.time() - t
+    except urllib.error.HTTPError as e:
+        return e.code, len(e.read()), time.time() - t
+    except OSError as e:
+        return str(getattr(e, "reason", e))[:60], 0, time.time() - t
+
+
+def report_pages(a):
+    """Every Sage X3 page here beside the same page on the old server: the answer, its size and how long it took."""
+    key = settings(a.backend).get("SDI_API_KEY", "")
+    print("\n== Each page: this machine, and the old server ==")
+    bad, t_new, t_old = 0, 0.0, 0.0
+    for p in PAGES:
+        n, o = fetch(a.new_url, p, key), fetch(a.old_url, p, key)
+        t_new, t_old = t_new + n[2], t_old + o[2]
+        close = n[0] == o[0] and (n[1] == o[1] or abs(n[1] - o[1]) <= 0.1 * max(n[1], o[1], 1))
+        # 403 on both is a page that wants its own passcode (Daily Sales), which this doesn't have
+        word = "OK   " if n[0] in (200, 403) and close else "CHECK" if n[0] == o[0] or n[0] == 200 else "FAIL "
+        bad += word != "OK   "
+        print(f"  {word} {p}: {n[0]}, {n[1]:,} bytes, {n[2]:.1f}s (old server {o[0]}, {o[1]:,}, {o[2]:.1f}s)")
+    print(f"  {len(PAGES) - bad} of {len(PAGES)} match. All of them took {t_new:.0f}s here and {t_old:.0f}s on the old server.")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=("drivers", "settings", "access"))
+    ap.add_argument("part", choices=("drivers", "settings", "access", "pages"))
     ap.add_argument("--backend", default=r"C:\ClaudeVision\sdi-intelligence-backend")
     ap.add_argument("--old", default="10.0.0.5")
     ap.add_argument("--old-root", default=r"\\10.0.0.5\c$")
     ap.add_argument("--out", default="")
+    ap.add_argument("--new-url", default="http://127.0.0.1:8071")
+    ap.add_argument("--old-url", default="http://10.0.0.5:8071")
     a = ap.parse_args(argv)
     if a.part == "drivers":
         print("\n".join(drivers(settings(a.backend))))
         return 0
+    if a.part == "pages":
+        return report_pages(a)
     return report_settings(a) if a.part == "settings" else report_access(a)
 
 

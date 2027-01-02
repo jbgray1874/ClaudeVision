@@ -5133,8 +5133,8 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
-   "next_action": "James: run the copy on the new machine and send the result.",
-   "latest": "2 Jan: the new machine was checked and is ready. One command copies the software, settings and data to it, and only reads from the current server.",
+   "next_action": "One last copy of the data just before the switch on Sunday.",
+   "latest": "2 Jan: settings and data copied to the new server with no errors.",
    "updated": null
   },
   {
@@ -5155,8 +5155,8 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
-   "next_action": "Give the new machine access to the folders and the database, then install the service and the Sage X3 jobs and test them.",
-   "latest": "2 Jan: the new machine was checked and is ready. Software, settings and data are copied first.",
+   "next_action": "Install the pages on the new server and compare each one with the old server. Then give the server's account access to the shared folders and database.",
+   "latest": "2 Jan: settings, data and code are copied to the new server. The Sage X3 pages are ready to install there as their own service and passed testing on a copy.",
    "updated": null
   },
   {
