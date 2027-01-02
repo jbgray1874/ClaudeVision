@@ -12986,3 +12986,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **What despatch have to fill in:** 118 products on the open orders for customers outside the UK (81 that had a code in Access, 37 that didn't). Most are due from 15 January.
   - **Due next week, for Customer Services to check:** 0000010017251 (4 January in Access, 5 January in our file) and 0000010017043 (8 January). Customer Services say nothing is planned to go overseas next week.
   - **OPEN, SDI Intelligence still uses the old codes:** where Sage X3 has none, `commercial_invoice.py` fills in Access's code from `product_customs.csv` without saying where it came from, and `x3_search.py` shows it marked "Access". Recommended: Commercial Invoices leaves it blank with the amber box. Waiting for James Gray.
+- **16:11 - SDI Intelligence: work restarted while the migration waits on replies (James Gray; SCRUM-430, SCRUM-434).** Position:
+  - **New server:** the new machine doesn't exist yet, and the read-only check of the host (10.0.0.248) hasn't been run. That's first, as it shows whether there's room, a Windows Server disc and a licence.
+  - **Live Sage X3:** the code is ready. Still needed from PROD: the endpoint name and the connected application.
+  - **Unchanged:** go / no-go at 15:00 on Sunday 3 January. If the new machine isn't tested by then, go-live runs on SDI-APP01 and the move is 9 January.
