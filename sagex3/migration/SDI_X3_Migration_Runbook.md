@@ -12849,3 +12849,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **`SDI_email_changes_1Jan.xlsx` built (scratchpad only, it holds email addresses): 53 suppliers, 35 customers.** Every value is from Access, except one misspelt staff address and one missing ".com". Includes the 16 new accounts that have an email. 41 points for Finance are on their own tab, including 14 customers where Access and the list disagree on which address gets invoices or statements.
   - **Tested after the changes:** no invalid address left outside the points for Finance, and every supplier's remittance goes where Access sends it. Customer exceptions are deliberate (notes in Access, or two addresses run together).
   - **Purchase orders and acknowledgements aren't ready to be emailed automatically.** 78 of the 81 suppliers with open orders have no purchase order email, so orders would go to the remittance address; no customer has an acknowledgement address. Asked Acuity to keep those off for now, and whether two addresses in one field work.
+
+### 2 Jan 2027
+- **10:29 - Email changes SENT to Acuity, copied to Finance (James Gray) (SCRUM-413).** Waiting for: purchase order and acknowledgement emails kept off, whether two addresses in one field work, and Finance's 41 points.
+- **10:29 - Started: live Sage X3 for SDI Intelligence, read only (SCRUM-434).** First: the endpoint name and the connected application in PROD.
