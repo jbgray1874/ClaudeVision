@@ -3881,8 +3881,8 @@
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "next_action": "Acuity: change the 79 codes in SDI Mig and PROD before the sales ledger goes into PROD, then rerun the aged debtors report.",
-   "latest": "2 Jan: Finance found the sales ledger split wrong in SDI Mig. 79 customers need their accounting code changed to match Finance's list (57 to ID, 22 to EU); 18 of them have a balance. List ready for Acuity."
+   "next_action": "SDI Finance: confirm so that Acuity can post the sales ledger. Then check the accounting codes of customers with no balance.",
+   "latest": "2 Jan: in PROD, all 81 customers with a balance are on the sales ledger account Finance asked for."
   },
   {
    "id": "SCRUM-396",
@@ -4326,8 +4326,8 @@
    "kind": "",
    "jira_updated": "2027-01-02",
    "sdi_only": "",
-   "next_action": "Acuity: finish the load and send the stock and ledger totals from Sage X3. SDI Finance: confirm the figures in writing.",
-   "latest": "2 Jan: Acuity fixed the stock load errors. The cause was a sync in Sage X3, so the stock file does not change.",
+   "next_action": "SDI Finance: confirm the sales ledger. Acuity: post it, then send the trial balance and Aged Debtors report.",
+   "latest": "2 Jan: the sales ledger is loaded in PROD and agrees with the SDI file on all 568 items. It is waiting for Finance to confirm before it is posted. The stock load errors are fixed.",
    "updated": ""
   },
   {

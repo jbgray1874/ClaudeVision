@@ -12974,3 +12974,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **94039010 (42 products):** may be an old code, replaced by 94039910. Not confirmed.
   - **9403208000 (6 products):** split into 9403208020 and 9403208080 on 10 June 2026 (UK Trade Tariff notice). Affects imports only, as exports use the first 8 digits.
   - We haven't checked that each product has the right code, only that it's 8 or 10 digits.
+- **15:52 - SALES LEDGER IS IN PROD, NOT POSTED YET: it agrees with our file (SCRUM-429, SCRUM-395).** Jim Hildreth sent three Sage X3 PROD extracts (by item, by customer, by control account) for a final check before posting.
+  - **Items:** all 568 match `YA004BICY_SDI_final.txt` on document, customer, currency, both amounts and reference. 563 invoices, 1 credit note and 4 receipts. The credit note and receipts are positive in our file and negative in Sage X3, as they should be. The total is the signed-off figure.
+  - **Control accounts:** all 81 customers with a balance are on the account Finance's list gives them (ASSIGNED = SLID, NON-ASSIGNED = SL, EURO = SLEU). No customer is on two. The accounting codes are therefore right in PROD for those 81. Customers with no balance aren't in the extracts, so they haven't been checked. The split is in Jira.
+  - **Not in the extracts:** accounting, invoice and due dates. The Aged Debtors report after posting will show them.
+  - **Aged reports:** invoice date or due date, and pounds or currency, are chosen each time `YBALAGEHIST` is run. Acuity can make invoice date the default.
+  - **Tool note:** these Sage exports don't open in openpyxl (duplicate gradient stops in the style sheet). Read the sheet XML directly.
