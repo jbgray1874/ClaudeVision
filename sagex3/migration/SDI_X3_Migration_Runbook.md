@@ -12922,3 +12922,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **DEFERRED ORDERS, for Finance to decide:** 12 orders have a credit line that equals the rest of the order, so each is worth 0 in Access (GBP 157,583.42 and EUR 350,000.00 of credits). The credit loads at 0, so Sage X3 would hold the goods at full price and could invoice them a second time. Suggested: load those goods at 0.
   - **Dates:** 70 lines on 13 orders are due later in Access than in the file, as Sage X3 takes one required date per order (the earliest). Customer Services can re-date them after go-live.
   - **For checking:** `SDI_sales_orders_to_import_2Jan.xlsx` (scratchpad only, it has customer names): lines, orders, deferred, four pairs that could be duplicates.
+- **14:34 - DECISION (James Gray): account BOD100's sales orders go into Sage X3 (SCRUM-392).** "Sounds like something that can't be missed.. even if it is re categorised in sage later." No longer a question for Finance.
+  - **In the order file:** 8 orders, 259 lines, GBP 877,328.89 still to deliver. No works orders and nothing open on either ledger.
+  - **Barred, so left out:** 0000010016357 (2 lines, 0.00) and 0000010016369 (3 lines, GBP 2,923.97). Customer Services asked to confirm.
+  - **Also in the files:** its stock, and 4 purchase orders naming its products (16 lines, GBP 20,347.35).
+  - **DELIVERED, NOT INVOICED - IN NO LOAD FILE (SCRUM-398):** 298 lines, 15 orders, 6 accounts, GBP 683,342.80; BOD100 is 261 lines, 6 orders, GBP 671,074.47. This is the route agreed with Acuity on 10 December: not loaded as orders or deliveries, Customer Services raise each invoice by hand in Sage X3. The list, from the 1 January 12:27 extract, is now a tab in the workbook for Customer Services. 0000010015824 (GBP 996) is on it.
+  - **Still to do before go-live:** rebuild `dni_lines.csv` for the "To invoice from Access" tab from the same extract, and copy it to the server. The copy there is from an earlier extract.
+  - **Access sign-in:** James Gray says it isn't an issue, as we can take anything people need from the extract.
