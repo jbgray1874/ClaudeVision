@@ -7,7 +7,11 @@ if Access holds it as bought in or a material. A shared code whose stock is spli
 
   python3 stock_holder_costs.py <run>/out --products extract_products.txt --standards standard_material_cost.txt
                                 --costs YITC2_SDI.txt --to <new out folder> --cost-update <YITC2 update file>
+                                [--set-cost PRODUCT=COST ...]
 Copies <run>/out to the new folder with those stock lines repriced, and writes only the cost lines that change.
+
+--set-cost (2 Jan 2027): a bought-in product's cost James Ryan has decided, where the standard in Access is wrong. It
+stops on a product we make (its cost has labour in it), or one that isn't in the cost file.
 """
 import argparse
 import shutil
@@ -69,6 +73,21 @@ def find(stock, products, standards, costs):
     return fix, split
 
 
+def decided(pairs, costs, products):
+    """--set-cost -> {code: (material, 0, who, None)}"""
+    kind = {product_code(r[1]): r[2] for r in products if r[0] == "ITEM"}
+    now = {r[2]: r for r in costs}
+    out = {}
+    for pair in pairs:
+        code, _, v = pair.rpartition("=")
+        if code not in now or not num(v) > 0:
+            raise SystemExit(f"STOP: --set-cost {pair}: no such product in the cost file, or no cost given")
+        if kind.get(code) == "FGML" or num(now[code][10]):
+            raise SystemExit(f"STOP: --set-cost {pair}: SDI makes this product, so its cost has labour in it")
+        out[code] = (num(v), 0.0, "James Ryan", None)
+    return out
+
+
 def unfixed(stock, fix):
     """Codes whose stock still isn't at the cost of the Access product that holds it."""
     return sorted({r[7] for r in stock if r[7] in fix and abs(num(r[12]) - fix[r[7]][0] - fix[r[7]][1]) > 0.00001})
@@ -79,10 +98,12 @@ def main(argv=None):
     ap.add_argument("out")
     for x in ("--products", "--standards", "--costs", "--to", "--cost-update"):
         ap.add_argument(x, required=True)
+    ap.add_argument("--set-cost", action="append", default=[], metavar="PRODUCT=COST")
     a = ap.parse_args(argv)
     src = Path(a.out)
     stock, costs = semis(src / f"{STEM}.txt"), semis(a.costs)
     fix, split = find(stock, tabs(a.products), tabs(a.standards), costs)
+    fix.update(decided(a.set_cost, costs, tabs(a.products)))
     price = {c: short(v[0] + v[1]) for c, v in fix.items()}
     value = lambda rows: sum(num(r[9]) * num(r[12]) for r in rows)  # noqa: E731
     before, to = value(stock), Path(a.to)

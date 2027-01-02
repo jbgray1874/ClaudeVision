@@ -54,6 +54,17 @@ with tempfile.TemporaryDirectory() as t:
             "--to", str(t / "new"), "--cost-update", str(t / "u.txt")])
     n = {r[7]: r for r in h.semis(t / "new" / f"{h.STEM}.txt")}
     ok(n["PIN1"][12] == "0.69", "the holder's own standard")
+    run = lambda *d: h.main([str(t / "out"), "--products", str(t / "p.txt"), "--standards", str(t / "s.txt"), "--costs", str(t / "c.txt"),  # noqa: E731
+                             "--to", str(t / "set"), "--cost-update", str(t / "u2.txt"), *[y for z in d for y in ("--set-cost", z)]])
+    run("ONE1=3.08")
+    ok({r[7]: r[12] for r in h.semis(t / "set" / f"{h.STEM}.txt")}["ONE1"] == "3.08", "a decided cost goes on the stock")
+    ok([r[9:14] for r in h.semis(t / "u2.txt") if r[2] == "ONE1"] == [["3.08", "0", "100", "3.08", "0"]] * 2, "and on both years' cost lines")
+    for d, why in (("HOOK1=1", "a product we make"), ("NOPE=1", "an unknown product"), ("ONE1=0", "no cost")):
+        try:
+            run(d)
+            ok(False, f"stops on {why}")
+        except SystemExit as e:
+            ok("STOP" in str(e), f"stops on {why}")
     ok(n["HOOK1"][12] == "0.1924", "cost per 100 divided, and no labour on a bought-in holder")
     ok(n["MADE1"][12] == "5", "a made holder keeps its labour")
     ok(n["MIX1"][12] == "2", "split stock isn't changed")

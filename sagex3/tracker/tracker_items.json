@@ -4316,10 +4316,10 @@
    "answer": "18 Dec 10:59: one command (scripts/build_golive_set.py) rebuilds the amended set; tested identical. Stock file prices made lines at the same standard. Steps in runbook 12c. | 21 Dec 08:28: waiting for James Ryan / Simon to finish changing Access; re-run = same logic on a fresh extract; build lists every change since the last set (--previous-set). Lot-cost edits reach the stock file only where the material field is empty. 24 Dec: taken in two stages. Sales orders and works orders today; purchase orders on 1 January with the finance data. | 28 Dec: master data version 4 built from the 27 Dec extracts, every line traced to Access. Routes now have CR/LF after every record. Costs at £0 are listed with their financial impact.",
    "finance_only": "",
    "kind": "",
-   "jira_updated": "2027-01-01",
+   "jira_updated": "2027-01-02",
    "sdi_only": "",
-   "next_action": "James Ryan: confirm the five costs. Charlotte: sign the ledgers, then stock. James: send the final stock file if any cost changes. Acuity load stock and ledgers after sign-off.",
-   "latest": "1 Jan: corrected stock file (£3,860,964) and a 4-line cost update sent to Acuity. The figures have gone to Charlotte and James Ryan to check. Ledgers are ready to sign; stock waits for five costs.",
+   "next_action": "SDI Finance: check the ticket strip cost and quantity against the supplier invoices, then sign off stock and both ledgers. Acuity: load the cost update; replace stock file v2 with v3.",
+   "latest": "2 Jan: James Ryan confirmed the outstanding costs except two ticket strips. Cost update (3 products) and stock file v3 (6,919 lines) built for Acuity. Ledgers unchanged.",
    "updated": ""
   },
   {
