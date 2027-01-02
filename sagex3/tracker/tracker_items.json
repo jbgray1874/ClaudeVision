@@ -5177,8 +5177,8 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
-   "next_action": "James: confirm the machine (VM 1 is proposed for Monday), then install, test and switch over by Sunday 3 January.",
-   "latest": "2 Jan: James Gray decided the Sage X3 pages must be on the new server before Monday 4 January. Staying on the current server is no longer the fallback.",
+   "next_action": "Measure the new speed on the new server, then run the switch, before Monday 4 January.",
+   "latest": "2 Jan: the switch for the Sage X3 pages is built and tested. It keeps the same address, menu and sign-in, and puts everything back by itself if a step fails. Not run yet.",
    "updated": null
   },
   {

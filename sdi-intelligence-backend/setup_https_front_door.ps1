@@ -194,6 +194,8 @@ function Write-Caddyfile($withForward) {
     $data = ($Dir -replace '\\', '/') + "/data"
     $hostList = $Names -join " "
     $target = if ($Port -eq 443) { $NewHost } else { "$($NewHost):$Port" }
+    # 2 Jan 2027: where the Sage X3 pages run (new_server_switch.py writes sage_pages.caddy; no such file: the portal here).
+    $sage = if ($withForward) { "import $($Dir -replace '\\', '/')/sage_pages*.caddy`n`t" } else { "" }
     $old = ""
     $trust = ""
     if ($withForward) {
@@ -216,7 +218,7 @@ http://:8071 {
 		not path /api/* /auth/*
 	}
 	redir @browser https://$target{uri} 302
-	reverse_proxy $back
+	${sage}reverse_proxy $back
 }
 "@
     }
@@ -243,7 +245,7 @@ $sites {
 			lifetime 90d
 		}
 	}
-	reverse_proxy $back
+	${sage}reverse_proxy $back
 }
 $old
 "@
