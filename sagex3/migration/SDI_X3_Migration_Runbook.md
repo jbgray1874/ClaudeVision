@@ -12970,3 +12970,7 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   2. Customer Services, James Ryan and Logistics supply the missing codes, the order due 5 January first, then 8 January and 21 January.
   3. Until then, type the code on the Commercial Invoices screen when making the invoice. It's used on that invoice only. The screen needs the live Sage X3 connection (SCRUM-434).
   - 17 of the 37 lines also have no price in Access, and customs need a value.
+- **15:22 - Commodity codes: check two of Access's codes before they load (SCRUM-374).** The 1,324 products use 13 different codes; 94032080, 39269097 and 9403991090 cover 1,244 of them. To check on the UK Trade Tariff first:
+  - **94039010 (42 products):** may be an old code, replaced by 94039910. Not confirmed.
+  - **9403208000 (6 products):** split into 9403208020 and 9403208080 on 10 June 2026 (UK Trade Tariff notice). Affects imports only, as exports use the first 8 digits.
+  - We haven't checked that each product has the right code, only that it's 8 or 10 digits.
