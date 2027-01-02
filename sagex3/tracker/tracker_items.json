@@ -3667,8 +3667,10 @@
    "answer": "Reconciled against SDI Mig (X3 API pull, 10 Dec). Debtors 881 items £7,354,586.93 and creditors 2,212 items £5,787,046.55 tie to the penny: Access 2 Dec -> timing -> Access 7 Dec -> load files -> SDI Mig. Load check: master data in apart from CRC100 / PLS500 (fix-first); 3,890 of 3,891 SO lines, 863 of 863 PO lines; works orders 648 of 677 (SCRUM-402, fixed in the build); stock held twice on 825 products (SCRUM-401, Acuity reset). Runs again after the 11 Dec reload. 11 Dec 13:54: the stock part of Jim's difference (£827,947.51) is explained by cause in SCRUM-414; the reconciliation runs again on SDI Mig after the 11 Dec reload. 14 Dec 10:24: the Reconciliation Sage X3 screen is built, starting with purchase invoices: every open Access supplier item walked to the file sent and to Sage X3, each with a status and the reason. On the 7 Dec extract against SDI Mig, all 2,212 items (£5,787,046.55) match. Sales invoices and stock next. 14 Dec 10:54: Reconcile now - the screen reads Access live and Sage X3 live at the press of a button and compares them, naming what's changed in Access since the load. No files to copy.",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-11",
-   "sdi_only": false
+   "jira_updated": "2027-01-02",
+   "sdi_only": false,
+   "latest": "2 Jan: both ledgers are in SDI Mig and every item agrees with Access. The months differ only because Access ages from the invoice date and the Sage X3 report from the due date.",
+   "next_action": "Acuity: run both aged reports from the invoice date, and in currency. SDI Finance: choose the ageing basis, then sign off."
   },
   {
    "id": "SCRUM-401",
@@ -3876,9 +3878,10 @@
    "answer": "10 Dec 11:09: build bug fixed - load-first customers all went out STD. acccod.py takes column T of Finance's list by Access account; the build sets column Q from <run>/ref/Customer_List_master.xlsx (regenerate stops without it) and the rules check compares every row. Claire's 'to choose' four: each Access account already has its own Sage code; MAR54 -> MAR103 (STD), MAR003 -> MAR104 (ID), TDG01 -> DEL102 (STD) added. SDI Mig: 77 customers to update (55 STD->ID, 22 STD->EU) - list for Acuity. 4 new accounts not on her list (provisional) for Claire. 11 Dec 13:48: Owner set to Claire Newall (Finance) (Tracker and Jira: name in the title, plus a label, as they have no Jira account). 14 Dec 11:39: Claire 11 Dec: ECO100 and KAO100 are assigned (ID); TEC126 is EU. COS101 = Access CWU01: Kate to check user sort 2 (assigned / non-assigned / euro).",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-11",
+   "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "next_action": "Acuity: load Finance's accounting codes - 23 of the 26 euro customers in their 16 Dec file are still STD. ECO100 / KAO100 = ID and TEC126 = EU are in our build. COS101: Kate to check."
+   "next_action": "Acuity: change the 79 codes in SDI Mig and PROD before the sales ledger goes into PROD, then rerun the aged debtors report.",
+   "latest": "2 Jan: Finance found the sales ledger split wrong in SDI Mig. 79 customers need their accounting code changed to match Finance's list (57 to ID, 22 to EU); 18 of them have a balance. List ready for Acuity."
   },
   {
    "id": "SCRUM-396",

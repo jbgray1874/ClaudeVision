@@ -30,20 +30,23 @@ sys.path.insert(0, str(HERE.parent / "rebuild"))
 from common import read_grids  # noqa: E402
 
 ACCCOD = 16                                      # 0-based: YA004BPC column Q
-T_TO_CODE = {"ASSIGNED": "ID", "EURO": "EU", "NON-ASSIGNED": "STD", "NON ASSIGNED": "STD"}
+T_TO_CODE = {"ASSIGNED": "ID", "EURO": "EU", "NON-ASSIGNED": "STD", "NON ASSIGNED": "STD", "NON - ASSIGNED": "STD"}
 # How Sage X3 names each code (accountingCode.localizedDescription, as SDI Mig holds them on 2 Dec)
 X3_NAME = {"Customer - Assigned": "ID", "Customer - Unassigned": "STD", "Customer - Assigned EUR": "EU"}
 
 
 def finance_list(path):
-    """Finance's customer list -> {Access code: column T text}. Columns found by their headings (Account Code, User
-    Sort 2); falls back to B and T."""
-    rows = list(load_workbook(path, read_only=True, data_only=True).active.iter_rows(values_only=True))
-    head = [str(h or "").strip().lower() for h in rows[0]]
-    ia = head.index("account code") if "account code" in head else 1
-    it = head.index("user sort 2") if "user sort 2" in head else 19
-    return {str(r[ia]).strip().upper(): str(r[it] or "").strip().upper()
-            for r in rows[1:] if r and len(r) > max(ia, it) and r[ia]}
+    """Finance's customer list -> {Access code: User Sort 2 text}. Reads the sheet that has the headings Account Code
+    and User Sort 2, whichever sheet the file was saved on. Stops if there isn't one: an unread list would put every
+    customer on STD without saying so."""
+    for ws in load_workbook(path, read_only=True, data_only=True).worksheets:
+        rows = list(ws.iter_rows(values_only=True))
+        head = [str(h or "").strip().lower() for h in rows[0]] if rows else []
+        if "account code" in head and "user sort 2" in head:
+            ia, it = head.index("account code"), head.index("user sort 2")
+            return {str(r[ia]).strip().upper(): str(r[it] or "").strip().upper()
+                    for r in rows[1:] if r and len(r) > max(ia, it) and r[ia]}
+    raise SystemExit(f"{Path(path).name}: no sheet has the headings 'Account Code' and 'User Sort 2'")
 
 
 def find_list(run):
