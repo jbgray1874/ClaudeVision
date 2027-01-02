@@ -3645,10 +3645,11 @@
    "answer": "Marc's drop-in, 9 Dec. Waiting on Acuity's updated template and its column; then the build fills it from each order's Access number (REF_ORDER_NUMBER) and the rules check makes sure every line has it. 24 Dec: Acuity's new templates are in (field YA031MIGREF). Our build now fills it for sales and purchase orders and checks every line has it. | 28 Dec: sales orders (1,030 orders, 3,825 lines, all with the Access number) and 506 works orders built and checked; held until the master data is in PROD. 28 Dec: James decided the reporting entry (order 0000010002558) is left out; the file is now 1,029 orders, 3,824 lines. The 41 works orders already fully made in Access stay in (James).",
    "finance_only": false,
    "kind": "Jira item",
-   "jira_updated": "2026-12-28",
+   "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "next_action": "Send the sales order and works order files once the master data is in PROD.",
-   "updated": null
+   "next_action": "SDI: confirm the barred orders, then send Acuity the replacement sales order file. Acuity: hold the sales order load until then. Works orders are not affected.",
+   "updated": null,
+   "latest": "2 Jan: Customer Services asked whether barred orders are in the sales order file. 393 of the 1,029 orders look barred. A file without them is built and waiting for confirmation."
   },
   {
    "id": "SCRUM-393",

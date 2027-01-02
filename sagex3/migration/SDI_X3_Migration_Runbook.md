@@ -12853,3 +12853,9 @@ James: "yes build all three. we give him all that he needs. He's a director." So
 ### 2 Jan 2027
 - **10:29 - Email changes SENT to Acuity, copied to Finance (James Gray) (SCRUM-413).** Waiting for: purchase order and acknowledgement emails kept off, whether two addresses in one field work, and Finance's 41 points.
 - **10:29 - Started: live Sage X3 for SDI Intelligence, read only (SCRUM-434).** First: the endpoint name and the connected application in PROD.
+- **11:04 - Barred sales orders: our file has probably included them (Customer Services asked; SCRUM-392).** Access marks a barred order with the order TYPE `SBAR` (`COR_ORDER_TYPE`; Access's own commercial invoice leaves that type out). Our script has always taken every open order with STATUS blank, B or H (`COR_ORDER_STATUS`) and never read the type.
+  - **In the file Acuity have (1,029 orders, 3,820 lines): 393 orders, 1,381 lines are status B**, GBP 2,132,794.06 and EUR 100,548.60. 5 orders (8 lines) are H. The reporting entry already left out, 0000010002558, is also B.
+  - **Why B looks like "barred":** the orders whose customer reference is just "BARRED" or "SBAR" are all B; and none of the 506 works orders belongs to a B order, while 372 belong to other open orders in the file. "Awaiting PO" proves nothing: it's on orders of both kinds.
+  - **Not proved until `sql/check_barred_orders.sql` is run** (new, read-only, two short grids: open orders by type and status, and any order where SBAR and B disagree).
+  - **Ready if it's confirmed:** new `run_transactions.py --leave-out-status B` (whole orders only; stops if an order also has a live line; `test_leave_out_status.py`). Built from the 1 January 12:27 extract: 636 orders, 2,439 lines, GBP 11,509,492.30 and EUR 3,858,792.50, identical to the file sent minus the B orders. The one rules check that fails is GOR100, which Acuity loaded on 1 January.
+  - **Not affected:** works orders, purchase orders, stock and the ledgers.

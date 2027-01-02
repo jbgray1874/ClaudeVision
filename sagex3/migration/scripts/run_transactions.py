@@ -737,6 +737,21 @@ def references(run, work, bom_file, route_file):
     return len(products), len(old_to_x3)
 
 
+def orders_with_status(rows, status):
+    """2 Jan 2027: the Access sales orders with one status, e.g. B (barred). Whole orders only: an order with lines on
+    another status as well stops the build, so a live line can't go with it. The number is the first column after the
+    template's, then the Access account, then the status."""
+    n, seen = dict(GRIDS)["SOH"], {}
+    for r in rows:
+        seen.setdefault(r[n].strip(), set()).add(r[n + 2].strip())
+    hit = sorted(o for o, st in seen.items() if status in st)
+    mixed = [o for o in hit if len(seen[o]) > 1]
+    if not hit or mixed:
+        raise SystemExit(f"STOP: --leave-out-status {status}: " + (f"these orders have other statuses too: {mixed}" if mixed
+                         else "no sales order in the extract has it"))
+    return hit
+
+
 def give_code(g, acc, sage):
     """Put a new Sage X3 code on every row of an Access account. The row's own Access code decides (the reference column
     after the template's), not the code it carries: two Access accounts can share one Sage X3 code (EBA500, 28 Dec).
@@ -774,6 +789,8 @@ def main():
                          "purchase orders and the ledgers only), so only the transaction files must come from one extract")
     ap.add_argument("--leave-out-order", action="append", default=[], metavar="ACCESS_ORDER",
                     help="an Access sales order SDI has decided isn't loaded, e.g. a reporting entry (28 Dec)")
+    ap.add_argument("--leave-out-status", action="append", default=[], metavar="STATUS",
+                    help="every sales order with this Access status, e.g. B = barred (2 Jan, Customer Services)")
     ap.add_argument("--leave-out-line", action="append", default=[], metavar="ACCESS_ORDER/LINE",
                     help="one line of an Access sales order SDI has decided isn't loaded, e.g. VAT keyed as a line (1 Jan)")
     ap.add_argument("--account-code", action="append", default=[], metavar="ACCESS=SAGE",
@@ -868,7 +885,7 @@ def main():
             summary += [f"{what} lines on Access account {acc}, given its new code {sage}: {n}" for what, n in hits.items()]
         # 28 Dec (James): an Access order that isn't a sale (a reporting entry on SDI's own account) stays out of the load.
         # Whole orders only, named one by one; the rules gate and order_layout.py read the line below and account for it
-        for no in a.leave_out_order:
+        for no in dict.fromkeys(a.leave_out_order + [o for st in a.leave_out_status for o in orders_with_status(g["SOH"], st)]):
             n = dict(GRIDS)["SOH"]
             hit = [r for r in g["SOH"] if len(r) > n and r[n].strip() == no]
             if not hit:
