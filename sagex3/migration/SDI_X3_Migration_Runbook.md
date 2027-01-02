@@ -12903,3 +12903,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Not the accounting date:** every opening item has the same one (31/12/2026), so a report run on it would show everything as current. The invoice date is on every item we supplied.
   - **Nothing changes in the files.** Due dates stay as they are.
   - **Next, Acuity:** change the 79 accounting codes (SCRUM-395), then send Finance aged debtors and creditors by invoice date, in pounds and in currency.
+- **13:34 - James Ryan answered the last stock costs. Written sign-off still to come (SCRUM-429).** This corrects the entry above headed "SIGNED OFF": that was James Gray's word that both were fine. James Ryan now says they'll email to confirm once nothing is outstanding.
+  - **Costs, all as built, so no file changes:** ticket strips at the invoice price (0.16 and 0.12); INSTALLATION123, 12452-02-GAOS and HIMAC018 at the last purchase price. Checked against Access's last purchase price: 3,730.00, 7.00 and 0.60, the same.
+  - **Ticket strip quantities:** James Ryan checks them on Monday. All of them come to GBP 10,662.16 in the stock file, so they don't hold it up. Any change is made in Sage X3, as Access stops that day.
+  - **To look at on Monday, not holding anything up:** HIMAC033 (customer-owned, 48 at the GBP 585 set in Access, GBP 28,080.00; Access paid nothing) and KIT-961-BOO (205 at GBP 157.16, last purchase GBP 74.75; GBP 16,894.05 apart).
+  - **Access sign-in:** James Ryan can't sign in, and a user in Customer Services couldn't this morning. Cause not known. We have only read from the database.
