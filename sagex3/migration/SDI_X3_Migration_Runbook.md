@@ -12965,3 +12965,8 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **GBP 704,400 of that is two shopfit lines** for one account (0000010017125 and 0000010017287), due 25 and 29 January. They're sold as one line, so customs would need the actual goods listed.
   - **Due by 8 January:** 0000010017251 (GBP 685.00) and 0000010017043 (GBP 2,586.42). The next is 21 January.
   - **Not covered:** UK accounts that ask for delivery abroad.
+- **15:20 - Commodity codes: reply to Customer Services, who asked (SCRUM-374).** Workbook `SDI_commodity_codes_for_Selina.xlsx` (scratchpad): the 37 export lines that need a code, earliest first with columns to fill in; the codes we hold; 2 to check. The options given:
+  1. Acuity load the list after go-live. It needs a layout from them.
+  2. Customer Services, James Ryan and Logistics supply the missing codes, the order due 5 January first, then 8 January and 21 January.
+  3. Until then, type the code on the Commercial Invoices screen when making the invoice. It's used on that invoice only. The screen needs the live Sage X3 connection (SCRUM-434).
+  - 17 of the 37 lines also have no price in Access, and customs need a value.
