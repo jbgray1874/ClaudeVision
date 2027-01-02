@@ -4321,8 +4321,8 @@
    "kind": "",
    "jira_updated": "2027-01-02",
    "sdi_only": "",
-   "next_action": "SDI Finance: check the ticket strip cost and quantity against the supplier invoices, then sign off stock and both ledgers. Acuity: load the cost update; replace stock file v2 with v3.",
-   "latest": "2 Jan: James Ryan confirmed the outstanding costs except two ticket strips. Cost update (3 products) and stock file v3 (6,919 lines) built for Acuity. Ledgers unchanged.",
+   "next_action": "SDI: agree the last costs and sign off stock and both ledgers this afternoon. Acuity: load the closing set, not stock v3.",
+   "latest": "2 Jan: closing set built for Acuity: stock v4 (6,917 lines) and one cost update (6 products). Waiting for SDI sign-off before it goes.",
    "updated": ""
   },
   {

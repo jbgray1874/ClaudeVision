@@ -150,6 +150,7 @@ def main(argv=None):
     ap.add_argument("--also", help="another account that counts as stock, e.g. '133000 Finished Goods=123.45'")
     ap.add_argument("--labour-note", default="Access works this out, but keeps it apart from stock. Sage X3 includes it in the cost of a made product")
     ap.add_argument("--stock-file", default="YA004SMR_SDI.txt", help="the name the stock load file goes out under")
+    ap.add_argument("--left-out", action="append", default=[], metavar="PRODUCT", help="a service left out of stock: shown as its own step")
     ap.add_argument("--journal-note", help="leave the accounts off the stock tab: start at the bins, and say this about the journal")
     ap.add_argument("--also-note", default="", help="who says so, and what is still to confirm")
     ap.add_argument("--control", action="append", default=[], help="a ledger's control account on the trial balance, e.g. 'Sales ledger=123.45'")
@@ -160,6 +161,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     g = grids(a.extract)
     asat = next(r[1] for r in g["CHECK"] if r[0] == "as at")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rebuild"))
+    from common import product_code                                        # noqa: E402
+    gone = [r for r in g["SMR"] if product_code(r[7]) in a.left_out]
+    g["SMR"] = [r for r in g["SMR"] if product_code(r[7]) not in a.left_out]
+    if {product_code(r[7]) for r in gone} != set(a.left_out):
+        raise SystemExit("stock: --left-out names a product Access has no stock of")
+    lost = sum(num(r[20]) for r in gone)
     table, fails = [], []                                    # area, currency, lines ours/Access, value ours/Access, note
 
     def row(area, unit, n1, n2, v1, v2, note="", must=True):
@@ -214,8 +222,6 @@ def main(argv=None):
 
     text = {}
     if a.products:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rebuild"))
-        from common import product_code                                    # noqa: E402
         for r in grids(a.products)["ITEM"]:
             text[product_code(r[0])] = (r[14] or r[4] or r[2]).strip()
 
@@ -296,8 +302,10 @@ def main(argv=None):
         books = a.stock_balance + float(also[1]) if a.stock_balance and also else None
         sums = lambda formula, v: round(v, 2) if books else formula       # plain values once both are known: other tools can read them  # noqa: E731
         if a.journal_note:
+            out = [["Services, which Sage X3 can't hold as stock", len(a.left_out), round(-lost, 2), "Left out: " + ", ".join(a.left_out)]] if gone else []
             s = tab("Stock reconciliation", ["Step", "Products", "Value, £", "Why"], [
-                ["Stock in Access's bins, at what was paid", "", round(paid, 2), "What each lot cost. This leaves out nearly all labour"],
+                ["Stock in Access's bins, at what was paid", "", round(paid + lost, 2), "What each lot cost. This leaves out nearly all labour"],
+                *out,
                 ["Labour on made products", step["labour"][0], round(step["labour"][1], 2), a.labour_note],
                 ["Stock in Access, with labour", "", round(paid + step["labour"][1], 2), ""],
                 ["Bought-in products at standard cost", step["FGSL"][0], round(step["FGSL"][1], 2), "Standard cost in place of the price paid"],
@@ -310,7 +318,7 @@ def main(argv=None):
                 ["Difference to explain", "", round(ours - paid - step["labour"][1], 2), "Sage X3, less stock in Access with labour: the four steps above"],
                 ["The journal in Access", "", "", a.journal_note],
                 *[[x] for x in a.note]], (2,), (52, 11, 18, 88))
-            for r in (2, 4, 9, 11):
+            for r in (2, *(x + len(out) for x in (4, 9, 11))):
                 for c in s[r]:
                     c.font = Font(bold=True)
             s.auto_filter.ref = None

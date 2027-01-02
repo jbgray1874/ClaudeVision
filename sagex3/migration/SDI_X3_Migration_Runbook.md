@@ -1733,6 +1733,7 @@ python finance_signoff.py <new>/out ...     (the comparison and sign-off; option
 
 - **Why the first step exists:** Sage X3 codes can't hold spaces, so two Access products whose codes differ only by a space share one Sage X3 code. Two products' stock carried the other one's cost (GBP 289,698 too high). The cost has to be that of the Access product that holds the stock.
 - **It can't be missed:** `ledger_send_files.py --stock` stops if any stock still has another product's cost. Proven on the real files: it stops the 12:45 file, naming the two products, and passes the corrected one.
+- **Services can't be held as stock (2 Jan):** MISC and WMM-SURVEY are SERVI in Sage X3. Add `--leave-out MISC --leave-out WMM-SURVEY` to `stock_holder_costs.py`, and `--left-out` for the same two to `ledger_send_files.py` and `finance_signoff.py`. Otherwise Sage X3 refuses the lines and the loaded total isn't the signed one.
 - **Costs James Ryan decided without changing Access (2 Jan):** add `--set-cost BCR-12439-00-05=3.70 --set-cost MAGVINYLSBULK=3.08 --set-cost ELEC-177=31.55` to the first step of every rebuild, or the old standards (59.92, 300 and 2,842.42) come back.
 - **If James Ryan changes a standard cost in Access:** run `sql\standard_material_cost.sql` again, update those products in the cost file, then run the steps above. Send Acuity the new stock file and only the cost lines that changed.
 - **Dates:** stock and both ledgers are dated 31/12/2026.
@@ -12886,3 +12887,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **Before the sales ledger goes into PROD:** the 79 codes are changed in SDI Mig and PROD. The ledger file itself doesn't change.
   - **Currency:** 5 sales and 73 purchase items are in euros or dollars. Sage X3 holds our pound value on all 78, which answers the question of 1 January.
   - **Build:** `acccod.py finance_list()` finds the right sheet in Finance's list wherever it is, and stops if it can't. Before, a list saved on its Read me sheet would have put every customer on STD without a warning. New `test_acccod.py`. For the next accounts build, put Finance's 1 January list in `ref/`.
+- **12:51 - Acuity want one closing email this afternoon: the last master file changes and the signed-off stock (SCRUM-429).** Files built and checked, held until James Ryan and the Finance Director agree the figures.
+  - **Stock v4, GBP 3,152,775.06, 6,917 lines.** Against v3: INSTALLATION123 at GBP 3,730, 12452-02-GAOS at GBP 7.00 and HIMAC018 at GBP 0.60 (GBP 68,616.00 less; for James Ryan to agree), and MISC and WMM-SURVEY left out (GBP 3,400.00), as they're now services. Nothing else changed.
+  - **Cost update:** `YITC2_SDI_2Jan_final.txt`, 12 lines, 6 products. It includes the 6 lines sent at 11:59.
+  - **If the three costs aren't agreed:** v3 without the two services, GBP 3,221,391.06.
+  - **Against Access:** GBP 3,428,347.42 with labour, so Sage X3 is GBP 275,572.36 lower. GBP 341,461.10 of that is the two ticket strips, at 0.16 and 0.12 until the invoices are checked.
+  - **Master file changes still open:** the 79 customer accounting codes (SCRUM-395); service lines off the BOMs, not confirmed by Acuity; GL codes for the 93 services, with Finance (SCRUM-412). The email addresses are with Acuity (SCRUM-413).
+  - **Build:** `--leave-out` / `--left-out` (new, section 12e), shown as its own step on the sign-off workbook. Tests pass.

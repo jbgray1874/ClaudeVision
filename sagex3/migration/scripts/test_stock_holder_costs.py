@@ -65,6 +65,17 @@ with tempfile.TemporaryDirectory() as t:
             ok(False, f"stops on {why}")
         except SystemExit as e:
             ok("STOP" in str(e), f"stops on {why}")
+    only = lambda c: h.main([str(t / "out"), "--products", str(t / "p.txt"), "--standards", str(t / "s.txt"), "--costs", str(t / "c.txt"),  # noqa: E731
+                             "--to", str(t / "less"), "--cost-update", str(t / "u3.txt"), "--leave-out", c])
+    only("ONE1")
+    left = h.semis(t / "less" / f"{h.STEM}.txt")
+    ok([r[6] for r in left] == ["1", "2", "3", "5", "6"], "a service comes out, and the other lines keep their numbers")
+    ok([str(r[6].value) for r in load_workbook(t / "less" / f"{h.STEM}.xlsx").active.iter_rows(min_row=2)] == ["1", "2", "3", "5", "6"], "out of the workbook too")
+    try:
+        only("NOPE")
+        ok(False, "stops if the service has no stock")
+    except SystemExit as e:
+        ok("STOP" in str(e), "stops if the service has no stock")
     ok(n["HOOK1"][12] == "0.1924", "cost per 100 divided, and no labour on a bought-in holder")
     ok(n["MADE1"][12] == "5", "a made holder keeps its labour")
     ok(n["MIX1"][12] == "2", "split stock isn't changed")

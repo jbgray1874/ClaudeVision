@@ -118,7 +118,7 @@ def code(x):
     return re.sub(r"[^A-Z0-9]", "-", x.strip().upper()).rstrip("-")
 
 
-def build_stock(folder, out, extract):
+def build_stock(folder, out, extract, left_out=()):
     stem = "YA004SMR"
     raw = (folder / f"{stem}_guide_MAPPED_clean_run.txt").read_bytes()
     lines = [x.split(";") for x in raw.decode("cp850").split("\r\n") if x]
@@ -131,7 +131,7 @@ def build_stock(folder, out, extract):
     access = {}
     for x in Path(extract).read_text(encoding="utf-8", errors="replace").splitlines():
         r = x.split("\t")
-        if r[0] == "SMR" and len(r) > 20:
+        if r[0] == "SMR" and len(r) > 20 and code(r[8]) not in {code(x) for x in left_out}:
             access[r[7].strip()] = r
     wrong = [r[6] for r in lines if r[6] not in access or code(r[7]) not in (code(access[r[6]][8]), code(access[r[6]][8]) + "S")
              or abs(float(r[9]) - float(access[r[6]][10])) > 0.0051]
@@ -203,6 +203,7 @@ def main(argv=None):
     ap.add_argument("run_out")
     ap.add_argument("--out", required=True)
     ap.add_argument("--stock", default="", metavar="extract_transactions.txt", help="opening stock only, checked lot by lot against this extract")
+    ap.add_argument("--left-out", action="append", default=[], metavar="PRODUCT", help="a service left out of stock by stock_holder_costs.py")
     for x in ("products", "standards", "costs"):
         ap.add_argument(f"--{x}", default="", help="needed with --stock: checks each product has its own cost")
     a = ap.parse_args(argv)
@@ -213,7 +214,7 @@ def main(argv=None):
     if a.stock:
         fixed = check_costs(a.run_out, a.products, a.standards, a.costs)
         print(f"each product has its own cost ({fixed} shared codes repriced)")
-        tot, n, nobin = build_stock(Path(a.run_out), out, a.stock)
+        tot, n, nobin = build_stock(Path(a.run_out), out, a.stock, a.left_out)
         for k, (c, q, v) in tot.items():
             print(f"{k}: {c:,} lines, {q:,.2f}, {v:,.2f} in pounds")
         print(f"in A001: {n:,}, of which no bin in Access: {nobin:,}")

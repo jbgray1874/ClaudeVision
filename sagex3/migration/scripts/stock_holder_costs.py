@@ -7,11 +7,14 @@ if Access holds it as bought in or a material. A shared code whose stock is spli
 
   python3 stock_holder_costs.py <run>/out --products extract_products.txt --standards standard_material_cost.txt
                                 --costs YITC2_SDI.txt --to <new out folder> --cost-update <YITC2 update file>
-                                [--set-cost PRODUCT=COST ...]
+                                [--set-cost PRODUCT=COST ...] [--leave-out PRODUCT ...]
 Copies <run>/out to the new folder with those stock lines repriced, and writes only the cost lines that change.
 
 --set-cost (2 Jan 2027): a bought-in product's cost James Ryan has decided, where the standard in Access is wrong. It
 stops on a product we make (its cost has labour in it), or one that isn't in the cost file.
+
+--leave-out (2 Jan 2027): a product that's now a service in Sage X3 (SERVI), which can't hold stock. Its lines come out, so
+the total that loads is the total that's signed. The other lines keep their numbers, which match them to Access's lots.
 """
 import argparse
 import shutil
@@ -99,6 +102,7 @@ def main(argv=None):
     for x in ("--products", "--standards", "--costs", "--to", "--cost-update"):
         ap.add_argument(x, required=True)
     ap.add_argument("--set-cost", action="append", default=[], metavar="PRODUCT=COST")
+    ap.add_argument("--leave-out", action="append", default=[], metavar="PRODUCT")
     a = ap.parse_args(argv)
     src = Path(a.out)
     stock, costs = semis(src / f"{STEM}.txt"), semis(a.costs)
@@ -116,12 +120,20 @@ def main(argv=None):
         print(f"{code}: cost is {acc!r}'s, {short(mat)} + labour {short(lab)}. {len(mine)} lines, {old:,.2f} -> {value(mine):,.2f}")
     for code, h, want in split:
         print(f"NOT CHANGED {code}: stock is split between " + ", ".join(f"{c!r} {q:g} at {short(want[c])}" for c, q in h.items()))
+    gone = [r for r in stock if r[7] in a.leave_out]
+    if set(a.leave_out) - {r[7] for r in gone}:
+        raise SystemExit(f"STOP: --leave-out {sorted(set(a.leave_out) - {r[7] for r in gone})}: not in the stock file")
+    for r in gone:
+        print(f"LEFT OUT {r[7]}: line {r[6]}, {r[9]} at {r[12]} = {value([r]):,.2f}")
+    stock = [r for r in stock if r[7] not in a.leave_out]
     (to / f"{STEM}.txt").write_bytes("".join(";".join(r) + "\r\n" for r in stock).encode("cp850"))
     w = load_workbook(to / f"{STEM}.xlsx")
     for s in w:
         for r in s.iter_rows():
             if len(r) > 17 and str(r[0].value) == "19" and r[7].value in price:
                 r[12].value = float(price[r[7].value]) if isinstance(r[12].value, (int, float)) else price[r[7].value]
+        for n in [r[0].row for r in s.iter_rows() if len(r) > 17 and str(r[0].value) == "19" and r[7].value in a.leave_out][::-1]:
+            s.delete_rows(n)
     w.save(to / f"{STEM}.xlsx")
     new = []
     for r in costs:
