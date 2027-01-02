@@ -3647,9 +3647,9 @@
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "next_action": "SDI: finish the line check, then send the replacement file. Acuity: keep sales orders on hold until then, and help with the 12 deferred orders from 4 January.",
+   "next_action": "SDI: send the file. Acuity: clear any sales orders already loaded, load this one, and send the import log.",
    "updated": null,
-   "latest": "2 Jan: SDI Customer Services confirmed 409 sales orders, 1,771 lines. The 12 deferred orders load at full value and are worked through with Acuity after go-live; none is due before 15 January."
+   "latest": "2 Jan: the replacement sales order file is final: 409 orders, 1,771 lines, without the barred orders. It loads today, and any corrections are made in Sage X3 from 4 January."
   },
   {
    "id": "SCRUM-393",
