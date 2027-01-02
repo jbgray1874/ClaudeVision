@@ -5101,7 +5101,7 @@
    "group": "New server",
    "area": "SDI Intelligence (Sage X3)",
    "title": "VM 3: install the software and code SDI Intelligence needs",
-   "status": "To Do",
+   "status": "In progress",
    "priority": "P2",
    "owner": "James Gray",
    "raised_by": "",
@@ -5110,9 +5110,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-31",
-   "next_action": "James: install it on 31 December, once Windows Server is on the machine.",
-   "latest": "31 Dec: ticket raised.",
+   "jira_updated": "2027-01-02",
+   "next_action": "James: run the copy on the new machine and send the result.",
+   "latest": "2 Jan: the new machine was checked and is ready. One command copies the software, settings and data to it, and only reads from the current server.",
    "updated": null
   },
   {
@@ -5123,7 +5123,7 @@
    "group": "New server",
    "area": "SDI Intelligence (Sage X3)",
    "title": "VM 3: copy SDI Intelligence's settings and data from SDI-APP01",
-   "status": "To Do",
+   "status": "In progress",
    "priority": "P2",
    "owner": "James Gray",
    "raised_by": "",
@@ -5132,9 +5132,9 @@
    "finance_only": false,
    "sdi_only": true,
    "kind": "Jira item",
-   "jira_updated": "2026-12-31",
-   "next_action": "James: copy them on 2 January, after live Sage X3 is connected on SDI-APP01.",
-   "latest": "31 Dec: ticket raised.",
+   "jira_updated": "2027-01-02",
+   "next_action": "James: run the copy on the new machine and send the result.",
+   "latest": "2 Jan: the new machine was checked and is ready. One command copies the software, settings and data to it, and only reads from the current server.",
    "updated": null
   },
   {
@@ -5145,7 +5145,7 @@
    "group": "New server",
    "area": "SDI Intelligence (Sage X3)",
    "title": "VM 3: SDI Intelligence's services and jobs installed and tested beside SDI-APP01",
-   "status": "To Do",
+   "status": "In progress",
    "priority": "P2",
    "owner": "James Gray",
    "raised_by": "",
@@ -5155,8 +5155,8 @@
    "sdi_only": true,
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
-   "next_action": "James: run the read-only check on VM 1. Then install the portal and the Sage X3 jobs there, and test them before the switch.",
-   "latest": "31 Dec: split into smaller tickets; this one is now the services, the jobs and the tests.",
+   "next_action": "Give the new machine access to the folders and the database, then install the service and the Sage X3 jobs and test them.",
+   "latest": "2 Jan: the new machine was checked and is ready. Software, settings and data are copied first.",
    "updated": null
   },
   {
