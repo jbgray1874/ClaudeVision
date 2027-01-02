@@ -3647,9 +3647,9 @@
    "kind": "Jira item",
    "jira_updated": "2027-01-02",
    "sdi_only": false,
-   "next_action": "SDI Customer Services: confirm the orders to leave out. Then SDI sends Acuity the replacement file. Acuity: hold the sales order load, and clear any sales orders already loaded. Works orders are not affected.",
+   "next_action": "SDI: finish the line check and decide how 12 deferred orders load, then send the replacement file. Acuity: keep sales orders on hold until then.",
    "updated": null,
-   "latest": "2 Jan: confirmed that 607 of the 1,029 sales orders in the file are barred in Access and should not load. Replacement file built: 422 orders, 1,795 lines."
+   "latest": "2 Jan: SDI Customer Services confirmed which sales orders go in: 409 orders, 1,771 lines. The file is built and being checked line by line."
   },
   {
    "id": "SCRUM-393",
