@@ -12929,3 +12929,10 @@ James: "yes build all three. we give him all that he needs. He's a director." So
   - **DELIVERED, NOT INVOICED - IN NO LOAD FILE (SCRUM-398):** 298 lines, 15 orders, 6 accounts, GBP 683,342.80; BOD100 is 261 lines, 6 orders, GBP 671,074.47. This is the route agreed with Acuity on 10 December: not loaded as orders or deliveries, Customer Services raise each invoice by hand in Sage X3. The list, from the 1 January 12:27 extract, is now a tab in the workbook for Customer Services. 0000010015824 (GBP 996) is on it.
   - **Still to do before go-live:** rebuild `dni_lines.csv` for the "To invoice from Access" tab from the same extract, and copy it to the server. The copy there is from an earlier extract.
   - **Access sign-in:** James Gray says it isn't an issue, as we can take anything people need from the extract.
+- **14:46 - DEFERRED ORDERS: the 12 load as they are, at full value (Customer Services, 14:25) (SCRUM-392).** Replaces our suggestion to load the goods at 0. The order value is needed so each sale is reported in the month it's delivered; at 0 it would have been lost. Acuity were asked to say if they disagree.
+  - **The file doesn't change.** The goods load at their price, and the credit line loads at 0.
+  - **After go-live:** Customer Services work through the 12 with Acuity from Monday 4 January, so each customer still gets the credit. Until that's done, none of them should be invoiced.
+  - **Checked:** none is due in the first week. The earliest required dates are 15 January (0000010014747), 18 January (0000010017146), 22 January (0000010017337 and 0000010017339) and 27 January (0000010017013).
+  - **Suggested to Customer Services:** put these on hold in Sage X3 as well, with the other three.
+  - **Still to come before the file goes:** their line check, the four possible duplicate pairs, the two orders they're unsure of, and the two barred BOD100 orders.
+  - **Delivered, not invoiced:** sent as its own list, `SDI_delivered_not_invoiced_1Jan.xlsx`, as they're already checking the first workbook.
